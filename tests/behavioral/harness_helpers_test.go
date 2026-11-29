@@ -169,6 +169,9 @@ members:
 
 	writeFile(t, filepath.Join(repo, ".punt-labs", "ethos.yaml"),
 		"agent: test-agent\n")
+	// The committed project marker turns ethos on for this checkout. Without
+	// it the MCP tools a spawned worker calls answer "ethos is off".
+	writeFile(t, filepath.Join(repo, ".punt-labs", "ethos", "enabled"), "")
 	writeFile(t, filepath.Join(ethosGlobal, "archetypes", "implement.yaml"),
 		"name: implement\ndescription: Behavioral fixture mission\n")
 	writeFile(t, filepath.Join(repo, ".gitignore"), ".punt-labs/local/\n")
@@ -542,6 +545,74 @@ func (f *Fixture) runEthos(t *testing.T, args ...string) (stdout, stderr string,
 
 	err = cmd.Run()
 	return outBuf.String(), errBuf.String(), err
+}
+
+// MCPCall runs `ethos serve` from the fixture repo, as the MCP config handed
+// to a spawned worker does, and calls one tool over stdio. It returns the
+// tool result's text and whether the result is an error.
+func (f *Fixture) MCPCall(t *testing.T, tool string, args map[string]any) (string, bool) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ethosBinary, "serve")
+	cmd.Dir = f.Repo
+	cmd.Env = f.Env
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdin, err := cmd.StdinPipe()
+	require.NoError(t, err)
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+
+	requests := []map[string]any{
+		{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{
+			"protocolVersion": "2025-06-18",
+			"capabilities":    map[string]any{},
+			"clientInfo":      map[string]any{"name": "behavioral-fixture", "version": "0"},
+		}},
+		{"jsonrpc": "2.0", "method": "notifications/initialized"},
+		{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": map[string]any{
+			"name": tool, "arguments": args,
+		}},
+	}
+	enc := json.NewEncoder(stdin)
+	for _, req := range requests {
+		require.NoError(t, enc.Encode(req))
+	}
+
+	var reply struct {
+		ID     int `json:"id"`
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			IsError bool `json:"isError"`
+		} `json:"result"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	dec := json.NewDecoder(stdout)
+	var decodeErr error
+	for decodeErr == nil && reply.ID != 2 {
+		reply.ID = 0
+		decodeErr = dec.Decode(&reply)
+	}
+	// stderr is written by the process until it exits, so read it only after
+	// Wait returns.
+	require.NoError(t, stdin.Close())
+	waitErr := cmd.Wait()
+	require.NoError(t, decodeErr, "reading ethos serve output; stderr=%s", stderr.String())
+	require.NoError(t, waitErr, "ethos serve exit; stderr=%s", stderr.String())
+	require.Nil(t, reply.Error, "tools/call %s failed", tool)
+
+	var text strings.Builder
+	for _, c := range reply.Result.Content {
+		text.WriteString(c.Text)
+	}
+	return text.String(), reply.Result.IsError
 }
 
 func (f *Fixture) writeMCPConfig(t *testing.T) string {
