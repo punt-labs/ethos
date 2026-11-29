@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -547,17 +548,64 @@ func (f *Fixture) runEthos(t *testing.T, args ...string) (stdout, stderr string,
 	return outBuf.String(), errBuf.String(), err
 }
 
-// MCPCall runs `ethos serve` from the fixture repo, as the MCP config handed
-// to a spawned worker does, and calls one tool over stdio. It returns the
-// tool result's text and whether the result is an error.
+// mcpReply is one JSON-RPC response from the ethos MCP server.
+type mcpReply struct {
+	ID     int `json:"id"`
+	Result struct {
+		Content []struct {
+			Text string `json:"text"`
+		} `json:"content"`
+		IsError bool `json:"isError"`
+	} `json:"result"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// readMCPReply decodes server output until the response with the given id.
+func readMCPReply(dec *json.Decoder, id int) (mcpReply, error) {
+	for {
+		var reply mcpReply
+		if err := dec.Decode(&reply); err != nil {
+			return reply, err
+		}
+		if reply.ID == id {
+			return reply, nil
+		}
+	}
+}
+
+// MCPCall starts the ethos server named in the MCP config SpawnAgent hands
+// a worker, from the same directory and environment the worker's Claude
+// runs in, and calls one tool over stdio after completing the MCP
+// initialize handshake. It returns the tool result's text and whether the
+// result is an error.
 func (f *Fixture) MCPCall(t *testing.T, tool string, args map[string]any) (string, bool) {
 	t.Helper()
 
+	var config struct {
+		MCPServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+		} `json:"mcpServers"`
+	}
+	data, err := os.ReadFile(f.writeMCPConfig(t))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(data, &config))
+	server, ok := config.MCPServers["ethos"]
+	require.True(t, ok, "MCP config has no ethos server: %s", data)
+
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ethosBinary, "serve")
+	cmd := exec.CommandContext(ctx, server.Command, server.Args...)
 	cmd.Dir = f.Repo
-	cmd.Env = f.Env
+	// The server inherits Claude's environment (f.Env) with the config's
+	// env entries layered on top; exec keeps the last value of a duplicate.
+	cmd.Env = slices.Clone(f.Env)
+	for k, v := range server.Env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdin, err := cmd.StdinPipe()
@@ -566,45 +614,37 @@ func (f *Fixture) MCPCall(t *testing.T, tool string, args map[string]any) (strin
 	require.NoError(t, err)
 	require.NoError(t, cmd.Start())
 
-	requests := []map[string]any{
-		{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{
+	enc := json.NewEncoder(stdin)
+	dec := json.NewDecoder(stdout)
+	exchange := func() (mcpReply, error) {
+		if err := enc.Encode(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{
 			"protocolVersion": "2025-06-18",
 			"capabilities":    map[string]any{},
 			"clientInfo":      map[string]any{"name": "behavioral-fixture", "version": "0"},
-		}},
-		{"jsonrpc": "2.0", "method": "notifications/initialized"},
-		{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": map[string]any{
+		}}); err != nil {
+			return mcpReply{}, err
+		}
+		if initReply, err := readMCPReply(dec, 1); err != nil {
+			return mcpReply{}, err
+		} else if initReply.Error != nil {
+			return mcpReply{}, fmt.Errorf("initialize failed: %s", initReply.Error.Message)
+		}
+		if err := enc.Encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}); err != nil {
+			return mcpReply{}, err
+		}
+		if err := enc.Encode(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": map[string]any{
 			"name": tool, "arguments": args,
-		}},
+		}}); err != nil {
+			return mcpReply{}, err
+		}
+		return readMCPReply(dec, 2)
 	}
-	enc := json.NewEncoder(stdin)
-	for _, req := range requests {
-		require.NoError(t, enc.Encode(req))
-	}
-
-	var reply struct {
-		ID     int `json:"id"`
-		Result struct {
-			Content []struct {
-				Text string `json:"text"`
-			} `json:"content"`
-			IsError bool `json:"isError"`
-		} `json:"result"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	dec := json.NewDecoder(stdout)
-	var decodeErr error
-	for decodeErr == nil && reply.ID != 2 {
-		reply.ID = 0
-		decodeErr = dec.Decode(&reply)
-	}
+	reply, exchangeErr := exchange()
 	// stderr is written by the process until it exits, so read it only after
 	// Wait returns.
 	require.NoError(t, stdin.Close())
 	waitErr := cmd.Wait()
-	require.NoError(t, decodeErr, "reading ethos serve output; stderr=%s", stderr.String())
+	require.NoError(t, exchangeErr, "talking to ethos serve; stderr=%s", stderr.String())
 	require.NoError(t, waitErr, "ethos serve exit; stderr=%s", stderr.String())
 	require.Nil(t, reply.Error, "tools/call %s failed", tool)
 
