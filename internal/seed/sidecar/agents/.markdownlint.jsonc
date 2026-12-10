@@ -1,0 +1,9 @@
+// Seeded Claude Code agent definitions. The body after the YAML frontmatter
+// is the agent's system prompt, which opens with a "You are ..." sentence,
+// not a top-level heading, so MD041 does not apply. Every other rule from
+// the repository configuration still does. This file is not embedded:
+// embed.go matches sidecar/agents/*.md only.
+{
+  "extends": "../../../../.markdownlint.jsonc",
+  "MD041": false
+}

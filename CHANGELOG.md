@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   marker last. The installer no longer enables or seeds the invoking repo;
   updated Git shims pass through when the binary is absent.
 
+### Fixed
+
+- The seeded `code-reviewer` agent no longer reviews only unstaged
+  `git diff` output. It covers unstaged, staged, and untracked files during
+  development, diffs the branch against its base before a pull request, and
+  states the exact scope it inspected before reporting no findings.
+- The three seeded review agents (`code-reviewer`, `silent-failure-hunter`,
+  `invariant-completeness-reviewer`) use `model: inherit` instead of
+  `model: opus`, so they run on the session's model.
+- The seeded review agents pass markdownlint and are no longer excluded
+  from the repository's Markdown lint.
+
 ## [5.3.2] - 2026-11-27
 
 ### Added
