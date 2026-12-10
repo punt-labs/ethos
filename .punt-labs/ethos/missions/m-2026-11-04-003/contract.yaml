@@ -1,0 +1,35 @@
+mission_id: m-2026-11-04-003
+status: open
+type: task
+created_at: "2026-11-04T13:09:18Z"
+updated_at: "2026-11-04T13:09:18Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-11-04T13:09:18Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: ethos-g3g3
+write_set:
+    - internal/
+    - cmd/ethos/
+    - plugin/hooks/
+    - docs/
+    - CHANGELOG.md
+success_criteria:
+    - 'Authority: DESIGN.md DES-079 (read it in full), plus DES-058, DES-075, DES-080 and the path-class table in internal/layout/layout.go (slice 1, PR #546). Read them with Bash (sed/grep) before any code. If the code or an instruction conflicts with DES-079, stop and report with file:line; do not resolve it yourself.'
+    - 'Slice 3: add `record: blame|full` to .punt-labs/ethos.yaml (default blame when absent; an unknown value is a named configuration error, per DES-079 rules for configuration). Under blame, every class-3 file ethos writes that is not a live file (delegation prompt.md, reflections.yaml, sealed mission event-log chunks, sealed session audit chunks, quarantine artifacts) is written under .punt-labs/local/ethos/trace/ keeping its path relative to .punt-labs/ethos/; the pre-commit seal seals into that archive and stages nothing class-3. Under full, behaviour is today''s. Readers (UI timeline, audit show, mission log, delegation prompt views, migrate) read the archive under blame. Live files stay in .punt-labs/local/ethos/ in both modes.'
+    - 'Slice 2: ethos enable writes an ignore rule, each with a probe, for every class-4 pattern (missions/**/*.lock, missions.jsonl.lock, identities/*.yaml.lock, *.lock under .punt-labs/local/ethos/, the .ethos-tmp marker), the artifacts rule in both modes, and the tracked class-3 path rules only under record: blame; re-running enable rewrites its block. ethos doctor fails when the block does not match the mode, and prints (never runs) the one-time `git rm --cached` command for tracked class-3 files and tracked artifacts.'
+    - No history rewrite (DES-079 Consequences). Do not untrack files in this repository in this mission; the leader does that in a separate PR after release.
+    - 'Tests for every rule, with fail-before evidence: blame seal writes to the archive and stages no class-3 file; full keeps today''s behaviour; unknown record value refused; enable block per mode with probes; doctor mismatch fails; doctor prints the rm --cached command listing tracked class-3 files; readers find archived files.'
+    - CHANGELOG Unreleased entries; update docs/ that describe the seal or what ethos commits. Do not edit DESIGN.md; report any amendment text the leader should add.
+    - Commit per logical step by explicit path, each passing `make check` (read full output). Never --no-verify. Never print environment variables.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree <repo>/.claude/worktrees/trace-local, branch feat/des079-trace-local (from main 06d821d, ethos 4.20.4). Work only there; do not push or touch PRs. Bead ethos-g3g3 was closed after slice 1 only (PR #546) and is reopened; this mission is slices 2 and 3 together because the ignore rules depend on the record mode. The ethos repo itself tracks 1,030 class-3 files; untracking them is a later leader PR.'
