@@ -6,12 +6,17 @@ import (
 )
 
 // TestSetupTroubleshootingHookRemedy pins the deposited setup guide's
-// remedy for failing seal and trailer hook checks. The automatic storage
-// upgrade never rewrites Git hooks, and personal `ethos enable` installs
-// none, so the only remedy is `ethos enable --scope project` followed by a
-// doctor rerun that proves the hooks now pass. An older guide told agents
-// the storage upgrade would reinstall the hooks; agents then waited for a
-// repair that never came while doctor kept failing hook currency.
+// remedy for failing seal and trailer hook checks.
+//
+// SessionStart and the storage upgrade call RefreshHooksTo, which repairs a
+// stale or missing section only in a project-enabled repo whose hooks sit in
+// a private hooks directory. It skips a shared or tracked core.hooksPath, a
+// hook symlinked into the work tree, and a malformed hook (refresh.go).
+// `ethos enable --scope project` passes allowTracked and rewrites those too;
+// personal `ethos enable` installs no hooks at all. The entry must send the
+// agent to the explicit command and a doctor rerun, and must state the real
+// limits of the automatic repair rather than either promising it (an older
+// guide said the upgrade "reinstalls" the hooks) or denying it outright.
 func TestSetupTroubleshootingHookRemedy(t *testing.T) {
 	guide := string(Setup)
 	_, after, found := strings.Cut(guide, "\n## Troubleshooting for the agent\n")
@@ -33,16 +38,33 @@ func TestSetupTroubleshootingHookRemedy(t *testing.T) {
 	entry = strings.Join(strings.Fields(entry), " ")
 
 	for _, want := range []string{
-		"currency",
+		// The four doctor rows (doctor.go: "Audit "+ShortName+" hook" and
+		// Name+" currency").
+		`"Audit seal hook"`,
+		`"Audit trailer hook"`,
+		`"Seal hook currency"`,
+		`"Trailer hook currency"`,
+		// The remedy and its proof.
 		"run `ethos enable --scope project` in the affected checkout",
 		"rerun `ethos doctor`",
-		"does not",
+		// The limits of the automatic repair, one per RefreshHooksTo skip.
+		"shared or tracked `core.hooksPath`",
+		"symlinked into the work tree",
+		"malformed",
+		"project-enabled",
+		"Personal `ethos enable` installs no Git hooks",
 	} {
 		if !strings.Contains(entry, want) {
 			t.Errorf("hook troubleshooting entry must contain %q; got:\n%s", want, entry)
 		}
 	}
-	if strings.Contains(entry, "reinstalls the audit-seal") {
-		t.Errorf("hook troubleshooting entry must not promise the storage upgrade reinstalls hooks; got:\n%s", entry)
+	for _, banned := range []string{
+		"reinstalls the audit-seal",
+		"does not install or rewrite Git hooks",
+		"never rewrites Git hooks",
+	} {
+		if strings.Contains(entry, banned) {
+			t.Errorf("hook troubleshooting entry misstates the automatic repair with %q; got:\n%s", banned, entry)
+		}
 	}
 }

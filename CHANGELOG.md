@@ -40,8 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The setup guide's troubleshooting entry for failing seal and trailer hook
   checks (including hook currency) now says to run
   `ethos enable --scope project` in the affected checkout and rerun
-  `ethos doctor`. The automatic storage upgrade never rewrites Git hooks.
-  Existing repositories get the corrected guide with
+  `ethos doctor`. It no longer implies an automatic repair: SessionStart
+  and the storage upgrade skip hooks in a shared or tracked
+  `core.hooksPath`, hooks symlinked into the work tree, and malformed
+  hooks. Existing repositories get the corrected guide with
   `ethos enable --scope project --refresh`.
 
 ## [5.3.2] - 2026-11-27

@@ -178,9 +178,13 @@ DOES add the `@`-import so daily-use guidance auto-injects.
   hook", "Seal hook currency" or "Trailer hook currency"** → run
   `ethos enable --scope project` in the affected checkout to install or
   refresh the shared audit-seal and trailer hook sections, then rerun
-  `ethos doctor` to confirm all four checks PASS. The automatic storage
-  upgrade does not install or rewrite Git hooks, and personal
-  `ethos enable` installs none.
+  `ethos doctor` to confirm all four checks PASS. Do not wait for an
+  automatic repair: SessionStart and the automatic storage upgrade fix a
+  stale or missing section only in a project-enabled repo whose hooks sit
+  in its private hooks directory. They leave alone a hook in a shared or
+  tracked `core.hooksPath`, a hook symlinked into the work tree, and a
+  malformed or non-shell hook; only `ethos enable --scope project`
+  rewrites those. Personal `ethos enable` installs no Git hooks.
 - **`ethos doctor` reports "stale binary version"** → the binary on PATH
   is older than the plugin. Ask the human to run `make install` from a
   shell (agent sessions cannot overwrite their own running binary on
