@@ -174,9 +174,13 @@ DOES add the `@`-import so daily-use guidance auto-injects.
 
 ## Troubleshooting for the agent
 
-- **`ethos doctor` reports "hook missing"** → run
-  `ethos enable --scope project` to install the shared audit-seal and
-  trailer hooks. Personal enablement does not install Git hooks.
+- **`ethos doctor` FAILs or WARNs "Audit seal hook", "Audit trailer
+  hook", "Seal hook currency" or "Trailer hook currency"** → run
+  `ethos enable --scope project` in the affected checkout to install or
+  refresh the shared audit-seal and trailer hook sections, then rerun
+  `ethos doctor` to confirm all four checks PASS. The automatic storage
+  upgrade does not install or rewrite Git hooks, and personal
+  `ethos enable` installs none.
 - **`ethos doctor` reports "stale binary version"** → the binary on PATH
   is older than the plugin. Ask the human to run `make install` from a
   shell (agent sessions cannot overwrite their own running binary on
