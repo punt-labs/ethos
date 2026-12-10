@@ -45,15 +45,16 @@ fixed claim → severity → falsifying case → fix output format, explicit
 "what is NOT in scope" section pointing at the other two agents by
 name so the three stay disjoint.
 
-**Ethos ships zero agents of this shape to any repo it seeds.**
-`ethos seed` deploys persona-bound roles (which a leader binds to a
-named specialist for delegated implementation work) and separately a
-consuming repo's own `.claude/agents/*.md` files are hand-written or,
-in ethos's own case, one-off (`invariant-completeness-reviewer.md` was
-authored ad hoc, not seeded, and does not exist in any other
-`punt-labs` repo). Every repo that wants Copilot-catching local review
-either depends on the third-party `pr-review-toolkit` plugin or has
-nothing. That is the gap this design closes.
+**Before DES-070, ethos shipped zero agents of this shape to any repo
+it seeded.** `ethos seed` deployed only persona-bound roles (which a
+leader binds to a named specialist for delegated implementation work),
+and a consuming repo's own `.claude/agents/*.md` files were
+hand-written or, in ethos's own case, one-off
+(`invariant-completeness-reviewer.md` was authored ad hoc, not seeded,
+and existed in no other `punt-labs` repo). Every repo that wanted
+Copilot-catching local review either depended on the third-party
+`pr-review-toolkit` plugin or had nothing. This design closed that
+gap: `ethos seed` now deploys all three agents to `.claude/agents/`.
 
 ## The four dimensions
 
