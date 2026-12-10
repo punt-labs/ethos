@@ -182,9 +182,11 @@ DOES add the `@`-import so daily-use guidance auto-injects.
   automatic repair: SessionStart and the automatic storage upgrade fix a
   stale or missing section only in a project-enabled repo whose hooks sit
   in its private hooks directory. They leave alone a hook in a shared or
-  tracked `core.hooksPath`, a hook symlinked into the work tree, and a
-  malformed or non-shell hook; only `ethos enable --scope project`
-  rewrites those. Personal `ethos enable` installs no Git hooks.
+  tracked `core.hooksPath` and a hook symlinked into the work tree; only
+  `ethos enable --scope project` rewrites those. Nothing rewrites a
+  malformed or non-shell hook: a person must repair the hook file (or
+  convert it to shell), then run `ethos enable --scope project` and
+  rerun `ethos doctor`. Personal `ethos enable` installs no Git hooks.
 - **`ethos doctor` reports "stale binary version"** → the binary on PATH
   is older than the plugin. Ask the human to run `make install` from a
   shell (agent sessions cannot overwrite their own running binary on
