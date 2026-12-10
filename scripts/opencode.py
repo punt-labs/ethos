@@ -142,7 +142,7 @@ def role_permissions(name):
     commands = {
         "rsc": ("git status *", "git diff *", "git show *", "git log *", "go test *", "go vet *", "make check-opencode"),
         "djb": ("git diff *", "git show *", "go test *", "go vet *", "make check-opencode"),
-        "code-reviewer": ("git diff *", "git show *", "go test *", "go vet *", "make check-opencode"),
+        "code-reviewer": ("git status *", "git ls-files *", "git diff *", "git show *", "go test *", "go vet *", "make check-opencode"),
         "silent-failure-hunter": ("git diff *", "git show *", "go test *", "make check-opencode"),
         "invariant-completeness-reviewer": ("git diff *", "git show *", "go test *", "make check-opencode"),
         "ghr": ("git diff *", "git show *", "python3 scripts/opencode.py sources *"),

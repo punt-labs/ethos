@@ -40,7 +40,7 @@ unverified claims about invariants, exhaustiveness, and exclusivity —
 a comment or test asserting a property that the code does not actually
 enforce. The leader wrote a third agent to close that gap,
 `.claude/agents/invariant-completeness-reviewer.md`, repo-local to
-ethos only, same shape as the other two: no name, `model: opus`, a
+ethos only, same shape as the other two: no name, `model: inherit`, a
 fixed claim → severity → falsifying case → fix output format, explicit
 "what is NOT in scope" section pointing at the other two agents by
 name so the three stay disjoint.
@@ -310,12 +310,11 @@ overridden):
 
 - Exact seed-manifest key naming for the new category (`agents/<name>`
   vs. a flat top-level key) — cosmetic, does not affect behavior.
-- Whether `invariant-completeness-reviewer.md`'s `model: opus` pin
-  should be relaxed to `model: inherit` (matching
-  silent-failure-hunter) once seeded broadly, so cost scales with the
-  invoking session rather than always forcing Opus in every consuming
-  repo. Recommend `inherit` for the seeded copy; ethos's own repo can
-  override locally if the Opus pin proved valuable during dogfooding.
+
+Decided: all three seeded agents use `model: inherit`, so they run on
+the invoking session's model and cost scales with that session. A pin
+overrode the model the user chose. `TestChecklistAgentsInheritSessionModel`
+in `internal/seed/checklist_test.go` enforces it.
 
 Product-positioning calls (the leader should separate and decide,
 not this design):

@@ -74,7 +74,7 @@ func TestChecklistAgentsInheritSessionModel(t *testing.T) {
 // staged files, untracked files, and commits already on the branch, so a
 // pre-PR review can report "no findings" on work it never read.
 func TestCodeReviewerScopeCoversSubmittedWork(t *testing.T) {
-	_, body := checklistAgent(t, "code-reviewer")
+	fm, body := checklistAgent(t, "code-reviewer")
 	_, after, found := strings.Cut(body, "\n## Review Scope\n")
 	require.True(t, found, "code-reviewer must keep its Review Scope section")
 	scope, _, _ := strings.Cut(after, "\n## ")
@@ -88,5 +88,18 @@ func TestCodeReviewerScopeCoversSubmittedWork(t *testing.T) {
 		"state the exact scope",
 	} {
 		assert.Contains(t, scope, want, "Review Scope must cover %q", want)
+	}
+
+	// The description is what the caller reads when deciding what scope to
+	// hand the agent, so it must say the same thing as the body.
+	desc, ok := fm["description"].(string)
+	require.True(t, ok, "code-reviewer description must be a string")
+	assert.NotContains(t, desc, "which is unstaged in git",
+		"the description must not tell callers the scope is unstaged work only")
+	for _, want := range []string{
+		"unstaged, staged, and untracked work",
+		"diffed against its base",
+	} {
+		assert.Contains(t, desc, want, "description must cover %q", want)
 	}
 }
