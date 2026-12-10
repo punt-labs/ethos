@@ -125,6 +125,25 @@ class ConfigTests(unittest.TestCase):
                              "allow" if name == "jms" else "deny")
             self.assertEqual(oc.effect(rules, "shell", "git push origin topic"), "deny")
 
+    def test_code_reviewer_can_read_every_submitted_change_but_not_write(self):
+        # The reviewer's default scope is unstaged, staged and untracked work
+        # during development and the branch diff before a PR, so each of
+        # those reads must be granted; anything that writes must stay denied.
+        config = oc.check(self.root)
+        info, _ = oc.frontmatter(self.root / ".opencode/agents/code-reviewer.md")
+        self.assertEqual(info["permissions"], oc.role_permissions("code-reviewer"))
+        rules = config["permissions"] + info["permissions"]
+        for command in ("git status --porcelain", "git ls-files --others --exclude-standard",
+                        "git diff", "git diff --staged", "git diff origin/main...HEAD",
+                        "git show HEAD"):
+            with self.subTest(command=command):
+                self.assertEqual(oc.effect(rules, "shell", command), "allow")
+        for command in ("git commit -m x", "git add .", "git push origin topic",
+                        "git checkout -- file", "git stash", "git reset --hard"):
+            with self.subTest(command=command):
+                self.assertEqual(oc.effect(rules, "shell", command), "deny")
+        self.assertEqual(oc.effect(rules, "edit", "internal/seed/seed.go"), "deny")
+
     def test_bwk_cannot_run_a_release(self):
         config = oc.check(self.root)
         info, _ = oc.frontmatter(self.root / ".opencode/agents/bwk.md")

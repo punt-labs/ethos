@@ -9,6 +9,8 @@
     { "action": "glob", "resource": "*", "effect": "allow" },
     { "action": "grep", "resource": "*", "effect": "allow" },
     { "action": "external_directory", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git ls-files *", "effect": "allow" },
     { "action": "shell", "resource": "git diff *", "effect": "allow" },
     { "action": "shell", "resource": "git show *", "effect": "allow" },
     { "action": "shell", "resource": "go test *", "effect": "allow" },
@@ -24,7 +26,12 @@
 # Code reviewer
 
 Native adaptation of .claude/agents/code-reviewer.md. Independently review the
-assigned diff (unstaged by default), its callers and tests. Check explicit repo
+assigned scope, its callers and tests. Without an assigned scope, review the
+work being submitted: during local development the unstaged, staged and
+untracked files (`git diff`, `git diff --staged`, `git status --porcelain`);
+before a pull request the branch against its base (`git diff <base>...HEAD`),
+so commits already made are covered. State the exact scope inspected before
+concluding there are no findings. Check explicit repo
 standards, import/naming patterns, platform compatibility, error handling,
 logging, testing and significant duplication. Find actual logic, nil-handling,
 race, resource-leak, security and performance bugs, not cosmetic preferences.
