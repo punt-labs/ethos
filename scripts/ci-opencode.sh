@@ -52,15 +52,44 @@ install_nightly() {
   direnv allow "$root"
 }
 
-await_address() {
-  local address_file=$1 pid=$2
+# await_ready polls "$@" every 0.1 s, up to $attempts times, until it succeeds.
+# It gives up at once when $pid (the daemon being waited for) has exited.
+await_ready() {
+  local message=$1 pid=$2 attempts=$3
+  shift 3
   local attempt
-  for ((attempt = 0; attempt < 100; attempt++)); do
-    [[ ! -s "$address_file" ]] || return 0
+  for ((attempt = 0; attempt < attempts; attempt++)); do
+    "$@" && return 0
     kill -0 "$pid" 2>/dev/null || break
     sleep 0.1
   done
-  echo "::error::Could not start the local Nightly IMAP fixture" >&2
+  echo "::error::$message" >&2
+  return 1
+}
+
+address_ready() { [[ -s "$1" ]]; }
+
+await_address() {
+  local address_file=$1 pid=$2
+  await_ready "Could not start the local Nightly IMAP fixture" "$pid" 100 address_ready "$address_file"
+}
+
+# OpenCode marks a remote MCP server `failed` if it connects before the daemon
+# binds, and opencode_live.py does not retry that state, so the port must be
+# open before `opencode service start`.
+port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
+
+# await_port HOST PORT PID NAME LOG... waits up to 30 s; on timeout it prints
+# the daemon logs, then fails with an ::error:: line naming NAME.
+await_port() {
+  local host=$1 port=$2 pid=$3 name=$4 log
+  shift 4
+  await_ready "Timed out waiting for $name to listen on $host:$port" "$pid" "${AWAIT_PORT_ATTEMPTS:-300}" port_open "$host" "$port" && return 0
+  for log in "$@"; do
+    echo "::group::$name log: $log" >&2
+    cat "$log" >&2 || true
+    echo "::endgroup::" >&2
+  done
   return 1
 }
 
@@ -105,7 +134,9 @@ EOF
   "${local_env[@]}" voxd --port "$VOXD_PORT" >"$state/vox.log" 2>&1 &
   "${local_env[@]}" quarryd --port 0 >"$state/quarry.log" 2>&1 &
   "${local_env[@]}" luxd-hub >"$state/lux.log" 2>&1 &
+  local lux_pid=$!
   "${local_env[@]}" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a luxd-display >"$state/lux-display.log" 2>&1 &
+  await_port 127.0.0.1 8430 "$lux_pid" lux "$state/lux.log" "$state/lux-display.log"
 
   opencode service start
   python3 -B scripts/opencode.py smoke --nightly

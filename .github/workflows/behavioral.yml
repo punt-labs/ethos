@@ -99,12 +99,23 @@ jobs:
               checks: [.checks[] | del(.parent, .child)]
             }' "$receipt" >"$destination/${run_dir##*/}.json"
           done
+          # Lux daemon logs show the daemon side of a failed lux connection.
+          # The daemons run with OPENAI_API_KEY and CONTEXT7_API_KEY unset
+          # (scripts/ci-opencode.sh local_env), so the logs hold no secrets.
+          for log in lux lux-display; do
+            if [[ -f "$RUNNER_TEMP/ethos-opencode/$log.log" ]]; then
+              mkdir -p "$destination"
+              cp "$RUNNER_TEMP/ethos-opencode/$log.log" "$destination/$log.log"
+            fi
+          done
       - name: Upload OpenCode smoke receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: opencode-smoke-receipts
-          path: ${{ runner.temp }}/opencode-receipts/*.json
+          path: |
+            ${{ runner.temp }}/opencode-receipts/*.json
+            ${{ runner.temp }}/opencode-receipts/*.log
           if-no-files-found: ignore
           retention-days: 7
 
