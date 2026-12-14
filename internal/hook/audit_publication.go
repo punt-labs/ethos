@@ -693,7 +693,7 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 	}
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	git := func(args ...string) ([]byte, error) {
-		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	hasHead, err := headExists(env, checkout)
 	if err != nil {
@@ -725,6 +725,7 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 		searched = append(searched, more...)
 	}
 	seenDir, seenBlob := map[string]bool{}, map[string]bool{}
+	var blobs []string
 	for _, dir := range searched {
 		if seenDir[dir] {
 			continue
@@ -742,20 +743,30 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 				continue
 			}
 			seenBlob[e.blob] = true
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			b, err := git("cat-file", "blob", e.blob)
-			if err != nil {
-				return nil, fmt.Errorf("reading committed audit copy %s: %w", name, err)
-			}
-			for _, raw := range bytes.Split(b, []byte("\n")) {
-				k, ok := rowKey(raw)
-				if ok && want(guard != nil && guardChanges(guard, raw)) {
-					keys[k] = true
-				}
+			blobs = append(blobs, e.blob)
+		}
+	}
+	if len(blobs) == 0 {
+		return keys, nil
+	}
+	// One git process reads every committed copy, however many there are.
+	err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+		_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
+		return err
+	}, blobs, func(blob string, body []byte) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		for _, raw := range bytes.Split(body, []byte("\n")) {
+			k, ok := rowKey(raw)
+			if ok && want(guard != nil && guardChanges(guard, raw)) {
+				keys[k] = true
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading the committed audit copies: %w", err)
 	}
 	return keys, nil
 }
