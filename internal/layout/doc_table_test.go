@@ -17,10 +17,10 @@ var (
 	braces      = regexp.MustCompile(`\{([^{}]*)\}`)
 )
 
-// docRow is one row of a markdown table in docs/storage-layout.md: the
-// backticked path patterns of its Destination cell and its Sharing cell.
+// docRow is one row of a markdown table in docs/storage-layout.md: every
+// backticked span of its Destination cell, expanded, and its Sharing cell.
 type docRow struct {
-	paths   []string
+	spans   []string
 	sharing string
 }
 
@@ -37,40 +37,20 @@ func expandBraces(s string) []string {
 	return out
 }
 
-// docPaths returns the file patterns a cell names: backticked spans that start
-// at .punt-labs, with "<x>" placeholders as "*", braces expanded, and the
-// C/ and S/ checkout prefixes dropped. Directories (trailing slash), prose
-// ("...") and other files are not patterns.
-func docPaths(cell string) []string {
+// docSpans returns the backticked spans of a cell with the C/ and S/ checkout
+// prefixes dropped, "<x>" placeholders as "*", and braces expanded. Prose
+// (a space) and elisions ("...") are not paths.
+func docSpans(cell string) []string {
 	var out []string
 	for _, m := range backtick.FindAllStringSubmatch(cell, -1) {
 		span := strings.TrimPrefix(strings.TrimPrefix(m[1], "C/"), "S/")
-		if !strings.HasPrefix(span, ".punt-labs/") || strings.HasSuffix(span, "/") ||
-			strings.ContainsAny(span, " ") || strings.Contains(span, "...") {
+		if strings.Contains(span, " ") {
 			continue
 		}
-		span = placeholder.ReplaceAllString(span, "*")
-		out = append(out, expandBraces(span)...)
-	}
-	return out
-}
-
-func readStorageLayout(t *testing.T) string {
-	t.Helper()
-	data, err := os.ReadFile("../../docs/storage-layout.md")
-	require.NoError(t, err)
-	return string(data)
-}
-
-// docDirs returns the directories the doc names in backticks, such as
-// ".punt-labs/ethos/talents/", with braces and placeholders expanded.
-func docDirs(text string) []string {
-	var out []string
-	for _, m := range backtick.FindAllStringSubmatch(text, -1) {
-		span := strings.TrimPrefix(strings.TrimPrefix(m[1], "C/"), "S/")
-		if strings.HasPrefix(span, ".punt-labs/") && strings.HasSuffix(span, "/") && !strings.Contains(span, " ") &&
-			strings.Count(span, "/") >= 3 { // ".punt-labs/ethos/" alone would cover every entry
-			out = append(out, expandBraces(placeholder.ReplaceAllString(span, "*"))...)
+		for _, s := range expandBraces(placeholder.ReplaceAllString(span, "*")) {
+			if !strings.Contains(s, "...") {
+				out = append(out, s)
+			}
 		}
 	}
 	return out
@@ -78,16 +58,17 @@ func docDirs(text string) []string {
 
 func storageLayoutRows(t *testing.T) []docRow {
 	t.Helper()
-	data := readStorageLayout(t)
+	data, err := os.ReadFile("../../docs/storage-layout.md")
+	require.NoError(t, err)
 	var rows []docRow
-	for _, line := range strings.Split(data, "\n") {
+	for _, line := range strings.Split(string(data), "\n") {
 		cells := strings.Split(line, "|")
 		// "| Data | Destination | Sharing |" has five parts around its pipes.
-		if len(cells) != 5 || !strings.Contains(cells[2], "`") {
+		if len(cells) != 5 {
 			continue
 		}
-		if p := docPaths(cells[2]); len(p) > 0 {
-			rows = append(rows, docRow{paths: p, sharing: strings.TrimSpace(cells[3])})
+		if s := docSpans(cells[2]); len(s) > 0 {
+			rows = append(rows, docRow{spans: s, sharing: strings.TrimSpace(cells[3])})
 		}
 	}
 	return rows
@@ -96,7 +77,7 @@ func storageLayoutRows(t *testing.T) []docRow {
 // sharingClass is the class a Sharing cell states, or 0 when it states none.
 func sharingClass(s string) layout.Class {
 	switch {
-	case strings.HasPrefix(s, "Source"):
+	case strings.HasPrefix(s, "Source"), strings.HasPrefix(s, "Intended source"):
 		return layout.Source
 	case strings.HasPrefix(s, "Blame"):
 		return layout.Blame
@@ -110,59 +91,71 @@ func sharingClass(s string) layout.Class {
 // one-segment wildcard in Table, so a stand-in name takes its place.
 func concrete(p string) string { return strings.ReplaceAll(p, "*", "x") }
 
+// covers reports whether the row documents pattern: it writes the pattern (with
+// or without its .punt-labs/ethos or .punt-labs/local/ethos prefix), or names a
+// directory of three or more segments holding it (".punt-labs/ethos/talents/"
+// covers ".punt-labs/ethos/talents/*.md"). A short name such as CLAUDE.md or
+// .gitignore is covered only by a row that spells it, never by prose elsewhere.
+func (r docRow) covers(pattern string) bool {
+	for _, s := range r.spans {
+		if strings.HasSuffix(s, "/") {
+			if strings.Count(s, "/") >= 3 && strings.HasPrefix(pattern, s) {
+				return true
+			}
+			continue
+		}
+		for _, prefix := range []string{"", ".punt-labs/ethos/", ".punt-labs/local/ethos/"} {
+			if prefix+s == pattern {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // TestStorageLayoutDocMatchesTable keeps docs/storage-layout.md and
-// layout.Table from drifting: every path the doc gives a class must classify
-// that way, and every tracked-class Table entry must be written in the doc.
+// layout.Table from drifting. Every tracked-class Table entry must be covered
+// by a doc row, and no covering row may state a different class; every path a
+// doc row gives a class must classify that way.
 func TestStorageLayoutDocMatchesTable(t *testing.T) {
 	rows := storageLayoutRows(t)
 	require.NotEmpty(t, rows, "found no path rows in docs/storage-layout.md")
 
-	documented := map[string]bool{}
-	for _, r := range rows {
-		want := sharingClass(r.sharing)
-		for _, p := range r.paths {
-			documented[p] = true
-			if want == 0 {
-				continue
-			}
-			got, e, ok := layout.Classify(concrete(p))
-			if !ok || got != want {
-				t.Errorf("docs/storage-layout.md says %s is %s; layout.Table gives %s (entry %q, matched %v)",
-					p, want, got, e.Pattern, ok)
-			}
-		}
-	}
-
-	text := placeholder.ReplaceAllString(readStorageLayout(t), "*")
-	dirs := docDirs(readStorageLayout(t))
-	var missing []string
+	var problems []string
 	for _, e := range layout.Table {
-		if e.Fallback || e.Temp || e.Class == layout.Never || documented[e.Pattern] {
+		if e.Fallback || e.Temp || e.Class == layout.Never {
 			continue
 		}
-		if !coveredByDoc(e.Pattern, dirs, text) {
-			missing = append(missing, e.Pattern)
+		covered := false
+		for _, r := range rows {
+			if !r.covers(e.Pattern) {
+				continue
+			}
+			covered = true
+			if want := sharingClass(r.sharing); want != 0 && want != e.Class {
+				problems = append(problems, "docs/storage-layout.md says "+e.Pattern+" is "+want.String()+
+					" (row sharing "+r.sharing+"); layout.Table says "+e.Class.String())
+			}
+		}
+		if !covered {
+			problems = append(problems, "layout.Table entry not written in docs/storage-layout.md: "+e.Pattern)
 		}
 	}
-	sort.Strings(missing)
-	if len(missing) > 0 {
-		t.Errorf("layout.Table entries not written in docs/storage-layout.md:\n%s", strings.Join(missing, "\n"))
-	}
-}
 
-// coveredByDoc reports whether the doc documents pattern: it names a directory
-// holding the pattern's files (".../talents/" covers ".../talents/*.md"), or it
-// writes the pattern in prose, with or without its .punt-labs/ethos prefix.
-func coveredByDoc(pattern string, dirs []string, text string) bool {
-	for _, d := range dirs {
-		if strings.HasPrefix(pattern, d) {
-			return true
+	for _, r := range rows {
+		want := sharingClass(r.sharing)
+		if want == 0 {
+			continue
+		}
+		for _, s := range r.spans {
+			if strings.HasSuffix(s, "/") || !(strings.HasPrefix(s, ".punt-labs/") || strings.HasPrefix(s, ".claude/")) {
+				continue
+			}
+			if got, _, ok := layout.Classify(concrete(s)); !ok || got != want {
+				problems = append(problems, "docs/storage-layout.md says "+s+" is "+want.String()+"; layout.Table gives "+got.String())
+			}
 		}
 	}
-	for _, prefix := range []string{"", ".punt-labs/ethos/", ".punt-labs/local/ethos/"} {
-		if strings.Contains(text, strings.TrimPrefix(pattern, prefix)) {
-			return true
-		}
-	}
-	return false
+	sort.Strings(problems)
+	require.Empty(t, problems, strings.Join(problems, "\n"))
 }
