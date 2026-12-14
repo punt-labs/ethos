@@ -37,7 +37,11 @@ import (
 // *os.Root or *os.File method that creates or changes a file (called, or held
 // as a value and called later), writes through a value whose type is *os.File
 // or *bufio.Writer, uses io.Copy, io.CopyN, io.CopyBuffer, io.WriteString,
-// fmt.Fprint* or an io.WriterTo's WriteTo into one, or calls a registered sink.
+// fmt.Fprint* or an io.WriterTo's WriteTo into one, writes through an encoder,
+// compressor, csv writer or logger built over one (json, yaml, xml, gob, gzip,
+// zlib, flate, tar, csv, log), passes one to a function that takes it as an
+// io.Writer (the call writes what its other arguments and receiver carry), or
+// calls a registered sink.
 // A function reached through a variable (wf := os.WriteFile; wf(...)) is the
 // function assigned to the variable. An unregistered writer must call a
 // redaction choke point, and the data of each write (os.WriteFile's second
@@ -70,9 +74,9 @@ import (
 //   - Writers that are not a file type: a write through an io.Writer whose
 //     dynamic type is a file, but which is only ever typed io.Writer or
 //     io.WriteCloser and never assigned a file visibly (a parameter, a field
-//     of interface type, a channel); a json.Encoder, yaml.Encoder or
-//     csv.Writer over a file; a net or syscall write (syscall.Write,
-//     unix.Pwrite); mmap; a file reopened through /proc/self/fd.
+//     of interface type, a channel) and is not handed a file at a call site; a
+//     net or syscall write (syscall.Write, unix.Pwrite); mmap; a file reopened
+//     through /proc/self/fd.
 //   - Data that does not flow through a variable: bytes stored in a field of a
 //     struct other than a payload struct and read back through another path
 //     (s.buf = Prose(x) in one function, os.WriteFile(p, s.buf) in another is
@@ -187,7 +191,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.extractHandoffRuntime":      exempt("extracts a digest-pinned runtime archive into a private staging tree; redacting it would alter the runtime"),
 	"internal/hook.writeRuntimeMember":         exempt("writes one member of a digest-pinned runtime archive into a private staging tree; payload from the archive stream the digest verified").rawWrite("Copy", 1, "one member of the digest-pinned runtime archive, copied from the verified stream"),
 	"internal/hook.writeHandoffDataFile":       exempt("writes one member of digest-checked public data into the private data mount; payload from the verified archive stream"),
-	"internal/hook.runHandoffSandbox":          exempt("writes status lines to the inherited status pipe, fd 3, which is not a file; the one line that carries error text passes it through redact.Prose").rawWrite("Fprintln", 1, "a status line to the inherited status pipe, fd 3, which is no file").rawWrite("Fprintf", 2, "status lines to the inherited status pipe, fd 3, which is no file; the line that carries error text passes it through redact.Prose"),
+	"internal/hook.runHandoffSandbox":          exempt("writes status lines to the inherited status pipe, fd 3, which is not a file; the one line that carries error text passes it through redact.Prose").rawWrite("Fprintln", 1, "a status line to the inherited status pipe, fd 3, which is no file").rawWrite("Fprintf", 2, "status lines to the inherited status pipe, fd 3, which is no file; the line that carries error text passes it through redact.Prose").rawWrite("enterHandoffSandbox", 1, "hands the status pipe, fd 3, which is no file, to the sandbox entry point beside the sandbox's own paths, manifest and argv; the entry point writes only status lines to it"),
 	"internal/hook.appendEnvDefault":           exempt("appends one fixed export line to Claude Code's session-local environment file when it lacks that key; payload from the constant gitOptionalLocksExport its caller passes, and the file is never a repository record"),
 	"internal/hook.writeAgentFileWithRename":   exempt("stages a generated .claude/agents definition; payload from identity content, which is operator-authored and out of scope (identity graph)"),
 	"internal/hook.handoffSystemMemo.save":     guardOnly("saves a machine-local sandbox memo of file paths and stat identities, leak-checked with LeakRule; it is no record", "internal/redact.LeakRule").rawWrite("Write", 1, "the JSON memo of file paths and stat identities, leak-checked with LeakRule"),
@@ -202,7 +206,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.handoffRuntime.extractLocked": exempt("extracts digest-pinned runtime bytes into a private sandbox tree; redacting them would alter the runtime"),
 	"internal/hook.handoffRuntime.install":       exempt("installs the exact digest-pinned runtime archive in the machine-local store; it does not author a record"),
 	"internal/hook.handoffData.install":          exempt("installs exact public HTTPS data with freshness and digest metadata in local storage; redacting the payload would alter the mounted data"),
-	"internal/hook.liveApprovalPolicy.Approve":   exempt("stores a machine-local authorization with a Git directory identity, checkset slug, revision and grant ID; writes no policy content"),
+	"internal/hook.liveApprovalPolicy.Approve":   exempt("stores a machine-local authorization with a Git directory identity, checkset slug, revision and grant ID; writes no policy content").rawWrite("Encode", 1, "the authorization record: a Git directory identity, checkset slug, revision and grant ID, encoded into a private staging file; machine-local"),
 	"internal/hook.darwinLiveEvents.barrier":     exempt("writes an empty private FSEvents marker before removing its temporary directory; writes no record"),
 	"internal/hook.mountHandoffProcAndDev":       exempt("creates empty mount targets for device files inside the private sandbox"),
 	"internal/hook.mountHandoffSystem":           exempt("writes synthetic passwd and group files and creates empty bind targets inside the private sandbox; it does not write records").rawWrite("WriteFile", 2, "the synthetic passwd and group files of the private sandbox; constant account data"),

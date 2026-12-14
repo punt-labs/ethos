@@ -863,6 +863,16 @@ func (c *flowCtx) writeData(call *ast.CallExpr) ([]ast.Expr, bool) {
 				write = true
 				data = append(data, args[1:]...)
 			}
+		case "encoding/json.Encoder.Encode", "gopkg.in/yaml.v3.Encoder.Encode", "encoding/xml.Encoder.Encode",
+			"encoding/xml.Encoder.EncodeElement", "encoding/gob.Encoder.Encode",
+			"compress/gzip.Writer.Write", "compress/zlib.Writer.Write", "compress/flate.Writer.Write",
+			"archive/tar.Writer.Write", "encoding/csv.Writer.Write", "encoding/csv.Writer.WriteAll",
+			"log.Logger.Print", "log.Logger.Printf", "log.Logger.Println":
+			// A writer that wraps a file writes what it is handed into the file.
+			if recv != nil && c.isFileWriter(recv, 0) {
+				write = true
+				data = append(data, args...)
+			}
 		default:
 			if tg.fn.Name() == "WriteTo" && len(args) == 1 && c.isFileWriter(args[0], 0) {
 				write = true
@@ -881,6 +891,9 @@ func (c *flowCtx) writeData(call *ast.CallExpr) ([]ast.Expr, bool) {
 				} else {
 					data = append(data, call) // a missing data argument is never redacted
 				}
+			} else if d, ok := c.fileArgWrite(tg, args, recv); ok {
+				write = true
+				data = append(data, d...)
 			}
 		}
 	}
@@ -961,12 +974,12 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 			}
 			// A *bufio.Writer with no visible origin (a parameter) may wrap a
 			// file; the scan counts it as one.
-			if tk == "bufio.Writer" && len(recs) == 0 {
+			if wrapperTypes[tk] && len(recs) == 0 {
 				return true
 			}
 		}
 	}
-	if _, ok := e.(*ast.SelectorExpr); ok && tk == "bufio.Writer" {
+	if _, ok := e.(*ast.SelectorExpr); ok && wrapperTypes[tk] {
 		return true // a field of unknown origin
 	}
 	if u, ok := e.(*ast.UnaryExpr); ok {
@@ -977,8 +990,7 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 			if tg.fn == nil {
 				continue
 			}
-			switch funcKey(tg.fn) {
-			case "io.MultiWriter", "bufio.NewWriter", "bufio.NewWriterSize", "bufio.NewReadWriter":
+			if wrapperCtors[funcKey(tg.fn)] {
 				for _, a := range call.Args {
 					if c.isFileWriter(a, depth+1) {
 						return true
@@ -1816,4 +1828,91 @@ func registeredWrites(k string, fi *funcInfo, e writerEntry, flowOf func(callSit
 		}
 	}
 	return bad
+}
+
+// wrapperCtors are the functions that wrap a writer: the result writes to the
+// file the argument is. The call itself writes nothing.
+var wrapperCtors = map[string]bool{
+	"io.MultiWriter": true, "bufio.NewWriter": true, "bufio.NewWriterSize": true, "bufio.NewReadWriter": true,
+	"encoding/json.NewEncoder": true, "gopkg.in/yaml.v3.NewEncoder": true, "encoding/xml.NewEncoder": true,
+	"encoding/gob.NewEncoder": true, "compress/gzip.NewWriter": true, "compress/gzip.NewWriterLevel": true,
+	"compress/zlib.NewWriter": true, "compress/zlib.NewWriterLevel": true, "compress/zlib.NewWriterLevelDict": true,
+	"compress/flate.NewWriter": true, "archive/tar.NewWriter": true, "encoding/csv.NewWriter": true, "log.New": true,
+}
+
+// wrapperTypes are the types of the values wrapperCtors return. One with no
+// visible origin (a parameter, a field) may wrap a file, and the scan counts it
+// as one.
+var wrapperTypes = map[string]bool{
+	"bufio.Writer": true, "encoding/json.Encoder": true, "gopkg.in/yaml.v3.Encoder": true,
+	"encoding/xml.Encoder": true, "encoding/gob.Encoder": true, "compress/gzip.Writer": true,
+	"compress/zlib.Writer": true, "compress/flate.Writer": true, "archive/tar.Writer": true,
+	"encoding/csv.Writer": true, "log.Logger": true,
+}
+
+// fileArgWrite reports whether a call hands a file to a callee that takes it as
+// a writer interface, which writes into it what the other arguments and the
+// receiver carry: emit(f, raw) with emit(w io.Writer, s string). The callee
+// cannot be told apart from a function that writes only constants, so the call
+// is a write of its other arguments. A call that passes only the file and
+// constants-free types (a wrapper constructor, a sync) carries no data and is
+// not a write; a callee that takes the file as an *os.File is analysed on its
+// own.
+func (c *flowCtx) fileArgWrite(tg target, args []ast.Expr, recv ast.Expr) ([]ast.Expr, bool) {
+	k := funcKey(tg.fn)
+	if wrapperCtors[k] {
+		return nil, false
+	}
+	sig, ok := tg.fn.Type().(*types.Signature)
+	if !ok {
+		return nil, false
+	}
+	info := c.p.unit.info
+	var data []ast.Expr
+	file := false
+	for i, a := range args {
+		if i < sig.Params().Len() && !(sig.Variadic() && i >= sig.Params().Len()-1) &&
+			hasWriteMethod(sig.Params().At(i).Type()) && c.isFileWriter(a, 0) {
+			file = true
+			continue
+		}
+		if carriesNoText(info.TypeOf(a)) {
+			continue
+		}
+		data = append(data, a)
+	}
+	if !file {
+		return nil, false
+	}
+	if recv != nil && !c.isFileWriter(recv, 0) {
+		data = append(data, recv)
+	}
+	return data, len(data) > 0
+}
+
+// hasWriteMethod reports whether t is an interface with a Write method.
+func hasWriteMethod(t types.Type) bool {
+	it, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	for i := 0; i < it.NumMethods(); i++ {
+		if it.Method(i).Name() == "Write" {
+			return true
+		}
+	}
+	return false
+}
+
+// carriesNoText reports whether a value of type t is a context, a number or a
+// bool: it cannot hold the text of a record.
+func carriesNoText(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	if typeKey(t) == "context.Context" {
+		return true
+	}
+	b, ok := t.Underlying().(*types.Basic)
+	return ok && b.Info()&types.IsString == 0
 }
