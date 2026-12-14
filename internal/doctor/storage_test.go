@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -407,6 +408,8 @@ func TestCheckStorageAgreesWithRepairInEveryState(t *testing.T) {
 					checkout = phys(t) // markers live in the checkout, stamps in the store
 				}
 				tc.setup(t, checkout)
+				// The engine serves a store only once it has a .punt-labs directory.
+				require.NoError(t, os.MkdirAll(filepath.Join(store, ".punt-labs"), 0o755))
 				mode, err := autorepair.RepairModeFor(checkout)
 				require.NoError(t, err)
 				require.Equal(t, tc.mode, mode, "the repair decision for this state")
@@ -540,4 +543,31 @@ func TestCheckStorageNamesLiveResidualsBesideAStaleStamp(t *testing.T) {
 	assert.Equal(t, "WARN", r.Status)
 	assert.Contains(t, r.Detail, "layout v", "the stale stamp is named")
 	assert.Contains(t, r.Detail, "local zone is not ignored", "the live finding is named too")
+}
+
+// Where the store has no .punt-labs directory the engine serves no repository
+// and writes no repository stamp, so doctor expects none. A linked worktree
+// enabled personally beside a main checkout that never used ethos is such a
+// case.
+func TestCheckStorageExpectsNoStampWhereTheEngineServesNoRepository(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	main, wt := filepath.Join(base, "main"), filepath.Join(base, "wt")
+	require.NoError(t, os.MkdirAll(main, 0o755))
+	git := func(args ...string) {
+		out, gerr := exec.Command("git", append([]string{"-C", main, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput()
+		require.NoError(t, gerr, string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "init")
+	git("worktree", "add", "-q", wt)
+	_, err = enable.EnableLocal(wt, false)
+	require.NoError(t, err)
+	g := filepath.Join(base, "global")
+	writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+
+	r := CheckStorage(resolve.Located{Store: main, Checkout: wt}, g)
+	assert.NotContains(t, r.Detail, "no layout stamp for the repository store")
+	assert.Equal(t, "PASS", r.Status, r.Detail)
 }

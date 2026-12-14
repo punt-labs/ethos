@@ -74,3 +74,12 @@ func stampTracked(ctx context.Context, roots resolve.Located, path string) bool 
 	}
 	return pathTracked(tracked, dir, path)
 }
+
+// ServesRepository reports whether the engine runs the repository pass for
+// roots: the store has a .punt-labs directory and a layout. It is the engine's
+// own predicate; doctor asks it so it never expects a stamp the engine does not
+// write.
+func ServesRepository(roots resolve.Located) bool {
+	r, _ := repositoryTarget(roots)
+	return r != nil
+}

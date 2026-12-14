@@ -29,6 +29,9 @@ func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
 	if _, err := os.Lstat(filepath.Join(checkout, ".git")); err != nil {
 		return nil
 	}
+	if !ServesRepository(roots) {
+		return nil // the engine runs no repository pass here
+	}
 	mode, merr := RepairModeFor(checkout)
 	if merr != nil || mode == RepairOff {
 		return nil

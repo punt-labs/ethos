@@ -62,7 +62,7 @@ func CheckStorage(loc resolve.Located, global string) Result {
 			}
 			mode = m
 		}
-		if mode != autorepair.RepairOff {
+		if mode != autorepair.RepairOff && autorepair.ServesRepository(loc) {
 			rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
 			if mode == autorepair.RepairPersonal && (rerr != nil || !rs.Current()) {
 				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
