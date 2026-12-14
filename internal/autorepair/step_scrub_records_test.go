@@ -137,6 +137,45 @@ func TestScrubRecords_Corpus(t *testing.T) {
 	}
 }
 
+// TestScrubRecords_RewritesOnlyTheCredential runs the upgrade through
+// EnsureUnbounded's step on a repository that holds planted credentials: each
+// planted record differs from its original only inside the planted text, no
+// fragment of the credential remains, the record still parses, and a second
+// run changes nothing (PL-2173).
+func TestScrubRecords_RewritesOnlyTheCredential(t *testing.T) {
+	env := stage34(t, "v4.17.0")
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	planted := plantLeaks34(t, env)
+	segment := "token " + fakeToken34 + " in " + home + "/work/notes "
+	before := map[string]string{}
+	for _, p := range planted {
+		before[p] = read34(t, p)
+	}
+
+	out := run34(t, "scrub-records", env)
+	assert.Equal(t, len(planted), out.Items)
+	assert.Empty(t, out.Residuals)
+
+	for p, was := range before {
+		now := read34(t, p)
+		pre := 0
+		for pre < len(was) && pre < len(now) && was[pre] == now[pre] {
+			pre++
+		}
+		suf := 0
+		for suf < len(was)-pre && suf < len(now)-pre && was[len(was)-1-suf] == now[len(now)-1-suf] {
+			suf++
+		}
+		changed := was[pre : len(was)-suf]
+		assert.Contains(t, segment, changed, "%s: only the planted text may change", p)
+		assert.NotContains(t, now, strings.Repeat("FAKE", 3), "%s: no fragment of the credential", p)
+		_, err := mission.DecodeContractStrict([]byte(now), p)
+		assert.NoError(t, err, "%s still parses", p)
+	}
+	assert.Zero(t, run34(t, "scrub-records", env).Items, "second run is a no-op")
+}
+
 func TestScrubRecords_CleanSnapshotsChangeNothing(t *testing.T) {
 	for _, v := range []string{"v4.21.0", "v4.22.1"} {
 		t.Run(v, func(t *testing.T) {
