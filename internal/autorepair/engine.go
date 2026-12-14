@@ -207,9 +207,14 @@ func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
 
 // withGuard folds the personal zone guard into an Ensure result.
 func (o options) withGuard(ctx context.Context, roots resolve.Located, global string, res Result, err error) (Result, error) {
+	if roots.Err() != nil {
+		return res, err
+	}
 	release, busy, lerr := o.guardLocks(roots, global)
 	if lerr != nil {
-		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
+		if roots.Err() == nil {
+			newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
+		}
 		res.Residuals = append(res.Residuals, actionableResidual(stepGitignore, "guard-lock",
 			"cannot take the repair lock: "+redact.Prose(lerr.Error()),
 			"fix the permissions of the machine-local zone (.punt-labs/local), then run any ethos command"))
@@ -1013,7 +1018,10 @@ var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true,
 // another process holds one: the guard waits for the next command, as the pass
 // does. Where there is no guard to run it takes nothing.
 func (o options) guardLocks(roots resolve.Located, global string) (release func(), busy bool, failure error) {
-	if !o.personal || global == "" || roots.Err() != nil || roots.Checkout == "" {
+	if err := roots.Err(); err != nil {
+		return nil, false, err // the engine logged the located failure
+	}
+	if !o.personal || global == "" || roots.Checkout == "" {
 		return nil, false, nil
 	}
 	r, policy := repositoryTarget(roots)
