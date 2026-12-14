@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,6 +76,57 @@ func TestDisableRefusedLinkChangesNothing(t *testing.T) {
 		}
 		assert.False(t, exists(filepath.Join(root, ".punt-labs/ethos/opt-out")), "optOut=%v", optOut)
 	}
+}
+
+// info/exclude that cannot be written is a failure of the lock step. Enable
+// names that step; disable only warns, because the user must be able to leave.
+func breakExclude(t *testing.T, root string) {
+	t.Helper()
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	require.NoError(t, os.RemoveAll(exclude))
+	require.NoError(t, os.MkdirAll(exclude, 0o755))
+}
+
+func TestEnableNamesTheLockStepWhenExcludeFails(t *testing.T) {
+	root := gitRepo(t)
+	breakExclude(t, root)
+	_, err := Enable(root)
+	require.Error(t, err)
+	assert.NoFileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"))
+
+	// The shared step itself, with an exclude that fails only there.
+	root = gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte("/x\n"), 0o644))
+	breakExclude(t, root)
+	err = ensureSharedLockExcludes(root, &fileTransaction{}, false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "sibling lock")
+	assert.Contains(t, err.Error(), ".CLAUDE.md.punt-import.lock")
+	err = ensureSharedLockExcludes(root, &fileTransaction{}, false)
+	assert.NotContains(t, err.Error(), "personal scope requires")
+}
+
+func TestDisableWarnsWhenLockExcludeFails(t *testing.T) {
+	root := gitRepo(t)
+	_, err := Enable(root)
+	require.NoError(t, err)
+	breakExclude(t, root)
+	rep, err := Disable(root, false)
+	require.NoError(t, err, "a lock that cannot be excluded must not trap the user in an enabled repo")
+	assert.False(t, exists(filepath.Join(root, markerRel)))
+	assert.Contains(t, strings.Join(rep.Warnings, "\n"), ".CLAUDE.md.punt-import.lock")
+	assert.Contains(t, strings.Join(rep.Warnings, "\n"), "sibling lock")
+}
+
+func TestForcedDisableWithoutHooksDirStillTriesTheLockExclude(t *testing.T) {
+	root := gitRepo(t)
+	_, err := Enable(root)
+	require.NoError(t, err)
+	t.Setenv("PATH", t.TempDir()) // no git: the hooks directory is unverified
+	rep, err := Disable(root, true)
+	require.NoError(t, err)
+	joined := strings.Join(rep.Warnings, "\n")
+	assert.Contains(t, joined, ".CLAUDE.md.punt-import.lock", "the warning names the locks that are not ignored")
 }
 
 func TestFailedOptOutDisableRemovesTheLocksItCreated(t *testing.T) {

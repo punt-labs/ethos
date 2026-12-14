@@ -410,15 +410,16 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		return rep, err
 	}
 
-	// With the hooks directory unverified (degraded lookup) git cannot be
-	// asked for ignore rules either; the lock is left as it is.
-	if hooksDir != "" {
-		if err := ensureSharedLockExcludes(repoRoot, &tx, true); err != nil {
-			return rep, err
-		}
+	// Disable must always be able to leave, so a lock that cannot be kept out
+	// of git status is a warning, not a refusal. With the hooks directory
+	// unverified (git failed) this usually fails too, and the warning names the
+	// locks the user may need to ignore or delete.
+	if err := ensureSharedLockExcludes(repoRoot, &tx, true); err != nil {
+		rep.Warnings = append(rep.Warnings, err.Error())
 	}
 
-	// Settings first: a refusal aborts before anything else changes.
+	// The CLAUDE.md link was checked above, so this settings edit is the first
+	// write that can still fail; the transaction rolls it back.
 	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, legacyEnvDefaults, p)
 	if err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)

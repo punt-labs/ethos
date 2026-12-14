@@ -203,11 +203,24 @@ func ensureLockExcludes(root string, tx *fileTransaction, existingOnly bool, hos
 }
 
 func ensurePersonalLockExcludes(root string, tx *fileTransaction, existingOnly bool) error {
-	return ensureLockExcludes(root, tx, existingOnly, localHost, localSettings)
+	if err := ensureLockExcludes(root, tx, existingOnly, localHost, localSettings); err != nil {
+		return fmt.Errorf("keeping the sibling lock files out of git status: %w", err)
+	}
+	return nil
 }
 
+// sharedLockNames are the sibling locks the shared (project-scope) host files
+// take, relative to the checkout root.
+var sharedLockNames = []string{".CLAUDE.md.punt-import.lock", ".claude/.settings.json.punt-import.lock"}
+
+// ensureSharedLockExcludes keeps the shared hosts' sibling locks out of git
+// status. The error names the lock step: the underlying messages come from the
+// personal-scope checks and would otherwise mislead.
 func ensureSharedLockExcludes(root string, tx *fileTransaction, existingOnly bool) error {
-	return ensureLockExcludes(root, tx, existingOnly, "CLAUDE.md", ".claude/settings.json")
+	if err := ensureLockExcludes(root, tx, existingOnly, "CLAUDE.md", ".claude/settings.json"); err != nil {
+		return fmt.Errorf("keeping the sibling lock files %s out of git status: %w", strings.Join(sharedLockNames, ", "), err)
+	}
+	return nil
 }
 
 func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) error {
