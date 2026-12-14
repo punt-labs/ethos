@@ -70,7 +70,7 @@ func TestUnstageDirtyPublications_ExcludesAConcurrentStaging(t *testing.T) {
 			tx := audit.BeginIndexTx(p)
 			defer tx.Close()
 			var removals []fileRemoval
-			unstaged, _, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}}, tx, &removals)
+			unstaged, _, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}}, tx, &removals, new([]string))
 			require.NoError(t, err)
 			require.NoError(t, tx.Commit())
 

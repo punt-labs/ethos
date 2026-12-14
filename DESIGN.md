@@ -14506,6 +14506,14 @@ reported by the staging that follows.
 `TestMissionCloseIsTheFirstToReportAWithheldRow` run it through the real hook
 and binary.
 
+The unstage step scans every dated directory of a session that holds a staged
+path, whether or not the archive or the work tree has that directory: the index
+names them. Rows of a dropped copy are archived first, and only rows the archive
+reader accepts are written (a ts that parses, no duplicate JSON key, no trailing
+data, one payload per ts). A refused row is not kept; the notice names it by line
+and digest, never its content (`TestSealUnstagesAnAddressCopyUnderADateWithNoArchive`,
+`TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive`).
+
 The address pass does not treat an image scale name (`icon@2x.png`,
 `sprite@1.5x.webp`) as an address: a match is kept only when its domain, minus
 the final label, is only scale factors and the final label is an image or asset

@@ -197,3 +197,87 @@ func TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops(t *testing.T) {
 	assert.Contains(t, archived[50], "alice@example.com")
 	assert.Contains(t, archived, int64(60), "the clean row is kept too")
 }
+
+// TestSealUnstagesAnAddressCopyUnderADateWithNoArchive: the stream's archive is
+// under one date; an older release staged an address-bearing copy under another
+// date, where there is no archive directory and no work-tree file. The index
+// alone knows it, and the next commit would publish it.
+func TestSealUnstagesAnAddressCopyUnderADateWithNoArchive(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+
+	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
+	older := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-01-s", audit.SessionChunkFile(50, 60))
+	rel, err := filepath.Rel(root, older)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(older), 0o700))
+	require.NoError(t, os.WriteFile(older, []byte(dirty+toolRow(60, "Read")), 0o600))
+	gitOK(t, root, "add", "-f", "--", rel)
+	require.NoError(t, os.Remove(older))
+	require.NoError(t, os.Remove(filepath.Dir(older)))
+
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.NoError(t, err)
+	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), rel, "the address copy is out of the index")
+	gitOK(t, root, "commit", "-q", "-m", "next")
+	found, _ := gitTry(root, "grep", "-l", "alice@example.com", "HEAD") // exit 1 means no match
+	assert.Empty(t, found, "no address is in HEAD")
+}
+
+// TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive: a staged-only
+// copy holds an address row and a row whose JSON repeats a key. The archive
+// reader refuses such a row, so importing it would fail every later read. It is
+// withheld and reported, the copy is still unstaged, and later seals succeed.
+func TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+
+	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
+	dup := `{"ts":"` + audit.FormatLineTS(60) + `","session":"s","tool":"Read","tool":"Write","record":"full"}` + "\n"
+	file := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(50, 60))
+	rel, err := filepath.Rel(root, file)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(dirty+dup), 0o600))
+	gitOK(t, root, "add", "-f", "--", rel)
+	require.NoError(t, os.Remove(file))
+
+	res, err := SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.NoError(t, err)
+	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), rel, "the copy is unstaged")
+	assert.Len(t, res.RefusedRows, 1)
+	assert.Contains(t, res.Notice(), "not valid audit rows")
+	assert.NotContains(t, res.Notice(), "alice", "the notice never quotes a row")
+	chunks, err := audit.ReadStreamForPublication(context.Background(), p, s, archiveDir)
+	require.NoError(t, err, "the archive still reads")
+	archived := map[int64]bool{}
+	for _, c := range chunks {
+		for _, l := range c {
+			archived[l.TS] = true
+		}
+	}
+	assert.True(t, archived[50], "the address row is kept locally")
+	assert.False(t, archived[60], "the unreadable row is not imported")
+
+	_, err = SealRepoWithPolicy(p, now.Add(time.Minute), SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+	require.NoError(t, err, "a second seal succeeds")
+	gitOK(t, root, "commit", "-q", "-m", "next", "--allow-empty")
+}

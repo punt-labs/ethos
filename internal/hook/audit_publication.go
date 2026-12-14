@@ -111,9 +111,9 @@ type treeEntry struct{ mode, blob string }
 // session, a legacy log.jsonl, an agent's artifacts/*.jsonl. The work-tree file
 // of a dropped copy is deleted only while it still holds the bytes that were
 // classified, so a local edit survives; the local archive keeps the original
-// rows. A stream whose archive holds no chunk it owns has nothing to publish
-// and git is not consulted for it; the archive, not the work tree, says so.
-func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive, tx *audit.IndexTx, removals *[]fileRemoval) (unstaged, inHistory []string, err error) {
+// rows. Every dated directory of the stream is scanned, including one the index
+// holds and neither the archive nor the work tree does: the index says.
+func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive, tx *audit.IndexTx, removals *[]fileRemoval, rejected *[]string) (unstaged, inHistory []string, err error) {
 	checkout := tx.Checkout()
 	// Every read and change below is made on tx's candidate index, with the
 	// index lock held from the first of them: what is classified is what is
@@ -129,32 +129,72 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 	hasHead, headChecked := false, false
 	// A session that spans dated archive directories has a published directory
 	// for each, and an older release may have staged a copy in any of them.
-	var scans []streamArchive
+	type scan struct {
+		entry streamArchive
+		dir   string // slash path relative to the checkout
+	}
+	var scans []scan
+	seenDir := map[string]bool{}
+	add := func(e streamArchive, dir string) {
+		k := e.stream.Key() + "\x00" + dir
+		if !seenDir[k] {
+			seenDir[k] = true
+			scans = append(scans, scan{entry: e, dir: dir})
+		}
+	}
+	slashDir := func(d string) (string, error) {
+		rel, err := filepath.Rel(audit.ArchiveRoot(p), d)
+		if err != nil {
+			return "", err
+		}
+		dirRel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
+		if err != nil {
+			return "", err
+		}
+		return filepath.ToSlash(dirRel), nil
+	}
 	for _, e := range archives {
-		scans = append(scans, e)
+		d, err := slashDir(e.dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		add(e, d)
 		dirs, err := audit.StreamDirs(p, e.stream)
 		if err != nil {
 			return nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
 		}
-		for _, d := range dirs {
-			if r, err := filepath.Rel(audit.ArchiveRoot(p), d); err == nil && filepath.IsLocal(r) && d != e.dir {
-				scans = append(scans, streamArchive{stream: e.stream, dir: d})
+		for _, sd := range dirs {
+			if r, err := filepath.Rel(audit.ArchiveRoot(p), sd); err == nil && filepath.IsLocal(r) && sd != e.dir {
+				d, err := slashDir(sd)
+				if err != nil {
+					return nil, nil, err
+				}
+				add(streamArchive{stream: e.stream, dir: sd}, d)
+			}
+		}
+		// An older release may have staged a copy under a date this checkout has
+		// no directory for, in the archive or the work tree. The index says.
+		if e.stream.Namespace != audit.MissionNS {
+			sessions, err := slashDir(filepath.Dir(e.dir))
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := git("ls-files", "-z", "--", sessions)
+			if err != nil {
+				return nil, nil, fmt.Errorf("listing the staged audit copies of %s: %w", e.stream.Key(), err)
+			}
+			for _, rec := range strings.Split(string(out), "\x00") {
+				if rec == "" {
+					continue
+				}
+				if d := path.Dir(rec); path.Dir(d) == sessions && audit.SessionDirMatches(path.Base(d), e.stream.Session) {
+					add(e, d)
+				}
 			}
 		}
 	}
-	for _, entry := range scans {
-		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
-		if err != nil {
-			return unstaged, inHistory, err
-		}
-		dirRel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
-		if err != nil {
-			return unstaged, inHistory, err
-		}
-		dir := filepath.ToSlash(dirRel)
-		if !holdsOwnedChunk(entry.stream, dir, entry.dir) {
-			continue
-		}
+	for _, sc := range scans {
+		entry, dir := sc.entry, sc.dir
 		if !headChecked {
 			env, err := tx.Env()
 			if err != nil {
@@ -234,8 +274,12 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		// can be gone and the archive may never have held it. Archive the rows
 		// first, so dropping the copy loses none.
 		for _, name := range dropped {
-			if err := importStagedRows(p, entry, classified[name]); err != nil {
+			refused, err := importStagedRows(p, entry, classified[name])
+			if err != nil {
 				return unstaged, inHistory, fmt.Errorf("keeping the rows of %s before it is unstaged: %w", name, err)
+			}
+			for _, r := range refused {
+				*rejected = append(*rejected, name+": "+r)
 			}
 		}
 		env, err := tx.Env()
@@ -258,40 +302,67 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 // included: the archive is private, and the guard applies to what is published
 // from it. A timestamp the archive already holds keeps the archive's row: the
 // audit identity is one payload per timestamp.
-func importStagedRows(p layout.Policy, entry streamArchive, body []byte) error {
+//
+// A line the archive reader would refuse (no parseable ts, a duplicate JSON key,
+// trailing data, or a second payload at a ts this copy already holds) is never
+// written: one such line would fail every later read of the stream. It is
+// returned in refused, named by position and digest and never quoted, so the
+// caller can report it. The staged copy is dropped either way.
+func importStagedRows(p layout.Policy, entry streamArchive, body []byte) (refused []string, err error) {
 	archived, err := archivedTimestamps(p, entry)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var missing []audit.Line
+	held := map[int64][]byte{}
+	n := 0
 	for _, raw := range bytes.Split(body, []byte("\n")) {
 		if len(bytes.TrimSpace(raw)) == 0 {
 			continue
+		}
+		n++
+		refuse := func(why string) {
+			refused = append(refused, fmt.Sprintf("line %d (sha256 %.12x) %s", n, sha256.Sum256(raw), why))
 		}
 		var h struct {
 			TS string `json:"ts"`
 		}
 		if err := json.Unmarshal(raw, &h); err != nil {
+			refuse("is not a JSON object")
 			continue
 		}
 		ts, err := audit.ParseLineTS(h.TS)
 		if err != nil {
+			refuse("has no parseable ts")
+			continue
+		}
+		payload, err := audit.CanonicalPayload(raw)
+		if err != nil {
+			refuse(err.Error())
 			continue
 		}
 		// One payload per timestamp: the archive's row at ts stands.
 		if archived[ts] {
 			continue
 		}
+		if prev, dup := held[ts]; dup {
+			if !bytes.Equal(prev, payload) {
+				refuse("repeats a ts with a different payload")
+			}
+			continue
+		}
+		held[ts] = payload
 		missing = append(missing, audit.Line{TS: ts, Raw: append([]byte(nil), raw...)})
 	}
 	if len(missing) == 0 {
-		return nil
+		return refused, nil
 	}
+	sort.SliceStable(missing, func(i, j int) bool { return missing[i].TS < missing[j].TS })
 	if err := audit.InvalidateAppendFloor(p, entry.stream); err != nil {
-		return err
+		return refused, err
 	}
 	name := policyChunkName(entry.stream, missing[0].TS, missing[len(missing)-1].TS)
-	return audit.WriteLocalAtomic(p, filepath.Join(entry.dir, name), auditLinesBytes(missing))
+	return refused, audit.WriteLocalAtomic(p, filepath.Join(entry.dir, name), auditLinesBytes(missing))
 }
 
 // archivedTimestamps returns the timestamps of the rows in the stream's local
@@ -778,23 +849,6 @@ func committedAmong(checkout string, names []string) ([]string, error) {
 		}
 	}
 	return held, nil
-}
-
-// holdsOwnedChunk reports whether the directory abs has a chunk file that
-// stream s writes in the slash directory dir. It is given the stream's local
-// archive directory: the archive is the source of truth for what the stream
-// has sealed, and so for whether an older release can have staged a copy.
-func holdsOwnedChunk(s audit.Stream, dir, abs string) bool {
-	entries, err := os.ReadDir(abs)
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if !e.IsDir() && ownsChunk(s, dir, path.Join(dir, e.Name())) {
-			return true
-		}
-	}
-	return false
 }
 
 // ownsChunk reports whether name, a slash path relative to the checkout, is a

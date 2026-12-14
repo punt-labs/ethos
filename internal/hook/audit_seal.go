@@ -53,6 +53,10 @@ type SealResult struct {
 	// change: published before the guard knew the field. They are history, are
 	// left, and are reported once so they can be scrubbed forward.
 	PublishedBefore []WithheldRow
+	// RefusedRows names the lines of an unstaged copy that could not be kept in
+	// the local archive because the archive reader would refuse them. They are
+	// named by position and digest, never quoted.
+	RefusedRows []string
 	// Unstaged lists the staged publication copies, relative to the checkout,
 	// that held a row the guard would change and were dropped from the index.
 	Unstaged []string
@@ -115,6 +119,10 @@ func (r SealResult) Notice() string {
 	if len(r.Unstaged) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: unstaged %d audit copy(ies) whose content the current redaction removes: %s\n",
 			len(r.Unstaged), strings.Join(r.Unstaged, ", "))
+	}
+	if len(r.RefusedRows) > 0 {
+		fmt.Fprintf(&b, "ethos: audit seal: %d line(s) of an unstaged audit copy are not valid audit rows and were not kept: %s\n",
+			len(r.RefusedRows), strings.Join(r.RefusedRows, "; "))
 	}
 	if len(r.Replaced) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: replaced %d audit copy(ies) whose content the current redaction removes: %s\n",
