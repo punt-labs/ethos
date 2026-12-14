@@ -44,6 +44,14 @@ var (
 	ErrUnverifiable = errors.New("cannot verify that a link stays out of git data")
 )
 
+// CheckLink returns the refusal Register or Deregister would give for a host
+// link that escapes its directory or reaches git data, without touching
+// anything, so a caller can refuse before its first write.
+func CheckLink(path string) error {
+	_, _, err := resolveTarget(path)
+	return err
+}
+
 // Preflight returns an error wrapping ErrUnclosedFence when Register would
 // refuse to append line to the CLAUDE.md at path, so enable can refuse before
 // it changes anything else. Register repeats the check under the lock.

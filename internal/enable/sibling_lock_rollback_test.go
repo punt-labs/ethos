@@ -45,6 +45,38 @@ func TestFailedPersonalEnableRemovesTheLocksItCreated(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(root, "CLAUDE.local.md"))
 }
 
+// A refused CLAUDE.md link must stop disable before it writes anything:
+// settings.json and info/exclude stay byte-identical, with and without opt-out.
+func TestDisableRefusedLinkChangesNothing(t *testing.T) {
+	for _, optOut := range []bool{false, true} {
+		root := gitRepo(t)
+		_, err := Enable(root)
+		require.NoError(t, err)
+		outside := filepath.Join(t.TempDir(), "outside.md")
+		require.NoError(t, os.WriteFile(outside, []byte("x\n"), 0o644))
+		host := filepath.Join(root, "CLAUDE.md")
+		require.NoError(t, os.Remove(host))
+		if err := os.Symlink(outside, host); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		files := []string{
+			filepath.Join(root, ".claude", "settings.json"),
+			filepath.Join(root, ".git", "info", "exclude"),
+			filepath.Join(root, markerRel),
+		}
+		before := map[string]string{}
+		for _, f := range files {
+			before[f] = readFile(t, f)
+		}
+		_, err = DisableTo(root, root, false, optOut)
+		require.Error(t, err)
+		for _, f := range files {
+			assert.Equal(t, before[f], readFile(t, f), "optOut=%v: %s changed", optOut, f)
+		}
+		assert.False(t, exists(filepath.Join(root, ".punt-labs/ethos/opt-out")), "optOut=%v", optOut)
+	}
+}
+
 func TestFailedOptOutDisableRemovesTheLocksItCreated(t *testing.T) {
 	root := gitRepo(t)
 	_, err := Enable(root)

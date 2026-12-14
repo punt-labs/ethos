@@ -390,17 +390,24 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	}
 
 	host := filepath.Join(repoRoot, "CLAUDE.md")
+	// Refuse an escaping CLAUDE.md link before the first write, so a refusal
+	// cannot leave the repository half disabled.
+	if err := claudemd.CheckLink(host); err != nil {
+		return rep, fmt.Errorf("removing import line: %w", err)
+	}
 	tx := fileTransaction{p: p}
+	defer tx.finish(&resultErr)
+	settings := filepath.Join(repoRoot, ".claude", "settings.json")
+	snaps := []string{settings, layout.HostLockPath(host), layout.HostLockPath(settings)}
 	if recordOptOut {
-		defer tx.finish(&resultErr)
 		target, err := gitignoreTarget(host)
 		if err != nil {
 			return rep, err
 		}
-		settings := filepath.Join(repoRoot, ".claude", "settings.json")
-		if err := tx.snapshot(target, settings, layout.HostLockPath(host), layout.HostLockPath(settings)); err != nil {
-			return rep, err
-		}
+		snaps = append(snaps, target)
+	}
+	if err := tx.snapshot(snaps...); err != nil {
+		return rep, err
 	}
 
 	// With the hooks directory unverified (degraded lookup) git cannot be
