@@ -1,8 +1,8 @@
 package hook
 
 import (
-	"bytes"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,16 +43,13 @@ func TestUnreadableRecordIsAWarningNotAFailure(t *testing.T) {
 	require.NoError(t, err)
 	// A directory where the record should be makes it unreadable.
 	require.NoError(t, os.MkdirAll(cursor.path, 0o700))
-	var diag bytes.Buffer
-	old := sealDiag
-	sealDiag = &diag
-	t.Cleanup(func() { sealDiag = old })
+	var warnings []string
 
-	fresh, c := pendingOrWarn(p, s, "withheld", []int64{1, 2})
+	fresh, c := pendingOrWarn(p, s, "withheld", []int64{1, 2}, func(w string) { warnings = append(warnings, w) })
 
 	assert.Equal(t, []int64{1, 2}, fresh)
 	assert.Nil(t, c)
-	assert.Contains(t, diag.String(), cursor.path)
+	assert.Contains(t, strings.Join(warnings, "\n"), cursor.path)
 }
 
 // TestARowFoundAtArchiveAndAtPublicationIsReportedOnce: a row HEAD holds in a
@@ -63,9 +60,9 @@ func TestARowFoundAtArchiveAndAtPublicationIsReportedOnce(t *testing.T) {
 	root := t.TempDir()
 	p := hookPolicy(t, root, root, layout.RecordFull)
 	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
-	_, a, err := pendingReported(p, s, "predated", []int64{1, 2})
+	_, a, err := pendingReported(p, s, "predated", []int64{1, 2}, nil)
 	require.NoError(t, err)
-	_, b, err := pendingReported(p, s, "predated", []int64{2, 3})
+	_, b, err := pendingReported(p, s, "predated", []int64{2, 3}, nil)
 	require.NoError(t, err)
 	var res SealResult
 	res.addPublishedBefore(WithheldRow{Stream: "session s", TS: 1}, WithheldRow{Stream: "session s", TS: 2})
@@ -75,7 +72,7 @@ func TestARowFoundAtArchiveAndAtPublicationIsReportedOnce(t *testing.T) {
 	assert.Len(t, res.PublishedBefore, 3, "row 2 is one row")
 	require.NoError(t, res.Acknowledge())
 
-	fresh, _, err := pendingReported(p, s, "predated", []int64{1, 2, 3})
+	fresh, _, err := pendingReported(p, s, "predated", []int64{1, 2, 3}, nil)
 	require.NoError(t, err)
 	assert.Empty(t, fresh, "every row found by either pass is recorded")
 }

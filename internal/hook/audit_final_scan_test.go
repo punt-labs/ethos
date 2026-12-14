@@ -31,3 +31,35 @@ func TestPreCommitSealRechecksTheIndexWhenThereIsNothingToStage(t *testing.T) {
 	require.Error(t, err, "the commit is blocked: a flagged copy was staged after the scan")
 	assert.Contains(t, err.Error(), "staged audit copy")
 }
+
+// TestStagedCopyAfterTheScanIsAWarningWhenTheCommitIsNotBlocked: a seal that does
+// not block a commit (mission close, export) reports a flagged copy staged
+// between the first scan and the locked one as a warning and publishes nothing,
+// as it does for the first scan. It used to fail with "the commit is blocked"
+// though there is no commit.
+func TestStagedCopyAfterTheScanIsAWarningWhenTheCommitIsNotBlocked(t *testing.T) {
+	f := newBlockFixture(t)
+	opts := SealOptions{StartDate: func(string) string { return "2026-11-04" }}
+	opts.beforeStage = func() { f.stageIndexOnly(t, "elsewhere", addressRow(10)) }
+
+	res, err := SealRepoWithPolicy(f.p, f.now, opts)
+
+	require.NoError(t, err)
+	assert.Contains(t, res.Notice(), "publication skipped")
+	assert.Zero(t, res.ChunksStaged)
+}
+
+// TestBlockedCommitSaysTheIndexWasNotChanged: by the time the locked scan runs,
+// the seal has archived and written work-tree copies, so "nothing was changed"
+// is untrue. The index is what it promises to leave alone.
+func TestBlockedCommitSaysTheIndexWasNotChanged(t *testing.T) {
+	f := newBlockFixture(t)
+	opts := SealOptions{BlockStaged: true, StartDate: func(string) string { return "2026-11-04" }}
+	opts.beforeStage = func() { f.stageIndexOnly(t, "elsewhere", addressRow(10)) }
+
+	_, err := SealRepoWithPolicy(f.p, f.now, opts)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "the index was not changed")
+	assert.NotContains(t, err.Error(), "nothing was changed")
+}

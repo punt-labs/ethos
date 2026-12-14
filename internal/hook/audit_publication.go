@@ -25,10 +25,6 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
-// sealDiag receives the seal's one-line diagnostics that are not part of a
-// SealResult. Tests replace it.
-var sealDiag io.Writer = os.Stderr
-
 // withheldCursor is the saved record of the withheld rows of one stream, with
 // the rows a seal found added to it. It is written only when a caller has shown
 // those rows (SealResult.Acknowledge).
@@ -80,25 +76,31 @@ func (c withheldCursor) save() error {
 // and the cursor that records them once a caller has. It writes nothing, so a
 // caller that discards the result leaves the rows to be reported again.
 func pendingWithheld(p layout.Policy, s audit.Stream, ts []int64) ([]int64, *withheldCursor, error) {
-	return pendingReported(p, s, "withheld", ts)
+	return pendingReported(p, s, "withheld", ts, nil)
 }
 
 // pendingOrWarn is pendingReported for a seal that must go on without its
 // record: a record it cannot read is a warning naming the path, every row is
 // reported, and none is recorded, so the rows are reported again next time. A
 // record never blocks a commit.
-func pendingOrWarn(p layout.Policy, s audit.Stream, kind string, ts []int64) ([]int64, *withheldCursor) {
-	fresh, cursor, err := pendingReported(p, s, kind, ts)
+//
+// warn receives each warning, which the seal puts in SealResult.Warnings: a
+// caller with no terminal (an MCP tool) still shows it.
+func pendingOrWarn(p layout.Policy, s audit.Stream, kind string, ts []int64, warn func(string)) ([]int64, *withheldCursor) {
+	fresh, cursor, err := pendingReported(p, s, kind, ts, warn)
 	if err != nil {
-		fmt.Fprintf(sealDiag, "ethos: audit seal: %v; its rows are reported again at the next seal\n", err)
+		if warn != nil {
+			warn(fmt.Sprintf("%v; its rows are reported again at the next seal", err))
+		}
 		return ts, nil
 	}
 	return fresh, cursor
 }
 
 // pendingReported is pendingWithheld for any kind of row a seal reports once;
-// each kind has its own record.
-func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) ([]int64, *withheldCursor, error) {
+// each kind has its own record. A damaged record is reset and reported to warn,
+// which may be nil.
+func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64, warn func(string)) ([]int64, *withheldCursor, error) {
 	if len(ts) == 0 {
 		return nil, nil, nil
 	}
@@ -112,7 +114,9 @@ func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) (
 	default:
 		if err := json.Unmarshal(raw, &known); err != nil {
 			// A damaged record only means the rows are reported again.
-			fmt.Fprintf(sealDiag, "ethos: audit seal: withheld-row record %s is damaged (%v); it is reset and its rows are reported again\n", cursorPath, err)
+			if warn != nil {
+				warn(fmt.Sprintf("withheld-row record %s is damaged (%v); it is reset and its rows are reported again", cursorPath, err))
+			}
 			known = nil
 		}
 	}
@@ -346,8 +350,8 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		unstage = "Unstage them (the first commands keep the staged bytes that no work-tree file holds)"
 	}
 	return &stagedRefusal{
-		msg:     fmt.Sprintf("%s; the commit is blocked and nothing was changed. %s and commit again:%s", what, unstage, b.String()),
-		skipped: fmt.Sprintf("%s; nothing was published or changed. %s:%s", what, unstage, b.String()),
+		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
+		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),
 	}
 }
 
@@ -554,7 +558,7 @@ func escapeControl(s string) string {
 	return b.String()
 }
 
-// commitIndex installs tx. It is a variable-free wrapper so a test can make the
+// commitIndex installs tx. It is a package variable so a test can make the
 // install fail after the checks have run.
 var commitIndex = func(tx *audit.IndexTx) error { return tx.Commit() }
 
@@ -843,12 +847,14 @@ func rowKey(raw []byte) (string, bool) {
 // change. They were published before the guard knew the field; they are history
 // that the seal does not rewrite and must not be blocked by. It returns the
 // timestamps it removed, for the seal to report once. A row from a copy HEAD
-// does not hold is dropped too, without a report: it is an unpublished file the
-// user keeps in the work tree, and the seal leaves it alone.
-func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, dir string, pending []audit.Line) ([]audit.Line, []int64, error) {
+// does not hold is dropped too: it is an unpublished file the user keeps in the
+// work tree, and the seal leaves it alone. Those rows are the third value, so the
+// seal can say they exist in that file alone.
+func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, dir string, pending []audit.Line) ([]audit.Line, []int64, []audit.Line, error) {
 	root := p.CheckoutRecordRoot() + string(filepath.Separator)
 	var head map[string]bool
 	var before []int64
+	var workTreeOnly []audit.Line
 	kept := make([]audit.Line, 0, len(pending))
 	for _, l := range pending {
 		if !strings.HasPrefix(l.Source, root) {
@@ -858,7 +864,7 @@ func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.S
 		out, _, _ := guard(l.Raw)
 		changed, err := payloadChanged(l, out)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if !changed {
 			kept = append(kept, l)
@@ -866,7 +872,7 @@ func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.S
 		}
 		if head == nil {
 			if head, err = committedRowKeys(ctx, p, s, nil, dir, func(bool) bool { return true }); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		}
 		if k, ok := rowKey(l.Raw); ok && head[k] {
@@ -878,8 +884,9 @@ func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.S
 		// unstages it and leaves it there). It is not ours to rewrite and not a
 		// reason to refuse every later commit, and the seal never stages it, so
 		// the row neither archives nor publishes from here.
+		workTreeOnly = append(workTreeOnly, l)
 	}
-	return kept, before, nil
+	return kept, before, workTreeOnly, nil
 }
 
 // withheldNameTaken is the reason a row is withheld when the only name it could

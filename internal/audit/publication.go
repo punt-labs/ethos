@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,6 +56,7 @@ type IndexTx struct {
 	cand     string
 	env      []string
 	started  bool
+	warnings []string
 }
 
 // BeginIndexTx returns a transaction on the index of the checkout of p. It
@@ -76,6 +76,9 @@ func (t *IndexTx) Env() ([]string, error) {
 	}
 	return t.env, nil
 }
+
+// closeLock closes the lock file; tests replace it to fail the close.
+var closeLock = func(f *os.File) error { return f.Close() }
 
 func (t *IndexTx) start() error {
 	if t.started {
@@ -106,9 +109,15 @@ func (t *IndexTx) start() error {
 		return fmt.Errorf("taking publication index lock: %w", err)
 	}
 	t.lock = lock.Name()
-	if err := lock.Close(); err != nil {
-		os.Remove(t.lock)
-		return err
+	if err := closeLock(lock); err != nil {
+		// The lock is released here, once: the deferred Close must not remove it a
+		// second time, when it may be another git process's lock.
+		path := t.lock
+		t.lock = ""
+		if rmErr := os.Remove(path); rmErr != nil {
+			return fmt.Errorf("closing publication index lock: %w (removing %s also failed: %v)", err, path, rmErr)
+		}
+		return fmt.Errorf("closing publication index lock: %w", err)
 	}
 	t.index = index
 	t.started = true
@@ -208,16 +217,17 @@ func (t *IndexTx) Close() {
 	t.started = false
 }
 
-// closeDiag receives the warning for a file Close could not remove. Tests
-// replace it.
-var closeDiag io.Writer = os.Stderr
+// Warnings returns what Close could not do: each file it failed to remove. The
+// caller puts them in its result, since a caller with no terminal (an MCP tool)
+// shows nothing printed to stderr.
+func (t *IndexTx) Warnings() []string { return t.warnings }
 
 // remove deletes path. A file already gone is what Commit leaves; any other
 // failure is a warning naming the path, since a stale lock stops the next git
 // command.
 func (t *IndexTx) remove(path string) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintf(closeDiag, "ethos: audit publication: could not remove %s: %v\n", path, err)
+		t.warnings = append(t.warnings, fmt.Sprintf("audit publication: could not remove %s: %v", path, err))
 	}
 }
 

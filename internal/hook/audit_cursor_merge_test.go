@@ -14,9 +14,9 @@ import (
 // the second save must merge with what the first wrote, not replace it.
 func TestTwoSealsAcknowledgingFromOldSnapshotsKeepBothRows(t *testing.T) {
 	f := newBlockFixture(t)
-	_, first, err := pendingReported(f.p, f.s, "withheld", []int64{100})
+	_, first, err := pendingReported(f.p, f.s, "withheld", []int64{100}, nil)
 	require.NoError(t, err)
-	_, second, err := pendingReported(f.p, f.s, "withheld", []int64{200})
+	_, second, err := pendingReported(f.p, f.s, "withheld", []int64{200}, nil)
 	require.NoError(t, err)
 	require.NotNil(t, first)
 	require.NotNil(t, second)

@@ -235,20 +235,40 @@ func TestIndexTxCloseReportsAFileItCannotRemove(t *testing.T) {
 	// A non-empty directory where the candidate was makes os.Remove fail.
 	require.NoError(t, os.Remove(tx.cand))
 	require.NoError(t, os.MkdirAll(filepath.Join(tx.cand, "inner"), 0o700))
-	var diag bytes.Buffer
-	old := closeDiag
-	closeDiag = &diag
-	t.Cleanup(func() { closeDiag = old })
-
 	cand, lock := tx.cand, tx.lock
 
 	tx.Close()
 
-	require.Contains(t, diag.String(), cand)
+	require.Contains(t, strings.Join(tx.Warnings(), "\n"), cand, "the failed removal is a warning the caller can return")
 	_, err = os.Stat(lock)
 	require.True(t, os.IsNotExist(err), "the lock itself was removed")
 
-	diag.Reset()
+	n := len(tx.Warnings())
 	tx.Close()
-	require.Empty(t, diag.String(), "a released transaction removes and reports nothing")
+	require.Len(t, tx.Warnings(), n, "a released transaction removes and reports nothing")
+}
+
+// TestIndexTxFailedLockCloseReleasesTheLockOnce: when closing the lock file
+// fails, start removes the lock itself and forgets it. The deferred Close must not
+// remove it again, because by then it may be another git process's lock.
+func TestIndexTxFailedLockCloseReleasesTheLockOnce(t *testing.T) {
+	p, _, _ := publicationFixture(t)
+	old := closeLock
+	closeLock = func(f *os.File) error {
+		_ = f.Close()
+		return os.ErrInvalid
+	}
+	t.Cleanup(func() { closeLock = old })
+	tx := BeginIndexTx(p)
+
+	_, err := tx.Env()
+
+	require.Error(t, err)
+	lock := filepath.Join(tx.Checkout(), ".git", "index.lock")
+	_, statErr := os.Stat(lock)
+	require.True(t, os.IsNotExist(statErr), "start released the lock it took")
+	require.NoError(t, os.WriteFile(lock, []byte("another git"), 0o600))
+	tx.Close()
+	_, statErr = os.Stat(lock)
+	require.NoError(t, statErr, "Close left another process's lock alone")
 }

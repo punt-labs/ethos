@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,15 +73,12 @@ func TestPendingWithheld_NamesADamagedRecord(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(cursor.path), 0o700))
 	require.NoError(t, os.WriteFile(cursor.path, []byte("{not json"), 0o600))
 
-	var diag bytes.Buffer
-	old := sealDiag
-	sealDiag = &diag
-	t.Cleanup(func() { sealDiag = old })
+	var warnings []string
 
-	fresh, _, err := pendingWithheld(p, s, []int64{1})
+	fresh, _, err := pendingReported(p, s, "withheld", []int64{1}, func(w string) { warnings = append(warnings, w) })
 	require.NoError(t, err)
 	assert.Equal(t, []int64{1}, fresh)
-	assert.Contains(t, diag.String(), cursor.path)
+	assert.Contains(t, strings.Join(warnings, "\n"), cursor.path)
 }
 
 // TestSealResultNotice names every kind of row the seal reports.

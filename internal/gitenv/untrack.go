@@ -33,12 +33,6 @@ func UntrackPaths(ctx context.Context, repo string, paths []string) (removed, re
 	if err != nil {
 		return nil, nil, fmt.Errorf("selecting index to untrack from: %w", err)
 	}
-	return UntrackPathsIn(ctx, repo, env, paths)
-}
-
-// UntrackPathsIn is UntrackPaths against the index env selects, so a caller
-// that holds its own transaction on a candidate index removes from that one.
-func UntrackPathsIn(ctx context.Context, repo string, env []string, paths []string) (removed, refused []string, err error) {
 	for len(paths) > 0 {
 		if err := ctx.Err(); err != nil {
 			return removed, refused, err

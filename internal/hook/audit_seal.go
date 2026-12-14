@@ -34,6 +34,9 @@ type SealOptions struct {
 	// predated collects the timestamps of rows that were published before the
 	// current guard and are left as history.
 	predated *[]int64
+	// unarchived collects the flagged rows the seal left in a work-tree copy of
+	// the publication tree: they are in no archive.
+	unarchived *[]audit.Line
 
 	checkpointHistory bool
 	beforePublication func()
@@ -55,6 +58,10 @@ type SealResult struct {
 	// change: published before the guard knew the field. They are history, are
 	// left, and are reported once so they can be scrubbed forward.
 	PublishedBefore []WithheldRow
+	// Unarchived names flagged rows that exist only in a work-tree copy of the
+	// publication tree (Reason is that file): the seal archives and publishes
+	// neither, and reports them once.
+	Unarchived []WithheldRow
 	// Warnings are whole lines for the user that no row cursor tracks, such as
 	// a publication skipped for a staged copy. Notice includes them.
 	Warnings []string
@@ -110,6 +117,19 @@ func (r SealResult) Notice() string {
 				len(rows), reason, strings.Join(rows, ", "))
 		}
 	}
+	byFile := map[string][]string{}
+	var files []string
+	for _, w := range r.Unarchived {
+		if _, ok := byFile[w.Reason]; !ok {
+			files = append(files, w.Reason)
+		}
+		byFile[w.Reason] = append(byFile[w.Reason], fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS)))
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		fmt.Fprintf(&b, "ethos: audit seal: %d audit row(s) were not archived: they hold content the current redaction would change and exist only in the work-tree copy %s (%s)\n",
+			len(byFile[f]), f, strings.Join(byFile[f], ", "))
+	}
 	if len(r.PublishedBefore) > 0 {
 		rows := make([]string, 0, len(r.PublishedBefore))
 		for _, w := range r.PublishedBefore {
@@ -152,6 +172,9 @@ func (r SealResult) Acknowledge() error {
 	}
 	return errors.Join(errs...)
 }
+
+// warn adds a warning line the user must see.
+func (r *SealResult) warn(w string) { r.Warnings = append(r.Warnings, w) }
 
 // addPublishedBefore adds rows HEAD already holds in a copy the guard would
 // change. A row found both at archive time and at publication is reported once.

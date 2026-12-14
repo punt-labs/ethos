@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"bytes"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,10 +19,6 @@ import (
 func TestRepairSealDoesNotAcknowledgeWhatItWithheld(t *testing.T) {
 	f := newBlockFixture(t)
 	require.NoError(t, audit.WriteLocalAtomic(f.p, filepath.Join(f.archiveDir, audit.SessionChunkFile(50, 50)), []byte(addressRow(50))))
-	var diag bytes.Buffer
-	old := sealDiag
-	sealDiag = &diag
-	t.Cleanup(func() { sealDiag = old })
 
 	_, notes, err := autorepair.SealSession(f.p, "s", "2026-11-04", f.now)
 	require.NoError(t, err)

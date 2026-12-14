@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"bytes"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,15 +14,10 @@ import (
 func TestSkippedPublicationIsInTheResultNotOnlyOnStderr(t *testing.T) {
 	f := newBlockFixture(t)
 	f.stageIndexOnly(t, "elsewhere", addressRow(10))
-	var diag bytes.Buffer
-	old := sealDiag
-	sealDiag = &diag
-	t.Cleanup(func() { sealDiag = old })
 
 	res, err := SealRepoWithPolicy(f.p, f.now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
 
 	require.NoError(t, err)
 	assert.Contains(t, res.Notice(), "publication skipped")
 	assert.Contains(t, res.Notice(), "git rm --cached -f --", "and names the command that unstages it")
-	assert.Empty(t, diag.String(), "the notice is shown once, by whoever shows the result")
 }
