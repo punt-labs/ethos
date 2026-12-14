@@ -41,6 +41,13 @@ import (
 type PathRedactor struct {
 	Home string
 	Repo string
+
+	// ShapesOnly limits the credential pass of Content to credentials
+	// recognizable by their form (redact.SecretsShapes). The automatic
+	// storage upgrade sets it when it rewrites records already committed:
+	// a name-based match there is a guess, and a wrong guess silently edits
+	// reviewed history (DES-080 amendment, PL-2173).
+	ShapesOnly bool
 }
 
 // Text replaces every occurrence of the repo and home prefixes inside
@@ -171,7 +178,11 @@ func continuesComponent(rest string) bool {
 // the shared credential, email and foreign-home passes in
 // internal/redact. Text alone is for values known to be paths.
 func (r PathRedactor) Content(s string) string {
-	return untilStable(s, func(x string) string { return redact.Prose(r.Text(x)) })
+	prose := redact.Prose
+	if r.ShapesOnly {
+		prose = redact.ProseShapes
+	}
+	return untilStable(s, func(x string) string { return prose(r.Text(x)) })
 }
 
 // Placeholders a path-tagged value carries after Path, and what they stand

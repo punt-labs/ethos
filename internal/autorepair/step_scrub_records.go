@@ -16,6 +16,11 @@ func init() { Register(Step{Name: "scrub-records", Scope: ScopeRepository, Run: 
 // place, so the change appears as an ordinary diff (DES-080 decision 6). Items
 // counts files changed.
 //
+// It rewrites only what is certainly a credential (a token shape, a key block,
+// a URL password, an authorization header), a home path or an address. Text
+// that matches only by a credential-looking name (max_tokens=4096) is left
+// as committed and logged as name-match-kept (DES-080 amendment, PL-2173).
+//
 // A record whose writer lock is held, or a budget that ends before every record
 // is visited, defers the rest to the next run. A record that cannot be redacted
 // is left as it was and recorded as one residual; the files that could be
@@ -45,6 +50,9 @@ func runScrubRecords(ctx context.Context, env Env) (Outcome, error) {
 	}
 	for _, w := range mo.Warnings {
 		env.Log.Logf("scrub-records", "durability-unconfirmed", nil, errors.New(w))
+	}
+	for _, rel := range res.Review {
+		env.Log.Logf("scrub-records", "name-match-kept", []string{rel}, nil)
 	}
 	for _, rel := range res.Busy {
 		env.Log.Logf("scrub-records", "defer-busy", []string{rel}, nil)

@@ -70,6 +70,17 @@ const (
 	// nameRE is any identifier-ish run that contains a credential name.
 	nameRE = `[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*`
 
+	// bareMid and bareEnd build the bare (unquoted) value. A bare value
+	// stops at whitespace, a quote, a backtick (the close of an inline code
+	// span) and a backslash escape of a line break or tab (\n, \r, \t in a
+	// string that was serialized with its newlines escaped): none of them
+	// belongs to a credential, and consuming them corrupts the prose around
+	// it. It also may not end in punctuation that closes the surrounding
+	// text: , ; . ) } or the backtick.
+	bareMid   = `(?:[^\s"'\x60\\]|\\[^nrt\s"'\x60])`
+	bareEnd   = `(?:[^\s"',;.)}\x60\\]|\\[^nrt\s"'\x60])`
+	bareValue = bareMid + `*` + bareEnd
+
 	// valueRE is the value of an assignment, longest-form first: a quoted
 	// string (the quotes may themselves be backslash-escaped, as in JSON
 	// pasted into a shell argument), a shell substitution, or a bare run.
@@ -80,7 +91,7 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` + // $(cmd)
 		`|\$\{[^}]*\}` + // ${VAR}
 		`|["'][^\n]*` + // an opening quote with no close (a truncated preview): to line end
-		`|[^\s"']*[^\s"',;.)]` // bare; trailing punctuation is prose, not value
+		`|` + bareValue
 
 	// flagValueRE is valueRE for a --flag: a bare value that starts with
 	// '-' is the next flag, not a value.
@@ -91,7 +102,7 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` +
 		`|\$\{[^}]*\}` +
 		`|["'][^\n]*` +
-		`|[^\s\-"'](?:[^\s"']*[^\s"',;.)])?`
+		`|[^\s\-"'\x60\\](?:` + bareMid + `*` + bareEnd + `)?`
 )
 
 var (
@@ -142,6 +153,12 @@ var (
 	envAssign   = regexp.MustCompile(`(?i)(` + nameRE + `[ \t]*=[ \t]*)(` + valueRE + `)`)
 	colonAssign = regexp.MustCompile(`(?i)(\b` + nameRE + `[ \t]*:[ \t]*)(` + valueRE + `)`)
 
+	// queryAssign matches a credential-named URL query parameter, ?name=value
+	// or &name=value. Its value ends at '&' or '#', which end a query value,
+	// so the next parameter survives. It runs before envAssign, which then
+	// finds the value already redacted.
+	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)((?:[^\s"'&#\x60\\]|\\[^nrt])+)`)
+
 	// flagValue matches --name value.
 	flagValue = regexp.MustCompile(`(?i)(--[A-Za-z0-9_\-]*` + secretName + `[A-Za-z0-9_\-]*\s+)(` + flagValueRE + `)`)
 
@@ -176,24 +193,13 @@ var (
 	homeSlug = regexp.MustCompile("(^|[/\\s\"'=:(])-(?i:home|Users)-[^\\s/\"'`]+")
 )
 
-// SecretsString replaces credentials in s with SecretToken: the token
-// shapes, URL userinfo passwords, authorization headers, bearer tokens,
-// PEM and PGP private-key blocks, and the value of any NAME=value,
-// NAME = value, name: value, --name value, or "name": "value" whose name
-// contains token, secret, password, passwd, api_key, apikey, private_key,
-// or access_key (case-insensitive). Quotes may be backslash-escaped.
-//
-// A value that is a variable reference ($TOKEN, ${TOKEN}, $(pass show x))
-// or is already redacted is left alone, so the pass is idempotent and does
-// not mangle shell that fetches a secret instead of embedding one. A
-// '$'-prefixed value that is not a reference ($3cret) is a literal and is
-// redacted.
-//
-// Matching is by name, so it over-matches: max_tokens=4096 and
-// secret_manager: vault are redacted. The known false positives are
-// pinned in TestSecrets_KnownFalsePositives and
-// TestSecrets_ColonFormFalsePositives.
-func SecretsString(s string) string {
+// SecretsShapes replaces with SecretToken the credentials that are
+// recognizable by their own form, whatever name they sit under: the token
+// shapes, URL userinfo passwords, authorization headers, bearer tokens, and
+// PEM and PGP private-key blocks. A match is a credential, not ordinary text
+// that happens to be near a word like "token", so this is the pass a rewrite
+// of an already-committed record may trust (DES-080 amendment, PL-2173).
+func SecretsShapes(s string) string {
 	if strings.Contains(s, "-----BEGIN ") {
 		s = pemRE.ReplaceAllString(s, SecretToken)
 	}
@@ -215,6 +221,31 @@ func SecretsString(s string) string {
 	if strings.Contains(strings.ToLower(s), "bearer") {
 		s = bearer.ReplaceAllString(s, "${1}"+SecretToken)
 	}
+	return s
+}
+
+// SecretsString replaces credentials in s with SecretToken: the recognized
+// shapes of SecretsShapes, then the value of any NAME=value, NAME = value,
+// name: value, --name value, or "name": "value" whose name contains token,
+// secret, password, passwd, api_key, apikey, private_key, or access_key
+// (case-insensitive). Quotes may be backslash-escaped. A value stops at
+// whitespace, a quote, a backtick or an escaped line break, so the text
+// around a credential survives.
+//
+// A value that is a variable reference ($TOKEN, ${TOKEN}, $(pass show x))
+// or is already redacted is left alone, so the pass is idempotent and does
+// not mangle shell that fetches a secret instead of embedding one. A
+// '$'-prefixed value that is not a reference ($3cret) is a literal and is
+// redacted. GitHub's id-token: write|read|none is a permission, and
+// "?token= from" is a query parameter named in prose; neither is redacted.
+//
+// Matching is by name, so it still over-matches: max_tokens=4096 and
+// secret_manager: vault are redacted. The known false positives are
+// pinned in TestSecrets_KnownFalsePositives and
+// TestSecrets_ColonFormFalsePositives. This is the pass for text on its way
+// into a record; text already committed gets SecretsShapes only.
+func SecretsString(s string) string {
+	s = SecretsShapes(s)
 	if strings.Contains(s, ":") && strings.Contains(s, `"`) {
 		s = jsonPair.ReplaceAllString(s, `${1}"`+SecretToken+`"`)
 		if strings.Contains(s, `\"`) {
@@ -222,13 +253,14 @@ func SecretsString(s string) string {
 		}
 	}
 	if strings.Contains(s, "=") {
-		s = replaceValue(envAssign, s)
+		s = replaceValue(queryAssign, s, nil)
+		s = replaceValue(envAssign, s, spacedQueryValue)
 	}
 	if strings.Contains(s, ":") {
-		s = replaceValue(colonAssign, s)
+		s = replaceValue(colonAssign, s, permissionScope)
 	}
 	if strings.Contains(s, "--") {
-		s = replaceValue(flagValue, s)
+		s = replaceValue(flagValue, s, nil)
 	}
 	return s
 }
@@ -240,15 +272,48 @@ func keepValue(v string) bool {
 }
 
 // replaceValue rewrites the value (group 2) of each match of re to
-// SecretToken, unless keepValue.
-func replaceValue(re *regexp.Regexp, s string) string {
-	return re.ReplaceAllStringFunc(s, func(m string) string {
-		g := re.FindStringSubmatch(m)
-		if keepValue(g[2]) {
-			return m
+// SecretToken, unless keepValue or skip says the match is not a credential.
+// skip, when non-nil, is given s, the offset where the match starts, and the
+// match's groups. Only the value is replaced: every other byte of s survives.
+func replaceValue(re *regexp.Regexp, s string, skip func(s string, at int, name, val string) bool) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+		g1, g2 := s[m[2]:m[3]], s[m[4]:m[5]]
+		if keepValue(g2) || (skip != nil && skip(s, m[0], g1, g2)) {
+			continue
 		}
-		return g[1] + SecretToken
-	})
+		b.WriteString(s[last:m[4]])
+		b.WriteString(SecretToken)
+		last = m[5]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// permissionScope reports whether the match is a GitHub Actions permission,
+// id-token: write (or read or none). The name holds "token" but the value is
+// an access level, not a credential. Any other value under id-token is still
+// redacted.
+func permissionScope(_ string, _ int, name, val string) bool {
+	if val != "write" && val != "read" && val != "none" {
+		return false
+	}
+	return strings.EqualFold(strings.TrimRight(name, " \t:="), "id-token")
+}
+
+// spacedQueryValue reports whether the match is a URL query parameter with
+// blanks after the '=': ?token= followed by prose is an empty parameter named
+// in a sentence, not an assignment. A URL has no blanks, so the next word is
+// not its value.
+func spacedQueryValue(s string, at int, name, _ string) bool {
+	if at == 0 || (s[at-1] != '?' && s[at-1] != '&') {
+		return false
+	}
+	return strings.HasSuffix(name, " ") || strings.HasSuffix(name, "\t")
 }
 
 // IsSecretKey reports whether name is credential-bearing: it contains
@@ -735,6 +800,14 @@ func KeepsValue(tag, v string) bool { return keepsValue(tag, v) }
 // Idempotent.
 func Prose(s string) string {
 	s = SecretsString(s)
+	s = EmailPattern.ReplaceAllString(s, EmailToken)
+	return HomePaths(s)
+}
+
+// ProseShapes is Prose with the name-based credential pass left out: only a
+// credential recognizable by its form (SecretsShapes) is replaced. Idempotent.
+func ProseShapes(s string) string {
+	s = SecretsShapes(s)
 	s = EmailPattern.ReplaceAllString(s, EmailToken)
 	return HomePaths(s)
 }

@@ -13207,7 +13207,7 @@ Full writeups, including two historical exploit traces, are in
 
 ---
 
-## DES-079: What ethos puts in git — a blame tier by default, a trace tier by opt-in (amends DES-026, DES-054, DES-058, DES-070, DES-072, DES-075) (SETTLED; AMENDED 2026-11-09 by DES-084)
+## DES-079: What ethos puts in git — a blame tier by default, a trace tier by opt-in (amends DES-026, DES-054, DES-058, DES-070, DES-072, DES-075) (SETTLED; AMENDED 2026-11-09 by DES-084; 2026-12-13 PL-2173)
 
 **Status**: Settled 2026-10-23 by operator ruling; ADRs added to the blame
 tier 2026-10-24. Beads `ethos-g3g3` (implementation), `ethos-yjh0` (ADR
@@ -14092,6 +14092,47 @@ command, prompt or contract was committed verbatim.
   shape). The deposited guide will state that contracts and commands must
   not carry credentials (DES-079); the redactor is a backstop, not a
   licence.
+
+### Amendment 2026-12-13: the storage upgrade rewrites committed records only for recognized credentials (PL-2173)
+
+**Finding.** The name-based credential pass (decision 2) treats a credential-looking
+name followed by any value as a secret. Run unasked by the automatic storage upgrade
+(`scrub-records`, decision 6) over committed records, it rewrote ordinary text:
+`id-token: write` (a GitHub Actions permission), `?token= from access log` (an empty
+query parameter named in prose), and, through value matching that ran on past the
+value, a closing backtick, an escaped `\n` and the words after it. The edits landed
+in reviewed, committed history with no one asking for them.
+
+**Why the run-to-run difference.** The scrub runs only when the layout stamp
+(`<store>/.punt-labs/local/ethos/layout.yaml`) is absent or older, and the stamp is
+untracked. A run that finds a current stamp, or that an MCP or hook call skipped
+because the checkout is off, leaves a record intact; a fresh clone, a new worktree, or
+a deferred step (lock busy, budget spent) leaves no stamp, so the next run scrubs.
+Verified with one binary: stamp present, record unchanged; stamp removed, record
+rewritten.
+
+**Decision.** Redaction on new writes is unchanged: every writer applies all passes
+(decision 2). The upgrade, which rewrites records already committed, applies only
+what is certainly a credential, an address or a home path: the token shapes, URL
+passwords, authorization and bearer values, and key blocks (`redact.SecretsShapes`,
+`redact.ProseShapes`, `PathRedactor.ShapesOnly`). A match that rests on a
+credential-looking name alone is left as committed and logged as `name-match-kept`
+in the repair log; the stamp is still written. The explicit `ethos mission scrub
+--apply` keeps the full pass, because a person asked for it.
+
+**Why.** `docs/storage-layout.md` says the upgrade never touches accepted results and
+history, stages nothing and keeps no backup: a rewrite there cannot be undone from
+the upgrade, and decision 6 already accepts that history is not rewritten, so the
+working-tree edit removes nothing already pushed. A real credential by form is worth
+that cost; a guess by name is not, and the pattern has a pinned list of known false
+positives (`max_tokens=4096`) that will always grow. Reporting keeps the signal
+without the edit.
+
+**Matcher fixes (same change).** A bare value stops at whitespace, a quote, a
+backtick and an escaped line break or tab, and does not end in `,;.)}`; a query
+value ends at `&` or `#`; `id-token: write|read|none` and `?token= <prose>` are not
+credentials; replacement edits only the value's bytes. Pinned in
+`internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
 
 ---
 

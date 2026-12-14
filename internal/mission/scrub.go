@@ -84,6 +84,10 @@ type ScrubResult struct {
 	// path was visited.
 	Busy        []string
 	Interrupted bool
+	// Review holds the paths where the name-based credential pass would have
+	// changed a record the automatic scrub left alone (see PathRedactor.ShapesOnly).
+	// The step reports them; it never rewrites them.
+	Review []string
 	// Failed counts the paths that could not be redacted, Refused those among
 	// them the write guard refused, and Unwritable those the filesystem would
 	// not read or write.
@@ -107,6 +111,9 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 	if err != nil {
 		return res, out, fmt.Errorf("scrubbing %s: %w", repoRoot, err)
 	}
+	// The upgrade runs unasked, over records already committed: it rewrites
+	// only what is certainly a credential, and reports the rest.
+	r.ShapesOnly = true
 	if strings.TrimSpace(globalRoot) == "" {
 		return res, out, fmt.Errorf("scrubbing %s: the global store root is required for the record locks", repoRoot)
 	}
@@ -122,7 +129,10 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 			res.Interrupted = true
 			break
 		}
-		did, err := s.scrubFileTry(r, rel, &out)
+		did, review, err := s.scrubFileTry(r, rel, &out)
+		if review {
+			res.Review = append(res.Review, rel)
+		}
 		switch {
 		case errors.Is(err, ErrLockBusy):
 			res.Busy = append(res.Busy, rel)
@@ -149,20 +159,20 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 
 // scrubFileTry is scrubFile under the locks the file's writers take, taken
 // without waiting.
-func (s *Store) scrubFileTry(r PathRedactor, rel string, out *MutationOutcome) (bool, error) {
+func (s *Store) scrubFileTry(r PathRedactor, rel string, out *MutationOutcome) (did, review bool, err error) {
 	if err := rejectSymlinkedPath(s.checkoutRoot, rel); err != nil {
-		return false, err
+		return false, false, err
 	}
 	if s.missionDirAbsent(rel) {
-		return scrubFileOutcome(r, s.policy, rel, false, out)
+		did, err = scrubFileOutcome(r, s.policy, rel, false, out, &review)
+		return did, review, err
 	}
-	var did bool
-	err := s.withRecordLocksTry(rel, func() error {
+	err = s.withRecordLocksTry(rel, func() error {
 		var err error
-		did, err = scrubFileOutcome(r, s.policy, rel, false, out)
+		did, err = scrubFileOutcome(r, s.policy, rel, false, out, &review)
 		return err
 	})
-	return did, err
+	return did, review, err
 }
 
 // withRecordLocksTry is withRecordLocks without waiting: the same locks, in the
@@ -378,12 +388,15 @@ func scrubFile(r PathRedactor, repoRoot, rel string, dryRun bool) (bool, error) 
 }
 
 func scrubFileWithPolicy(r PathRedactor, p layout.Policy, rel string, dryRun bool) (bool, error) {
-	return scrubFileOutcome(r, p, rel, dryRun, nil)
+	return scrubFileOutcome(r, p, rel, dryRun, nil, nil)
 }
 
 // scrubFileOutcome is scrubFileWithPolicy. A nil mo keeps the stderr warning
 // of the original API; a non-nil mo collects it instead and prints nothing.
-func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome) (bool, error) {
+//
+// When r is ShapesOnly and review is non-nil, *review is set if the full
+// credential pass would have produced different content than the one written.
+func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome, review *bool) (bool, error) {
 	if _, err := p.LockPath("mission-summary", "missions"); err != nil {
 		return false, err
 	}
@@ -396,24 +409,16 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 	if err != nil {
 		return false, err
 	}
-	f := r.Content
-	var out []byte
-	switch path.Ext(rel) {
-	case ".jsonl":
-		out, _, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
-	case ".yaml":
-		// The record's type supplies the modes, as in the writer: path
-		// fields get the path pass only and IDs and enums are kept.
-		var redacted bool
-		out, redacted, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
-		if err == nil && redacted && strings.HasSuffix(rel, "contract.yaml") {
-			err = checkScrubbedContract(data, out)
-		}
-	default:
-		out = []byte(f(string(data)))
-	}
+	out, err := scrubContent(r, r.Content, rel, data)
 	if err != nil {
 		return false, err
+	}
+	if r.ShapesOnly && review != nil {
+		full := r
+		full.ShapesOnly = false
+		if all, err := scrubContent(full, full.Content, rel, data); err == nil && !bytes.Equal(all, out) {
+			*review = true
+		}
 	}
 	// The file is judged by what the sink would write: its canonical form. A
 	// file the passes left alone is still rewritten when its bytes differ
@@ -439,4 +444,26 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 		return false, err
 	}
 	return true, nil
+}
+
+// scrubContent redacts the bytes of one tracked record with f, the content
+// pass, and r's path pass, as the record's type directs.
+func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte) ([]byte, error) {
+	var out []byte
+	var err error
+	switch path.Ext(rel) {
+	case ".jsonl":
+		out, _, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
+	case ".yaml":
+		// The record's type supplies the modes, as in the writer: path
+		// fields get the path pass only and IDs and enums are kept.
+		var redacted bool
+		out, redacted, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
+		if err == nil && redacted && strings.HasSuffix(rel, "contract.yaml") {
+			err = checkScrubbedContract(data, out)
+		}
+	default:
+		out = []byte(f(string(data)))
+	}
+	return out, err
 }
