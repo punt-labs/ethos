@@ -99,6 +99,62 @@ func TestFullPublicationWithholdsSealedRowsTheGuardWouldChange(t *testing.T) {
 	requireNoAddressInGit(t, root)
 }
 
+// TestFullPublicationReplacesAStagedCopyHoldingAnAddress: the previous release
+// under record: full already staged an eligible copy of the whole chunk,
+// including a row whose address it did not sweep. The next commit must not
+// carry that copy: its tree holds no address, the stale entry is dropped from
+// the index, the local archive keeps the original row, and the clean row is
+// still published.
+func TestFullPublicationReplacesAStagedCopyHoldingAnAddress(t *testing.T) {
+	require.NotEmpty(t, ethosBinary, "acceptance requires the real CLI")
+	p, s := repositoryAuditCLI(t, "full")
+	root := filepath.Dir(filepath.Dir(p.RecordRoot()))
+	require.NoError(t, os.WriteFile(filepath.Join(p.RecordRoot(), "enabled"), nil, 0o600))
+	dir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	dirty := `{"ts":"` + audit.FormatLineTS(1000) + `","session":"fixture","tool":"Grep","tool_input":{"pattern":"mail ` + withheldAddr + `"},"record":"full"}`
+	clean := `{"ts":"` + audit.FormatLineTS(2000) + `","session":"fixture","tool":"Edit","tool_input":{"file_path":"example.go"},"record":"full"}`
+	chunk := []byte(dirty + "\n" + clean + "\n")
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(dir, audit.SessionChunkFile(1000, 2000)), chunk))
+
+	// The old release's copy: the whole chunk, at the path it chose.
+	rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
+	require.NoError(t, err)
+	stale := filepath.Join(p.CheckoutRecordRoot(), rel, audit.SessionChunkFile(1000, 2000))
+	require.NoError(t, os.MkdirAll(filepath.Dir(stale), 0o700))
+	require.NoError(t, os.WriteFile(stale, chunk, 0o600))
+	staleRel, err := filepath.Rel(root, stale)
+	require.NoError(t, err)
+	add := exec.Command("git", "add", "--", staleRel)
+	add.Dir = root
+	out, err := add.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+
+	withheldCommit(t, root, "a.go")
+
+	requireNoAddressInGit(t, root)
+	requireLocalArchiveHolds(t, p, dir)
+	ls := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
+	ls.Dir = root
+	tree, err := ls.CombinedOutput()
+	require.NoError(t, err, "%s", tree)
+	assert.NotContains(t, string(tree), filepath.ToSlash(staleRel), "the dirty staged copy was committed")
+	files, err := filepath.Glob(filepath.Join(p.CheckoutRecordRoot(), "sessions", "*", "audit-*.jsonl"))
+	require.NoError(t, err)
+	var published strings.Builder
+	for _, f := range files {
+		fr, err := filepath.Rel(root, f)
+		require.NoError(t, err)
+		show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(fr))
+		show.Dir = root
+		b, err := show.CombinedOutput()
+		if err == nil {
+			published.Write(b)
+		}
+	}
+	assert.Contains(t, published.String(), `"tool":"Edit"`, "the clean row reaches the commit")
+}
+
 // TestFullPublicationUpgradeFromThePreviousRelease starts from the audit chunk
 // the v4.22.1 corpus holds (written by the release before the address sweep
 // grew), consented to full, with one row carrying an address in a field that

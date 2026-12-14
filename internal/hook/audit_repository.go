@@ -15,6 +15,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -104,12 +105,14 @@ func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, o
 	return sealPolicyStreamsContext(ctx, p, streams, now, opts, bounded)
 }
 
+// streamArchive names a sealed stream and the archive directory holding it.
+type streamArchive struct {
+	stream audit.Stream
+	dir    string
+}
+
 func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions, bounded bool) (SealResult, error) {
 	var res SealResult
-	type streamArchive struct {
-		stream audit.Stream
-		dir    string
-	}
 	var archives []streamArchive
 	var archiveErrors []error
 	for _, s := range streams {
@@ -168,6 +171,9 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
+	if _, err := unstageDirtyPublications(publicationCtx, p, archives); err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
 	return res, nil
 }
 
@@ -339,19 +345,13 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 			if err := ctx.Err(); err != nil {
 				return nil, 0, err
 			}
-			out, _, _ := guard(l.Raw)
 			// A changed payload cannot keep evidence for its old digest, so it
 			// is not published, and the archive keeps the original.
-			before, err := audit.CanonicalPayload(l.Raw)
+			changed, err := guardChanges(guard, l.Raw)
 			if err != nil {
 				return nil, 0, err
 			}
-			after, err := audit.CanonicalPayload(out)
-			if err != nil {
-				withheld = append(withheld, l.TS)
-				continue
-			}
-			if !bytes.Equal(before, after) {
+			if changed {
 				withheld = append(withheld, l.TS)
 				continue
 			}
@@ -381,6 +381,88 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		return nil, 0, err
 	}
 	return candidates, fresh, nil
+}
+
+// guardChanges reports whether the line guard would change raw's payload.
+// A payload that cannot be read after the guard ran counts as changed.
+func guardChanges(guard audit.LineGuard, raw []byte) (bool, error) {
+	out, _, _ := guard(raw)
+	before, err := audit.CanonicalPayload(raw)
+	if err != nil {
+		return false, err
+	}
+	after, err := audit.CanonicalPayload(out)
+	if err != nil {
+		return true, nil
+	}
+	return !bytes.Equal(before, after), nil
+}
+
+// unstageDirtyPublications removes from the actual index every staged audit
+// copy under a published stream directory that the guard would change. A
+// release that did not sweep some field may have staged such a copy under a
+// name this run no longer writes, so replacing by name is not enough. The
+// copy's work-tree file is removed too, so a later `git add -A` cannot bring
+// it back; the local archive keeps the original rows. It returns the number
+// of staged copies dropped.
+func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive) (int, error) {
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return 0, err
+	}
+	dropped := 0
+	for _, entry := range archives {
+		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
+		if err != nil {
+			return dropped, err
+		}
+		dir, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
+		if err != nil {
+			return dropped, err
+		}
+		guard := LiveLineGuard(p, entry.stream.Namespace)
+		list, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"--literal-pathspecs", "ls-files", "-z", "--", filepath.ToSlash(dir)}})
+		if err != nil {
+			return dropped, fmt.Errorf("listing staged audit copies under %s: %w", dir, err)
+		}
+		var dirty []string
+		for _, name := range strings.Split(string(list), "\x00") {
+			if !strings.HasSuffix(name, ".jsonl") {
+				continue
+			}
+			blob, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"cat-file", "blob", ":0:" + name}})
+			if err != nil {
+				return dropped, fmt.Errorf("reading staged audit copy %s: %w", name, err)
+			}
+			for _, raw := range bytes.Split(blob, []byte("\n")) {
+				if len(bytes.TrimSpace(raw)) == 0 {
+					continue
+				}
+				if err := ctx.Err(); err != nil {
+					return dropped, err
+				}
+				changed, err := guardChanges(guard, raw)
+				if err != nil || changed {
+					dirty = append(dirty, name)
+					break
+				}
+			}
+		}
+		if len(dirty) == 0 {
+			continue
+		}
+		if err := gitenv.UntrackPaths(ctx, checkout, dirty); err != nil {
+			return dropped, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
+		}
+		for _, name := range dirty {
+			if err := os.Remove(filepath.Join(checkout, filepath.FromSlash(name))); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return dropped, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
+			}
+		}
+		dropped += len(dirty)
+	}
+	return dropped, nil
 }
 
 // recordWithheld saves the timestamps of the withheld rows in the checkout's
