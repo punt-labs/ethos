@@ -111,7 +111,9 @@ func RegisterEdit(repoRoot string, rules map[string][]string, env map[string]str
 // false when there was nothing to remove.
 func DeregisterEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, layout.FileEdit, error) {
 	var edit layout.FileEdit
-	if _, err := os.Lstat(settingsPath(repoRoot, targets...)); errors.Is(err, fs.ErrNotExist) {
+	path := settingsPath(repoRoot, targets...)
+	edit.Path = path
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, edit, nil
 	}
 	r, e, err := update(&edit, repoRoot, rules, env, p, false, targets...)

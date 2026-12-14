@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
+	"github.com/punt-labs/ethos/v4/internal/claudesettings"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -456,4 +457,50 @@ func TestFailedOptOutDisableLeavesTheLocksIgnored(t *testing.T) {
 	assert.FileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"))
 	assert.FileExists(t, filepath.Join(root, ".claude", ".settings.json.punt-import.lock"))
 	assert.NotContains(t, status(t, root), "punt-import.lock", "the locks are not in git status")
+}
+
+// settings.json absent when disable starts: a peer creates it before a later
+// step fails. Rollback must not delete the peer's file.
+func TestRollbackKeepsAPeersNewSettingsFile(t *testing.T) {
+	root := t.TempDir()
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	settings := filepath.Join(root, ".claude", "settings.json")
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(settings))
+
+	_, _, edit, err := claudesettings.DeregisterEdit(root, nil, nil, p)
+	require.NoError(t, err)
+	require.NoError(t, tx.recordApplied(settings, edit, nil))
+	// a peer creates settings.json after disable looked, before a later step fails
+	require.NoError(t, os.MkdirAll(filepath.Dir(settings), 0o755))
+	require.NoError(t, os.WriteFile(settings, []byte("{\"peer\":true}\n"), 0o644))
+
+	cause := errors.New("a later step failed")
+	tx.finish(&cause)
+	data, rerr := os.ReadFile(settings)
+	require.NoError(t, rerr, "the peer's file was deleted by rollback")
+	assert.Equal(t, "{\"peer\":true}\n", string(data))
+}
+
+func TestWriteMarkerDoesNotClaimAPeersMarker(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, markerRel)
+	beforeMarkerCreate = func() { require.NoError(t, os.WriteFile(marker, nil, 0o644)) }
+	t.Cleanup(func() { beforeMarkerCreate = func() {} })
+	created, err := writeMarker(root)
+	require.NoError(t, err)
+	assert.False(t, created, "another process wrote the marker")
+}
+
+func TestWriteMarkerReturnsTheRealCauseOfAnUnusableMarker(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, markerRel)
+	beforeMarkerCreate = func() { require.NoError(t, os.Mkdir(marker, 0o755)) }
+	t.Cleanup(func() { beforeMarkerCreate = func() {} })
+	_, err := writeMarker(root)
+	require.Error(t, err)
+	_, cause := resolve.EnabledMarker(root)
+	require.Error(t, cause)
+	assert.Contains(t, err.Error(), cause.Error(), "the real cause is in the error")
 }

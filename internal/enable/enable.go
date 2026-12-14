@@ -321,10 +321,17 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(filepath.Join(repoRoot, markerRel)); err != nil {
 		return rep, err
 	}
-	if err := writeMarker(repoRoot); err != nil {
+	created, err := writeMarker(repoRoot)
+	if err != nil {
 		return rep, err
 	}
-	rep.step("marker", "done", markerRel)
+	if !created {
+		// Not ours to roll back, and not ours to report as done.
+		tx.forget(filepath.Join(repoRoot, markerRel))
+		rep.step("marker", "already", markerRel)
+	} else {
+		rep.step("marker", "done", markerRel)
+	}
 
 	hint, warning := configStatus(storeRoot)
 	if warning != "" {
@@ -512,33 +519,44 @@ func envStep(rep *Report, entries []string, verb, none string) {
 	rep.step("env", "done", verb+strings.Join(entries, ", ")+" in .claude/settings.json")
 }
 
-func writeMarker(repoRoot string) error {
+// beforeMarkerCreate is a test seam: it runs just before the exclusive create,
+// where another process can win the race.
+var beforeMarkerCreate = func() {}
+
+// writeMarker creates the enabled marker and reports whether this call created
+// it. A marker that already existed, or that a concurrent enable wrote first,
+// is created=false: the caller must neither report it as done nor roll it back.
+func writeMarker(repoRoot string) (created bool, err error) {
 	path := filepath.Join(repoRoot, markerRel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("creating marker dir: %w", err)
+		return false, fmt.Errorf("creating marker dir: %w", err)
 	}
 	present, err := resolve.EnabledMarker(repoRoot)
 	if err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return false, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
 	if present {
-		return nil // a regular file already: nothing to write
+		return false, nil // a regular file already: nothing to write
 	}
+	beforeMarkerCreate()
 	// O_EXCL: never through a link or onto anything that appeared since.
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, fs.ErrExist) {
-		// A concurrent enable won the race; the marker is there, which is the goal.
-		if present, perr := resolve.EnabledMarker(repoRoot); perr == nil && present {
-			return nil
+		present, perr := resolve.EnabledMarker(repoRoot)
+		if perr == nil && present {
+			return false, nil // a concurrent enable won the race; the marker is there
+		}
+		if perr != nil {
+			err = errors.Join(err, perr)
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return false, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
 	if err := f.Close(); err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return true, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
-	return nil
+	return true, nil
 }
 
 // removeMarker deletes the enabled marker and reports whether it removed one.
