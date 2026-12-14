@@ -112,6 +112,7 @@ type quoteScan struct {
 	next     int  // index of the first quote or newline at or after nextFrom
 	nextFrom int
 	nextSet  bool
+	steps    int // bytes examined by the two scans, which a test bounds
 }
 
 func (q *quoteScan) continues(a, b int) (int, bool) {
@@ -122,6 +123,7 @@ func (q *quoteScan) continues(a, b int) (int, bool) {
 	// The name sits in a quoted local part: an opening quote before it on the
 	// line, and the first quote after it closes the part and is followed by @.
 	for ; q.scanned < a; q.scanned++ {
+		q.steps++
 		switch s[q.scanned] {
 		case '\n':
 			q.quoted = false
@@ -134,8 +136,12 @@ func (q *quoteScan) continues(a, b int) (int, bool) {
 	}
 	if !q.nextSet || b < q.nextFrom || q.next >= 0 && q.next < b {
 		q.next, q.nextFrom, q.nextSet = -1, b, true
-		if i := strings.IndexAny(s[b:], "\"\n"); i >= 0 {
+		i := strings.IndexAny(s[b:], "\"\n")
+		if i >= 0 {
 			q.next = b + i
+			q.steps += i + 1
+		} else {
+			q.steps += len(s) - b
 		}
 	}
 	if q.next < 0 || s[q.next] != '"' {
@@ -151,6 +157,12 @@ func (q *quoteScan) continues(a, b int) (int, bool) {
 // addressSpans returns the [start, end) of every address in s. A match that is
 // only a scale-suffix name is not one, unless an @ follows it and continues it.
 func addressSpans(s string) [][2]int {
+	spans, _ := addressSpansCounted(s)
+	return spans
+}
+
+// addressSpansCounted is addressSpans and the bytes its quote scans examined.
+func addressSpansCounted(s string) ([][2]int, int) {
 	var spans [][2]int
 	q := &quoteScan{s: s}
 	// The search restarts after every span, so an address that begins inside an
@@ -172,7 +184,7 @@ func addressSpans(s string) [][2]int {
 		spans = append(spans, [2]int{a, b})
 		pos = b
 	}
-	return spans
+	return spans, q.steps
 }
 
 // MatchString reports whether s holds an address.

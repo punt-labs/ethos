@@ -3,28 +3,31 @@ package redact
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
 
-// TestScaleNamesAreScannedInLinearTime: deciding whether an exempt asset name is
+// TestScaleNamesAreScannedInLinearWork: deciding whether an exempt asset name is
 // the local part of a quoted address looks back to the start of the line and
 // forward to the next quote. Done per name, that is quadratic on one long line
-// holding many names. A 700 KB line must be swept well inside a second.
-func TestScaleNamesAreScannedInLinearTime(t *testing.T) {
-	cases := map[string]string{
-		"no quote at all":   strings.Repeat("icon@2x.png ", 60000),
-		"a quote far ahead": strings.Repeat("icon@2x.png ", 60000) + `"`,
-		"a quote before":    `"` + strings.Repeat("icon@2x.png ", 60000),
+// holding many names. The test counts the bytes those scans examine, which does
+// not depend on machine speed or load: four times the names must cost about four
+// times the work (linear gives ~4, the per-name scans gave ~16).
+func TestScaleNamesAreScannedInLinearWork(t *testing.T) {
+	cases := map[string]func(n int) string{
+		"no quote at all":   func(n int) string { return strings.Repeat("icon@2x.png ", n) },
+		"a quote far ahead": func(n int) string { return strings.Repeat("icon@2x.png ", n) + `"` },
+		"a quote before":    func(n int) string { return `"` + strings.Repeat("icon@2x.png ", n) },
 	}
-	for name, line := range cases {
+	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
-			start := time.Now()
-			out := EmailPattern.ReplaceAllString(line, EmailToken)
-			elapsed := time.Since(start)
-			assert.Equal(t, line, out, "ordinary asset names are kept")
-			assert.Less(t, elapsed, time.Second, "the sweep of %d bytes took %v", len(line), elapsed)
+			small, large := build(2000), build(8000)
+			spans, few := addressSpansCounted(small)
+			assert.Empty(t, spans, "ordinary asset names are kept")
+			spans, many := addressSpansCounted(large)
+			assert.Empty(t, spans, "ordinary asset names are kept")
+			assert.LessOrEqual(t, many, 5*few+len(large), "work for 4x the names: %d against %d", many, few)
+			assert.LessOrEqual(t, many, 4*len(large), "at most a few passes over the line: %d bytes of work for %d", many, len(large))
 		})
 	}
 }
