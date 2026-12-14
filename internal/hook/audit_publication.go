@@ -242,70 +242,63 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 	return unstaged, inHistory, skipped, nil
 }
 
-// stagedVersionKept reports whether the index already holds, at file, a clean
-// version other than data. That version was staged before this seal looked: by
-// the user, or by a seal that ran before. Staging data over it would silently
-// replace it, so the seal writes nothing at file and the caller reports it.
-// An entry the guard would change is not kept, it is what the seal drops or
-// replaces; an entry equal to data needs no write.
-// It returns the staged bytes when it keeps them.
-func stagedVersionKept(p layout.Policy, guard audit.LineGuard, file string, data []byte) ([]byte, bool, error) {
+// refuseForeignStaging fails when the index holds, at file, something the seal
+// did not put there and cannot account for. The seal writes and stages only
+// over an entry that is absent, equal to HEAD's (mode and blob), exactly the
+// bytes it would write as a regular file, or one the guard would change, which
+// it replaces or drops. Anything else was staged by hand: the seal does not
+// overwrite it and does not guess, it names the path and the command that
+// unstages it.
+func refuseForeignStaging(p layout.Policy, guard audit.LineGuard, file string, data []byte) error {
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	env, err := gitenv.ActualIndexEnv()
 	if err != nil {
-		return nil, false, err
+		return err
 	}
 	git := func(args ...string) ([]byte, error) {
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	rel, err := filepath.Rel(checkout, file)
 	if err != nil {
-		return nil, false, err
+		return err
 	}
-	blob, err := indexBlob(git, filepath.ToSlash(rel))
+	name := filepath.ToSlash(rel)
+	out, err := git("ls-files", "-s", "-z", "--", name)
 	if err != nil {
 		// An index git cannot read is reported by the staging that follows,
-		// which also stages nothing, so there is no version to overwrite.
-		return nil, false, nil
+		// which also stages nothing, so there is nothing to overwrite.
+		return nil
 	}
-	if blob == "" {
-		return nil, false, nil
+	f := strings.Fields(string(out)) // "<mode> <blob> <stage>\t<name>"
+	if len(f) < 2 {
+		return nil
+	}
+	mode, blob := f[0], f[1]
+	refuse := fmt.Errorf("%s is staged with content the seal did not write; run `git restore --staged %s` and commit again", name, name)
+	hasHead, err := headExists(env, checkout)
+	if err != nil {
+		return err
+	}
+	if hasHead {
+		tree, err := git("ls-tree", "-z", "HEAD", "--", name)
+		if err != nil {
+			return fmt.Errorf("reading %s in HEAD: %w", name, err)
+		}
+		if h := strings.Fields(string(tree)); len(h) >= 3 && h[0] == mode && h[2] == blob {
+			return nil
+		}
+	}
+	if mode != "100644" {
+		return refuse
 	}
 	b, err := git("cat-file", "blob", blob)
 	if err != nil {
-		return nil, false, fmt.Errorf("reading staged audit copy %s: %w", rel, err)
+		return fmt.Errorf("reading staged audit copy %s: %w", name, err)
 	}
 	if bytes.Equal(b, data) || copyHoldsChange(guard, b) {
-		return nil, false, nil
-	}
-	return b, true, nil
-}
-
-// matchWorkTreeToStaged rewrites the work-tree copy at file to the staged
-// bytes when it differs and holds a row the guard would change, so staging the
-// work tree later cannot bring that row back. The file is read again just
-// before the replacement and left alone if it changed meanwhile, or is not a
-// regular file; the local archive keeps the original rows either way.
-func matchWorkTreeToStaged(p layout.Policy, guard audit.LineGuard, file string, staged []byte) error {
-	cur, err := os.ReadFile(file)
-	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if err != nil {
-		return fmt.Errorf("reading audit copy %s: %w", file, err)
-	}
-	if bytes.Equal(cur, staged) || !copyHoldsChange(guard, cur) {
-		return nil
-	}
-	again, err := os.ReadFile(file)
-	if err != nil || !bytes.Equal(again, cur) {
-		fmt.Fprintf(sealDiag, "ethos: audit seal: %s changed while sealing; not touched\n", file)
-		return nil
-	}
-	if err := audit.ReplacePublication(p, file, staged); err != nil {
-		return fmt.Errorf("matching audit copy %s to its staged version: %w", file, err)
-	}
-	return nil
+	return refuse
 }
 
 // afterClassify runs between classifying a staged copy and changing its index

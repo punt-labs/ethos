@@ -14425,17 +14425,19 @@ after the seal looked, is not judged, is left, and is reported as changed while
 sealing (`TestUnstageDirtyPublications_KeepsANewerStaging`). Git offers no
 compare-and-swap for `update-index`, so a staging in the instants between that
 read and the update is not detected. Before it writes a copy the seal also reads
-the index entry at that path: a clean version other than the one the seal would
-write was staged before the seal began (by the user, or by an earlier seal), so
-the seal writes and stages nothing there and reports "staged version kept". An
-entry the guard would change is still replaced or dropped, and one equal to the
-copy needs no write. A rerun therefore leaves the index as the first run left
-it (`TestFullPublicationKeepsAVersionTheUserStaged`,
-`TestFullPublicationRerunLeavesTheIndexAlone`). A work-tree copy at a kept path
-that holds a row the guard would change is rewritten to the staged bytes, so
-staging the work tree later cannot bring the row back; it is read again just
-before the replacement and left, with a line on stderr, if it changed meanwhile
-(`TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree`). An index git cannot read is
+the index entry at that path. It writes and stages only over an entry that is
+absent, equal to HEAD's (mode and blob), exactly the bytes it would write as a
+regular file (100644), or one the guard would change, which it replaces or
+drops. Any other entry (a hand-staged edit, a different clean version, a
+symlink, a version that changes a row the archive also holds) is refused: the
+seal fails for that stream with one message naming the path and `git restore
+--staged <path>`, writes and stages nothing, and in the pre-commit hook that
+blocks the commit. A user editing an audit chunk by hand is not supported, so
+the seal does not try to merge or keep such a version. A rerun leaves the index
+as the first run left it (`TestFullPublicationRefusesAVersionTheUserStaged`,
+`TestFullPublicationRefusesAStagedSymlink`,
+`TestFullPublicationRefusesAStagedChangeToAnArchivedRow`,
+`TestFullPublicationRerunLeavesTheIndexAlone`). An index git cannot read is
 reported by the staging that follows.
 `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),

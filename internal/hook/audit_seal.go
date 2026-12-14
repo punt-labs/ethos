@@ -54,10 +54,6 @@ type SealResult struct {
 	// were staged again while the seal ran. The seal did not judge the newer
 	// content and did not touch it.
 	Changed []string
-	// Kept lists publication copies, relative to the checkout, at which the
-	// user had staged a version of their own that the seal would have
-	// overwritten. The staged version stays; the seal wrote nothing there.
-	Kept []string
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
@@ -97,10 +93,6 @@ func (r SealResult) Notice() string {
 	if len(r.InHistory) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: %d committed audit copy(ies) hold content the current redaction would remove; they are in history and were left as they are: %s\n",
 			len(r.InHistory), strings.Join(r.InHistory, ", "))
-	}
-	if len(r.Kept) > 0 {
-		fmt.Fprintf(&b, "ethos: audit seal: staged version kept for %d audit copy(ies); the seal wrote nothing there: %s\n",
-			len(r.Kept), strings.Join(r.Kept, ", "))
 	}
 	if len(r.Changed) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: %d audit copy(ies) changed while sealing; not touched: %s\n",

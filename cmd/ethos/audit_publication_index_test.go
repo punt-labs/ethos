@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
+	hooks "github.com/punt-labs/ethos/v4/plugin/hooks"
 )
 
 // What the next commit publishes is decided from the index and HEAD by blob,
@@ -197,7 +199,7 @@ func TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories(t *testing.
 // replacedChunkFixture archives a session chunk with a row the guard would
 // change in the middle and puts the same chunk in the work tree, as an earlier
 // release left it. It returns the work-tree path relative to the checkout.
-func replacedChunkFixture(t *testing.T) (root, rel string) {
+func replacedChunkFixture(t *testing.T, stage func(t *testing.T, root, path, rel string)) (root, rel string) {
 	t.Helper()
 	p, root := stateRepo(t)
 	s := audit.Stream{Namespace: audit.SessionNS, Session: "fixture"}
@@ -214,36 +216,96 @@ func replacedChunkFixture(t *testing.T) (root, rel string) {
 	rel, err = filepath.Rel(root, path)
 	require.NoError(t, err)
 	rel = filepath.ToSlash(rel)
-	// The user's version holds the clean rows with their keys in another
-	// order: the same rows, so no divergence, but not the seal's bytes.
-	reordered := func(ts int64, file string) string {
-		return `{"record":"full","tool_input":{"file_path":"` + file + `"},"tool":"Edit","session":"fixture","ts":"` + audit.FormatLineTS(ts) + `"}`
-	}
-	user := reordered(1000, "a.go") + "\n" + reordered(3000, "b.go") + "\n"
-	writeFile(t, path, user)
-	gitIn(t, root, "add", "--", rel)
+	writeFile(t, path, chunk)
+	stage(t, root, path, rel)
+	require.NoError(t, os.Remove(path))
 	writeFile(t, path, chunk)
 	return root, rel
 }
 
-// TestFullPublicationKeepsAVersionTheUserStaged: a copy in the work tree holds
-// a row the guard would change, and a different clean version of it is staged
-// at the same path. The seal does not stage over that version: the commit
-// holds what the user staged.
-func TestFullPublicationKeepsAVersionTheUserStaged(t *testing.T) {
-	root, rel := replacedChunkFixture(t)
-
-	out := withheldCommit(t, root, "a.go")
-
-	assert.Contains(t, out, "staged version kept")
-	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), `{"record":"full","tool_input"`)
-	requireNoAddressInGit(t, root)
+// stageBody returns a stager that stages body at the path.
+func stageBody(body string) func(t *testing.T, root, path, rel string) {
+	return func(t *testing.T, root, path, rel string) {
+		t.Helper()
+		writeFile(t, path, body)
+		gitIn(t, root, "add", "--", rel)
+	}
 }
 
-// TestFullPublicationRerunLeavesTheIndexAlone: a second seal after the first
-// changes nothing it published or kept.
+// userRow is a clean row of the fixture session, keys in another order when
+// reorder is set (the same row, other bytes), or with another file (a row that
+// changes the archived one).
+func userRow(ts int64, file string, reorder bool) string {
+	if reorder {
+		return `{"record":"full","tool_input":{"file_path":"` + file + `"},"tool":"Edit","session":"fixture","ts":"` + audit.FormatLineTS(ts) + `"}`
+	}
+	return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Edit","tool_input":{"file_path":"` + file + `"},"record":"full"}`
+}
+
+// failingCommit is withheldCommit for a commit the seal must refuse. It
+// returns the output and whether the commit failed.
+func failingCommit(t *testing.T, root, name string) (string, bool) {
+	t.Helper()
+	bin, hookDir := t.TempDir(), t.TempDir()
+	require.NoError(t, os.Symlink(ethosBinary, filepath.Join(bin, "ethos")))
+	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), hooks.PreCommit, 0o700))
+	writeFile(t, filepath.Join(root, name), "package fixture\n")
+	gitIn(t, root, "add", "--", name)
+	cmd := exec.Command("git", "-c", "core.hooksPath="+hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "commit", "-m", "fixture "+name)
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	return string(out), err != nil
+}
+
+// requireRefused fails unless the seal refused the staged entry at rel, named
+// it with the command that unstages it, and left the index as it was.
+func requireRefused(t *testing.T, root, rel string, before string, out string, failed bool) {
+	t.Helper()
+	assert.True(t, failed, "the commit must be blocked: %s", out)
+	assert.Contains(t, out, rel)
+	assert.Contains(t, out, "git restore --staged "+rel)
+	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", filepath.ToSlash(filepath.Dir(rel))), "the index is untouched")
+}
+
+// TestFullPublicationRefusesWhatWasStagedByHand: the index holds, at a
+// publication path, something the seal did not write and cannot account for.
+// The seal does not overwrite it and does not guess: the commit is blocked with
+// a message naming the path and the command that unstages it, and the index is
+// as it was.
+func TestFullPublicationRefusesWhatWasStagedByHand(t *testing.T) {
+	cases := []struct {
+		name  string
+		stage func(t *testing.T, root, path, rel string)
+	}{
+		{"a different clean version", stageBody(userRow(1000, "a.go", true) + "\n" + userRow(3000, "b.go", true) + "\n")},
+		{"a version that changes an archived row", stageBody(userRow(1000, "other.go", false) + "\n" + userRow(3000, "b.go", false) + "\n")},
+		{"a symlink", func(t *testing.T, root, path, rel string) {
+			t.Helper()
+			require.NoError(t, os.Remove(path))
+			require.NoError(t, os.Symlink("elsewhere", path))
+			gitIn(t, root, "add", "--", rel)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root, rel := replacedChunkFixture(t, tc.stage)
+			before := gitIn(t, root, "ls-files", "-s", "--", filepath.ToSlash(filepath.Dir(rel)))
+
+			out, failed := failingCommit(t, root, "a.go")
+
+			requireRefused(t, root, rel, before, out, failed)
+		})
+	}
+}
+
+// TestFullPublicationRerunLeavesTheIndexAlone: an entry the guard would change
+// is replaced by the first seal; a second seal changes nothing.
 func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
-	root, rel := replacedChunkFixture(t)
+	root, rel := replacedChunkFixture(t, func(t *testing.T, root, path, rel string) {
+		t.Helper()
+		gitIn(t, root, "add", "--", rel)
+	})
 	dir := filepath.ToSlash(filepath.Dir(rel))
 	withheldCommit(t, root, "a.go")
 	before := gitIn(t, root, "ls-files", "-s", "--", dir)
@@ -251,26 +313,5 @@ func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
 	withheldCommit(t, root, "b.go")
 
 	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", dir))
-	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), `{"record":"full","tool_input"`)
-}
-
-// TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree: when the
-// user's staged version is kept, the work-tree copy that holds the address is
-// brought to that version, so staging the work tree later cannot bring the
-// address back.
-func TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree(t *testing.T) {
-	root, rel := replacedChunkFixture(t)
-
-	withheldCommit(t, root, "a.go")
-
-	body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-	require.NoError(t, err)
-	assert.NotContains(t, string(body), withheldAddr)
-	assert.Equal(t, gitIn(t, root, "show", "HEAD:"+rel), string(body), "the work tree matches what was staged")
-
-	// The local archive is ignored in a real repository; this fixture has no
-	// .gitignore, so it is left out by pathspec.
-	gitIn(t, root, "add", "-A", "--", ".", ":!.punt-labs/local")
-	gitIn(t, root, "commit", "-q", "--no-verify", "--allow-empty", "-m", "stage the work tree")
 	requireNoAddressInGit(t, root)
 }
