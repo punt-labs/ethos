@@ -232,8 +232,8 @@ deterministic; the port adds the exclusive lock and the code-block scan.
   link's target), opened with `O_NOFOLLOW` on Unix, for the whole
   read-modify-write. Enable keeps the lock out of `git status` through the
   baseline `.gitignore` rules or the clone's `.git/info/exclude`. On Windows
-  the open refuses a lock that is a link, and the `CLAUDE.md` writer then
-  refuses to edit (no file locking there). Atomic rename prevents a torn file; the
+  the lock is held with `LockFileEx` and the open refuses a lock that is a
+  link. Atomic rename prevents a torn file; the
   lock prevents the lost-update race two parallel `enable` runs would
   otherwise hit (§2.4, and §2.8 for the shared-file rule that also covers
   `settings.json`).
@@ -593,9 +593,8 @@ the dev plugin only exists in a maintainer's checkout.
   `.claude/.settings.json.punt-import.lock` (`.settings.local.json…` for
   personal scope), the lock every punt tool takes for that file, opened with
   `O_NOFOLLOW` on Unix. Enable keeps it out of `git status` through the baseline
-  `.gitignore` rules or `.git/info/exclude`. On Windows the open refuses a
-  lock that is a link, and the settings edit takes no lock: it is not
-  serialized against other tools there.
+  `.gitignore` rules or `.git/info/exclude`. On Windows the lock is held with
+  `LockFileEx` and the open refuses a lock that is a link.
 - **Atomic, order-preserving.** Staged in the shared-local temp dir, synced,
   then renamed over the file. Every other key and permission entry keeps its
   value and position.

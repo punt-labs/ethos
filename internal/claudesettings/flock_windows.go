@@ -5,7 +5,13 @@ package claudesettings
 import (
 	"fmt"
 	"os"
+
+	"golang.org/x/sys/windows"
 )
+
+// wholeFile is the byte range LockFileEx locks: the whole file regardless of
+// its size, the idiom internal/session and internal/mission use.
+const wholeFile = 0xFFFFFFFF
 
 // openLock opens the sibling lock after refusing one that is a link or other
 // reparse point, since os.OpenFile on Windows follows it. The check and the
@@ -17,9 +23,19 @@ func openLock(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 }
 
-// flock does nothing on Windows: edits to .claude/settings*.json are not
-// serialized against other processes there. claudemd's Windows lock refuses
-// instead; see layout.HostLockPath.
-func flock(_ *os.File) error { return nil }
+// flock takes an exclusive whole-file lock, waiting for it.
+func flock(f *os.File) error {
+	var overlapped windows.Overlapped
+	if err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK, 0, wholeFile, wholeFile, &overlapped); err != nil {
+		return fmt.Errorf("LockFileEx: %w", err)
+	}
+	return nil
+}
 
-func funlock(_ *os.File) error { return nil }
+func funlock(f *os.File) error {
+	var overlapped windows.Overlapped
+	if err := windows.UnlockFileEx(windows.Handle(f.Fd()), 0, wholeFile, wholeFile, &overlapped); err != nil {
+		return fmt.Errorf("UnlockFileEx: %w", err)
+	}
+	return nil
+}

@@ -109,10 +109,8 @@ func (p Policy) TempDir() string {
 // atomic rename replaces.
 //
 // Platforms: on Unix the lock is opened with O_NOFOLLOW and held with flock.
-// On Windows the open refuses a lock that is a link (checked just before the
-// open, so a race can still win), claudemd's lock then fails and its edits are
-// refused, and claudesettings takes no lock at all: there, edits to
-// .claude/settings*.json are not serialized against other tools.
+// On Windows it is held with LockFileEx, and the open first refuses a lock
+// that is a link (checked just before the open, so a race can still win).
 func HostLockPath(host string) string {
 	return filepath.Join(filepath.Dir(host), "."+filepath.Base(host)+".punt-import.lock")
 }

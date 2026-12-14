@@ -5,15 +5,28 @@ package claudemd
 import (
 	"fmt"
 	"os"
+
+	"golang.org/x/sys/windows"
 )
 
-// flock fails on Windows, so Register and Deregister refuse there rather than
-// edit without exclusion; see layout.HostLockPath.
-func flock(_ *os.File) error {
-	return fmt.Errorf("file locking not supported on Windows")
+// wholeFile is the byte range LockFileEx locks: the whole file regardless of
+// its size, the idiom internal/session and internal/mission use.
+const wholeFile = 0xFFFFFFFF
+
+// flock takes an exclusive whole-file lock, waiting for it.
+func flock(f *os.File) error {
+	var overlapped windows.Overlapped
+	if err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK, 0, wholeFile, wholeFile, &overlapped); err != nil {
+		return fmt.Errorf("LockFileEx: %w", err)
+	}
+	return nil
 }
 
-func funlock(_ *os.File) error {
+func funlock(f *os.File) error {
+	var overlapped windows.Overlapped
+	if err := windows.UnlockFileEx(windows.Handle(f.Fd()), 0, wholeFile, wholeFile, &overlapped); err != nil {
+		return fmt.Errorf("UnlockFileEx: %w", err)
+	}
 	return nil
 }
 
