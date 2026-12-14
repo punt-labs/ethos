@@ -127,8 +127,10 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off); err != nil {
 		return rep, err
 	}
+	// Disable must always be able to leave: a lock that cannot be kept out of
+	// git status is a warning, as in project disable.
 	if err := ensurePersonalLockExcludes(root, &tx, true); err != nil {
-		return rep, err
+		rep.Warnings = append(rep.Warnings, err.Error())
 	}
 	localSettingsPath := filepath.Join(root, localSettings)
 	revoked, envRemoved, sedit, err := claudesettings.DeregisterEdit(root, disableRules, legacyEnvDefaults, p, claudesettings.Local)

@@ -13,6 +13,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 )
 
@@ -411,6 +412,26 @@ func TestDisableWarnsWhenLockExcludeFails(t *testing.T) {
 	require.NoError(t, err, "a lock that cannot be excluded must not trap the user in an enabled repo")
 	assert.False(t, exists(filepath.Join(root, markerRel)))
 	assert.Contains(t, strings.Join(rep.Warnings, "\n"), ".CLAUDE.md.punt-import.lock")
+	assert.Contains(t, strings.Join(rep.Warnings, "\n"), "sibling lock")
+}
+
+func TestPersonalDisableWarnsWhenLockExcludeFails(t *testing.T) {
+	root := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
+	_, err := EnableLocal(root, false)
+	require.NoError(t, err)
+	// Readable but not writable: git still works, the lock rules cannot be added.
+	info := filepath.Join(root, ".git", "info")
+	require.NoError(t, os.WriteFile(filepath.Join(info, "exclude"), nil, 0o644)) // rules pending again
+	require.NoError(t, os.Chmod(info, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+	if f, err := os.OpenFile(filepath.Join(info, "probe"), os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		_ = f.Close()
+		t.Skip("directory permissions are not enforced for this user")
+	}
+	rep, err := DisableLocal(root)
+	require.NoError(t, err, "a lock that cannot be excluded must not trap the user in an enabled repo")
+	assert.False(t, exists(filepath.Join(root, resolve.LocalEnabledFile)), "the marker is withdrawn")
 	assert.Contains(t, strings.Join(rep.Warnings, "\n"), "sibling lock")
 }
 
