@@ -180,7 +180,7 @@ func excludeZoneIn(ctx context.Context, checkout, store string, p layout.Policy,
 			z.residuals = append(z.residuals, actionableResidual(stepGitignore, "local-zone",
 				"the local zone is tracked because "+defeated.By+" un-ignores it",
 				"remove that negation; "+defeated.Rule+" is already in .git/info/exclude"))
-		case errors.Is(err, claudemd.ErrLockBusy):
+		case errors.Is(err, claudemd.ErrLockBusy), stoppedByBudget(ctx, err):
 			z.deferred = true
 		case err != nil:
 			errs = append(errs, fmt.Errorf("excluding the local zone in %s: %w", root, err))

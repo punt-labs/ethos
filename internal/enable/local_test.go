@@ -438,3 +438,19 @@ func TestExcludeLocalZoneChecksAnOrdinaryNameToo(t *testing.T) {
 	require.ErrorAs(t, err, &d, "ordinary files under the zone are still stageable")
 	assert.Contains(t, d.By, "!.punt-labs/local/")
 }
+
+// A spent budget stops the exclude edit: the git probes and the edit under the
+// lock both honour the context, so no write lands after the deadline.
+func TestExcludeLocalZoneHonoursAnEndedContext(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	changed, err := ExcludeLocalZone(ctx, root, p)
+	require.Error(t, err)
+	assert.False(t, changed)
+	excluded, err := LocalZoneExcluded(root)
+	require.NoError(t, err)
+	assert.False(t, excluded, "nothing was written after the context ended")
+}

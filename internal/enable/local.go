@@ -122,7 +122,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	if shared {
-		if err := checkLocalTargets(root, resolve.LocalDisabledFile); err != nil {
+		if err := checkLocalTargets(context.Background(), root, resolve.LocalDisabledFile); err != nil {
 			return rep, err
 		}
 	}
@@ -197,7 +197,7 @@ func checkExistingLocalTargets(root string, targets ...string) error {
 			existing = append(existing, target)
 		}
 	}
-	return checkLocalTargets(root, existing...)
+	return checkLocalTargets(context.Background(), root, existing...)
 }
 
 // ensureLockExcludes keeps the TED-15 sibling locks of the named host files
@@ -254,13 +254,13 @@ func ensureLocalExcludesCtx(ctx context.Context, root string, tx *fileTransactio
 	if len(targets) == 0 {
 		return nil
 	}
-	rules, err := pendingExcludeRules(root, targets)
+	rules, err := pendingExcludeRules(ctx, root, targets)
 	if err != nil {
 		return err
 	}
 	if len(rules) > 0 {
 		out, err := gitenv.Run(gitenv.Spec{
-			Git: "git", Dir: root, Env: gitenv.Parsed(),
+			Git: "git", Dir: root, Env: gitenv.Parsed(), Ctx: ctx,
 			Args: []string{"rev-parse", "--path-format=absolute", "--git-path", "info/exclude"},
 		})
 		if err != nil {
@@ -275,11 +275,11 @@ func ensureLocalExcludesCtx(ctx context.Context, root string, tx *fileTransactio
 		}
 		// vox, quarry and biff append to the same file: hold its sibling lock
 		// (the mandated name, beside it) and read it under the lock.
-		if err := claudemd.WithLockContext(ctx, path, func() error { return appendExcludeRules(root, tx, path, targets) }); err != nil {
+		if err := claudemd.WithLockContext(ctx, path, func() error { return appendExcludeRules(ctx, root, tx, path, targets) }); err != nil {
 			return fmt.Errorf("writing %s: %w", path, err)
 		}
 	}
-	return checkLocalTargets(root, targets...)
+	return checkLocalTargets(ctx, root, targets...)
 }
 
 // localZoneProbe is a path inside the machine-local zone; ignoring it stands
@@ -299,7 +299,7 @@ func ExcludeLocalZone(ctx context.Context, root string, p layout.Policy) (change
 	if errors.As(err, &refused) {
 		// Only the post-write check refusing names a defeating rule; a busy
 		// lock or an I/O error passes through unchanged.
-		if d := defeatedBy(root); d != nil {
+		if d := defeatedBy(ctx, root); d != nil {
 			return changed, d
 		}
 	}
@@ -325,8 +325,8 @@ func (e *DefeatedError) Error() string {
 
 // defeatedBy returns the negation that keeps the zone tracked, or nil when the
 // zone is ignored or no negation is the cause.
-func defeatedBy(root string) *DefeatedError {
-	if excluded, err := LocalZoneExcluded(root); err != nil || excluded {
+func defeatedBy(ctx context.Context, root string) *DefeatedError {
+	if excluded, err := localZoneExcluded(ctx, root); err != nil || excluded {
 		return nil
 	}
 	// check-ignore cannot name a winning negation for a directory that does
@@ -357,8 +357,12 @@ func defeatedBy(root string) *DefeatedError {
 // LocalZoneExcluded reports whether git ignores the whole .punt-labs/local/
 // directory in this clone, by a rule in .gitignore or in .git/info/exclude.
 func LocalZoneExcluded(root string) (bool, error) {
+	return localZoneExcluded(context.Background(), root)
+}
+
+func localZoneExcluded(ctx context.Context, root string) (bool, error) {
 	dir := strings.TrimSuffix(LocalIgnoreRule, "/")
-	matches, err := gitIgnoreMatchesInScope(root, []string{dir, dir + "/"}, true)
+	matches, err := gitIgnoreMatchesInScope(ctx, root, []string{dir, dir + "/"}, true)
 	if err != nil {
 		return false, err
 	}
@@ -384,7 +388,7 @@ func HasLegacyGitignoreBlock(repoRoot string) (bool, error) {
 // pendingExcludeRules returns the rules for the targets git does not ignore
 // now. A target that a later negation un-ignores counts as not ignored, whether
 // or not the rule text is already in the file.
-func pendingExcludeRules(root string, targets []string) ([]string, error) {
+func pendingExcludeRules(ctx context.Context, root string, targets []string) ([]string, error) {
 	var probes []string
 	zone := false
 	for _, target := range targets {
@@ -397,7 +401,7 @@ func pendingExcludeRules(root string, targets []string) ([]string, error) {
 	matches := map[string]gitIgnoreMatch{}
 	if len(probes) > 0 {
 		var err error
-		if matches, err = gitIgnoreMatchesInScope(root, probes, true); err != nil {
+		if matches, err = gitIgnoreMatchesInScope(ctx, root, probes, true); err != nil {
 			return nil, err
 		}
 	}
@@ -406,7 +410,7 @@ func pendingExcludeRules(root string, targets []string) ([]string, error) {
 		// A match on one file name proves nothing about the directory (a
 		// `.punt-labs/local/.*` rule ignores `.zone` only): ask for the
 		// directory's own rule.
-		excluded, err := LocalZoneExcluded(root)
+		excluded, err := localZoneExcluded(ctx, root)
 		if err != nil {
 			return nil, err
 		}
@@ -434,8 +438,11 @@ func pendingExcludeRules(root string, targets []string) ([]string, error) {
 // made (the bytes it read and wrote) with the transaction. Rollback restores
 // the file to what it read, plus the lines that cover the lock files, which
 // stay for as long as the locks do.
-func appendExcludeRules(root string, tx *fileTransaction, path string, targets []string) error {
-	rules, err := pendingExcludeRules(root, targets)
+func appendExcludeRules(ctx context.Context, root string, tx *fileTransaction, path string, targets []string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	rules, err := pendingExcludeRules(ctx, root, targets)
 	if err != nil || len(rules) == 0 {
 		return err
 	}
@@ -473,7 +480,7 @@ func appendExcludeRules(root string, tx *fileTransaction, path string, targets [
 
 var syncExclude = layout.SyncRepositoryDestination
 
-func checkLocalTargets(root string, targets ...string) error {
+func checkLocalTargets(ctx context.Context, root string, targets ...string) error {
 	if len(targets) == 0 {
 		return nil
 	}
@@ -489,7 +496,7 @@ func checkLocalTargets(root string, targets ...string) error {
 			expanded = append(expanded, t)
 			continue
 		}
-		zoneIgnored, err := LocalZoneExcluded(root)
+		zoneIgnored, err := localZoneExcluded(ctx, root)
 		if err != nil {
 			return err
 		}
@@ -499,7 +506,7 @@ func checkLocalTargets(root string, targets ...string) error {
 		expanded = append(expanded, t, strings.TrimSuffix(t, ".zone")+"zone")
 	}
 	targets = expanded
-	matches, err := gitIgnoreMatchesInScope(root, targets, true)
+	matches, err := gitIgnoreMatchesInScope(ctx, root, targets, true)
 	if err != nil {
 		return err
 	}
@@ -521,7 +528,7 @@ func checkLocalTargets(root string, targets ...string) error {
 		}
 	}
 	args := append([]string{"ls-files", "-z", "--cached", "--"}, targets...)
-	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: root, Args: args, Env: gitenv.Parsed()})
+	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: root, Args: args, Env: gitenv.Parsed(), Ctx: ctx})
 	if err != nil {
 		return fmt.Errorf("checking tracked personal files: %w", err)
 	}

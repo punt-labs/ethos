@@ -2,6 +2,7 @@ package enable
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -516,17 +517,17 @@ func gitExcludes(repoRoot string, probes []string) (bool, error) {
 // gitIgnoreMatches returns Git's winning rules for the requested paths. A missing
 // Git is an error, not permission to trust a literal line despite overrides.
 func gitIgnoreMatches(repoRoot string, paths []string) (map[string]gitIgnoreMatch, error) {
-	return gitIgnoreMatchesInScope(repoRoot, paths, false)
+	return gitIgnoreMatchesInScope(context.Background(), repoRoot, paths, false)
 }
 
-func gitIgnoreMatchesInScope(repoRoot string, paths []string, includeLocal bool) (map[string]gitIgnoreMatch, error) {
+func gitIgnoreMatchesInScope(ctx context.Context, repoRoot string, paths []string, includeLocal bool) (map[string]gitIgnoreMatch, error) {
 	var stdout, stderr bytes.Buffer
 	args := []string{"check-ignore", "-v", "-z", "--no-index", "--stdin"}
 	if !includeLocal {
 		args = append([]string{"-c", "core.excludesFile=" + os.DevNull}, args...)
 	}
 	_, err := gitenv.Run(gitenv.Spec{
-		Git: "git", Dir: repoRoot,
+		Git: "git", Dir: repoRoot, Ctx: ctx,
 		Args: args,
 		// The caller's environment, in the C locale: the "not a git
 		// repository" message below is matched in English.
