@@ -283,6 +283,12 @@ func TestRepairSessionsFollowsTheOffDecision(t *testing.T) {
 // (addLocatedTool) for a store at dir, as the server does for each call.
 func mcpToolCall(t *testing.T, dir string) {
 	t.Helper()
+	mcpCallTool(t, dir, "identity", map[string]any{"method": "list"})
+}
+
+// mcpCallTool calls the named tool through the wrapper and returns its result.
+func mcpCallTool(t *testing.T, dir, tool string, args map[string]any) *mcplib.CallToolResult {
+	t.Helper()
 	oldRoots := cmdRoots.Load()
 	t.Cleanup(func() { cmdRoots.Store(oldRoots) })
 	loc := mcp.StoreLocation{Root: dir, Checkout: dir}
@@ -292,11 +298,48 @@ func mcpToolCall(t *testing.T, dir string) {
 	})
 	srv := mcpserver.NewMCPServer("test", "0.0.0", mcpserver.WithToolCapabilities(true))
 	h.RegisterTools(srv)
-	st := srv.GetTool("identity")
+	st := srv.GetTool(tool)
 	require.NotNil(t, st)
 	req := mcplib.CallToolRequest{}
-	req.Params.Name = "identity"
-	req.Params.Arguments = map[string]any{"method": "list"}
-	_, err := st.Handler(context.Background(), req)
+	req.Params.Name = tool
+	req.Params.Arguments = args
+	res, err := st.Handler(context.Background(), req)
 	require.NoError(t, err)
+	return res
+}
+
+// A checkout that holds only the legacy .gitignore block is repaired (the
+// block is converted) but no marker enables ethos, so `ethos status` says off
+// and a write tool is refused.
+func TestMCPLegacyBlockWithoutMarkerRepairsButRefusesWrites(t *testing.T) {
+	const legacy = "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := t.TempDir()
+	gitInitDir(t, dir, home)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(legacy), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".punt-labs"), 0o755))
+
+	res := mcpCallTool(t, dir, "identity", map[string]any{
+		"method": "create", "handle": "zed", "name": "Zed", "kind": "human",
+	})
+	require.NotNil(t, res)
+	require.True(t, res.IsError, "the write was not refused")
+	assert.Contains(t, toolResultText(t, res), "ethos is off")
+	_, serr := os.Stat(filepath.Join(dir, ".punt-labs", "ethos", "identities", "zed.yaml"))
+	assert.True(t, os.IsNotExist(serr), "the refused call wrote an identity")
+	got, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	require.NoError(t, err)
+	assert.NotEqual(t, legacy, string(got), "the legacy block was not converted")
+}
+
+func toolResultText(t *testing.T, res *mcplib.CallToolResult) string {
+	t.Helper()
+	var b strings.Builder
+	for _, c := range res.Content {
+		if tc, ok := c.(mcplib.TextContent); ok {
+			b.WriteString(tc.Text)
+		}
+	}
+	return b.String()
 }

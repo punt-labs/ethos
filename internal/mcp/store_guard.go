@@ -184,6 +184,17 @@ func (h *Handler) addLocatedTool(s *mcpserver.MCPServer, tool mcplib.Tool, fn fu
 				}
 			}
 			line = h.ensureLine(ctx, loc)
+			if loc.Checkout != "" {
+				// The repair has run (it converts a legacy block). The call
+				// itself needs ethos on, by the check `ethos status` makes.
+				state, serr := resolve.EffectiveEnablement(loc.Checkout)
+				if serr != nil {
+					return mcplib.NewToolResultError(serr.Error()), nil
+				}
+				if !state.Enabled {
+					return mcplib.NewToolResultError(state.String()), nil
+				}
+			}
 		}
 		call := func(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 			return fn(cur, ctx, req, loc)

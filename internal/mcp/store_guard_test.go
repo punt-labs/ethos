@@ -387,7 +387,8 @@ func TestEnablementToolRequiresAnAction(t *testing.T) {
 
 // The wrapper asks the question the CLI asks (RepairModeFor): a checkout with
 // no marker whose .gitignore holds the legacy managed block is repaired by the
-// CLI, so an MCP tool call runs there and reaches the repair gate too.
+// CLI, so an MCP tool call runs the repair there. No marker enables ethos, so
+// the call itself is refused, as `ethos status` says off.
 func TestAddLocatedToolRunsWhereTheCLIRepairs(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"),
@@ -402,6 +403,6 @@ func TestAddLocatedToolRunsWhereTheCLIRepairs(t *testing.T) {
 
 	result := callRegistered(t, srv, "identity", "list")
 	require.NotNil(t, result)
-	assert.NotContains(t, resultText(t, result), "ethos is off", "the call was refused")
+	assert.Contains(t, resultText(t, result), "ethos is off", "no marker enables ethos, so the call is refused")
 	assert.Equal(t, 1, repairs, "the repair gate ran")
 }
