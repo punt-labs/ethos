@@ -402,7 +402,13 @@ a higher number is treated as current: an older binary never converts backward.
 is idempotent by observed state, not by release number. They import this
 repository's missions, session audit and ADRs from the global store; write
 round decisions and corrections from complete validated evidence; scrub
-tracked records and rewrite live tails that predate redaction; archive
+tracked records (only the bytes of a redacted credential, home path or address
+are replaced, in place, so quotes, comments, spacing and every other byte of the
+record survive; a record in which the redactor removes nothing is left byte for
+byte; a record whose redaction cannot be proven in place is refused and left as
+committed, reported as a residual; the upgrade never re-encodes a record, as
+DES-080's amendment lists) and rewrite live tails that predate
+redaction; archive
 record-tree trace into the local zone, redacted, then remove it from the tree;
 salvage a corrupt sealed chunk (decodable lines are redacted into a replacement
 chunk, raw bytes deleted, digests logged); move repository overlays; untrack

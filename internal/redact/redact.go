@@ -70,6 +70,22 @@ const (
 	// nameRE is any identifier-ish run that contains a credential name.
 	nameRE = `[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*`
 
+	// bareMid and bareEnd build the bare (unquoted) value: a run that stops at
+	// whitespace or a quote and may not end in punctuation that closes the
+	// surrounding text (, ; . ) }). A backtick or a backslash is part of the
+	// run, because a credential may hold either and no byte of one may
+	// survive; replaceValue ends the run at a backtick only when the match
+	// sits inside an inline code span.
+	bareMid   = `[^\s"']`
+	bareEnd   = `[^\s"',;.)}]`
+	bareValue = bareMid + `*` + bareEnd
+
+	// backtickValue is a value in an inline code span: `hunter2` or
+	// `two words`. It is quoted, not bare, so it is redacted whole. When the
+	// name itself sits in a span (`token:` and `x`), the backtick after it
+	// closes that span and is not a value: replaceValueWith checks.
+	backtickValue = `\x60[^\x60\n]+\x60`
+
 	// valueRE is the value of an assignment, longest-form first: a quoted
 	// string (the quotes may themselves be backslash-escaped, as in JSON
 	// pasted into a shell argument), a shell substitution, or a bare run.
@@ -80,7 +96,8 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` + // $(cmd)
 		`|\$\{[^}]*\}` + // ${VAR}
 		`|["'][^\n]*` + // an opening quote with no close (a truncated preview): to line end
-		`|[^\s"']*[^\s"',;.)]` // bare; trailing punctuation is prose, not value
+		`|` + backtickValue +
+		`|` + bareValue
 
 	// flagValueRE is valueRE for a --flag: a bare value that starts with
 	// '-' is the next flag, not a value.
@@ -91,7 +108,8 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` +
 		`|\$\{[^}]*\}` +
 		`|["'][^\n]*` +
-		`|[^\s\-"'](?:[^\s"']*[^\s"',;.)])?`
+		`|` + backtickValue +
+		`|[^\s\-"'](?:` + bareMid + `*` + bareEnd + `)?`
 )
 
 var (
@@ -132,6 +150,13 @@ var (
 	authHeader = regexp.MustCompile(
 		`(?i)(\bauthorization\s*[:=]\s*(?:bearer|basic|token)\s+)[^\s"']+`)
 
+	// authQuoted matches a quoted Authorization value: a TOML or YAML
+	// `Authorization = "Bearer x"` or a JSON `"Authorization": "x"`, with the
+	// quotes backslash-escaped or not. The name says it is a credential, so the
+	// value is redacted whatever its shape, scheme included.
+	authQuoted = regexp.MustCompile(
+		`(?i)(\bauthorization\\?["']?\s*[:=]\s*)(\\"(?:[^\\]|\\[^"])*?\\"|"(?:[^"\\]|\\.)*"|'[^']*')`)
+
 	// bearer needs 16 characters of token so ordinary prose
 	// ("the bearer of bad news") passes.
 	bearer = regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._~+/=\-]{16,}`)
@@ -142,6 +167,14 @@ var (
 	envAssign   = regexp.MustCompile(`(?i)(` + nameRE + `[ \t]*=[ \t]*)(` + valueRE + `)`)
 	colonAssign = regexp.MustCompile(`(?i)(\b` + nameRE + `[ \t]*:[ \t]*)(` + valueRE + `)`)
 
+	// queryAssign matches a credential-named URL query parameter, ?name=value
+	// or &name=value. Its value ends at '&' or '#', which end a query value,
+	// so the next parameter survives. It runs before envAssign, which then
+	// finds the value already redacted.
+	// The value may not end in punctuation that closes the surrounding text,
+	// so a redacted URL keeps its final period or parenthesis.
+	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)([^\s"'&#]*[^\s"'&#.,;:)}\]])`)
+
 	// flagValue matches --name value.
 	flagValue = regexp.MustCompile(`(?i)(--[A-Za-z0-9_\-]*` + secretName + `[A-Za-z0-9_\-]*\s+)(` + flagValueRE + `)`)
 
@@ -149,9 +182,9 @@ var (
 	// tool argument takes; jsonPairEsc is the same with every quote
 	// backslash-escaped, JSON inside a shell string.
 	jsonPair = regexp.MustCompile(
-		`(?i)("[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*"\s*:\s*)"(?:[^"\\]|\\.)*"`)
+		`(?i)("[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*"\s*:\s*)("(?:[^"\\]|\\.)*")`)
 	jsonPairEsc = regexp.MustCompile(
-		`(?i)(\\"[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*\\"\s*:\s*)\\"(?:[^\\]|\\[^"])*?\\"`)
+		`(?i)(\\"[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*\\"\s*:\s*)(\\"(?:[^\\]|\\[^"])*?\\")`)
 
 	// varRef is a shell variable reference or substitution, which fetches
 	// a secret rather than embedding one.
@@ -183,13 +216,20 @@ var (
 // contains token, secret, password, passwd, api_key, apikey, private_key,
 // or access_key (case-insensitive). Quotes may be backslash-escaped.
 //
+// Only the credential is replaced: a bare value ends at whitespace or a quote
+// and not in closing punctuation, a query value ends at '&' or '#', and a
+// value inside an inline code span ends at the closing backtick. A credential
+// that itself holds a backtick or a backslash is replaced whole.
+//
 // A value that is a variable reference ($TOKEN, ${TOKEN}, $(pass show x))
 // or is already redacted is left alone, so the pass is idempotent and does
 // not mangle shell that fetches a secret instead of embedding one. A
 // '$'-prefixed value that is not a reference ($3cret) is a literal and is
-// redacted.
+// redacted. Two readings of a credential-looking name are not credentials:
+// GitHub's id-token permission (write, read or none, in any separator and
+// quoting) and "?token= from", a query parameter named in prose.
 //
-// Matching is by name, so it over-matches: max_tokens=4096 and
+// Matching is by name, so it still over-matches: max_tokens=4096 and
 // secret_manager: vault are redacted. The known false positives are
 // pinned in TestSecrets_KnownFalsePositives and
 // TestSecrets_ColonFormFalsePositives.
@@ -210,45 +250,203 @@ func SecretsString(s string) string {
 		})
 	}
 	if strings.ContainsAny(s, ":=") {
+		if strings.Contains(strings.ToLower(s), "authorization") {
+			s = replaceValueWith(authQuoted, s, nil, quotedLike)
+		}
 		s = authHeader.ReplaceAllString(s, "${1}"+SecretToken)
 	}
 	if strings.Contains(strings.ToLower(s), "bearer") {
-		s = bearer.ReplaceAllString(s, "${1}"+SecretToken)
+		s = bearer.ReplaceAllStringFunc(s, func(m string) string {
+			g := bearer.FindStringSubmatch(m)
+			if proseBearer(m[len(g[1]):]) {
+				return m
+			}
+			return g[1] + SecretToken
+		})
 	}
 	if strings.Contains(s, ":") && strings.Contains(s, `"`) {
-		s = jsonPair.ReplaceAllString(s, `${1}"`+SecretToken+`"`)
+		s = replaceValueWith(jsonPair, s, permissionScope, quoted(`"`))
 		if strings.Contains(s, `\"`) {
-			s = jsonPairEsc.ReplaceAllString(s, `${1}\"`+SecretToken+`\"`)
+			s = replaceValueWith(jsonPairEsc, s, permissionScope, quoted(`\"`))
 		}
 	}
 	if strings.Contains(s, "=") {
-		s = replaceValue(envAssign, s)
+		s = replaceValue(queryAssign, s, nil)
+		s = replaceValue(envAssign, s, envSkip)
 	}
 	if strings.Contains(s, ":") {
-		s = replaceValue(colonAssign, s)
+		s = replaceValue(colonAssign, s, permissionScope)
 	}
 	if strings.Contains(s, "--") {
-		s = replaceValue(flagValue, s)
+		s = replaceValue(flagValue, s, nil)
 	}
 	return s
+}
+
+// bearerProse is the vocabulary of text that describes the Bearer scheme
+// rather than carrying a token.
+var bearerProse = map[string]bool{
+	"authentication": true, "authorization": true, "auth": true,
+	"token": true, "scheme": true, "header": true, "description": true,
+}
+
+// proseBearer reports whether a bearer value is a hyphenated phrase made only
+// of bearerProse words ("authentication-scheme-description"). Any other value,
+// lowercase or not, is taken for a token: an opaque token can be all lowercase.
+func proseBearer(v string) bool {
+	for _, w := range strings.Split(strings.ToLower(v), "-") {
+		if !bearerProse[w] {
+			return false
+		}
+	}
+	return true
 }
 
 // keepValue reports whether a credential-position value is left alone: a
 // variable reference, or text already redacted.
 func keepValue(v string) bool {
-	return varRef.MatchString(v) || strings.HasPrefix(v, SecretToken)
+	// A query value stops before a closing ']', so a redacted one is seen
+	// here without it.
+	return varRef.MatchString(v) || strings.HasPrefix(v, SecretToken) || v == SecretToken[:len(SecretToken)-1]
 }
 
 // replaceValue rewrites the value (group 2) of each match of re to
-// SecretToken, unless keepValue.
-func replaceValue(re *regexp.Regexp, s string) string {
-	return re.ReplaceAllStringFunc(s, func(m string) string {
-		g := re.FindStringSubmatch(m)
-		if keepValue(g[2]) {
-			return m
+// SecretToken, unless keepValue or skip says the match is not a credential.
+// skip, when non-nil, is given s, the offset where the match starts, the name
+// part (group 1) and the value. Only the value is replaced: every other byte
+// of s survives.
+func replaceValue(re *regexp.Regexp, s string, skip func(s string, at int, name, val string) bool) string {
+	return replaceValueWith(re, s, skip, nil)
+}
+
+// replaceValueWith is replaceValue with the replacement text for a value
+// chosen by wrap; a nil wrap yields SecretToken, and a value wrapped in
+// backticks keeps them.
+func replaceValueWith(re *regexp.Regexp, s string, skip func(s string, at int, name, val string) bool, wrap func(val string) string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+		name, start, end := s[m[2]:m[3]], m[4], m[5]
+		// A quoted value (wrap != nil, or one that opens with a quote, an
+		// escape or a '$') ends where its own delimiter does, never at a backtick.
+		if wrap == nil && start < end && !strings.ContainsRune("\"'\\$", rune(s[start])) {
+			if i := codeSpanEnd(s, start, end); i >= 0 {
+				end = i
+			}
 		}
-		return g[1] + SecretToken
-	})
+		val := s[start:end]
+		inner, tick := val, len(val) >= 2 && val[0] == '`' && val[len(val)-1] == '`'
+		if tick {
+			inner = val[1 : len(val)-1]
+		}
+		if val == "" || keepValue(inner) || (skip != nil && skip(s, m[0], name, val)) {
+			continue
+		}
+		b.WriteString(s[last:start])
+		switch {
+		case wrap != nil:
+			b.WriteString(wrap(val))
+		case tick:
+			b.WriteString("`" + SecretToken + "`")
+		default:
+			b.WriteString(SecretToken)
+		}
+		last = end
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// quoted returns a wrap function that replaces a value with SecretToken inside
+// the quote the value was written with.
+func quoted(q string) func(string) string {
+	return func(string) string { return q + SecretToken + q }
+}
+
+// quotedLike replaces a quoted value with SecretToken inside the quote it
+// was written with, an escaped double quote included.
+func quotedLike(val string) string {
+	switch {
+	case strings.HasPrefix(val, `\"`):
+		return quoted(`\"`)(val)
+	case strings.HasPrefix(val, `'`):
+		return quoted(`'`)(val)
+	}
+	return quoted(`"`)(val)
+}
+
+// codeSpanEnd returns where the value s[start:end] ends if it runs into the
+// closing backtick of an inline code span, or -1. The match sits in a span
+// when an odd number of backticks precede it on its line; the end is then the
+// first backtick of the value, which is start itself when the value opens
+// with it (the name was alone in the span), but only when that backtick closes
+// the span: nothing of the match follows it, or a blank does. A backtick
+// followed by more of the match (abc`/rest, abc`:rest) is part of the
+// credential, which is then taken whole, as it is outside a span.
+func codeSpanEnd(s string, start, end int) int {
+	i := strings.IndexByte(s[start:end], '`')
+	if i < 0 {
+		return -1
+	}
+	line := strings.LastIndexByte(s[:start], '\n') + 1
+	if strings.Count(s[line:start], "`")%2 == 0 {
+		return -1
+	}
+	at := start + i
+	if at+1 < end && !strings.ContainsRune(" \t\r\n", rune(s[at+1])) {
+		return -1
+	}
+	return at
+}
+
+// permissionScope reports whether the match is a GitHub Actions permission,
+// id-token write, read or none, in any case, with or without quotes, and in
+// a dotted path (permissions.id-token) or a JSON key. The name holds "token"
+// but the value is an access level, not a credential. Any other value under
+// id-token is still redacted. The decision covers id-token=write too: the
+// name and value are the same permission whatever the separator.
+func permissionScope(_ string, _ int, name, val string) bool {
+	switch strings.ToLower(strings.Trim(val, `"'\`+"`")) {
+	case "write", "read", "none":
+	default:
+		return false
+	}
+	n := strings.Trim(name, " \t:=\"'\\")
+	if i := strings.LastIndexByte(n, '.'); i >= 0 {
+		n = n[i+1:]
+	}
+	return strings.EqualFold(n, "id-token")
+}
+
+// envSkip is the skip for NAME=value. A URL query parameter whose value is
+// absent (?token=&next=1, ?token=#frag) or spaced into prose (?token= from) is
+// not an assignment: the text after it is not the value. Only a short list of
+// English function words counts as prose, so ?token= abcdef is still redacted.
+func envSkip(s string, at int, name, val string) bool {
+	if permissionScope(s, at, name, val) {
+		return true
+	}
+	if at == 0 || (s[at-1] != '?' && s[at-1] != '&') {
+		return false
+	}
+	if val[0] == '&' || val[0] == '#' {
+		return true
+	}
+	return (strings.HasSuffix(name, " ") || strings.HasSuffix(name, "\t")) && proseWords[val]
+}
+
+// proseWords are the English words that follow a query parameter named in a
+// sentence ("strips ?token= from access log messages"). The list is short on
+// purpose: a lowercase opaque credential must not pass for prose.
+var proseWords = map[string]bool{
+	"from": true, "to": true, "in": true, "of": true, "on": true, "by": true,
+	"and": true, "or": true, "is": true, "the": true, "a": true, "an": true,
+	"with": true, "as": true, "at": true, "for": true, "when": true, "if": true,
+	"that": true, "this": true, "it": true, "are": true, "was": true, "be": true,
+	"not": true, "but": true, "so": true,
 }
 
 // IsSecretKey reports whether name is credential-bearing: it contains
@@ -368,7 +566,7 @@ func homeSpans(s string) []span {
 // the result (len+1 entries) to the offset in s it came from.
 func unescapeSlashes(s string) (string, []int) {
 	var b strings.Builder
-	back := make([]int, 0, len(s)+1)
+	back := make([]int, 0, len(s))
 	for i := 0; i < len(s); i++ {
 		back = append(back, i)
 		if s[i] == '\\' && i+1 < len(s) && s[i+1] == '/' {

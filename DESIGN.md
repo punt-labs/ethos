@@ -13900,7 +13900,7 @@ release claims until real entry-point acceptance passes.
 
 ---
 
-## DES-080: Mission-record and audit writers redact — paths, addresses and credentials (amends DES-050, DES-054) (SETTLED; AMENDED 2026-11-09 by DES-084)
+## DES-080: Mission-record and audit writers redact — paths, addresses and credentials (amends DES-050, DES-054) (SETTLED; AMENDED 2026-11-09 by DES-084; 2026-12-13 PL-2173)
 
 **Status**: Settled 2026-10-23, scope corrected 2026-10-24 after review.
 Bead `ethos-3e3f` (P1, security), mission `m-2026-10-23-025`.
@@ -14092,6 +14092,90 @@ command, prompt or contract was committed verbatim.
   shape). The deposited guide will state that contracts and commands must
   not carry credentials (DES-079); the redactor is a backstop, not a
   licence.
+
+### Amendment 2026-12-13: the storage upgrade redacts committed records fully, and only when it finds a credential (PL-2173)
+
+**Finding.** The name-based credential pass (decision 2) rewrote ordinary text when
+the automatic storage upgrade (`scrub-records`, decision 6) ran it over committed
+records: `id-token: write` (a GitHub Actions permission), `?token= from access log`
+(a query parameter named in prose), and, through a value match that ran on past the
+value, a closing backtick, a line break and the words after it. The upgrade also
+re-encoded every record it visited, so a record with nothing to redact gained
+`files_changed: []` and lost quotes and comments. The edits landed in reviewed, committed history.
+
+**Why the run-to-run difference.** The scrub runs only when the layout stamp
+(`<store>/.punt-labs/local/ethos/layout.yaml`) is absent or older, and the stamp is
+untracked. A run that finds a current stamp, or that an MCP or hook call skipped
+because the checkout is off, leaves a record intact; a fresh clone, a new worktree, or
+a deferred step (lock busy, budget spent) leaves no stamp, so the next run scrubs.
+Verified with one binary: stamp present, record unchanged; stamp removed, record
+rewritten.
+
+**Decision.** The upgrade rewrites a committed record whenever the redactor removes a
+credential from it, matched by shape (a `ghp_` token, a key block) or by name
+(`password: hunter2`), and whenever it removes a home path or an address. It runs the
+same full pass a writer runs; there is no weaker pass for committed text. A record in
+which nothing is redacted is not touched: it stays byte for byte as committed, in
+whatever encoding it has, and running the upgrade twice leaves `git status` clean.
+`ethos mission scrub` is removed, so the upgrade is the only thing that would ever
+redact a record committed before DES-080; reporting a name match without redacting it
+would leave a credential in the tree for good.
+
+**What is rewritten, exactly.** The upgrade changes the bytes of the values it
+redacts and no others. It decodes the record (YAML into a node tree, each JSONL line
+into an ordered tree), applies the field-aware redaction to the node values, and for
+each scalar that changed rewrites only that scalar's source bytes, found by its line
+and column and its quoting style: plain and single-quoted text is spliced in place;
+a double-quoted string or a JSON string literal is spliced between its escapes, so
+`é` and `\/` elsewhere in the string survive; a literal or folded block scalar
+has the changed lines replaced and keeps its indentation; a comment is patched in
+place. Quotes, comments, key order, spacing and the other lines of the file are
+identical, a record never gains `files_changed: []`, and a second run changes
+nothing. The patched file is parsed again and compared with the redacted tree before
+it is written, so a wrong reading of the source is never installed.
+
+Field-aware redaction is why the decoded tree is used and not a regex over the file:
+a tool grant such as `Bash(gh auth token:*)` is acted on and keeps its text, the same
+words in prose are redacted (`TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode`).
+The upgrade never re-encodes a record. Where the scalar patch cannot be proven (a
+document with an anchor or alias, a scalar that spans lines in the source, a scalar
+with an explicit tag, a comment whose text is not unique in the file, a block scalar
+whose lines the parser joined), the content pass runs over the source lines of the
+file and the result is accepted only if it parses to the redacted tree. If that also
+fails (a credential-named key that holds a list or mapping, a key block split across
+lines of a plain scalar, a redacted token that cannot follow an explicit tag), the
+record is refused: it is a residual, reported by the upgrade log and `ethos doctor`,
+and its bytes are left as they were (`TestPatchYAMLDoc_NeverReencodes` pins each).
+Text the node tree does not hold (a comment it did not attach, a `%YAML` directive,
+`---` and `...` markers, text after `...`) is redacted line by line, must be stable
+under the pass afterwards, and the file must still parse to the same tree
+(`TestPatchYAMLDoc_StrayTextIsRedacted`). A JSONL line that cannot be patched in its
+string literals gets the same line-level pass, accepted only when it parses to the
+redacted value, and is otherwise refused. A credential that appears only in a YAML
+anchor name counts as a change; its name is written as `redacted-secret` at every
+use. The explicit `ScrubFiles` entry point, not the upgrade, still writes the
+canonical encoding.
+
+The record is judged by the writer's checks (home paths in kept fields, unknown
+fields) whether or not the redaction changed it, so such a record is reported as a
+residual as before; it is not rewritten for that.
+
+**Matcher fixes (same change), in `redact.SecretsString`.** The false positives are
+fixed in the matchers, not by skipping the name pass. A bare value ends at whitespace
+or a quote and does not end in `,;.)}`; a value in an inline code span ends at its
+closing backtick, and a credential that contains a backtick, a backslash or a literal
+`\n` is replaced whole. A query value ends at `&` or `#` and keeps the URL's closing
+punctuation; an empty query value (`?token=&next=1`) is not an assignment. `id-token:
+write|read|none` is a permission in any case, quoting, dotted path, JSON key or `=`
+form. `?token= from` is prose only when the word is on a short list of English
+function words (the PL-1843 case); any other word after the space (`?token= abcdef`)
+is redacted. `Bearer` followed by a value is redacted unless the value is a hyphenated
+phrase of scheme words (`authentication-scheme-description`); an opaque lowercase token
+is redacted. A backtick inside a credential ends it only where nothing of the match
+follows or a blank does (``abc`/rest``, ``abc`:rest`` and ``abc`.more`` are taken whole), and
+a quoted value ends at its own quote. An `Authorization` value is redacted whatever
+its shape, bare or quoted, TOML, YAML or JSON. Pinned in
+`internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
 
 ---
 

@@ -104,11 +104,13 @@ func TestScrubRecords_Corpus(t *testing.T) {
 			resultsBefore := read34(t, resultsPath)
 			reflectionsPath := filepath.Join(filepath.Dir(planted[0]), "reflections.yaml")
 			reflectionsBefore := decodeYAML34(t, reflectionsPath)
+			reflectionsBytes := read34(t, reflectionsPath)
 
 			out := run34(t, "scrub-records", env)
-			// Every planted contract changes; a file already clean but not in
-			// canonical form (older reflections.yaml) is re-encoded too.
-			assert.GreaterOrEqual(t, out.Items, len(planted), "files changed")
+			// Exactly the planted contracts change. A record with nothing to
+			// redact (an older, non-canonical reflections.yaml) is left as
+			// committed, byte for byte.
+			assert.Equal(t, len(planted), out.Items, "files changed")
 			assert.False(t, out.Deferred)
 			assert.Empty(t, out.Residuals)
 			assert.Empty(t, recordLeaks34(t, env), "no mission record may keep the token or the home path")
@@ -126,12 +128,52 @@ func TestScrubRecords_Corpus(t *testing.T) {
 				assert.Contains(t, now.Context, "corpus scenario", "text outside the secret survives")
 			}
 			assert.Equal(t, resultsBefore, read34(t, resultsPath), "an already clean accepted result is not rewritten")
-			assert.Equal(t, reflectionsBefore, decodeYAML34(t, reflectionsPath), "a re-encoded reflections file keeps every value")
+			assert.Equal(t, reflectionsBefore, decodeYAML34(t, reflectionsPath), "a reflections file keeps every value")
+			assert.Equal(t, reflectionsBytes, read34(t, reflectionsPath), "a reflections file with nothing to redact is not rewritten")
 
 			again := run34(t, "scrub-records", env)
 			assert.Zero(t, again.Items, "second run is a no-op")
 		})
 	}
+}
+
+// TestScrubRecords_RewritesOnlyTheCredential runs the upgrade through
+// EnsureUnbounded's step on a repository that holds planted credentials: each
+// planted record differs from its original only inside the planted text, no
+// fragment of the credential remains, the record still parses, and a second
+// run changes nothing (PL-2173).
+func TestScrubRecords_RewritesOnlyTheCredential(t *testing.T) {
+	env := stage34(t, "v4.17.0")
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	planted := plantLeaks34(t, env)
+	segment := "token " + fakeToken34 + " in " + home + "/work/notes "
+	before := map[string]string{}
+	for _, p := range planted {
+		before[p] = read34(t, p)
+	}
+
+	out := run34(t, "scrub-records", env)
+	assert.Equal(t, len(planted), out.Items)
+	assert.Empty(t, out.Residuals)
+
+	for p, was := range before {
+		now := read34(t, p)
+		pre := 0
+		for pre < len(was) && pre < len(now) && was[pre] == now[pre] {
+			pre++
+		}
+		suf := 0
+		for suf < len(was)-pre && suf < len(now)-pre && was[len(was)-1-suf] == now[len(now)-1-suf] {
+			suf++
+		}
+		changed := was[pre : len(was)-suf]
+		assert.Contains(t, segment, changed, "%s: only the planted text may change", p)
+		assert.NotContains(t, now, strings.Repeat("FAKE", 3), "%s: no fragment of the credential", p)
+		_, err := mission.DecodeContractStrict([]byte(now), p)
+		assert.NoError(t, err, "%s still parses", p)
+	}
+	assert.Zero(t, run34(t, "scrub-records", env).Items, "second run is a no-op")
 }
 
 func TestScrubRecords_CleanSnapshotsChangeNothing(t *testing.T) {

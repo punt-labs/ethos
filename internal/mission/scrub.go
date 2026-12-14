@@ -154,12 +154,12 @@ func (s *Store) scrubFileTry(r PathRedactor, rel string, out *MutationOutcome) (
 		return false, err
 	}
 	if s.missionDirAbsent(rel) {
-		return scrubFileOutcome(r, s.policy, rel, false, out)
+		return scrubFileOutcome(r, s.policy, rel, false, out, true)
 	}
 	var did bool
 	err := s.withRecordLocksTry(rel, func() error {
 		var err error
-		did, err = scrubFileOutcome(r, s.policy, rel, false, out)
+		did, err = scrubFileOutcome(r, s.policy, rel, false, out, true)
 		return err
 	})
 	return did, err
@@ -272,6 +272,17 @@ var scrubWrite = func(dir, pattern, dest string, data []byte) error {
 	return writeAtomicFileWithWarning(dir, pattern, dest, data, nil, "mission records: "+dest+": rewrite installed")
 }
 
+// scrubInstall installs bytes the upgrade has already patched and guarded, as
+// they are: the sink's own canonical re-encoding would change bytes outside
+// the credential. Tests replace it as they replace scrubWrite.
+var scrubInstall = func(dir, dest string, data []byte, mo *MutationOutcome) error {
+	w, err := installAtomicFile(dir, layout.TmpPattern(".scrub", ""), dest, data)
+	if err == nil && w.DurabilityError != nil {
+		mo.warn(fmt.Sprintf("mission records: %s: rewrite installed; durability unconfirmed: %v", dest, w.DurabilityError))
+	}
+	return err
+}
+
 // scrubFileLocked is scrubFile under the locks the file's writers take,
 // after refusing a symlinked path.
 func (s *Store) scrubFileLocked(r PathRedactor, rel string, dryRun bool) (bool, error) {
@@ -378,12 +389,18 @@ func scrubFile(r PathRedactor, repoRoot, rel string, dryRun bool) (bool, error) 
 }
 
 func scrubFileWithPolicy(r PathRedactor, p layout.Policy, rel string, dryRun bool) (bool, error) {
-	return scrubFileOutcome(r, p, rel, dryRun, nil)
+	return scrubFileOutcome(r, p, rel, dryRun, nil, false)
 }
 
 // scrubFileOutcome is scrubFileWithPolicy. A nil mo keeps the stderr warning
 // of the original API; a non-nil mo collects it instead and prints nothing.
-func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome) (bool, error) {
+//
+// With onlyRedacted, a record the redaction left unchanged is not touched,
+// even when it is not in the canonical encoding a writer would produce today,
+// and a record it changed is written with only the redacted values patched:
+// the automatic upgrade rewrites a committed record only to remove a
+// credential, path or address from it. The record is validated either way.
+func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome, onlyRedacted bool) (bool, error) {
 	if _, err := p.LockPath("mission-summary", "missions"); err != nil {
 		return false, err
 	}
@@ -396,29 +413,34 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 	if err != nil {
 		return false, err
 	}
-	f := r.Content
-	var out []byte
-	switch path.Ext(rel) {
-	case ".jsonl":
-		out, _, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
-	case ".yaml":
-		// The record's type supplies the modes, as in the writer: path
-		// fields get the path pass only and IDs and enums are kept.
-		var redacted bool
-		out, redacted, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
-		if err == nil && redacted && strings.HasSuffix(rel, "contract.yaml") {
-			err = checkScrubbedContract(data, out)
-		}
-	default:
-		out = []byte(f(string(data)))
-	}
+	out, redacted, err := scrubContent(r, r.Content, rel, data, onlyRedacted)
 	if err != nil {
 		return false, err
 	}
-	// The file is judged by what the sink would write: its canonical form. A
-	// file the passes left alone is still rewritten when its bytes differ
-	// from that form, so no comment, tag, directive or other syntax that the
-	// checked value does not carry stays on disk.
+	if onlyRedacted {
+		// The record is judged as the writer would judge it, whether or not
+		// redaction changed it, so a kept path or an unknown field is still
+		// reported. What is written is the patched record, never the
+		// canonical form.
+		if _, err := guardWrite(dest, out); err != nil {
+			return false, err
+		}
+		if !redacted || dryRun {
+			return redacted, nil
+		}
+		if err := layout.EnsureLocalDir(p, p.TempDir()); err != nil {
+			return false, err
+		}
+		if err := scrubInstall(p.TempDir(), dest, out, mo); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	// The file is judged by what the sink would write: its canonical form.
+	// Outside the upgrade (onlyRedacted), a file the passes left alone is
+	// still rewritten when its bytes differ from that form, so no comment,
+	// tag, directive or other syntax that the checked value does not carry
+	// stays on disk.
 	canon, err := guardWrite(dest, out)
 	if err != nil {
 		return false, err
@@ -427,16 +449,53 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 	if !changed || dryRun {
 		return changed, nil
 	}
-	if err := layout.EnsureLocalDir(p, p.TempDir()); err != nil {
-		return false, err
-	}
-	if mo == nil {
-		err = scrubWrite(p.TempDir(), layout.TmpPattern(".scrub", ""), dest, canon)
-	} else {
-		err = writeAtomicFileWithWarning(p.TempDir(), layout.TmpPattern(".scrub", ""), dest, canon, mo, "mission records: "+dest+": rewrite installed")
-	}
-	if err != nil {
+	if err := installScrubbed(p, dest, canon, mo); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// installScrubbed replaces dest with data atomically.
+func installScrubbed(p layout.Policy, dest string, data []byte, mo *MutationOutcome) error {
+	if err := layout.EnsureLocalDir(p, p.TempDir()); err != nil {
+		return err
+	}
+	if mo == nil {
+		return scrubWrite(p.TempDir(), layout.TmpPattern(".scrub", ""), dest, data)
+	}
+	return writeAtomicFileWithWarning(p.TempDir(), layout.TmpPattern(".scrub", ""), dest, data, mo, "mission records: "+dest+": rewrite installed")
+}
+
+// scrubContent redacts the bytes of one tracked record with f, the content
+// pass, and r's path pass, as the record's type directs. With patch, a record
+// is changed only in the bytes of the values it redacts (patchYAMLDoc,
+// patchJSONLines) and is refused when that cannot be proven; without, it is
+// re-encoded (the explicit ScrubFiles).
+func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte, patch bool) ([]byte, bool, error) {
+	var out []byte
+	var changed bool
+	var err error
+	switch path.Ext(rel) {
+	case ".jsonl":
+		if patch {
+			out, changed, err = patchJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
+		} else {
+			out, changed, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
+		}
+	case ".yaml":
+		// The record's type supplies the modes, as in the writer: path
+		// fields get the path pass only and IDs and enums are kept.
+		if patch {
+			out, changed, err = patchYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
+		} else {
+			out, changed, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
+		}
+		if err == nil && changed && strings.HasSuffix(rel, "contract.yaml") {
+			err = checkScrubbedContract(data, out)
+		}
+	default:
+		out = []byte(f(string(data)))
+		changed = !bytes.Equal(out, data)
+	}
+	return out, changed, err
 }
