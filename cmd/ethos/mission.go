@@ -2084,9 +2084,7 @@ func runMissionExport(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	err = writeExport(os.Stdout, id, files, func(fs ...mission.TrackedFile) error {
-		return ms.WriteExportFiles(fs...)
-	})
+	err = writeExport(os.Stdout, id, files, ms.WriteExportFiles)
 	// The files are in place unless the write itself failed; a failed
 	// directory sync is reported by err, and the notices still apply.
 	var nd *mission.NotDurableError

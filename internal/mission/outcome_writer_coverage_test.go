@@ -10,39 +10,40 @@ import (
 
 // Exercise the moved checkpoints against actual production sources. The
 // compatibility wrappers must keep delegating, and outcome-aware forward
-// writers must retain their final-payload guards and redaction boundaries.
+// writers must retain their final-payload guards and redaction boundaries. Each
+// row removes every call of callee from target (the edit still type-checks) and
+// expects the registry to say so.
 func TestOutcomeWriterCheckpointsDetectRemovedCalls(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	require.NoError(t, err)
+	funcs := scanReal(t)
+	require.Empty(t, checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints))
 	for _, tc := range []struct {
-		file, target, callee string
+		target, callee string
 	}{
-		{"internal/mission/repository.go", "internal/mission.Store.writeBytes", "writeBytesWithOutcome"},
-		{"internal/mission/repository.go", "internal/mission.Store.writeBytesWithOutcome", "guardWrite"},
-		{"internal/mission/store.go", "internal/mission.writeContractBytes", "writeContractBytesWithOutcome"},
-		{"internal/mission/store.go", "internal/mission.Store.writeContractNoteWithOutcome", "writeContractNoteAt"},
-		{"internal/mission/store.go", "internal/mission.Store.writeContractNoteAt", "RedactedYAMLNotify"},
-		{"internal/mission/store.go", "internal/mission.Store.writeContractNoteAt", "writeBytesWithOutcome"},
-		{"internal/mission/store.go", "internal/mission.Store.writeResultsLockedNoteWithOutcome", "guardWrite"},
-		{"internal/mission/store.go", "internal/mission.Store.withMissionLock", "withMissionLockWithOutcome"},
-		{"internal/mission/store.go", "internal/mission.Store.withMissionLockWithOutcome", "withAuthorityLock"},
-		{"internal/mission/store.go", "internal/mission.Store.withAuthorityLock", "withStateFileLock"},
-		{"internal/mission/delegation.go", "internal/mission.restoreAtomicFile", "installAtomicFile"},
-		{"internal/mission/delegation.go", "internal/mission.writeAtomicFile", "writeAtomicFileWithOutcome"},
-		{"internal/mission/delegation.go", "internal/mission.writeAtomicFileWithOutcome", "writeAtomicFileWithWarning"},
-		{"internal/mission/delegation.go", "internal/mission.writeAtomicFileWithWarning", "guardWrite"},
-		{"internal/mission/delegation.go", "internal/mission.writeAtomicFileWithWarning", "installAtomicFile"},
-		{"internal/mission/store.go", "internal/mission.Store.AppendReflection", "writeReflectionsLockedNote"},
-		{"internal/mission/store.go", "internal/mission.Store.DisclaimDelegation", "DisclaimDelegationRecord"},
+		{"internal/mission.Store.writeBytes", "writeBytesWithOutcome"},
+		{"internal/mission.Store.writeBytesWithOutcome", "guardWrite"},
+		{"internal/mission.writeContractBytes", "writeContractBytesWithOutcome"},
+		{"internal/mission.Store.writeContractNoteWithOutcome", "writeContractNoteAt"},
+		{"internal/mission.Store.writeContractNoteAt", "RedactedYAMLNotify"},
+		{"internal/mission.Store.writeContractNoteAt", "writeBytesWithOutcome"},
+		{"internal/mission.Store.writeResultsLockedNoteWithOutcome", "guardWrite"},
+		{"internal/mission.Store.withMissionLock", "withMissionLockWithOutcome"},
+		{"internal/mission.Store.withMissionLockWithOutcome", "withAuthorityLock"},
+		{"internal/mission.Store.withAuthorityLock", "withStateFileLock"},
+		{"internal/mission.restoreAtomicFile", "installAtomicFile"},
+		{"internal/mission.writeAtomicFile", "writeAtomicFileWithOutcome"},
+		{"internal/mission.writeAtomicFileWithOutcome", "writeAtomicFileWithWarning"},
+		{"internal/mission.writeAtomicFileWithWarning", "guardWrite"},
+		{"internal/mission.writeAtomicFileWithWarning", "installAtomicFile"},
+		{"internal/mission.Store.AppendReflection", "writeReflectionsLockedNote"},
+		{"internal/mission.Store.DisclaimDelegation", "DisclaimDelegationRecord"},
 	} {
 		t.Run(tc.target+"/"+tc.callee, func(t *testing.T) {
-			sources := loadSources(t, filepath.Join("..", ".."))
-			funcs := scanFuncs(t, sources)
-			require.Empty(t, checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints))
 			require.True(t, funcs[tc.target].callees[tc.callee], "mutation must remove a real production call")
-			original := sources[tc.file]
-			mutant := strings.ReplaceAll(original, tc.callee+"(", "removed"+tc.callee+"(")
-			require.NotEqual(t, original, mutant)
-			sources[tc.file] = mutant
-			bad := checkWriters(scanFuncs(t, sources), writerRegistry, outOfScopePackages, chokePoints)
+			sources := loadSources(t, root)
+			require.Positive(t, removeCalls(t, funcs, sources, root, tc.target, tc.callee))
+			bad := checkWriters(scanSources(t, sources), writerRegistry, outOfScopePackages, chokePoints)
 			require.Contains(t, strings.Join(bad, "\n"), tc.target+" is registered as redacting but does not call "+tc.callee)
 		})
 	}

@@ -1,7 +1,6 @@
 package mission
 
 import (
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -54,7 +53,7 @@ var guardedSinks = map[string]string{
 	"internal/hook.appendRawAuditLines":                        "guardAuditLineNote",
 	"internal/hook.emitAuditSentinel":                          "guardAuditLineNote",
 	"internal/hook.emitLegacySentinel":                         "guardAuditLineNote",
-	"cmd/ethos.runMissionExport":                               "WriteExportFiles",
+	"cmd/ethos.runMissionExport":                               "writeExport",
 	"internal/adr.Store.writeQuiet":                            "prepare",
 	"internal/adr.Store.prepare":                               "LeakRule",
 	"internal/provenance.Publisher.Publish":                    "RedactPublicationSnapshot",
@@ -79,6 +78,7 @@ var guardAllowed = map[string]string{
 	"internal/mission.installAtomicFile":             "writeAtomicFileWithWarning guards forward bytes; restoreAtomicFile restores saved delegation/reflection destination bytes without re-redaction; the writer registry discovers every caller of installAtomicFile and restoreAtomicFile",
 	"internal/mission.installPromptArtifact":         "retainDelegationPrompt receives prompt bytes already guarded by WriteDelegationSkeletonWithPolicy, and guardWrite-checks marshaled consent; publishPromptLocked guardWrite-checks and compares exact bytes to captured consent before installation; the writer registry discovers every payload caller of this sink and retainDelegationPrompt",
 	"internal/mission.writeTrackedTemp":              "staging callback passed by WriteTrackedFiles to writeTrackedFiles, which guardWrite-checks every new payload; restoreTrackedWith uses the same callback only for saved destination bytes",
+	"internal/mission.restoreTrackedWith":            "puts back the destination's own previous bytes, which writeTrackedFiles read before the swap and which were guarded or redacted when first written; it adds no new bytes",
 	"internal/audit.WriteLocalAtomic":                "sealPolicyStream requires canonical equality with its namespace guard before local archival or publication; QuarantineLocal guards recovered lines, receives a quarantineReason-checked marker, and stores raw damaged bytes ONLY at p.LocalRoot()/quarantine/<stream-hash>/<digest>.corrupt (retirement records contain a constant, digest, size and timestamp)",
 	"internal/audit.replaceAuditFile":                "ReplaceLocalFile forwards only sealPolicyStream canonical-guard-equal immutable payloads, MigrateAuditWithPolicy final sessionLineGuard output (refusing unsafe existing identities), or QuarantineLocal generated diagnostics; QuarantineLocal also calls directly for the explicitly selected published marker with a quarantineReason-checked reason and numeric availability bounds; raw originals go only through WriteLocalAtomic into S quarantine",
 	"internal/provenance.Publisher.installFile":      "publishLocked passes it the selected snapshot RedactPublicationSnapshot redacted and the summary union GuardPublicationSummary checked; it is registered with a payload index, so every caller is checked",
@@ -94,7 +94,7 @@ var guardScopes = []string{"internal/mission.", "internal/hook.", "internal/line
 // that calls its guard, and every guarded sink still exists and calls it. A
 // writer added later with neither fails here.
 func TestTrackedSinksCallTheGuard(t *testing.T) {
-	funcs := scanFuncs(t, loadSources(t, filepath.Join("..", "..")))
+	funcs := scanReal(t)
 
 	var bad []string
 	for key, g := range guardedSinks {
