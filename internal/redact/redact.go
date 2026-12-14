@@ -97,6 +97,35 @@ func isAddress(m string) bool {
 // x@2x.png, so the exemption does not apply.
 var continuation = regexp.MustCompile(`^(?:@[A-Za-z0-9.\-]+)+`)
 
+// continues reports where the address ends when the exempt name s[a:b] is the
+// local part of one: an @ and a domain follow it directly, or follow the
+// closing quote of a quoted local part. "x@2x.png"@corp.com is an address
+// whose local part is "x@2x.png".
+func continues(s string, a, b int) (int, bool) {
+	if c := continuation.FindStringIndex(s[b:]); c != nil {
+		return b + c[1], true
+	}
+	// The name sits in a quoted local part: an opening quote before it on the
+	// line, and the first quote after it closes the part and is followed by @.
+	line := s[:a]
+	if i := strings.LastIndexByte(line, '\n'); i >= 0 {
+		line = line[i+1:]
+	}
+	if !strings.Contains(line, `"`) {
+		return 0, false
+	}
+	rest := s[b:]
+	q := strings.IndexAny(rest, "\"\n")
+	if q < 0 || rest[q] != '"' {
+		return 0, false
+	}
+	c := continuation.FindStringIndex(rest[q+1:])
+	if c == nil {
+		return 0, false
+	}
+	return b + q + 1 + c[1], true
+}
+
 // addressSpans returns the [start, end) of every address in s. A match that is
 // only a scale-suffix name is not one, unless an @ follows it and continues it.
 func addressSpans(s string) [][2]int {
@@ -110,12 +139,12 @@ func addressSpans(s string) [][2]int {
 		}
 		a, b := pos+loc[0], pos+loc[1]
 		if !isAddress(s[a:b]) {
-			c := continuation.FindStringIndex(s[b:])
-			if c == nil {
+			end, ok := continues(s, a, b)
+			if !ok {
 				pos = b
 				continue
 			}
-			b += c[1]
+			b = end
 		}
 		spans = append(spans, [2]int{a, b})
 		pos = b

@@ -214,6 +214,24 @@ func TestEmailPattern_AddressInsideAnExtension(t *testing.T) {
 	assert.Equal(t, "icon@2x.png", EmailPattern.ReplaceAllString("icon@2x.png", EmailToken))
 }
 
+// TestEmailPattern_ExemptNameInAQuotedLocalPart: "x@2x.png"@example.com is an
+// address whose quoted local part holds a scale-suffix name, so the exemption
+// does not apply, while the same name in quotes of its own stays.
+func TestEmailPattern_ExemptNameInAQuotedLocalPart(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{`"x@2x.png"@example.com`, `"` + EmailToken},
+		{`mail "x@2x.png"@example.com now`, `mail "` + EmailToken + ` now`},
+		{`"a b@2x.png c"@example.com`, `"a ` + EmailToken},
+		{`"icon@2x.png"`, `"icon@2x.png"`},
+		{`say "icon@2x.png" to me`, `say "icon@2x.png" to me`},
+		{`icon@2x.png`, `icon@2x.png`},
+		{"\"icon@2x.png\n\"@example.com", "\"icon@2x.png\n\"@example.com"},
+	} {
+		assert.Equal(t, tc.want, EmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
+	}
+	assert.NotContains(t, Prose(`"x@2x.png"@example.com`), "example.com")
+}
+
 func TestProse(t *testing.T) {
 	in := "mail jane.doe@example.com with GITHUB_TOKEN=abc from /home/alice/work and /Users/bob/x"
 	want := "mail [redacted-email] with GITHUB_TOKEN=[redacted-secret] from ~[redacted-user]/work and ~[redacted-user]/x"
