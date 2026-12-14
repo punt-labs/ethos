@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -867,4 +868,41 @@ func TestFailingHookRefreshStillIgnoresTheLocalZone(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.NotContains(t, gitIn(t, r.store, "status", "--porcelain", "--untracked-files=all"), probe, "the local zone is ignored after Ensure")
+}
+
+// A failed sessions-ignore removal belongs to the rewrite step. A recheck (what
+// doctor runs) reruns the step that owns a residual, so the early gitignore
+// step succeeding must not clear it: the rewrite is what has to be retried.
+func TestSessionsIgnoreResidualSurvivesARecheckOfTheEarlyStep(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	path := filepath.Join(r.store, ".gitignore")
+	require.NoError(t, os.WriteFile(path, []byte(singleRuleBlock+".punt-labs/ethos/sessions/\n"), 0o644))
+	require.NoError(t, os.Chmod(r.store, 0o555), "the rewrite cannot stage beside .gitignore")
+	t.Cleanup(func() { _ = os.Chmod(r.store, 0o755) })
+	if f, err := os.CreateTemp(r.store, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+
+	_, err = Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, hasSessionsResidual(s.Residual), "the failed removal is recorded: %v", s.Residual)
+
+	_, err = EnsureUnbounded(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err = ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err)
+	assert.True(t, hasSessionsResidual(s.Residual), "the recheck did not clear it: %v", s.Residual)
+}
+
+func hasSessionsResidual(rs []Residual) bool {
+	return slices.ContainsFunc(rs, func(r Residual) bool {
+		return r.Step == stepGitignoreRewrite && strings.HasSuffix(r.ID, ": sessions ignore")
+	})
 }

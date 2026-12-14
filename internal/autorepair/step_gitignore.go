@@ -90,28 +90,28 @@ func runGitignoreRewrite(ctx context.Context, env Env) (Outcome, error) {
 		path := filepath.Join(root, ".gitignore")
 		changed, kept, err := enable.RepairGitignore(root, env.Policy)
 		for _, k := range kept {
-			out.Residuals = append(out.Residuals, actionableResidual(stepGitignore, k.Pattern+": "+relTo(root, k.Path),
+			out.Residuals = append(out.Residuals, actionableResidual(stepGitignoreRewrite, k.Pattern+": "+relTo(root, k.Path),
 				"the pattern still ignores another tool's local file; left in place so the file stays untracked",
 				"clears when the pattern "+k.Pattern+" is no longer in "+relTo(root, path)))
 		}
 		if changed {
 			out.Items++
-			env.Log.Logf(stepGitignore, "rewrite", []string{path}, err)
+			env.Log.Logf(stepGitignoreRewrite, "rewrite", []string{path}, err)
 		}
 		if err != nil {
 			return out, fmt.Errorf("repairing %s: %w", path, err)
 		}
 		removed, err := deleteSessionsIgnore(path)
 		if err != nil {
-			env.Log.Logf(stepGitignore, "delete-sessions-ignore", []string{path}, err)
-			out.Residuals = append(out.Residuals, actionableResidual(stepGitignore, relTo(root, path)+": sessions ignore",
+			env.Log.Logf(stepGitignoreRewrite, "delete-sessions-ignore", []string{path}, err)
+			out.Residuals = append(out.Residuals, actionableResidual(stepGitignoreRewrite, relTo(root, path)+": sessions ignore",
 				fmt.Sprintf("%s ignores the sessions record directory, which holds tracked records, and ethos could not rewrite it: %v", relTo(root, path), redact.Prose(err.Error())),
 				"clears when "+relTo(root, path)+" no longer ignores .punt-labs/ethos/sessions"))
 			continue
 		}
 		if removed > 0 {
 			out.Items++
-			env.Log.Logf(stepGitignore, "delete-sessions-ignore", []string{path}, nil)
+			env.Log.Logf(stepGitignoreRewrite, "delete-sessions-ignore", []string{path}, nil)
 		}
 	}
 	return out, nil

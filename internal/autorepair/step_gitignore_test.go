@@ -81,7 +81,7 @@ func TestGitignoreDeletesSessionsIgnoreLine(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, out.Residuals, "a condition ethos fixed is not a residual")
 	assert.GreaterOrEqual(t, out.Items, 1)
-	assert.Contains(t, log.steps, "gitignore:delete-sessions-ignore")
+	assert.Contains(t, log.steps, "gitignore-rewrite:delete-sessions-ignore")
 	after := readFixture(t, path)
 	assert.NotContains(t, after, ".punt-labs/ethos/sessions")
 	for _, l := range strings.Split(before, "\n") {
