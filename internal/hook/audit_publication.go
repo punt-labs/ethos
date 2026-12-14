@@ -150,7 +150,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		if !ok {
 			continue
 		}
-		if _, owned := auditCopyNS(root, name); !owned {
+		if _, kind := auditCopyKind(root, name); kind == notAudit {
 			continue
 		}
 		f := strings.Fields(meta)
@@ -208,7 +208,10 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		var blobs []string
 		need := map[string][]audit.Namespace{}
 		for _, name := range names {
-			ns, _ := auditCopyNS(root, name)
+			ns, kind := auditCopyKind(root, name)
+			if kind != scanContent {
+				continue
+			}
 			b := staged[name].blob
 			if _, ok := need[b]; !ok {
 				blobs = append(blobs, b)
@@ -219,29 +222,32 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 		guards := map[audit.Namespace]audit.LineGuard{}
 		dirty := map[verdict]bool{}
-		err := scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
-			_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
-			return err
-		}, blobs, func(blob string, body []byte) error {
-			if err := ctx.Err(); err != nil {
+		var err error
+		if len(blobs) > 0 {
+			err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+				_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
 				return err
-			}
-			for _, ns := range need[blob] {
-				guard, ok := guards[ns]
-				if !ok {
-					guard = LiveLineGuard(p, ns)
-					guards[ns] = guard
+			}, blobs, func(blob string, body []byte) error {
+				if err := ctx.Err(); err != nil {
+					return err
 				}
-				dirty[verdict{blob, ns}] = copyHoldsChange(guard, body)
-			}
-			return nil
-		})
+				for _, ns := range need[blob] {
+					guard, ok := guards[ns]
+					if !ok {
+						guard = LiveLineGuard(p, ns)
+						guards[ns] = guard
+					}
+					dirty[verdict{blob, ns}] = copyHoldsChange(guard, body)
+				}
+				return nil
+			})
+		}
 		if err != nil {
 			return fmt.Errorf("reading the staged audit copies: %w", err)
 		}
 		for _, name := range names {
-			ns, _ := auditCopyNS(root, name)
-			if dirty[verdict{staged[name].blob, ns}] {
+			ns, kind := auditCopyKind(root, name)
+			if kind == unrecognised || dirty[verdict{staged[name].blob, ns}] {
 				_, inHead := head[name]
 				found = append(found, blocked{name: name, inHead: inHead})
 			}
@@ -287,28 +293,56 @@ var gitRun = gitenv.Run
 // chunk file of a session (root/sessions/<date>-<id>/<chunk>) or of a mission
 // (root/missions/<mission>/<chunk>), and which kind.
 func auditCopyNS(root, name string) (audit.Namespace, bool) {
+	ns, kind := auditCopyKind(root, name)
+	return ns, kind == scanContent
+}
+
+// auditPathKind says what the staged-copy scan does with a staged path.
+type auditPathKind int
+
+const (
+	notAudit     auditPathKind = iota // outside the sessions and missions audit roots, or no audit file
+	scanContent                       // holds audit rows: judged by the guard
+	unrecognised                      // carries a chunk prefix but is no chunk name: blocks
+)
+
+// auditCopyKind classifies name, a slash path relative to the checkout, under
+// root/sessions or root/missions at any depth. A file whose name ends .jsonl or
+// holds .jsonl.corrupt may hold audit rows (a chunk, a retired chunk, the legacy
+// mission log), so it is scanned; a name in a chunk directory that carries a chunk
+// prefix but parses as none is unrecognised. Any other file is not an audit copy.
+func auditCopyKind(root, name string) (audit.Namespace, auditPathKind) {
 	rest, ok := strings.CutPrefix(name, root+"/")
 	if !ok {
-		return 0, false
+		return 0, notAudit
 	}
 	parts := strings.Split(rest, "/")
-	if len(parts) != 3 {
-		return 0, false
-	}
+	var ns audit.Namespace
 	switch parts[0] {
 	case "sessions":
-		d := parts[1]
-		n := len(audit.SessionDateFormat)
-		if len(d) <= n+1 || !audit.SessionDirMatches(d, d[n+1:]) {
-			return 0, false
-		}
-		_, kind := audit.Classify(parts[2], audit.SessionNS)
-		return audit.SessionNS, kind == audit.KindValid
+		ns = audit.SessionNS
 	case "missions":
-		_, kind := audit.Classify(parts[2], audit.MissionNS)
-		return audit.MissionNS, kind == audit.KindValid
+		ns = audit.MissionNS
+	default:
+		return 0, notAudit
 	}
-	return 0, false
+	if len(parts) < 3 {
+		return 0, notAudit
+	}
+	// artifacts/ holds files the agent owns; ethos does not redact or judge them.
+	if ns == audit.MissionNS && len(parts) > 3 && parts[2] == "artifacts" {
+		return ns, notAudit
+	}
+	base := parts[len(parts)-1]
+	if len(parts) == 3 {
+		if _, kind := audit.Classify(base, ns); kind == audit.KindNearMiss {
+			return ns, unrecognised
+		}
+	}
+	if strings.HasSuffix(base, ".jsonl") || strings.Contains(base, ".jsonl.corrupt") {
+		return ns, scanContent
+	}
+	return ns, notAudit
 }
 
 // blobStream runs git with stdin as its input and its output copied to stdout as

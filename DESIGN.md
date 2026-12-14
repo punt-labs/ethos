@@ -14408,7 +14408,12 @@ the work tree and never from git's rename detection. Four cases follow.
    named by its own timestamp; a row whose own name is also taken is withheld
    with the reason "name taken by a different published copy" and reported.
 2. A staged copy at any audit path that the guard would change, of any session
-   or mission the index holds (an archive or a work-tree directory is not
+   or mission the index holds, whatever its name or depth under the sessions
+   and missions audit roots: a file ending `.jsonl` or holding `.jsonl.corrupt`
+   is scanned, the legacy `log.jsonl` and retired chunks included, and a staged
+   name with a chunk prefix that parses as no chunk blocks outright
+   (`TestStagedCopyScanCoversEveryAuditPath`); the agent-owned
+   `missions/<id>/artifacts/` is not an audit copy (an archive or a work-tree directory is not
    needed: the scan is one `git ls-files -s` over the audit roots, one `git
    ls-tree` of HEAD and one `git cat-file --batch` of the candidate blobs, the
    same number of git processes for 3 sessions and 200,
