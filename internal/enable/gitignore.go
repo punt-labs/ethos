@@ -2,6 +2,7 @@ package enable
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -435,7 +436,14 @@ func gitLocalDirectoryExcluded(repoRoot string) (bool, error) {
 }
 
 func gitDirectoryMatchesExclude(bare, directory gitIgnoreMatch) bool {
-	if !directory.excludes() {
+	return directoryRuleExcludes(bare, directory, directory.excludes())
+}
+
+// directoryRuleExcludes is gitDirectoryMatchesExclude with the question of whose
+// rule counts left to the caller: excluded says the directory match is a
+// positive rule the caller accepts.
+func directoryRuleExcludes(bare, directory gitIgnoreMatch, excluded bool) bool {
+	if !excluded {
 		return false
 	}
 	// Apply this criterion BEFORE the same-rule shortcut: trailing ** and
@@ -509,17 +517,17 @@ func gitExcludes(repoRoot string, probes []string) (bool, error) {
 // gitIgnoreMatches returns Git's winning rules for the requested paths. A missing
 // Git is an error, not permission to trust a literal line despite overrides.
 func gitIgnoreMatches(repoRoot string, paths []string) (map[string]gitIgnoreMatch, error) {
-	return gitIgnoreMatchesInScope(repoRoot, paths, false)
+	return gitIgnoreMatchesInScope(context.Background(), repoRoot, paths, false)
 }
 
-func gitIgnoreMatchesInScope(repoRoot string, paths []string, includeLocal bool) (map[string]gitIgnoreMatch, error) {
+func gitIgnoreMatchesInScope(ctx context.Context, repoRoot string, paths []string, includeLocal bool) (map[string]gitIgnoreMatch, error) {
 	var stdout, stderr bytes.Buffer
 	args := []string{"check-ignore", "-v", "-z", "--no-index", "--stdin"}
 	if !includeLocal {
 		args = append([]string{"-c", "core.excludesFile=" + os.DevNull}, args...)
 	}
 	_, err := gitenv.Run(gitenv.Spec{
-		Git: "git", Dir: repoRoot,
+		Git: "git", Dir: repoRoot, Ctx: ctx,
 		Args: args,
 		// The caller's environment, in the C locale: the "not a git
 		// repository" message below is matched in English.
@@ -689,10 +697,13 @@ type gitignoreIO struct {
 	syncFile        func(*os.File) error
 	rename          func(string, string) error
 	syncDestination func(layout.Policy, string) error
+	// noted, when set, receives the bytes and mode installed at target, as the
+	// writer wrote them, before the directory sync.
+	noted func(target string, data []byte, mode os.FileMode)
 }
 
 func defaultGitignoreIO() gitignoreIO {
-	return gitignoreIO{(*os.File).Sync, os.Rename, layout.SyncRepositoryDestination}
+	return gitignoreIO{syncFile: (*os.File).Sync, rename: os.Rename, syncDestination: layout.SyncRepositoryDestination}
 }
 
 // createGitignoreTemp stages in the canonical shared-local zone. Its name comes
@@ -769,6 +780,9 @@ func writeGitignoreWithIO(path string, data []byte, p layout.Policy, io gitignor
 	if err := io.rename(name, target); err != nil {
 		_ = os.Remove(name)
 		return fmt.Errorf("renaming %s to %s: %w", name, target, err)
+	}
+	if io.noted != nil {
+		io.noted(target, data, mode)
 	}
 	if err := io.syncDestination(p, target); err != nil {
 		return &layout.InstallDurabilityError{Path: target, Err: err}

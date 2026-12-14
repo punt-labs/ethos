@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -77,6 +78,26 @@ func TestCLI_EnableHelpListsRefreshModes(t *testing.T) {
 	t.Fatalf("enable summary missing from help:\n%s", stdout)
 }
 
+// The installer verifies the install with `ethos doctor`, run from a neutral
+// directory and never from the repository it was started in.
+func TestInstallerRunsDoctorOutsideTheInvokingRepository(t *testing.T) {
+	se := enableSubprocessRepo(t)
+	installer, err := filepath.Abs("../../install.sh")
+	require.NoError(t, err)
+	record := filepath.Join(t.TempDir(), "doctor-cwd")
+	stub := filepath.Join(t.TempDir(), "ethos")
+	script := "#!/bin/sh\ncase \"$1\" in\n  version) echo ethos-test ;;\n  doctor) pwd > " + record + " ;;\nesac\nexit 0\n"
+	require.NoError(t, os.WriteFile(stub, []byte(script), 0o755))
+	cmd := exec.Command("sh", installer, "--no-plugin")
+	cmd.Dir = se.repo
+	cmd.Env = append(se.env, "ETHOS_LOCAL_BINARY="+stub)
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(output))
+	got, err := os.ReadFile(record)
+	require.NoError(t, err, "the installer never ran doctor:\n%s", output)
+	require.Equal(t, "/", strings.TrimSpace(string(got)))
+}
+
 func TestInstallerLeavesInvokingRepositoryUntouched(t *testing.T) {
 	se := enableSubprocessRepo(t)
 	installer, err := filepath.Abs("../../install.sh")
@@ -114,6 +135,7 @@ func TestCLI_EnableSuccess(t *testing.T) {
 	for _, rel := range []string{
 		filepath.Join(".punt-labs", "ethos", "CLAUDE.md"),
 		filepath.Join(".punt-labs", "ethos", ".vendored-manifest"),
+		filepath.Join(".punt-labs", "ethos", "ETHOS-SETUP.md"), // the guide says project enable deposits it
 		filepath.Join(".punt-labs", "ethos", "enabled"),
 		"CLAUDE.md",
 	} {
@@ -142,7 +164,7 @@ func TestCLI_EnableDefaultsToPersonalScope(t *testing.T) {
 			t.Errorf("personal enable is missing %s: %v", rel, err)
 		}
 	}
-	for _, rel := range []string{".punt-labs/ethos/enabled", "CLAUDE.md", ".claude/settings.json", ".git/hooks/pre-commit"} {
+	for _, rel := range []string{".punt-labs/ethos/enabled", ".punt-labs/ethos/ETHOS-SETUP.md", "CLAUDE.md", ".claude/settings.json", ".git/hooks/pre-commit"} {
 		if _, err := os.Lstat(filepath.Join(se.repo, rel)); !os.IsNotExist(err) {
 			t.Errorf("personal enable touched %s: %v", rel, err)
 		}
@@ -154,6 +176,140 @@ func TestCLI_EnableDefaultsToPersonalScope(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(se.repo, ".punt-labs/local/ethos/enabled")); !os.IsNotExist(err) {
 		t.Errorf("personal disable left its marker: %v", err)
 	}
+}
+
+// TED-8: a bare enable changes no tracked file. The storage upgrade that runs
+// before every command must not write a .gitignore in a repo without the
+// shared marker; the local zone is excluded through .git/info/exclude.
+func TestCLI_BareEnableWritesNoTrackedFile(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, "CLAUDE.md"), []byte("# project\n"), 0o644))
+	gitRunEnv(t, se.repo, se.env, "add", "CLAUDE.md")
+	gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+	_, stderr, code := runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	// Later commands run the storage upgrade in a repo that now has a local zone.
+	runCLI(t, se, "whoami")
+	_, stderr, code = runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	status := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=all")
+	status.Env = se.env
+	out, err := status.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, strings.TrimSpace(string(out)), "a bare enable left changes git can see")
+	require.NoFileExists(t, filepath.Join(se.repo, ".gitignore"))
+
+	// The whole local zone, not only ethos's part of it, is ignored through
+	// .git/info/exclude: another tool's local data must not be stageable.
+	leak := filepath.Join(se.repo, ".punt-labs", "local", "quarry", "capture.txt")
+	require.NoError(t, os.MkdirAll(filepath.Dir(leak), 0o755))
+	require.NoError(t, os.WriteFile(leak, []byte("local\n"), 0o644))
+	runCLI(t, se, "whoami")
+	status = testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=all")
+	status.Env = se.env
+	out, err = status.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, strings.TrimSpace(string(out)), "local-zone data shows as untracked")
+	check := testhelpers.GitCommand("-C", se.repo, "check-ignore", "-q", ".punt-labs/local/quarry/capture.txt")
+	check.Env = se.env
+	require.NoError(t, check.Run(), "git does not ignore the local zone")
+	exclude, err := os.ReadFile(filepath.Join(se.repo, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	require.Contains(t, string(exclude), "/.punt-labs/local/")
+}
+
+// A repo with no marker whose .gitignore still holds the old managed block
+// keeps the full conversion.
+func TestCLI_LegacyGitignoreBlockIsStillConverted(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	const legacy = "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
+	setup := func(t *testing.T) *cliSubprocessEnv {
+		se := enableSubprocessRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".gitignore"), []byte(legacy), 0o644))
+		id := filepath.Join(se.repo, ".punt-labs", "ethos", "identities", "x.yaml")
+		require.NoError(t, os.MkdirAll(filepath.Dir(id), 0o755))
+		require.NoError(t, os.WriteFile(id, []byte("name: X\nhandle: x\nkind: human\n"), 0o644))
+		gitRunEnv(t, se.repo, se.env, "add", ".gitignore", ".punt-labs")
+		gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+		return se
+	}
+	gitignore := func(t *testing.T, se *cliSubprocessEnv) string {
+		data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+		require.NoError(t, err)
+		return string(data)
+	}
+
+	// TED-8: a bare enable changes no tracked file. A personal marker plus the
+	// old block is personal repair, never the conversion.
+	t.Run("a bare enable leaves the tracked .gitignore alone", func(t *testing.T) {
+		se := setup(t)
+		_, stderr, code := runCLI(t, se, "enable")
+		require.Equal(t, 0, code, stderr)
+		runCLI(t, se, "whoami")
+		assert.Equal(t, legacy, gitignore(t, se))
+		status := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=no")
+		status.Env = se.env
+		out, err := status.CombinedOutput()
+		require.NoError(t, err, string(out))
+		assert.Empty(t, strings.TrimSpace(string(out)), "no tracked file changed")
+	})
+	t.Run("no marker converts it", func(t *testing.T) {
+		se := setup(t)
+		runCLI(t, se, "identity", "list")
+		data := gitignore(t, se)
+		require.Contains(t, data, ".punt-labs/local/")
+		require.NotContains(t, data, "DES-058 live zone")
+	})
+	t.Run("project scope converts it", func(t *testing.T) {
+		se := setup(t)
+		_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+		require.Equal(t, 0, code, stderr)
+		runCLI(t, se, "whoami")
+		data := gitignore(t, se)
+		require.Contains(t, data, ".punt-labs/local/")
+		require.NotContains(t, data, "DES-058 live zone")
+	})
+}
+
+// PL-1843: enable must not run redaction over tracked mission records. A row
+// that mentions "?token= from" and "id-token: write" stays byte for byte.
+func TestCLI_EnableLeavesTrackedMissionRowsUnchanged(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	rel := filepath.Join(".punt-labs", "ethos", "missions.jsonl")
+	path := filepath.Join(se.repo, rel)
+	row := []byte(`{"id":"m-1","note":"drop ?token= from the URL; set id-token: write in the workflow"}` + "\n")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, row, 0o644))
+	gitRunEnv(t, se.repo, se.env, "add", rel)
+	gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+	for _, args := range [][]string{{"enable"}, {"enable", "--scope", "project"}, {"enable", "--refresh"}} {
+		_, stderr, code := runCLI(t, se, args...)
+		require.Equal(t, 0, code, "%v: %s", args, stderr)
+		got, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, string(row), string(got), "after %v", args)
+	}
+}
+
+// The project scope still protects the local zone through the shared .gitignore.
+func TestCLI_ProjectEnableWritesTheGitignoreRule(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	require.Equal(t, 0, code, stderr)
+	data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), ".punt-labs/local/")
 }
 
 func TestCLI_EnableRefusesOptOutBeforeRefreshingAgents(t *testing.T) {
@@ -255,8 +411,24 @@ func TestCLI_EnableIdempotent(t *testing.T) {
 	if _, stderr, code := runCLI(t, se, "enable", "--scope", "project"); code != 0 {
 		t.Fatalf("first enable exit = %d; stderr: %s", code, stderr)
 	}
-	if _, stderr, code := runCLI(t, se, "enable", "--scope", "project"); code != 0 {
+	stdout, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	if code != 0 {
 		t.Fatalf("second enable exit = %d; stderr: %s", code, stderr)
+	}
+	// TED-9: the repeat says it changed nothing.
+	for _, step := range []string{"vendored", "hook:pre-commit", "hook:commit-msg"} {
+		found := false
+		for _, line := range strings.Split(stdout, "\n") {
+			if f := strings.Fields(line); len(f) >= 2 && f[0] == step {
+				found = true
+				if f[1] != "already" {
+					t.Errorf("repeat enable printed %q for %s, want already", f[1], step)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("repeat enable printed no %s line:\n%s", step, stdout)
+		}
 	}
 	claude, err := os.ReadFile(filepath.Join(se.repo, "CLAUDE.md"))
 	if err != nil {
@@ -374,6 +546,41 @@ func TestCLI_EnableOpenFenceHostExit1(t *testing.T) {
 	}
 	if string(got) != body {
 		t.Errorf("host CLAUDE.md changed on the error path: got %q", got)
+	}
+}
+
+// TED-15 link-contained: a CLAUDE.md linked to a file outside the repository is
+// refused before anything is written, in or out of the repository.
+func TestCLI_EnableRefusesHostLinkedOutsideRepository(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	victim := filepath.Join(se.home, "bashrc")
+	if err := os.WriteFile(victim, []byte("export A=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(se.repo, "CLAUDE.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	if code != 1 {
+		t.Fatalf("enable exit = %d, want 1; stderr: %s", code, stderr)
+	}
+	if !strings.Contains(stderr, victim) {
+		t.Errorf("stderr = %q, want the resolved target %s", stderr, victim)
+	}
+	got, err := os.ReadFile(victim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "export A=1\n" {
+		t.Errorf("file outside the repository was written: %q", got)
+	}
+	for _, rel := range []string{".punt-labs/ethos/enabled", ".punt-labs/ethos/CLAUDE.md", ".claude/settings.json"} {
+		if _, err := os.Lstat(filepath.Join(se.repo, rel)); !os.IsNotExist(err) {
+			t.Errorf("refused enable still wrote %s: %v", rel, err)
+		}
 	}
 }
 

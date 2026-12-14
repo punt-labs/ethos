@@ -266,3 +266,164 @@ func TestUntrackLocalDefersWhileACommitIsInProgress(t *testing.T) {
 	assert.Zero(t, out.Items)
 	assert.Empty(t, stagedDeletions(t, dir), "nothing was staged into the committing index")
 }
+
+// A tracked local file whose staged blob differs from both the committed blob
+// and the working file holds the only copy of the staged edit: the step leaves
+// the entry in the index and reports it.
+func TestUntrackLocalKeepsAPartiallyStagedEntry(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	staged := ".punt-labs/local/ethos/staged.txt"
+	plain := ".punt-labs/local/ethos/plain.txt"
+	write := func(rel, data string) {
+		p := filepath.Join(dir, rel)
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o644))
+	}
+	write(staged, "committed\n")
+	write(plain, "committed\n")
+	gitIn(t, dir, "add", "-f", "--", staged, plain)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	write(staged, "staged\n")
+	gitIn(t, dir, "add", "--", staged)
+	write(staged, "working\n")
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 1, out.Items, "only the plain file is untracked")
+	assert.Equal(t, []string{plain}, stagedDeletions(t, dir))
+	assert.Equal(t, "staged", gitIn(t, dir, "show", ":"+staged), "the staged edit is still in the index")
+	assert.NotEmpty(t, out.Residuals, "the kept entry is reported")
+}
+
+// Staging that lands after the step compared blobs but before it removed the
+// entry must survive: git removes the entry only if it still matches HEAD or
+// the working file, checked under its own index lock.
+func TestUntrackLocalKeepsAStagingThatLandsInTheGap(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/racy.txt"
+	p := filepath.Join(dir, rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, []byte("committed\n"), 0o644))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+
+	beforeUntrack = func() {
+		require.NoError(t, os.WriteFile(p, []byte("late staging\n"), 0o644))
+		gitIn(t, dir, "add", "--", rel)
+		require.NoError(t, os.WriteFile(p, []byte("working\n"), 0o644))
+	}
+	t.Cleanup(func() { beforeUntrack = func() {} })
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 0, out.Items)
+	assert.Equal(t, "late staging", gitIn(t, dir, "show", ":"+rel), "the late staging is still in the index")
+	assert.Empty(t, stagedDeletions(t, dir))
+	require.Len(t, out.Residuals, 1)
+	assert.Equal(t, rel, out.Residuals[0].ID)
+}
+
+// A tracked local symlink is compared by its link text, as git stores it, not
+// by the content of the file it points at: it is untracked, not a residual.
+func TestUntrackLocalUntracksAStagedSymlink(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "base.txt"), []byte("base\n"), 0o644))
+	gitIn(t, dir, "add", "base.txt")
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	rel := ".punt-labs/local/ethos/link"
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".punt-labs/local/ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".punt-labs/local/ethos/target.txt"), []byte("target\n"), 0o644))
+	if err := os.Symlink("target.txt", filepath.Join(dir, rel)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	gitIn(t, dir, "add", "-f", "--", rel)
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 1, out.Items)
+	assert.Empty(t, out.Residuals, "a symlink is not a staged edit")
+	assert.Empty(t, gitIn(t, dir, "ls-files", "--", rel), "removed from the index")
+}
+
+func TestIsExitOneTellsNoSuchObjectFromAFailure(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	_, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: dir, Env: gitenv.Parsed(),
+		Args: []string{"rev-parse", "--verify", "-q", "HEAD:nope"}}, 0)
+	require.Error(t, err)
+	assert.True(t, isExitOne(err), "exit 1 is 'no such object': %v", err)
+	_, _, err = gitenv.Read(gitenv.Spec{Git: "git", Dir: dir, Env: gitenv.Parsed(),
+		Args: []string{"rev-parse", "--verify", "not-a-ref-or-object^{tree}"}}, 0)
+	require.Error(t, err)
+	assert.False(t, isExitOne(err), "a failure that is not exit 1 is logged: %v", err)
+}
+
+// A personal checkout writes no shared record: the step removes from the index
+// only what is under the local zone, never obsolete trace elsewhere in
+// .punt-labs.
+func TestUntrackLocalInPersonalModeOnlyReportsTheLocalZone(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	local := ".punt-labs/local/ethos/runtime.txt"
+	obsolete := ".punt-labs/ethos/missions.jsonl.lock"
+	for _, rel := range []string{local, obsolete} {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("x\n"), 0o600))
+		gitIn(t, dir, "add", "-f", "--", rel)
+	}
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	env := untrackEnv(dir, &untrackLog{})
+	env.Personal = true
+
+	out := runUntrack(t, env)
+	assert.Zero(t, out.Items, "a personal checkout stages nothing")
+	assert.Empty(t, stagedDeletions(t, dir))
+	require.Len(t, out.Residuals, 1)
+	assert.Contains(t, out.Residuals[0].Action, "leave it tracked")
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", obsolete), "the record tree is not touched")
+}
+
+// A file another tool owns under the local zone stays tracked in every mode:
+// only .punt-labs/local/ethos/ is ethos's to take out of the index.
+func TestUntrackLocalKeepsAnotherToolsLocalFile(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	vox, mine := ".punt-labs/local/vox/creds.json", ".punt-labs/local/ethos/state.txt"
+	for _, rel := range []string{vox, mine} {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("x\n"), 0o600))
+		gitIn(t, dir, "add", "-f", "--", rel)
+	}
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, []string{mine}, stagedDeletions(t, dir))
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", vox))
+}
+
+// An entry whose working directory is a link out of the checkout is kept, and
+// the residual names that cause, not a staged edit.
+func TestUntrackLocalNamesALinkedParentNotAStagedEdit(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/sub/state.txt"
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("one\n"), 0o600))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	require.NoError(t, os.WriteFile(path, []byte("two\n"), 0o600))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	outside := t.TempDir()
+	require.NoError(t, os.RemoveAll(filepath.Dir(path)))
+	if err := os.Symlink(outside, filepath.Dir(path)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	require.Len(t, out.Residuals, 1)
+	assert.Contains(t, out.Residuals[0].Reason, "leaves the checkout")
+	assert.NotContains(t, out.Residuals[0].Reason, "staged edits")
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", rel), "the entry is kept")
+}

@@ -12,7 +12,6 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/mcp"
 	"github.com/punt-labs/ethos/v4/internal/mission"
-	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
@@ -76,18 +75,58 @@ func ensureForServe(ctx context.Context, loc mcp.StoreLocation) string {
 	return res.Line()
 }
 
+// serveRepairContext chooses the MCP repair mode with the same rule the CLI
+// uses (repairContext). Where ethos is off the MCP server runs no repair at
+// all, as before; the CLI still runs the global pass.
 func serveRepairContext(ctx context.Context, checkout string) (context.Context, bool) {
 	if checkout == "" {
 		return ctx, true
 	}
-	state, err := resolve.EffectiveEnablement(checkout)
-	if err != nil || !state.Enabled {
+	ctx = repairContext(ctx, checkout)
+	if off, _ := ctx.Value(offKey{}).(bool); off {
 		return ctx, false
 	}
-	if state.DecidingFile == resolve.LocalEnabledFile {
-		ctx = autorepair.WithPersonalCheckout(ctx)
-	}
 	return ctx, true
+}
+
+type offKey struct{}
+
+// repairContext picks how much of the repository pass a checkout gets, from
+// whether ethos is on there:
+//
+//   - the shared marker decides: the full repair;
+//   - only a personal marker: personal repair (the local zone is excluded
+//     through .git/info/exclude, no tracked file is written);
+//   - off, opted out, or a marker that cannot be read: no repository write
+//     (TED-23, TED-37); the global pass still runs. An unreadable marker is
+//     logged once. Only a checkout with no marker at all whose .gitignore still
+//     holds the old managed block keeps the full conversion: a personal marker
+//     never gets it, because the conversion rewrites a tracked file (TED-8).
+func repairContext(ctx context.Context, checkout string) context.Context {
+	mode, err := autorepair.RepairModeFor(checkout)
+	if err != nil {
+		processLogger.Warn("repository repair skipped: "+err.Error(), "checkout", checkout)
+		return off(ctx)
+	}
+	switch mode {
+	case autorepair.RepairFull:
+		return ctx
+	case autorepair.RepairPersonal:
+		return autorepair.WithPersonalCheckout(ctx)
+	}
+	return off(ctx)
+}
+
+func off(ctx context.Context) context.Context {
+	return context.WithValue(autorepair.WithoutRepository(ctx), offKey{}, true)
+}
+
+// repairMode is the CLI's mode for r: the same choice the MCP server makes.
+func repairMode(ctx context.Context, r *repoRoots) context.Context {
+	if r.CheckoutErr != nil || r.Checkout == "" {
+		return ctx
+	}
+	return repairContext(ctx, r.Checkout)
 }
 
 // ensureForCommand runs the repair gate for cmd against r and returns the
@@ -113,6 +152,7 @@ func ensureForCommand(cmd *cobra.Command, r *repoRoots) *repoRoots {
 			return r
 		}
 	}
+	ctx = repairMode(ctx, r)
 	ensure := ensureStorage
 	if cmd.CommandPath() == "ethos doctor" {
 		// doctor is the one command whose repair has no budget: it finishes

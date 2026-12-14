@@ -56,9 +56,8 @@ func TestEnableToLinkedWorktreeKeepsRuntimeInStore(t *testing.T) {
 	entries, err := os.ReadDir(p.TempDir())
 	require.NoError(t, err)
 	assert.Empty(t, entries)
-	locks, err := filepath.Glob(filepath.Join(p.LocalRoot(), "locks", "claudemd", "*.lock"))
-	require.NoError(t, err)
-	assert.Len(t, locks, 1)
+	// The host lock is the tool-agnostic sibling of the checkout's CLAUDE.md.
+	assert.FileExists(t, filepath.Join(checkout, ".CLAUDE.md.punt-import.lock"))
 	ignored, err := LocalIgnored(store)
 	require.NoError(t, err)
 	assert.True(t, ignored, "the canonical owner's runtime must also be ignored")
@@ -75,7 +74,7 @@ func TestEnableToLinkedWorktreeKeepsRuntimeInStore(t *testing.T) {
 			if d.IsDir() && (d.Name() == ".git" || path == p.LocalRoot()) {
 				return filepath.SkipDir
 			}
-			assert.False(t, strings.Contains(d.Name(), layout.TmpMarker) || strings.HasSuffix(d.Name(), ".lock"), path)
+			assert.False(t, strings.Contains(d.Name(), layout.TmpMarker) || lockLitter(t, root, path, d.Name()), path)
 			return nil
 		}))
 	}

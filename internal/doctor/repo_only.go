@@ -182,6 +182,14 @@ func CheckLocalExtNotTracked(repoRoot string) Result {
 			strings.Join(tracked, ", "))}
 	}
 
+	// Where ethos is off (opted out, never enabled, locally disabled) a missing
+	// rule is not a problem to fix: the check must not push the user to change
+	// a repository that declined (TED-23, TED-37). A tracked overlay above is a
+	// leaked secret whatever the state, so it stays a FAIL.
+	if state, serr := resolve.EffectiveEnablement(repoRoot); serr == nil && !state.Enabled {
+		return Result{Name: name, Status: "PASS", Detail: "not enabled here"}
+	}
+
 	// One predicate, shared with enable/setup/vendor: doctor must not call a
 	// repo protected that those commands would still write the rule into, or
 	// the operator gets a green check and a stageable secret.
@@ -190,10 +198,36 @@ func CheckLocalExtNotTracked(repoRoot string) Result {
 		return Result{Name: name, Status: "WARN", Detail: "could not verify: " + err.Error()}
 	}
 	if !ignored {
+		// A personal checkout keeps the rule in .git/info/exclude, which
+		// protects this clone only; accept it where no shared marker decides.
+		// A marker that cannot be read is not "no marker".
+		shared, err := sharedMarker(repoRoot)
+		if err != nil {
+			return Result{Name: name, Status: "WARN", Detail: "could not verify: " + err.Error()}
+		}
+		if !shared {
+			ignored, err = enable.LocalZoneExcluded(repoRoot)
+			if err != nil {
+				return Result{Name: name, Status: "WARN", Detail: "could not verify: " + err.Error()}
+			}
+		}
+	}
+	if !ignored {
 		return Result{Name: name, Status: "WARN", Detail: fmt.Sprintf(
 			"no .gitignore rule for %s; a local overlay written here would be tracked", GitignoreRule)}
 	}
 	return Result{Name: name, Status: "PASS", Detail: "ignored and untracked"}
+}
+
+// sharedMarker reports whether the committed project marker decides
+// enablement for the checkout, so only a rule that travels with the repository
+// counts as protection.
+func sharedMarker(repoRoot string) (bool, error) {
+	state, err := resolve.EffectiveEnablement(repoRoot)
+	if err != nil {
+		return false, err
+	}
+	return state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile, nil
 }
 
 // trackedLocalExt lists the machine-local files under .punt-labs/ that git

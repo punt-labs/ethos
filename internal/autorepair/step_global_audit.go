@@ -36,7 +36,7 @@ const importHeadroom = 500 * time.Millisecond
 func runGlobalAudit(ctx context.Context, env Env) (Outcome, error) {
 	var out Outcome
 	if !env.InRepository() {
-		return out, nil
+		return redactGlobalAudit(ctx, env)
 	}
 	if err := ctx.Err(); err != nil {
 		out.Deferred = true
@@ -95,6 +95,35 @@ func runGlobalAudit(ctx context.Context, env Env) (Outcome, error) {
 	if res.Remaining > 0 {
 		// The budget ran out; the files not attempted are the next run's.
 		logf(env, stepGlobalAudit, fmt.Sprintf("defer-remaining files=%d", res.Remaining), nil, nil)
+		out.Deferred = true
+	}
+	return out, nil
+}
+
+// redactGlobalAudit is the step where no repository pass runs (ethos is off in
+// the checkout, or there is none): nothing may be imported or written there, but
+// the global files are ethos's own, so a credential in one is redacted in place.
+func redactGlobalAudit(ctx context.Context, env Env) (Outcome, error) {
+	var out Outcome
+	if ctx.Err() != nil {
+		out.Deferred = true
+		return out, nil
+	}
+	dir := filepath.Join(env.Global, "sessions")
+	done, failed, err := auditimport.RedactGlobalAudit(ctx, dir)
+	if err != nil {
+		return out, fmt.Errorf("redacting global session audit: %w", err)
+	}
+	for _, id := range done {
+		out.Items++
+		env.Log.Logf(stepGlobalAudit, "redact-in-place", []string{filepath.Join(dir, id+".audit.jsonl")}, nil)
+	}
+	for _, f := range failed {
+		out.Residuals = append(out.Residuals, actionableResidual(stepGlobalAudit, f.Session,
+			"the global session audit could not be redacted in place: "+f.Reason,
+			"clears when the file of session "+f.Session+" is writable"))
+	}
+	if ctx.Err() != nil {
 		out.Deferred = true
 	}
 	return out, nil

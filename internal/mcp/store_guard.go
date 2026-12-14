@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/punt-labs/ethos/v4/internal/autorepair"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
@@ -28,11 +29,11 @@ var strictTools = map[string]bool{"identity": true, "adr": true}
 // unguardedTools never touch the repository store: session keeps a global-only
 // store, and doctor reports on the store's state. The matching CLI
 // commands are exempt from the store refusal too.
-var unguardedTools = map[string]bool{"session": true, "doctor": true, "enable": true, "disable": true, "status": true}
+var unguardedTools = map[string]bool{"session": true, "doctor": true, "enablement": true, "enable": true, "disable": true, "status": true}
 
 func runsWhileOff(tool string) bool {
 	switch tool {
-	case "enable", "disable", "status", "doctor":
+	case "enablement", "enable", "disable", "status", "doctor":
 		return true
 	default:
 		return false
@@ -167,15 +168,33 @@ func (h *Handler) addLocatedTool(s *mcpserver.MCPServer, tool mcplib.Tool, fn fu
 		var line string
 		if !runsWhileOff(tool.Name) {
 			if loc.Checkout != "" {
-				state, err := resolve.EffectiveEnablement(loc.Checkout)
+				// The CLI's question: ethos is on where its repair would run,
+				// which includes a checkout with no marker that still holds the
+				// legacy block.
+				mode, err := autorepair.RepairModeFor(loc.Checkout)
 				if err != nil {
 					return mcplib.NewToolResultError(err.Error()), nil
+				}
+				if mode == autorepair.RepairOff {
+					state, serr := resolve.EffectiveEnablement(loc.Checkout)
+					if serr != nil {
+						return mcplib.NewToolResultError(serr.Error()), nil
+					}
+					return mcplib.NewToolResultError(state.String()), nil
+				}
+			}
+			line = h.ensureLine(ctx, loc)
+			if loc.Checkout != "" {
+				// The repair has run (it converts a legacy block). The call
+				// itself needs ethos on, by the check `ethos status` makes.
+				state, serr := resolve.EffectiveEnablement(loc.Checkout)
+				if serr != nil {
+					return mcplib.NewToolResultError(serr.Error()), nil
 				}
 				if !state.Enabled {
 					return mcplib.NewToolResultError(state.String()), nil
 				}
 			}
-			line = h.ensureLine(ctx, loc)
 		}
 		call := func(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 			return fn(cur, ctx, req, loc)

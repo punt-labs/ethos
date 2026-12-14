@@ -182,3 +182,26 @@ func TestGlobalHookDoesNotUseRepositorySync(t *testing.T) {
 	assert.Equal(t, "noop", r.Action)
 	assert.Equal(t, host, read(t, path))
 }
+
+// A byte-identical hook is a no-op write, but the retry must still confirm the
+// directory entry: an earlier rename may have landed with its sync failing.
+func TestChainAlreadyConfirmsDurability(t *testing.T) {
+	store, checkout := physicalTempDir(t), physicalTempDir(t)
+	p, err := layout.NewRepository(store, checkout, layout.RecordFull)
+	require.NoError(t, err)
+	path := filepath.Join(checkout, "pre-commit")
+	_, err = Chain(path, src, tag, ident, WithRepository(p))
+	require.NoError(t, err)
+	dirSync := syncHookDestination
+	t.Cleanup(func() { syncHookDestination = dirSync })
+	injected := errors.New("hook directory sync failure")
+	calls := 0
+	syncHookDestination = func(layout.Policy, string) error {
+		calls++
+		return injected
+	}
+	r, err := Chain(path, src, tag, ident, WithRepository(p))
+	assert.ErrorIs(t, err, injected)
+	assert.Equal(t, "already", r.Action)
+	assert.Equal(t, 1, calls)
+}

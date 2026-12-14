@@ -40,6 +40,9 @@ CLAUDE.local.md
 # so this file has none there, and the rollout removes any repo rule that
 # would hide a file ethos commits.
 .punt-labs/local/
+.punt-labs/**/local
+.punt-labs/**/local/**
+.punt-labs/**/*.local
 .punt-labs/**/*.local.*
 .punt-labs/vox/ephemeral/
 .punt-labs/vox/vox.local.md

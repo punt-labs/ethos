@@ -117,6 +117,15 @@ var Table = []Entry{
 	{Pattern: ".punt-labs/ethos/missions.jsonl.lock", Class: Never},
 	{Pattern: ".punt-labs/ethos/identities/*.yaml.lock", Class: Never},
 	{Pattern: ".punt-labs/local/ethos/**/*.lock", Class: Never},
+	// The tool-agnostic sibling locks every Punt Labs tool takes to edit a
+	// shared host file (TED-15); the gitignore baseline (TED-20) ignores them.
+	{Pattern: ".CLAUDE.md.punt-import.lock", Class: Never},
+	{Pattern: ".CLAUDE.local.md.punt-import.lock", Class: Never},
+	{Pattern: ".claude/.settings.json.punt-import.lock", Class: Never},
+	{Pattern: ".claude/.settings.local.json.punt-import.lock", Class: Never},
+	// A linked host also takes the sibling lock of the file it links to, which
+	// can sit in any directory of the checkout.
+	{Pattern: "**/.*.punt-import.lock", Class: Never},
 	// The repository layout stamp autorepair writes (DES-084).
 	{Pattern: ".punt-labs/local/ethos/layout.yaml", Class: Never},
 	{Pattern: ".punt-labs/local/ethos/layout-personal.yaml", Class: Never},

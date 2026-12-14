@@ -265,7 +265,10 @@ Two rules follow from that, and both are load-bearing:
   `plugin/`.
 - **`make dev` symlinks `$(CURDIR)/plugin`**, not the repo root, so a
   development install sees the same `CLAUDE_PLUGIN_ROOT` layout a real install
-  does.
+  does. The dev plugin's `self` server still launches `ethos serve` from `PATH`,
+  so `make dev` runs `make install` first to put this checkout's build there;
+  loading `plugin/` any other way (for example `claude --plugin-dir plugin`) runs
+  whichever `ethos` is on `PATH`, installed release included.
 
 The `hooks` Go package (`plugin/hooks`) is inside the plugin surface because
 `go:embed` cannot reach above its own package directory and it embeds
@@ -291,7 +294,7 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
 | `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
-| `internal/mcp/` | MCP tool definitions and handlers (12 tools) |
+| `internal/mcp/` | MCP tool definitions and handlers (15 tools) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 
 ### Storage Layout

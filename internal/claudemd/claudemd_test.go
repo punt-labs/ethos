@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -495,14 +494,15 @@ func TestModePreserved(t *testing.T) {
 	}
 }
 
-func TestLockPathIgnoresTMPDIR(t *testing.T) {
-	// The lock must be deterministic from the resolved target alone (under the
-	// per-user locks dir), independent of TMPDIR — so two writers on different
-	// TMPDIRs (direnv-shell vs env-less hook) share one lock — and must not
-	// live in the work tree.
+// TED-15: the lock is the tool-agnostic sibling
+// .<host-file-name>.punt-import.lock in the host file's own directory, so
+// every tool that edits the same host file takes the same lock, whatever its
+// TMPDIR, HOME or record mode.
+func TestLockPathIsTheMandatedSibling(t *testing.T) {
+	dir := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	target := filepath.Join(t.TempDir(), "sub", "CLAUDE.md")
+	target := filepath.Join(dir, "CLAUDE.md")
 
 	t.Setenv("TMPDIR", "/some/other/tmp")
 	first, err := lockPathFor(target)
@@ -517,12 +517,8 @@ func TestLockPathIgnoresTMPDIR(t *testing.T) {
 	if first != second {
 		t.Errorf("lock path changed with TMPDIR: %q vs %q", first, second)
 	}
-	locksDir := filepath.Join(home, ".punt-labs", "ethos", "locks")
-	if filepath.Dir(first) != locksDir {
-		t.Errorf("lock dir = %q, want %q", filepath.Dir(first), locksDir)
-	}
-	if strings.HasPrefix(first, filepath.Dir(target)) {
-		t.Errorf("lock %q is inside the target's directory — work-tree litter", first)
+	if want := filepath.Join(dir, ".CLAUDE.md.punt-import.lock"); first != want {
+		t.Errorf("lock = %q, want %q", first, want)
 	}
 }
 

@@ -1,10 +1,12 @@
 package doctor
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
@@ -30,35 +32,54 @@ func CheckStorage(loc resolve.Located, global string) Result {
 	if storageGOOS == "windows" {
 		return Result{Name: name, Status: "WARN", Detail: "automatic storage repair is not supported on Windows (DES-084)"}
 	}
+	live := autorepair.LiveResiduals(context.Background(), loc)
 	if global == "" {
-		return Result{Name: name, Status: "WARN", Detail: "no layout stamp: the home directory could not be determined"}
+		return withLive(Result{Name: name, Status: "WARN", Detail: "no layout stamp: the home directory could not be determined"}, live)
 	}
 	g, err := autorepair.ReadStamp(autorepair.GlobalStampPath(global))
 	if bad := stampProblem("global", g, err); bad != "" {
-		return Result{Name: name, Status: "WARN", Detail: bad}
+		return withLive(Result{Name: name, Status: "WARN", Detail: bad}, live)
 	}
 	items, upgraded := g.Items, g.RepairedAt
 	residuals := append([]autorepair.Residual(nil), g.Residual...)
 	if loc.Store != "" {
 		p, perr := loc.Layout()
 		if perr != nil {
-			return Result{Name: name, Status: "WARN", Lines: residualLines(residuals),
-				Detail: "repository layout stamp not checked: " + perr.Error()}
+			return withLive(Result{Name: name, Status: "WARN", Lines: residualLines(residuals),
+				Detail: "repository layout stamp not checked: " + perr.Error()}, live)
 		}
-		rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
-		if errors.Is(rerr, fs.ErrNotExist) && loc.CheckoutErr == nil {
-			state, err := resolve.EffectiveEnablement(loc.Checkout)
-			if err == nil && state.DecidingFile == resolve.LocalEnabledFile {
+		// Ask what the next repair asks: where ethos is off it writes no stamp
+		// and doctor expects none; a personal checkout reads the personal
+		// stamp whenever the shared one is not current, as the engine does.
+		mode := autorepair.RepairFull
+		if loc.CheckoutErr == nil && loc.Checkout != "" {
+			m, merr := autorepair.RepairModeFor(loc.Checkout)
+			if merr != nil {
+				// The command gate skips the repository pass here, so no stamp
+				// is coming: name the unreadable state, not a missing stamp.
+				return withLive(Result{Name: name, Status: "FAIL", Lines: residualLines(residuals),
+					Detail: "cannot tell whether ethos is enabled here, so the repository was not repaired: " + redact.Prose(merr.Error())}, live)
+			}
+			mode = m
+		}
+		if mode != autorepair.RepairOff && autorepair.ServesRepository(loc) {
+			rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
+			if mode == autorepair.RepairPersonal && (rerr != nil || !rs.Current()) {
 				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
 			}
+			if bad := stampProblem("repository", rs, rerr); bad != "" {
+				return withLive(Result{Name: name, Status: "WARN", Lines: residualLines(residuals), Detail: bad}, live)
+			}
+			items += rs.Items
+			residuals = append(residuals, rs.Residual...)
+			if rs.RepairedAt > upgraded {
+				upgraded = rs.RepairedAt
+			}
 		}
-		if bad := stampProblem("repository", rs, rerr); bad != "" {
-			return Result{Name: name, Status: "WARN", Lines: residualLines(residuals), Detail: bad}
-		}
-		items += rs.Items
-		residuals = append(residuals, rs.Residual...)
-		if rs.RepairedAt > upgraded {
-			upgraded = rs.RepairedAt
+	}
+	for _, live := range live {
+		if !slices.ContainsFunc(residuals, func(r autorepair.Residual) bool { return r.Step == live.Step && r.ID == live.ID }) {
+			residuals = append(residuals, live)
 		}
 	}
 	var act, settled []autorepair.Residual
@@ -150,4 +171,20 @@ func stampProblem(which string, s autorepair.Stamp, err error) string {
 		return fmt.Sprintf("the %s store is at layout v%d, not v%d; see ~/.punt-labs/ethos/logs/ethos.log", which, s.Version, autorepair.LayoutVersion)
 	}
 	return ""
+}
+
+// withLive adds the live findings to a result that returns before the stamps
+// are merged (a missing, old or unreadable stamp), so a stale stamp never hides
+// them. The status is not lowered: a FAIL stays a FAIL.
+func withLive(r Result, live []autorepair.Residual) Result {
+	if len(live) == 0 {
+		return r
+	}
+	parts := make([]string, 0, len(live))
+	for _, l := range live {
+		r.Lines = append(r.Lines, "action needed: "+residualLine(l))
+		parts = append(parts, residualLine(l))
+	}
+	r.Detail += "; " + strings.Join(parts, "; ")
+	return r
 }

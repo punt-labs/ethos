@@ -94,8 +94,8 @@ func runEnable(cmd *cobra.Command) error {
 	}
 	opts := enable.Options{Refresh: refresh, ClearOptOut: clearOptOut}
 	if refresh {
-		opts.BeforeMarker = func(rep *enable.Report, snapshot func(string) error) error {
-			_, err := refreshClaudeAgents(rep, false, false, snapshot)
+		opts.BeforeMarker = func(rep *enable.Report, files *enable.AgentFiles) error {
+			_, err := refreshClaudeAgents(rep, false, false, files)
 			return err
 		}
 	}
@@ -145,7 +145,7 @@ func agentRefreshAction(skipped bool) string {
 	return "refreshed Claude agent definitions"
 }
 
-func refreshClaudeAgents(rep *enable.Report, gitlink, checkGitlink bool, beforeWrite func(string) error) (skipped bool, err error) {
+func refreshClaudeAgents(rep *enable.Report, gitlink, checkGitlink bool, files *enable.AgentFiles) (skipped bool, err error) {
 	r := currentRoots()
 	if err := r.configIssue(); err != nil {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("agent definitions left unchanged: %v", err))
@@ -175,7 +175,13 @@ func refreshClaudeAgents(rep *enable.Report, gitlink, checkGitlink bool, beforeW
 		}
 	}
 	identities := identityStore()
-	if err := hook.RefreshAgentDefinitions(r.Located, identities, layeredTeamStore(identities), layeredRoleStore(identities), beforeWrite); err != nil {
+	refresh := func() error {
+		if files == nil {
+			return hook.RefreshAgentDefinitions(r.Located, identities, layeredTeamStore(identities), layeredRoleStore(identities))
+		}
+		return hook.RefreshAgentDefinitionsNoting(r.Located, identities, layeredTeamStore(identities), layeredRoleStore(identities), files.Snapshot, files.Wrote, files.Gone)
+	}
+	if err := refresh(); err != nil {
 		return false, fmt.Errorf("refreshing Claude agent definitions: %w", err)
 	}
 	return false, nil

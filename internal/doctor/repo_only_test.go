@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/punt-labs/ethos/v4/internal/vendor"
 	"github.com/stretchr/testify/assert"
@@ -184,6 +185,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 	// Nothing is exposed yet, but the next `ext set --local` would be.
 	t.Run("missing rule warns", func(t *testing.T) {
 		root := gitRepo(t)
+		markShared(t, root)
 		writeLocalExt(t, root)
 
 		r := CheckLocalExtNotTracked(root)
@@ -237,6 +239,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		} {
 			t.Run(rel, func(t *testing.T) {
 				root := gitRepo(t)
+				markShared(t, root)
 				require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"),
 					[]byte(GitignoreRule+"\n"), 0o644))
 				p := filepath.Join(root, filepath.FromSlash(rel))
@@ -265,6 +268,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		} {
 			t.Run(rule, func(t *testing.T) {
 				root := gitRepo(t)
+				markShared(t, root)
 				require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"),
 					[]byte(rule+"\n"), 0o644))
 				writeLocalExt(t, root)
@@ -275,13 +279,38 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 			})
 		}
 	})
-
-	// .git/info/exclude protects this clone and no other. Doctor must not
-	// bless a repo whose protection does not travel.
-	t.Run("info/exclude does not count", func(t *testing.T) {
+	// .git/info/exclude protects this clone and no other: accepted for a personal
+	// checkout, refused where the committed marker decides enablement.
+	t.Run("info/exclude counts for a personal checkout", func(t *testing.T) {
 		root := gitRepo(t)
 		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
 			[]byte(GitignoreRule+"\n"), 0o644))
+		markPersonal(t, root)
+		writeLocalExt(t, root)
+
+		r := CheckLocalExtNotTracked(root)
+		assert.Equal(t, "PASS", r.Status, r.Detail)
+	})
+	t.Run("an unreadable marker is not a pass", func(t *testing.T) {
+		root := gitRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
+			[]byte(GitignoreRule+"\n"), 0o644))
+		writeLocalExt(t, root)
+		// A directory where the marker file belongs cannot be read as a marker.
+		require.NoError(t, os.MkdirAll(filepath.Join(root, filepath.FromSlash(resolve.LocalEnabledFile)), 0o755))
+		_, enErr := resolve.EffectiveEnablement(root)
+		require.Error(t, enErr)
+		r := CheckLocalExtNotTracked(root)
+		assert.Equal(t, "WARN", r.Status, r.Detail)
+		assert.Contains(t, r.Detail, "could not verify")
+	})
+	t.Run("info/exclude does not count under the shared marker", func(t *testing.T) {
+		root := gitRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
+			[]byte(GitignoreRule+"\n"), 0o644))
+		marker := filepath.Join(root, resolve.ProjectEnabledFile)
+		require.NoError(t, os.MkdirAll(filepath.Dir(marker), 0o755))
+		require.NoError(t, os.WriteFile(marker, nil, 0o644))
 		writeLocalExt(t, root)
 
 		r := CheckLocalExtNotTracked(root)
@@ -395,4 +424,19 @@ func (f failingStore) ExtList(handle string) ([]string, error) {
 		return nil, f.extErr
 	}
 	return f.IdentityStore.ExtList(handle)
+}
+
+// markShared writes the committed enabled marker, so the repository is on.
+func markShared(t *testing.T, root string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(resolve.ProjectEnabledFile))
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, nil, 0o644))
+}
+
+func markPersonal(t *testing.T, root string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(resolve.LocalEnabledFile))
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, nil, 0o644))
 }

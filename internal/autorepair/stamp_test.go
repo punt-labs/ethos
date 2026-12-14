@@ -71,7 +71,7 @@ func TestReadStamp(t *testing.T) {
 		absent  bool
 	}{
 		{name: "missing", missing: true, wantErr: true, absent: true},
-		{name: "current", content: "version: 5\nethos: v5.0.0\nrepaired_at: 2026-11-09T10:00:00Z\n", current: true},
+		{name: "current", content: "version: 6\nethos: v5.0.0\nrepaired_at: 2026-11-09T10:00:00Z\n", current: true},
 		{name: "older", content: "version: 4\n"},
 		{name: "higher is current", content: "version: 6\n", current: true},
 		{name: "corrupt", content: "version: [", wantErr: true},

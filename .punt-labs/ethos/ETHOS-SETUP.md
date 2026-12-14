@@ -52,6 +52,9 @@ hook configuration. Disable with the same scope, or use plain
 configuration. Guides, config, and audit data stay on disk. Project
 disable protects Git hooks used by another enabled worktree unless
 `--force` is supplied. Use `ethos status` to check the effective state.
+Personal disable writes the local `disabled` marker even where no shared
+marker exists, so an older repo's legacy `.gitignore` block is not converted;
+a later project enable leaves this checkout off until a personal `ethos enable`.
 
 ## `ethos setup` — populate this repo's identities + team
 
@@ -129,12 +132,15 @@ when something changed:
 
 `ethos: upgraded storage (N items; see ~/.punt-labs/ethos/logs/ethos.log)`
 
-No command is needed, and none exists. A busy lock defers the upgrade to the
+No command is needed; `ethos doctor` finishes a large conversion in one run.
+A busy lock defers the upgrade to the
 next run. Losses are logged, never fatal.
 
 Shared identities, contracts, results, corrections, provenance and ADRs,
 private credentials, configuration, global data and agent-owned files are never
-moved or deleted. Ethos performs no Git staging or commit; review tracked
+moved or deleted. Ethos makes no commit. It stages one thing: it removes
+tracked machine-local files (the local zone, obsolete trace) from the index and
+leaves them on disk. Review tracked
 changes and commit normally. Reconnect long-lived MCP servers after installing
 a new binary so they run it.
 

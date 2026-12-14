@@ -38,15 +38,16 @@ func deposit(repoRoot string, guide, setup []byte, policies ...layout.Policy) ([
 }
 
 func depositVendored(repoRoot string, guide, setup []byte, refresh bool, policies ...layout.Policy) ([]string, error) {
-	return depositVendoredTo(repoRoot, guide, setup, refresh, nil, policies...)
+	warns, _, err := depositVendoredTo(repoRoot, guide, setup, refresh, nil, policies...)
+	return warns, err
 }
 
-func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *fileTransaction, policies ...layout.Policy) ([]string, error) {
+func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *fileTransaction, policies ...layout.Policy) (warnings []string, written int, err error) {
 	p, err := layout.NewRepository(repoRoot, repoRoot, layout.RecordBlame)
 	if len(policies) > 0 {
 		p = policies[0]
 	} else if err != nil {
-		return nil, fmt.Errorf("deposit layout: %w", err)
+		return nil, 0, fmt.Errorf("deposit layout: %w", err)
 	}
 	newSet := []string{guideRel, setupRel, manifestRel}
 	want := map[string][]byte{guideRel: guide, setupRel: setup, manifestRel: manifestBytes(newSet)}
@@ -55,26 +56,25 @@ func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *f
 	// inventory of known deposits, not authority to claim or delete arbitrary
 	// repository files. Its physical location must not redirect the deposit.
 	if err := preflightVendoredAncestors(repoRoot); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	prev, err := readManifest(filepath.Join(repoRoot, manifestRel))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	prevSet := prev
 	bootstrap := prev == nil
 	if bootstrap {
 		if err := preflightBootstrapContent(repoRoot); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		prevSet = newSet
 	}
 
-	var warnings []string
 	updateManifest := bootstrap || refresh
 	for _, rel := range newSet {
 		if !isVendored(rel) {
-			return nil, fmt.Errorf("enable: manifest path %s is not in the vendored zone — refusing to deposit", rel)
+			return nil, 0, fmt.Errorf("enable: manifest path %s is not in the vendored zone — refusing to deposit", rel)
 		}
 		if contains(prevSet, rel) {
 			if bootstrap {
@@ -90,9 +90,9 @@ func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *f
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(repoRoot, rel)); err == nil {
-			return nil, fmt.Errorf("enable: %s already exists and is not in the previous vendored manifest — refusing to overwrite repo-owned data (collision)", rel)
+			return nil, 0, fmt.Errorf("enable: %s already exists and is not in the previous vendored manifest — refusing to overwrite repo-owned data (collision)", rel)
 		} else if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("enable: examining new vendored path %s: %w", rel, err)
+			return nil, 0, fmt.Errorf("enable: examining new vendored path %s: %w", rel, err)
 		}
 		updateManifest = true
 	}
@@ -113,31 +113,36 @@ func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *f
 		info, err := os.Lstat(path)
 		switch {
 		case err == nil && !info.Mode().IsRegular() && !refresh:
-			return nil, fmt.Errorf("enable: vendored file %s is not regular", path)
+			return nil, 0, fmt.Errorf("enable: vendored file %s is not regular", path)
 		case err == nil && info.Mode().IsRegular():
 			if (rel == manifestRel && !updateManifest) || (rel != manifestRel && !refresh) {
 				continue
 			}
 			existing, err := os.ReadFile(path)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if bytes.Equal(want[rel], existing) {
 				continue
 			}
 		case err != nil && !os.IsNotExist(err):
-			return nil, err
+			return nil, 0, err
 		}
 		if tx != nil {
 			if err := tx.snapshot(path); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
-		if err := writeVendored(path, want[rel], p); err != nil {
-			return nil, err
+		werr := writeVendored(path, want[rel], p)
+		if tx != nil && landed(werr) {
+			tx.wroteFile(path, want[rel], 0o644)
 		}
+		if werr != nil {
+			return nil, 0, werr
+		}
+		written++
 	}
-	return warnings, nil
+	return warnings, written, nil
 }
 
 // preflightBootstrapContent checks both leaves before any content comparison or

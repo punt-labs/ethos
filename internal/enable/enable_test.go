@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -543,11 +544,11 @@ func TestProjectRefreshRestoresGuideLinkAndAgentOnFailure(t *testing.T) {
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(dir, dir, Options{
 		Refresh: true, ClearOptOut: true,
-		BeforeMarker: func(_ *Report, snapshot func(string) error) error {
+		BeforeMarker: func(_ *Report, files *AgentFiles) error {
 			if exists(filepath.Join(dir, markerRel)) {
 				t.Error("enablement marker was written before agent refresh")
 			}
-			if err := snapshot(agent); err != nil {
+			if err := files.Snapshot(agent); err != nil {
 				return err
 			}
 			if err := os.MkdirAll(filepath.Dir(agent), 0o755); err != nil {
@@ -556,6 +557,7 @@ func TestProjectRefreshRestoresGuideLinkAndAgentOnFailure(t *testing.T) {
 			if err := os.WriteFile(agent, []byte("new agent"), 0o644); err != nil {
 				return err
 			}
+			files.Wrote(agent, []byte("new agent"), 0o644)
 			return failure
 		},
 	})
@@ -627,7 +629,7 @@ func TestEnableDisableLeavesNoWorkTreeLitter(t *testing.T) {
 		if path == filepath.Join(dir, ".punt-labs", "local") {
 			return filepath.SkipDir
 		}
-		if strings.HasSuffix(d.Name(), ".lock") {
+		if lockLitter(t, dir, path, d.Name()) {
 			t.Errorf("work-tree litter: %s", path)
 		}
 		return nil
@@ -990,5 +992,46 @@ func TestEnableRefusesAnOpenFenceBeforeChangingAnything(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(host); string(got) != body {
 		t.Errorf("CLAUDE.md changed: got %q, want %q", got, body)
+	}
+}
+
+// TED-9: a second enable changes nothing and says so. Every hook and vendored
+// file keeps its mtime, and the report says "already" for each.
+func TestSecondEnableChangesNothingAndSaysSo(t *testing.T) {
+	dir := gitRepo(t)
+	if _, err := Enable(dir); err != nil {
+		t.Fatalf("Enable: %v", err)
+	}
+	past := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	files := []string{
+		".git/hooks/pre-commit", ".git/hooks/commit-msg",
+		guideRel, setupRel, manifestRel,
+	}
+	for _, rel := range files {
+		if err := os.Chtimes(filepath.Join(dir, rel), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep, err := Enable(dir)
+	if err != nil {
+		t.Fatalf("re-Enable: %v", err)
+	}
+	for _, rel := range files {
+		fi, err := os.Stat(filepath.Join(dir, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !fi.ModTime().Equal(past) {
+			t.Errorf("%s was rewritten: mtime %v, want %v", rel, fi.ModTime(), past)
+		}
+	}
+	got := map[string]string{}
+	for _, s := range rep.Steps {
+		got[s.Step] = s.Status
+	}
+	for _, step := range []string{"vendored", "hook:pre-commit", "hook:commit-msg"} {
+		if got[step] != "already" {
+			t.Errorf("step %s = %q, want already", step, got[step])
+		}
 	}
 }

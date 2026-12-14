@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
 const overlayHandle = "tperson"
@@ -20,6 +22,22 @@ func overlayPaths(tr s81113Tree) (base, legacy, local string) {
 	legacy = filepath.Join(tr.Repo, ".punt-labs", "ethos", "identities", overlayHandle+".ext", "vox.local.yaml")
 	local = filepath.Join(tr.Repo, ".punt-labs", "local", "ethos", "identities", overlayHandle+".ext", "vox.local.yaml")
 	return base, legacy, local
+}
+
+// overlayCopy copies a fixture into a git repository whose local zone git
+// already ignores. The step moves an overlay only once git ignores the local
+// zone, which only a real repository can show; without this the tests pass
+// only when the temporary directory happens to sit inside another
+// repository's ignored tree. TestOverlaysStepWaitsForTheLocalZoneToBeIgnored
+// covers a zone that is not yet ignored.
+func overlayCopy(t *testing.T, fixture string) s81113Tree {
+	t.Helper()
+	tr := s81113Copy(t, fixture)
+	gitIn(t, tr.Repo, "init", "-q", "-b", "main")
+	exclude := filepath.Join(tr.Repo, ".git", "info", "exclude")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o755))
+	require.NoError(t, os.WriteFile(exclude, []byte("/.punt-labs/local/\n"), 0o644))
+	return tr
 }
 
 // overlayStore is the repository identity store as the current binary reads it.
@@ -45,7 +63,7 @@ func seedRepoOverlay(t *testing.T, tr s81113Tree) (base, legacy, local string) {
 func TestOverlaysStepMovesLegacyOverlay(t *testing.T) {
 	for _, fixture := range []string{"corpus/v4.13.0", "corpus/v4.17.0", "corpus/v4.20.4"} {
 		t.Run(fixture, func(t *testing.T) {
-			tr := s81113Copy(t, fixture)
+			tr := overlayCopy(t, fixture)
 			env := tr.Env(t)
 			base, legacy, local := seedRepoOverlay(t, tr)
 			want := s81113Read(t, legacy)
@@ -84,7 +102,7 @@ func TestOverlaysStepMovesLegacyOverlay(t *testing.T) {
 }
 
 func TestOverlaysStepBothLocationsKeepsNew(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	base, legacy, local := overlayPaths(tr)
 	require.True(t, s81113Exists(legacy), "fixture holds the legacy copy")
@@ -115,7 +133,7 @@ func TestOverlaysStepBothLocationsKeepsNew(t *testing.T) {
 }
 
 func TestOverlaysStepUnreadableNewKeepsBothAndRecordsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, local, "{{{ not yaml")
@@ -131,7 +149,7 @@ func TestOverlaysStepUnreadableNewKeepsBothAndRecordsResidual(t *testing.T) {
 }
 
 func TestOverlaysStepSymlinkedLegacyIsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(legacy))
@@ -150,7 +168,7 @@ func TestOverlaysStepSymlinkedLegacyIsResidual(t *testing.T) {
 }
 
 func TestOverlaysStepMovedOverlayIs0600(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
@@ -165,7 +183,7 @@ func TestOverlaysStepMovedOverlayIs0600(t *testing.T) {
 func TestOverlaysStepLeavesCurrentLayoutAlone(t *testing.T) {
 	for _, fixture := range []string{"corpus/v4.17.0", "corpus/v4.22.1", "corpus/v3.11.0"} {
 		t.Run(fixture, func(t *testing.T) {
-			tr := s81113Copy(t, fixture)
+			tr := overlayCopy(t, fixture)
 			globalOverlay := filepath.Join(tr.Home, "identities", overlayHandle+".ext", "vox.local.yaml")
 			var before []byte
 			if s81113Exists(globalOverlay) {
@@ -183,7 +201,7 @@ func TestOverlaysStepLeavesCurrentLayoutAlone(t *testing.T) {
 }
 
 func TestOverlaysStepSymlinkedIdentityDirIsResidualAndOthersProceed(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
@@ -201,7 +219,7 @@ func TestOverlaysStepSymlinkedIdentityDirIsResidualAndOthersProceed(t *testing.T
 }
 
 func TestOverlaysStepSymlinkedLocalOverlayIsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	target := filepath.Join(filepath.Dir(tr.Repo), "elsewhere.yaml")
@@ -219,7 +237,7 @@ func TestOverlaysStepSymlinkedLocalOverlayIsResidual(t *testing.T) {
 // hand-made legacy-location overlay (damage/overlay-both-locations minus the
 // new copy); the move is not captured from a real release.
 func TestOverlaysStepHandMadeLegacyFixtureMoves(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	out := s81113Run(t, "overlays", tr.Env(t))
@@ -230,7 +248,7 @@ func TestOverlaysStepHandMadeLegacyFixtureMoves(t *testing.T) {
 
 // Residuals land in the layout stamp: no absolute path may reach them.
 func TestOverlaysStepResidualsCarryNoAbsolutePath(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	extDir := filepath.Dir(legacy)
@@ -250,7 +268,7 @@ func TestOverlaysStepEmptyNewOverlayKeepsLegacyValues(t *testing.T) {
 	const secret = "sk-LEGACYONLYabcdefghijkl"
 	for _, body := range []string{"", "{}\n", "# nothing\n", "~\n"} {
 		t.Run(body, func(t *testing.T) {
-			tr := s81113Copy(t, "damage/overlay-both-locations")
+			tr := overlayCopy(t, "damage/overlay-both-locations")
 			_, legacy, local := overlayPaths(tr)
 			s81113Write(t, legacy, "api_key: "+secret+"\n")
 			s81113Write(t, local, body)
@@ -273,7 +291,7 @@ func TestOverlaysStepEmptyNewOverlayKeepsLegacyValues(t *testing.T) {
 // The new copy wins a conflict; every key it drops is named in the log, never
 // its value.
 func TestOverlaysStepPartialOverlapLogsDroppedKeys(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, legacy, "api_key: sk-DROPPEDVALUE1\ntoken: tok-DROPPEDVALUE2\nvoice: kept-legacy\n")
 	s81113Write(t, local, "voice: newer\n")
@@ -311,7 +329,7 @@ func assertNoMoveLogged(t *testing.T, tr s81113Tree) {
 }
 
 func TestOverlaysStepFailedRenameOverEmptyNewIsNotAMove(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, legacy, "api_key: sk-RODIRabcdefghijkl\n")
 	s81113Write(t, local, "")
@@ -328,7 +346,7 @@ func TestOverlaysStepFailedRenameOverEmptyNewIsNotAMove(t *testing.T) {
 }
 
 func TestOverlaysStepFailedRenamePlainMoveIsNotAMove(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	before := s81113Read(t, legacy)
 	require.NoError(t, os.Remove(local))
@@ -339,4 +357,95 @@ func TestOverlaysStepFailedRenamePlainMoveIsNotAMove(t *testing.T) {
 	assert.Empty(t, o.Residuals)
 	assert.Equal(t, before, s81113Read(t, legacy))
 	assertNoMoveLogged(t, tr)
+}
+
+// A legacy overlay holds credentials. Moving it into a local zone that git
+// does not ignore would leave it one `git add -A` from a commit, so the move
+// waits until the zone is proven ignored in this pass.
+func TestOverlaysStepWaitsForTheLocalZoneToBeIgnored(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	repo := corpusRepo(t, "v4.20.4")
+	write := func(rel, data string) string {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+		return p
+	}
+	write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+	legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: v\n")
+	local := filepath.Join(repo, ".punt-labs", "local", "ethos", "identities", "dev.ext", "vox.local.yaml")
+	// A nested .gitignore outranks .git/info/exclude, so this negation defeats
+	// the personal exclude.
+	write(".punt-labs/.gitignore", "!local/\n")
+	env := untrackEnv(repo, &untrackLog{})
+	env.Personal = true
+
+	out, err := runOverlays(t.Context(), env)
+	require.NoError(t, err)
+	assert.Zero(t, out.Items, "nothing moved")
+	assert.FileExists(t, legacy)
+	assert.NoFileExists(t, local)
+	require.NotEmpty(t, out.Residuals)
+}
+
+// The legacy overlay lives in the store S, and so does the index that tracks
+// it. In a linked worktree the invoking checkout has an index of its own, so
+// asking git there would miss a file only S's index tracks.
+func TestOverlaysStepAsksTheStoreWhetherAnOverlayIsTracked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	store := corpusRepo(t, "v4.20.4")
+	checkout := filepath.Join(t.TempDir(), "linked")
+	gitIn(t, store, "worktree", "add", "-q", "-b", "linked", checkout)
+	write := func(rel, data string) string {
+		p := filepath.Join(store, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+		return p
+	}
+	write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+	legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: v\n")
+	gitIn(t, store, "add", "-f", "--", ".punt-labs/ethos/identities/dev.ext/vox.local.yaml") // S's index only
+	p, err := layout.NewRepository(store, checkout, layout.RecordBlame)
+	require.NoError(t, err)
+	env := Env{Roots: resolve.Located{Store: store, Checkout: checkout}, Policy: p, Log: &untrackLog{}, Personal: true}
+
+	out, err := runOverlays(t.Context(), env)
+	require.NoError(t, err)
+	assert.Zero(t, out.Items, "a tracked overlay is not moved")
+	assert.FileExists(t, legacy)
+}
+
+// The destination in the local zone may be tracked too (an earlier release
+// committed it). Writing it would change a tracked file, so the move waits:
+// the source stays and the destination keeps its bytes.
+func TestOverlaysStepLeavesATrackedDestinationAlone(t *testing.T) {
+	for _, personal := range []bool{true, false} {
+		t.Run(map[bool]string{true: "personal", false: "full"}[personal], func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			repo := corpusRepo(t, "v4.20.4")
+			write := func(rel, data string) string {
+				p := filepath.Join(repo, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+				return p
+			}
+			write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+			legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: legacy\n")
+			rel := ".punt-labs/local/ethos/identities/dev.ext/vox.local.yaml"
+			dest := write(rel, "")
+			gitIn(t, repo, "add", "-f", "--", rel)
+			gitIn(t, repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tracked destination")
+			env := untrackEnv(repo, &untrackLog{})
+			env.Personal = personal
+
+			out, err := runOverlays(t.Context(), env)
+			require.NoError(t, err)
+			assert.Zero(t, out.Items)
+			assert.FileExists(t, legacy, "the source stays")
+			got, rerr := os.ReadFile(dest)
+			require.NoError(t, rerr)
+			assert.Empty(t, got, "the tracked destination is not written")
+			require.NotEmpty(t, out.Residuals)
+		})
+	}
 }

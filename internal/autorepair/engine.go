@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -30,6 +32,8 @@ type Result struct {
 	Items     int
 	Repaired  bool
 	Residuals []Residual
+	// Deferred is true when a held lock made Ensure skip work until the next run.
+	Deferred bool
 }
 
 // Line is the one diagnostic line a repair earns, or "" when nothing was
@@ -56,6 +60,9 @@ type options struct {
 	recheck  bool
 	logger   *slog.Logger
 	personal bool
+	// noRepository skips the repository pass: ethos is off here, so it writes
+	// nothing into the repository (TED-23, TED-37).
+	noRepository bool
 }
 
 func (options) globalLockPath(global string) string { return globalLockPath(global) }
@@ -74,9 +81,174 @@ func defaultOptions() options {
 
 type personalCheckoutKey struct{}
 
-// WithPersonalCheckout skips shared Git ignore and index updates during storage repair.
+// WithPersonalCheckout makes storage repair write no tracked file: the local
+// zone is excluded through .git/info/exclude, not .gitignore.
 func WithPersonalCheckout(ctx context.Context) context.Context {
 	return context.WithValue(ctx, personalCheckoutKey{}, true)
+}
+
+// applyPersonal reads the personal mark from ctx. The steps still run: the
+// gitignore step writes the local-zone rule to .git/info/exclude instead of
+// .gitignore, and untrack-local reports the tracked local-zone files and
+// changes nothing (a personal checkout never alters the index).
+func (o *options) applyPersonal(ctx context.Context) {
+	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
+	o.noRepository, _ = ctx.Value(noRepositoryKey{}).(bool)
+}
+
+type noRepositoryKey struct{}
+
+// WithoutRepository marks ctx so Ensure runs only the global pass: no stamp,
+// step, exclude or .gitignore write happens in the repository. A command calls
+// it where ethos is off or opted out, or where the marker cannot be read.
+func WithoutRepository(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRepositoryKey{}, true)
+}
+
+// guardZone keeps the local zone ignored in a personal checkout whatever the
+// layout stamp says: a personal stamp written by an earlier release records no
+// exclude rule, and the stamp fast path would never write one. It costs one
+// `git check-ignore` and returns how many exclude files it wrote.
+func (o options) guardZone(ctx context.Context, roots resolve.Located) zoneResult {
+	if !o.personal || roots.Err() != nil || roots.Checkout == "" {
+		return zoneResult{}
+	}
+	r, policy := repositoryTarget(roots)
+	if r == nil {
+		return zoneResult{}
+	}
+	log := newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger)
+	// A command's context has no deadline, so bound the guard here: a held
+	// exclude lock must not hang the command.
+	if o.stepBudget > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.stepBudget)
+		defer cancel()
+	}
+	z, err := excludeZoneIn(ctx, roots.Checkout, roots.Store, policy, log)
+	if err != nil {
+		z.residuals = append(z.residuals, actionableResidual(stepGitignore, "local-zone-exclude",
+			"the local zone could not be excluded: "+err.Error(),
+			"fix the permissions of .git/info/exclude and its directory, then run any ethos command"))
+	}
+	if z.deferred {
+		log.Logf(stepGitignore, "exclude-local-zone deferred: exclude lock is held", nil, nil)
+	}
+	return z
+}
+
+// guardTracked runs untrack-local when the index holds a file of the local zone.
+// A personal stamp written by a release that skipped the step is current, so
+// the stamp fast path never runs it, and an ignore rule does not untrack. It
+// costs one `git ls-files` when nothing is tracked there.
+func (o options) guardTracked(ctx context.Context, roots resolve.Located, global string) Outcome {
+	if !o.personal || roots.Err() != nil || roots.Checkout == "" {
+		return Outcome{}
+	}
+	r, _ := repositoryTarget(roots)
+	if r == nil {
+		return Outcome{}
+	}
+	if o.stepBudget > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.stepBudget)
+		defer cancel()
+	}
+	env, err := hookEnv(roots, global, o)
+	if err != nil {
+		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("untrack-local", "guard could not build its environment", nil, err)
+		return Outcome{Residuals: []Residual{actionableResidual("untrack-local", "guard-env",
+			"the tracked-file check did not run: "+redact.Prose(err.Error()),
+			"fix the cause (the home directory must be known), then run any ethos command")}}
+	}
+	env.Personal = true // the guard runs only in a personal checkout
+	tracked, terr := tracksLocalZone(ctx, roots.Checkout)
+	if terr != nil {
+		logStep(env, "untrack-local", "guard could not list the index", nil, terr)
+		if stoppedByBudget(ctx, terr) {
+			return Outcome{Deferred: true}
+		}
+		return Outcome{Residuals: []Residual{actionableResidual("untrack-local", "guard-index",
+			"the tracked-file check could not read the index: "+redact.Prose(terr.Error()),
+			"fix the cause, then run any ethos command")}}
+	}
+	if !tracked {
+		return Outcome{}
+	}
+	out, err := untrackLocal(ctx, env)
+	if err != nil {
+		if stoppedByBudget(ctx, err) {
+			logStep(env, "untrack-local", "deferred: guard budget spent", nil, err)
+			out.Deferred = true
+			return out
+		}
+		logStep(env, "untrack-local", "guard failed", nil, err)
+		out.Residuals = append(out.Residuals, actionableResidual("untrack-local", "local-zone-tracked",
+			"files under the local zone are tracked and could not be untracked: "+err.Error(),
+			"run any ethos command again; check that .git/index is writable"))
+	}
+	return out
+}
+
+// tracksLocalZone reports whether the actual index lists a path under
+// .punt-labs/local. A failed read is returned: a spent budget defers the guard.
+func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
+	genv, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
+		Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
+	if err != nil {
+		return false, err
+	}
+	return len(out) > 0, nil
+}
+
+// withGuard folds the personal zone guard into an Ensure result.
+func (o options) withGuard(ctx context.Context, roots resolve.Located, global string, res Result, err error) (Result, error) {
+	if roots.Err() != nil {
+		return res, err
+	}
+	release, busy, lerr := o.guardLocks(roots, global)
+	if lerr != nil {
+		if roots.Err() == nil {
+			newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
+		}
+		res.Residuals = append(res.Residuals, actionableResidual(stepGitignore, "guard-lock",
+			"cannot take the repair lock: "+redact.Prose(lerr.Error()),
+			"fix the permissions of the machine-local zone (.punt-labs/local), then run any ethos command"))
+		return res, err
+	}
+	if busy {
+		res.Deferred = true
+		return res, err
+	} else if release != nil {
+		defer release()
+	}
+	z := o.guardZone(ctx, roots)
+	if z.items > 0 {
+		res.Items += z.items
+		res.Repaired = true
+	}
+	for _, add := range z.residuals {
+		if !hasResidual(res.Residuals, add) {
+			res.Residuals = append(res.Residuals, add)
+		}
+	}
+	u := o.guardTracked(ctx, roots, global)
+	if u.Items > 0 {
+		res.Items += u.Items
+		res.Repaired = true
+	}
+	for _, add := range u.Residuals {
+		if !hasResidual(res.Residuals, add) {
+			res.Residuals = append(res.Residuals, add)
+		}
+	}
+	res.Deferred = res.Deferred || u.Deferred
+	res.Deferred = res.Deferred || z.deferred
+	return res, err
 }
 
 // Ensure brings the global store and, in a repository that has used ethos,
@@ -97,13 +269,15 @@ func WithPersonalCheckout(ctx context.Context) context.Context {
 func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, error) {
 	o := defaultOptions()
 	o.logger = diagnostic.FromContext(ctx)
-	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
-	if o.personal {
-		o.order = slices.DeleteFunc(slices.Clone(o.order), func(name string) bool {
-			return name == stepGitignore || name == stepUntrackLocal
-		})
+	o.applyPersonal(ctx)
+	if o.noRepository {
+		roots = resolve.Located{}
 	}
-	return ensure(ctx, roots, global, o)
+	res, err := ensure(ctx, roots, global, o)
+	if !repairSupported {
+		return res, err
+	}
+	return o.withGuard(ctx, roots, global, res, err)
 }
 
 // EnsureUnbounded is Ensure with no step or pass budget: every step runs to
@@ -115,7 +289,15 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 	o.stepBudget = unbounded
 	o.ensureBudget = unbounded
 	o.recheck = true
-	return ensure(ctx, roots, global, o)
+	o.applyPersonal(ctx)
+	if o.noRepository {
+		roots = resolve.Located{}
+	}
+	res, err := ensure(ctx, roots, global, o)
+	if !repairSupported {
+		return res, err
+	}
+	return o.withGuard(ctx, roots, global, res, err)
 }
 
 // unbounded stands in for "no budget": context.WithTimeout accepts it and the
@@ -225,7 +407,7 @@ func repositoryTarget(roots resolve.Located) (*target, layout.Policy) {
 }
 
 func ensure(ctx context.Context, roots resolve.Located, global string, o options) (res Result, err error) {
-	if !supported || global == "" || ctx.Err() != nil {
+	if !repairSupported || global == "" || ctx.Err() != nil {
 		return Result{}, nil
 	}
 	var log *FileLog
@@ -299,7 +481,7 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 		log.Logf("engine", "defer", nil, fmt.Errorf("%w: %s", errUnregistered, strings.Join(missing, ", ")))
 		block(serves(ScopeBoth, g, r))
 	}
-	env := Env{Global: global, Now: o.now(), Log: log}
+	env := Env{Global: global, Now: o.now(), Log: log, Personal: o.personal}
 	var live liveSteps
 	defer live.wait(log, time.Now().Add(o.ensureBudget)) // registered last, so it runs before either lock is released
 	res = runSteps(ctx, env, roots, policy, o, log, g, r, only, &live)
@@ -318,6 +500,19 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 			s.Items += t.prior.Items
 			s.Residual = mergePrior(o, t, g, r, only, s.Residual)
 		}
+		if o.personal && stampTracked(ctx, roots, t.path) {
+			log.Logf("engine", "stamp-tracked", []string{t.path}, nil)
+			res.Residuals = append(res.Residuals, actionableResidual("engine", "stamp-tracked",
+				"git tracks the layout stamp, which a personal checkout never changes; the stamp was not written",
+				"untrack it from a checkout that shares the repository record (full mode), or remove it from the repository"))
+			continue
+		}
+		if o.personal && !stampIgnored(ctx, roots, t.path) {
+			// The defeat is already a residual (step gitignore, local-zone); the
+			// stamp is withheld so the next command looks again.
+			log.Logf("engine", "stamp-not-ignored", []string{t.path}, nil)
+			continue
+		}
 		if werr := WriteStamp(t.path, s, t.ensure); werr != nil {
 			log.Logf("engine", "write-stamp", []string{t.path}, werr)
 		}
@@ -326,7 +521,7 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 }
 
 func cheapPass(ctx context.Context, names []string, roots resolve.Located, global string, o options) (res Result, err error) {
-	if !supported || global == "" || len(names) == 0 || ctx.Err() != nil {
+	if !repairSupported || global == "" || len(names) == 0 || ctx.Err() != nil {
 		return Result{}, nil
 	}
 	var log *FileLog
@@ -460,8 +655,20 @@ func runSteps(ctx context.Context, base Env, roots resolve.Located, policy layou
 			block(served)
 			continue
 		}
+		if s.Name == stepGitignoreRewrite && !o.personal && anyBlocked(g, r) {
+			// The managed block this step rewrites is what keeps an unmarked
+			// checkout in the repair: leave it until every earlier step is done,
+			// whichever target that step serves.
+			log.Logf(s.Name, "defer", nil, errors.New("an earlier step is blocked, deferred or failed; the legacy block stays until the pass completes"))
+			block(served)
+			continue
+		}
+		if o.personal && s.Scope == ScopeRepository && !personalSteps[s.Name] {
+			log.Logf(s.Name, "skip", nil, errors.New("personal checkout: the step writes outside machine-local storage"))
+			continue
+		}
 		env := base
-		if r != nil && r.needed && s.Scope != ScopeGlobal {
+		if r != nil && r.needed && s.Scope != ScopeGlobal && (!o.personal || personalSteps[s.Name]) {
 			// r.needed is true only while this pass holds the repository lock.
 			env.Roots, env.Policy = roots, policy
 		}
@@ -531,6 +738,10 @@ func serves(sc Scope, g, r *target) []*target {
 		out = append(out, r)
 	}
 	return out
+}
+
+func anyBlocked(ts ...*target) bool {
+	return slices.ContainsFunc(ts, func(t *target) bool { return t != nil && t.blocked })
 }
 
 func block(ts []*target) {
@@ -764,4 +975,80 @@ func recheckSteps(o options, targets []*target) []string {
 		return nil
 	}
 	return steps
+}
+
+// hasResidual reports whether rs already holds a residual for the same step and id.
+func hasResidual(rs []Residual, r Residual) bool {
+	for _, have := range rs {
+		if have.Step == r.Step && have.ID == r.ID {
+			return true
+		}
+	}
+	return false
+}
+
+// Mode names how much of the repository pass ctx asks for: "full", "personal"
+// or "none". For tests and diagnostics.
+func Mode(ctx context.Context) string {
+	var o options
+	o.applyPersonal(ctx)
+	switch {
+	case o.noRepository:
+		return "none"
+	case o.personal:
+		return "personal"
+	}
+	return "full"
+}
+
+// stoppedByBudget reports whether err came from a spent or cancelled context
+// or a git that hit its bound: a temporary condition, so the guard defers.
+func stoppedByBudget(ctx context.Context, err error) bool {
+	return ctx.Err() != nil || errors.Is(err, gitenv.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// repairSupported is supported, a variable so a test can drive the platform
+// where repair is a no-op (Windows).
+var repairSupported = supported
+
+// personalSteps are the repository steps a personal checkout runs: the three
+// that write only .git/info/exclude and machine-local files (overlays moves the
+// untracked *.local.yaml credentials into the local zone and never touches the
+// index). Every
+// other repository step writes the shared tree, the index or the hooks, so a
+// personal pass leaves it; a step of both scopes then sees no repository.
+var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true, stepOverlays: true}
+
+// guardLocks takes the locks the pass takes, global then repository, for the
+// personal guard that writes the exclude file and the index. busy is true when
+// another process holds one: the guard waits for the next command, as the pass
+// does. Where there is no guard to run it takes nothing.
+func (o options) guardLocks(roots resolve.Located, global string) (release func(), busy bool, failure error) {
+	if err := roots.Err(); err != nil {
+		return nil, false, err // the engine logged the located failure
+	}
+	if !o.personal || global == "" || roots.Checkout == "" {
+		return nil, false, nil
+	}
+	r, policy := repositoryTarget(roots)
+	if r == nil {
+		return nil, false, nil
+	}
+	relGlobal, err := acquire(o.globalLockPath(global), o.lockWait)
+	if err != nil && !errors.Is(err, errBusy) {
+		return nil, false, err
+	}
+	if err != nil {
+		return nil, true, nil
+	}
+	relRepo, err := repositoryLock(policy, o.lockWait)
+	if err != nil && !errors.Is(err, errBusy) {
+		relGlobal()
+		return nil, false, err
+	}
+	if err != nil {
+		relGlobal()
+		return nil, true, nil
+	}
+	return func() { relRepo(); relGlobal() }, false, nil
 }

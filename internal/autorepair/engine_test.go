@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -134,6 +137,32 @@ func TestEnsureWritesStampsAndIsIdempotent(t *testing.T) {
 	assert.Equal(t, string(logBefore), string(logAfter), "no log line on the fast path")
 }
 
+// A personal stamp written before the exclude rule existed is current, yet the
+// rule must still be written: the stamp says nothing about git's state.
+func TestEnsurePersonalWritesTheExcludeWhateverTheStampSays(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	first, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	s, err := ReadStamp(PersonalRepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, s.Current(), "the personal stamp is current")
+	exclude := filepath.Join(r.store, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, nil, 0o644)) // the rule an old stamp never recorded
+	_ = first
+
+	res, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	data, rerr := os.ReadFile(exclude)
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), "/.punt-labs/local/")
+	assert.True(t, res.Repaired, "the write is counted so it is logged")
+	assert.NotEmpty(t, res.Line())
+}
+
 func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	r := newRig(t, true)
 	gitIn(t, r.store, "init", "-q", "-b", "main")
@@ -161,7 +190,16 @@ func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	require.True(t, s.Current())
 	require.NoFileExists(t, RepositoryStampPath(policy))
 	require.NoFileExists(t, gitignore)
+	// The staged edit is in neither HEAD nor the working file, so untrack-local
+	// keeps the entry; the file keeps its bytes and the local zone is excluded
+	// without a .gitignore.
 	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
+	data, rerr := os.ReadFile(trackedPath)
+	require.NoError(t, rerr)
+	assert.Equal(t, "working\n", string(data))
+	exclude, rerr := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
+	require.NoError(t, rerr)
+	assert.Contains(t, string(exclude), "/.punt-labs/local/")
 
 	_, err = Ensure(t.Context(), r.roots, r.global)
 	require.NoError(t, err)
@@ -169,12 +207,16 @@ func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, s.Current())
 	require.FileExists(t, gitignore)
-	assert.Empty(t, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
+	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
 
 	require.NoError(t, os.Remove(personal))
 	result, err := Ensure(ctx, r.roots, r.global)
 	require.NoError(t, err)
-	assert.Zero(t, result)
+	// The guard still sees the staged-only entry in the index and reports it.
+	assert.Zero(t, result.Items)
+	assert.False(t, result.Repaired)
+	require.Len(t, result.Residuals, 1)
+	assert.Equal(t, "untrack-local", result.Residuals[0].Step)
 	require.NoFileExists(t, personal)
 }
 
@@ -686,4 +728,373 @@ func TestEnsureUnboundedFinishesAStepEnsureAbandons(t *testing.T) {
 	assert.True(t, res.Repaired, "with no budget the slow step finishes")
 	assert.Equal(t, 1, res.Items)
 	assert.FileExists(t, filepath.Join(r.global, "layout.yaml"), "the stamp lands in one pass")
+}
+
+// A held exclude lock (vox, quarry, biff append to the same file) must not hang
+// a command: the guard waits for the context, skips, and says so.
+func TestEnsurePersonalDefersTheExcludeGuardWhenItsLockIsHeld(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	_, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	exclude := filepath.Join(r.store, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, nil, 0o644))
+
+	held, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = claudemd.WithLock(exclude, func() error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	defer close(release)
+
+	short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	res, err := Ensure(short, r.roots, r.global)
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), time.Second)
+	assert.True(t, res.Deferred, "the skipped guard is reported")
+	data, rerr := os.ReadFile(exclude)
+	require.NoError(t, rerr)
+	assert.NotContains(t, string(data), "/.punt-labs/local/")
+}
+
+// A negation in .gitignore outranks info/exclude: three commands leave one rule
+// and a residual that names the negation.
+func TestEnsurePersonalReportsADefeatedExcludeOnce(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+	ctx := WithPersonalCheckout(t.Context())
+	var res Result
+	for i := range 3 {
+		var err error
+		res, err = Ensure(ctx, r.roots, r.global)
+		require.NoError(t, err)
+		if i > 0 {
+			assert.False(t, res.Repaired, "run %d wrote nothing, so it reports nothing", i+1)
+			assert.Empty(t, res.Line(), "run %d", i+1)
+		}
+		n := 0
+		for _, rs := range res.Residuals {
+			if rs.Step == stepGitignore && rs.ID == "local-zone" {
+				n++
+			}
+		}
+		assert.Equal(t, 1, n, "run %d reports the defeat once", i+1)
+	}
+	data, err := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(data), "/.punt-labs/local/\n"), string(data))
+	require.NotEmpty(t, res.Residuals)
+	assert.Contains(t, res.Residuals[len(res.Residuals)-1].Reason, "!.punt-labs/local/")
+}
+
+// A personal stamp written by a release that skipped untrack-local is current,
+// so the stamp fast path never runs the step; an ignore rule does not untrack.
+// The guard that runs after the fast path lists the zone in the index and
+// untracks what it finds.
+func TestEnsureCurrentPersonalStampReportsTheTrackedLocalZone(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	_, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	s, err := ReadStamp(PersonalRepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, s.Current(), "the stamp is current before the file is tracked")
+
+	tracked := ".punt-labs/local/ethos/runtime.txt"
+	path := filepath.Join(r.store, tracked)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("runtime\n"), 0o600))
+	gitIn(t, r.store, "add", "-f", "--", tracked)
+	gitIn(t, r.store, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	require.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked))
+
+	res, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	assert.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked), "a personal checkout never changes the index")
+	assert.FileExists(t, path, "the file stays on disk")
+	require.Len(t, res.Residuals, 1)
+	assert.Contains(t, res.Residuals[0].Action, "leave it tracked")
+}
+
+// The legacy .gitignore block is what keeps an unmarked checkout in the
+// repository repair (cmd/ethos repairContext). Rewriting it ends that, so the
+// gitignore step runs last and only when no earlier step is pending: a step
+// that defers leaves the block, and the next command resumes the conversion.
+func TestGitignoreStepWaitsForEveryEarlierStep(t *testing.T) {
+	assert.Equal(t, stepGitignoreRewrite, StepOrder[len(StepOrder)-1], "the block is rewritten last")
+
+	for _, tc := range []struct {
+		name string
+		out  Outcome
+		want []string
+	}{
+		{"an earlier step defers", Outcome{Deferred: true}, []string{"config-file"}},
+		{"every earlier step finished", Outcome{}, []string{"config-file", stepGitignoreRewrite}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, true)
+			r.step("config-file", ScopeRepository, tc.out, nil)
+			r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+			r.ensure()
+			assert.Equal(t, tc.want, r.ran)
+		})
+	}
+}
+
+// A step that fails must not leave the local zone stageable: adding the
+// protective rule runs early whatever the other steps do. Only the legacy
+// block's rewrite waits for them.
+func TestFailingHookRefreshStillIgnoresTheLocalZone(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, ".git", "hooks", "pre-commit"), 0o755), "a hook path that is a directory")
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".punt-labs", "ethos", "enabled"), nil, 0o644))
+	probe := ".punt-labs/local/ethos/probe.txt"
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, filepath.Dir(probe)), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, probe), []byte("x\n"), 0o600))
+	require.Contains(t, gitIn(t, r.store, "status", "--porcelain", "--untracked-files=all"), probe, "stageable before the repair")
+
+	_, err := Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+
+	assert.NotContains(t, gitIn(t, r.store, "status", "--porcelain", "--untracked-files=all"), probe, "the local zone is ignored after Ensure")
+}
+
+// A failed sessions-ignore removal belongs to the rewrite step. A recheck (what
+// doctor runs) reruns the step that owns a residual, so the early gitignore
+// step succeeding must not clear it: the rewrite is what has to be retried.
+func TestSessionsIgnoreResidualSurvivesARecheckOfTheEarlyStep(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	path := filepath.Join(r.store, ".gitignore")
+	require.NoError(t, os.WriteFile(path, []byte(singleRuleBlock+".punt-labs/ethos/sessions/\n"), 0o644))
+	require.NoError(t, os.Chmod(r.store, 0o555), "the rewrite cannot stage beside .gitignore")
+	t.Cleanup(func() { _ = os.Chmod(r.store, 0o755) })
+	if f, err := os.CreateTemp(r.store, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+
+	_, err = Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, hasSessionsResidual(s.Residual), "the failed removal is recorded: %v", s.Residual)
+
+	_, err = EnsureUnbounded(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err = ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err)
+	assert.True(t, hasSessionsResidual(s.Residual), "the recheck did not clear it: %v", s.Residual)
+}
+
+func hasSessionsResidual(rs []Residual) bool {
+	return slices.ContainsFunc(rs, func(r Residual) bool {
+		return r.Step == stepGitignoreRewrite && strings.HasSuffix(r.ID, ": sessions ignore")
+	})
+}
+
+// A stamp written by the previous release (layout 5) records the
+// sessions-ignore residual under step "gitignore", which no longer produces it.
+// A recheck that reran only that step would drop the residual silently while
+// .gitignore still ignores the sessions directory. The layout version changed
+// with the step split, so the old stamp gets a full pass and the residual
+// comes back under its new owner.
+func TestOldReleaseStampGetsAFullPassAndKeepsTheSessionsResidual(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	path := filepath.Join(r.store, ".gitignore")
+	require.NoError(t, os.WriteFile(path, []byte(singleRuleBlock+".punt-labs/ethos/sessions/\n"), 0o644))
+	require.NoError(t, os.Chmod(r.store, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(r.store, 0o755) })
+	if f, err := os.CreateTemp(r.store, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	stampPath := RepositoryStampPath(policy)
+	mk := func(d string) error { return os.MkdirAll(d, 0o700) }
+
+	// What the previous release left: layout 5, the residual under "gitignore".
+	old := Stamp{Version: 5, Residual: []Residual{actionableResidual(stepGitignore, ".gitignore: sessions ignore",
+		"the sessions directory is ignored", "remove the ignore line")}}
+	require.NoError(t, WriteStamp(stampPath, old, mk))
+	require.NoError(t, WriteStamp(GlobalStampPath(r.global), Stamp{Version: LayoutVersion}, mk))
+
+	_, err = EnsureUnbounded(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(stampPath)
+	require.NoError(t, err)
+	assert.Equal(t, LayoutVersion, s.Version)
+	assert.True(t, hasSessionsResidual(s.Residual), "the residual is back under gitignore-rewrite: %v", s.Residual)
+}
+
+// In full mode the shared .gitignore rule is the protection, so a failed write
+// of .git/info/exclude is a residual, not a step error: the stamp still lands
+// instead of the whole repair repeating forever.
+func TestUnwritableExcludeIsAResidualInFullMode(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	info := filepath.Join(r.store, ".git", "info")
+	require.NoError(t, os.MkdirAll(info, 0o755))
+	require.NoError(t, os.Chmod(info, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+	if f, err := os.CreateTemp(info, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+
+	_, err = Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err, "the stamp is written")
+	assert.True(t, s.Current())
+	assert.True(t, slices.ContainsFunc(s.Residual, func(rs Residual) bool {
+		return rs.Step == stepGitignore && rs.ID == "local-zone-exclude" && strings.Contains(rs.Reason, "exclude")
+	}), "the residual names the exclude: %v", s.Residual)
+	data, rerr := os.ReadFile(filepath.Join(r.store, ".gitignore"))
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), ".punt-labs/local/", "the shared rule is still written")
+}
+
+// The rewrite waits for every earlier step whatever target it serves: a failing
+// global-only step also keeps the legacy block in place.
+func TestGitignoreRewriteWaitsForAFailingGlobalStep(t *testing.T) {
+	r := newRig(t, true)
+	r.step("global-x", ScopeGlobal, Outcome{}, errors.New("boom"))
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Equal(t, []string{"global-x"}, r.ran, "the rewrite did not run")
+}
+
+// The personal guard writes the exclude file and the index, so it takes the
+// repository repair lock like the pass does. While another process holds it,
+// Ensure defers the guard instead of writing around that process.
+func TestPersonalGuardDefersWhileTheRepairLockIsHeld(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/state.txt"
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, filepath.Dir(rel)), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, rel), []byte("x\n"), 0o600))
+	gitIn(t, r.store, "add", "-f", "--", rel)
+	index := gitIn(t, r.store, "ls-files", "-s")
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	release, err := repositoryLock(policy, time.Second)
+	require.NoError(t, err)
+	defer release()
+
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	assert.True(t, res.Deferred, "the guard waits for the lock holder")
+	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "-s"), "the index is unchanged")
+	_, serr := os.Stat(filepath.Join(r.store, ".git", "info", "exclude"))
+	if serr == nil {
+		data, rerr := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
+		require.NoError(t, rerr)
+		assert.NotContains(t, string(data), ".punt-labs/local/", "no exclude rule was written")
+	}
+}
+
+// An unwritable .git/info/exclude is bookkeeping in full mode: the shared
+// .gitignore rule is the protection, and that rule is what the rewrite
+// installs. The residual must not keep the legacy block, or the rewrite that
+// would fix the protection never runs.
+func TestGitignoreRewriteRunsDespiteAnUnwritableExclude(t *testing.T) {
+	r := newRig(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
+	r.opts.steps = append(r.opts.steps, Step{Name: stepGitignore, Scope: ScopeRepository,
+		Run: func(context.Context, Env) (Outcome, error) {
+			return Outcome{Residuals: []Residual{actionableResidual(stepGitignore, "local-zone-exclude",
+				"the local zone could not be excluded in .git/info/exclude", "fix the permissions")}}, nil
+		}})
+	r.opts.order = append(r.opts.order, stepGitignore)
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Contains(t, r.ran, stepGitignoreRewrite)
+}
+
+// A residual that lasts (a hook section skipped because it is tracked, say) is
+// recorded in the stamp and shown by doctor; it does not hold the legacy block.
+// Holding it would keep the full pass running on every command forever. Only a
+// step that is blocked, deferred or failed holds the rewrite.
+func TestGitignoreRewriteDoesNotWaitForALastingResidual(t *testing.T) {
+	r := newRig(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
+	r.opts.steps = append(r.opts.steps, Step{Name: "hook-sections", Scope: ScopeRepository,
+		Run: func(context.Context, Env) (Outcome, error) {
+			return Outcome{Residuals: []Residual{actionableResidual("hook-sections", "skipped-tracked", "the hook is tracked and was left", "untrack it yourself")}}, nil
+		}})
+	r.opts.order = append(r.opts.order, "hook-sections")
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Contains(t, r.ran, stepGitignoreRewrite, "the rewrite runs although a residual is pending")
+	stamp, err := r.repoStamp()
+	require.NoError(t, err, "the stamp is written")
+	require.Len(t, stamp.Residual, 1, "the residual is in the stamp, where doctor reads it")
+	assert.Equal(t, "skipped-tracked", stamp.Residual[0].ID)
+
+	r.ran = nil
+	r.ensure()
+	assert.Empty(t, r.ran, "the next command finds the stamp current and runs nothing")
+}
+
+// A lock the guard cannot take for a reason other than "held" is a residual
+// that names the cause, not a silent deferral.
+func TestPersonalGuardReportsAnUnusableLock(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	local := filepath.Join(r.store, ".punt-labs", "local")
+	require.NoError(t, os.RemoveAll(local))
+	require.NoError(t, os.WriteFile(local, []byte("not a directory\n"), 0o644))
+
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	var found bool
+	for _, rs := range res.Residuals {
+		if strings.Contains(rs.Reason, "cannot take the repair lock") {
+			found = true
+		}
+	}
+	assert.True(t, found, "residuals: %+v", res.Residuals)
+}
+
+// A personal pass writes its layout stamp only where the stamp's directory is
+// proven ignored: a negation in .gitignore that defeats the exclude leaves the
+// stamp withheld, as git add -A would stage it. The global stamp is unaffected.
+func TestEnsurePersonalWithholdsTheStampWhereTheLocalZoneIsNotIgnored(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	policy, perr := r.roots.Layout()
+	require.NoError(t, perr)
+	assert.NoFileExists(t, PersonalRepositoryStampPath(policy), "the stamp was written where git would stage it")
+	assert.FileExists(t, GlobalStampPath(r.global), "the global pass still stamps")
+	var withheld bool
+	for _, rs := range res.Residuals {
+		withheld = withheld || rs.ID == "local-zone"
+	}
+	assert.True(t, withheld, "the defeat stays reported: %+v", res.Residuals)
 }

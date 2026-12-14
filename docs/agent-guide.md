@@ -331,7 +331,7 @@ machine-readable form.
 
 ### MCP Tools
 
-When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 12 tools. Most use method-dispatch; `vendor` and `doctor` are single-action tools.
+When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 15 tools (two are deprecated aliases). Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enable` and `disable` are deprecated aliases of `enablement`, kept for older plugins; `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
 
 **All tools use a consolidated `method` parameter:**
 
@@ -1496,7 +1496,8 @@ A busy lock defers the upgrade to the next run, which resumes it. Losses are
 logged, never fatal. `ethos doctor` shows the layout in its `Storage` row: `PASS` when every residual condition is settled, `WARN` with the action to take otherwise; `ethos doctor --verbose` lists every residual.
 Shared identities, contracts, results, corrections, provenance and ADRs,
 private credentials, configuration, global data and agent-owned files are never
-moved or deleted, and ethos performs no Git staging or commit. Reconnect
+moved or deleted. Ethos makes no commit; the only thing it stages is the removal
+of tracked machine-local files from the index. Reconnect
 long-lived MCP servers after installing a new binary. The steps and their
 order are in [storage-layout.md](storage-layout.md#automatic-storage-upgrade).
 

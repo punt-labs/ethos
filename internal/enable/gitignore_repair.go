@@ -2,6 +2,7 @@ package enable
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,10 +59,36 @@ func repairGitignoreWithIO(repoRoot string, p layout.Policy, io gitignoreIO) (bo
 	if bytes.Equal(original, data) {
 		return false, kept, verifyLocalProtection(repoRoot, p, io)
 	}
-	if err := writeGitignoreWithIO(path, data, p, io); err != nil {
-		return false, kept, err
+	werr := writeGitignoreWithIO(path, data, p, io)
+	var durable *layout.InstallDurabilityError
+	if werr != nil && !errors.As(werr, &durable) {
+		return false, kept, werr
 	}
-	return true, kept, verifyLocalProtection(repoRoot, p, io)
+	// A directory-sync failure after the rename leaves the file installed: go
+	// on to confirm the rule, and report only that durability is unconfirmed.
+	if err := verifyLocalProtection(repoRoot, p, io); err != nil {
+		return true, kept, restoreRetiredBlock(path, original, data, retiring, p, io, err)
+	}
+	return true, kept, werr
+}
+
+// restoreRetiredBlock puts the original file back when the new rule could not
+// be confirmed after the legacy block was retired. The block is what tells a
+// markerless checkout it still needs repair, so it must not vanish with the
+// repair unfinished. A protection failure is returned as is; a failed restore
+// is joined to it.
+func restoreRetiredBlock(path string, original, written []byte, retiring []string, p layout.Policy, io gitignoreIO, cause error) error {
+	var durable *layout.InstallDurabilityError
+	if len(retiring) == 0 || errors.As(cause, &durable) {
+		return cause
+	}
+	if now, rerr := readIgnoreSource(filepath.Dir(path), filepath.Base(path)); rerr != nil || !bytes.Equal(now, written) {
+		return errors.Join(cause, fmt.Errorf("left %s as it is: it changed after ethos wrote it, so the rollback does not overwrite it", path))
+	}
+	if err := writeGitignoreWithIO(path, original, p, io); err != nil {
+		return errors.Join(cause, fmt.Errorf("restoring the legacy block in %s: %w", path, err))
+	}
+	return cause
 }
 
 // insertLocalRule adds LocalIgnoreRule under the ethos marker when the file
