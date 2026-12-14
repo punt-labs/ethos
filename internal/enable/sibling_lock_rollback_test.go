@@ -538,3 +538,22 @@ func TestDisableWithAnAbsentLinkTargetCompletes(t *testing.T) {
 	_, err = Disable(dir, false)
 	require.NoError(t, err, "disable with a host link to a missing file")
 }
+
+// No marker when disable looks: a peer enables the repository before a later
+// step fails. Rollback must not delete the peer's marker.
+func TestDisableRollbackKeepsAPeersMarker(t *testing.T) {
+	dir := gitRepo(t)
+	hooksDir := filepath.Join(dir, ".git", "hooks")
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	marker := filepath.Join(dir, markerRel)
+	require.NoError(t, os.Remove(marker))
+	// A commit-msg hook ethos cannot unchain makes the hook step fail.
+	require.NoError(t, os.WriteFile(filepath.Join(hooksDir, "commit-msg"), []byte("#!/bin/sh\ncat <<'END'\n"), 0o755))
+	afterMarkerRemoved = func() { require.NoError(t, os.WriteFile(marker, nil, 0o644)) }
+	t.Cleanup(func() { afterMarkerRemoved = func() {} })
+
+	_, err = DisableTo(dir, dir, false, true)
+	require.Error(t, err, "the hook step fails")
+	assert.FileExists(t, marker, "the peer's marker survives the rollback")
+}

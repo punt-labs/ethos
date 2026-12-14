@@ -464,6 +464,12 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	if err != nil {
 		return rep, err
 	}
+	afterMarkerRemoved()
+	if !markerRemoved {
+		// Nothing was removed, so there is nothing to put back: a marker that
+		// appears from here on is a peer's, and rollback must not delete it.
+		tx.forget(filepath.Join(repoRoot, markerRel))
+	}
 	if markerRemoved {
 		rep.step("marker", "done", "deleted "+markerRel)
 	} else {
@@ -522,6 +528,10 @@ func envStep(rep *Report, entries []string, verb, none string) {
 // beforeMarkerCreate is a test seam: it runs just before the exclusive create,
 // where another process can win the race.
 var beforeMarkerCreate = func() {}
+
+// afterMarkerRemoved is a test seam: it runs once disable has removed (or
+// found absent) the marker, where a peer can create one.
+var afterMarkerRemoved = func() {}
 
 // writeMarker creates the enabled marker and reports whether this call created
 // it. A marker that already existed, or that a concurrent enable wrote first,
