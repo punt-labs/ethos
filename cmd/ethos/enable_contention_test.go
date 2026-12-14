@@ -3,11 +3,14 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,9 +18,27 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
 )
 
-// Two real ethos processes and a second tool (a stand-in for vox taking the
-// same mandated sibling lock through claudemd) edit one checkout's CLAUDE.md at
-// once. Every import line must survive, and nothing is left torn.
+type runningCLI struct {
+	cmd    *exec.Cmd
+	stderr *bytes.Buffer
+	done   chan error
+}
+
+func startCLI(t *testing.T, se *cliSubprocessEnv, args ...string) *runningCLI {
+	t.Helper()
+	r := &runningCLI{cmd: exec.Command(ethosBinary, args...), stderr: &bytes.Buffer{}, done: make(chan error, 1)}
+	r.cmd.Dir, r.cmd.Env = se.repo, withForcedNotUnderClaudeCode(se.env)
+	r.cmd.Stderr = r.stderr
+	require.NoError(t, r.cmd.Start())
+	go func() { r.done <- r.cmd.Wait() }()
+	t.Cleanup(func() { _ = r.cmd.Process.Kill() })
+	return r
+}
+
+// Two real ethos processes and a second tool (a stand-in for vox) edit one
+// checkout's CLAUDE.md at once. The stand-in holds the mandated sibling lock
+// while both ethos processes run, and the test proves they were waiting on it:
+// neither finishes until the lock is released. Every import must then survive.
 func TestCLI_EnableContendsSafelyWithOtherWriters(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
@@ -27,34 +48,68 @@ func TestCLI_EnableContendsSafelyWithOtherWriters(t *testing.T) {
 		se := enableSubprocessRepo(t)
 		host := filepath.Join(se.repo, "CLAUDE.md")
 
-		var wg sync.WaitGroup
-		codes := make([]int, 2)
-		stderrs := make([]string, 2)
-		for i := range codes {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				_, stderrs[i], codes[i] = runCLI(t, se, "enable", "--scope", "project")
-			}()
-		}
-		var otherErr error
-		wg.Add(1)
+		held, release := make(chan struct{}), make(chan struct{})
+		holdErr := make(chan error, 1)
 		go func() {
-			defer wg.Done()
-			_, otherErr = claudemd.Register(host, other)
+			holdErr <- claudemd.WithLock(host, func() error {
+				close(held)
+				<-release
+				// The other tool's edit, made under the lock it shares with ethos.
+				f, err := os.OpenFile(host, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+				if err != nil {
+					return err
+				}
+				_, err = f.WriteString(other + "\n")
+				if cerr := f.Close(); err == nil {
+					err = cerr
+				}
+				return err
+			})
 		}()
-		wg.Wait()
-
-		require.NoError(t, otherErr)
-		for i, code := range codes {
-			assert.Zero(t, code, "ethos process %d: %s", i, stderrs[i])
+		select {
+		case <-held:
+		case err := <-holdErr:
+			t.Fatalf("the stand-in tool could not take the lock: %v", err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("timed out taking the lock")
 		}
+
+		procs := []*runningCLI{
+			startCLI(t, se, "enable", "--scope", "project"),
+			startCLI(t, se, "enable", "--scope", "project"),
+		}
+		// Both processes are alive and blocked behind the stand-in's lock.
+		select {
+		case err := <-procs[0].done:
+			t.Fatalf("round %d: ethos finished while the lock was held: %v\n%s", round, err, procs[0].stderr)
+		case err := <-procs[1].done:
+			t.Fatalf("round %d: ethos finished while the lock was held: %v\n%s", round, err, procs[1].stderr)
+		case <-time.After(500 * time.Millisecond):
+		}
+		close(release)
+		require.NoError(t, <-holdErr)
+		for i, p := range procs {
+			select {
+			case err := <-p.done:
+				assert.NoError(t, err, "ethos process %d: %s", i, p.stderr)
+			case <-time.After(60 * time.Second):
+				t.Fatalf("ethos process %d did not finish: %s", i, p.stderr)
+			}
+		}
+
 		got, err := os.ReadFile(host)
 		require.NoError(t, err)
 		assert.Equal(t, 1, strings.Count(string(got), "@.punt-labs/ethos/CLAUDE.md"), "round %d: %q", round, got)
 		assert.Equal(t, 1, strings.Count(string(got), other), "round %d: the other tool's import was lost: %q", round, got)
-		settings, err := os.ReadFile(filepath.Join(se.repo, ".claude", "settings.json"))
+
+		raw, err := os.ReadFile(filepath.Join(se.repo, ".claude", "settings.json"))
 		require.NoError(t, err)
-		assert.True(t, strings.HasSuffix(string(settings), "}\n"), "settings.json is torn: %q", settings)
+		var settings struct {
+			Permissions struct {
+				Allow []string `json:"allow"`
+			} `json:"permissions"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &settings), "settings.json is torn: %q", raw)
+		assert.Subset(t, settings.Permissions.Allow, []string{"Bash(ethos:*)", "Skill(ethos:*)", "mcp__plugin_ethos_self__*"}, "round %d", round)
 	}
 }

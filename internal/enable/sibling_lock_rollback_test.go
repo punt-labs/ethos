@@ -49,14 +49,28 @@ func TestExcludeWriteWaitsForTheSiblingLock(t *testing.T) {
 	require.NoError(t, err)
 
 	held, release := make(chan struct{}), make(chan struct{})
+	holdErr := make(chan error, 1)
 	go func() {
-		_ = claudemd.WithLock(exclude, func() error {
+		holdErr <- claudemd.WithLock(exclude, func() error {
 			close(held)
 			<-release
 			return nil
 		})
 	}()
-	<-held
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	select {
+	case <-held:
+	case err := <-holdErr:
+		t.Fatalf("the stand-in tool could not take the lock: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out taking the lock")
+	}
 
 	done := make(chan error, 1)
 	go func() {
@@ -73,7 +87,13 @@ func TestExcludeWriteWaitsForTheSiblingLock(t *testing.T) {
 	_, err = f.WriteString("/other-tool-rule\n")
 	require.NoError(t, errors.Join(err, f.Close()))
 	close(release)
-	require.NoError(t, <-done)
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("ethos did not finish after the lock was released")
+	}
+	require.NoError(t, <-holdErr)
 	got := readFile(t, exclude)
 	assert.Contains(t, got, "/other-tool-rule\n")
 	assert.Contains(t, got, "/CLAUDE.local.md\n")
