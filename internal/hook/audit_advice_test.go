@@ -194,3 +194,21 @@ func TestScanBlobsStopsAtTheFirstError(t *testing.T) {
 	assert.Equal(t, 1, visits)
 	assert.Less(t, written.Load(), int64(n), "git was stopped before it wrote everything")
 }
+
+// TestScanWithoutGitDefersAndAReadableIndexStillBlocks: with no git that runs
+// there is no index to stage into, so the scan reports the index unreadable
+// (publication deferred, commit not blocked). An index git reads that holds a
+// dirty copy is a refusal.
+func TestScanWithoutGitDefersAndAReadableIndexStillBlocks(t *testing.T) {
+	f := newBlockFixture(t)
+	f.stageIndexOnly(t, "plain", addressRow(10))
+
+	err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+	var refusal *stagedRefusal
+	require.ErrorAs(t, err, &refusal, "a readable index with a dirty copy blocks")
+
+	t.Setenv("PATH", t.TempDir())
+	err = refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+	var unreadable *indexUnreadable
+	require.ErrorAs(t, err, &unreadable, "git cannot run, so publication is deferred: %v", err)
+}

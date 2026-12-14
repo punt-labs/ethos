@@ -14,6 +14,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 // This bounded observer checks namespace creation/open-for-write destinations,
@@ -469,6 +471,10 @@ func archivalDestinations(c archivalCall, cwd string) ([]archivalDestination, er
 	case "unlink", "unlinkat", "rmdir":
 		return nil, nil // removal explicitly outside the creation-placement claim
 	case "open", "openat", "openat2", "creat", "mkdir", "mkdirat", "mknod", "mknodat", "symlink", "symlinkat", "link", "linkat", "rename", "renameat", "renameat2":
+	case "chmod", "fchmodat":
+		// The mode of a name is not a creation, but the name it changes must
+		// still be a permitted destination (the publication candidate index is
+		// given the index's own mode).
 	default:
 		return nil, fmt.Errorf("unsupported syscall %q in archival trace filter", c.name)
 	}
@@ -493,7 +499,7 @@ func archivalDestinations(c archivalCall, cwd string) ([]archivalDestination, er
 		if c.name == "mkdirat" {
 			pathArg, dirArg = 1, 0
 		}
-	case "mknodat":
+	case "mknodat", "fchmodat":
 		pathArg, dirArg = 1, 0
 	case "symlink":
 		pathArg = 1
@@ -581,6 +587,11 @@ func (p archivalTracePolicy) allows(d archivalDestination) bool {
 		return false
 	}
 	if d.path == p.published || d.path == p.index || d.path == p.index+".lock" {
+		return true
+	}
+	// The publication candidate index sits beside the index, as git's own lock
+	// does, so the rename over the index cannot cross devices.
+	if filepath.Dir(d.path) == filepath.Dir(p.index) && strings.HasPrefix(filepath.Base(d.path), filepath.Base(p.index)+layout.IndexCandidateMarker) {
 		return true
 	}
 	rel, err := filepath.Rel(p.objects, d.path)
@@ -698,6 +709,12 @@ func TestArchivalTraceDestinations(t *testing.T) {
 		{"record directory staging forbidden", `1 mkdirat(AT_FDCWD, "/c/records/ethos-git-123.ethos-tmp", 0700) = 0`, "destination not permitted"},
 		{"not arbitrary Git path", `1 creat("/s/git/objects/secret", 0600) = 3`, "destination not permitted"},
 		{"actual index", `1 rename("/s/local/tmp/candidate", "/s/git/index") = 0`, ""},
+		{"candidate index beside the index", `1 openat(AT_FDCWD, "/s/git/index.ethos-candidate-123", O_WRONLY|O_CREAT|O_EXCL, 0600) = 3`, ""},
+		{"candidate installed over the index", `1 rename("/s/git/index.ethos-candidate-123", "/s/git/index") = 0`, ""},
+		{"chmod of the candidate", `1 fchmodat(AT_FDCWD, "/s/git/index.ethos-candidate-123", 0664) = 0`, ""},
+		{"chmod outside the table", `1 fchmodat(AT_FDCWD, "/c/records/a.jsonl.ethos-tmp", 0664) = 0`, "destination not permitted"},
+		{"candidate name elsewhere", `1 openat(AT_FDCWD, "/c/records/index.ethos-candidate-123", O_WRONLY|O_CREAT|O_EXCL, 0600) = 3`, "destination not permitted"},
+		{"other sibling of the index", `1 openat(AT_FDCWD, "/s/git/other-123", O_WRONLY|O_CREAT|O_EXCL, 0600) = 3`, "destination not permitted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := checkArchivalTrace(tc.trace, p)

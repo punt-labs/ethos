@@ -224,6 +224,12 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	// A staged copy the guard would change is not the seal's to touch: it blocks
 	// the commit, and tx is closed without committing, so nothing has changed.
 	if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
+		// With nothing to stage there is nothing to defer or lose: an index git
+		// cannot read is the user's, and the pre-pass has already looked.
+		var unreadable *indexUnreadable
+		if len(publish) == 0 && errors.As(err, &unreadable) {
+			return res, nil
+		}
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	if err := commitIndex(tx); err != nil {
@@ -404,6 +410,17 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	chunks, err := audit.ReadStreamForPublication(ctx, p, s, dir)
 	if err != nil {
 		return pub, err
+	}
+	// A stream with nothing eligible (a frozen legacy mirror, say) publishes
+	// nothing, so it never consults git.
+	anyEligible := false
+	for _, lines := range chunks {
+		for _, l := range lines {
+			anyEligible = anyEligible || audit.Eligible(s, l)
+		}
+	}
+	if !anyEligible {
+		return pub, nil
 	}
 	var withheld []int64
 	rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)

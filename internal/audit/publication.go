@@ -100,7 +100,7 @@ func (t *IndexTx) start() error {
 	lock, err := os.OpenFile(index+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("taking publication index lock: %w: %s exists, so the audit copies were not published, the local archive is retained and the index is unchanged; run the command again when the other git process is done", gitenv.ErrIndexBusy, index+".lock")
+			return fmt.Errorf("taking publication index lock: %w: another git process holds %s; the audit copies were not staged, the local archive is retained and the index is unchanged", gitenv.ErrIndexBusy, index+".lock")
 		}
 		return fmt.Errorf("taking publication index lock: %w", err)
 	}
@@ -125,7 +125,7 @@ func (t *IndexTx) start() error {
 	}
 	// The candidate sits beside the index, as git puts its own lock and temp
 	// files, so the rename over the index cannot cross devices.
-	candidate, err := os.CreateTemp(filepath.Dir(index), filepath.Base(index)+".ethos-candidate-*")
+	candidate, err := os.CreateTemp(filepath.Dir(index), layout.IndexCandidatePattern(filepath.Base(index)))
 	if err != nil {
 		return fail(fmt.Errorf("creating audit publication candidate beside %s: %w", index, err))
 	}

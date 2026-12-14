@@ -137,7 +137,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	out, err := run(nil, append([]string{"ls-files", "-s", "-z", "--"}, roots...)...)
 	if err != nil {
 		var exit *exec.ExitError
-		if errors.As(err, &exit) && !errors.Is(err, gitenv.ErrTimeout) && !errors.Is(err, gitenv.ErrInterrupted) {
+		// Without a git that runs there is no index to stage into, so publication
+		// is deferred, as for an index git cannot read.
+		if errors.Is(err, exec.ErrNotFound) || (errors.As(err, &exit) && !errors.Is(err, gitenv.ErrTimeout) && !errors.Is(err, gitenv.ErrInterrupted)) {
 			return &indexUnreadable{err}
 		}
 		return fmt.Errorf("listing the staged audit copies: %w", err)
@@ -257,7 +259,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		if f.inHead {
 			fmt.Fprintf(&b, "\n  git restore --staged -- %s", word)
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached -- %s", word)
+			fmt.Fprintf(&b, "\n  git rm --cached -- %s", word) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; the user's own command is the only way out
 		}
 	}
 	return &stagedRefusal{b.String()}
