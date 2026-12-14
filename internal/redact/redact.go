@@ -117,12 +117,14 @@ type quoteScan struct {
 	next     int  // index of the first quote or newline at or after nextFrom
 	nextFrom int
 	nextSet  bool
-	steps    int // bytes examined by the two scans, which a test bounds
+	steps    int // bytes examined by every scan of the line, which a test bounds
 }
 
 func (q *quoteScan) continues(a, b int) (int, bool) {
 	s := q.s
-	if c := continuation.FindStringIndex(s[b:]); c != nil {
+	c := continuation.FindStringIndex(s[b:])
+	q.steps += stepsOf(c) // the anchored match reads its run and one byte past
+	if c != nil {
 		return b + c[1], true
 	}
 	// The name sits in a quoted local part: an opening quote before it on the
@@ -152,11 +154,21 @@ func (q *quoteScan) continues(a, b int) (int, bool) {
 	if q.next < 0 || s[q.next] != '"' {
 		return 0, false
 	}
-	c := continuation.FindStringIndex(s[q.next+1:])
+	c = continuation.FindStringIndex(s[q.next+1:])
+	q.steps += stepsOf(c)
 	if c == nil {
 		return 0, false
 	}
 	return q.next + 1 + c[1], true
+}
+
+// stepsOf is the bytes an anchored match of continuation examined: the run it
+// matched and the byte after it that ended the run, or the one byte that failed.
+func stepsOf(loc []int) int {
+	if loc == nil {
+		return 1
+	}
+	return loc[1] + 1
 }
 
 // addressSpans returns the [start, end) of every address in s. A match that is
@@ -166,7 +178,10 @@ func addressSpans(s string) [][2]int {
 	return spans
 }
 
-// addressSpansCounted is addressSpans and the bytes its quote scans examined.
+// addressSpansCounted is addressSpans and the bytes its scans examined: the
+// address search, the exemption test of each match, the continuation test and the
+// quote look-around. A test bounds the count, which does not depend on machine
+// speed.
 func addressSpansCounted(s string) ([][2]int, int) {
 	var spans [][2]int
 	q := &quoteScan{s: s}
@@ -175,9 +190,12 @@ func addressSpansCounted(s string) ([][2]int, int) {
 	for pos := 0; pos < len(s); {
 		loc := emailRE.FindStringIndex(s[pos:])
 		if loc == nil {
+			q.steps += len(s) - pos
 			break
 		}
+		q.steps += loc[1]
 		a, b := pos+loc[0], pos+loc[1]
+		q.steps += b - a // isAddress reads the match again
 		if !isAddress(s[a:b]) {
 			end, ok := q.continues(a, b)
 			if !ok {
