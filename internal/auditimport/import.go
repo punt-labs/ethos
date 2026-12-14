@@ -407,7 +407,15 @@ func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten
 			break
 		}
 		id := strings.TrimSuffix(filepath.Base(file), ".audit.jsonl")
-		changed, rerr := redactPhysicalFiles(ctx, file)
+		// The append path writes under this per-session lock; hold it from
+		// before the read until the replacement, or an append in between is
+		// lost. A busy lock defers the session; it is never rewritten without.
+		var changed bool
+		rerr := session.NewStore(filepath.Dir(globalSessionsDir)).WithSessionLockWithin(id, redactLockBudget, func() error {
+			var ierr error
+			changed, ierr = redactPhysicalFiles(ctx, file)
+			return ierr
+		})
 		switch {
 		case rerr != nil && ctx.Err() != nil:
 		case rerr != nil:
@@ -419,6 +427,14 @@ func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten
 	return rewritten, failed, nil
 }
 
+// redactLockBudget is how long redaction waits for a session's lock before it
+// defers that session.
+var redactLockBudget = 2 * time.Second
+
+// afterRedactRead runs between reading a file and installing its redacted copy;
+// a test appends an entry there to prove the lock excludes the append path.
+var afterRedactRead = func() {}
+
 // redactFileInPlace rewrites file through a temporary file in its own
 // directory when any line changes under redaction, and reports whether it did.
 func redactFileInPlace(ctx context.Context, file string) (bool, error) {
@@ -427,6 +443,7 @@ func redactFileInPlace(ctx context.Context, file string) (bool, error) {
 		return false, err
 	}
 	out, err := RedactLegacyLines(ctx, lines, "")
+	afterRedactRead()
 	if err != nil {
 		return false, err
 	}
