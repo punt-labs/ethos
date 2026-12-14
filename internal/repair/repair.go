@@ -52,18 +52,6 @@ type Plan struct {
 
 var capturedFull = regexp.MustCompile(`"record"\s*:\s*"full"`)
 
-// LegacyRecordRoot is the record tree releases before v4.0 kept at
-// <store>/.ethos, or "" when the store has none. Its trace has the shape of
-// the current record tree under its root and is inventoried the same way.
-func LegacyRecordRoot(p layout.Policy) string {
-	root := filepath.Join(filepath.Dir(filepath.Dir(p.RecordRoot())), ".ethos")
-	info, err := os.Stat(root)
-	if err != nil || !info.IsDir() {
-		return ""
-	}
-	return root
-}
-
 // Inventory is read-only, including when the local directory does not exist.
 // Canonical local data, overlays, arbitrary artifacts and global state are not
 // cleanup candidates. Unknown files are left alone, not guessed at.
@@ -75,11 +63,6 @@ func Inventory(ctx context.Context, p layout.Policy) (*Plan, error) {
 	roots := []string{p.RecordRoot()}
 	if p.CheckoutRecordRoot() != p.RecordRoot() {
 		roots = append(roots, p.CheckoutRecordRoot())
-	}
-	// Releases before v4.0 kept the record tree at <store>/.ethos; its trace
-	// has the same shape under the root and is archived the same way.
-	if legacy := LegacyRecordRoot(p); legacy != "" {
-		roots = append(roots, legacy)
 	}
 	for _, root := range roots {
 		tracked, err := trackedFiles(p, root)
@@ -627,15 +610,9 @@ func trackedFiles(p layout.Policy, root string) (map[string]bool, error) {
 			return nil, err
 		}
 	}
-	// Current record trees sit at <checkout>/.punt-labs/ethos; the pre-v4.0
-	// tree sits at <store>/.ethos. Each is queried from the repository that
-	// holds it, with its own pathspec.
+	// Record trees sit at <checkout>/.punt-labs/ethos.
 	checkout := filepath.Dir(filepath.Dir(root))
 	pathspec := ".punt-labs/ethos/"
-	if root == LegacyRecordRoot(p) {
-		checkout = filepath.Dir(root)
-		pathspec = ".ethos/"
-	}
 	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"ls-files", "--cached", "-z", "--", pathspec}})
 	if err != nil {
 		return nil, fmt.Errorf("reading tracked repair paths in %s: %w", checkout, err)

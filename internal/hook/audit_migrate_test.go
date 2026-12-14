@@ -24,7 +24,7 @@ func writeLegacyAudit(t *testing.T, globalDir, sessionID string, entries []audit
 	return path
 }
 
-// repoSessionDir creates <repoRoot>/.ethos/sessions/<date>-<id> and
+// repoSessionDir creates <repoRoot>/.punt-labs/ethos/sessions/<date>-<id> and
 // returns the absolute path. Used by tests that need the matching
 // repo-tree session directory to exist before migrate runs.
 func repoSessionDir(t *testing.T, repoRoot, date, sessionID string) string {
@@ -45,7 +45,7 @@ func migrationSessionDir(t *testing.T, root, date, session string) string {
 }
 
 // readRepoAuditEntries reads
-// <repoRoot>/.ethos/sessions/<date>-<id>/audit.jsonl. Returns nil
+// <repoRoot>/.punt-labs/ethos/sessions/<date>-<id>/audit.jsonl. Returns nil
 // entries when the file does not exist.
 func readRepoAuditEntries(t *testing.T, sessionDir string) []auditEntry {
 	t.Helper()
