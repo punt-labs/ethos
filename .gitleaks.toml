@@ -24,6 +24,20 @@ regexTarget = "match"
 regexes = ['''^(?:curl", ")?curl -H '(?:Authorization: Bearer abcdefghijklmnop|X-API-Key: abcdef0123456789abcdef)'\s*$''']
 
 [[allowlists]]
+description = "Synthetic token values in the redactor false-positive tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['(?:^|/)internal/redact/falsepos_test\.go$']
+regexes = ['^(?:abc123def456(?:ghi789|abc123def456)?\.?|AbC123def456|Zk3pQ9vL2xR7)$']
+
+[[allowlists]]
+description = "Synthetic Bearer header in the audit fragment test"
+targetRules = ["curl-auth-header"]
+condition = "AND"
+paths = ['(?:^|/)internal/hook/audit_fragments_test\.go$']
+regexes = ['^abcdefghijklmnopqrstuv$']
+
+[[allowlists]]
 description = "Idempotency UUID in the API design example"
 targetRules = ["generic-api-key"]
 condition = "AND"
