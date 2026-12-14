@@ -564,11 +564,17 @@ func installPublicationCopy(p layout.Policy, guard audit.LineGuard, path string,
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
 		return false, fmt.Errorf("reading existing audit copy %s: %w", path, err)
-	case !bytes.Equal(existing, data) && copyHoldsChange(guard, existing):
-		if err := audit.ReplacePublication(p, path, data); err != nil {
-			return false, fmt.Errorf("replacing audit copy %s: %w", path, err)
+	case !bytes.Equal(existing, data):
+		replace, err := mayReplace(p, guard, path, existing, data)
+		if err != nil {
+			return false, err
 		}
-		return true, nil
+		if replace {
+			if err := audit.ReplacePublication(p, path, data); err != nil {
+				return false, fmt.Errorf("replacing audit copy %s: %w", path, err)
+			}
+			return true, nil
+		}
 	}
 	return false, audit.WriteLocalAtomic(p, path, data)
 }

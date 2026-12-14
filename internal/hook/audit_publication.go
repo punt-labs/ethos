@@ -355,7 +355,11 @@ func nameTaken(p layout.Policy, guard audit.LineGuard, file string, data []byte)
 	existing, err := os.ReadFile(file)
 	switch {
 	case err == nil:
-		return !bytes.Equal(existing, data) && !copyHoldsChange(guard, existing), nil
+		if bytes.Equal(existing, data) {
+			return false, nil
+		}
+		replace, err := mayReplace(p, guard, file, existing, data)
+		return !replace, err
 	case !errors.Is(err, os.ErrNotExist):
 		return false, fmt.Errorf("reading existing audit copy %s: %w", file, err)
 	}
@@ -373,6 +377,70 @@ func nameTaken(p layout.Policy, guard audit.LineGuard, file string, data []byte)
 		return false, err
 	}
 	return !bytes.Equal(b, data) && !copyHoldsChange(guard, b), nil
+}
+
+// mayReplace reports whether the seal may replace the copy at file, whose bytes
+// are existing, with data. The copy must hold a row the guard would change, and
+// replacing it must lose nothing clean: when HEAD records a different copy at
+// the path, every clean row of that copy has to be in data too. Otherwise the
+// name is taken, and the rows go under names of their own.
+func mayReplace(p layout.Policy, guard audit.LineGuard, file string, existing, data []byte) (bool, error) {
+	if !copyHoldsChange(guard, existing) {
+		return false, nil
+	}
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	rel, err := filepath.Rel(checkout, file)
+	if err != nil {
+		return false, err
+	}
+	head, found, err := headCopy(env, checkout, filepath.ToSlash(rel))
+	if err != nil || !found || bytes.Equal(head, data) {
+		return err == nil, err
+	}
+	have := map[string]bool{}
+	for _, raw := range bytes.Split(data, []byte("\n")) {
+		if canon, err := audit.CanonicalPayload(raw); err == nil {
+			have[string(canon)] = true
+		}
+	}
+	for _, raw := range bytes.Split(head, []byte("\n")) {
+		if len(bytes.TrimSpace(raw)) == 0 || guardChanges(guard, raw) {
+			continue
+		}
+		canon, err := audit.CanonicalPayload(raw)
+		if err != nil || !have[string(canon)] {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// headCopy returns the bytes HEAD records at name.
+func headCopy(env []string, checkout, name string) ([]byte, bool, error) {
+	hasHead, err := headExists(env, checkout)
+	if err != nil || !hasHead {
+		return nil, false, err
+	}
+	git := func(args ...string) ([]byte, error) {
+		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+	}
+	tree, err := git("ls-tree", "-z", "HEAD", "--", name)
+	if err != nil {
+		return nil, false, fmt.Errorf("reading %s in HEAD: %w", name, err)
+	}
+	h := strings.Fields(string(tree))
+	if len(h) < 3 {
+		return nil, false, nil
+	}
+	b, err := git("cat-file", "blob", h[2])
+	if err != nil {
+		return nil, false, fmt.Errorf("reading %s in HEAD: %w", name, err)
+	}
+	return b, true, nil
 }
 
 // recordedCopy returns the bytes git records at name: the index entry, or

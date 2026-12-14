@@ -114,3 +114,43 @@ func TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex(t *testing.T) {
 	require.ErrorContains(t, err, "index.lock", "the seal must defer to the holder of the lock")
 	assert.Equal(t, before, gitOK(t, root, "ls-files", "-s"), "the alternate index is unchanged")
 }
+
+// TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks: a committed
+// copy holding a row the guard would change is the seal's to replace only when
+// nothing clean is lost. Here the committed copy also holds a clean row (150)
+// that the archive-derived replacement lacks, so the seal leaves that copy as it
+// is: it neither loses row 150 nor takes its name.
+func TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	dirty := `{"ts":"` + audit.FormatLineTS(200) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	chunk := audit.SessionChunkFile(100, 300)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, chunk), []byte(toolRow(100, "Read")+dirty+toolRow(300, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(400, "Read"))))
+
+	dir := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s")
+	file := filepath.Join(dir, chunk)
+	rel, err := filepath.Rel(root, file)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	committed := toolRow(100, "Read") + toolRow(150, "Read") + dirty + toolRow(300, "Read")
+	require.NoError(t, os.WriteFile(file, []byte(committed), 0o600))
+	gitOK(t, root, "add", "-f", "--", rel)
+	gitOK(t, root, "commit", "-q", "-m", "earlier release")
+	head := gitOK(t, root, "ls-tree", "HEAD", "--", rel)
+
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.NoError(t, err)
+	assert.Equal(t, head, gitOK(t, root, "ls-tree", "HEAD", "--", rel))
+	got, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.Equal(t, committed, string(got), "the committed copy is untouched, so row 150 is not lost")
+	assert.Empty(t, strings.TrimSpace(gitOK(t, root, "diff", "--cached", "--name-only", "--", rel)), "nothing is staged over it")
+}
