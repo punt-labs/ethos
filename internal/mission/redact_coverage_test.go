@@ -28,7 +28,11 @@ import (
 // manifests. They carry identity data on purpose; an identity's email is
 // its beadle binding and must not be redacted. Those packages are listed
 // in outOfScopePackages with that reason, so a package that gains a
-// writer without being classified as in or out of scope still fails.
+// writer without being classified as in or out of scope still fails. Skipping
+// a package is not skipping its functions: a writer there that reaches a
+// function of a record package (recordPackages) or names a record path
+// (recordSegments) fails unless outOfScopeWriters exempts it with a reason
+// (checkOutOfScope).
 //
 // How it works. redact_scan_test.go type-checks every package of the module
 // (go/packages, once for each of linux, darwin and windows) and identifies a
@@ -520,7 +524,7 @@ func TestTrackedWritersAreRedacted(t *testing.T) {
 	funcs := scanReal(t)
 	require.Greater(t, len(funcs), 500, "scan found implausibly few functions; the load is broken")
 
-	assert.Empty(t, checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints))
+	assert.Empty(t, checkAll(funcs))
 }
 
 // A rawWrite covers n writes, each made by a call written with name, whose
@@ -550,4 +554,11 @@ func (e writerEntry) rawWrite(name string, n int, why string) writerEntry {
 func (e writerEntry) data(index int) writerEntry {
 	e.dataArg, e.hasDataArg = index, true
 	return e
+}
+
+// checkAll is the whole invariant over a scan: the writer check on the
+// registry, and the check that no out-of-scope package writes a record.
+func checkAll(funcs map[string]*funcInfo) []string {
+	bad := checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints)
+	return append(bad, checkOutOfScope(funcs, outOfScopePackages, outOfScopeWriters)...)
 }
