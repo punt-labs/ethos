@@ -45,9 +45,7 @@ func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
 		seen[root] = true
 		out = append(out, liveZone(ctx, root, mode == RepairPersonal)...)
 	}
-	if roots.Store != "" {
-		out = append(out, liveTracked(ctx, roots.Store)...)
-	}
+	out = append(out, liveTracked(ctx, checkout, roots.Store)...)
 	return out
 }
 
@@ -71,28 +69,38 @@ func liveZone(ctx context.Context, root string, personal bool) []Residual {
 	return nil
 }
 
-func liveTracked(ctx context.Context, store string) []Residual {
+// liveTracked counts the machine-local files any of the given worktrees'
+// indexes track. A linked worktree has its own index, so the invoking checkout
+// and the shared store are both read, and a path both track counts once.
+func liveTracked(ctx context.Context, dirs ...string) []Residual {
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
 		return []Residual{actionableResidual(stepUntrackLocal, "index",
 			"cannot read the index: "+redact.Prose(err.Error()), "fix the cause, then run any ethos command")}
 	}
-	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: store, Env: genv,
-		Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
-	if err != nil {
-		return []Residual{actionableResidual(stepUntrackLocal, "index",
-			"cannot list the index: "+redact.Prose(err.Error()), "fix the cause, then run any ethos command")}
-	}
-	n := 0
-	for _, p := range strings.Split(string(out), "\x00") {
-		if p != "" {
-			n++
+	paths := map[string]bool{}
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		if dir == "" || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: dir, Env: genv,
+			Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
+		if err != nil {
+			return []Residual{actionableResidual(stepUntrackLocal, "index",
+				"cannot list the index: "+redact.Prose(err.Error()), "fix the cause, then run any ethos command")}
+		}
+		for _, p := range strings.Split(string(out), "\x00") {
+			if p != "" {
+				paths[p] = true
+			}
 		}
 	}
-	if n == 0 {
+	if len(paths) == 0 {
 		return nil
 	}
 	return []Residual{actionableResidual(stepUntrackLocal, "index",
-		fmt.Sprintf("the index tracks %d machine-local file(s) under .punt-labs/local/ethos/", n),
+		fmt.Sprintf("the index tracks %d machine-local file(s) under .punt-labs/local/ethos/", len(paths)),
 		"commit their removal from the index, or keep them tracked on purpose")}
 }
