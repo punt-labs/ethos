@@ -44,7 +44,8 @@ func (s *LayeredStore) LoadForHandoff(slug string) (*Set, error) {
 		for i := range set.Checks {
 			if set.Checks[i].Stage == "handoff" {
 				set.Checks[i].InvalidSnapshotSidecar = true
-				set.Checks[i].InvalidSnapshotSidecarReason = err.Error()
+				set.Checks[i].InvalidSnapshotSidecarReason = fmt.Sprintf("%s: %v",
+					filepath.Join(root, "checks", "snapshots", slug+".yaml"), err)
 			}
 		}
 	} else {
