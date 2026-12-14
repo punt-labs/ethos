@@ -198,6 +198,12 @@ func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
 
 // withGuard folds the personal zone guard into an Ensure result.
 func (o options) withGuard(ctx context.Context, roots resolve.Located, global string, res Result, err error) (Result, error) {
+	if release, busy := o.guardLocks(roots, global); busy {
+		res.Deferred = true
+		return res, err
+	} else if release != nil {
+		defer release()
+	}
 	z := o.guardZone(ctx, roots)
 	if z.items > 0 {
 		res.Items += z.items
@@ -999,4 +1005,28 @@ func legacyBlockPresent(roots resolve.Located) bool {
 		}
 	}
 	return false
+}
+
+// guardLocks takes the locks the pass takes, global then repository, for the
+// personal guard that writes the exclude file and the index. busy is true when
+// another process holds one: the guard waits for the next command, as the pass
+// does. Where there is no guard to run it takes nothing.
+func (o options) guardLocks(roots resolve.Located, global string) (release func(), busy bool) {
+	if !o.personal || global == "" || roots.Err() != nil || roots.Checkout == "" {
+		return nil, false
+	}
+	r, policy := repositoryTarget(roots)
+	if r == nil {
+		return nil, false
+	}
+	relGlobal, err := acquire(o.globalLockPath(global), o.lockWait)
+	if err != nil {
+		return nil, true
+	}
+	relRepo, err := repositoryLock(policy, o.lockWait)
+	if err != nil {
+		relGlobal()
+		return nil, true
+	}
+	return func() { relRepo(); relGlobal() }, false
 }

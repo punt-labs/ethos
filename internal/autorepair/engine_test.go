@@ -1011,3 +1011,32 @@ func TestGitignoreRewriteWaitsForAnActionableResidual(t *testing.T) {
 	r.ensure()
 	assert.Contains(t, r.ran, stepGitignoreRewrite, "the next pass finishes the repair")
 }
+
+// The personal guard writes the exclude file and the index, so it takes the
+// repository repair lock like the pass does. While another process holds it,
+// Ensure defers the guard instead of writing around that process.
+func TestPersonalGuardDefersWhileTheRepairLockIsHeld(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/state.txt"
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, filepath.Dir(rel)), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, rel), []byte("x\n"), 0o600))
+	gitIn(t, r.store, "add", "-f", "--", rel)
+	index := gitIn(t, r.store, "ls-files", "-s")
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	release, err := repositoryLock(policy, time.Second)
+	require.NoError(t, err)
+	defer release()
+
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	assert.True(t, res.Deferred, "the guard waits for the lock holder")
+	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "-s"), "the index is unchanged")
+	_, serr := os.Stat(filepath.Join(r.store, ".git", "info", "exclude"))
+	if serr == nil {
+		data, rerr := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
+		require.NoError(t, rerr)
+		assert.NotContains(t, string(data), ".punt-labs/local/", "no exclude rule was written")
+	}
+}
