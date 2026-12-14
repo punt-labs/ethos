@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -371,4 +373,57 @@ func TestHostLinkDotDotFollowsTheKernelNotTheLexicalPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "decoy\n", read(t, filepath.Join(repo, "x")), "the lexical target is untouched")
 	assert.Contains(t, read(t, filepath.Join(repo, "real", "x")), canonical, "the file the kernel opens got the import")
+}
+
+// The kernel refuses a path that goes through a regular file with ENOTDIR, and
+// refuses a trailing slash on a file. followHostLink does the same, so a link
+// like README.md/../AGENTS.md is not read as AGENTS.md.
+func TestHostLinkThroughAFileIsNotADirectory(t *testing.T) {
+	for name, target := range map[string]string{
+		"file then dotdot": "README.md/../AGENTS.md",
+		"trailing slash":   "AGENTS.md/",
+		"trailing dot":     "AGENTS.md/.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := physicalTempDir(t)
+			require.NoError(t, os.WriteFile(filepath.Join(repo, "README.md"), []byte("r\n"), 0o644))
+			require.NoError(t, os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("a\n"), 0o644))
+			link := filepath.Join(repo, "CLAUDE.md")
+			if err := os.Symlink(target, link); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			_, err := Register(link, canonical)
+			require.ErrorIs(t, err, syscall.ENOTDIR)
+			assert.Equal(t, "a\n", read(t, filepath.Join(repo, "AGENTS.md")), "nothing was written")
+		})
+	}
+}
+
+// A link to another volume must not be re-walked on the host's volume. The
+// comparison is a pure function so it runs here with Windows rules.
+func TestVolumeEscapesWithWindowsRules(t *testing.T) {
+	win := func(p string) string {
+		switch {
+		case len(p) >= 2 && p[1] == ':':
+			return p[:2]
+		case strings.HasPrefix(p, `\\`) && strings.Count(p, `\`) >= 3:
+			parts := strings.SplitN(p[2:], `\`, 3)
+			return `\\` + parts[0] + `\` + parts[1]
+		}
+		return ""
+	}
+	for _, c := range []struct {
+		host, target string
+		want         bool
+	}{
+		{`C:`, `D:\notes\AGENTS.md`, true},
+		{`C:`, `c:\notes\AGENTS.md`, false},
+		{`C:`, `\notes\AGENTS.md`, false},
+		{`C:`, `AGENTS.md`, false},
+		{`C:`, `\\srv\share\AGENTS.md`, true},
+		{`\\srv\share`, `\\SRV\Share\x`, false},
+		{`C:`, `E:AGENTS.md`, true},
+	} {
+		assert.Equal(t, c.want, volumeEscapes(c.host, c.target, win), "%s -> %s", c.host, c.target)
+	}
 }

@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
@@ -750,6 +751,9 @@ func followHostLink(host string) (string, error) {
 			return "", fmt.Errorf("stat %s: %w", escapeControl(next), plainErr(err))
 		}
 		if li.Mode()&os.ModeSymlink == 0 {
+			if len(rest) > 0 && !li.IsDir() {
+				return "", fmt.Errorf("%s: %s: %w; nothing was changed", escapeControl(host), escapeControl(next), syscall.ENOTDIR)
+			}
 			cur = next
 			continue
 		}
@@ -760,6 +764,12 @@ func followHostLink(host string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("reading link %s: %w", escapeControl(next), plainErr(err))
 		}
+		if volumeEscapes(vol, target, filepath.VolumeName) {
+			return "", &refusal{
+				msg:  fmt.Sprintf("%s links to %s on another volume than the checkout; nothing was changed", escapeControl(host), escapeControl(target)),
+				kind: ErrLinkEscapes,
+			}
+		}
 		if filepath.IsAbs(target) || strings.HasPrefix(target, string(filepath.Separator)) {
 			cur = root
 			target = target[len(filepath.VolumeName(target)):]
@@ -767,6 +777,14 @@ func followHostLink(host string) (string, error) {
 		rest = append(splitPath(target), rest...)
 	}
 	return cur, nil
+}
+
+// volumeEscapes reports whether target names a volume other than hostVol. It
+// takes the volume-name function as a parameter so a test can pass Windows
+// rules on any OS. Volumes compare without regard to case, as Windows does.
+func volumeEscapes(hostVol, target string, volumeName func(string) string) bool {
+	tv := volumeName(target)
+	return tv != "" && !strings.EqualFold(tv, hostVol)
 }
 
 func splitPath(p string) []string {
