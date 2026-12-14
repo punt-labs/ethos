@@ -14396,8 +14396,11 @@ row. The local archive is the source of truth for what a stream has sealed, and
 what the next commit publishes is decided from the index and HEAD by blob id,
 never from the work tree and never from git's rename detection: the index
 (`git ls-files -s`) is compared with HEAD (`git ls-tree -r`) for the published
-directory of each stream whose archive holds a chunk it owns, whether or not the
-work tree still has the file. For each chunk the stream writes directly in that
+directory of every archive directory of each stream (a session that spans dated
+directories has one for each) whose archive holds a chunk it owns, whether or
+not the work tree still has the file.
+`TestFullPublicationUnstagesCopiesInEveryArchiveDirectory` covers the
+non-selected directory. For each chunk the stream writes directly in that
 directory, a blob the index shares with HEAD is HEAD's own and is left. A staged
 blob that differs from HEAD's and that the guard would change is new content: a
 path HEAD lacks is removed from the index, and its work-tree file is deleted

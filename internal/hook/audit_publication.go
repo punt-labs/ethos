@@ -117,7 +117,22 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	hasHead, headChecked := false, false
-	for _, entry := range archives {
+	// A session that spans dated archive directories has a published directory
+	// for each, and an older release may have staged a copy in any of them.
+	var scans []streamArchive
+	for _, e := range archives {
+		scans = append(scans, e)
+		dirs, err := audit.StreamDirs(p, e.stream)
+		if err != nil {
+			return nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
+		}
+		for _, d := range dirs {
+			if r, err := filepath.Rel(audit.ArchiveRoot(p), d); err == nil && filepath.IsLocal(r) && d != e.dir {
+				scans = append(scans, streamArchive{stream: e.stream, dir: d})
+			}
+		}
+	}
+	for _, entry := range scans {
 		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
 		if err != nil {
 			return unstaged, inHistory, err

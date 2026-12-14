@@ -116,3 +116,28 @@ func TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory(t *testing.T
 		assert.NotEmpty(t, out, "row %d was not published", ts)
 	}
 }
+
+// TestFullPublicationUnstagesCopiesInEveryArchiveDirectory: a session that spans
+// dated archive directories has a published directory for each, and an older
+// release may have staged a dirty copy in any of them, the one the seal did not
+// select included. The work-tree files are gone, so only the index holds them.
+func TestFullPublicationUnstagesCopiesInEveryArchiveDirectory(t *testing.T) {
+	p, root := stateRepo(t)
+	row := func(ts int64) string {
+		return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Grep","tool_input":{"pattern":"mail ` + withheldAddr + `"},"record":"full"}` + "\n"
+	}
+	for i, date := range []string{"2026-11-04", "2026-11-05"} {
+		ts := int64(1000 * (i + 1))
+		name := audit.SessionChunkFile(ts, ts)
+		sub := filepath.Join("sessions", date+"-fixture")
+		require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(audit.ArchiveRoot(p), sub, name), []byte(row(ts))))
+		copyPath := filepath.Join(p.CheckoutRecordRoot(), sub, name)
+		writeFile(t, copyPath, row(ts))
+		gitIn(t, root, "add", "--", relTo(t, root, copyPath))
+		require.NoError(t, os.Remove(copyPath))
+	}
+
+	withheldCommit(t, root, "a.go")
+
+	requireNoAddressInGit(t, root)
+}
