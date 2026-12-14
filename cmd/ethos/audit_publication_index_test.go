@@ -320,23 +320,97 @@ func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
 // releases index.lock before it runs pre-commit, so the hook is not already in
 // a transaction on the index. The seal therefore takes the lock itself and
 // makes its check and its stage one transaction (audit.IndexTx).
+//
+// For `git commit -a`, `git commit <paths>` and `git commit -i` git does hold
+// it, and points GIT_INDEX_FILE at it (-a) or at a next-index file (paths).
+// This records what each form shows the hook.
 func TestPreCommitHookDoesNotHoldTheIndexLock(t *testing.T) {
-	root := t.TempDir()
-	gitIn(t, root, "init", "-q")
-	hookDir, record := t.TempDir(), filepath.Join(t.TempDir(), "lock-state")
-	script := "#!/bin/sh\nif test -e \"$(git rev-parse --git-path index.lock)\"; then echo held > '" + record + "'; else echo free > '" + record + "'; fi\n"
-	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), []byte(script), 0o700))
-	writeFile(t, filepath.Join(root, "f.txt"), "x\n")
-	gitIn(t, root, "add", "--", "f.txt")
+	forms := []struct {
+		name     string
+		args     []string
+		wantLock string
+		wantFile string // suffix of GIT_INDEX_FILE, empty when unset
+	}{
+		{"plain", []string{"commit", "-q", "-m", "x"}, "free", ".git/index"},
+		{"-a", []string{"commit", "-a", "-q", "-m", "x"}, "held", "index.lock"},
+		{"paths", []string{"commit", "-q", "-m", "x", "--", "f.txt"}, "held", ".lock"},
+		{"-i", []string{"commit", "-i", "-q", "-m", "x", "--", "f.txt"}, "held", ".lock"},
+	}
+	for _, f := range forms {
+		t.Run(f.name, func(t *testing.T) {
+			root := t.TempDir()
+			gitIn(t, root, "init", "-q")
+			writeFile(t, filepath.Join(root, "f.txt"), "x\n")
+			gitIn(t, root, "add", "--", "f.txt")
+			gitIn(t, root, "commit", "-q", "-m", "base")
+			writeFile(t, filepath.Join(root, "f.txt"), "y\n")
+			if f.name != "-a" && f.name != "paths" {
+				gitIn(t, root, "add", "--", "f.txt")
+			}
+			hookDir, record := t.TempDir(), filepath.Join(t.TempDir(), "state")
+			script := "#!/bin/sh\nif test -e \"$(git rev-parse --git-path index.lock)\"; then s=held; else s=free; fi\necho \"$s ${GIT_INDEX_FILE} $(git rev-parse --git-path index)\" > '" + record + "'\n"
+			require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), []byte(script), 0o700))
 
-	cmd := exec.Command("git", "-c", "core.hooksPath="+hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "-c", "user.email=f@example.invalid", "commit", "-q", "-m", "x")
+			cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=" + hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "-c", "user.email=f@example.invalid"}, f.args...)...)
+			cmd.Dir = root
+			out, err := cmd.CombinedOutput()
+			require.NoError(t, err, "%s", out)
+
+			state, err := os.ReadFile(record)
+			require.NoError(t, err)
+			t.Logf("%s: lock and GIT_INDEX_FILE seen by the hook: %q", f.name, strings.TrimSpace(string(state)))
+			fields := strings.Fields(string(state))
+			require.NotEmpty(t, fields)
+			assert.Equal(t, f.wantLock, fields[0])
+			require.Len(t, fields, 3)
+			assert.True(t, strings.HasSuffix(fields[1], f.wantFile), "GIT_INDEX_FILE=%s", fields[1])
+			assert.Equal(t, fields[1], fields[2], "git rev-parse --git-path index follows GIT_INDEX_FILE")
+		})
+	}
+}
+
+// commitForm commits through the real hook with the given git commit arguments
+// after the message, and returns the output.
+func commitForm(t *testing.T, root string, args ...string) (string, bool) {
+	t.Helper()
+	bin, hookDir := t.TempDir(), t.TempDir()
+	require.NoError(t, os.Symlink(ethosBinary, filepath.Join(bin, "ethos")))
+	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), hooks.PreCommit, 0o700))
+	cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=" + hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "commit"}, args...)...)
 	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "%s", out)
+	return string(out), err != nil
+}
 
-	state, err := os.ReadFile(record)
-	require.NoError(t, err)
-	assert.Equal(t, "free\n", string(state))
+// TestFullPublicationUnderEveryCommitForm: git holds index.lock during the hook
+// for `commit -a` and `commit <paths>`, with GIT_INDEX_FILE naming it. The seal
+// must publish through those commits, not fail on the lock git holds.
+func TestFullPublicationUnderEveryCommitForm(t *testing.T) {
+	for _, form := range []string{"-a", "paths"} {
+		t.Run(form, func(t *testing.T) {
+			root, rel := replacedChunkFixture(t, func(t *testing.T, root, path, rel string) {
+				t.Helper()
+				gitIn(t, root, "add", "--", rel)
+			})
+			writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
+			gitIn(t, root, "add", "--", "a.go")
+			gitIn(t, root, "commit", "-q", "-m", "base", "--", "a.go") // not the staged audit copy
+			writeFile(t, filepath.Join(root, "a.go"), "package fixture // edited\n")
+			args := []string{"-m", "edit a.go"}
+			if form == "-a" {
+				args = append([]string{"-a"}, args...)
+			} else {
+				args = append(args, "--", "a.go")
+			}
+
+			out, failed := commitForm(t, root, args...)
+
+			assert.False(t, failed, "the commit must not be blocked: %s", out)
+			assert.True(t, headHas(t, root, rel), "the audit chunk is in HEAD")
+			requireNoAddressInGit(t, root)
+		})
+	}
 }
 
 // overlappingChunks archives Qodo's three clean chunks of one session, whose

@@ -107,7 +107,7 @@ type treeEntry struct{ mode, blob string }
 // classified, so a local edit survives; the local archive keeps the original
 // rows. A stream whose archive holds no chunk it owns has nothing to publish
 // and git is not consulted for it; the archive, not the work tree, says so.
-func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive, tx *audit.IndexTx) (unstaged, inHistory []string, err error) {
+func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive, tx *audit.IndexTx, removals *[]fileRemoval) (unstaged, inHistory []string, err error) {
 	checkout := tx.Checkout()
 	// Every read and change below is made on tx's candidate index, with the
 	// index lock held from the first of them: what is classified is what is
@@ -232,16 +232,38 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 			return unstaged, inHistory, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
 		}
 		for _, name := range dropped {
-			file := filepath.Join(checkout, filepath.FromSlash(name))
-			if body, err := os.ReadFile(file); err == nil && bytes.Equal(body, classified[name]) {
-				if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return unstaged, inHistory, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
-				}
-			}
+			*removals = append(*removals, fileRemoval{name: name, body: classified[name]})
 			unstaged = append(unstaged, name)
 		}
 	}
 	return unstaged, inHistory, nil
+}
+
+// commitIndex installs tx. It is a variable-free wrapper so a test can make the
+// install fail after the unstage has run.
+var commitIndex = func(tx *audit.IndexTx) error { return tx.Commit() }
+
+// fileRemoval is a work-tree file of a copy dropped from the index, with the
+// bytes that were classified. It is removed only after the index change is
+// installed: a transaction that fails leaves the index as it was, and the file
+// must then still be there.
+type fileRemoval struct {
+	name string
+	body []byte
+}
+
+// removeDropped deletes each file whose bytes still equal what was classified,
+// so a local edit survives.
+func removeDropped(checkout string, removals []fileRemoval) error {
+	for _, r := range removals {
+		file := filepath.Join(checkout, filepath.FromSlash(r.name))
+		if body, err := os.ReadFile(file); err == nil && bytes.Equal(body, r.body) {
+			if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("removing unstaged audit copy %s: %w", r.name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // refuseForeignStaging fails when the index holds, at file, something the seal

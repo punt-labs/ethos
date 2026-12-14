@@ -191,12 +191,18 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
-	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives, tx)
-	res.Unstaged, res.InHistory = unstaged, inHistory
+	var removals []fileRemoval
+	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives, tx, &removals)
 	if err != nil {
+		res.Unstaged, res.InHistory = unstaged, inHistory
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitIndex(tx); err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	res.Unstaged, res.InHistory = unstaged, inHistory
+	// The index change is installed; only now are the dropped files removed.
+	if err := removeDropped(tx.Checkout(), removals); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	// A copy this run replaced may already be in HEAD with the address: that

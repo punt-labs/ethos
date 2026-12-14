@@ -2,11 +2,13 @@ package hook
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,7 +69,8 @@ func TestUnstageDirtyPublications_ExcludesAConcurrentStaging(t *testing.T) {
 
 			tx := audit.BeginIndexTx(p)
 			defer tx.Close()
-			unstaged, _, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}}, tx)
+			var removals []fileRemoval
+			unstaged, _, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}}, tx, &removals)
 			require.NoError(t, err)
 			require.NoError(t, tx.Commit())
 
@@ -82,4 +85,35 @@ func TestUnstageDirtyPublications_ExcludesAConcurrentStaging(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSealKeepsADroppedFileWhenTheIndexInstallFails: the work-tree file of a
+// copy dropped from the index is removed only after the index change is
+// installed. When the install fails the index is as it was, so the dirty file
+// must still be there, with the error reported.
+func TestSealKeepsADroppedFileWhenTheIndexInstallFails(t *testing.T) {
+	root := t.TempDir()
+	policyGit(t, root, "init", "-q")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(`{"ts":"`+audit.FormatLineTS(100)+`","session":"s","tool":"Read","record":"full"}`+"\n")))
+	dirty := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(50, 50))
+	require.NoError(t, os.MkdirAll(filepath.Dir(dirty), 0o700))
+	row := []byte(`{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n")
+	require.NoError(t, os.WriteFile(dirty, row, 0o600))
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(50, 50)), row))
+	policyGit(t, root, "add", "-f", "--", dirty)
+	before := policyGit(t, root, "ls-files", "-s")
+
+	failure := errors.New("install failed")
+	commitIndex = func(*audit.IndexTx) error { return failure }
+	t.Cleanup(func() { commitIndex = func(tx *audit.IndexTx) error { return tx.Commit() } })
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.ErrorIs(t, err, failure)
+	assert.FileExists(t, dirty, "the dirty file is still there")
+	assert.Equal(t, before, policyGit(t, root, "ls-files", "-s"), "the real index is unchanged")
 }

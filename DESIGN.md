@@ -14431,9 +14431,18 @@ stage between any two of those steps: its `git add` or `update-index` fails with
 `TestUnstageDirtyPublications_ExcludesAConcurrentStaging`). A held lock is not
 waited for: the seal fails at once, with the index unchanged and a message that
 says to run the command again (`TestPublicationDefersWhileTheIndexIsLocked`).
-`git commit` does not hold the lock for the hook: it releases `index.lock`
-before it runs `pre-commit`, so the seal has to take it itself
-(`TestPreCommitHookDoesNotHoldTheIndexLock`). A run with nothing to check or
+A plain `git commit` does not hold the lock for the hook: it releases
+`index.lock` before it runs `pre-commit` (GIT_INDEX_FILE is the ordinary
+index), so the seal takes the lock itself. `git commit -a`, `-i` and `<paths>`
+do hold it and set GIT_INDEX_FILE to `.git/index.lock` or a
+`.git/next-index-*.lock`; when GIT_INDEX_FILE is not the ordinary index and ends
+in `.lock`, the transaction works on that file in place and takes no second
+lock (`TestPreCommitHookDoesNotHoldTheIndexLock`,
+`TestFullPublicationUnderEveryCommitForm`). The work-tree file of a copy dropped
+from the index is removed only after the install succeeds, and only while its
+bytes still equal what was classified, so a failed install leaves the dirty
+file and the index as they were
+(`TestSealKeepsADroppedFileWhenTheIndexInstallFails`). A run with nothing to check or
 change takes no lock. Before it writes a copy the seal also reads
 the index entry at that path. It writes and stages only over an entry that is
 absent, equal to HEAD's (mode and blob), exactly the bytes it would write as a
