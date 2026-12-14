@@ -17,17 +17,20 @@ import (
 // body plus its recipient, and a recipient address inside a CronCreate
 // prompt, both landed in a public repo.
 //
-// Two policy passes run here, both name-based and both fail-closed in the
-// sense that matching more than necessary is the safe direction:
+// Two policy passes run here, both fail-closed in the sense that matching
+// more than necessary is the safe direction:
 //
 //  1. Sensitive tools reduce to a keep-list. Everything the list does
 //     not name is replaced, so a field added to the tool later — a cc,
 //     a reply-to, an attachment — is redacted the day it appears
 //     rather than the day someone remembers to extend a deny-list.
-//  2. Prompt-bearing fields get a PII sweep. Free-form prose authored
-//     by or for a model is where an address turns up incidentally;
-//     structured fields (a file_path, a glob) are left alone so a
-//     non-sensitive tool's line stays byte-identical.
+//  2. Every other tool gets an address sweep over every string of its
+//     input, at any depth and under any key, so a Grep pattern or a field
+//     of an MCP tool this code has never seen cannot carry an address into
+//     a sealed line. The one exception is a top-level string under a
+//     pathKeys key (file_path, path, notebook_path), which the precondition
+//     evaluator compares byte-for-byte; an address inside such a path is not
+//     swept.
 //
 // A third pass, redact.SecretsValue, runs first over every string whatever
 // its key (except the file paths in pathKeys): a credential has no reliable
@@ -202,11 +205,36 @@ func RedactSensitiveContent(toolName string, input map[string]any) (map[string]a
 		m, c = reduceToKeepList(in, keep)
 		changed = changed || c
 	} else {
-		out, c := sweepPII(in, sweepOff)
-		m, _ = out.(map[string]any)
+		var c bool
+		m, c = sweepEveryString(in)
 		changed = changed || c
 	}
 	return m, changed
+}
+
+// sweepEveryString removes addresses from every string of input, at any depth
+// and under any key, except the top-level strings under pathKeys. Sealed audit
+// lines are published into git under record: full, so a key no policy names (a
+// Grep pattern, a field of an MCP tool this code has never seen) cannot be
+// trusted to hold no address. Path values stay as the path pass left them,
+// because the precondition evaluator compares a recorded Read's file_path
+// byte-for-byte with the contract. The input map is not modified.
+func sweepEveryString(input map[string]any) (map[string]any, bool) {
+	out, copied := input, false
+	for k, v := range input {
+		if _, isString := v.(string); isString && pathKeys[k] {
+			continue
+		}
+		swept, c := sweepPII(v, modeFor(SweepPrompt, k))
+		if !c {
+			continue
+		}
+		if !copied {
+			out, copied = maps.Clone(input), true
+		}
+		out[k] = swept
+	}
+	return out, copied
 }
 
 // pathKeys name tool_input keys that hold the file a tool acts on. The

@@ -49,13 +49,6 @@ func TestAudit_NoToolPayloadLeaksToTheLiveFile(t *testing.T) {
 			data, err := os.ReadFile(liveAuditPath(repo, "s-"+name))
 			require.NoError(t, err)
 			for _, l := range leaks {
-				// Addresses are swept only in prompt-bearing fields and
-				// sensitive tools (lineguard/audit_content.go, ethos-ggtu): a
-				// structured field stays byte-identical so the line stays
-				// legible. A pattern and an unknown tool's field are such.
-				if l == "alice@example.com" && (name == "Grep" || strings.HasPrefix(name, "mcp__")) {
-					continue
-				}
 				assert.NotContains(t, string(data), l, "%s line holds %q", name, l)
 			}
 		})

@@ -14213,10 +14213,18 @@ it gains a writer, and a registry entry for a function that no longer writes
 fails as stale. `TestCheckWriters_Mutants` shows the checker failing for a
 stray write, a removed redactor call and a hollowed-out redaction function.
 
-Known boundary: addresses are swept in prompt-bearing fields and enrolled
-tools only, so an address in a structured audit field of an unenrolled tool
-(a Grep pattern, an unknown MCP tool) is stored as written. Credentials and
-home paths are removed from every string.
+Audit addresses: `lineguard.RedactSensitiveContent` sweeps addresses from every
+string of every tool's input, at any depth and under any key, including a Grep
+pattern and the fields of an unknown MCP tool; enrolled mail tools still reduce
+to a keep-list. `tool_input_hash` is computed over that swept form. Lines
+written before the change are not rewritten. Known boundary: a top-level
+`file_path`, `path` or `notebook_path` string gets the path and credential
+passes but no address sweep, because the precondition evaluator compares a
+recorded Read's path byte-for-byte with the contract; an address inside such a
+path is stored as written. Credentials and home paths are removed from every
+string. `TestAudit_NoToolPayloadLeaksToTheLiveFile` covers nine tool shapes,
+and `TestRedactSensitiveContent_SweepsEveryStringOfEveryTool` pins the
+sweep.
 
 No tracked file under `.punt-labs/ethos` holds a user home path;
 `checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path
