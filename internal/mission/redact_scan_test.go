@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -460,8 +461,8 @@ func scanFuncs(t *testing.T, sources map[string]string) map[string]*funcInfo {
 // scanAllUnits returns every function of units, keyed "<dir>.<Func>" or
 // "<dir>.<Type>.<Method>".
 func scanAllUnits(units []*pkgUnit) map[string]*funcInfo {
-	a := &analysis{varInit: map[string]varInit{}}
 	out := map[string]*funcInfo{}
+	a := &analysis{varInit: map[string]varInit{}, funcs: out}
 	for _, u := range units {
 		for _, f := range u.files {
 			for _, d := range f.Decls {
@@ -570,6 +571,9 @@ type analysis struct {
 	varInit map[string]varInit
 	sinks   map[string]writerEntry
 	choke   map[string]bool
+	// funcs is every scanned function, for following a helper's return values.
+	funcs      map[string]*funcInfo
+	helperBusy map[string]bool
 }
 
 func (a *analysis) info(out map[string]*funcInfo, key string) *funcInfo {
@@ -705,6 +709,8 @@ type flowCtx struct {
 	a    *analysis
 	p    *funcPart
 	busy map[*types.Var]bool
+	// params are the parameters and receiver of the helper being followed.
+	params map[*types.Var]bool
 
 	recBusy map[*assignRec]bool
 	lits    map[*ast.FuncLit]bool
@@ -1136,6 +1142,13 @@ func (c *flowCtx) callFlow(call *ast.CallExpr, idx int) flow {
 			f = join(f, c.litFlow(tg.lit, idx))
 		} else {
 			litOnly = false
+			// A helper of this module is followed into its return statements: one
+			// that reads raw data hands it on, whatever arguments it was given.
+			if tg.fn != nil {
+				if hf, ok := c.helperFlow(tg.fn, idx); ok {
+					f = join(f, hf)
+				}
+			}
 		}
 	}
 	if litOnly {
@@ -1182,6 +1195,65 @@ func pureCall(fn *types.Func) bool {
 		return true
 	}
 	return pureExternal[p] && !impureExternal[funcKey(fn)]
+}
+
+// helperFlow is the flow of what fn, a function of this module, returns at
+// position idx, judged by its own return statements. Its parameters and receiver
+// count as neutral: the call adds the flow of its arguments and receiver itself.
+// ok is false when the scan holds no body for fn (an interface method, a
+// function outside the module), which leaves the call as it was.
+func (c *flowCtx) helperFlow(fn *types.Func, idx int) (_ flow, ok bool) {
+	fn = fn.Origin()
+	if fn.Pkg() == nil || !strings.HasPrefix(fn.Pkg().Path(), moduleDir) {
+		return flowNeutral, false
+	}
+	fi := c.a.funcs[funcKey(fn)]
+	if fi == nil || len(fi.parts) == 0 {
+		return flowNeutral, false
+	}
+	key := funcKey(fn) + "#" + strconv.Itoa(idx)
+	if c.a.helperBusy[key] {
+		return flowNeutral, true // a recursive return adds nothing new
+	}
+	if c.a.helperBusy == nil {
+		c.a.helperBusy = map[string]bool{}
+	}
+	c.a.helperBusy[key] = true
+	defer delete(c.a.helperBusy, key)
+	sig, _ := fn.Type().(*types.Signature)
+	if sig == nil {
+		return flowNeutral, false
+	}
+	params := map[*types.Var]bool{}
+	if r := sig.Recv(); r != nil {
+		params[r] = true
+	}
+	for i := 0; i < sig.Params().Len(); i++ {
+		params[sig.Params().At(i)] = true
+	}
+	f := flowNeutral
+	for _, part := range fi.parts {
+		sub := &flowCtx{a: c.a, p: part, busy: map[*types.Var]bool{}, params: params}
+		ast.Inspect(part.node, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.FuncLit:
+				return false
+			case *ast.ReturnStmt:
+				switch {
+				case len(n.Results) == 0:
+					if sig.Results().Len() > 0 {
+						f = join(f, flowRaw) // a bare return of named results
+					}
+				case len(n.Results) == 1:
+					f = join(f, sub.flowAt(n.Results[0], idx))
+				case idx < len(n.Results):
+					f = join(f, sub.flow(n.Results[idx]))
+				}
+			}
+			return true
+		})
+	}
+	return f, true
 }
 
 // litFlow is the flow of what a function literal returns at position idx. A
@@ -1385,6 +1457,9 @@ func encloses(n ast.Node, pos token.Pos) bool { return n.Pos() <= pos && pos < n
 func (c *flowCtx) varFlow(v *types.Var, pos token.Pos) flow {
 	recs := c.p.recs()[v]
 	if len(recs) == 0 {
+		if c.params[v] {
+			return flowNeutral // a helper's own parameter: its caller supplies the flow
+		}
 		return flowRaw
 	}
 	var loop ast.Node
@@ -1470,7 +1545,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 	for _, fi := range funcs {
 		for i := range fi.calls {
 			cs := &fi.calls[i]
-			c := &flowCtx{a: &analysis{sinks: sinks, choke: choke, varInit: nil}, p: cs.part, busy: map[*types.Var]bool{}}
+			c := &flowCtx{a: &analysis{sinks: sinks, choke: choke, varInit: nil, funcs: funcs}, p: cs.part, busy: map[*types.Var]bool{}}
 			cs.data, cs.write = c.writeData(cs.call)
 		}
 	}
@@ -1501,7 +1576,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 	}
 
 	flowOf := func(cs callSite) *flowCtx {
-		return &flowCtx{a: &analysis{choke: choke, sinks: sinks}, p: cs.part, busy: map[*types.Var]bool{}}
+		return &flowCtx{a: &analysis{choke: choke, sinks: sinks, funcs: funcs}, p: cs.part, busy: map[*types.Var]bool{}}
 	}
 
 	// An unregistered writer, and a registered checkpoint that is not a
@@ -1555,7 +1630,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 			continue
 		}
 		for _, ps := range fi.payloads {
-			c := &flowCtx{a: &analysis{choke: choke, sinks: sinks}, p: ps.part, busy: map[*types.Var]bool{}}
+			c := &flowCtx{a: &analysis{choke: choke, sinks: sinks, funcs: funcs}, p: ps.part, busy: map[*types.Var]bool{}}
 			var f flow
 			var typ string
 			if ps.lit != nil {
