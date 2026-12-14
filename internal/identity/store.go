@@ -25,7 +25,7 @@ type Store struct {
 	syncFile func(*os.File) error
 	syncDir  func(string) error
 	// keepLegacy, when set, names a reason to leave a legacy overlay where it is.
-	keepLegacy func(path string) string
+	keepLegacy func(legacy, local string) string
 }
 
 // NewStore creates a Store rooted at the given directory.

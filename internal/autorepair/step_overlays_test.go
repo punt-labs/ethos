@@ -398,3 +398,38 @@ func TestOverlaysStepAsksTheStoreWhetherAnOverlayIsTracked(t *testing.T) {
 	assert.Zero(t, out.Items, "a tracked overlay is not moved")
 	assert.FileExists(t, legacy)
 }
+
+// The destination in the local zone may be tracked too (an earlier release
+// committed it). Writing it would change a tracked file, so the move waits:
+// the source stays and the destination keeps its bytes.
+func TestOverlaysStepLeavesATrackedDestinationAlone(t *testing.T) {
+	for _, personal := range []bool{true, false} {
+		t.Run(map[bool]string{true: "personal", false: "full"}[personal], func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			repo := corpusRepo(t, "v4.20.4")
+			write := func(rel, data string) string {
+				p := filepath.Join(repo, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+				return p
+			}
+			write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+			legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: legacy\n")
+			rel := ".punt-labs/local/ethos/identities/dev.ext/vox.local.yaml"
+			dest := write(rel, "")
+			gitIn(t, repo, "add", "-f", "--", rel)
+			gitIn(t, repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tracked destination")
+			env := untrackEnv(repo, &untrackLog{})
+			env.Personal = personal
+
+			out, err := runOverlays(t.Context(), env)
+			require.NoError(t, err)
+			assert.Zero(t, out.Items)
+			assert.FileExists(t, legacy, "the source stays")
+			got, rerr := os.ReadFile(dest)
+			require.NoError(t, rerr)
+			assert.Empty(t, got, "the tracked destination is not written")
+			require.NotEmpty(t, out.Residuals)
+		})
+	}
+}

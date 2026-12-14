@@ -141,7 +141,7 @@ func (s *Store) relocateOverlay(handle, namespace string) (m *OverlayMove, reaso
 		return nil, "", fmt.Errorf("examining legacy overlay %s: %w", legacy, err)
 	}
 	if s.keepLegacy != nil {
-		if why := s.keepLegacy(legacy); why != "" {
+		if why := s.keepLegacy(legacy, local); why != "" {
 			return nil, why, nil
 		}
 	}
@@ -219,4 +219,4 @@ func (s *Store) moveOverlay(legacy, local string) (moved bool, err error) {
 // LeaveLegacyOverlaysWhere makes RelocateLegacyOverlays leave a legacy overlay
 // in place, with the returned reason, when keep names one for its path. A
 // personal checkout uses it to leave files git tracks alone.
-func (s *Store) LeaveLegacyOverlaysWhere(keep func(path string) string) { s.keepLegacy = keep }
+func (s *Store) LeaveLegacyOverlaysWhere(keep func(legacy, local string) string) { s.keepLegacy = keep }

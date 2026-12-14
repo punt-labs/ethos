@@ -43,13 +43,11 @@ func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 		return out, nil
 	}
 	s := identity.NewStore(env.Policy.RecordRoot(), identity.RepositoryPolicy(env.Policy))
-	if env.Personal {
-		keep, kerr := trackedOverlayGuard(ctx, env)
-		if kerr != nil {
-			return Outcome{}, fmt.Errorf("checking which overlays git tracks: %w", kerr)
-		}
-		s.LeaveLegacyOverlaysWhere(keep)
+	keep, kerr := trackedOverlayGuard(ctx, env)
+	if kerr != nil {
+		return Outcome{}, fmt.Errorf("checking which overlays git tracks: %w", kerr)
 	}
+	s.LeaveLegacyOverlaysWhere(keep)
 	moves, residuals, busy, err := s.RelocateLegacyOverlays()
 	for _, m := range moves {
 		action := "move"
@@ -84,7 +82,7 @@ func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 // trackedOverlayGuard returns the predicate a personal pass hands the overlay
 // store: a legacy overlay that the index or HEAD tracks is part of the shared
 // tree, so it is left in place and reported, never moved or deleted.
-func trackedOverlayGuard(ctx context.Context, env Env) (func(string) string, error) {
+func trackedOverlayGuard(ctx context.Context, env Env) (func(legacy, local string) string, error) {
 	checkout, err := env.StoreRoot() // the overlays and the index that tracks them are the store's
 	if err != nil {
 		return nil, err
@@ -106,13 +104,18 @@ func trackedOverlayGuard(ctx context.Context, env Env) (func(string) string, err
 		}
 		return nil
 	}
-	const scope = ".punt-labs/ethos/identities"
-	if err := read("ls-files", "-z", "--", scope); err != nil {
+	scopes := []string{".punt-labs/local/ethos/identities"}
+	if env.Personal {
+		// Only a personal checkout leaves a tracked source alone: in full mode
+		// the shared record is the pass's to change.
+		scopes = append(scopes, ".punt-labs/ethos/identities")
+	}
+	if err := read(append([]string{"ls-files", "-z", "--"}, scopes...)...); err != nil {
 		return nil, err
 	}
 	if _, _, herr := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
 		Args: []string{"rev-parse", "--verify", "-q", "HEAD"}}, 0); herr == nil {
-		if err := read("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", scope); err != nil {
+		if err := read(append([]string{"ls-tree", "-r", "-z", "--name-only", "HEAD", "--"}, scopes...)...); err != nil {
 			return nil, err
 		}
 	} else if !isExitOne(herr) {
@@ -122,12 +125,21 @@ func trackedOverlayGuard(ctx context.Context, env Env) (func(string) string, err
 	if err != nil {
 		return nil, err
 	}
-	return func(path string) string {
+	check := func(path string) string {
 		for _, root := range []string{checkout, realCheckout} {
 			rel, rerr := filepath.Rel(root, path)
 			if rerr == nil && tracked[filepath.ToSlash(rel)] {
-				return "git tracks " + filepath.ToSlash(rel) + " and a personal checkout never changes the shared tree; leave it, or move it from a checkout that shares the repository record (full mode)"
+				return "git tracks " + filepath.ToSlash(rel) + ", which the move would change; leave it, or untrack it from a checkout that shares the repository record (full mode)"
 			}
+		}
+		return ""
+	}
+	return func(legacy, local string) string {
+		if why := check(local); why != "" {
+			return why
+		}
+		if env.Personal {
+			return check(legacy)
 		}
 		return ""
 	}, nil
