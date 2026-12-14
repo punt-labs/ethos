@@ -159,7 +159,7 @@ func Chain(destPath string, src []byte, tag, ident string, opts ...Option) (Resu
 	case hadMarker && bytes.Equal(out, data) && isExecutable(destPath):
 		// Nothing to change: leave the file, and its mtime, alone (TED-9).
 		res.Action = "already"
-		return res, nil
+		return res, confirmHookInstall(destPath, policies...)
 	case hadMarker:
 		res.Action = "refreshed"
 	default:
