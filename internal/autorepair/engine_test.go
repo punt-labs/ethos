@@ -799,7 +799,7 @@ func TestEnsurePersonalReportsADefeatedExcludeOnce(t *testing.T) {
 // so the stamp fast path never runs the step; an ignore rule does not untrack.
 // The guard that runs after the fast path lists the zone in the index and
 // untracks what it finds.
-func TestEnsureCurrentPersonalStampStillUntracksTheLocalZone(t *testing.T) {
+func TestEnsureCurrentPersonalStampReportsTheTrackedLocalZone(t *testing.T) {
 	r := newRig(t, true)
 	gitIn(t, r.store, "init", "-q", "-b", "main")
 	ctx := WithPersonalCheckout(t.Context())
@@ -819,10 +819,12 @@ func TestEnsureCurrentPersonalStampStillUntracksTheLocalZone(t *testing.T) {
 	gitIn(t, r.store, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
 	require.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked))
 
-	_, err = Ensure(ctx, r.roots, r.global)
+	res, err := Ensure(ctx, r.roots, r.global)
 	require.NoError(t, err)
-	assert.Empty(t, gitIn(t, r.store, "ls-files", "--", tracked), "the runtime file left the index")
+	assert.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked), "a personal checkout never changes the index")
 	assert.FileExists(t, path, "the file stays on disk")
+	require.Len(t, res.Residuals, 1)
+	assert.Contains(t, res.Residuals[0].Action, "git rm --cached -- "+tracked)
 }
 
 // The legacy .gitignore block is what keeps an unmarked checkout in the

@@ -59,7 +59,7 @@ func trackLocalFiles(t *testing.T, store string, n int) []string {
 // A slow git must not hold a command past the guard's budget: the guard hands
 // the deadline to every git it runs and reports Deferred.
 func TestGuardTrackedReturnsWithinBudgetWhenGitIsSlow(t *testing.T) {
-	for _, slow := range []string{"ls-files", "hash-object"} {
+	for _, slow := range []string{"ls-files"} {
 		t.Run(slow, func(t *testing.T) {
 			r := newRig(t, true)
 			trackLocalFiles(t, r.store, 3)
@@ -84,9 +84,11 @@ func TestGuardTrackedBatchesTheCandidateComparison(t *testing.T) {
 	r := newRig(t, true)
 	rels := trackLocalFiles(t, r.store, 20)
 	calls := gitShim(t, "")
-	r.opts.personal = true
+	env, herr := hookEnv(r.roots, r.global, r.opts)
+	require.NoError(t, herr)
 
-	out := r.opts.guardTracked(t.Context(), r.roots, r.global)
+	out, err := untrackLocal(t.Context(), env)
+	require.NoError(t, err)
 	assert.Equal(t, 20, out.Items)
 	assert.Empty(t, gitIn(t, r.store, "ls-files", "--", ".punt-labs/local"), "all %d left the index", len(rels))
 

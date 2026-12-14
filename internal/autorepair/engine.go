@@ -156,6 +156,7 @@ func (o options) guardTracked(ctx context.Context, roots resolve.Located, global
 	if err != nil {
 		return Outcome{}
 	}
+	env.Personal = true // the guard runs only in a personal checkout
 	tracked, terr := tracksLocalZone(ctx, roots.Checkout)
 	if terr != nil {
 		logStep(env, "untrack-local", "guard could not list the index", nil, terr)
@@ -187,7 +188,7 @@ func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
 		return false, err
 	}
 	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
-		Args: []string{"ls-files", "-z", "--", ".punt-labs/local"}}, 0)
+		Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
 	if err != nil {
 		return false, err
 	}
@@ -244,6 +245,9 @@ func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, 
 		roots = resolve.Located{}
 	}
 	res, err := ensure(ctx, roots, global, o)
+	if !repairSupported {
+		return res, err
+	}
 	return o.withGuard(ctx, roots, global, res, err)
 }
 
@@ -261,6 +265,9 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 		roots = resolve.Located{}
 	}
 	res, err := ensure(ctx, roots, global, o)
+	if !repairSupported {
+		return res, err
+	}
 	return o.withGuard(ctx, roots, global, res, err)
 }
 
@@ -371,7 +378,7 @@ func repositoryTarget(roots resolve.Located) (*target, layout.Policy) {
 }
 
 func ensure(ctx context.Context, roots resolve.Located, global string, o options) (res Result, err error) {
-	if !supported || global == "" || ctx.Err() != nil {
+	if !repairSupported || global == "" || ctx.Err() != nil {
 		return Result{}, nil
 	}
 	var log *FileLog
@@ -472,7 +479,7 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 }
 
 func cheapPass(ctx context.Context, names []string, roots resolve.Located, global string, o options) (res Result, err error) {
-	if !supported || global == "" || len(names) == 0 || ctx.Err() != nil {
+	if !repairSupported || global == "" || len(names) == 0 || ctx.Err() != nil {
 		return Result{}, nil
 	}
 	var log *FileLog
@@ -614,8 +621,12 @@ func runSteps(ctx context.Context, base Env, roots resolve.Located, policy layou
 			block(served)
 			continue
 		}
+		if o.personal && s.Scope == ScopeRepository && !personalSteps[s.Name] {
+			log.Logf(s.Name, "skip", nil, errors.New("personal checkout: the step writes outside machine-local storage"))
+			continue
+		}
 		env := base
-		if r != nil && r.needed && s.Scope != ScopeGlobal {
+		if r != nil && r.needed && s.Scope != ScopeGlobal && (!o.personal || personalSteps[s.Name]) {
 			// r.needed is true only while this pass holds the repository lock.
 			env.Roots, env.Policy = roots, policy
 		}
@@ -953,3 +964,13 @@ func Mode(ctx context.Context) string {
 func stoppedByBudget(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || errors.Is(err, gitenv.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
 }
+
+// repairSupported is supported, a variable so a test can drive the platform
+// where repair is a no-op (Windows).
+var repairSupported = supported
+
+// personalSteps are the repository steps a personal checkout runs: the two
+// that write only .git/info/exclude and the local zone's own files. Every
+// other repository step writes the shared tree, the index or the hooks, so a
+// personal pass leaves it; a step of both scopes then sees no repository.
+var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true}

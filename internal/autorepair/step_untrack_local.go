@@ -92,7 +92,7 @@ func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []s
 	// ever removed from its index; the rest of .punt-labs is the team's.
 	scope := ".punt-labs/"
 	if env.Personal {
-		scope = ".punt-labs/local"
+		scope = ".punt-labs/local/ethos"
 	}
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
@@ -162,6 +162,12 @@ func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []s
 		if untrack {
 			candidates = append(candidates, rel)
 		}
+	}
+	if env.Personal {
+		for _, rel := range candidates {
+			residuals = append(residuals, trackedLocalResidual(rel))
+		}
+		return nil, residuals, deferred, nil
 	}
 	only, herr := holdOnlyCopies(ctx, env, checkout, genv, candidates)
 	if herr != nil {
@@ -317,9 +323,10 @@ func shouldUntrack(p layout.Policy, rel string, blob func() ([]byte, error)) (bo
 		return false, nil // agent-owned; no ethos code moves or exports them
 	}
 	if strings.HasPrefix(rel, layout.LocalPrefix) {
-		return true, nil
+		// Only what ethos owns: another tool's tracked local file is its own.
+		return strings.HasPrefix(rel, ethosLocalPrefix), nil
 	}
-	if class, _, ok := layout.Classify(rel); ok && class == layout.Never {
+	if class, _, ok := layout.Classify(rel); ok && class == layout.Never && (strings.HasPrefix(rel, recordTree) || isImportLockName(rel)) {
 		return true, nil
 	}
 	if !strings.HasPrefix(rel, recordTree) {
@@ -350,4 +357,21 @@ func stagedEditResidual(rel string) Residual {
 	return actionableResidual("untrack-local", rel,
 		"the index holds staged edits to "+rel+" that are in neither HEAD nor the working file",
 		"clears when "+rel+" is committed, unstaged or removed from the index")
+}
+
+// ethosLocalPrefix is the part of the local zone ethos owns; other tools keep
+// their own directories beside it.
+const ethosLocalPrefix = ".punt-labs/local/ethos/"
+
+func isImportLockName(rel string) bool {
+	base := rel[strings.LastIndex(rel, "/")+1:]
+	return strings.HasPrefix(base, ".") && strings.HasSuffix(base, ".punt-import.lock")
+}
+
+// trackedLocalResidual names a tracked file of the local zone that a personal
+// checkout leaves alone: removing it from the index is a change the user makes.
+func trackedLocalResidual(rel string) Residual {
+	return actionableResidual("untrack-local", rel,
+		"the index tracks machine-local "+rel+"; a personal checkout never changes the index",
+		"run `git rm --cached -- "+rel+"` and commit, or leave it tracked")
 }

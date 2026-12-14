@@ -361,7 +361,7 @@ func TestIsExitOneTellsNoSuchObjectFromAFailure(t *testing.T) {
 // A personal checkout writes no shared record: the step removes from the index
 // only what is under the local zone, never obsolete trace elsewhere in
 // .punt-labs.
-func TestUntrackLocalInPersonalModeTouchesOnlyTheLocalZone(t *testing.T) {
+func TestUntrackLocalInPersonalModeOnlyReportsTheLocalZone(t *testing.T) {
 	dir := t.TempDir()
 	gitIn(t, dir, "init", "-q", "-b", "main")
 	local := ".punt-labs/local/ethos/runtime.txt"
@@ -377,7 +377,27 @@ func TestUntrackLocalInPersonalModeTouchesOnlyTheLocalZone(t *testing.T) {
 	env.Personal = true
 
 	out := runUntrack(t, env)
-	assert.Equal(t, 1, out.Items)
-	assert.Equal(t, []string{local}, stagedDeletions(t, dir))
+	assert.Zero(t, out.Items, "a personal checkout stages nothing")
+	assert.Empty(t, stagedDeletions(t, dir))
+	require.Len(t, out.Residuals, 1)
+	assert.Contains(t, out.Residuals[0].Action, "git rm --cached -- "+local)
 	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", obsolete), "the record tree is not touched")
+}
+
+// A file another tool owns under the local zone stays tracked in every mode:
+// only .punt-labs/local/ethos/ is ethos's to take out of the index.
+func TestUntrackLocalKeepsAnotherToolsLocalFile(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	vox, mine := ".punt-labs/local/vox/creds.json", ".punt-labs/local/ethos/state.txt"
+	for _, rel := range []string{vox, mine} {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("x\n"), 0o600))
+		gitIn(t, dir, "add", "-f", "--", rel)
+	}
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, []string{mine}, stagedDeletions(t, dir))
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", vox))
 }
