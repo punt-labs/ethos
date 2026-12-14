@@ -819,6 +819,26 @@ func TestEvaluatePreconditions_AddressPathsNeverMatch(t *testing.T) {
 	})
 }
 
+// TestEvaluatePreconditions_RetinaAssetNameIsNotAnAddress: icon@2x.png has the
+// shape of an address but is a file name; a Read of it satisfies the implicit
+// precondition for an Edit of it, as for any other file.
+func TestEvaluatePreconditions_RetinaAssetNameIsNotAnAddress(t *testing.T) {
+	repo, global := t.TempDir(), t.TempDir()
+	const sess, target = "sess-retina", "web/assets/icon@2x.png"
+	payload, err := json.Marshal(map[string]any{
+		"session_id": sess, "tool_name": "Read",
+		"tool_input": map[string]any{"file_path": target},
+	})
+	require.NoError(t, err)
+	require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+	c := makeContractWithPreconditions([]mission.Precondition{{
+		Form: mission.PreconditionFormImplicit, Message: "read first",
+	}}, mission.Inputs{}, nil)
+	reason, deny, err := EvaluatePreconditions(c, "Edit", map[string]any{"file_path": target}, sess, repo, repo)
+	require.NoError(t, err)
+	assert.False(t, deny, reason)
+}
+
 func TestEvaluatePreconditions_AddressPathLineHoldsNoAddress(t *testing.T) {
 	const addr = "alice@example.com"
 	path := "notes/" + addr + "/plan.md"

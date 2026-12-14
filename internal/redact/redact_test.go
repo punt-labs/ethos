@@ -152,6 +152,28 @@ func TestEmailPattern_AddressShapedNonAddresses(t *testing.T) {
 		EmailPattern.ReplaceAllString("gopkg.in/yaml.v3@v3.0.1", EmailToken))
 }
 
+// TestEmailPattern_Corpus: file names and package versions that merely look
+// like an address are left alone, and real addresses (including ones whose
+// domain starts with a digit) are still redacted.
+func TestEmailPattern_Corpus(t *testing.T) {
+	for _, s := range []string{
+		"icon@2x.png", "logo@3x.jpg", "sprite@1.5x.webp", "web/assets/icon@2x.png",
+		"ios/Images/logo@3x.jpg", "a@2x.3x.png",
+		"lodash@4.17.21", "mod@v0.14.0", "@scope/pkg@1.2.3", "user@host:path",
+	} {
+		assert.False(t, EmailPattern.MatchString(s), "%q is not an address", s)
+		assert.Equal(t, s, EmailPattern.ReplaceAllString(s, EmailToken), "%q is kept", s)
+	}
+	for _, s := range []string{
+		"bob@example.com", "a.b+c@sub.example.co.uk", "x@y.io", "ops@2xcorp.com", "ops@2x.example.com",
+	} {
+		assert.True(t, EmailPattern.MatchString(s), "%q is an address", s)
+		assert.Equal(t, EmailToken, EmailPattern.ReplaceAllString(s, EmailToken))
+	}
+	assert.Equal(t, "see icon@2x.png and "+EmailToken,
+		EmailPattern.ReplaceAllString("see icon@2x.png and bob@example.com", EmailToken))
+}
+
 func TestProse(t *testing.T) {
 	in := "mail jane.doe@example.com with GITHUB_TOKEN=abc from /home/alice/work and /Users/bob/x"
 	want := "mail [redacted-email] with GITHUB_TOKEN=[redacted-secret] from ~[redacted-user]/work and ~[redacted-user]/x"

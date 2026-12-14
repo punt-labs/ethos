@@ -59,7 +59,51 @@ const (
 // slower, and no better at this job. One pattern serves every caller, so
 // an exemption that keeps a clone line legible also lets the same run
 // through a mail subject.
-var EmailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+//
+// One class of ordinary text is exempt: an image scale suffix. A name such
+// as icon@2x.png or sprite@1.5x.webp has the shape of an address, but its
+// domain, minus the final extension, is only scale factors (<digits>x).
+// Redacting it would rename the file in every record that names it. A real
+// domain that merely starts with a digit (ops@2xcorp.com) is still matched.
+var EmailPattern addressPattern
+
+// addressPattern is the address pass: emailRE minus the scale-suffix names.
+// It has the two methods of *regexp.Regexp that callers use.
+type addressPattern struct{}
+
+var emailRE = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+
+// scaleDomain matches the domain of an image scale suffix, without its
+// extension: one or more scale factors such as 2x or 1.5x.
+var scaleDomain = regexp.MustCompile(`^\d+(?:\.\d+)?x(?:\.\d+(?:\.\d+)?x)*$`)
+
+// isAddress reports whether a match of emailRE is an address.
+func isAddress(m string) bool {
+	_, domain, _ := strings.Cut(m, "@")
+	i := strings.LastIndexByte(domain, '.')
+	return i < 0 || !scaleDomain.MatchString(domain[:i])
+}
+
+// MatchString reports whether s holds an address.
+func (addressPattern) MatchString(s string) bool {
+	for _, m := range emailRE.FindAllString(s, -1) {
+		if isAddress(m) {
+			return true
+		}
+	}
+	return false
+}
+
+// ReplaceAllString returns s with every address replaced by repl, which is
+// used literally.
+func (addressPattern) ReplaceAllString(s, repl string) string {
+	return emailRE.ReplaceAllStringFunc(s, func(m string) string {
+		if isAddress(m) {
+			return repl
+		}
+		return m
+	})
+}
 
 // secretName is the case-insensitive fragment that makes a name
 // credential-bearing. Matching on the name, not the value, is the only
