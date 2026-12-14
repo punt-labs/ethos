@@ -22,6 +22,9 @@ const (
 	localImport   = "@" + localGuide
 	localHost     = "CLAUDE.local.md"
 	localSettings = ".claude/settings.local.json"
+	// createdHost records, in the local zone, that a personal enable created
+	// CLAUDE.local.md. Disable deletes that file only on this evidence.
+	createdHost = ".punt-labs/local/ethos/created-host"
 )
 
 func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
@@ -58,7 +61,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	}
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
-	if err := ensureLocalExcludes(root, &tx, localGuide, localHost, localSettings, resolve.LocalEnabledFile, resolve.LocalDisabledFile); err != nil {
+	if err := ensureLocalExcludes(root, &tx, localGuide, localHost, localSettings, createdHost, resolve.LocalEnabledFile, resolve.LocalDisabledFile); err != nil {
 		return rep, err
 	}
 	if err := ensurePersonalLockExcludes(root, &tx, false); err != nil {
@@ -84,9 +87,16 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshotShared(host); err != nil {
 		return rep, err
 	}
+	_, hostStat := os.Lstat(host)
+	hostExisted := hostStat == nil || !os.IsNotExist(hostStat)
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
 	if err = tx.recordImport(host, localImport, hedit, err); err != nil {
 		return rep, err
+	}
+	if !hostExisted && hedit.Changed {
+		if err := recordCreatedHost(root, &tx, p); err != nil {
+			return rep, err
+		}
 	}
 	if hedit.Changed {
 		rep.step("import", "done", "added "+localImport+" to "+localHost)
@@ -217,7 +227,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 			tx.wroteFile(off, nil, 0o644)
 		}
 		if offErr == nil {
-			removeEmptiedHost(rep, &tx, host, hostEmptied)
+			removeCreatedHost(rep, &tx, root, hostEmptied)
 		}
 		return rep, offErr
 	}
@@ -226,42 +236,9 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		tx.wroteGone(off)
 	}
 	if offErr == nil {
-		removeEmptiedHost(rep, &tx, host, hostEmptied)
+		removeCreatedHost(rep, &tx, root, hostEmptied)
 	}
 	return rep, offErr
-}
-
-// removeEmptiedHost deletes CLAUDE.local.md when removing ethos's import left it
-// with no bytes. The standard (TED-15, host-file table) says disable removes the
-// import line and leaves every other byte alone; an empty file holds no other
-// byte, and one ethos's enable created would otherwise stay behind as litter. A
-// file that held anything else stays. It runs last, after every step that can
-// fail, under the host's lock, and only while the file is still empty. A
-// failure to delete it is a warning: the disable itself is complete.
-func removeEmptiedHost(rep *Report, tx *fileTransaction, host string, emptied bool) {
-	if !emptied {
-		return
-	}
-	removed := false
-	err := claudemd.WithTargetLocks(host, host, func() error {
-		info, serr := os.Lstat(host)
-		if serr != nil || !info.Mode().IsRegular() || info.Size() != 0 {
-			return nil
-		}
-		if rerr := os.Remove(host); rerr != nil {
-			return rerr
-		}
-		removed = true
-		return nil
-	})
-	if err != nil {
-		rep.Warnings = append(rep.Warnings, fmt.Sprintf("could not remove the empty %s: %v", localHost, err))
-		return
-	}
-	if removed {
-		tx.forget(host)
-		rep.step("host", "done", "deleted "+localHost+" (it held only the ethos import)")
-	}
 }
 
 func ensureMarkerFile(path string, p layout.Policy) (wrote bool, err error) {
@@ -695,4 +672,64 @@ var afterLocalMarkerRemoved = func() {}
 // LocalIgnored asks only about repository-owned rules.
 func LocalZoneIgnored(ctx context.Context, root string) (bool, error) {
 	return localZoneExcluded(ctx, root)
+}
+
+// recordCreatedHost notes in the local zone that this enable created
+// CLAUDE.local.md, so disable may delete it and no other file by that name.
+func recordCreatedHost(root string, tx *fileTransaction, p layout.Policy) error {
+	path := filepath.Join(root, createdHost)
+	if err := tx.snapshot(path); err != nil {
+		return err
+	}
+	data := []byte(localHost + "\n")
+	werr := writeVendored(path, data, p)
+	if landed(werr) {
+		tx.wroteFile(path, data, 0o644)
+	}
+	return werr
+}
+
+// createdHostRecorded reports whether the record names CLAUDE.local.md.
+func createdHostRecorded(root string) bool {
+	data, err := os.ReadFile(filepath.Join(root, createdHost))
+	return err == nil && strings.TrimSpace(string(data)) == localHost
+}
+
+// removeCreatedHost deletes CLAUDE.local.md when ethos's own enable created it
+// (the record exists) and removing the import left it with no bytes, then
+// deletes the record. A file that existed before enable, even an empty one, has
+// no record and stays; so does a created file that now holds other lines (the
+// standard, TED-15: disable leaves every other byte alone). It runs last, after
+// every step that can fail, under the host's lock, and only while the file is
+// still empty. A failure is a warning: the disable itself is complete.
+func removeCreatedHost(rep *Report, tx *fileTransaction, root string, emptied bool) {
+	if !emptied || !createdHostRecorded(root) {
+		return
+	}
+	host := filepath.Join(root, localHost)
+	removed := false
+	err := claudemd.WithTargetLocks(host, host, func() error {
+		info, serr := os.Lstat(host)
+		if serr != nil || !info.Mode().IsRegular() || info.Size() != 0 {
+			return nil
+		}
+		if rerr := os.Remove(host); rerr != nil {
+			return rerr
+		}
+		removed = true
+		return nil
+	})
+	if err != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("could not remove the empty %s: %v", localHost, err))
+		return
+	}
+	if !removed {
+		return
+	}
+	tx.forget(host)
+	rec := filepath.Join(root, createdHost)
+	if _, rerr := removeLocalFile(rec); rerr != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("could not remove %s: %v", createdHost, rerr))
+	}
+	rep.step("host", "done", "deleted "+localHost+" (ethos created it and it held only the ethos import)")
 }

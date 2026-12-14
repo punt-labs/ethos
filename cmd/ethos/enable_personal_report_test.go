@@ -29,6 +29,8 @@ func TestCLI_PersonalEnableAndDisableReportEveryFile(t *testing.T) {
 	}
 	assert.FileExists(t, guide)
 	assert.FileExists(t, host)
+	record := filepath.Join(se.repo, ".punt-labs", "local", "ethos", "created-host")
+	assert.FileExists(t, record, "enable created CLAUDE.local.md and records it")
 
 	stdout, stderr, code = runCLI(t, se, "disable")
 	require.Equal(t, 0, code, stderr)
@@ -36,7 +38,8 @@ func TestCLI_PersonalEnableAndDisableReportEveryFile(t *testing.T) {
 		assert.Contains(t, stdout, want, "disable prints a %s line:\n%s", want, stdout)
 	}
 	assert.NoFileExists(t, marker)
-	assert.NoFileExists(t, host, "CLAUDE.local.md held only ethos's import and is removed")
+	assert.NoFileExists(t, host, "ethos created CLAUDE.local.md and it held only the import")
+	assert.NoFileExists(t, record)
 	assert.Contains(t, stdout, "CLAUDE.local.md")
 }
 
@@ -55,4 +58,23 @@ func TestCLI_PersonalDisableKeepsAHostFileThatHeldOtherLines(t *testing.T) {
 	data, err := os.ReadFile(host)
 	require.NoError(t, err)
 	assert.Equal(t, "my note\n", string(data))
+}
+
+// A CLAUDE.local.md that existed before ethos, even an empty one, is never
+// deleted: only a file ethos's own enable created is.
+func TestCLI_PersonalDisableKeepsAnEmptyHostFileItDidNotCreate(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	host := filepath.Join(se.repo, "CLAUDE.local.md")
+	require.NoError(t, os.WriteFile(host, nil, 0o644))
+	_, stderr, code := runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	_, stderr, code = runCLI(t, se, "disable")
+	require.Equal(t, 0, code, stderr)
+	info, err := os.Stat(host)
+	require.NoError(t, err, "a file that existed before enable was deleted")
+	assert.Zero(t, info.Size())
+	assert.NoFileExists(t, filepath.Join(se.repo, ".punt-labs", "local", "ethos", "created-host"))
 }
