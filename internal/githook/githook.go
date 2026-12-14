@@ -606,11 +606,11 @@ func endsWithTerminator(data []byte) bool {
 	return last == '\n' || last == '\r'
 }
 
-// isExecutable reports whether the file at path has an execute bit; git does
-// not run a hook without one.
+// isExecutable reports whether the file at path has the owner execute bit, the
+// one the writer sets and git needs to run the hook as the repository's owner.
 func isExecutable(path string) bool {
 	fi, err := os.Stat(path)
-	return err == nil && fi.Mode().Perm()&0o111 != 0
+	return err == nil && fi.Mode().Perm()&0o100 != 0
 }
 
 // execMode is the mode writeExec gives dest: an existing hook's own, with the

@@ -1147,3 +1147,20 @@ func writeFile(t *testing.T, p, content string) {
 		t.Fatal(err)
 	}
 }
+
+// A hook with only a group execute bit is not current: the writer sets the
+// owner bit, and git run by the owner needs it. Chain refreshes and reports it.
+func TestChainRefreshesAHookWithoutTheOwnerExecuteBit(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "pre-commit")
+	chainPre(t, dest)
+	if err := os.Chmod(dest, 0o654); err != nil {
+		t.Fatal(err)
+	}
+	res := chainPre(t, dest)
+	if res.Action != "refreshed" {
+		t.Fatalf("action = %q, want refreshed for a hook mode 0654", res.Action)
+	}
+	if fi, err := os.Stat(dest); err != nil || fi.Mode().Perm()&0o100 == 0 {
+		t.Fatalf("owner execute bit not set after Chain: %v %v", fi, err)
+	}
+}
