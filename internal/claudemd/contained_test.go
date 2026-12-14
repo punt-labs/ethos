@@ -123,7 +123,27 @@ func TestHostLinkToNonRegularFileIsRefused(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	_, err := Register(link, canonical)
-	require.ErrorIs(t, err, ErrLinkEscapes)
+	require.ErrorIs(t, err, ErrNotRegular)
+	assert.NotErrorIs(t, err, ErrLinkEscapes, "a directory target is not an escape")
+	assert.Contains(t, err.Error(), "not a regular file")
+}
+
+// A failure to ask git is refused (fail closed) but is not reported as an
+// escape: the cause is named so the user can fix git, not the link.
+func TestHostLinkRefusalNamesAGitFailure(t *testing.T) {
+	repo := physicalTempDir(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# a\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	t.Setenv("PATH", t.TempDir()) // no git: the lookup fails, not "not a repository"
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrUnverifiable)
+	assert.NotErrorIs(t, err, ErrLinkEscapes)
+	assert.NotContains(t, err.Error(), "resolves outside its own directory")
+	assert.Contains(t, err.Error(), "cannot verify "+link+" stays out of git data")
+	assert.Equal(t, "# a\n", read(t, filepath.Join(repo, "AGENTS.md")))
 }
 
 // On a case-insensitive filesystem .GIT is git's directory too; the check is by

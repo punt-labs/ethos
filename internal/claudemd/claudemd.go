@@ -12,6 +12,7 @@ package claudemd
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,6 +32,15 @@ var ErrUnclosedFence = errors.New("ends inside an unclosed code fence; close it 
 // ErrLinkEscapes reports a host file that is a symlink resolving outside the
 // host's own directory (TED-15, link-contained).
 var ErrLinkEscapes = errors.New("is a link that resolves outside its own directory")
+
+// ErrNotRegular reports a host link whose target exists and is not a regular
+// file (a directory, a device, a socket).
+var ErrNotRegular = errors.New("is a link to something that is not a regular file")
+
+// ErrUnverifiable reports a host link that could not be shown to stay out of
+// git's data, because git or the filesystem failed to answer. The write is
+// refused (fail closed) and the cause is wrapped.
+var ErrUnverifiable = errors.New("cannot verify that a link stays out of git data")
 
 // Preflight returns an error wrapping ErrUnclosedFence when Register would
 // refuse to append line to the CLAUDE.md at path, so enable can refuse before
@@ -242,18 +252,32 @@ func contained(host, real string) error {
 	if err != nil {
 		return fmt.Errorf("resolving directory of %s: %w", host, err)
 	}
-	rel, err := filepath.Rel(dir, real)
-	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) &&
-		!inGitDir(dir, real) && regularOrAbsent(real) {
-		return nil
+	unverifiable := func(err error) error {
+		return fmt.Errorf("cannot verify %s stays out of git data: %w: %w", host, err, ErrUnverifiable)
 	}
-	return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
-}
-
-// regularOrAbsent is false for a target that exists and is not a regular file.
-func regularOrAbsent(real string) bool {
-	fi, err := os.Stat(real)
-	return err != nil || fi.Mode().IsRegular()
+	rel, err := filepath.Rel(dir, real)
+	if err != nil {
+		return unverifiable(err)
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+	}
+	inGit, err := inGitDir(dir, real)
+	if err != nil {
+		return unverifiable(err)
+	}
+	if inGit {
+		return fmt.Errorf("%s %w: %s, which is git's own data; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+	}
+	switch fi, err := os.Stat(real); {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return unverifiable(err)
+	case !fi.Mode().IsRegular():
+		return fmt.Errorf("%s %w: %s (%s); nothing was changed", host, ErrNotRegular, escapeControl(real), fi.Mode().Type())
+	}
+	return nil
 }
 
 // inGitDir reports whether real is inside any git data between it and dir. A
@@ -264,10 +288,11 @@ func regularOrAbsent(real string) bool {
 // ancestor looks like a git dir (HEAD, objects/ and refs/), which covers a
 // nested repository's or submodule's data and a bare repository in the tree.
 // (b) is by inode so a case-insensitive filesystem or a second name cannot
-// slip past a name comparison. It fails closed: when git cannot say where its
-// directories are, the answer is yes. A directory that is not a repository
-// has none to report, and only (a) and (c) apply.
-func inGitDir(dir, real string) bool {
+// slip past a name comparison. It fails closed: when git or the filesystem
+// cannot answer, it returns the cause as an error and the caller refuses. A
+// directory that is not a repository has no git dir to report, and only (a)
+// and (c) apply.
+func inGitDir(dir, real string) (bool, error) {
 	var guarded []os.FileInfo
 	out, err := gitenv.Run(gitenv.Spec{
 		Git: "git", Dir: dir, Env: gitenv.Parsed(),
@@ -278,26 +303,32 @@ func inGitDir(dir, real string) bool {
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			fi, err := os.Stat(strings.TrimSpace(line))
 			if err != nil {
-				return true
+				return false, fmt.Errorf("git reported a git directory that cannot be examined: %w", err)
 			}
 			guarded = append(guarded, fi)
 		}
 	case !notARepo(err):
-		return true
+		return false, fmt.Errorf("asking git where its directories are: %w", err)
 	}
 	for p := real; ; p = filepath.Dir(p) {
 		if strings.EqualFold(filepath.Base(p), ".git") || looksLikeGitDir(p) {
-			return true
+			return true, nil
 		}
-		if fi, err := os.Stat(p); err == nil {
+		fi, err := os.Stat(p)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			// an absent target (or a not yet created ancestor) is no git data
+		case err != nil:
+			return false, err
+		default:
 			for _, g := range guarded {
 				if os.SameFile(fi, g) {
-					return true
+					return true, nil
 				}
 			}
 		}
 		if filepath.Dir(p) == p || p == dir {
-			return false
+			return false, nil
 		}
 	}
 }
