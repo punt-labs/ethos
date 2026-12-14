@@ -131,10 +131,6 @@ func (t *IndexTx) start() error {
 		return fail(fmt.Errorf("creating audit publication candidate beside %s: %w", index, err))
 	}
 	t.cand = candidate.Name()
-	if err := candidate.Chmod(0o644); err != nil {
-		candidate.Close()
-		return fail(err)
-	}
 	if len(data) > 0 {
 		if _, err := candidate.Write(data); err != nil {
 			candidate.Close()
@@ -201,6 +197,16 @@ func (t *IndexTx) Commit() error {
 	err = errors.Join(err, f.Close())
 	if err != nil {
 		return err
+	}
+	// git rewrites the candidate with its own umask-derived mode; the installed
+	// index keeps the mode the old one had, so a private index stays private.
+	// An index that does not exist yet keeps the mode git gave the candidate.
+	if fi, err := os.Stat(t.index); err == nil {
+		if err := os.Chmod(t.cand, fi.Mode().Perm()); err != nil {
+			return fmt.Errorf("setting audit publication index mode: %w", err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("reading audit publication index mode: %w", err)
 	}
 	if err := os.Rename(t.cand, t.index); err != nil {
 		return fmt.Errorf("installing audit publication index (no cross-device fallback): %w", err)

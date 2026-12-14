@@ -117,6 +117,20 @@ func TestPublicationCheckAndStageAreOneTransaction(t *testing.T) {
 	require.ErrorIs(t, err, os.ErrNotExist, "the lock is released")
 }
 
+// TestPublicationKeepsThePermissionsOfThePrivateIndex: the installed index has
+// the mode the old one had. A 0600 index must not become readable by others.
+func TestPublicationKeepsThePermissionsOfThePrivateIndex(t *testing.T) {
+	p, path, index := publicationFixture(t)
+	require.NoError(t, os.Chmod(index, 0o600))
+
+	require.NoError(t, stageFixturePublication(t, p, path))
+
+	fi, err := os.Stat(index)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm(), "index mode after the seal")
+	require.Contains(t, runGit(t, filepath.Dir(filepath.Dir(index)), "ls-files"), "audit-", "the publication was staged")
+}
+
 // TestPublicationDefersWhileTheIndexIsLocked: a held index.lock is not waited
 // for. The transaction fails at once with a message that says what to do, and
 // the index is as it was.
