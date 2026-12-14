@@ -104,7 +104,7 @@ func TestCheckUnclassifiedFiles_ListsEachFileOnce(t *testing.T) {
 
 func TestCheckUnclassifiedFiles_TruncatesLongList(t *testing.T) {
 	root := t.TempDir()
-	for i := 0; i < maxListedUnclassified+5; i++ {
+	for i := range maxListedUnclassified + 5 {
 		touch(t, root, fmt.Sprintf(".punt-labs/ethos/stray/f%02d.bin", i))
 	}
 	r := CheckUnclassifiedFiles(root)
