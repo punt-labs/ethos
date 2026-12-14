@@ -152,7 +152,9 @@ elif [ -n "$claude_bin" ]; then
     else
         plugin_ver=""
     fi
-    [ -n "$plugin_ver" ] && [ -d "$cache_base/$plugin_ver" ] || fail "marketplace plugin cache directory not found"
+    if [ -z "$plugin_ver" ] || [ ! -d "$cache_base/$plugin_ver" ]; then
+        fail "marketplace plugin cache directory not found"
+    fi
     plugin_dir="$cache_base/$plugin_ver"
     plugin_label="marketplace plugin v$plugin_ver"
 fi
