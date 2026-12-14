@@ -242,7 +242,23 @@ func (s fileSnapshot) restore(p layout.Policy) error {
 }
 
 func (s fileSnapshot) replace(p layout.Policy) error {
-	f, err := layout.CreateLocalTemp(p, "enable-rollback", "")
+	if filepath.Base(s.path) == "exclude" && filepath.Base(filepath.Dir(s.path)) == "info" {
+		return s.replaceBeside()
+	}
+	return s.replaceVia(func() (*os.File, error) { return layout.CreateLocalTemp(p, "enable-rollback", "") })
+}
+
+// replaceBeside stages the new bytes in the directory of the file itself, for a
+// file inside .git: it can sit on another mount than the local zone, and a
+// rename across mounts fails with EXDEV.
+func (s fileSnapshot) replaceBeside() error {
+	return s.replaceVia(func() (*os.File, error) {
+		return os.CreateTemp(filepath.Dir(s.path), ".ethos-exclude-*")
+	})
+}
+
+func (s fileSnapshot) replaceVia(create func() (*os.File, error)) error {
+	f, err := create()
 	if err != nil {
 		return err
 	}

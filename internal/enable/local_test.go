@@ -290,3 +290,30 @@ func TestPersonalEnablementLeavesInvalidInputsUntouched(t *testing.T) {
 		})
 	}
 }
+
+// The exclude file is replaced through a temp file beside it, so a .git on a
+// separate mount never meets EXDEV. With the local zone unusable for staging
+// the write must still succeed.
+func TestExcludeLocalZoneStagesBesideTheExcludeFile(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".punt-labs"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".punt-labs", "local"), 0o555))
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, ".punt-labs", "local"), 0o755) })
+	if os.WriteFile(filepath.Join(root, ".punt-labs", "local", "probe"), nil, 0o644) == nil {
+		t.Skip("directory permissions are not enforced")
+	}
+
+	changed, err := ExcludeLocalZone(root, p)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	data, err := os.ReadFile(filepath.Join(root, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "/.punt-labs/local/")
+	entries, err := os.ReadDir(filepath.Join(root, ".git", "info"))
+	require.NoError(t, err)
+	for _, e := range entries {
+		assert.NotContains(t, e.Name(), "enable-", "no staging file is left behind")
+	}
+}
