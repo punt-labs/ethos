@@ -421,6 +421,15 @@ func TestSymlinkedTargetsAreClassified(t *testing.T) {
 			if err := os.Symlink(linkText, link); err != nil {
 				t.Skipf("symlinks unavailable: %v", err)
 			}
+			if outside {
+				// TED-15 link-contained: such a host is refused, untouched.
+				_, err = enable.Enable(root)
+				require.ErrorContains(t, err, "resolves outside its own directory")
+				data, err := os.ReadFile(target)
+				require.NoError(t, err)
+				require.Equal(t, "# user file\n", string(data))
+				return
+			}
 			_, err = enable.Enable(root)
 			require.NoError(t, err)
 			covered, err := enable.LocalIgnored(root)

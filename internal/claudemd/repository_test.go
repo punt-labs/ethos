@@ -32,12 +32,11 @@ func TestRepositoryHostSymlinkStagingAndConcurrentLock(t *testing.T) {
 	require.NoError(t, os.Remove(f.Name()))
 	p2, err := layout.NewRepository(store, physicalTempDir(t), layout.RecordFull)
 	require.NoError(t, err)
-	l1, err := lockPathFor(target, p)
+	// The lock is named from the host path as written, never from the link's
+	// target, and is the same file whatever the record mode.
+	l1, err := lockPathFor(link)
 	require.NoError(t, err)
-	l2, err := lockPathFor(target, p2)
-	require.NoError(t, err)
-	assert.Equal(t, l1, l2)
-	assert.Equal(t, filepath.Join(p.LocalRoot(), "locks", "claudemd"), filepath.Dir(l1))
+	assert.Equal(t, filepath.Join(checkout, ".CLAUDE.md.punt-import.lock"), l1)
 	var wg sync.WaitGroup
 	errs := make(chan error, 16)
 	for i := 0; i < 16; i++ {

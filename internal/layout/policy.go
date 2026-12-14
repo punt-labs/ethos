@@ -101,6 +101,16 @@ func (p Policy) TempDir() string {
 	return filepath.Join(p.LocalRoot(), "tmp")
 }
 
+// HostLockPath is the lock every Punt Labs tool takes to edit a shared host
+// file (tool-enable-disable TED-15): .<name>.punt-import.lock beside the host
+// file, the same file for every tool, so the lock serializes tools against
+// each other and not only against themselves. host is the path as written:
+// never a link's target, and never the lock for the file whose inode the
+// atomic rename replaces.
+func HostLockPath(host string) string {
+	return filepath.Join(filepath.Dir(host), "."+filepath.Base(host)+".punt-import.lock")
+}
+
 // LockPath maps an opaque, nonempty resource key to a domain-qualified local
 // lock. Domain names are lower-case ASCII slugs. The digest avoids traversal,
 // and platform filename restrictions without combining distinct lock domains.

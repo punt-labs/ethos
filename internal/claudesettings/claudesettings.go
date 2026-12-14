@@ -106,15 +106,8 @@ func update(repoRoot string, rules map[string][]string, env map[string]string, p
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, nil, fmt.Errorf("creating %s: %w", filepath.Dir(path), err)
 	}
-	lockPath, err := p.LockPath("claudesettings", path)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := layout.EnsureLocalDir(p, filepath.Dir(lockPath)); err != nil {
-		return nil, nil, fmt.Errorf("creating lock dir %s: %w", filepath.Dir(lockPath), err)
-	}
 	var changedRules, changedEnv []string
-	err = withLock(lockPath, func() error {
+	err := withLock(layout.HostLockPath(path), func() error {
 		data, mode, err := read(path)
 		if err != nil {
 			return err

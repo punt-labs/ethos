@@ -14,3 +14,7 @@ func flock(_ *os.File) error {
 func funlock(_ *os.File) error {
 	return nil
 }
+
+func openLock(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+}

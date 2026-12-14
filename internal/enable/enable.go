@@ -276,6 +276,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(target); err != nil {
 		return rep, err
 	}
+	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
+		return rep, err
+	}
 	added, err := claudemd.Register(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
@@ -391,6 +394,14 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 			return rep, err
 		}
 		if err := tx.snapshot(target, filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
+			return rep, err
+		}
+	}
+
+	// With the hooks directory unverified (degraded lookup) git cannot be
+	// asked for ignore rules either; the lock is left as it is.
+	if hooksDir != "" {
+		if err := ensureSharedLockExcludes(repoRoot, &tx, true); err != nil {
 			return rep, err
 		}
 	}

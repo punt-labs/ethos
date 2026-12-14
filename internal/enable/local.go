@@ -178,29 +178,35 @@ func checkExistingLocalTargets(root string, targets ...string) error {
 	return checkLocalTargets(root, existing...)
 }
 
-func ensurePersonalLockExcludes(root string, tx *fileTransaction, existingOnly bool) error {
+// ensureLockExcludes keeps the TED-15 sibling locks of the named host files
+// out of git status. A repo that carries the TED-20 gitignore baseline already
+// ignores them and nothing is written; otherwise the rules go to the clone's
+// own info/exclude, never to a tracked file. With existingOnly, a host file
+// that does not exist has no lock to ignore.
+func ensureLockExcludes(root string, tx *fileTransaction, existingOnly bool, hosts ...string) error {
 	var targets []string
-	for _, lock := range []struct{ domain, target string }{
-		{"claudemd", localHost},
-		{"claudesettings", localSettings},
-	} {
-		host := filepath.Join(root, lock.target)
+	for _, host := range hosts {
+		abs := filepath.Join(root, host)
 		if existingOnly {
-			if _, err := os.Lstat(host); os.IsNotExist(err) {
+			if _, err := os.Lstat(abs); os.IsNotExist(err) {
 				continue
 			}
 		}
-		path, err := tx.p.LockPath(lock.domain, host)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
+		rel, err := filepath.Rel(root, layout.HostLockPath(abs))
 		if err != nil {
 			return err
 		}
 		targets = append(targets, filepath.ToSlash(rel))
 	}
 	return ensureLocalExcludes(root, tx, targets...)
+}
+
+func ensurePersonalLockExcludes(root string, tx *fileTransaction, existingOnly bool) error {
+	return ensureLockExcludes(root, tx, existingOnly, localHost, localSettings)
+}
+
+func ensureSharedLockExcludes(root string, tx *fileTransaction, existingOnly bool) error {
+	return ensureLockExcludes(root, tx, existingOnly, "CLAUDE.md", ".claude/settings.json")
 }
 
 func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) error {

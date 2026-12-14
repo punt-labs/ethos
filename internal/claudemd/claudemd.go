@@ -10,8 +10,6 @@
 package claudemd
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -77,7 +75,7 @@ func Register(path, line string, opts ...Option) (bool, error) {
 		return false, err
 	}
 	wrote := false
-	err = withLock(real, func() error {
+	err = withLock(path, func() error {
 		data, err := readIfExists(real)
 		if err != nil {
 			return err
@@ -109,7 +107,7 @@ func Register(path, line string, opts ...Option) (bool, error) {
 		}
 		wrote = true
 		return nil
-	}, policies...)
+	})
 	return wrote, err
 }
 
@@ -163,8 +161,11 @@ func Deregister(path, line string, opts ...Option) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if _, err := os.Lstat(real); os.IsNotExist(err) {
+		return false, nil // nothing to remove, and no lock litter for it
+	}
 	wrote := false
-	err = withLock(real, func() error {
+	err = withLock(path, func() error {
 		data, err := readIfExists(real)
 		if err != nil {
 			return err
@@ -195,7 +196,7 @@ func Deregister(path, line string, opts ...Option) (bool, error) {
 		}
 		wrote = true
 		return nil
-	}, policies...)
+	})
 	return wrote, err
 }
 
@@ -340,52 +341,21 @@ func readIfExists(real string) ([]byte, error) {
 	return data, nil
 }
 
-// lockPathFor returns a domain-qualified shared-local repository lock when a
-// policy is supplied. Otherwise it preserves the global caller's per-user file
-// named by SHA-256 of the target, under ~/.punt-labs/ethos/locks/.
-//
-// It is deliberately NOT under os.TempDir() (this org sets TMPDIR per-repo via
-// direnv, so a temp-dir lock would put a direnv-shell writer and an env-less
-// writer — a hook, a daemon — on different lock files for the same target, a
-// lost update) and NOT a sibling in the work tree (that litters the repo with
-// an untracked .CLAUDE.md.lock that survives disable). Keying on the resolved
-// target alone makes it deterministic across TMPDIR, direnv, and callers,
-// env-independent, and leaves zero work-tree litter.
-//
-// Scope: same-user exclusion. Two different users sharing one checkout are out
-// of scope — they already collide on file permissions and are not a case §2.4
-// targets.
-func lockPathFor(real string, policies ...layout.Policy) (string, error) {
-	if len(policies) > 0 {
-		return policies[0].LockPath("claudemd", real)
-	}
-	globalRoot, err := layout.MachineRoot()
+func lockPathFor(host string) (string, error) {
+	abs, err := filepath.Abs(host)
 	if err != nil {
-		return "", fmt.Errorf("resolving home dir for the lock: %w", err)
+		return "", fmt.Errorf("resolving path %s: %w", host, err)
 	}
-	sum := sha256.Sum256([]byte(real))
-	dir := filepath.Join(globalRoot, "locks")
-	return filepath.Join(dir, hex.EncodeToString(sum[:])+".lock"), nil
+	return layout.HostLockPath(abs), nil
 }
 
-// withLock runs fn while holding the repository-local or per-user lock for
-// real. Cooperating Register/Deregister calls coordinate independently of
-// TMPDIR. Repository callers must supply the same shared-store policy.
-func withLock(real string, fn func() error, policies ...layout.Policy) error {
-	lockPath, err := lockPathFor(real, policies...)
+// withLock runs fn while holding the sibling lock of the host path as written.
+func withLock(host string, fn func() error) error {
+	lockPath, err := lockPathFor(host)
 	if err != nil {
 		return err
 	}
-	var dirErr error
-	if len(policies) > 0 {
-		dirErr = layout.EnsureLocalDir(policies[0], filepath.Dir(lockPath))
-	} else {
-		dirErr = os.MkdirAll(filepath.Dir(lockPath), 0o700)
-	}
-	if err := dirErr; err != nil {
-		return fmt.Errorf("creating lock dir %s: %w", filepath.Dir(lockPath), err)
-	}
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := openLock(lockPath)
 	if err != nil {
 		return fmt.Errorf("opening lock %s: %w", lockPath, err)
 	}
