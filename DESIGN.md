@@ -14419,6 +14419,16 @@ published once, keyed by its timestamp and canonical payload, so chunks of
 different dated directories that share their first and last timestamps and
 differ inside, or in encoding, do not name one immutable file with different
 bytes (`TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories`).
+A publication name never blocks a commit and is never overwritten. When the
+name a reduced chunk derives (its unpublished rows, named by their first and
+last timestamps) already holds other bytes that the seal may not replace, in the
+work tree or else in the index or HEAD, the chunk's unpublished rows are
+published one per file, each named by its own timestamp. A row whose own name
+holds other bytes too is withheld with the reason "name taken by a different
+published copy": it stays in the local archive, `Notice` lists it with the
+guard's withheld rows, and the commit proceeds. Every row is published once or
+reported (`TestFullPublicationNeverTakesACommittedChunksName`,
+`TestFullPublicationWithholdsARowWhoseOwnNameIsTaken`).
 The index is changed in one transaction (`audit.IndexTx`), taken the way git
 takes it: `<gitdir>/index.lock` is created with `O_EXCL` and never waited for
 (the path comes from `git rev-parse --git-path index`, so a linked worktree

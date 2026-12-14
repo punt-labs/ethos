@@ -64,6 +64,9 @@ type SealResult struct {
 type WithheldRow struct {
 	Stream string
 	TS     int64
+	// Reason is empty for a row the guard would change, and names the cause
+	// otherwise.
+	Reason string
 }
 
 // Notice returns the lines a caller must show the user, empty when the seal
@@ -71,12 +74,23 @@ type WithheldRow struct {
 func (r SealResult) Notice() string {
 	var b strings.Builder
 	if r.Withheld > 0 {
-		rows := make([]string, 0, len(r.WithheldRows))
+		var guarded, taken []string
 		for _, w := range r.WithheldRows {
-			rows = append(rows, fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS)))
+			row := fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS))
+			if w.Reason == "" {
+				guarded = append(guarded, row)
+			} else {
+				taken = append(taken, row)
+			}
 		}
-		fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds (%s)\n",
-			r.Withheld, strings.Join(rows, ", "))
+		if len(guarded) > 0 {
+			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds (%s)\n",
+				len(guarded), strings.Join(guarded, ", "))
+		}
+		if len(taken) > 0 {
+			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: %s; they stay in the local archive and the commit proceeds (%s)\n",
+				len(taken), withheldNameTaken, strings.Join(taken, ", "))
+		}
 	}
 	if len(r.Unstaged) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: unstaged %d audit copy(ies) whose content the current redaction removes: %s\n",

@@ -334,6 +334,76 @@ func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard
 	return refuse
 }
 
+// withheldNameTaken is the reason a row is withheld when the only name it could
+// be published under holds a different copy.
+const withheldNameTaken = "name taken by a different published copy"
+
+// nameTaken reports whether file already holds, in the work tree or else in the
+// index or HEAD, a copy with bytes other than data that the seal may not
+// replace. A copy holding a row the guard would change is the seal's to replace
+// and does not count.
+func nameTaken(p layout.Policy, guard audit.LineGuard, file string, data []byte) (bool, error) {
+	existing, err := os.ReadFile(file)
+	switch {
+	case err == nil:
+		return !bytes.Equal(existing, data) && !copyHoldsChange(guard, existing), nil
+	case !errors.Is(err, os.ErrNotExist):
+		return false, fmt.Errorf("reading existing audit copy %s: %w", file, err)
+	}
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	rel, err := filepath.Rel(checkout, file)
+	if err != nil {
+		return false, err
+	}
+	b, found, err := recordedCopy(env, checkout, filepath.ToSlash(rel))
+	if err != nil || !found {
+		return false, err
+	}
+	return !bytes.Equal(b, data) && !copyHoldsChange(guard, b), nil
+}
+
+// recordedCopy returns the bytes git records at name: the index entry, or
+// else HEAD's.
+func recordedCopy(env []string, checkout, name string) ([]byte, bool, error) {
+	git := func(args ...string) ([]byte, error) {
+		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+	}
+	blob := ""
+	if out, err := git("ls-files", "-s", "-z", "--", name); err == nil {
+		if f := strings.Fields(string(out)); len(f) >= 2 {
+			blob = f[1]
+		}
+	}
+	if blob == "" {
+		hasHead, err := headExists(env, checkout)
+		if err != nil {
+			return nil, false, err
+		}
+		if !hasHead {
+			return nil, false, nil
+		}
+		tree, err := git("ls-tree", "-z", "HEAD", "--", name)
+		if err != nil {
+			return nil, false, fmt.Errorf("reading %s in HEAD: %w", name, err)
+		}
+		if h := strings.Fields(string(tree)); len(h) >= 3 {
+			blob = h[2]
+		}
+	}
+	if blob == "" {
+		return nil, false, nil
+	}
+	b, err := git("cat-file", "blob", blob)
+	if err != nil {
+		return nil, false, fmt.Errorf("reading recorded audit copy %s: %w", name, err)
+	}
+	return b, true, nil
+}
+
 // afterClassify runs between classifying a staged copy and changing its index
 // entry. It is a test seam for a concurrent staging.
 var afterClassify = func() {}

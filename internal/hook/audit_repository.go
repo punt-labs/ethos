@@ -389,11 +389,37 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	// its endpoint rows are published by this chunk alone.
 	judged := map[string]bool{} // row key -> clean
 	published := map[string]bool{}
-	for _, lines := range chunks {
-		type row struct {
-			l   audit.Line
-			key string
+	collided := map[int64]bool{} // withheld because its own file name is taken
+	type row struct {
+		l   audit.Line
+		key string
+	}
+	// emit writes one copy and makes it a staging candidate.
+	emit := func(path string, data []byte) error {
+		if len(pub.candidates) == 0 {
+			if err := audit.InvalidateAppendFloor(p, s); err != nil {
+				return err
+			}
 		}
+		if err := refuseForeignStaging(p, guard, path, data); err != nil {
+			return err
+		}
+		replaced, err := installPublicationCopy(p, guard, path, data)
+		if err != nil {
+			return err
+		}
+		if replaced {
+			name, err := filepath.Rel(checkout, path)
+			if err != nil {
+				return err
+			}
+			pub.replaced = append(pub.replaced, filepath.ToSlash(name))
+		}
+		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
+		pub.checks = append(pub.checks, stagedCheck{guard: guard, path: path, data: data})
+		return nil
+	}
+	for _, lines := range chunks {
 		var eligible []row
 		for _, l := range lines {
 			if !audit.Eligible(s, l) {
@@ -434,48 +460,65 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		}
 		path, data := name(all), auditLinesBytes(all)
 		if have, err := os.ReadFile(path); err != nil || !bytes.Equal(have, data) {
-			var fresh []audit.Line
+			var fresh []row
 			for _, r := range eligible {
 				if !published[r.key] {
-					fresh = append(fresh, r.l)
+					fresh = append(fresh, r)
 				}
 			}
 			if len(fresh) == 0 {
 				continue
 			}
-			path, data = name(fresh), auditLinesBytes(fresh)
+			lines := make([]audit.Line, len(fresh))
+			for i, r := range fresh {
+				lines[i] = r.l
+			}
+			path, data = name(lines), auditLinesBytes(lines)
+			taken, err := nameTaken(p, guard, path, data)
+			if err != nil {
+				return pub, err
+			}
+			if taken {
+				// A name never blocks a commit and never overwrites: the
+				// chunk's fresh rows go one per file, each named by its own
+				// timestamp, and a row whose own name is taken too stays in
+				// the local archive and is reported.
+				for _, r := range fresh {
+					one, oneData := name([]audit.Line{r.l}), auditLinesBytes([]audit.Line{r.l})
+					oneTaken, err := nameTaken(p, guard, one, oneData)
+					if err != nil {
+						return pub, err
+					}
+					if oneTaken {
+						withheld = append(withheld, r.l.TS)
+						collided[r.l.TS] = true
+						continue
+					}
+					published[r.key] = true
+					if err := emit(one, oneData); err != nil {
+						return pub, err
+					}
+				}
+				continue
+			}
 		}
 		for _, r := range eligible {
 			published[r.key] = true
 		}
-		if len(pub.candidates) == 0 {
-			if err := audit.InvalidateAppendFloor(p, s); err != nil {
-				return pub, err
-			}
-		}
-		if err := refuseForeignStaging(p, guard, path, data); err != nil {
+		if err := emit(path, data); err != nil {
 			return pub, err
 		}
-		replaced, err := installPublicationCopy(p, guard, path, data)
-		if err != nil {
-			return pub, err
-		}
-		if replaced {
-			name, err := filepath.Rel(checkout, path)
-			if err != nil {
-				return pub, err
-			}
-			pub.replaced = append(pub.replaced, filepath.ToSlash(name))
-		}
-		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
-		pub.checks = append(pub.checks, stagedCheck{guard: guard, path: path, data: data})
 	}
 	fresh, cursor, err := pendingWithheld(p, s, withheld)
 	if err != nil {
 		return pub, err
 	}
 	for _, ts := range fresh {
-		pub.withheld = append(pub.withheld, WithheldRow{Stream: streamLabel(s), TS: ts})
+		w := WithheldRow{Stream: streamLabel(s), TS: ts}
+		if collided[ts] {
+			w.Reason = withheldNameTaken
+		}
+		pub.withheld = append(pub.withheld, w)
 	}
 	pub.cursor = cursor
 	return pub, nil
