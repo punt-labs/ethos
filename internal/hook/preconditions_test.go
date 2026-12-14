@@ -12,6 +12,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -750,6 +751,50 @@ func TestEvaluatePreconditions_ReadOfCredentialShapedPathClears(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, deny, "the recorded Read must clear the precondition")
 	assert.Empty(t, reason)
+}
+
+// TestEvaluatePreconditions_ReadOfAPathHoldingAnAddressClears: the audit line
+// holds the path with the address swept, so the evaluator compares the swept
+// form on both sides, whether the target is the live tool input (implicit) or
+// a contract entry (explicit). The stored line holds no address.
+func TestEvaluatePreconditions_ReadOfAPathHoldingAnAddressClears(t *testing.T) {
+	const addr = "alice@example.com"
+	path := "notes/" + addr + "/plan.md"
+	for _, form := range []string{"implicit", "explicit"} {
+		t.Run(form, func(t *testing.T) {
+			repo, global := t.TempDir(), t.TempDir()
+			sess := "sess-addr-" + form
+			pre := mission.Precondition{Form: mission.PreconditionFormImplicit, Message: "read first"}
+			if form == "explicit" {
+				pre = mission.Precondition{Form: mission.PreconditionFormExplicit, RequireRead: []string{path}, Message: "read first"}
+			}
+			c := makeContractWithPreconditions([]mission.Precondition{pre}, mission.Inputs{}, nil)
+			write := map[string]any{"file_path": path}
+
+			_, deny, err := EvaluatePreconditions(c, "Write", write, sess, repo, repo)
+			require.NoError(t, err)
+			require.True(t, deny, "no Read yet: blocked")
+
+			payload, err := json.Marshal(map[string]any{
+				"session_id": sess,
+				"tool_name":  "Read",
+				"tool_input": map[string]any{"file_path": path},
+			})
+			require.NoError(t, err)
+			require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+
+			reason, deny, err := EvaluatePreconditions(c, "Write", write, sess, repo, repo)
+			require.NoError(t, err)
+			assert.False(t, deny, "the recorded Read must clear the precondition: %s", reason)
+
+			policy, err := layout.NewRepository(repo, repo, layout.RecordBlame)
+			require.NoError(t, err)
+			entries, err := readSessionAuditWithPolicy(policy, sess)
+			require.NoError(t, err)
+			require.Len(t, entries, 1)
+			assert.Equal(t, "notes/"+redact.EmailToken+"/plan.md", entries[0].ToolInput["file_path"])
+		})
+	}
 }
 
 // TestEvaluatePreconditions_StoredRepoPlaceholderMatchesRelativeRead: the

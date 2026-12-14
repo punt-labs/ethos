@@ -3,6 +3,7 @@ package lineguard
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/redact"
@@ -24,16 +25,17 @@ import (
 //     not name is replaced, so a field added to the tool later — a cc,
 //     a reply-to, an attachment — is redacted the day it appears
 //     rather than the day someone remembers to extend a deny-list.
-//  2. Every other tool gets an address sweep over every string of its
-//     input, at any depth and under any key, so a Grep pattern or a field
-//     of an MCP tool this code has never seen cannot carry an address into
-//     a sealed line. The one exception is a top-level string under a
-//     pathKeys key (file_path, path, notebook_path), which the precondition
-//     evaluator compares byte-for-byte; an address inside such a path is not
-//     swept.
+//  2. Every other tool gets an address sweep over every string and every
+//     object key of its input, at any depth and under any key, so a Grep
+//     pattern, a path or a field of an MCP tool this code has never seen
+//     cannot carry an address into a sealed line. Keys that collapse to one
+//     redacted key keep all their values (a "#2" suffix). The precondition
+//     evaluator sweeps the paths it compares the same way, so a Read of a path
+//     holding an address still satisfies a require_read of it.
 //
 // A third pass, redact.SecretsValue, runs first over every string whatever
-// its key (except the file paths in pathKeys): a credential has no reliable
+// its key (except the file paths in pathKeys, which get the address sweep
+// but not this pass): a credential has no reliable
 // key to hang a keep-list on, and a matched value is replaced with
 // redact.SecretToken. The email pattern and the credential patterns live
 // in internal/redact so the mission writers share one definition.
@@ -212,36 +214,24 @@ func RedactSensitiveContent(toolName string, input map[string]any) (map[string]a
 	return m, changed
 }
 
-// sweepEveryString removes addresses from every string of input, at any depth
-// and under any key, except the top-level strings under pathKeys. Sealed audit
+// sweepEveryString removes addresses from every string and every object key of
+// input, at any depth and under any key, the path keys included. Sealed audit
 // lines are published into git under record: full, so a key no policy names (a
 // Grep pattern, a field of an MCP tool this code has never seen) cannot be
-// trusted to hold no address. Path values stay as the path pass left them,
-// because the precondition evaluator compares a recorded Read's file_path
-// byte-for-byte with the contract. The input map is not modified.
+// trusted to hold no address. The precondition evaluator sweeps the paths it
+// compares in the same way. The input map is not modified.
 func sweepEveryString(input map[string]any) (map[string]any, bool) {
-	out, copied := input, false
-	for k, v := range input {
-		if _, isString := v.(string); isString && pathKeys[k] {
-			continue
-		}
-		swept, c := sweepPII(v, modeFor(SweepPrompt, k))
-		if !c {
-			continue
-		}
-		if !copied {
-			out, copied = maps.Clone(input), true
-		}
-		out[k] = swept
-	}
-	return out, copied
+	return sweepKeys(input, func(k string, v any) (any, bool) {
+		return sweepPII(v, modeFor(SweepPrompt, k))
+	})
 }
 
-// pathKeys name tool_input keys that hold the file a tool acts on. The
-// precondition evaluator compares a recorded Read's file_path byte-for-byte
-// with the contract's require_read, so these values get the path pass
-// alone, as enforcement fields do in a contract: a credential-shaped name
-// such as cfg/token=abc must be recorded as it was read.
+// pathKeys name tool_input keys that hold the file a tool acts on. They get
+// the path pass and the address sweep but not the credential pass, as
+// enforcement fields do in a contract: a credential-shaped name such as
+// cfg/token=abc must be recorded as it was read, because the precondition
+// evaluator matches a recorded Read's file_path with the contract's
+// require_read.
 var pathKeys = map[string]bool{
 	"file_path":     true,
 	"path":          true,
@@ -315,7 +305,8 @@ func reduceToKeepList(input map[string]any, keep []string) (map[string]any, bool
 		out[k] = swept
 		changed = changed || c
 	}
-	return out, changed
+	out, c := sweepKeys(out, func(_ string, v any) (any, bool) { return v, false })
+	return out, changed || c
 }
 
 // sweepMode says how a string at the current position is treated.
@@ -365,18 +356,9 @@ func sweepPII(v any, mode sweepMode) (any, bool) {
 	case string:
 		return SweepString(x, mode)
 	case map[string]any:
-		out, copied := x, false
-		for k, vv := range x {
-			swept, c := sweepPII(vv, modeFor(mode, k))
-			if !c {
-				continue
-			}
-			if !copied {
-				out, copied = maps.Clone(x), true
-			}
-			out[k] = swept
-		}
-		return out, copied
+		return sweepKeys(x, func(k string, vv any) (any, bool) {
+			return sweepPII(vv, modeFor(mode, k))
+		})
 	case []any:
 		out, copied := x, false
 		for i, vv := range x {
@@ -393,6 +375,51 @@ func sweepPII(v any, mode sweepMode) (any, bool) {
 	default:
 		return v, false
 	}
+}
+
+// sweepKeys returns x with every key's address removed and every value passed
+// through sweepVal, and whether anything changed. An unchanged x is returned
+// as is. Keys that collapse to one redacted key keep all their values: a key
+// that was not renamed keeps its name, and a renamed key that finds its name
+// taken gets "#2", "#3" and so on, in sorted order of the original keys.
+func sweepKeys(x map[string]any, sweepVal func(k string, v any) (any, bool)) (map[string]any, bool) {
+	keys := slices.Sorted(maps.Keys(x))
+	vals := make(map[string]any, len(x))
+	changed := false
+	for _, k := range keys {
+		v, c := sweepVal(k, x[k])
+		vals[k] = v
+		changed = changed || c || redactKey(k) != k
+	}
+	if !changed {
+		return x, false
+	}
+	out := make(map[string]any, len(x))
+	for _, k := range keys {
+		if redactKey(k) == k {
+			out[k] = vals[k]
+		}
+	}
+	for _, k := range keys {
+		nk := redactKey(k)
+		if nk == k {
+			continue
+		}
+		name := nk
+		for i := 2; ; i++ {
+			if _, taken := out[name]; !taken {
+				break
+			}
+			name = nk + "#" + strconv.Itoa(i)
+		}
+		out[name] = vals[k]
+	}
+	return out, true
+}
+
+// redactKey removes the addresses from one object key.
+func redactKey(k string) string {
+	return redact.EmailPattern.ReplaceAllString(k, redactedEmailToken)
 }
 
 // SweepString applies one mode to one string and reports whether it
