@@ -509,7 +509,7 @@ func peekSessionID(data []byte) string {
 // every other repair entry point makes (repairContext). The global pass runs
 // either way.
 func sessionRepairRoots(ctx context.Context, loc resolve.Located) resolve.Located {
-	if loc.Checkout == "" {
+	if loc.CheckoutErr != nil || loc.Checkout == "" {
 		return loc
 	}
 	if off, _ := repairContext(ctx, loc.Checkout).Value(offKey{}).(bool); off {
