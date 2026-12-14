@@ -357,3 +357,27 @@ func TestIsExitOneTellsNoSuchObjectFromAFailure(t *testing.T) {
 	require.Error(t, err)
 	assert.False(t, isExitOne(err), "a failure that is not exit 1 is logged: %v", err)
 }
+
+// A personal checkout writes no shared record: the step removes from the index
+// only what is under the local zone, never obsolete trace elsewhere in
+// .punt-labs.
+func TestUntrackLocalInPersonalModeTouchesOnlyTheLocalZone(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	local := ".punt-labs/local/ethos/runtime.txt"
+	obsolete := ".punt-labs/ethos/missions.jsonl.lock"
+	for _, rel := range []string{local, obsolete} {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("x\n"), 0o600))
+		gitIn(t, dir, "add", "-f", "--", rel)
+	}
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	env := untrackEnv(dir, &untrackLog{})
+	env.Personal = true
+
+	out := runUntrack(t, env)
+	assert.Equal(t, 1, out.Items)
+	assert.Equal(t, []string{local}, stagedDeletions(t, dir))
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", obsolete), "the record tree is not touched")
+}

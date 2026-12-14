@@ -88,12 +88,18 @@ func logStep(env Env, step, action string, paths []string, err error) {
 // is permanently undecidable is a Residual; its reason carries only the
 // repo-relative path and a fixed cause, the error goes to the redacting log.
 func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []string, residuals []Residual, deferred bool, err error) {
+	// A personal checkout writes no shared record, so only the local zone is
+	// ever removed from its index; the rest of .punt-labs is the team's.
+	scope := ".punt-labs/"
+	if env.Personal {
+		scope = ".punt-labs/local"
+	}
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
 		return nil, nil, false, err
 	}
 	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
-		Args: []string{"ls-files", "-z", "--", ".punt-labs/"}}, 0)
+		Args: []string{"ls-files", "-z", "--", scope}}, 0)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -101,7 +107,11 @@ func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []s
 	// link at .punt-labs or .punt-labs/ethos would let it read bytes outside the
 	// repository. One fixed Residual; the .punt-labs/local/ paths need no read.
 	linkedAt := ""
-	for _, c := range []string{".punt-labs", ".punt-labs/ethos"} {
+	linkChecks := []string{".punt-labs", ".punt-labs/ethos"}
+	if env.Personal {
+		linkChecks = nil
+	}
+	for _, c := range linkChecks {
 		if fi, lerr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(c))); lerr == nil && fi.Mode()&fs.ModeSymlink != 0 {
 			linkedAt = c
 			residuals = append(residuals, actionableResidual("untrack-local", c, "record tree is a symlink: "+c, "clears when "+c+" is a real directory, not a symlink"))
