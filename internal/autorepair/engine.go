@@ -156,13 +156,21 @@ func (o options) guardTracked(ctx context.Context, roots resolve.Located, global
 	}
 	env, err := hookEnv(roots, global, o)
 	if err != nil {
-		return Outcome{}
+		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("untrack-local", "guard could not build its environment", nil, err)
+		return Outcome{Residuals: []Residual{actionableResidual("untrack-local", "guard-env",
+			"the tracked-file check did not run: "+redact.Prose(err.Error()),
+			"fix the cause (the home directory must be known), then run any ethos command")}}
 	}
 	env.Personal = true // the guard runs only in a personal checkout
 	tracked, terr := tracksLocalZone(ctx, roots.Checkout)
 	if terr != nil {
 		logStep(env, "untrack-local", "guard could not list the index", nil, terr)
-		return Outcome{Deferred: stoppedByBudget(ctx, terr)}
+		if stoppedByBudget(ctx, terr) {
+			return Outcome{Deferred: true}
+		}
+		return Outcome{Residuals: []Residual{actionableResidual("untrack-local", "guard-index",
+			"the tracked-file check could not read the index: "+redact.Prose(terr.Error()),
+			"fix the cause, then run any ethos command")}}
 	}
 	if !tracked {
 		return Outcome{}

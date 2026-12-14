@@ -74,7 +74,8 @@ func liveZone(ctx context.Context, root string, personal bool) []Residual {
 func liveTracked(ctx context.Context, store string) []Residual {
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
-		return nil
+		return []Residual{actionableResidual(stepUntrackLocal, "index",
+			"cannot read the index: "+redact.Prose(err.Error()), "fix the cause, then run any ethos command")}
 	}
 	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: store, Env: genv,
 		Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
