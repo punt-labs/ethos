@@ -58,6 +58,55 @@ func TestStagedAdviceIsSafeToPasteIntoAShell(t *testing.T) {
 	assert.Contains(t, staged, keep, "no other path is touched")
 }
 
+// TestStagedAdviceNamesOnlyTheLiteralPath: git reads a path argument as a
+// pathspec, so `*` in an audit path would also unstage a clean copy it matches.
+// The advice marks the path literal.
+func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
+	for _, inHead := range []bool{false, true} {
+		t.Run(fmt.Sprintf("in HEAD %v", inHead), func(t *testing.T) {
+			f := newBlockFixture(t)
+			write := func(session, body string) string {
+				file := filepath.Join(f.p.CheckoutRecordRoot(), "missions", "m1", audit.MissionChunkFile(session, 10, 10))
+				require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+				require.NoError(t, os.WriteFile(file, []byte(body), 0o600))
+				rel, err := filepath.Rel(f.root, file)
+				require.NoError(t, err)
+				gitOK(t, f.root, "add", "-f", "--", ":(literal)"+filepath.ToSlash(rel))
+				return filepath.ToSlash(rel)
+			}
+			if inHead {
+				write("a*", toolRow(10, "Read"))
+				write("ab", toolRow(10, "Read"))
+				gitOK(t, f.root, "commit", "-q", "-m", "earlier release")
+			}
+			dirty := write("a*", addressRow(10))
+			clean := write("ab", toolRow(10, "Write"))
+			cleanBlob := strings.Fields(gitOK(t, f.root, "ls-files", "-s", "--", ":(literal)"+clean))[1]
+
+			err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+
+			require.Error(t, err)
+			var commands []string
+			for _, line := range strings.Split(err.Error(), "\n") {
+				if cmd, ok := strings.CutPrefix(line, "  git "); ok {
+					commands = append(commands, "git "+cmd)
+				}
+			}
+			require.Len(t, commands, 1, "%s", err)
+			sh := exec.Command("sh", "-c", commands[0])
+			sh.Dir = f.root
+			sh.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=0") // a user's default, whatever this process inherits
+			out, runErr := sh.CombinedOutput()
+			require.NoError(t, runErr, "%s\n%s", commands[0], out)
+			staged := gitOK(t, f.root, "ls-files", "-s")
+			if !inHead {
+				assert.NotContains(t, staged, dirty, "the named path is unstaged")
+			}
+			assert.Contains(t, staged, cleanBlob+" 0\t"+clean, "the path the pattern would match keeps the copy staged for it")
+		})
+	}
+}
+
 func TestShellWord(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"plain/path.jsonl", "plain/path.jsonl"},

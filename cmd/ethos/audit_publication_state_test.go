@@ -109,7 +109,7 @@ func TestFullPublicationBlocksAStagedChangeToACommittedChunkHoldingAnAddress(t *
 	writeFile(t, copyPath, edited)
 	gitIn(t, root, "add", "--", rel)
 
-	requireBlocked(t, root, "a.go", "git restore --staged -- "+filepath.ToSlash(rel))
+	requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+filepath.ToSlash(rel)+"'")
 
 	_, err = os.Stat(copyPath)
 	assert.NoError(t, err, "a committed copy is never deleted")
@@ -140,7 +140,7 @@ func TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree(t *testing.T)
 	edited := strings.Replace(stagedBody, `"event":"note"`, `"event":"note" `, 1)
 	writeFile(t, staged, edited)
 
-	out := requireBlocked(t, root, "a.go", "git rm --cached -- "+filepath.ToSlash(stagedRel))
+	out := requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(stagedRel)+"'")
 
 	assert.NotContains(t, out, artifactRel, "an artifact file is not an audit copy")
 	body, err := os.ReadFile(staged)
@@ -182,7 +182,7 @@ func TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 			require.NoError(t, err)
 			if !committed {
 				gitIn(t, root, "add", "--", oldRel)
-				requireBlocked(t, root, "a.go", "git rm --cached -- "+filepath.ToSlash(oldRel))
+				requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(oldRel)+"'")
 				return
 			}
 			commitPlain(t, root, oldRel)

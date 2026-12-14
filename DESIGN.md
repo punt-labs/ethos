@@ -14418,7 +14418,9 @@ the work tree and never from git's rename detection. Four cases follow.
    budget starts, on git's own deadline, and a failure or timeout of it blocks
    the commit; it is never read as "allow". The blobs are streamed from git and
    judged one at a time, so memory holds one blob (`TestScanBlobsHoldsOneBlobAtATime`).
-   The commands print each path as one POSIX-quoted word after `--`, with a
+   The commands print each path as one POSIX-quoted word after `--`, marked
+   `:(literal)` so git does not read `*`, `?` or `[` as a pattern
+   (`TestStagedAdviceNamesOnlyTheLiteralPath`), with a
    control character written as a `"$(printf '\033')"` word, so pasting them into
    a shell unstages exactly that path and prints no terminal sequence
    (`TestStagedAdviceIsSafeToPasteIntoAShell`). The seal

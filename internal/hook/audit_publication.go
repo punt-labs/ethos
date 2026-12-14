@@ -251,10 +251,13 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d staged audit copy(ies) hold content the current redaction would change; the commit is blocked and nothing was changed. Unstage them (the files stay in your work tree) and commit again:", len(found))
 	for _, f := range found {
+		// git reads a path argument as a pathspec, where * ? [ match other paths;
+		// :(literal) names exactly this one.
+		word := shellWord(":(literal)" + f.name)
 		if f.inHead {
-			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(f.name))
+			fmt.Fprintf(&b, "\n  git restore --staged -- %s", word)
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached -- %s", shellWord(f.name))
+			fmt.Fprintf(&b, "\n  git rm --cached -- %s", word)
 		}
 	}
 	return &stagedRefusal{b.String()}
