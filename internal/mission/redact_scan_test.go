@@ -1310,13 +1310,6 @@ func (c *flowCtx) varFlow(v *types.Var, pos token.Pos) flow {
 
 // ---- checking -----------------------------------------------------------------
 
-func bareName(key string) string {
-	if i := strings.LastIndex(key, "."); i >= 0 {
-		return key[i+1:]
-	}
-	return key
-}
-
 func keyDir(key string) string {
 	// "<dir>.<Func>" or "<dir>.<Type>.<Method>": dir ends before the first
 	// '.' that follows the last '/'.
