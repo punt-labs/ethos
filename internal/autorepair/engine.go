@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
@@ -134,8 +135,54 @@ func (o options) guardZone(ctx context.Context, roots resolve.Located) zoneResul
 	return z
 }
 
+// guardTracked runs untrack-local when the index holds a file of the local zone.
+// A personal stamp written by a release that skipped the step is current, so
+// the stamp fast path never runs it, and an ignore rule does not untrack. It
+// costs one `git ls-files` when nothing is tracked there.
+func (o options) guardTracked(ctx context.Context, roots resolve.Located, global string) Outcome {
+	if !o.personal || roots.Err() != nil || roots.Checkout == "" {
+		return Outcome{}
+	}
+	r, _ := repositoryTarget(roots)
+	if r == nil {
+		return Outcome{}
+	}
+	if o.stepBudget > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.stepBudget)
+		defer cancel()
+	}
+	env, err := hookEnv(roots, global, o)
+	if err != nil {
+		return Outcome{}
+	}
+	if !tracksLocalZone(ctx, roots.Checkout) {
+		return Outcome{}
+	}
+	out, err := untrackLocal(ctx, env)
+	if err != nil {
+		logStep(env, "untrack-local", "guard failed", nil, err)
+		out.Residuals = append(out.Residuals, actionableResidual("untrack-local", "local-zone-tracked",
+			"files under the local zone are tracked and could not be untracked: "+err.Error(),
+			"run any ethos command again; check that .git/index is writable"))
+	}
+	return out
+}
+
+// tracksLocalZone reports whether the actual index lists a path under
+// .punt-labs/local. A failed read says no: the full pass reports it.
+func tracksLocalZone(ctx context.Context, checkout string) bool {
+	genv, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false
+	}
+	out, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv,
+		Args: []string{"ls-files", "-z", "--", ".punt-labs/local"}}, 0)
+	return err == nil && len(out) > 0
+}
+
 // withGuard folds the personal zone guard into an Ensure result.
-func (o options) withGuard(ctx context.Context, roots resolve.Located, res Result, err error) (Result, error) {
+func (o options) withGuard(ctx context.Context, roots resolve.Located, global string, res Result, err error) (Result, error) {
 	z := o.guardZone(ctx, roots)
 	if z.items > 0 {
 		res.Items += z.items
@@ -146,6 +193,17 @@ func (o options) withGuard(ctx context.Context, roots resolve.Located, res Resul
 			res.Residuals = append(res.Residuals, add)
 		}
 	}
+	u := o.guardTracked(ctx, roots, global)
+	if u.Items > 0 {
+		res.Items += u.Items
+		res.Repaired = true
+	}
+	for _, add := range u.Residuals {
+		if !hasResidual(res.Residuals, add) {
+			res.Residuals = append(res.Residuals, add)
+		}
+	}
+	res.Deferred = res.Deferred || u.Deferred
 	res.Deferred = res.Deferred || z.deferred
 	return res, err
 }
@@ -173,7 +231,7 @@ func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, 
 		roots = resolve.Located{}
 	}
 	res, err := ensure(ctx, roots, global, o)
-	return o.withGuard(ctx, roots, res, err)
+	return o.withGuard(ctx, roots, global, res, err)
 }
 
 // EnsureUnbounded is Ensure with no step or pass budget: every step runs to
@@ -190,7 +248,7 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 		roots = resolve.Located{}
 	}
 	res, err := ensure(ctx, roots, global, o)
-	return o.withGuard(ctx, roots, res, err)
+	return o.withGuard(ctx, roots, global, res, err)
 }
 
 // unbounded stands in for "no budget": context.WithTimeout accepts it and the

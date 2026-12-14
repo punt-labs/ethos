@@ -211,7 +211,11 @@ func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	require.NoError(t, os.Remove(personal))
 	result, err := Ensure(ctx, r.roots, r.global)
 	require.NoError(t, err)
-	assert.Zero(t, result)
+	// The guard still sees the staged-only entry in the index and reports it.
+	assert.Zero(t, result.Items)
+	assert.False(t, result.Repaired)
+	require.Len(t, result.Residuals, 1)
+	assert.Equal(t, "untrack-local", result.Residuals[0].Step)
 	require.NoFileExists(t, personal)
 }
 
@@ -788,4 +792,34 @@ func TestEnsurePersonalReportsADefeatedExcludeOnce(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(string(data), "/.punt-labs/local/\n"), string(data))
 	require.NotEmpty(t, res.Residuals)
 	assert.Contains(t, res.Residuals[len(res.Residuals)-1].Reason, "!.punt-labs/local/")
+}
+
+// A personal stamp written by a release that skipped untrack-local is current,
+// so the stamp fast path never runs the step; an ignore rule does not untrack.
+// The guard that runs after the fast path lists the zone in the index and
+// untracks what it finds.
+func TestEnsureCurrentPersonalStampStillUntracksTheLocalZone(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	_, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	s, err := ReadStamp(PersonalRepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, s.Current(), "the stamp is current before the file is tracked")
+
+	tracked := ".punt-labs/local/ethos/runtime.txt"
+	path := filepath.Join(r.store, tracked)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("runtime\n"), 0o600))
+	gitIn(t, r.store, "add", "-f", "--", tracked)
+	gitIn(t, r.store, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	require.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked))
+
+	_, err = Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	assert.Empty(t, gitIn(t, r.store, "ls-files", "--", tracked), "the runtime file left the index")
+	assert.FileExists(t, path, "the file stays on disk")
 }
