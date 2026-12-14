@@ -310,6 +310,12 @@ func contained(host, real string) error {
 			kind: ErrOwnLock,
 		}
 	}
+	if isImportLock(real) {
+		return &refusal{
+			msg:  fmt.Sprintf("%s is a link to a sibling import lock %s; nothing was changed", escapeControl(host), escapeControl(real)),
+			kind: ErrOwnLock,
+		}
+	}
 	inGit, err := inGitDir(dir, real)
 	if err != nil {
 		return unverifiable(err)
@@ -807,4 +813,12 @@ func plainErr(err error) error {
 func ResolveHost(path string) (string, error) {
 	real, _, err := resolveTarget(path)
 	return real, err
+}
+
+// isImportLock reports whether path names a sibling import lock of some host
+// (layout.HostLockPath's shape). Replacing one leaves its holder on the old
+// inode while later writers lock a new one.
+func isImportLock(path string) bool {
+	base := filepath.Base(path)
+	return strings.HasPrefix(base, ".") && strings.HasSuffix(base, ".punt-import.lock")
 }

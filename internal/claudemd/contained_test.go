@@ -451,3 +451,24 @@ func TestRefusalsEscapeTheHostPath(t *testing.T) {
 		assert.NotContains(t, err.Error(), "\x1b", name)
 	}
 }
+
+// Another host's sibling lock is as unsafe a destination as the host's own:
+// replacing it leaves its holder on the old inode.
+func TestHostLinkToAnotherHostsLockIsRefused(t *testing.T) {
+	repo := physicalTempDir(t)
+	lock := filepath.Join(repo, ".AGENTS.md.punt-import.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(filepath.Base(lock), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, call := range map[string]func() error{
+		"Register":   func() error { _, err := Register(link, canonical); return err },
+		"Deregister": func() error { _, err := Deregister(link, canonical); return err },
+	} {
+		err := call()
+		require.ErrorIs(t, err, ErrOwnLock, name)
+		require.ErrorIs(t, err, ErrLinkEscapes, name)
+	}
+	assert.Equal(t, "", read(t, lock))
+}
