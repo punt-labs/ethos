@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
@@ -79,6 +80,13 @@ func (t *fileTransaction) snapshot(paths ...string) error {
 		t.files = append(t.files, s)
 	}
 	return nil
+}
+
+// forget drops path from the rollback: this run changed nothing in it, so
+// restoring its earlier bytes could only undo another process's write.
+func (t *fileTransaction) forget(path string) {
+	t.files = slices.DeleteFunc(t.files, func(s fileSnapshot) bool { return s.path == path })
+	delete(t.written, path)
 }
 
 func (t *fileTransaction) finish(cause *error) {

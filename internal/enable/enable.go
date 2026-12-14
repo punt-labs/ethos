@@ -288,8 +288,12 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
 	}
-	if err := tx.wrote(host, target); err != nil {
-		return rep, err
+	if added {
+		if err := tx.wrote(host, target); err != nil {
+			return rep, err
+		}
+	} else {
+		tx.forget(target)
 	}
 	if added {
 		rep.step("import", "done", "added "+CanonicalImport)
@@ -304,11 +308,14 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err != nil {
 		return rep, fmt.Errorf("adding ethos settings to .claude/settings.json: %w", err)
 	}
-	if _, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p); err != nil {
+	retired, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p)
+	if err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
 	}
 	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
-	if err := tx.wrote(settingsPath, settingsPath); err != nil {
+	if len(granted) == 0 && len(retired) == 0 {
+		tx.forget(settingsPath)
+	} else if err := tx.wrote(settingsPath, settingsPath); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
@@ -550,6 +557,12 @@ func writeMarker(repoRoot string) error {
 	}
 	// O_EXCL: never through a link or onto anything that appeared since.
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		// A concurrent enable won the race; the marker is there, which is the goal.
+		if present, perr := resolve.EnabledMarker(repoRoot); perr == nil && present {
+			return nil
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}

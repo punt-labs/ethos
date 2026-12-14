@@ -74,11 +74,16 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshot(host, layout.HostLockPath(host), layout.HostLockPath(filepath.Join(root, localSettings))); err != nil {
 		return rep, err
 	}
-	if _, err := claudemd.Register(host, localImport, claudemd.WithRepository(p)); err != nil {
+	added, err := claudemd.Register(host, localImport, claudemd.WithRepository(p))
+	if err != nil {
 		return rep, err
 	}
-	if err := tx.wrote(host, host); err != nil {
-		return rep, err
+	if added {
+		if err := tx.wrote(host, host); err != nil {
+			return rep, err
+		}
+	} else {
+		tx.forget(host)
 	}
 	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
@@ -87,7 +92,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err != nil {
 		return rep, err
 	}
-	if err := tx.wrote(filepath.Join(root, localSettings), filepath.Join(root, localSettings)); err != nil {
+	if len(granted) == 0 {
+		tx.forget(filepath.Join(root, localSettings))
+	} else if err := tx.wrote(filepath.Join(root, localSettings), filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, localSettings, "added ", "all rules already present")
