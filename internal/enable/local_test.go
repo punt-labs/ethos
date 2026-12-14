@@ -9,9 +9,29 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// ExcludeLocalZone writes the rule to the exclude file of the git directory
+// worktrees share, so a linked worktree's local zone is ignored too, and no
+// tracked file is written.
+func TestExcludeLocalZoneUsesTheSharedGitDirectory(t *testing.T) {
+	dir := gitRepo(t)
+	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "init")
+	wt := filepath.Join(physicalTempDir(t), "wt")
+	gitRun(t, dir, "worktree", "add", "-q", wt)
+	p, err := layout.NewRepository(dir, wt, layout.RecordBlame)
+	require.NoError(t, err)
+	require.NoError(t, ExcludeLocalZone(wt, p))
+	exclude := readFile(t, filepath.Join(dir, ".git", "info", "exclude"))
+	assert.Contains(t, exclude, "/.punt-labs/local/")
+	require.NoError(t, testhelpers.GitCommand("-C", wt, "check-ignore", "-q", ".punt-labs/local/quarry/x").Run())
+	require.NoError(t, testhelpers.GitCommand("-C", dir, "check-ignore", "-q", ".punt-labs/local/quarry/x").Run())
+	assert.NoFileExists(t, filepath.Join(wt, ".gitignore"))
+	assert.NoFileExists(t, filepath.Join(dir, ".gitignore"))
+}
 
 func TestPersonalEnablementPreservesSharedIntegration(t *testing.T) {
 	root := gitRepo(t)

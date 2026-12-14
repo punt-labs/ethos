@@ -265,6 +265,30 @@ func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) er
 	return checkLocalTargets(root, targets...)
 }
 
+// localZoneProbe is a path inside the machine-local zone; ignoring it stands
+// for ignoring .punt-labs/local/ as a whole.
+const localZoneProbe = ".punt-labs/local/.zone"
+
+// ExcludeLocalZone makes git ignore .punt-labs/local/ through
+// .git/info/exclude, in the git directory worktrees share, and writes no
+// tracked file. It does nothing when git already ignores the zone. The
+// autorepair gitignore step calls it for a checkout no shared marker decides.
+func ExcludeLocalZone(root string, p layout.Policy) error {
+	return ensureLocalExcludes(root, &fileTransaction{p: p}, localZoneProbe)
+}
+
+// HasLegacyGitignoreBlock reports whether the .gitignore at repoRoot still
+// holds the managed block earlier releases wrote. Such a repo keeps the full
+// conversion whether or not it has a marker.
+func HasLegacyGitignoreBlock(repoRoot string) bool {
+	original, err := readIgnoreSource(repoRoot, ".gitignore")
+	if err != nil {
+		return false
+	}
+	_, retiring := removeLegacyManagedRules(original)
+	return len(retiring) > 0
+}
+
 // pendingExcludeRules returns the rules for the targets git does not ignore
 // now. A target that a later negation un-ignores counts as not ignored, whether
 // or not the rule text is already in the file.
@@ -278,6 +302,8 @@ func pendingExcludeRules(root string, targets []string) ([]string, error) {
 		if pattern := matches[target].pattern; pattern == "" || strings.HasPrefix(pattern, "!") {
 			rule := "/" + target
 			switch target {
+			case localZoneProbe:
+				rule = "/" + LocalIgnoreRule
 			case localGuide, resolve.LocalEnabledFile, resolve.LocalDisabledFile:
 				rule = "/.punt-labs/local/ethos/"
 			}

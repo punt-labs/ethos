@@ -74,20 +74,17 @@ func defaultOptions() options {
 
 type personalCheckoutKey struct{}
 
-// WithPersonalCheckout skips shared Git ignore and index updates during storage repair.
+// WithPersonalCheckout makes storage repair write no tracked file: the local
+// zone is excluded through .git/info/exclude, not .gitignore.
 func WithPersonalCheckout(ctx context.Context) context.Context {
 	return context.WithValue(ctx, personalCheckoutKey{}, true)
 }
 
-// applyPersonal drops the steps that write tracked files when ctx marks the
-// checkout personal.
+// applyPersonal reads the personal mark from ctx. The steps still run: the
+// gitignore step writes the local-zone rule to .git/info/exclude instead of
+// .gitignore, and untrack-local only changes the index.
 func (o *options) applyPersonal(ctx context.Context) {
 	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
-	if o.personal {
-		o.order = slices.DeleteFunc(slices.Clone(o.order), func(name string) bool {
-			return name == stepGitignore || name == stepUntrackLocal
-		})
-	}
 }
 
 // Ensure brings the global store and, in a repository that has used ethos,
@@ -306,7 +303,7 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 		log.Logf("engine", "defer", nil, fmt.Errorf("%w: %s", errUnregistered, strings.Join(missing, ", ")))
 		block(serves(ScopeBoth, g, r))
 	}
-	env := Env{Global: global, Now: o.now(), Log: log}
+	env := Env{Global: global, Now: o.now(), Log: log, Personal: o.personal}
 	var live liveSteps
 	defer live.wait(log, time.Now().Add(o.ensureBudget)) // registered last, so it runs before either lock is released
 	res = runSteps(ctx, env, roots, policy, o, log, g, r, only, &live)

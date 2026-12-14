@@ -10,6 +10,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/mcp"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -100,6 +101,11 @@ func personalUnlessShared(ctx context.Context, r *repoRoots) context.Context {
 	}
 	state, err := resolve.EffectiveEnablement(r.Checkout)
 	if err == nil && state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile {
+		return ctx
+	}
+	// A repo with no marker whose .gitignore still holds the old managed block
+	// keeps the full conversion.
+	if enable.HasLegacyGitignoreBlock(r.Checkout) {
 		return ctx
 	}
 	return autorepair.WithPersonalCheckout(ctx)

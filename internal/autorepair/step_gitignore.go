@@ -31,6 +31,9 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 		out.Deferred = true
 		return out, nil
 	}
+	if env.Personal {
+		return excludeLocalZone(env)
+	}
 	// refreshHookSections logs its own failure. A failed refresh must not stop
 	// the .gitignore conversion, but the hooks it left in place are residuals
 	// of this step too.
@@ -78,6 +81,22 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 			out.Items++
 			env.Log.Logf(stepGitignore, "delete-sessions-ignore", []string{path}, nil)
 		}
+	}
+	return out, nil
+}
+
+// excludeLocalZone is the personal-checkout form of the step: no tracked file
+// is written; .git/info/exclude (the git directory worktrees share) carries
+// the local-zone rule instead. Items counts exclude files written.
+func excludeLocalZone(env Env) (Outcome, error) {
+	var out Outcome
+	checkout, err := env.CheckoutRoot()
+	if err != nil {
+		return out, fmt.Errorf("locating the checkout for the local-zone exclude: %w", err)
+	}
+	if err := enable.ExcludeLocalZone(checkout, env.Policy); err != nil {
+		env.Log.Logf(stepGitignore, "exclude-local-zone", []string{checkout}, err)
+		return out, fmt.Errorf("excluding the local zone in %s: %w", checkout, err)
 	}
 	return out, nil
 }

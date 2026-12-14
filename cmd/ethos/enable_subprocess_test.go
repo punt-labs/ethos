@@ -199,6 +199,42 @@ func TestCLI_BareEnableWritesNoTrackedFile(t *testing.T) {
 	require.NoError(t, err, string(out))
 	require.Empty(t, strings.TrimSpace(string(out)), "a bare enable left changes git can see")
 	require.NoFileExists(t, filepath.Join(se.repo, ".gitignore"))
+
+	// The whole local zone, not only ethos's part of it, is ignored through
+	// .git/info/exclude: another tool's local data must not be stageable.
+	leak := filepath.Join(se.repo, ".punt-labs", "local", "quarry", "capture.txt")
+	require.NoError(t, os.MkdirAll(filepath.Dir(leak), 0o755))
+	require.NoError(t, os.WriteFile(leak, []byte("local\n"), 0o644))
+	runCLI(t, se, "whoami")
+	status = testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=all")
+	status.Env = se.env
+	out, err = status.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, strings.TrimSpace(string(out)), "local-zone data shows as untracked")
+	check := testhelpers.GitCommand("-C", se.repo, "check-ignore", "-q", ".punt-labs/local/quarry/capture.txt")
+	check.Env = se.env
+	require.NoError(t, check.Run(), "git does not ignore the local zone")
+	exclude, err := os.ReadFile(filepath.Join(se.repo, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	require.Contains(t, string(exclude), "/.punt-labs/local/")
+}
+
+// A repo with no marker whose .gitignore still holds the old managed block
+// keeps the full conversion.
+func TestCLI_LegacyGitignoreBlockIsStillConverted(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	legacy := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".gitignore"), []byte(legacy), 0o644))
+	_, stderr, code := runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	runCLI(t, se, "whoami")
+	data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), ".punt-labs/local/")
+	require.NotContains(t, string(data), "DES-058 live zone")
 }
 
 // PL-1843: enable must not run redaction over tracked mission records. A row

@@ -38,6 +38,10 @@ type Env struct {
 	Global string
 	Now    time.Time
 	Log    Logger
+	// Personal is set for a checkout no shared marker decides: steps write no
+	// tracked file there, and the local zone is excluded through
+	// .git/info/exclude.
+	Personal bool
 }
 
 // InRepository reports whether the repository pass is active: the engine
