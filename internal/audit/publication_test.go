@@ -143,7 +143,8 @@ func TestPublicationDefersWhileTheIndexIsLocked(t *testing.T) {
 	err = stageFixturePublication(t, p, path)
 
 	require.ErrorIs(t, err, gitenv.ErrIndexBusy)
-	require.ErrorContains(t, err, "run the command again")
+	require.ErrorContains(t, err, "another git process holds")
+	require.ErrorContains(t, err, "the local archive is retained")
 	after, err := os.ReadFile(index)
 	require.NoError(t, err)
 	require.Equal(t, before, after)

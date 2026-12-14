@@ -45,7 +45,7 @@ func NewPublicationCandidate(path string, verified []byte) PublicationCandidate 
 // index nor HEAD holds, and changes no existing entry; the caller enforces that
 // before it commits.
 //
-// The candidate is "<index>.ethos-candidate-*", created beside the index with
+// The candidate is "<index>.ethos-candidate-*.ethos-tmp", created beside the index with
 // O_EXCL, as git creates its own lock and temp files, so the rename never
 // crosses devices. Close removes it on every path.
 type IndexTx struct {

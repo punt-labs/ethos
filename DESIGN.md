@@ -14466,7 +14466,7 @@ The index is changed in one transaction (`audit.IndexTx`), taken the way git
 takes it, in every commit form. The seal creates `<index>.lock` with `O_EXCL`
 and never waits for it, where `<index>` is the file `git rev-parse --git-path
 index` names (so GIT_INDEX_FILE and a linked worktree's own index are followed).
-It copies the index to a private candidate `<index>.ethos-candidate-*`, created
+It copies the index to a private candidate `<index>.ethos-candidate-*.ethos-tmp`, created
 beside it so the rename cannot cross devices. The check of what is staged and
 the adds run against the candidate; `Commit` gives the candidate the old index's
 permission bits (a 0600 index stays 0600) and renames it over the index while the
