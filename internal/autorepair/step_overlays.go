@@ -85,7 +85,7 @@ func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 // store: a legacy overlay that the index or HEAD tracks is part of the shared
 // tree, so it is left in place and reported, never moved or deleted.
 func trackedOverlayGuard(ctx context.Context, env Env) (func(string) string, error) {
-	checkout, err := env.CheckoutRoot()
+	checkout, err := env.StoreRoot() // the overlays and the index that tracks them are the store's
 	if err != nil {
 		return nil, err
 	}

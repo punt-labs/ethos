@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
 const overlayHandle = "tperson"
@@ -368,4 +370,31 @@ func TestOverlaysStepWaitsForTheLocalZoneToBeIgnored(t *testing.T) {
 	assert.FileExists(t, legacy)
 	assert.NoFileExists(t, local)
 	require.NotEmpty(t, out.Residuals)
+}
+
+// The legacy overlay lives in the store S, and so does the index that tracks
+// it. In a linked worktree the invoking checkout has an index of its own, so
+// asking git there would miss a file only S's index tracks.
+func TestOverlaysStepAsksTheStoreWhetherAnOverlayIsTracked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	store := corpusRepo(t, "v4.20.4")
+	checkout := filepath.Join(t.TempDir(), "linked")
+	gitIn(t, store, "worktree", "add", "-q", "-b", "linked", checkout)
+	write := func(rel, data string) string {
+		p := filepath.Join(store, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+		return p
+	}
+	write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+	legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: v\n")
+	gitIn(t, store, "add", "-f", "--", ".punt-labs/ethos/identities/dev.ext/vox.local.yaml") // S's index only
+	p, err := layout.NewRepository(store, checkout, layout.RecordBlame)
+	require.NoError(t, err)
+	env := Env{Roots: resolve.Located{Store: store, Checkout: checkout}, Policy: p, Log: &untrackLog{}, Personal: true}
+
+	out, err := runOverlays(t.Context(), env)
+	require.NoError(t, err)
+	assert.Zero(t, out.Items, "a tracked overlay is not moved")
+	assert.FileExists(t, legacy)
 }
