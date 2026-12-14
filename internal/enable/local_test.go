@@ -454,3 +454,16 @@ func TestExcludeLocalZoneHonoursAnEndedContext(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, excluded, "nothing was written after the context ended")
 }
+
+// A .gitignore git cannot read is the cause defeatedBy reports; it does not
+// hide it behind "no negation found".
+func TestDefeatedByCarriesAReadError(t *testing.T) {
+	dir := gitRepo(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".punt-labs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".git", "info", "exclude"), nil, 0o644))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".punt-labs", ".gitignore"), 0o755))
+	d, err := defeatedBy(t.Context(), dir)
+	assert.Nil(t, d)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), ".punt-labs/.gitignore")
+}

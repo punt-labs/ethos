@@ -330,7 +330,11 @@ func ExcludeLocalZone(ctx context.Context, root string, p layout.Policy) (change
 	if errors.As(err, &refused) {
 		// Only the post-write check refusing names a defeating rule; a busy
 		// lock or an I/O error passes through unchanged.
-		if d := defeatedBy(ctx, root); d != nil {
+		d, cerr := defeatedBy(ctx, root)
+		if cerr != nil {
+			return changed, fmt.Errorf("%w (and the cause could not be determined: %v)", err, cerr)
+		}
+		if d != nil {
 			return changed, d
 		}
 	}
@@ -356,9 +360,13 @@ func (e *DefeatedError) Error() string {
 
 // defeatedBy returns the negation that keeps the zone tracked, or nil when the
 // zone is ignored or no negation is the cause.
-func defeatedBy(ctx context.Context, root string) *DefeatedError {
-	if excluded, err := localZoneExcluded(ctx, root); err != nil || excluded {
-		return nil
+func defeatedBy(ctx context.Context, root string) (*DefeatedError, error) {
+	excluded, err := localZoneExcluded(ctx, root)
+	if err != nil {
+		return nil, fmt.Errorf("asking git whether the zone is ignored: %w", err)
+	}
+	if excluded {
+		return nil, nil
 	}
 	// check-ignore cannot name a winning negation for a directory that does
 	// not exist yet, so read the ignore files that outrank info/exclude. The
@@ -366,8 +374,11 @@ func defeatedBy(ctx context.Context, root string) *DefeatedError {
 	var by *DefeatedError
 	for _, rel := range []string{".gitignore", ".punt-labs/.gitignore"} {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", rel, err)
 		}
 		base := path.Dir(rel)
 		for i, line := range strings.Split(string(data), "\n") {
@@ -382,7 +393,7 @@ func defeatedBy(ctx context.Context, root string) *DefeatedError {
 			}
 		}
 	}
-	return by
+	return by, nil
 }
 
 // LocalZoneExcluded reports whether git ignores the whole .punt-labs/local/
