@@ -570,3 +570,25 @@ func TestEnableThroughAHostLinkIgnoresTheTargetsLock(t *testing.T) {
 	out := gitOutput(t, dir, "status", "--porcelain", "--untracked-files=all")
 	assert.NotContains(t, out, "punt-import.lock", "the target's lock is not offered to git")
 }
+
+// A peer tool (vox enable --scope project) adds its import to CLAUDE.md under
+// the sibling lock after disable snapshots it. Disable then fails before it
+// touches CLAUDE.md. Rollback must not put the old bytes back over the peer.
+func TestDisableRollbackKeepsAPeersHostEdit(t *testing.T) {
+	dir := gitRepo(t)
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	settings := filepath.Join(dir, ".claude", "settings.json")
+	require.NoError(t, os.WriteFile(settings, []byte("not json"), 0o644))
+	const peer = "@.punt-labs/vox/CLAUDE.md"
+	afterDisableSnapshot = func() {
+		_, perr := claudemd.Register(filepath.Join(dir, "CLAUDE.md"), peer)
+		require.NoError(t, perr)
+	}
+	t.Cleanup(func() { afterDisableSnapshot = func() {} })
+
+	_, err = DisableTo(dir, dir, false, true)
+	require.Error(t, err, "the settings edit fails")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "CLAUDE.md")), peer, "the peer's import survives the rollback")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "CLAUDE.md")), CanonicalImport, "ethos's own line was never touched")
+}

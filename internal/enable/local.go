@@ -73,14 +73,14 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 			return rep, err
 		}
 	}
-	if err := tx.snapshot(host); err != nil {
+	if err := tx.snapshotShared(host); err != nil {
 		return rep, err
 	}
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
 	if err = tx.recordApplied(host, hedit, err); err != nil {
 		return rep, err
 	}
-	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
+	if err := tx.snapshotShared(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
 	granted, _, sedit, err := claudesettings.RegisterEdit(root, PermissionRules, nil, p, claudesettings.Local)
@@ -135,7 +135,10 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	host := filepath.Join(root, localHost)
 	on := filepath.Join(root, resolve.LocalEnabledFile)
 	off := filepath.Join(root, resolve.LocalDisabledFile)
-	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off); err != nil {
+	if err := tx.snapshotShared(host, filepath.Join(root, localSettings)); err != nil {
+		return rep, err
+	}
+	if err := tx.snapshot(on, off); err != nil {
 		return rep, err
 	}
 	// Disable must always be able to leave: a lock that cannot be kept out of

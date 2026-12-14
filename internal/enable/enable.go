@@ -277,7 +277,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err != nil {
 		return rep, err
 	}
-	if err := tx.snapshot(target); err != nil {
+	if err := tx.snapshotShared(target); err != nil {
 		return rep, err
 	}
 	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
@@ -296,7 +296,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		rep.step("import", "already", CanonicalImport+" already present")
 	}
 
-	if err := tx.snapshot(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
+	if err := tx.snapshotShared(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
 		return rep, err
 	}
 	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
@@ -415,12 +415,16 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	}
 	// Everything disable changes is snapshotted up front, so a failure at any
 	// later step rolls the whole disable back, opt-out or not.
-	if err := tx.snapshot(settings, hostTarget, filepath.Join(repoRoot, markerRel)); err != nil {
+	if err := tx.snapshotShared(settings, hostTarget); err != nil {
+		return rep, err
+	}
+	if err := tx.snapshot(filepath.Join(repoRoot, markerRel)); err != nil {
 		return rep, err
 	}
 	if err := tx.snapshotHooks(hooksDir); err != nil {
 		return rep, err
 	}
+	afterDisableSnapshot()
 
 	// Disable must always be able to leave, so a lock that cannot be kept out
 	// of git status is a warning, not a refusal. With the hooks directory
@@ -807,3 +811,7 @@ func countNonEmptyLines(path string) int {
 	}
 	return n
 }
+
+// afterDisableSnapshot is a test seam: it runs once disable has snapshotted
+// every file it may change, before the first edit.
+var afterDisableSnapshot = func() {}

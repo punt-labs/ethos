@@ -50,6 +50,10 @@ type fileTransaction struct {
 	// Rollback restores such a file only while it still holds those bytes, so it
 	// never wipes an edit another tool made after ethos wrote.
 	written map[string]writtenFile
+	// shared marks the host files only a recording writer (under the sibling
+	// lock) changes. One with no write record was not changed by this run, so
+	// rollback leaves it: whatever it holds now is a peer's.
+	shared map[string]bool
 }
 
 type writtenFile struct {
@@ -181,6 +185,9 @@ func (t *fileTransaction) finish(cause *error) {
 // the file is left and the error says so (no unlocked restore).
 func (t *fileTransaction) restore(s fileSnapshot) error {
 	w, ok := t.written[s.path]
+	if !ok && t.shared[s.path] {
+		return nil
+	}
 	if !ok {
 		return s.restore(t.p)
 	}
@@ -314,4 +321,20 @@ func hookSnapshotTarget(path string) (string, error) {
 		return target, err
 	}
 	return filepath.Join(filepath.Dir(path), target), nil
+}
+
+// snapshotShared snapshots host files that only a recording writer changes
+// (CLAUDE.md and the settings files). Rollback restores one only through its
+// write record, under its lock, and leaves it when this run never wrote it.
+func (t *fileTransaction) snapshotShared(paths ...string) error {
+	if err := t.snapshot(paths...); err != nil {
+		return err
+	}
+	if t.shared == nil {
+		t.shared = map[string]bool{}
+	}
+	for _, p := range paths {
+		t.shared[p] = true
+	}
+	return nil
 }
