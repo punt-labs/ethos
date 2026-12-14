@@ -724,6 +724,13 @@ func removeCreatedHost(rep *Report, tx *fileTransaction, root string, emptied bo
 	if !emptied || !createdHostRecorded(root) {
 		return
 	}
+	// The record is a file disable deletes, so it gets the check every other
+	// local file gets: ignored and untracked. A staged or committed record is
+	// not ours to delete, and the host stays with it.
+	if err := checkLocalTargets(context.Background(), root, createdHost); err != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("kept %s and %s: %v", localHost, createdHost, err))
+		return
+	}
 	host := filepath.Join(root, localHost)
 	removed := false
 	err := claudemd.WithTargetLocks(host, host, func() error {

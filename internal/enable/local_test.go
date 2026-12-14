@@ -467,3 +467,21 @@ func TestDefeatedByCarriesAReadError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), ".punt-labs/.gitignore")
 }
+
+// A created-host record that git tracks is not deleted: disable keeps it and the
+// host file, says why, and still succeeds.
+func TestDisableLocalKeepsATrackedCreatedHostRecord(t *testing.T) {
+	root := gitRepo(t)
+	_, err := EnableLocal(root, false)
+	require.NoError(t, err)
+	record := filepath.Join(root, createdHost)
+	require.FileExists(t, record)
+	gitRun(t, root, "add", "-f", "--", createdHost)
+
+	rep, err := DisableLocal(root)
+	require.NoError(t, err)
+	assert.FileExists(t, record, "a tracked record was deleted")
+	assert.FileExists(t, filepath.Join(root, localHost), "the host is kept with its record")
+	require.NotEmpty(t, rep.Warnings)
+	assert.Contains(t, strings.Join(rep.Warnings, "\n"), createdHost)
+}
