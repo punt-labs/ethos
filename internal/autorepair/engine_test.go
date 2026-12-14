@@ -161,9 +161,10 @@ func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	require.True(t, s.Current())
 	require.NoFileExists(t, RepositoryStampPath(policy))
 	require.NoFileExists(t, gitignore)
-	// untrack-local only changes the index: the path leaves it, the file on
-	// disk keeps its bytes, and the local zone is excluded without a .gitignore.
-	assert.Empty(t, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
+	// The staged edit is in neither HEAD nor the working file, so untrack-local
+	// keeps the entry; the file keeps its bytes and the local zone is excluded
+	// without a .gitignore.
+	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
 	data, rerr := os.ReadFile(trackedPath)
 	require.NoError(t, rerr)
 	assert.Equal(t, "working\n", string(data))
@@ -177,7 +178,7 @@ func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, s.Current())
 	require.FileExists(t, gitignore)
-	assert.Empty(t, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
+	assert.Equal(t, index, gitIn(t, r.store, "ls-files", "--stage", "--", tracked))
 
 	require.NoError(t, os.Remove(personal))
 	result, err := Ensure(ctx, r.roots, r.global)

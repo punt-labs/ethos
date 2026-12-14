@@ -266,3 +266,31 @@ func TestUntrackLocalDefersWhileACommitIsInProgress(t *testing.T) {
 	assert.Zero(t, out.Items)
 	assert.Empty(t, stagedDeletions(t, dir), "nothing was staged into the committing index")
 }
+
+// A tracked local file whose staged blob differs from both the committed blob
+// and the working file holds the only copy of the staged edit: the step leaves
+// the entry in the index and reports it.
+func TestUntrackLocalKeepsAPartiallyStagedEntry(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	staged := ".punt-labs/local/ethos/staged.txt"
+	plain := ".punt-labs/local/ethos/plain.txt"
+	write := func(rel, data string) {
+		p := filepath.Join(dir, rel)
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o644))
+	}
+	write(staged, "committed\n")
+	write(plain, "committed\n")
+	gitIn(t, dir, "add", "-f", "--", staged, plain)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	write(staged, "staged\n")
+	gitIn(t, dir, "add", "--", staged)
+	write(staged, "working\n")
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 1, out.Items, "only the plain file is untracked")
+	assert.Equal(t, []string{plain}, stagedDeletions(t, dir))
+	assert.Equal(t, "staged", gitIn(t, dir, "show", ":"+staged), "the staged edit is still in the index")
+	assert.NotEmpty(t, out.Residuals, "the kept entry is reported")
+}

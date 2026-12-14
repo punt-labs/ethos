@@ -137,11 +137,53 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 			continue
 		}
 		if untrack {
+			if only, err := holdsOnlyCopy(checkout, genv, rel); err != nil {
+				logStep(env, "untrack-local", "undecided", []string{rel}, err)
+				deferred = true
+				continue
+			} else if only {
+				residuals = append(residuals, actionableResidual("untrack-local", rel,
+					"the index holds staged edits to "+rel+" that are in neither HEAD nor the working file",
+					"clears when "+rel+" is committed, unstaged or removed from the index"))
+				continue
+			}
 			paths = append(paths, rel)
 		}
 	}
 	sort.Strings(paths)
 	return paths, residuals, deferred, nil
+}
+
+// holdsOnlyCopy reports whether the index blob of rel differs from both HEAD's
+// blob and the working file: removing the entry would drop the only copy of the
+// staged edit. An entry equal to either is safe to remove.
+func holdsOnlyCopy(checkout string, genv []string, rel string) (bool, error) {
+	read := func(args ...string) (string, bool, error) {
+		out, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv, Args: args}, 0)
+		if err != nil {
+			return "", false, err
+		}
+		return strings.TrimSpace(string(out)), true, nil
+	}
+	ls, _, err := read("ls-files", "-s", "--", rel)
+	if err != nil {
+		return false, err
+	}
+	fields := strings.Fields(ls)
+	if len(fields) < 2 {
+		return false, nil
+	}
+	index := fields[1]
+	if head, _, herr := read("rev-parse", "--verify", "-q", "HEAD:"+rel); herr == nil && head == index {
+		return false, nil
+	}
+	if _, serr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(rel))); serr == nil {
+		work, _, werr := read("hash-object", "--", rel)
+		if werr == nil && work == index {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // errNotFile marks an index entry that is not a blob (a gitlink): permanent.
