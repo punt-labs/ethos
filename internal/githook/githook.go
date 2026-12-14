@@ -537,7 +537,12 @@ func warnTail(last string) string {
 // (only the owner-exec bit is OR'd in if missing) so chaining never silently
 // widens a 0700 hook to 0755; a brand-new hook gets 0755. A temp-file failure
 // aborts loudly.
-func writeExec(dest string, data []byte, policies ...layout.Policy) error {
+// beforeModeRead runs in writeExec before it reads the mode to install; a test
+// changes the hook there to prove the recorded mode is the installed one.
+var beforeModeRead = func(string) {}
+
+func writeExec(dest string, data []byte, policies ...layout.Policy) (os.FileMode, error) {
+	beforeModeRead(dest)
 	// Preserve an existing hook's mode; a new hook gets 0755.
 	mode := os.FileMode(0o755)
 	if fi, err := os.Stat(dest); err == nil {
@@ -545,35 +550,35 @@ func writeExec(dest string, data []byte, policies ...layout.Policy) error {
 	}
 	tmp, err := createTemp(dest, policies...)
 	if err != nil {
-		return fmt.Errorf("cannot create a staging file for %s — hook not installed: %w", dest, err)
+		return 0, fmt.Errorf("cannot create a staging file for %s — hook not installed: %w", dest, err)
 	}
 	name := tmp.Name()
 	defer func() { _ = os.Remove(name) }()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("writing %s: %w", name, err)
+		return 0, fmt.Errorf("writing %s: %w", name, err)
 	}
 	if len(policies) > 0 {
 		if err := tmp.Chmod(mode); err != nil {
 			_ = tmp.Close()
-			return fmt.Errorf("setting mode on %s: %w", name, err)
+			return 0, fmt.Errorf("setting mode on %s: %w", name, err)
 		}
 		if err := syncHookFile(tmp); err != nil {
-			return fmt.Errorf("syncing %s: %w", name, errors.Join(err, tmp.Close()))
+			return 0, fmt.Errorf("syncing %s: %w", name, errors.Join(err, tmp.Close()))
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("closing %s: %w", name, err)
+		return 0, fmt.Errorf("closing %s: %w", name, err)
 	}
 	if len(policies) == 0 {
 		if err := os.Chmod(name, mode); err != nil {
-			return fmt.Errorf("setting mode on %s: %w", name, err)
+			return 0, fmt.Errorf("setting mode on %s: %w", name, err)
 		}
 	}
 	if err := os.Rename(name, dest); err != nil {
-		return fmt.Errorf("renaming %s to %s: %w", name, dest, err)
+		return 0, fmt.Errorf("renaming %s to %s: %w", name, dest, err)
 	}
-	return confirmHookInstall(dest, policies...)
+	return mode, confirmHookInstall(dest, policies...)
 }
 
 var syncHookFile = (*os.File).Sync
@@ -613,20 +618,10 @@ func isExecutable(path string) bool {
 	return err == nil && fi.Mode().Perm()&0o100 != 0
 }
 
-// execMode is the mode writeExec gives dest: an existing hook's own, with the
-// owner-exec bit; 0755 for a new one.
-func execMode(dest string) os.FileMode {
-	if fi, err := os.Stat(dest); err == nil {
-		return fi.Mode().Perm() | 0o100
-	}
-	return 0o755
-}
-
 // writeExecNoting is writeExec that also records on res what it installed,
 // including when only the directory sync failed (the file is in place).
 func writeExecNoting(res *Result, dest string, data []byte, policies ...layout.Policy) error {
-	mode := execMode(dest)
-	err := writeExec(dest, data, policies...)
+	mode, err := writeExec(dest, data, policies...)
 	var applied *layout.InstallDurabilityError
 	if err == nil || errors.As(err, &applied) {
 		res.Wrote, res.WroteMode = data, mode

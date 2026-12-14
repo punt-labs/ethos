@@ -1164,3 +1164,31 @@ func TestChainRefreshesAHookWithoutTheOwnerExecuteBit(t *testing.T) {
 		t.Fatalf("owner execute bit not set after Chain: %v %v", fi, err)
 	}
 }
+
+// The mode a Result records is the mode writeExec installed, not a separate
+// stat that a concurrent chmod can make differ.
+func TestResultRecordsTheModeThatWasInstalled(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "pre-commit")
+	chainPre(t, dest)
+	if err := os.Chmod(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	beforeModeRead = func(p string) {
+		if err := os.Chmod(p, 0o750); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(func() { beforeModeRead = func(string) {} })
+	// Change the content so Chain rewrites rather than reporting "already".
+	if err := os.WriteFile(dest, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res := chainPre(t, dest)
+	fi, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.WroteMode != fi.Mode().Perm() {
+		t.Fatalf("recorded mode %v, installed mode %v", res.WroteMode, fi.Mode().Perm())
+	}
+}
