@@ -3,8 +3,10 @@ package redact
 import (
 	"fmt"
 	"go/ast"
+	"go/importer"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -262,6 +264,15 @@ func TestCredentialTable_CoversEveryFamily(t *testing.T) {
 		_, other := otherRegexes[name]
 		assert.True(t, cred || other, "regexp %s in redact.go is in neither credentialRegexes nor otherRegexes; classify it, and give a credential a row", name)
 	}
+	// The syntactic scan above misses a pattern that reaches a variable through
+	// an alias of the compiler or a loop. The type of a package-level variable
+	// does not: every one that holds a *regexp.Regexp, or a function or
+	// container of them, is classified too.
+	for _, name := range typedRegexpVars(t, ".") {
+		_, cred := credentialRegexes[name]
+		_, other := otherRegexes[name]
+		assert.True(t, cred || other, "package variable %s holds a regexp (found by type) and is in neither credentialRegexes nor otherRegexes", name)
+	}
 	for name := range credentialRegexes {
 		assert.Contains(t, declared, name, "credentialRegexes names %s, which redact.go no longer declares", name)
 	}
@@ -401,6 +412,101 @@ func regexpSites(t *testing.T, dir string) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// typedRegexpVars type-checks the non-test files of the package in dir and
+// returns every package-level variable whose type mentions regexp.Regexp: a
+// pattern, a slice, map or struct of them, or a function that builds or takes
+// one. It finds a pattern by what it is, not by how it was compiled.
+func typedRegexpVars(t *testing.T, dir string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var files []*ast.File
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
+		require.NoError(t, err)
+		files = append(files, f)
+	}
+	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	pkg, err := conf.Check("p", fset, files, nil)
+	require.NoError(t, err)
+	var names []string
+	for _, n := range pkg.Scope().Names() {
+		if v, ok := pkg.Scope().Lookup(n).(*types.Var); ok && mentionsRegexp(v.Type(), map[types.Type]bool{}) {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+func mentionsRegexp(t types.Type, seen map[types.Type]bool) bool {
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch x := t.(type) {
+	case *types.Named:
+		if o := x.Obj(); o.Pkg() != nil && o.Pkg().Path() == "regexp" && o.Name() == "Regexp" {
+			return true
+		}
+		return mentionsRegexp(x.Underlying(), seen)
+	case *types.Pointer:
+		return mentionsRegexp(x.Elem(), seen)
+	case *types.Slice:
+		return mentionsRegexp(x.Elem(), seen)
+	case *types.Array:
+		return mentionsRegexp(x.Elem(), seen)
+	case *types.Map:
+		return mentionsRegexp(x.Key(), seen) || mentionsRegexp(x.Elem(), seen)
+	case *types.Chan:
+		return mentionsRegexp(x.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < x.NumFields(); i++ {
+			if mentionsRegexp(x.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	case *types.Signature:
+		for _, tup := range []*types.Tuple{x.Params(), x.Results()} {
+			for i := 0; i < tup.Len(); i++ {
+				if mentionsRegexp(tup.At(i).Type(), seen) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// TestTypedRegexpVars_FindsPatternsTheSyntaxScanMisses: a compiler held under
+// another name, a loop that fills a slice, and a map of patterns reach a
+// variable with no regexp.MustCompile call beside it.
+func TestTypedRegexpVars_FindsPatternsTheSyntaxScanMisses(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"alias of the compiler", "var compileRE = regexp.MustCompile\nvar x = compileRE(`x`)", []string{"compileRE", "x"}},
+		{"loop fills a slice", "var all []*regexp.Regexp\nfunc init() { for _, s := range []string{`a`} { all = append(all, regexp.MustCompile(s)) } }", []string{"all"}},
+		{"map of patterns", "var m = map[string]*regexp.Regexp{}", []string{"m"}},
+		{"struct holding a pattern", "var s struct{ re *regexp.Regexp }", []string{"s"}},
+		{"plain pattern", "var a = regexp.MustCompile(`x`)", []string{"a"}},
+		{"not a pattern", "var n = 3\nvar f = func(s string) string { return s }", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			src := "package p\nimport \"regexp\"\nvar _ = regexp.QuoteMeta\n" + tc.src + "\n"
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0o600))
+			assert.Equal(t, tc.want, typedRegexpVars(t, dir))
+		})
+	}
 }
 
 // TestRegexpSites_FindsEveryCompiler: each way a new pattern can enter the

@@ -3,6 +3,7 @@ package lineguard
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,6 +59,22 @@ func TestRedactSensitiveContent_SweepsPathKeys(t *testing.T) {
 	out, changed := RedactSensitiveContent("Read", in)
 	assert.False(t, changed)
 	assert.Equal(t, in, out)
+}
+
+// TestSweepSecrets_PathKeysKeepCredentialShapedNames pins a decision: the
+// credential pass skips the string under file_path, path and notebook_path, so
+// a recorded Read of cfg/token=abc still matches require_read. The same text
+// under any other key is replaced. Home paths and addresses are removed from a
+// path key as from every other string (the path pass and the address sweep).
+func TestSweepSecrets_PathKeysKeepCredentialShapedNames(t *testing.T) {
+	tok := "ghp_" + strings.Repeat("a1B2", 9)
+	path := "cfg/token=" + tok
+	in := map[string]any{"file_path": path, "pattern": "x " + tok}
+	out, changed := SweepSecrets(in)
+	require.True(t, changed)
+	assert.Equal(t, path, out["file_path"], "a credential-shaped path is recorded as read")
+	assert.NotContains(t, out["pattern"], tok)
+	assert.Equal(t, "x "+redact.SecretToken, out["pattern"])
 }
 
 // TestCredentialPassLine_SweepsAPreviewWithoutAnObjectInput: the v3.11.0 line

@@ -14210,9 +14210,13 @@ one hit and one near miss for every family it ships, and
 `TestCredentialTable_CoversEveryFamily` parses every non-test file of package
 `redact` and finds every reference to `regexp.Compile`, `MustCompile`,
 `CompilePOSIX` or `MustCompilePOSIX`, called or held, at any depth, under any
-import name (`TestRegexpSites_FindsEveryCompiler` pins the forms), so a new
-`tokenShapes` alternative or a new pattern without a row or a classification
-fails. The writers do not all use one redactor. The mission records, the
+import name (`TestRegexpSites_FindsEveryCompiler` pins the forms). It also
+type-checks the package and requires every package-level variable whose type
+holds a `*regexp.Regexp`, directly or in a slice, map, struct or function
+(`TestTypedRegexpVars_FindsPatternsTheSyntaxScanMisses`), to be classified, so
+a pattern reached through an alias of the compiler or filled by a loop is found
+by what it is. A new `tokenShapes` alternative or a new pattern without a row or
+a classification fails. The writers do not all use one redactor. The mission records, the
 publication snapshot, `ethos mission export`, the audit lines, the audit
 sentinels and the legacy-audit migration build their bytes with
 `NewPathRedactor` (through `RedactRecordNotify`, `PathRedactor.Content` and
@@ -14228,8 +14232,16 @@ not a byte check. It type-checks every non-test package of `cmd`, `internal`
 and `plugin` with `go/packages`, once for each of `GOOS` linux, darwin and
 windows (with `CGO_ENABLED=0`), and fails when any package does not type-check.
 It identifies a function, a method, a variable and a file by its `go/types`
-object, never by the spelling of a name, so an alias, a shadowing local, a
-parenthesis or a method of the same name on another type changes nothing.
+object, so an alias, a shadowing local, a parenthesis or a method of the same
+name on another type changes nothing for a write primitive, a choke point or a
+payload struct. One check is by name: a registered checkpoint lists the bare
+names of the calls it must make, and a call counts when it reaches a function
+of that name, or a package-level function variable of that name, or is a call
+of a function-valued parameter or field written with that name; a local closure
+named like the redactor does not count
+(`TestCheckWriters_CheckpointCallIsTheDeclaredFunction`). That is a check that
+the checkpoint still calls what the registry says, not that the callee redacts;
+the behavior tests below prove the second.
 
 A function is a writer when it refers to a function that creates or changes a
 file, called or held as a value and called later: `os.WriteFile`, `OpenFile`,
@@ -14241,24 +14253,36 @@ file, called or held as a value and called later: `os.WriteFile`, `OpenFile`,
 parenthesized value) or on a `*bufio.Writer` over one, or uses `io.Copy`,
 `io.CopyN`, `io.CopyBuffer`, `io.WriteString`, `fmt.Fprint*` or an
 `io.WriterTo`'s `WriteTo` into such a writer; or when it calls a registered
-sink. `os.Stdout`, `os.Stderr` and `os.Stdin` are the terminal and not files. A
+sink. A file is also recognized through `io.Writer(f)`, a variable typed
+`io.Writer` that is assigned one, a struct that embeds `*os.File` or
+`*bufio.Writer`, and a `bufio.ReadWriter` built over one
+(`TestCheckWriters_RawSourceMutants`). `os.Stdout`, `os.Stderr` and `os.Stdin` are the terminal and not files. A
 call through a variable that holds a function (`wf := os.WriteFile`, a method
 expression `(*os.File).Write`) is a call of that function.
 
 An unregistered writer must call a redaction choke point, and the data of each
 write must flow from one. Data flow joins: a literal is neutral, a choke-point
 call is redacted, and anything else (a parameter, a field, a call of an
-unregistered function) is raw; an expression is as raw as its rawest operand,
+unregistered function) is raw. A call into code outside the module is a source
+the scan cannot see into, so it is raw too (`os.Getenv`, `os.UserHomeDir`,
+`os.ReadFile`, `os.Hostname`) unless its package is one of the pure ones
+(`strings`, `bytes`, `strconv`, `fmt`, `path`, `path/filepath` except `Abs`,
+`EvalSymlinks`, `Glob`, `Walk`, `WalkDir`, `unicode`, `unicode/utf8`,
+`encoding/json`, `hex`, `base64`, `gopkg.in/yaml.v3`, `sort`, `slices`, `maps`,
+`errors`, `regexp`), whose result is as redacted as its arguments and receiver.
+An expression is as raw as its rawest operand,
 including a call's receiver and every argument, an `append`, a conversion and
 a composite literal. A call of a function literal is as redacted as the values
 the literal returns. A variable is as redacted as its last assignment in a
 block that encloses the read, joined with every later assignment in another
 block and with those that follow the read inside a loop, so reassigning raw
-bytes after a redaction makes them raw. A store into an element or a field and a
-method call on a local value (`buf.Write(raw)`) add to the variable. A struct
-that carries file contents (`mission.TrackedFile`) is as redacted as its `Data`
-field, and every construction of one in the module must be fed by a choke
-point; that is what reaches the `--full` export's prompts, reflections and
+bytes after a redaction makes them raw. A store into an element or a field, the
+builtin `copy(dst, src)` and a method call on a local value (`buf.Write(raw)`)
+add to the variable. A struct that carries file contents
+(`mission.TrackedFile`) is as redacted as its `Data` field, and every
+construction of one in the module, a composite literal or a store to its `Data`
+field (`var tf TrackedFile; tf.Data = raw`, `new`, `&T{}`, a slice element),
+must be fed by a choke point; that is what reaches the `--full` export's prompts, reflections and
 event chunks. Choke points are named by `types.Func`, with package directory
 and receiver type, so `internal/mission.PathRedactor.Content` is not a
 `Content` method of another type. A function that opens a file but writes
@@ -14285,8 +14309,17 @@ replace each of the export's five redactors, and require the scan to report it.
 
 What the invariant does not prove, exactly:
 
-- That the bytes are redacted: the tests in the table do.
-- That a registered `exempt`, `guardOnly` or `downstream` reason is true. A
+- That the bytes are redacted: the tests in the table do, and so does
+  `TestChokePointsHaveBehaviorProofs`: every choke point names a test that
+  plants a credential, an address and this machine's home path and asserts none
+  survives (`TestChokePoints_RemovePlantedValues` in `internal/mission`,
+  `internal/lineguard`, `internal/hook` and `internal/auditimport`, and the
+  export and trace tests for the store methods). A redactor hollowed out to
+  return its input passes the scan and fails these.
+- Writes made inside dependencies: the scan reads this module's source. A
+  library that opens its own file (the slog file handler of `punt-observe-go`
+  behind `internal/diagnostic`) is not seen, and its content is whatever the
+  library is given.- That a registered `exempt`, `guardOnly` or `downstream` reason is true. A
   reason is an assertion, and the byte tests named in them are the proof.
 - Reflection, `unsafe`, cgo and assembly: a write through `reflect` calls, an
   `unsafe.Pointer` cast of a file, a cgo call or an assembly routine. The load
@@ -14327,8 +14360,13 @@ change are not rewritten. Two addresses sweep to the same text, so the
 precondition evaluator never matches on the swept form: a recorded Read whose
 path holds the token (or an address an older line kept) is ambiguous and
 satisfies nothing, and a required path holding an address is unsatisfiable and
-is reported as such. An ordinary path matches as before. Credentials and home
-paths are removed from every string. `TestAudit_NoToolPayloadLeaksToTheLiveFile`
+is reported as such. An ordinary path matches as before. Home paths and
+credentials are removed from every string except the credential pass skips the
+string under a path key (`file_path`, `path`, `notebook_path`): a recorded Read
+of `cfg/token=abc` must match `require_read`, so the name is kept as read, and
+the same text under any other key is replaced
+(`TestSweepSecrets_PathKeysKeepCredentialShapedNames`). Home paths and addresses
+are removed from path keys too. `TestAudit_NoToolPayloadLeaksToTheLiveFile`
 covers nine tool shapes; `TestRedactSensitiveContent_SweepsEveryStringOfEveryTool`,
 `_SweepsPathKeys` and `_SweepsMapKeys` pin the sweep, and
 `TestEvaluatePreconditions_AddressPathsNeverMatch` pins the evaluator.
