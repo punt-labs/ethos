@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 )
 
@@ -334,4 +335,28 @@ func runGitignoreAll(ctx context.Context, env Env) (Outcome, error) {
 	out.Residuals = append(out.Residuals, rw.Residuals...)
 	out.Deferred = out.Deferred || rw.Deferred
 	return out, err
+}
+
+// When the store cannot be repaired, the checkout keeps its legacy block: the
+// block is what makes the next command try again.
+func TestRewriteKeepsTheCheckoutBlockWhenTheStoreFails(t *testing.T) {
+	checkout, store := t.TempDir(), t.TempDir()
+	gitIn(t, checkout, "init", "-q", "-b", "main")
+	gitIn(t, store, "init", "-q", "-b", "main")
+	legacy := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/ethos/missions/*/log.jsonl\n"
+	require.NoError(t, os.WriteFile(filepath.Join(checkout, ".gitignore"), []byte(legacy), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(store, ".gitignore"), []byte(legacy), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(store, ".punt-labs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(store, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+	env := untrackEnv(store, &untrackLog{})
+	env.Roots.Checkout = checkout
+
+	_, err := runGitignoreRewrite(context.Background(), env)
+	require.Error(t, err)
+	data, rerr := os.ReadFile(filepath.Join(checkout, ".gitignore"))
+	require.NoError(t, rerr)
+	_ = data
+	hasBlock, herr := enable.HasLegacyGitignoreBlock(checkout)
+	require.NoError(t, herr)
+	assert.True(t, hasBlock, "the checkout still shows the block")
 }

@@ -87,10 +87,13 @@ func runGitignoreRewrite(ctx context.Context, env Env) (Outcome, error) {
 	if err != nil {
 		return out, fmt.Errorf("locating the store for the .gitignore repair: %w", err)
 	}
-	roots := []string{checkout}
+	// The checkout goes last: its legacy block is what makes the next command
+	// retry, so it must outlive a failure in the store.
+	var roots []string
 	if store != "" && store != checkout {
 		roots = append(roots, store)
 	}
+	roots = append(roots, checkout)
 	for _, root := range roots {
 		if root == "" {
 			continue

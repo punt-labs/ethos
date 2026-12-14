@@ -302,3 +302,21 @@ func TestEnableRetirementRefusalPreservesInTreeHook(t *testing.T) {
 	require.ErrorContains(t, err, "refusing to retire legacy ignore rules")
 	assert.Equal(t, staleSeal, readFile(t, hookPath))
 }
+
+// The legacy block is what tells a markerless checkout it still needs repair.
+// It must outlive a failed confirmation of the new rule.
+func TestRepairGitignoreKeepsLegacyBlockWhenTheNewRuleDoesNotHold(t *testing.T) {
+	root := gitRepo(t)
+	ignore := filepath.Join(root, ".gitignore")
+	body := legacyGitignoreMarker + "\n.punt-labs/ethos/missions/*/log.jsonl\n"
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".punt-labs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+	require.NoError(t, os.WriteFile(ignore, []byte(body), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	_, _, err = RepairGitignore(root, p)
+	require.Error(t, err)
+	legacy, err := HasLegacyGitignoreBlock(root)
+	require.NoError(t, err)
+	assert.True(t, legacy, "the block must stay until the new rule is confirmed")
+}
