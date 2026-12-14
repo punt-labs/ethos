@@ -565,8 +565,8 @@ func TestRecordTreeTraceArchivesLegacySessionUnderItsOwnDate(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(src, chunk), "cleared from the record tree")
 }
 
-// A root .ethos/ folder is not a record tree: the step reads, archives and
-// deletes nothing in it.
+// A root .ethos/ folder is not a record tree: the step archives and deletes
+// nothing in it.
 func TestRecordTreeTraceIgnoresRootEthosFolder(t *testing.T) {
 	env := corpusEnv(t, "v3.12.0")
 	old := filepath.Join(env.Roots.Store, ".ethos")

@@ -348,8 +348,7 @@ func TestObsoleteAndInventoryAgreeOnUnmatchedSessionAudit(t *testing.T) {
 	assert.False(t, gone)
 }
 
-// A root .ethos/ folder is not a record tree: Inventory neither reads nor
-// lists anything in it.
+// A root .ethos/ folder is not a record tree: Inventory lists nothing in it.
 func TestInventoryIgnoresRootEthosFolder(t *testing.T) {
 	p := fixture(t)
 	store := filepath.Dir(filepath.Dir(p.RecordRoot()))
