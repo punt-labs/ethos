@@ -274,9 +274,23 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 		opts.BlockStaged = true // only the pre-commit seal blocks a commit on a staged copy
 	}
 	res, err := hook.SealRepoWithPolicy(p, time.Now().UTC(), opts)
+	// report shows what the seal found. A stream that sealed has notices of its
+	// own, so a failure of another stream must not lose them.
+	report := func() {
+		if err != nil && p.RecordMode() == layout.RecordFull {
+			// The failed seal blocks the commit: show what it withheld, but leave the
+			// rows unreported until a seal that succeeds shows them.
+			if rerr := res.ReportFailed(errOut); rerr != nil {
+				fmt.Fprintf(errOut, "ethos: audit seal: %v\n", rerr)
+			}
+		} else {
+			reportSeal(errOut, res)
+		}
+	}
 	if err != nil {
 		fmt.Fprintf(errOut, "ethos: audit seal: %v\n", err)
 		if !f.commitContext {
+			report()
 			return failClosed{}
 		}
 	}
@@ -294,15 +308,7 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 			fmt.Fprintf(errOut, "ethos: audit seal: skipping vacuum cross-check: cannot resolve home dir: %v\n", hErr)
 		}
 	}
-	if err != nil && p.RecordMode() == layout.RecordFull {
-		// The failed seal blocks the commit: show what it withheld, but leave the
-		// rows unreported until a seal that succeeds shows them.
-		if rerr := res.ReportFailed(errOut); rerr != nil {
-			fmt.Fprintf(errOut, "ethos: audit seal: %v\n", rerr)
-		}
-	} else {
-		reportSeal(errOut, res)
-	}
+	report()
 	if err != nil {
 		// Captured full-consent publication is not an optional archival warning,
 		// even after switching to blame or when joined with an archive error.
