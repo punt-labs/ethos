@@ -14262,6 +14262,17 @@ covers nine tool shapes; `TestRedactSensitiveContent_SweepsEveryStringOfEveryToo
 `_SweepsPathKeys` and `_SweepsMapKeys` pin the sweep, and
 `TestEvaluatePreconditions_AddressPathsNeverMatch` pins the evaluator.
 
+Under `record: full`, a sealed row written by an earlier release can hold an
+address in a field that release did not sweep. Publication rechecks each
+eligible row with the current guard; a row the guard would change is withheld:
+it stays in the local archive, is never copied toward git, and does not block
+the commit. `ethos audit seal` prints one line naming how many rows were
+newly withheld, and a per-stream record under the local `cursors` directory
+keeps later commits quiet about rows already reported.
+`TestFullPublicationWithholdsSealedRowsTheGuardWouldChange` and
+`TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk)
+run it through the real hook and binary.
+
 No tracked file under `.punt-labs/ethos` holds a user home path;
 `checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path
 `{scratch}/home/go/pkg/mod`, so no scrub commit was needed.

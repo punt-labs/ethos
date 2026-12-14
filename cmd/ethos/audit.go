@@ -284,6 +284,9 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 			fmt.Fprintf(errOut, "ethos: audit seal: skipping vacuum cross-check: cannot resolve home dir: %v\n", hErr)
 		}
 	}
+	if res.Withheld > 0 {
+		fmt.Fprintf(errOut, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds\n", res.Withheld)
+	}
 	if err != nil {
 		// Captured full-consent publication is not an optional archival warning,
 		// even after switching to blame or when joined with an archive error.

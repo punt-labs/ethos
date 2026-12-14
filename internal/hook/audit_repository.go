@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -148,8 +149,9 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	var publicationErrors []error
 	for _, entry := range archives {
 		err := withSealStreamLock(p, entry.stream, bounded, func() error {
-			paths, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
+			paths, withheld, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
 			publish = append(publish, paths...)
+			res.Withheld += withheld
 			return err
 		})
 		if err != nil {
@@ -314,13 +316,20 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	return len(pending), dir, nil
 }
 
-func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) ([]audit.PublicationCandidate, error) {
+// prepareStreamPublication writes the eligible copies of a stream's sealed
+// lines and returns them as staging candidates. A sealed line the guard would
+// now change (it was written before a redaction pass existed, so it holds
+// something that pass removes) is withheld: it stays in the local archive, is
+// never copied toward git, and does not fail the commit. The int is how many
+// rows were withheld that an earlier run had not already reported.
+func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) ([]audit.PublicationCandidate, int, error) {
 	guard := LiveLineGuard(p, s.Namespace)
 	chunks, err := audit.ReadStreamForPublication(ctx, p, s, dir)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var candidates []audit.PublicationCandidate
+	var withheld []int64
 	for _, lines := range chunks {
 		var eligible []audit.Line
 		for _, l := range lines {
@@ -328,18 +337,23 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				continue
 			}
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			out, _, _ := guard(l.Raw)
-			// A changed payload cannot keep evidence for its old digest. Do
-			// not silently publish or silently omit it; the operator must see it.
+			// A changed payload cannot keep evidence for its old digest, so it
+			// is not published, and the archive keeps the original.
 			before, err := audit.CanonicalPayload(l.Raw)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			after, err := audit.CanonicalPayload(out)
-			if err != nil || !bytes.Equal(before, after) {
-				return nil, fmt.Errorf("eligible audit payload at ts %d no longer passes redaction unchanged", l.TS)
+			if err != nil {
+				withheld = append(withheld, l.TS)
+				continue
+			}
+			if !bytes.Equal(before, after) {
+				withheld = append(withheld, l.TS)
+				continue
 			}
 			eligible = append(eligible, l)
 		}
@@ -348,21 +362,70 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		}
 		if len(candidates) == 0 {
 			if err := audit.InvalidateAppendFloor(p, s); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
 		rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
 		data := auditLinesBytes(eligible)
 		if err := audit.WriteLocalAtomic(p, path, data); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		candidates = append(candidates, audit.NewPublicationCandidate(path, data))
 	}
-	return candidates, nil
+	fresh, err := recordWithheld(p, s, withheld)
+	if err != nil {
+		return nil, 0, err
+	}
+	return candidates, fresh, nil
+}
+
+// recordWithheld saves the timestamps of the withheld rows in the checkout's
+// local state and returns how many were not saved by an earlier run, so each
+// withheld row is reported once and a later commit stays quiet.
+func recordWithheld(p layout.Policy, s audit.Stream, ts []int64) (int, error) {
+	if len(ts) == 0 {
+		return 0, nil
+	}
+	path := filepath.Join(p.LocalRoot(), "cursors", fmt.Sprintf("withheld-%x.json", sha256.Sum256([]byte(s.Key()))))
+	var known []int64
+	raw, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return 0, fmt.Errorf("reading withheld-row record %s: %w", path, err)
+	default:
+		if err := json.Unmarshal(raw, &known); err != nil {
+			// A damaged record only means the rows are reported again.
+			known = nil
+		}
+	}
+	seen := make(map[int64]bool, len(known))
+	for _, t := range known {
+		seen[t] = true
+	}
+	fresh := 0
+	for _, t := range ts {
+		if !seen[t] {
+			seen[t] = true
+			known = append(known, t)
+			fresh++
+		}
+	}
+	if fresh == 0 {
+		return 0, nil
+	}
+	b, err := json.Marshal(known)
+	if err != nil {
+		return 0, fmt.Errorf("encoding withheld-row record: %w", err)
+	}
+	if err := audit.ReplaceLocalFile(p, path, b); err != nil {
+		return 0, fmt.Errorf("saving withheld-row record %s: %w", path, err)
+	}
+	return fresh, nil
 }
 
 func writePendingPolicyChunk(p layout.Policy, s audit.Stream, dir string, pending []audit.Line, opts SealOptions) (string, error) {

@@ -33,6 +33,10 @@ type SealResult struct {
 	SessionsSealed int
 	LinesSealed    int
 	ChunksStaged   int
+	// Withheld counts the sealed rows kept out of publication because the
+	// guard would change them now, not reported by an earlier run. They stay in
+	// the local archive.
+	Withheld int
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
