@@ -520,3 +520,24 @@ func TestCheckStorageAcceptsAPersonalExclude(t *testing.T) {
 	r := CheckStorage(loc, g)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
 }
+
+// A stale stamp does not hide a live finding: doctor names both the layout
+// version and the un-ignored local zone.
+func TestCheckStorageNamesLiveResidualsBesideAStaleStamp(t *testing.T) {
+	d, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	repo := filepath.Join(d, "repo")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, ".punt-labs", "ethos"), 0o755))
+	out, gerr := exec.Command("git", "init", "-q", "-b", "main", repo).CombinedOutput()
+	require.NoError(t, gerr, string(out))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, resolve.ProjectEnabledFile), nil, 0o644))
+	// A nested rule un-ignores the local zone.
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+	g := filepath.Join(d, "g")
+	writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion - 1})
+
+	r := CheckStorage(resolve.Located{Store: repo, Checkout: repo}, g)
+	assert.Equal(t, "WARN", r.Status)
+	assert.Contains(t, r.Detail, "layout v", "the stale stamp is named")
+	assert.Contains(t, r.Detail, "local zone is not ignored", "the live finding is named too")
+}
