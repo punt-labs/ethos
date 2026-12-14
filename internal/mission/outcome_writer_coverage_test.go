@@ -21,26 +21,26 @@ func TestOutcomeWriterCheckpointsDetectRemovedCalls(t *testing.T) {
 	for _, tc := range []struct {
 		target, callee string
 	}{
-		{"internal/mission.Store.writeBytes", "writeBytesWithOutcome"},
-		{"internal/mission.Store.writeBytesWithOutcome", "guardWrite"},
-		{"internal/mission.writeContractBytes", "writeContractBytesWithOutcome"},
-		{"internal/mission.Store.writeContractNoteWithOutcome", "writeContractNoteAt"},
-		{"internal/mission.Store.writeContractNoteAt", "RedactedYAMLNotify"},
-		{"internal/mission.Store.writeContractNoteAt", "writeBytesWithOutcome"},
-		{"internal/mission.Store.writeResultsLockedNoteWithOutcome", "guardWrite"},
-		{"internal/mission.Store.withMissionLock", "withMissionLockWithOutcome"},
-		{"internal/mission.Store.withMissionLockWithOutcome", "withAuthorityLock"},
-		{"internal/mission.Store.withAuthorityLock", "withStateFileLock"},
-		{"internal/mission.restoreAtomicFile", "installAtomicFile"},
-		{"internal/mission.writeAtomicFile", "writeAtomicFileWithOutcome"},
-		{"internal/mission.writeAtomicFileWithOutcome", "writeAtomicFileWithWarning"},
-		{"internal/mission.writeAtomicFileWithWarning", "guardWrite"},
-		{"internal/mission.writeAtomicFileWithWarning", "installAtomicFile"},
-		{"internal/mission.Store.AppendReflection", "writeReflectionsLockedNote"},
-		{"internal/mission.Store.DisclaimDelegation", "DisclaimDelegationRecord"},
+		{"internal/mission.Store.writeBytes", "internal/mission.Store.writeBytesWithOutcome"},
+		{"internal/mission.Store.writeBytesWithOutcome", "internal/mission.guardWrite"},
+		{"internal/mission.writeContractBytes", "internal/mission.writeContractBytesWithOutcome"},
+		{"internal/mission.Store.writeContractNoteWithOutcome", "internal/mission.Store.writeContractNoteAt"},
+		{"internal/mission.Store.writeContractNoteAt", "internal/mission.RedactedYAMLNotify"},
+		{"internal/mission.Store.writeContractNoteAt", "internal/mission.Store.writeBytesWithOutcome"},
+		{"internal/mission.Store.writeResultsLockedNoteWithOutcome", "internal/mission.guardWrite"},
+		{"internal/mission.Store.withMissionLock", "internal/mission.Store.withMissionLockWithOutcome"},
+		{"internal/mission.Store.withMissionLockWithOutcome", "internal/mission.Store.withAuthorityLock"},
+		{"internal/mission.Store.withAuthorityLock", "internal/mission.Store.withStateFileLock"},
+		{"internal/mission.restoreAtomicFile", "internal/mission.installAtomicFile"},
+		{"internal/mission.writeAtomicFile", "internal/mission.writeAtomicFileWithOutcome"},
+		{"internal/mission.writeAtomicFileWithOutcome", "internal/mission.writeAtomicFileWithWarning"},
+		{"internal/mission.writeAtomicFileWithWarning", "internal/mission.guardWrite"},
+		{"internal/mission.writeAtomicFileWithWarning", "internal/mission.installAtomicFile"},
+		{"internal/mission.Store.AppendReflection", "internal/mission.Store.writeReflectionsLockedNote"},
+		{"internal/mission.Store.DisclaimDelegation", "internal/mission.DisclaimDelegationRecord"},
 	} {
 		t.Run(tc.target+"/"+tc.callee, func(t *testing.T) {
-			require.True(t, funcs[tc.target].callees[tc.callee], "mutation must remove a real production call")
+			require.True(t, calls(funcs[tc.target], tc.callee), "mutation must remove a real production call")
 			sources := loadSources(t, root)
 			require.Positive(t, removeCalls(t, funcs, sources, root, tc.target, tc.callee))
 			bad := checkWriters(scanSources(t, sources), writerRegistry, outOfScopePackages, chokePoints)
