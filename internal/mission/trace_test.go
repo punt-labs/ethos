@@ -296,10 +296,10 @@ func TestAppendTraceSummary_CreatesDir(t *testing.T) {
 
 	info, err := os.Stat(ethosDir)
 	if err != nil {
-		t.Fatalf(".ethos dir not created: %v", err)
+		t.Fatalf("ethos dir not created: %v", err)
 	}
 	if !info.IsDir() {
-		t.Fatalf(".ethos is not a directory")
+		t.Fatalf("ethos dir is not a directory")
 	}
 
 	// Verify the file exists and contains valid JSON.

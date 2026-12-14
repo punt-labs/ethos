@@ -136,7 +136,7 @@ func TestAcquireDelegationLock_BaseName(t *testing.T) {
 // TestAcquireDelegationLock_GlobalPath pins the DES-054 v5 storage
 // layout invariant: the per-delegation lock lives under the global
 // tree (<globalRoot>/delegations/<id>.lock), not under any repo's
-// .ethos directory. Two checkouts of the same repo must lock the
+// .punt-labs/ethos directory. Two checkouts of the same repo must lock the
 // same inode — the only way to guarantee that is to keep the lock
 // in the global tree.
 //
@@ -188,7 +188,7 @@ func TestWriteDelegationSkeleton_HappyPath(t *testing.T) {
 		repoRoot, ".punt-labs", "ethos", "missions", missionID, "delegations", delegationID, "record.yaml",
 	)
 	assert.Equal(t, want, recordPath,
-		"record.yaml must land under .ethos/missions/<mission>/delegations/<delegation-id>/")
+		"record.yaml must land under .punt-labs/ethos/missions/<mission>/delegations/<delegation-id>/")
 
 	info, err := os.Stat(recordPath)
 	require.NoError(t, err)

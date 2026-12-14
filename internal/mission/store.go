@@ -2943,7 +2943,7 @@ func (s *Store) withCreateLock(fn func() error) error {
 	// acquisition once the field is fully on v3.12+.
 	//
 	// When repoRoot resolves to the same tree as globalRoot (test
-	// fixtures and single-tree deployments after the .ethos →
+	// fixtures and single-tree deployments after the old root folder →
 	// .punt-labs/ethos relocation), the two lock paths point at the
 	// same inode and a second Flock(LOCK_EX) on the same FD-table
 	// entry blocks forever. Compare absolute paths first and skip

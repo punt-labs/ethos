@@ -1155,7 +1155,7 @@ func stageRepoRoot(t *testing.T) string {
 // session_id), and MISSION_ARTIFACTS_DIR (the per-delegation dir).
 //
 // The on-disk record.yaml is asserted at the expected path:
-// <repo>/.ethos/missions/<mission-id>/delegations/<NN>/record.yaml.
+// <repo>/.punt-labs/ethos/missions/<mission-id>/delegations/<NN>/record.yaml.
 func TestHandlePreToolUse_TierBDispatch(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -1789,7 +1789,7 @@ func stageContractWithDelegations(
 }
 
 // stageParentDelegationSkeleton writes a Tier B parent delegation
-// record on disk under repo/.ethos/missions/<m>/delegations/<d>/.
+// record on disk under repo/.punt-labs/ethos/missions/<m>/delegations/<d>/.
 // The skeleton lets the inheritance resolver Load the parent record
 // and read its Mission field — the resolver needs the missionID to
 // fetch the ancestor's contract.

@@ -114,7 +114,7 @@ func missionTestEnv(t *testing.T) string {
 
 	// Create a fake git repo so CheckoutRootIfAny() stops here instead
 	// of finding the real ethos repo — prevents trace writes from
-	// polluting the real .ethos/missions.jsonl.
+	// polluting the real .punt-labs/ethos/missions.jsonl.
 	repoDir := filepath.Join(tmp, "repo")
 	testhelpers.MakeGitDir(t, repoDir)
 	oldDir, err := os.Getwd()
@@ -131,7 +131,7 @@ func missionTestEnv(t *testing.T) string {
 	missionResultFile = ""
 	missionResultVerify = false
 	missionResultBase = "main"
-	missionExportDir = ".ethos/missions"
+	missionExportDir = ""
 	missionExportFull = false
 	resetDispatchFlags()
 	resetCorrectFlags()
@@ -143,7 +143,7 @@ func missionTestEnv(t *testing.T) string {
 		missionResultFile = ""
 		missionResultVerify = false
 		missionResultBase = "main"
-		missionExportDir = ".ethos/missions"
+		missionExportDir = ""
 		missionExportFull = false
 		resetDispatchFlags()
 		resetCorrectFlags()
@@ -1594,7 +1594,7 @@ func TestMissionShow_JSONSurfacesCorruptResultsAsWarnings(t *testing.T) {
 
 	// Corrupt the sibling results file. With DES-054 two-tree
 	// storage active, the per-mission dir lives under the repo tree
-	// (<repoRoot>/.ethos/missions/<id>/results.yaml).
+	// (<repoRoot>/.punt-labs/ethos/missions/<id>/results.yaml).
 	contractPath, err := ms.ContractPath(id)
 	require.NoError(t, err)
 	resultsFile := filepath.Join(filepath.Dir(contractPath), "results.yaml")
@@ -1781,7 +1781,7 @@ budget:
 
 	// Corrupt the sibling reflections file. With DES-054 two-tree
 	// storage active, the per-mission dir lives under the repo
-	// tree at <repoRoot>/.ethos/missions/<id>/reflections.yaml.
+	// tree at <repoRoot>/.punt-labs/ethos/missions/<id>/reflections.yaml.
 	reflectionsFile := filepath.Join(home, ".punt-labs", "ethos", "missions", id, "reflections.yaml")
 	require.NoError(t, os.WriteFile(reflectionsFile, []byte("this: is: not: valid: yaml: {[\n"), 0o600))
 
