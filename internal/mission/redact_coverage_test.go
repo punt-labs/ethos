@@ -38,39 +38,39 @@ import (
 // writer without being classified as in or out of scope still fails.
 //
 // What the rule proves. A function in an in-scope package is a writer if
-// it calls an os file-creating primitive or a registered sink. An
-// unregistered writer must call a redaction choke point (RedactedYAML,
-// RedactRecord, redactYAMLDoc, redactJSONLines, redactToolInput, Prose,
-// Body, Content and the others in chokePoints), and the data argument of
-// each os.WriteFile call (argument 1) and each sink call (the index
-// recorded in the registry; a sink without one fails) must contain a
-// choke-point call, directly or through a local variable assigned from
-// one. A redacted path or file name in another argument does not count.
-// append(a, b...) counts only if every argument is redacted; the one
-// exception is the first argument of x = append(x, ...), the variable being
-// assigned to. A "var x T" variable counts as redacted only if every
-// assignment to it is; a choke point held in a variable (f := r.Content)
-// counts when f is called. A writer that is added later and calls no choke
-// point fails by default, and each registered redactor entry must still
-// call the redactor it names.
+// it refers to an os file-creating primitive (called or held as a value,
+// including in a package-level var), writes to an *os.File it holds (Write,
+// WriteString, WriteAt, ReadFrom, io.Copy, io.WriteString), or calls a
+// registered sink. An unregistered writer must call a redaction choke point,
+// and the data argument of each write (os.WriteFile argument 1, a file write,
+// or the index recorded for a sink; a sink without one fails) must be made
+// only of choke-point output and literals. A choke point is named by package,
+// or by receiver type for a method (chokePoints), so a method of the same
+// name on another type does not count. Operands combine as redacted, neutral
+// (a literal) or raw: one raw operand of a concatenation, a call or an
+// append makes the whole raw. A redacted path in another argument does not
+// count. The first argument of x = append(x, ...) is the accumulator and adds
+// no bytes. A choke point held in a variable (f := r.Content) counts when f
+// is called. A function that opens a file and makes no write the scan
+// recognizes fails. A registered checkpoint that writes without a data index
+// fails, so each helper that passes a payload on carries its index and its
+// callers are checked.
 //
-// What the rule does not prove. It is intra-function and name-based: it
-// does not follow data across calls, and a helper that wraps a choke point
-// but returns raw bytes is accepted. It ignores statement order and
-// scope: x := Body(b); x = b, and a shadowing redeclaration of x, are not
-// caught, because any assignment from a choke point counts for a variable
-// not declared "var x T"; and acc = append(acc, Body(b)...); acc =
-// append(acc, b...) passes, because each assignment is judged alone and
-// their order is ignored. os.OpenFile,
-// Create and CreateTemp writers followed by f.Write keep only the weaker
-// presence rule (a choke-point call somewhere in the function). Functions
-// registered as sink, downstream or exempt skip the per-write check
-// entirely; their callers are checked instead. Whether the bytes on disk
-// are redacted is proved by the byte tests: store_redact_test.go,
-// migrate_redact_test.go, cmd/ethos/redact_test.go and
-// quarantine_test.go. This test makes "a new writer was added and nobody
-// routed it through the redactor" a build failure instead of a review
-// hope; it does not replace them.
+// What the rule does not prove. It is intra-function and name-based: it does
+// not follow data across calls, and a helper that wraps a choke point but
+// returns raw bytes is accepted. It resolves a method by the bare name of its
+// receiver type, not its package. It ignores statement order and scope:
+// x := Body(b); x = b, and a shadowing redeclaration of x, are not caught,
+// because any assignment from a choke point makes a variable not declared
+// "var x T" redacted. A field assignment (s.F = Prose(s.F)) and a callback
+// are not followed. Writes through fmt.Fprint*, bufio, a json.Encoder or a
+// subprocess are not seen. Functions registered exempt, guardOnly or
+// downstream skip the per-write check on a reason; each reason is an
+// assertion, and the byte tests are the proof: store_redact_test.go,
+// migrate_redact_test.go, scrub_redact_test.go, correction_redact_test.go,
+// cmd/ethos/redact_test.go and quarantine_test.go. This test makes "a new
+// writer was added and nobody routed it through the redactor" a build
+// failure instead of a review hope; it does not replace them.
 
 type writerClass int
 

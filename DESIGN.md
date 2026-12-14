@@ -14181,37 +14181,69 @@ its shape, bare or quoted, TOML, YAML or JSON. Pinned in
 
 PL-7 re-measured the Context above against main and found every listed
 writer redacting. Each row names the call that applies the redactor and the
-test that plants a home path, an address and a `ghp_` token and finds none on
-disk.
+test that plants a home path, an address and a token and finds none in the
+bytes the writer left. The last column says what those bytes are: **tracked**
+is a file under the shared record tree that is intended for Git, **local** is
+retained history in the untracked local zone, which reaches Git only when it
+is sealed and published under `record: full`.
 
-| Writer | Redactor call | Test |
-|---|---|---|
-| `contract.yaml` (`Store.Create`, `Update`) | `RedactedYAMLNotify`, `internal/mission/store.go` | `TestStore_Create_RedactsContract`, `TestStore_Update_RedactsContract` |
-| `results.yaml` (`AppendResult`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendResult_RedactsResult` |
-| `reflections.yaml` (`AppendReflection`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendReflection_RedactsReflection` |
-| delegation prompt and record | `RedactedYAMLNotify`, `delegation.go`; `PathRedactor.Content` for the prompt | `TestDelegationWriters_Redact` |
-| event log | `RedactRecordNotify`, `log.go` | `TestStore_Abandon_RedactsEventLog` |
-| `missions.jsonl` | `RedactRecordNotify` in `prepareTraceSummary`, `trace.go` | `TestAppendTraceSummary_Redacts` |
-| `ethos mission export` | `RedactedYAMLNotify`, `cmd/ethos/mission.go` | `TestMissionExport_RedactsLegacyRecords` |
-| publication and provenance | `RedactPublicationSnapshot` | `internal/mission` publication tests |
-| session audit line | `lineguard.RedactToolInputWith` (credential, path and per-tool address passes) | `TestAudit_NoToolPayloadLeaksToTheLiveFile`, `TestCLI_HookAuditLogRedactsThePayloadOnDisk` |
+| Writer | Redactor call | Test | Checks |
+|---|---|---|---|
+| `contract.yaml` (`Store.Create`, `Update`) | `RedactedYAMLNotify`, `internal/mission/store.go` | `TestStore_Create_RedactsContract`, `TestStore_Update_RedactsContract` | tracked |
+| `results.yaml` (`AppendResult`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendResult_RedactsResult` | tracked |
+| `reflections.yaml` (`AppendReflection`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendReflection_RedactsReflection` | tracked |
+| `corrections.yaml` (`Store.Correct`) | `RedactRecordNotify` at `correct.go`, then `RedactedYAMLNotify` at `correction_authority.go` | `TestCorrect_RedactsTheSharedCorrectionsRecord` | tracked |
+| delegation record and prompt | `RedactedYAMLNotify`, `delegation.go`; `PathRedactor.Content` for the prompt | `TestDelegationWriters_Redact` | record tracked, prompt local |
+| event log | `RedactRecordNotify`, `log.go` | `TestStore_Abandon_RedactsEventLog` | local (the live stream) |
+| `missions.jsonl` | `RedactRecordNotify` in `prepareTraceSummary`, `trace.go` | `TestAppendTraceSummary_Redacts` | tracked |
+| `ethos mission export` | `RedactedYAMLNotify`, `cmd/ethos/mission.go` | `TestMissionExport_RedactsLegacyRecords` | tracked |
+| publication and provenance | `RedactPublicationSnapshot`, `internal/provenance/publish.go` | `TestPublicationRedactsSelectedRecords` (`internal/provenance`): checks the files written and the blobs staged in the index | tracked |
+| ADRs (`adr.Store.Create`, `Update`) | `Store.prepare` applies `redact.Record`, `redact.Prose` and `redact.LeakRule`, `internal/adr/repository.go` | `TestRepositoryStore_RedactsAllFreeTextAndPreservesSemantics` | tracked |
+| session audit line | `lineguard.RedactToolInputWith` (credential, path and per-tool address passes) | `TestAudit_NoToolPayloadLeaksToTheLiveFile`, `TestCLI_HookAuditLogRedactsThePayloadOnDisk` | local (the live file) |
+| audit sentinel (`emitAuditSentinel`, `emitLegacySentinel`) | `redactReason`, `internal/hook/audit_sentinel.go` | `TestEmitAuditSentinel_RedactsReason`, `TestEmitLegacySentinel_RedactsReason` | local |
+| legacy-audit migration (`MigrateAudit`, `appendRawAuditLines`) | `redactLegacyLines`, `internal/hook/audit_repository.go` | `TestMigrateAudit_RedactsLegacyLines` | local (the session archive) |
+| `ethos mission migrate` | `redactYAMLDoc` and `redactJSONLines`, `internal/mission/migrate.go` | `TestMigrateMission_RedactsLegacyRecords` | tracked |
+| `ethos mission scrub` (`ScrubFiles`) | `PathRedactor.Content` and `redactYAMLDoc`, `internal/mission/scrub.go` | `TestScrubFiles_RemovesAHomePathAnAddressAndCredentials` | tracked |
 
-The credential pass is `redact.SecretsString`; `TestCredentialPatterns` holds
-one hit and one near miss for each family in decision 2. Every writer builds
-its bytes with `NewPathRedactor`, which fails closed when no home directory
-can be named.
+The credential pass is `redact.SecretsString`. `TestCredentialPatterns` holds
+one hit and one near miss for every family it ships, and
+`TestCredentialTable_CoversEveryFamily` parses `redact.go` so a new
+`tokenShapes` alternative or a new regexp variable without a row or a
+classification fails. Every writer builds its bytes with `NewPathRedactor`,
+which fails closed when no home directory can be named.
 
-`TestTrackedWritersAreRedacted` is the coverage invariant. It parses the
-non-test Go source of `cmd`, `internal` and `plugin`, and treats a function as
-a writer when it calls an `os` file-creating primitive (`WriteFile`,
-`OpenFile`, `Create`, `CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`)
-or a registered payload sink. A writer must either be registered with a reason
-(lock, global untracked state, sink, downstream of a redacting caller) or call
-a redaction function, and the data argument of each write must be fed by one.
-A package that is in neither the registry nor the out-of-scope list fails when
-it gains a writer, and a registry entry for a function that no longer writes
-fails as stale. `TestCheckWriters_Mutants` shows the checker failing for a
-stray write, a removed redactor call and a hollowed-out redaction function.
+`TestTrackedWritersAreRedacted` is the coverage invariant: a routing check,
+not a byte check. It parses the non-test Go source of `cmd`, `internal` and
+`plugin`. A function is a writer when it refers to an `os` file-creating
+primitive, called or held as a value (`WriteFile`, `OpenFile`, `Create`,
+`CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`), writes to an `*os.File`
+it holds (`Write`, `WriteString`, `WriteAt`, `ReadFrom`, `io.Copy`,
+`io.WriteString`), or calls a registered sink. This includes package-level
+`var x = func(...)` and `var x = os.Rename`. An unregistered writer must call a
+redaction choke point, and the data argument of each write must be made only
+of choke-point output and literals: one raw operand in a concatenation, or in
+an `append`, makes the whole argument raw. Choke points are qualified by
+package, or by receiver type for a method, so a `Content` method on another
+type does not count. A function that opens a file but writes through nothing
+the scan recognizes fails. A helper that passes a payload argument on is
+registered with that argument's index, and then each of its callers is checked
+instead. Functions registered `exempt`, `guardOnly` or `downstream` carry a
+reason and are not checked for data flow; `guardOnly` entries are the places
+the scan cannot follow the bytes (a field assignment, a callback, a multiple
+return) and each names why. `TestCheckWriters_Mutants` and
+`TestCheckWriters_BypassMutants` fail for a stray write, a removed redactor
+call, a hollowed-out redaction function, and each of eight bypass shapes the
+invariant review found.
+
+What the invariant does not prove: the bytes are redacted (the tests in the
+table do); that a registered `exempt` or `guardOnly` reason is true; any write
+made through `fmt.Fprint*`, `bufio`, a `json.Encoder`, a subprocess or a
+function value the scan cannot name; type identity beyond the bare type name
+(a method is matched as `PathRedactor.Body` whatever its package); a
+redaction applied by assigning to a struct field and then marshaling it; the
+order of assignments to one variable (any assignment from a choke point makes
+a variable redacted unless it was declared `var x T`); or a writer in a file
+that is not Go, such as a hook script.
 
 Audit addresses: `lineguard.RedactSensitiveContent` sweeps addresses from every
 string of every tool's input, at any depth and under any key, including a Grep
