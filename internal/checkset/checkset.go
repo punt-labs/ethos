@@ -22,6 +22,10 @@ type Set struct {
 	Name        string  `yaml:"name" json:"name"`
 	Description string  `yaml:"description,omitempty" json:"description,omitempty"`
 	Checks      []Check `yaml:"checks" json:"checks"`
+
+	// InvalidSnapshotSidecarReason is set by LoadForHandoff when the set's
+	// snapshot sidecar is rejected, whether or not it attached to a check.
+	InvalidSnapshotSidecarReason string `yaml:"-" json:"-"`
 }
 
 type Check struct {
