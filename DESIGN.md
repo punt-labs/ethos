@@ -14252,14 +14252,15 @@ key, including a Grep pattern, the path keys (`file_path`, `path`,
 still reduce to a keep-list. Object keys that collapse to one redacted key keep
 all their values (`[redacted-email]`, `[redacted-email]#2`, ...).
 `tool_input_hash` is computed over that swept form. Lines written before the
-change are not rewritten. The precondition evaluator sweeps the path it
-compares on both sides, the recorded Read and the path the precondition names,
-so a Read of a path holding an address still satisfies it. Credentials and home
+change are not rewritten. Two addresses sweep to the same text, so the
+precondition evaluator never matches on the swept form: a recorded Read whose
+path holds the token (or an address an older line kept) is ambiguous and
+satisfies nothing, and a required path holding an address is unsatisfiable and
+is reported as such. An ordinary path matches as before. Credentials and home
 paths are removed from every string. `TestAudit_NoToolPayloadLeaksToTheLiveFile`
 covers nine tool shapes; `TestRedactSensitiveContent_SweepsEveryStringOfEveryTool`,
 `_SweepsPathKeys` and `_SweepsMapKeys` pin the sweep, and
-`TestEvaluatePreconditions_ReadOfAPathHoldingAnAddressClears` pins the
-evaluator.
+`TestEvaluatePreconditions_AddressPathsNeverMatch` pins the evaluator.
 
 No tracked file under `.punt-labs/ethos` holds a user home path;
 `checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path
