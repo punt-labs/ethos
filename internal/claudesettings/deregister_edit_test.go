@@ -60,3 +60,21 @@ func TestDeregisterEditRefusesAnUnparseableFile(t *testing.T) {
 		t.Errorf("file changed: %q", got)
 	}
 }
+
+// An edit reports the permission bits it installed: the file's own, or 0644 for a new file.
+func TestEditsReportTheModeTheyInstalled(t *testing.T) {
+	root := t.TempDir()
+	path := writeSettings(t, root, `{"permissions":{"allow":["Read"]}}`)
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, edit, err := RegisterEdit(root, rules, nil, policy(t, root))
+	if err != nil || edit.Installed != 0o600 {
+		t.Fatalf("RegisterEdit = %+v, %v, want Installed 0600", edit, err)
+	}
+	fresh := t.TempDir()
+	_, _, created, err := RegisterEdit(fresh, rules, nil, policy(t, fresh))
+	if err != nil || created.Installed != 0o644 {
+		t.Fatalf("RegisterEdit new = %+v, %v, want Installed 0644", created, err)
+	}
+}

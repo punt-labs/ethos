@@ -14,6 +14,7 @@ type FileEdit struct {
 	Unverified bool
 	Existed    bool        // the file existed before the edit
 	Mode       os.FileMode // its permission bits before the edit, when it existed
+	Installed  os.FileMode // the permission bits the writer installed, read inside its locked edit
 	Before     []byte
 	After      []byte
 }

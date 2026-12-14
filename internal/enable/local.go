@@ -575,7 +575,7 @@ func appendExcludeRules(ctx context.Context, root string, tx *fileTransaction, p
 		}
 	}
 	return tx.recordApplied(path, layout.FileEdit{
-		Path: path, Changed: true, Existed: before.exists, Mode: before.mode, Before: before.data, After: after,
+		Path: path, Changed: true, Existed: before.exists, Mode: before.mode, Installed: before.mode, Before: before.data, After: after,
 	}, syncErr, keep...)
 }
 

@@ -154,7 +154,7 @@ func update(edit *layout.FileEdit, repoRoot string, rules map[string][]string, e
 		if len(cr) == 0 && len(ce) == 0 {
 			return confirmUnchanged(p, path, data)
 		}
-		edit.Existed, edit.Before, edit.After, edit.Mode = data != nil, data, out, mode
+		edit.Existed, edit.Before, edit.After, edit.Mode, edit.Installed = data != nil, data, out, mode, mode
 		err = writeAtomic(p, path, out, mode)
 		var applied *layout.InstallDurabilityError
 		if err == nil || errors.As(err, &applied) {

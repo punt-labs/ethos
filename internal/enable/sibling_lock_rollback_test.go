@@ -801,3 +801,54 @@ func TestRollbackReportsAnUnverifiedInstall(t *testing.T) {
 	tx.finish(&cause)
 	assert.Contains(t, cause.Error(), "left "+host+" as is: install location unverified")
 }
+
+// The mode the transaction expects to find is the mode the writer installed,
+// returned from inside its locked edit. A peer's chmod after the writer
+// released the lock is not ethos's mode, so rollback leaves the file.
+func TestRecordTakesTheInstalledModeFromTheWriterNotFromAReadBack(t *testing.T) {
+	root := physicalTempDir(t)
+	gitRun(t, root, "init", "-q")
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	host := filepath.Join(root, "CLAUDE.local.md")
+	require.NoError(t, os.WriteFile(host, []byte("mine\n"), 0o644))
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshotShared(host))
+	edit, err := claudemd.RegisterEdit(host, "@a.md", claudemd.WithRepository(p))
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(host, 0o600)) // a peer, after the lock was released
+	require.NoError(t, tx.recordApplied(host, edit, nil))
+
+	failure := errors.New("later failure")
+	tx.finish(&failure)
+	assert.Contains(t, readFile(t, host), "@a.md", "rollback overwrote a file whose mode a peer changed")
+	assert.Contains(t, failure.Error(), "changed after ethos wrote it")
+	info, serr := os.Stat(host)
+	require.NoError(t, serr)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "the peer's mode is kept")
+}
+
+// Consecutive edits of one file must agree on its mode as well as its bytes: a
+// peer chmod between them is an intervening change.
+func TestRecordTreatsAModeChangeBetweenEditsAsAPeerWrite(t *testing.T) {
+	root := physicalTempDir(t)
+	gitRun(t, root, "init", "-q")
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	host := filepath.Join(root, "CLAUDE.local.md")
+	require.NoError(t, os.WriteFile(host, []byte("mine\n"), 0o644))
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshotShared(host))
+	e1, err := claudemd.RegisterEdit(host, "@a.md", claudemd.WithRepository(p))
+	require.NoError(t, err)
+	require.NoError(t, tx.recordApplied(host, e1, nil))
+	require.NoError(t, os.Chmod(host, 0o600))
+	e2, err := claudemd.RegisterEdit(host, "@b.md", claudemd.WithRepository(p))
+	require.NoError(t, err)
+	require.NoError(t, tx.recordApplied(host, e2, nil))
+
+	failure := errors.New("later failure")
+	tx.finish(&failure)
+	assert.Contains(t, failure.Error(), "another process wrote it between two edits")
+	assert.Contains(t, readFile(t, host), "@b.md", "rollback overwrote a file a peer changed between edits")
+}

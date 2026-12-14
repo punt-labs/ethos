@@ -93,9 +93,11 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 		}
 		return nil
 	}
-	mode := os.FileMode(0o644)
-	if info, err := os.Lstat(e.Path); err == nil {
-		mode = info.Mode()
+	// The writer reports the mode it installed, read inside its locked edit. A
+	// read of the file here would take a peer's chmod for ethos's own.
+	mode := e.Installed
+	if mode == 0 {
+		mode = 0o644
 	}
 	if !had {
 		before := e.Before
@@ -137,7 +139,7 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 		t.written = map[string]writtenFile{}
 	}
 	prev := t.written[e.Path]
-	broken := prev.broken || had && (prev.state.exists != e.Existed || !bytes.Equal(prev.state.data, e.Before))
+	broken := prev.broken || had && (prev.state.exists != e.Existed || !bytes.Equal(prev.state.data, e.Before) || e.Existed && e.Mode != 0 && prev.state.mode.Perm() != e.Mode.Perm())
 	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, unverified: prev.unverified || e.Unverified, importLine: prev.importLine, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
 	return nil
 }

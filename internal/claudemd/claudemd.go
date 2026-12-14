@@ -136,12 +136,16 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 			}
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
+		// The mode is read under the lock, with the bytes, so the mode the edit
+		// installs and reports is the one the file held when it was read.
+		installed := mode
 		if data != nil {
 			if fi, serr := os.Stat(real); serr == nil {
-				edit.Mode = fi.Mode()
+				edit.Mode, installed = fi.Mode(), fi.Mode().Perm()
 			}
 		}
-		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
+		edit.Installed = installed
+		if err := writeAtomic(real, path, out, installed, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			var unverified *UnverifiedInstallError
 			edit.Unverified = errors.As(err, &unverified)
@@ -244,12 +248,16 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 			out = append(out, l...)
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
+		// The mode is read under the lock, with the bytes, so the mode the edit
+		// installs and reports is the one the file held when it was read.
+		installed := mode
 		if data != nil {
 			if fi, serr := os.Stat(real); serr == nil {
-				edit.Mode = fi.Mode()
+				edit.Mode, installed = fi.Mode(), fi.Mode().Perm()
 			}
 		}
-		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
+		edit.Installed = installed
+		if err := writeAtomic(real, path, out, installed, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			var unverified *UnverifiedInstallError
 			edit.Unverified = errors.As(err, &unverified)
