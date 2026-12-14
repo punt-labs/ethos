@@ -15,6 +15,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -198,7 +199,15 @@ func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
 
 // withGuard folds the personal zone guard into an Ensure result.
 func (o options) withGuard(ctx context.Context, roots resolve.Located, global string, res Result, err error) (Result, error) {
-	if release, busy := o.guardLocks(roots, global); busy {
+	release, busy, lerr := o.guardLocks(roots, global)
+	if lerr != nil {
+		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
+		res.Residuals = append(res.Residuals, actionableResidual(stepGitignore, "guard-lock",
+			"cannot take the repair lock: "+redact.Prose(lerr.Error()),
+			"fix the permissions of the machine-local zone (.punt-labs/local), then run any ethos command"))
+		return res, err
+	}
+	if busy {
 		res.Deferred = true
 		return res, err
 	} else if release != nil {
@@ -425,6 +434,7 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 
 	release, lerr := acquire(o.globalLockPath(global), o.lockWait)
 	if lerr != nil {
+		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
 		// Busy, or the lock file cannot be made: the holder is converting, or
 		// the next entry will. The caller continues.
 		return Result{}, nil
@@ -512,6 +522,7 @@ func cheapPass(ctx context.Context, names []string, roots resolve.Located, globa
 	}
 	release, lerr := acquire(o.globalLockPath(global), 0)
 	if lerr != nil {
+		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
 		return Result{}, nil // a hook never waits on a repair
 	}
 	defer release()
@@ -988,22 +999,29 @@ var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true,
 // personal guard that writes the exclude file and the index. busy is true when
 // another process holds one: the guard waits for the next command, as the pass
 // does. Where there is no guard to run it takes nothing.
-func (o options) guardLocks(roots resolve.Located, global string) (release func(), busy bool) {
+func (o options) guardLocks(roots resolve.Located, global string) (release func(), busy bool, failure error) {
 	if !o.personal || global == "" || roots.Err() != nil || roots.Checkout == "" {
-		return nil, false
+		return nil, false, nil
 	}
 	r, policy := repositoryTarget(roots)
 	if r == nil {
-		return nil, false
+		return nil, false, nil
 	}
 	relGlobal, err := acquire(o.globalLockPath(global), o.lockWait)
+	if err != nil && !errors.Is(err, errBusy) {
+		return nil, false, err
+	}
 	if err != nil {
-		return nil, true
+		return nil, true, nil
 	}
 	relRepo, err := repositoryLock(policy, o.lockWait)
+	if err != nil && !errors.Is(err, errBusy) {
+		relGlobal()
+		return nil, false, err
+	}
 	if err != nil {
 		relGlobal()
-		return nil, true
+		return nil, true, nil
 	}
-	return func() { relRepo(); relGlobal() }, false
+	return func() { relRepo(); relGlobal() }, false, nil
 }

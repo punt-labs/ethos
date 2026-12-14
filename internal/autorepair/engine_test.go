@@ -1058,3 +1058,23 @@ func TestGitignoreRewriteDoesNotWaitForALastingResidual(t *testing.T) {
 	r.ensure()
 	assert.Empty(t, r.ran, "the next command finds the stamp current and runs nothing")
 }
+
+// A lock the guard cannot take for a reason other than "held" is a residual
+// that names the cause, not a silent deferral.
+func TestPersonalGuardReportsAnUnusableLock(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	local := filepath.Join(r.store, ".punt-labs", "local")
+	require.NoError(t, os.RemoveAll(local))
+	require.NoError(t, os.WriteFile(local, []byte("not a directory\n"), 0o644))
+
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	var found bool
+	for _, rs := range res.Residuals {
+		if strings.Contains(rs.Reason, "cannot take the repair lock") {
+			found = true
+		}
+	}
+	assert.True(t, found, "residuals: %+v", res.Residuals)
+}
