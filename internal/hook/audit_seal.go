@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"time"
 
@@ -73,22 +74,29 @@ type WithheldRow struct {
 func (r SealResult) Notice() string {
 	var b strings.Builder
 	if r.Withheld > 0 {
-		var guarded, taken []string
+		var guarded []string
+		byReason := map[string][]string{}
 		for _, w := range r.WithheldRows {
 			row := fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS))
 			if w.Reason == "" {
 				guarded = append(guarded, row)
 			} else {
-				taken = append(taken, row)
+				byReason[w.Reason] = append(byReason[w.Reason], row)
 			}
 		}
+		reasons := make([]string, 0, len(byReason))
+		for reason := range byReason {
+			reasons = append(reasons, reason)
+		}
+		sort.Strings(reasons)
 		if len(guarded) > 0 {
 			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive (%s)\n",
 				len(guarded), strings.Join(guarded, ", "))
 		}
-		if len(taken) > 0 {
+		for _, reason := range reasons {
+			rows := byReason[reason]
 			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: %s; they stay in the local archive (%s)\n",
-				len(taken), withheldNameTaken, strings.Join(taken, ", "))
+				len(rows), reason, strings.Join(rows, ", "))
 		}
 	}
 	if len(r.PublishedBefore) > 0 {

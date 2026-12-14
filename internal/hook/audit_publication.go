@@ -56,6 +56,19 @@ func pendingWithheld(p layout.Policy, s audit.Stream, ts []int64) ([]int64, *wit
 	return pendingReported(p, s, "withheld", ts)
 }
 
+// pendingOrWarn is pendingReported for a seal that must go on without its
+// record: a record it cannot read is a warning naming the path, every row is
+// reported, and none is recorded, so the rows are reported again next time. A
+// record never blocks a commit.
+func pendingOrWarn(p layout.Policy, s audit.Stream, kind string, ts []int64) ([]int64, *withheldCursor) {
+	fresh, cursor, err := pendingReported(p, s, kind, ts)
+	if err != nil {
+		fmt.Fprintf(sealDiag, "ethos: audit seal: %v; its rows are reported again at the next seal\n", err)
+		return ts, nil
+	}
+	return fresh, cursor
+}
+
 // pendingReported is pendingWithheld for any kind of row a seal reports once;
 // each kind has its own record.
 func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) ([]int64, *withheldCursor, error) {

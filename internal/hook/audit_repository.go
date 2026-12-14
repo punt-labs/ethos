@@ -137,15 +137,12 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			streamOpts := opts
 			streamOpts.predated = &before
 			n, dir, err := sealPolicyStream(ctx, p, s, now, streamOpts, bounded)
-			if fresh, cursor, cerr := pendingReported(p, s, "predated", before); cerr != nil {
-				err = errors.Join(err, cerr)
-			} else {
-				for _, ts := range fresh {
-					res.PublishedBefore = append(res.PublishedBefore, WithheldRow{Stream: streamLabel(s), TS: ts})
-				}
-				if cursor != nil {
-					res.cursors = append(res.cursors, *cursor)
-				}
+			fresh, cursor := pendingOrWarn(p, s, "predated", before)
+			for _, ts := range fresh {
+				res.PublishedBefore = append(res.PublishedBefore, WithheldRow{Stream: streamLabel(s), TS: ts})
+			}
+			if cursor != nil {
+				res.cursors = append(res.cursors, *cursor)
 			}
 			res.LinesSealed += n
 			if n > 0 {
@@ -452,7 +449,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	// as withheld. Read lazily, since most seals meet no such row.
 	var headDirty map[string]bool
 	var predated []int64
-	collided := map[int64]bool{} // withheld because its own file name is taken
+	reasons := map[int64]string{} // why a withheld row is not the guard's: its name is taken, or its payload is unreadable
 	type row struct {
 		l   audit.Line
 		key string
@@ -480,6 +477,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 			canon, err := audit.CanonicalPayload(l.Raw)
 			if err != nil {
 				withheld = append(withheld, l.TS)
+				reasons[l.TS] = "payload unreadable: " + err.Error()
 				continue
 			}
 			key := fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(canon))
@@ -561,7 +559,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				}
 				if oneTaken {
 					withheld = append(withheld, r.l.TS)
-					collided[r.l.TS] = true
+					reasons[r.l.TS] = withheldNameTaken
 					continue
 				}
 				published[r.key] = true
@@ -585,22 +583,14 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 			return pub, err
 		}
 	}
-	fresh, cursor, err := pendingWithheld(p, s, withheld)
-	if err != nil {
-		return pub, err
-	}
+	fresh, cursor := pendingOrWarn(p, s, "withheld", withheld)
 	for _, ts := range fresh {
 		w := WithheldRow{Stream: streamLabel(s), TS: ts}
-		if collided[ts] {
-			w.Reason = withheldNameTaken
-		}
+		w.Reason = reasons[ts]
 		pub.withheld = append(pub.withheld, w)
 	}
 	pub.cursor = cursor
-	before, beforeCursor, err := pendingReported(p, s, "predated-head", predated)
-	if err != nil {
-		return pub, err
-	}
+	before, beforeCursor := pendingOrWarn(p, s, "predated-head", predated)
 	for _, ts := range before {
 		pub.predated = append(pub.predated, WithheldRow{Stream: streamLabel(s), TS: ts})
 	}
