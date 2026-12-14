@@ -29,9 +29,10 @@ import (
 //     object key of its input, at any depth and under any key, so a Grep
 //     pattern, a path or a field of an MCP tool this code has never seen
 //     cannot carry an address into a sealed line. Keys that collapse to one
-//     redacted key keep all their values (a "#2" suffix). The precondition
-//     evaluator sweeps the paths it compares the same way, so a Read of a path
-//     holding an address still satisfies a require_read of it.
+//     redacted key keep all their values (a "#2" suffix). Different addresses
+//     sweep to the same text, so the precondition evaluator never matches a path
+//     that holds an address: a required one is unsatisfiable and a recorded one
+//     is ambiguous (it satisfies nothing).
 //
 // A third pass, redact.SecretsValue, runs first over every string whatever
 // its key (except the file paths in pathKeys, which get the address sweep
@@ -218,8 +219,10 @@ func RedactSensitiveContent(toolName string, input map[string]any) (map[string]a
 // input, at any depth and under any key, the path keys included. Sealed audit
 // lines are published into git under record: full, so a key no policy names (a
 // Grep pattern, a field of an MCP tool this code has never seen) cannot be
-// trusted to hold no address. The precondition evaluator sweeps the paths it
-// compares in the same way. The input map is not modified.
+// trusted to hold no address. A swept path cannot be matched back to the path
+// it came from, so the precondition evaluator treats a required path holding an
+// address as unsatisfiable and a recorded one as ambiguous. The input map is
+// not modified.
 func sweepEveryString(input map[string]any) (map[string]any, bool) {
 	return sweepKeys(input, func(k string, v any) (any, bool) {
 		return sweepPII(v, modeFor(SweepPrompt, k))

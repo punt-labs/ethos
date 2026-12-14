@@ -60,6 +60,25 @@ func TestRedactSensitiveContent_SweepsPathKeys(t *testing.T) {
 	assert.Equal(t, in, out)
 }
 
+// TestCredentialPassLine_SweepsAPreviewWithoutAnObjectInput: the v3.11.0 line
+// kept only tool_input_preview, and a damaged one can hold a string
+// tool_input. With no object to derive the preview from, both are swept as
+// plain strings.
+func TestCredentialPassLine_SweepsAPreviewWithoutAnObjectInput(t *testing.T) {
+	for _, tc := range []struct{ name, line string }{
+		{"preview only", `{"ts":"1","tool":"Bash","tool_input_preview":"git config user.email bob@x.com"}`},
+		{"string input", `{"ts":"1","tool":"Bash","tool_input":"git config user.email bob@x.com"}`},
+		{"string input and preview", `{"ts":"1","tool":"Bash","tool_input":"bob@x.com","tool_input_preview":"bob@x.com"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, changed, _ := CredentialPassLine([]byte(tc.line), false)
+			require.True(t, changed)
+			assert.NotContains(t, string(out), "bob@x.com")
+			assert.Contains(t, string(out), redact.EmailToken)
+		})
+	}
+}
+
 // TestSweepKeys_ManyCollapsingKeysAreLinear: the sweep runs inside a
 // synchronous hook, so N address keys that collapse to one name must not cost
 // N² suffix probes. 20,000 keys took tens of seconds when each key restarted
