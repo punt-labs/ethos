@@ -96,6 +96,11 @@ func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opt
 
 func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions) (SealResult, error) {
 	ctx := context.Background()
+	// The staged-copy scan runs before the archival budget starts, so a slow
+	// scan that finds nothing leaves the archival its whole budget.
+	if err := blockOnStagedCopy(ctx, p, opts); err != nil {
+		return SealResult{}, err
+	}
 	bounded := opts.CommitBudget > 0 && !opts.DryRun
 	if bounded {
 		var cancel context.CancelFunc
@@ -103,6 +108,23 @@ func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, o
 		defer cancel()
 	}
 	return sealPolicyStreamsContext(ctx, p, streams, now, opts, bounded)
+}
+
+// blockOnStagedCopy is the pre-commit seal's first step: it refuses a staged
+// copy the guard would change before anything else, so the user sees the
+// command that unstages it first. The scan is bounded by git's own deadline, and
+// its failure is never "allow". Only an index git cannot read is left to the
+// publication transaction, which reports it with the right words. Every other
+// caller archives first and finds the copy at publication.
+func blockOnStagedCopy(ctx context.Context, p layout.Policy, opts SealOptions) error {
+	if !opts.BlockStaged || opts.DryRun || p.RecordMode() != layout.RecordFull {
+		return nil
+	}
+	var unreadable *indexUnreadable
+	if err := refuseDirtyStaged(ctx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
+		return fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+	}
+	return nil
 }
 
 // streamArchive names a sealed stream and the archive directory holding it.
@@ -115,18 +137,6 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	var res SealResult
 	var archives []streamArchive
 	var archiveErrors []error
-	// The pre-commit seal blocks the commit on a staged copy the guard would
-	// change before it does anything else, so the user sees the command that
-	// unstages it first. The scan is bounded by git's own deadline, not the
-	// archival budget, and its failure is never "allow". Only an index git cannot
-	// read is left to the publication transaction, which reports it with the right
-	// words. Every other caller archives first and finds the copy at publication.
-	if opts.BlockStaged && !opts.DryRun && p.RecordMode() == layout.RecordFull {
-		var unreadable *indexUnreadable
-		if err := refuseDirtyStaged(context.WithoutCancel(ctx), p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
-			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
-		}
-	}
 	for _, s := range streams {
 		if ctx.Err() != nil {
 			archiveErrors = append(archiveErrors, fmt.Errorf("commit audit seal budget exhausted; remaining live data retained: %w", ctx.Err()))
