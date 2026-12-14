@@ -118,18 +118,12 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	// A staged copy the guard would change blocks the commit before the seal does
 	// anything else, so the user sees the command that unstages it first.
 	if !opts.DryRun && p.RecordMode() == layout.RecordFull {
-		var planned []streamArchive
-		for _, s := range streams {
-			dir, err := audit.ArchiveDir(p, s, sealDate(p, s, now, opts))
-			if err != nil {
-				return res, fmt.Errorf("locating the archive of %s: %w", s.Key(), err)
-			}
-			planned = append(planned, streamArchive{s, dir})
-		}
-		// Only a refusal counts here. An index this cannot read is reported, with
-		// the right words, by the publication transaction that repeats the check.
-		var refusal *stagedRefusal
-		if err := refuseDirtyStaged(ctx, p, planned, gitenv.ActualIndexEnv); errors.As(err, &refusal) {
+		// The scan is bounded by git's own deadline, not by the archival budget,
+		// and its failure is never "allow": a timeout blocks the commit. Only an
+		// index git cannot read at all is left to the publication transaction,
+		// which reports it with the right words.
+		var unreadable *indexUnreadable
+		if err := refuseDirtyStaged(context.WithoutCancel(ctx), p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
 			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
 		}
 	}
@@ -229,7 +223,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	res.ChunksStaged = len(publish)
 	// A staged copy the guard would change is not the seal's to touch: it blocks
 	// the commit, and tx is closed without committing, so nothing has changed.
-	if err := refuseDirtyStaged(publicationCtx, p, archives, tx.Env); err != nil {
+	if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	if err := commitIndex(tx); err != nil {

@@ -156,7 +156,8 @@ func TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree(t *testing.T)
 // alone collides with different bytes. The seal only adds. A copy that is only
 // staged holds an address and blocks the commit. A committed copy is history:
 // the commit succeeds, the copy is untouched, it is reported as published before
-// the current guard, and the clean rows go under names of their own.
+// the current guard, and its clean rows, which it already holds, are not
+// published again.
 func TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 	for _, committed := range []bool{false, true} {
 		name := "staged"
@@ -191,11 +192,10 @@ func TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 			assert.NotContains(t, out, "audit conflict")
 			assert.Contains(t, out, "published before the current guard")
 			assert.Equal(t, string(chunk), gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(oldRel)), "the committed copy is untouched")
-			single := func(ts int64) string {
-				return filepath.ToSlash(filepath.Join(filepath.Dir(oldRel), audit.SessionChunkFile(ts, ts)))
-			}
-			assert.Contains(t, gitIn(t, root, "show", "HEAD:"+single(1000)), `"file_path":"a.go"`)
-			assert.Contains(t, gitIn(t, root, "show", "HEAD:"+single(3000)), `"file_path":"b.go"`)
+			// The committed copy already holds the clean rows at 1000 and 3000, so
+			// they are published and are not staged again under names of their own.
+			assert.Equal(t, filepath.ToSlash(oldRel), strings.TrimSpace(gitIn(t, root, "ls-tree", "-r", "--name-only", "HEAD", "--", filepath.ToSlash(filepath.Dir(oldRel)))),
+				"no clean row is published a second time")
 		})
 	}
 }

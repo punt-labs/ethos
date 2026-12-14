@@ -14400,12 +14400,23 @@ the index (`git ls-files -s`) and HEAD (`git ls-tree -r`) by blob id, never from
 the work tree and never from git's rename detection. Four cases follow.
 
 1. A path the seal would publish that already holds a different entry (index or
-   HEAD, clean or dirty) is taken. The seal falls back to one row per file, each
+   HEAD, clean or dirty) is taken. So is a path with an entry at any ancestor
+   path (a file where its directory must be) or any descendant path (a directory
+   where the file must be), because `git add` would replace it
+   (`TestSealNeverTakesAPathHoldingAFileAtAnAncestorOrADescendant`). The ancestors
+   are read in one `git cat-file --batch-check`. The seal falls back to one row per file, each
    named by its own timestamp; a row whose own name is also taken is withheld
    with the reason "name taken by a different published copy" and reported.
-2. A staged copy at any audit path of the stream that the guard would change, in
-   any dated directory of the stream (the archive's and every one the index
-   names), including one the user staged by hand, blocks the commit. The seal
+2. A staged copy at any audit path that the guard would change, of any session
+   or mission the index holds (an archive or a work-tree directory is not
+   needed: the scan is one `git ls-files -s` over the audit roots, one `git
+   ls-tree` of HEAD and one `git cat-file --batch` of the candidate blobs, the
+   same number of git processes for 3 sessions and 200,
+   `TestStagedCopyScanCostsTheSameForAnyNumberOfSessions`,
+   `TestSealBlocksAStagedAddressCopyOfAStreamOnlyTheIndexHolds`), including one
+   the user staged by hand, blocks the commit. The scan runs before the archival
+   budget starts, on git's own deadline, and a failure or timeout of it blocks
+   the commit; it is never read as "allow". The seal
    changes nothing and prints each path with `git restore --staged <path>`, or
    `git rm --cached <path>` when HEAD lacks it. The user's bytes stay where they
    were in the work tree, the index and the archive
@@ -14431,7 +14442,12 @@ commit, and reports it once as published before the current guard
 `TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard`). Rows HEAD holds
 in clean chunks of any of the stream's dated directories also count as
 published, so a later seal does not publish them again
-(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). A
+(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). The
+rows of a HEAD chunk are judged one by one: a clean row counts as published even
+when its chunk also holds a row the guard would change, so a chunk whose
+endpoints are clean and whose interior row an earlier release failed to redact
+is not published again under new names
+(`TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide`). A
 publication name never blocks a commit and is never overwritten
 (`TestFullPublicationNeverTakesACommittedChunksName`,
 `TestFullPublicationWithholdsARowWhoseOwnNameIsTaken`,

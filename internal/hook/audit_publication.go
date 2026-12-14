@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -9,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
@@ -92,14 +95,16 @@ func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) (
 type treeEntry struct{ mode, blob string }
 
 // refuseDirtyStaged fails, changing nothing, when the index stages at an audit
-// path of a stream this run archived a copy that the guard would change and
-// that HEAD does not already hold. The seal only adds to the index: such a copy
-// is the user's (a release that did not sweep some field staged it, or a person
-// did), so the seal does not unstage, replace or import it. It names each path
-// with the command that unstages it, and the commit is blocked until they run.
+// path (a session or mission chunk) a copy that the guard would change and that
+// HEAD does not already hold. The seal only adds to the index: such a copy is the
+// user's (a release that did not sweep some field staged it, or a person did), so
+// the seal does not unstage, replace or import it. It names each path with the
+// command that unstages it, and the commit is blocked until they run.
 //
-// Every dated directory of the stream is scanned, including one that the index
-// holds and neither the archive nor the work tree does: the index says. A path
+// The scan reads the index, not the file system: one `git ls-files -s` over the
+// audit roots, one `git ls-tree` of HEAD, and one `git cat-file --batch` for
+// every candidate blob, so it costs the same number of git processes for one
+// stream or a thousand, and finds a stream that only the index holds. A path
 // whose staged blob is HEAD's own is history, not this commit's, and never
 // blocks; the rows of it that the guard would change are reported once by the
 // seal as published before the current guard. A path in a merge conflict
@@ -109,136 +114,102 @@ type treeEntry struct{ mode, blob string }
 // index (indexEnv), so a user sees the commands before any other refusal. And in
 // the publication transaction, against tx's candidate index with the index lock
 // held, so what is classified is what the commit then takes.
-func refuseDirtyStaged(ctx context.Context, p layout.Policy, archives []streamArchive, indexEnv func() ([]string, error)) error {
+func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]string, error)) error {
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
-	git := func(args ...string) ([]byte, error) {
-		env, err := indexEnv()
-		if err != nil {
-			return nil, err
-		}
-		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
-	}
-	type scan struct {
-		stream audit.Stream
-		dir    string // slash path relative to the checkout
-	}
-	var scans []scan
-	seenDir := map[string]bool{}
-	add := func(s audit.Stream, dir string) {
-		if k := s.Key() + "\x00" + dir; !seenDir[k] {
-			seenDir[k] = true
-			scans = append(scans, scan{stream: s, dir: dir})
-		}
-	}
-	slashDir := func(d string) (string, error) {
-		rel, err := filepath.Rel(audit.ArchiveRoot(p), d)
-		if err != nil {
-			return "", err
-		}
-		dirRel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
-		if err != nil {
-			return "", err
-		}
-		return filepath.ToSlash(dirRel), nil
-	}
-	for _, e := range archives {
-		d, err := slashDir(e.dir)
-		if err != nil {
-			return err
-		}
-		add(e.stream, d)
-		dirs, err := audit.StreamDirs(p, e.stream)
-		if err != nil {
-			return fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
-		}
-		for _, sd := range dirs {
-			if r, err := filepath.Rel(audit.ArchiveRoot(p), sd); err == nil && filepath.IsLocal(r) {
-				d, err := slashDir(sd)
-				if err != nil {
-					return err
-				}
-				add(e.stream, d)
-			}
-		}
-		if e.stream.Namespace == audit.MissionNS {
-			continue
-		}
-		sessions, err := slashDir(filepath.Dir(e.dir))
-		if err != nil {
-			return err
-		}
-		out, err := git("ls-files", "-z", "--", sessions)
-		if err != nil {
-			return fmt.Errorf("listing the staged audit copies of %s: %w", e.stream.Key(), err)
-		}
-		for _, rec := range strings.Split(string(out), "\x00") {
-			if rec == "" {
-				continue
-			}
-			if d := path.Dir(rec); path.Dir(d) == sessions && audit.SessionDirMatches(path.Base(d), e.stream.Session) {
-				add(e.stream, d)
-			}
-		}
-	}
 	env, err := indexEnv()
 	if err != nil {
+		return &indexUnreadable{err}
+	}
+	run := func(stdin io.Reader, args ...string) ([]byte, error) {
+		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin})
+	}
+	rel, err := filepath.Rel(checkout, p.CheckoutRecordRoot())
+	if err != nil {
 		return err
+	}
+	root := filepath.ToSlash(rel)
+	roots := []string{root + "/sessions", root + "/missions"}
+	// One listing of the index under the audit roots names every staged copy of
+	// every stream, whether or not the archive or the work tree knows it.
+	out, err := run(nil, append([]string{"ls-files", "-s", "-z", "--"}, roots...)...)
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && !errors.Is(err, gitenv.ErrTimeout) && !errors.Is(err, gitenv.ErrInterrupted) {
+			return &indexUnreadable{err}
+		}
+		return fmt.Errorf("listing the staged audit copies: %w", err)
+	}
+	staged := map[string]treeEntry{}
+	for _, rec := range strings.Split(string(out), "\x00") {
+		meta, name, ok := strings.Cut(rec, "\t")
+		if !ok {
+			continue
+		}
+		if _, owned := auditCopyNS(root, name); !owned {
+			continue
+		}
+		f := strings.Fields(meta)
+		if len(f) != 3 {
+			continue
+		}
+		if f[2] != "0" {
+			return &stagedRefusal{fmt.Sprintf("%s is in a merge conflict; resolve the merge conflict first, then commit again", name)}
+		}
+		staged[name] = treeEntry{mode: f[0], blob: f[1]}
 	}
 	hasHead, err := headExists(env, checkout)
 	if err != nil {
 		return err
 	}
+	head := map[string]treeEntry{}
+	if hasHead && len(staged) > 0 {
+		tree, err := run(nil, append([]string{"ls-tree", "-r", "-z", "HEAD", "--"}, roots...)...)
+		if err != nil {
+			return fmt.Errorf("listing the committed audit copies: %w", err)
+		}
+		for _, rec := range strings.Split(string(tree), "\x00") {
+			meta, name, ok := strings.Cut(rec, "\t")
+			if f := strings.Fields(meta); ok && len(f) == 3 && f[1] == "blob" {
+				head[name] = treeEntry{mode: f[0], blob: f[2]}
+			}
+		}
+	}
 	type blocked struct {
 		name   string
 		inHead bool
 	}
+	var names []string
+	for name, e := range staged {
+		// A blob HEAD shares is history. A symlink or a gitlink is no copy of
+		// audit rows, and a gitlink's object is not in this repository.
+		if he, ok := head[name]; ok && he.blob == e.blob || e.mode != "100644" && e.mode != "100755" {
+			continue
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
 	var found []blocked
-	for _, sc := range scans {
-		unmerged, err := git("ls-files", "-u", "-z", "--", sc.dir)
-		if err != nil {
-			return fmt.Errorf("listing unmerged audit copies under %s: %w", sc.dir, err)
-		}
-		for _, rec := range strings.Split(string(unmerged), "\x00") {
-			if _, name, ok := strings.Cut(rec, "\t"); ok && ownsChunk(sc.stream, sc.dir, name) {
-				return &stagedRefusal{fmt.Sprintf("%s is in a merge conflict; resolve the merge conflict first, then commit again", name)}
-			}
-		}
-		staged, err := listTree(git, sc.dir, "ls-files", "-s", "-z")
-		if err != nil {
+	if len(names) > 0 {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
-		head := map[string]treeEntry{}
-		if hasHead {
-			if head, err = listTree(git, sc.dir, "ls-tree", "-r", "-z", "HEAD"); err != nil {
-				return err
-			}
+		bodies, err := readBlobs(run, stagedBlobs(staged, names))
+		if err != nil {
+			return fmt.Errorf("reading the staged audit copies: %w", err)
 		}
-		names := make([]string, 0, len(staged))
-		for name := range staged {
-			if ownsChunk(sc.stream, sc.dir, name) {
-				names = append(names, name)
-			}
-		}
-		sort.Strings(names)
-		guard := LiveLineGuard(p, sc.stream.Namespace)
+		guards := map[audit.Namespace]audit.LineGuard{}
 		for _, name := range names {
-			he, inHead := head[name]
-			if inHead && he.blob == staged[name].blob {
-				continue
-			}
-			// A symlink or a gitlink is no copy of audit rows; it has no row to
-			// read, and a gitlink's object is not in this repository.
-			if m := staged[name].mode; m != "100644" && m != "100755" {
-				continue
-			}
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			b, err := git("cat-file", "blob", staged[name].blob)
-			if err != nil {
-				return fmt.Errorf("reading staged audit copy %s: %w", name, err)
+			ns, _ := auditCopyNS(root, name)
+			guard, ok := guards[ns]
+			if !ok {
+				guard = LiveLineGuard(p, ns)
+				guards[ns] = guard
 			}
-			if copyHoldsChange(guard, b) {
+			if copyHoldsChange(guard, bodies[staged[name].blob]) {
+				_, inHead := head[name]
 				found = append(found, blocked{name: name, inHead: inHead})
 			}
 		}
@@ -263,6 +234,93 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, archives []streamAr
 type stagedRefusal struct{ msg string }
 
 func (e *stagedRefusal) Error() string { return e.msg }
+
+// indexUnreadable is a failure of git to read the index at all (an empty or
+// corrupt file). The pre-pass leaves it to the publication transaction, which
+// reports it with the index lock held; every other error, a timeout included,
+// stops the seal.
+type indexUnreadable struct{ err error }
+
+func (e *indexUnreadable) Error() string { return "reading the index: " + e.err.Error() }
+func (e *indexUnreadable) Unwrap() error { return e.err }
+
+// gitRun runs the git commands of the staged-copy scan. Tests count the calls.
+var gitRun = gitenv.Run
+
+// auditCopyNS reports whether name, a slash path relative to the checkout, is a
+// chunk file of a session (root/sessions/<date>-<id>/<chunk>) or of a mission
+// (root/missions/<mission>/<chunk>), and which kind.
+func auditCopyNS(root, name string) (audit.Namespace, bool) {
+	rest, ok := strings.CutPrefix(name, root+"/")
+	if !ok {
+		return 0, false
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) != 3 {
+		return 0, false
+	}
+	switch parts[0] {
+	case "sessions":
+		d := parts[1]
+		n := len(audit.SessionDateFormat)
+		if len(d) <= n+1 || !audit.SessionDirMatches(d, d[n+1:]) {
+			return 0, false
+		}
+		_, kind := audit.Classify(parts[2], audit.SessionNS)
+		return audit.SessionNS, kind == audit.KindValid
+	case "missions":
+		_, kind := audit.Classify(parts[2], audit.MissionNS)
+		return audit.MissionNS, kind == audit.KindValid
+	}
+	return 0, false
+}
+
+// stagedBlobs returns the distinct blob ids of names, in order.
+func stagedBlobs(staged map[string]treeEntry, names []string) []string {
+	var blobs []string
+	seen := map[string]bool{}
+	for _, n := range names {
+		if b := staged[n].blob; !seen[b] {
+			seen[b] = true
+			blobs = append(blobs, b)
+		}
+	}
+	return blobs
+}
+
+// readBlobs returns the bytes of every blob in one git process
+// (cat-file --batch), so the cost is not a function of how many there are.
+func readBlobs(run func(io.Reader, ...string) ([]byte, error), blobs []string) (map[string][]byte, error) {
+	out, err := run(strings.NewReader(strings.Join(blobs, "\n")+"\n"), "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	r := bufio.NewReader(bytes.NewReader(out))
+	bodies := make(map[string][]byte, len(blobs))
+	for _, blob := range blobs {
+		header, err := r.ReadString('\n')
+		if err != nil {
+			return nil, fmt.Errorf("reading the header of blob %s: %w", blob, err)
+		}
+		f := strings.Fields(header)
+		if len(f) != 3 || f[1] != "blob" {
+			return nil, fmt.Errorf("blob %s: %s", blob, strings.TrimSpace(header))
+		}
+		size, err := strconv.Atoi(f[2])
+		if err != nil || size < 0 {
+			return nil, fmt.Errorf("blob %s: bad size %q", blob, f[2])
+		}
+		body := make([]byte, size)
+		if _, err := io.ReadFull(r, body); err != nil {
+			return nil, fmt.Errorf("reading blob %s: %w", blob, err)
+		}
+		if _, err := r.ReadByte(); err != nil { // the newline after the body
+			return nil, fmt.Errorf("reading blob %s: %w", blob, err)
+		}
+		bodies[blob] = body
+	}
+	return bodies, nil
+}
 
 // commitIndex installs tx. It is a variable-free wrapper so a test can make the
 // install fail after the checks have run.
@@ -324,7 +382,13 @@ func recordedDiffers(env []string, checkout, name string, data []byte) (bool, er
 	var staged *treeEntry
 	for _, rec := range strings.Split(string(out), "\x00") {
 		meta, n, ok := strings.Cut(rec, "\t")
-		if !ok || n != name {
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(n, name+"/") {
+			return true, nil // the index holds a directory where the file would go
+		}
+		if n != name {
 			continue
 		}
 		f := strings.Fields(meta)
@@ -343,8 +407,17 @@ func recordedDiffers(env []string, checkout, name string, data []byte) (bool, er
 		}
 	}
 	hasHead, err := headExists(env, checkout)
-	if err != nil || !hasHead {
+	if err != nil {
 		return false, err
+	}
+	// A file where a directory of the new path must be, or a directory where the
+	// new file must be, is a different entry at that name: `git add` would
+	// replace it.
+	if taken, err := ancestorHeld(env, checkout, name, hasHead); err != nil || taken {
+		return taken, err
+	}
+	if !hasHead {
+		return false, nil
 	}
 	tree, err := git("ls-tree", "-z", "HEAD", "--", name)
 	if err != nil {
@@ -359,14 +432,48 @@ func recordedDiffers(env []string, checkout, name string, data []byte) (bool, er
 	return false, nil
 }
 
+// ancestorHeld reports whether the index (at any stage) or HEAD holds a file, a
+// symlink or a gitlink at a proper ancestor of name. One git process answers for
+// every ancestor: cat-file --batch-check reads `:<stage>:<path>` as an index
+// entry and `HEAD:<path>` as a tree entry, and says "missing" or "tree" for a
+// directory.
+func ancestorHeld(env []string, checkout, name string, hasHead bool) (bool, error) {
+	if strings.Contains(name, "\n") {
+		return false, fmt.Errorf("audit path %q holds a newline", name)
+	}
+	var specs []string
+	for a := path.Dir(name); a != "." && a != "/"; a = path.Dir(a) {
+		for stage := 0; stage <= 3; stage++ {
+			specs = append(specs, fmt.Sprintf(":%d:%s", stage, a))
+		}
+		if hasHead {
+			specs = append(specs, "HEAD:"+a)
+		}
+	}
+	if len(specs) == 0 {
+		return false, nil
+	}
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"cat-file", "--batch-check"}, Stdin: strings.NewReader(strings.Join(specs, "\n") + "\n")})
+	if err != nil {
+		return false, fmt.Errorf("looking for a file at an ancestor of %s: %w", name, err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(line); len(f) == 3 && (f[1] == "blob" || f[1] == "commit") {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // committedRowKeys returns the key (timestamp and digest of the canonical
 // payload) of every row of the stream's chunks that HEAD already holds, in the
-// published directory of each of the stream's dated archive directories. A row
-// of a clean copy is published: a new copy of it would put the same row in
-// history twice. With a guard, a copy the guard would change is classed dirty,
-// and want says which classes to read: clean copies, dirty ones, or (guard nil)
-// all. The index is not consulted: a different copy staged by hand at a path the
-// seal writes makes that name taken, not the rows published.
+// published directory of each of the stream's dated archive directories. A clean
+// row is published wherever it sits, including in a chunk that also holds a row
+// the guard would change: a new copy of it would put the same row in history
+// twice. With a guard each row is classed on its own, dirty when the guard would
+// change it, and want says which classes to return (with no guard every row is
+// clean). The index is not consulted: a different copy staged by hand at a path
+// the seal writes makes that name taken, not the rows published.
 func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, selected string, want func(dirty bool) bool) (map[string]bool, error) {
 	keys := map[string]bool{}
 	env, err := gitenv.ActualIndexEnv()
@@ -419,11 +526,9 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 			if err != nil {
 				return nil, fmt.Errorf("reading committed audit copy %s: %w", name, err)
 			}
-			if !want(guard != nil && copyHoldsChange(guard, b)) {
-				continue
-			}
 			for _, raw := range bytes.Split(b, []byte("\n")) {
-				if k, ok := rowKey(raw); ok {
+				k, ok := rowKey(raw)
+				if ok && want(guard != nil && guardChanges(guard, raw)) {
 					keys[k] = true
 				}
 			}
