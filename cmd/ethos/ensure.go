@@ -90,6 +90,21 @@ func serveRepairContext(ctx context.Context, checkout string) (context.Context, 
 	return ctx, true
 }
 
+// personalUnlessShared marks the checkout personal unless the repository has
+// the shared marker: TED-8 says a repo that has not committed to ethos gets no
+// tracked-file write from any command, and the local zone is excluded through
+// .git/info/exclude instead. An unreadable marker counts as not shared.
+func personalUnlessShared(ctx context.Context, r *repoRoots) context.Context {
+	if r.CheckoutErr != nil || r.Checkout == "" {
+		return ctx
+	}
+	state, err := resolve.EffectiveEnablement(r.Checkout)
+	if err == nil && state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile {
+		return ctx
+	}
+	return autorepair.WithPersonalCheckout(ctx)
+}
+
 // ensureForCommand runs the repair gate for cmd against r and returns the
 // roots the command should use. A repair can change what locating finds (a
 // renamed config), so a repaired store is located again. Every command prints
@@ -113,6 +128,7 @@ func ensureForCommand(cmd *cobra.Command, r *repoRoots) *repoRoots {
 			return r
 		}
 	}
+	ctx = personalUnlessShared(ctx, r)
 	ensure := ensureStorage
 	if cmd.CommandPath() == "ethos doctor" {
 		// doctor is the one command whose repair has no budget: it finishes

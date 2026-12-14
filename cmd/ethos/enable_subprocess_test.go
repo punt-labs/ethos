@@ -156,6 +156,67 @@ func TestCLI_EnableDefaultsToPersonalScope(t *testing.T) {
 	}
 }
 
+// TED-8: a bare enable changes no tracked file. The storage upgrade that runs
+// before every command must not write a .gitignore in a repo without the
+// shared marker; the local zone is excluded through .git/info/exclude.
+func TestCLI_BareEnableWritesNoTrackedFile(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, "CLAUDE.md"), []byte("# project\n"), 0o644))
+	gitRunEnv(t, se.repo, se.env, "add", "CLAUDE.md")
+	gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+	_, stderr, code := runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	// Later commands run the storage upgrade in a repo that now has a local zone.
+	runCLI(t, se, "whoami")
+	_, stderr, code = runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	status := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=all")
+	status.Env = se.env
+	out, err := status.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, strings.TrimSpace(string(out)), "a bare enable left changes git can see")
+	require.NoFileExists(t, filepath.Join(se.repo, ".gitignore"))
+}
+
+// PL-1843: enable must not run redaction over tracked mission records. A row
+// that mentions "?token= from" and "id-token: write" stays byte for byte.
+func TestCLI_EnableLeavesTrackedMissionRowsUnchanged(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	rel := filepath.Join(".punt-labs", "ethos", "missions.jsonl")
+	path := filepath.Join(se.repo, rel)
+	row := []byte(`{"id":"m-1","note":"drop ?token= from the URL; set id-token: write in the workflow"}` + "\n")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, row, 0o644))
+	gitRunEnv(t, se.repo, se.env, "add", rel)
+	gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+	for _, args := range [][]string{{"enable"}, {"enable", "--scope", "project"}, {"enable", "--refresh"}} {
+		_, stderr, code := runCLI(t, se, args...)
+		require.Equal(t, 0, code, "%v: %s", args, stderr)
+		got, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, string(row), string(got), "after %v", args)
+	}
+}
+
+// The project scope still protects the local zone through the shared .gitignore.
+func TestCLI_ProjectEnableWritesTheGitignoreRule(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	require.Equal(t, 0, code, stderr)
+	data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), ".punt-labs/local/")
+}
+
 func TestCLI_EnableRefusesOptOutBeforeRefreshingAgents(t *testing.T) {
 	se := enableSubprocessRepo(t)
 	const marker = ".punt-labs/ethos/opt-out"

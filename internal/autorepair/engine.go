@@ -79,6 +79,17 @@ func WithPersonalCheckout(ctx context.Context) context.Context {
 	return context.WithValue(ctx, personalCheckoutKey{}, true)
 }
 
+// applyPersonal drops the steps that write tracked files when ctx marks the
+// checkout personal.
+func (o *options) applyPersonal(ctx context.Context) {
+	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
+	if o.personal {
+		o.order = slices.DeleteFunc(slices.Clone(o.order), func(name string) bool {
+			return name == stepGitignore || name == stepUntrackLocal
+		})
+	}
+}
+
 // Ensure brings the global store and, in a repository that has used ethos,
 // the repository store to the current layout. Current stamps cost two stats
 // and two small reads. Otherwise it runs the registered steps in StepOrder
@@ -97,12 +108,7 @@ func WithPersonalCheckout(ctx context.Context) context.Context {
 func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, error) {
 	o := defaultOptions()
 	o.logger = diagnostic.FromContext(ctx)
-	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
-	if o.personal {
-		o.order = slices.DeleteFunc(slices.Clone(o.order), func(name string) bool {
-			return name == stepGitignore || name == stepUntrackLocal
-		})
-	}
+	o.applyPersonal(ctx)
 	return ensure(ctx, roots, global, o)
 }
 
@@ -115,6 +121,7 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 	o.stepBudget = unbounded
 	o.ensureBudget = unbounded
 	o.recheck = true
+	o.applyPersonal(ctx)
 	return ensure(ctx, roots, global, o)
 }
 

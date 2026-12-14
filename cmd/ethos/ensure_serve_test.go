@@ -51,8 +51,10 @@ func TestPersonalMCPDoesNotRewriteSharedGitignore(t *testing.T) {
 	_ = ensureForServe(t.Context(), locateServeStore())
 	require.NoFileExists(t, filepath.Join(se.repo, ".gitignore"))
 
+	// Not even the unbounded repair of doctor writes a tracked file for a
+	// personal checkout (TED-8).
 	_, stderr, code = runCLI(t, se, "doctor")
-	require.FileExists(t, filepath.Join(se.repo, ".gitignore"), "doctor exit %d: %s", code, stderr)
+	require.NoFileExists(t, filepath.Join(se.repo, ".gitignore"), "doctor exit %d: %s", code, stderr)
 }
 
 func TestPersonalMCPExtReadReconcilesLegacyOverlay(t *testing.T) {
