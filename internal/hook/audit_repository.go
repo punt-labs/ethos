@@ -202,6 +202,12 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	if opts.beforeStage != nil {
 		opts.beforeStage()
 	}
+	// With nothing to stage there is no transaction: no lock, no candidate and no
+	// rename over the index, which would break git's racily-clean protection. The
+	// pre-pass has already judged what the index holds.
+	if len(publish) == 0 {
+		return res, nil
+	}
 	// One transaction on the index, and it only adds: the check of what is
 	// already staged, the refusal of a staged copy the guard would change, and
 	// the stage of new files are made against a candidate index while the
