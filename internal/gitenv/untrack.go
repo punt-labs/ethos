@@ -38,7 +38,7 @@ func UntrackPaths(ctx context.Context, repo string, paths []string) (removed, re
 			return removed, refused, err
 		}
 		n := min(len(paths), untrackBatch)
-		gone, kept, err := untrackBatchOf(repo, env, paths[:n])
+		gone, kept, err := untrackBatchOf(ctx, repo, env, paths[:n])
 		removed = append(removed, gone...)
 		refused = append(refused, kept...)
 		if err != nil {
@@ -56,8 +56,8 @@ var afterUntrackBatch = func() {}
 // untrackBatchOf removes the batch in one git call. When git refuses the whole
 // batch over staged content it retries path by path, because git removes
 // nothing from a batch it refuses in part.
-func untrackBatchOf(repo string, env, paths []string) (removed, refused []string, err error) {
-	err = removeCached(repo, env, paths, false)
+func untrackBatchOf(ctx context.Context, repo string, env, paths []string) (removed, refused []string, err error) {
+	err = removeCached(ctx, repo, env, paths, false)
 	if err == nil {
 		return paths, nil, nil
 	}
@@ -68,7 +68,7 @@ func untrackBatchOf(repo string, env, paths []string) (removed, refused []string
 		return nil, nil, fmt.Errorf("untracking %d path(s): %w", len(paths), err)
 	}
 	for _, p := range paths {
-		perr := removeCached(repo, env, []string{p}, false)
+		perr := removeCached(ctx, repo, env, []string{p}, false)
 		switch {
 		case perr == nil:
 			removed = append(removed, p)
@@ -87,13 +87,13 @@ func untrackBatchOf(repo string, env, paths []string) (removed, refused []string
 // are literal, not pathspecs: a file named audit-*.jsonl must not take its
 // siblings with it. --cached never touches the work tree. force passes -f,
 // which discards git's check for staged content found nowhere else.
-func removeCached(dir string, env []string, paths []string, force bool) error {
+func removeCached(ctx context.Context, dir string, env []string, paths []string, force bool) error {
 	args := []string{"rm", "--cached", "-q"}
 	if force {
 		args = append(args, "-f")
 	}
 	args = append(args, "--")
 	args = append(args, paths...)
-	_, _, err := Read(Spec{Git: "git", Dir: dir, Env: append(append([]string(nil), env...), "GIT_LITERAL_PATHSPECS=1"), Args: args}, 0)
+	_, _, err := Read(Spec{Ctx: ctx, Git: "git", Dir: dir, Env: append(append([]string(nil), env...), "GIT_LITERAL_PATHSPECS=1"), Args: args}, 0)
 	return err
 }

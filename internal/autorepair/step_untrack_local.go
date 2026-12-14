@@ -42,7 +42,7 @@ func untrackLocal(ctx context.Context, env Env) (Outcome, error) {
 		logStep(env, "untrack-local", "deferred: a commit is in progress", nil, nil)
 		return Outcome{Deferred: true}, nil
 	}
-	paths, residuals, deferred, err := untrackCandidates(env, checkout)
+	paths, residuals, deferred, err := untrackCandidates(ctx, env, checkout)
 	if err != nil {
 		return Outcome{}, fmt.Errorf("listing tracked local paths in %s: %w", checkout, err)
 	}
@@ -87,12 +87,12 @@ func logStep(env Env, step, action string, paths []string, err error) {
 // stays tracked and the step reports deferred. A path whose publication status
 // is permanently undecidable is a Residual; its reason carries only the
 // repo-relative path and a fixed cause, the error goes to the redacting log.
-func untrackCandidates(env Env, checkout string) (paths []string, residuals []Residual, deferred bool, err error) {
+func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []string, residuals []Residual, deferred bool, err error) {
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
 		return nil, nil, false, err
 	}
-	out, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv,
+	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
 		Args: []string{"ls-files", "-z", "--", ".punt-labs/"}}, 0)
 	if err != nil {
 		return nil, nil, false, err
@@ -108,6 +108,7 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 			break
 		}
 	}
+	var candidates []string
 	for _, rel := range strings.Split(string(out), "\x00") {
 		if rel == "" {
 			continue
@@ -118,7 +119,7 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 		blob := func() ([]byte, error) {
 			// A non-blob entry (gitlink, mode 160000) has no content: reading
 			// it fails the same way on every run, so it is not transient.
-			ls, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv,
+			ls, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
 				Args: []string{"ls-files", "-s", "-z", "--", rel}}, 0)
 			if err != nil {
 				return nil, err
@@ -126,7 +127,7 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 			if !strings.HasPrefix(string(ls), "100") && !strings.HasPrefix(string(ls), "120") {
 				return nil, errNotFile
 			}
-			b, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv,
+			b, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
 				Args: []string{"cat-file", "blob", ":0:" + rel}}, 0)
 			return b, err
 		}
@@ -149,72 +150,138 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 			continue
 		}
 		if untrack {
-			if only, err := holdsOnlyCopy(env, checkout, genv, rel); err != nil {
-				logStep(env, "untrack-local", "undecided", []string{rel}, err)
-				deferred = true
-				continue
-			} else if only {
-				residuals = append(residuals, stagedEditResidual(rel))
-				continue
-			}
-			paths = append(paths, rel)
+			candidates = append(candidates, rel)
 		}
+	}
+	only, herr := holdOnlyCopies(ctx, env, checkout, genv, candidates)
+	if herr != nil {
+		logStep(env, "untrack-local", "undecided", candidates, herr)
+		return nil, residuals, true, nil
+	}
+	for _, rel := range candidates {
+		if only[rel] {
+			residuals = append(residuals, stagedEditResidual(rel))
+			continue
+		}
+		paths = append(paths, rel)
 	}
 	sort.Strings(paths)
 	return paths, residuals, deferred, nil
 }
 
-// holdsOnlyCopy reports whether the index blob of rel differs from both HEAD's
-// blob and the working file: removing the entry would drop the only copy of the
-// staged edit. An entry equal to either is safe to remove.
-func holdsOnlyCopy(env Env, checkout string, genv []string, rel string) (bool, error) {
-	read := func(stdin string, args ...string) (string, error) {
-		spec := gitenv.Spec{Git: "git", Dir: checkout, Env: genv, Args: args}
+// holdOnlyCopies reports, for each rel, whether the index blob differs from
+// both HEAD's blob and the working file: removing the entry would drop the only
+// copy of the staged edit. An entry equal to either is safe to remove. It costs
+// a fixed number of git calls however many paths there are (ls-files, rev-parse,
+// ls-tree, hash-object --stdin-paths) plus one per symlink, whose link text git
+// hashes by itself. Any git failure is returned: the caller defers all of them.
+func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string, rels []string) (map[string]bool, error) {
+	only := make(map[string]bool, len(rels))
+	if len(rels) == 0 {
+		return only, nil
+	}
+	read := func(stdin string, args ...string) ([]byte, error) {
+		spec := gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv, Args: args}
 		if stdin != "" {
 			spec.Stdin = strings.NewReader(stdin)
 		}
 		out, _, err := gitenv.Read(spec, 0)
-		return strings.TrimSpace(string(out)), err
+		return out, err
 	}
-	ls, err := read("", "ls-files", "-s", "--", rel)
+	pathspec := append([]string{"--"}, rels...)
+	lsOut, err := read("", append([]string{"--literal-pathspecs", "ls-files", "-s", "-z"}, pathspec...)...)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	fields := strings.Fields(ls)
-	if len(fields) < 2 {
-		return false, nil
-	}
-	index := fields[1]
-	head, herr := read("", "rev-parse", "--verify", "-q", "HEAD:"+rel)
-	if herr == nil && head == index {
-		return false, nil
-	}
-	if herr != nil && !isExitOne(herr) {
-		logStep(env, "untrack-local", "undecided: HEAD blob unreadable", []string{rel}, herr)
-	}
-	work := filepath.Join(checkout, filepath.FromSlash(rel))
-	info, serr := os.Lstat(work)
-	if serr != nil {
-		return true, nil
-	}
-	var sum string
-	var werr error
-	if info.Mode()&os.ModeSymlink != 0 {
-		// git stores a link as its text, not as the file it points at.
-		text, lerr := os.Readlink(work)
-		if lerr != nil {
-			logStep(env, "untrack-local", "undecided: link unreadable", []string{rel}, lerr)
-			return true, nil
+	index := recordShas(lsOut, true)
+	head := map[string]string{}
+	if _, herr := read("", "rev-parse", "--verify", "-q", "HEAD"); herr == nil {
+		treeOut, terr := read("", append([]string{"--literal-pathspecs", "ls-tree", "-z", "HEAD"}, pathspec...)...)
+		if terr != nil {
+			return nil, terr
 		}
-		sum, werr = read(text, "hash-object", "--stdin")
-	} else {
-		sum, werr = read("", "hash-object", "--", rel)
+		head = recordShas(treeOut, false)
+	} else if !isExitOne(herr) {
+		return nil, herr
 	}
-	if werr != nil {
-		logStep(env, "untrack-local", "undecided: working file unhashable", []string{rel}, werr)
-		return true, nil
+	var hashable []string
+	infos := map[string]os.FileInfo{}
+	for _, rel := range rels {
+		if index[rel] == "" || head[rel] == index[rel] {
+			continue
+		}
+		info, serr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(rel)))
+		if serr != nil {
+			continue
+		}
+		infos[rel] = info
+		if info.Mode().IsRegular() && !strings.Contains(rel, "\n") {
+			hashable = append(hashable, rel)
+		}
 	}
-	return sum != index, nil
+	sums := map[string]string{}
+	if len(hashable) > 0 {
+		out, herr := read(strings.Join(hashable, "\n")+"\n", "hash-object", "--stdin-paths")
+		if herr != nil {
+			return nil, herr
+		}
+		lines := strings.Fields(string(out))
+		if len(lines) != len(hashable) {
+			return nil, fmt.Errorf("hash-object answered %d of %d paths", len(lines), len(hashable))
+		}
+		for i, rel := range hashable {
+			sums[rel] = lines[i]
+		}
+	}
+	for _, rel := range rels {
+		idx := index[rel]
+		if idx == "" || head[rel] == idx {
+			continue
+		}
+		info, ok := infos[rel]
+		if !ok {
+			only[rel] = true // no working file: the index holds the only copy
+			continue
+		}
+		sum := sums[rel]
+		if info.Mode()&os.ModeSymlink != 0 {
+			// git stores a link as its text, not as the file it points at.
+			text, lerr := os.Readlink(filepath.Join(checkout, filepath.FromSlash(rel)))
+			if lerr != nil {
+				logStep(env, "untrack-local", "undecided: link unreadable", []string{rel}, lerr)
+				only[rel] = true
+				continue
+			}
+			out, herr := read(text, "hash-object", "--stdin")
+			if herr != nil {
+				logStep(env, "untrack-local", "undecided: working file unhashable", []string{rel}, herr)
+				only[rel] = true
+				continue
+			}
+			sum = strings.TrimSpace(string(out))
+		}
+		only[rel] = sum == "" || sum != idx
+	}
+	return only, nil
+}
+
+// recordShas parses NUL-separated `ls-files -s -z` (index true: stage-0 lines)
+// or `ls-tree -z` output into path to blob id.
+func recordShas(out []byte, index bool) map[string]string {
+	m := map[string]string{}
+	for _, rec := range strings.Split(string(out), "\x00") {
+		meta, path, ok := strings.Cut(rec, "\t")
+		if !ok {
+			continue
+		}
+		f := strings.Fields(meta)
+		if index && len(f) == 3 && f[2] == "0" {
+			m[path] = f[1]
+		} else if !index && len(f) == 3 {
+			m[path] = f[2]
+		}
+	}
+	return m
 }
 
 // isExitOne reports whether err is a process exit with status 1, which

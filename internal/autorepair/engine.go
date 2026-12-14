@@ -156,11 +156,21 @@ func (o options) guardTracked(ctx context.Context, roots resolve.Located, global
 	if err != nil {
 		return Outcome{}
 	}
-	if !tracksLocalZone(ctx, roots.Checkout) {
+	tracked, terr := tracksLocalZone(ctx, roots.Checkout)
+	if terr != nil {
+		logStep(env, "untrack-local", "guard could not list the index", nil, terr)
+		return Outcome{Deferred: stoppedByBudget(ctx, terr)}
+	}
+	if !tracked {
 		return Outcome{}
 	}
 	out, err := untrackLocal(ctx, env)
 	if err != nil {
+		if stoppedByBudget(ctx, err) {
+			logStep(env, "untrack-local", "deferred: guard budget spent", nil, err)
+			out.Deferred = true
+			return out
+		}
 		logStep(env, "untrack-local", "guard failed", nil, err)
 		out.Residuals = append(out.Residuals, actionableResidual("untrack-local", "local-zone-tracked",
 			"files under the local zone are tracked and could not be untracked: "+err.Error(),
@@ -170,15 +180,18 @@ func (o options) guardTracked(ctx context.Context, roots resolve.Located, global
 }
 
 // tracksLocalZone reports whether the actual index lists a path under
-// .punt-labs/local. A failed read says no: the full pass reports it.
-func tracksLocalZone(ctx context.Context, checkout string) bool {
+// .punt-labs/local. A failed read is returned: a spent budget defers the guard.
+func tracksLocalZone(ctx context.Context, checkout string) (bool, error) {
 	genv, err := gitenv.ActualIndexEnv()
 	if err != nil {
-		return false
+		return false, err
 	}
-	out, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv,
+	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
 		Args: []string{"ls-files", "-z", "--", ".punt-labs/local"}}, 0)
-	return err == nil && len(out) > 0
+	if err != nil {
+		return false, err
+	}
+	return len(out) > 0, nil
 }
 
 // withGuard folds the personal zone guard into an Ensure result.
@@ -921,4 +934,10 @@ func Mode(ctx context.Context) string {
 		return "personal"
 	}
 	return "full"
+}
+
+// stoppedByBudget reports whether err came from a spent or cancelled context
+// or a git that hit its bound: a temporary condition, so the guard defers.
+func stoppedByBudget(ctx context.Context, err error) bool {
+	return ctx.Err() != nil || errors.Is(err, gitenv.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
 }
