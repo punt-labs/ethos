@@ -302,7 +302,16 @@ func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard
 		// which also stages nothing, so there is nothing to overwrite.
 		return nil
 	}
-	f := strings.Fields(string(out)) // "<mode> <blob> <stage>\t<name>"
+	// "<mode> <blob> <stage>\t<name>", one record per stage. A path in a merge
+	// conflict has stages 1 to 3, and staging the seal's copy would resolve it.
+	for _, rec := range strings.Split(string(out), "\x00") {
+		if meta, _, ok := strings.Cut(rec, "\t"); ok {
+			if g := strings.Fields(meta); len(g) == 3 && g[2] != "0" {
+				return fmt.Errorf("%s is in a merge conflict; resolve the merge conflict first, then commit again", name)
+			}
+		}
+	}
+	f := strings.Fields(string(out))
 	if len(f) < 2 {
 		return nil
 	}

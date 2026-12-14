@@ -1,0 +1,84 @@
+package hook
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/audit"
+	"github.com/punt-labs/ethos/v4/internal/layout"
+)
+
+// gitTry runs git in root with a fixed identity and no hooks, returning its
+// output and error without failing the test.
+func gitTry(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func gitOK(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	out, err := gitTry(root, args...)
+	require.NoError(t, err, "git %v: %s", args, out)
+	return out
+}
+
+func toolRow(ts int64, tool string) string {
+	return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"s","tool":"` + tool + `","record":"full"}` + "\n"
+}
+
+// TestSealRefusesAConflictedPublicationPath: during a merge the index holds
+// stages 1, 2 and 3 at a path. The seal must not resolve that conflict by
+// staging its own copy, even when the work tree already holds exactly that copy.
+func TestSealRefusesAConflictedPublicationPath(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+
+	file := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(100, 100))
+	rel, err := filepath.Rel(root, file)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	commitBody := func(body, msg string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte(body), 0o600))
+		gitOK(t, root, "add", "-f", "--", rel)
+		gitOK(t, root, "commit", "-q", "-m", msg)
+	}
+	// An add/add conflict has no stage 1, so the first record listed is stage 2,
+	// our side, which is HEAD's own blob.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "src.txt"), []byte("x\n"), 0o600))
+	gitOK(t, root, "add", "--", "src.txt")
+	gitOK(t, root, "commit", "-q", "-m", "base")
+	gitOK(t, root, "checkout", "-q", "-b", "other")
+	commitBody(toolRow(100, "Theirs"), "theirs")
+	gitOK(t, root, "checkout", "-q", "main")
+	commitBody(toolRow(100, "Ours"), "ours")
+	_, err = gitTry(root, "merge", "other")
+	require.Error(t, err, "the merge must conflict")
+	require.NoError(t, os.WriteFile(file, []byte(toolRow(100, "Read")), 0o600)) // the seal's own bytes
+	before := gitOK(t, root, "ls-files", "-s", "--", rel)
+	require.Equal(t, 2, strings.Count(before, "\n"), "stages 2 and 3: %q", before)
+
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "resolve the merge conflict")
+	assert.Contains(t, err.Error(), rel)
+	assert.Equal(t, before, gitOK(t, root, "ls-files", "-s", "--", rel), "the conflict stages are intact")
+}
