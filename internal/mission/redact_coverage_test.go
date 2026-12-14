@@ -308,12 +308,9 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.appendPolicyAudit":          guardOnly("appends the entry handleAuditLog built through buildAuditEntryNote, which redacted the tool input, and guards the line again with guardAuditLineFull", "guardAuditLineFull", "StampEligibility", "AppendSession"),
 	"internal/hook.sealPolicyStream":           guardOnly("seals the live file's lines, which every audit writer redacted; the namespace line guard from LiveLineGuard checks them again", "LiveLineGuard", "RedactLive", "RedactLiveUntil", "guard", "payloadChanged", "writePendingPolicyChunk"),
 	"internal/hook.payloadChanged":             checkpoint("CanonicalPayload", "Equal"),
-	"internal/hook.prepareStreamPublication":   checkpoint("LiveLineGuard", "guardChanges", "installPublicationCopy"),
+	"internal/hook.prepareStreamPublication":   guardOnly("writes only the rows guardChanges kept, as new files at names no work-tree, index or HEAD entry holds; it never replaces or removes an existing copy", "LiveLineGuard", "guardChanges", "WriteLocalAtomic"),
 	"internal/hook.guardChanges":               checkpoint("CanonicalPayload", "guard", "Equal", "nonObjectToolInput"),
 	"internal/hook.copyHoldsChange":            checkpoint("guardChanges"),
-	"internal/hook.mayReplace":                 checkpoint("copyHoldsChange"),
-	"internal/hook.importStagedRows":           exempt("payload from a staged copy's classified bytes, written to the machine-local archive, which keeps the original bytes by design; what is published from the archive is guarded by prepareStreamPublication"),
-	"internal/hook.installPublicationCopy":     guardOnly("payload from the rows prepareStreamPublication kept after guardChanges; an existing copy is replaced only when mayReplace finds it holds a row the guard would change and loses no clean row", "mayReplace", "ReplacePublication", "WriteLocalAtomic"),
 	"internal/hook.emitAuditSentinel":          guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, inside an AppendMonotonic callback the scan cannot follow, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote", "AppendMonotonic"),
 	"internal/hook.emitLegacySentinel":         guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote"),
 	"internal/hook.writePendingPolicyChunk":    downstream("sealPolicyStream", "writes only the pending prefix already verified by the namespace guard"),
@@ -347,10 +344,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/audit.renameRetire":      exempt("renames an existing sealed chunk to .corrupt; no new content"),
 	"internal/audit.writeFileAtomic":   exempt("payload from the session tombstone the caller builds: " + reasonGlobal),
 	"internal/audit.ReplaceLocalFile":  payloadCheckpoint(2, "EnsureLocalDir", "replaceAuditFile"),
-	// ReplacePublication replaces a derived copy with bytes installPublicationCopy
-	// built from rows guardChanges kept.
-	"internal/audit.ReplacePublication": payloadCheckpoint(2, "ensureDestinationDir", "replaceAuditFile"),
-	"internal/audit.replaceAuditFile":   sink(2, "local staging and atomic installation; callers validate destination class and guard payloads before passing data"),
+	"internal/audit.replaceAuditFile":  sink(2, "local staging and atomic installation; callers validate destination class and guard payloads before passing data"),
 	// WriteLocalAtomic installs via a function-valued os.Link, invisible to the
 	// primitive matcher. Pin its implementation AND discover every payload caller.
 	"internal/audit.WriteLocalAtomic": payloadCheckpoint(2, "CreateLocalTemp", "writeFile", "installLocalFile"),

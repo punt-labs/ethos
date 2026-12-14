@@ -99,13 +99,14 @@ func TestFullPublicationWithholdsSealedRowsTheGuardWouldChange(t *testing.T) {
 	requireNoAddressInGit(t, root)
 }
 
-// TestFullPublicationReplacesAStagedCopyHoldingAnAddress: the previous release
+// TestFullPublicationBlocksAStagedCopyHoldingAnAddress: the previous release
 // under record: full already staged an eligible copy of the whole chunk,
 // including a row whose address it did not sweep. The next commit must not
-// carry that copy: its tree holds no address, the stale entry is dropped from
-// the index, the local archive keeps the original row, and the clean row is
-// still published.
-func TestFullPublicationReplacesAStagedCopyHoldingAnAddress(t *testing.T) {
+// carry that copy, and the seal does not edit the user's index: it blocks the
+// commit and names the command that unstages the copy. The local archive keeps
+// the original row, and once the copy is unstaged the next commit publishes the
+// clean row.
+func TestFullPublicationBlocksAStagedCopyHoldingAnAddress(t *testing.T) {
 	require.NotEmpty(t, ethosBinary, "acceptance requires the real CLI")
 	p, s := repositoryAuditCLI(t, "full")
 	root := filepath.Dir(filepath.Dir(p.RecordRoot()))
@@ -130,7 +131,10 @@ func TestFullPublicationReplacesAStagedCopyHoldingAnAddress(t *testing.T) {
 	out, err := add.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 
-	withheldCommit(t, root, "a.go")
+	requireBlocked(t, root, "a.go", "git rm --cached "+filepath.ToSlash(staleRel))
+	gitIn(t, root, "rm", "-q", "--cached", "--", staleRel)
+
+	withheldCommit(t, root, "b.go")
 
 	requireNoAddressInGit(t, root)
 	requireLocalArchiveHolds(t, p, dir)

@@ -91,10 +91,11 @@ func TestFullPublicationNeverTouchesACommittedChunk(t *testing.T) {
 	assert.NoError(t, err, "%s was deleted from disk", teammateRel)
 }
 
-// TestFullPublicationReportsAStagedChangeToACommittedChunk: a staged change to
-// a chunk of this session that is already in HEAD is not unstaged or deleted;
-// the notice says the address is in history and names the path.
-func TestFullPublicationReportsAStagedChangeToACommittedChunk(t *testing.T) {
+// TestFullPublicationBlocksAStagedChangeToACommittedChunkHoldingAnAddress: a
+// staged change to a chunk of this session that is already in HEAD, and that
+// holds an address, is not unstaged or deleted: the seal blocks the commit and
+// names the command that restores HEAD's blob.
+func TestFullPublicationBlocksAStagedChangeToACommittedChunkHoldingAnAddress(t *testing.T) {
 	p, root := stateRepo(t)
 	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
 	copyPath := filepath.Join(missions, audit.MissionChunkFile("S1", 1000, 1000))
@@ -108,20 +109,18 @@ func TestFullPublicationReportsAStagedChangeToACommittedChunk(t *testing.T) {
 	writeFile(t, copyPath, edited)
 	gitIn(t, root, "add", "--", rel)
 
-	out := withheldCommit(t, root, "a.go")
+	requireBlocked(t, root, "a.go", "git restore --staged "+filepath.ToSlash(rel))
 
-	assert.Contains(t, out, "they are in history")
-	assert.Contains(t, out, rel)
 	_, err = os.Stat(copyPath)
 	assert.NoError(t, err, "a committed copy is never deleted")
 	assert.True(t, headHas(t, root, rel))
 }
 
-// TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone: only a staged copy
-// the seal classified is unstaged, and its file is deleted only while it still
-// holds the bytes that were classified. A local edit to it survives, and an
-// agent-owned artifacts/*.jsonl is never an audit copy.
-func TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone(t *testing.T) {
+// TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree: only a staged
+// audit chunk the guard would change blocks the commit; the seal deletes no file.
+// A local edit to the copy survives, and an agent-owned artifacts/*.jsonl is
+// never an audit copy.
+func TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree(t *testing.T) {
 	p, root := stateRepo(t)
 	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
 	artifact := filepath.Join(missions, "artifacts", "out.jsonl")
@@ -141,24 +140,24 @@ func TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone(t *testing.T) {
 	edited := strings.Replace(stagedBody, `"event":"note"`, `"event":"note" `, 1)
 	writeFile(t, staged, edited)
 
-	out := withheldCommit(t, root, "a.go")
+	out := requireBlocked(t, root, "a.go", "git rm --cached "+filepath.ToSlash(stagedRel))
 
-	assert.Contains(t, out, "ethos: audit seal: unstaged 1 audit copy(ies) whose content the current redaction removes: "+stagedRel)
+	assert.NotContains(t, out, artifactRel, "an artifact file is not an audit copy")
 	body, err := os.ReadFile(staged)
 	require.NoError(t, err, "a locally edited copy must survive")
 	assert.Equal(t, edited, string(body))
-	assert.False(t, headHas(t, root, stagedRel), "the dirty staged copy was committed")
 	_, err = os.Stat(artifact)
 	assert.NoError(t, err, "an artifact file is not an audit copy")
-	assert.True(t, headHas(t, root, artifactRel), "the staged artifact file is left as the user staged it")
 }
 
-// TestFullPublicationReplacesACopyWhoseNameWouldCollide: with only an interior
-// row withheld, the clean copy has the same first and last timestamps as the
-// full copy an earlier release published, so a name taken from the rows alone
-// collides with different bytes. The commit must still succeed and publish the
-// clean rows.
-func TestFullPublicationReplacesACopyWhoseNameWouldCollide(t *testing.T) {
+// TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide: with only an
+// interior row withheld, the clean copy has the same first and last timestamps
+// as the full copy an earlier release published, so a name taken from the rows
+// alone collides with different bytes. The seal only adds. A copy that is only
+// staged holds an address and blocks the commit. A committed copy is history:
+// the commit succeeds, the copy is untouched, it is reported as published before
+// the current guard, and the clean rows go under names of their own.
+func TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 	for _, committed := range []bool{false, true} {
 		name := "staged"
 		if committed {
@@ -180,22 +179,23 @@ func TestFullPublicationReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 			writeFile(t, old, string(chunk))
 			oldRel, err := filepath.Rel(root, old)
 			require.NoError(t, err)
-			if committed {
-				commitPlain(t, root, oldRel)
-			} else {
+			if !committed {
 				gitIn(t, root, "add", "--", oldRel)
+				requireBlocked(t, root, "a.go", "git rm --cached "+filepath.ToSlash(oldRel))
+				return
 			}
+			commitPlain(t, root, oldRel)
 
 			out := withheldCommit(t, root, "a.go")
 
 			assert.NotContains(t, out, "audit conflict")
-			assert.Contains(t, out, "replaced 1 audit copy(ies)")
-			assert.Equal(t, committed, strings.Contains(out, "they are in history"),
-				"a replaced copy that was already committed is reported as history")
-			body := gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(oldRel))
-			assert.NotContains(t, body, withheldAddr, "the committed copy holds the address")
-			assert.Contains(t, body, `"file_path":"a.go"`)
-			assert.Contains(t, body, `"file_path":"b.go"`)
+			assert.Contains(t, out, "published before the current guard")
+			assert.Equal(t, string(chunk), gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(oldRel)), "the committed copy is untouched")
+			single := func(ts int64) string {
+				return filepath.ToSlash(filepath.Join(filepath.Dir(oldRel), audit.SessionChunkFile(ts, ts)))
+			}
+			assert.Contains(t, gitIn(t, root, "show", "HEAD:"+single(1000)), `"file_path":"a.go"`)
+			assert.Contains(t, gitIn(t, root, "show", "HEAD:"+single(3000)), `"file_path":"b.go"`)
 		})
 	}
 }

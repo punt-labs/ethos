@@ -112,7 +112,7 @@ func runHookPreCommit(ctx context.Context, out, errOut io.Writer) error {
 	if err := repairPreCommit(ctx, errOut); err != nil {
 		return err
 	}
-	if err := sealRepository(out, errOut, sealFlags{commitContext: true, gitHook: true}); err != nil {
+	if err := sealRepository(out, errOut, sealFlags{commitContext: true}); err != nil {
 		return err
 	}
 	if _, err := verifyStagedIndex(ctx); err != nil {

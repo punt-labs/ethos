@@ -15,6 +15,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -114,6 +115,24 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	var res SealResult
 	var archives []streamArchive
 	var archiveErrors []error
+	// A staged copy the guard would change blocks the commit before the seal does
+	// anything else, so the user sees the command that unstages it first.
+	if !opts.DryRun && p.RecordMode() == layout.RecordFull {
+		var planned []streamArchive
+		for _, s := range streams {
+			dir, err := audit.ArchiveDir(p, s, sealDate(p, s, now, opts))
+			if err != nil {
+				return res, fmt.Errorf("locating the archive of %s: %w", s.Key(), err)
+			}
+			planned = append(planned, streamArchive{s, dir})
+		}
+		// Only a refusal counts here. An index this cannot read is reported, with
+		// the right words, by the publication transaction that repeats the check.
+		var refusal *stagedRefusal
+		if err := refuseDirtyStaged(ctx, p, planned, gitenv.ActualIndexEnv); errors.As(err, &refusal) {
+			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+		}
+	}
 	for _, s := range streams {
 		if ctx.Err() != nil {
 			archiveErrors = append(archiveErrors, fmt.Errorf("commit audit seal budget exhausted; remaining live data retained: %w", ctx.Err()))
@@ -169,9 +188,12 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			publish = append(publish, pub.candidates...)
 			checks = append(checks, pub.checks...)
 			res.WithheldRows = append(res.WithheldRows, pub.withheld...)
-			res.Replaced = append(res.Replaced, pub.replaced...)
 			if pub.cursor != nil {
 				res.cursors = append(res.cursors, *pub.cursor)
+			}
+			res.PublishedBefore = append(res.PublishedBefore, pub.predated...)
+			if pub.predatedCursor != nil {
+				res.cursors = append(res.cursors, *pub.predatedCursor)
 			}
 			return err
 		})
@@ -186,18 +208,16 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	if opts.beforeStage != nil {
 		opts.beforeStage()
 	}
-	// One transaction on the index: the check of what is already staged, the
-	// stage, and the removal of copies the guard would change are made against
-	// a candidate index while index.lock is held, and installed together, so
-	// no other git process can stage between any two of them.
+	// One transaction on the index, and it only adds: the check of what is
+	// already staged, the refusal of a staged copy the guard would change, and
+	// the stage of new files are made against a candidate index while the
+	// index lock is held, and installed together, so no other git process can
+	// stage between any two of them. No existing entry is changed.
 	tx := audit.BeginIndexTx(p)
-	if opts.GitHook {
-		tx = audit.BeginHookIndexTx(p)
-	}
 	defer tx.Close()
 	verify := func(env []string) error {
 		for _, c := range checks {
-			if err := refuseForeignStagingIn(env, tx.Checkout(), c.guard, c.path, c.data); err != nil {
+			if err := refuseForeignStagingIn(env, tx.Checkout(), c.path, c.data); err != nil {
 				return err
 			}
 		}
@@ -207,27 +227,14 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
-	var removals []fileRemoval
-	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives, tx, &removals, &res.RefusedRows)
-	if err != nil {
-		res.Unstaged, res.InHistory = unstaged, inHistory
+	// A staged copy the guard would change is not the seal's to touch: it blocks
+	// the commit, and tx is closed without committing, so nothing has changed.
+	if err := refuseDirtyStaged(publicationCtx, p, archives, tx.Env); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	if err := commitIndex(tx); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
-	res.Unstaged, res.InHistory = unstaged, inHistory
-	// The index change is installed; only now are the dropped files removed.
-	if err := removeDropped(tx.Checkout(), removals); err != nil {
-		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
-	}
-	// A copy this run replaced may already be in HEAD with the address: that
-	// commit is history, and the replacement only keeps it out of the next one.
-	committed, err := committedAmong(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())), res.Replaced)
-	if err != nil {
-		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
-	}
-	res.InHistory = append(res.InHistory, committed...)
 	return res, nil
 }
 
@@ -240,6 +247,21 @@ func withSealStreamLock(p layout.Policy, s audit.Stream, bounded bool, run func(
 		return errors.New("stream lock busy")
 	}
 	return err
+}
+
+// sealDate is the date of the archive directory a stream with none yet gets.
+func sealDate(p layout.Policy, s audit.Stream, now time.Time, opts SealOptions) string {
+	date := ""
+	if s.Namespace == audit.SessionNS && opts.StartDate != nil {
+		date = opts.StartDate(s.Session)
+	}
+	if date == "" {
+		date = audit.LiveFirstLineDate(s.LivePath(p))
+	}
+	if date == "" {
+		date = now.UTC().Format(audit.SessionDateFormat)
+	}
+	return date
 }
 
 func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now time.Time, opts SealOptions, bounded bool) (_ int, _ string, sealErr error) {
@@ -274,17 +296,7 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	if err := ctx.Err(); err != nil {
 		return 0, "", err
 	}
-	date := ""
-	if s.Namespace == audit.SessionNS && opts.StartDate != nil {
-		date = opts.StartDate(s.Session)
-	}
-	if date == "" {
-		date = audit.LiveFirstLineDate(s.LivePath(p))
-	}
-	if date == "" {
-		date = now.UTC().Format(audit.SessionDateFormat)
-	}
-	dir, err := audit.ArchiveDir(p, s, date)
+	dir, err := audit.ArchiveDir(p, s, sealDate(p, s, now, opts))
 	if err != nil {
 		return 0, "", err
 	}
@@ -399,7 +411,6 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	if err != nil {
 		return pub, err
 	}
-	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	var withheld []int64
 	rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
 	if err != nil {
@@ -415,10 +426,15 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	judged := map[string]bool{} // row key -> clean
 	// A row an earlier release committed, in any dated directory of the stream,
 	// is already published.
-	published, err := committedRowKeys(ctx, p, s, guard, dir)
+	published, err := committedRowKeys(ctx, p, s, guard, dir, func(dirty bool) bool { return !dirty })
 	if err != nil {
 		return pub, err
 	}
+	// A row the guard would change that HEAD already holds, in a copy the guard
+	// would change, is history: it is reported as published before the guard, not
+	// as withheld. Read lazily, since most seals meet no such row.
+	var headDirty map[string]bool
+	var predated []int64
 	collided := map[int64]bool{} // withheld because its own file name is taken
 	type row struct {
 		l   audit.Line
@@ -431,22 +447,11 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				return err
 			}
 		}
-		if err := refuseForeignStaging(p, guard, path, data); err != nil {
+		if err := audit.WriteLocalAtomic(p, path, data); err != nil {
 			return err
-		}
-		replaced, err := installPublicationCopy(p, guard, path, data)
-		if err != nil {
-			return err
-		}
-		if replaced {
-			name, err := filepath.Rel(checkout, path)
-			if err != nil {
-				return err
-			}
-			pub.replaced = append(pub.replaced, filepath.ToSlash(name))
 		}
 		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
-		pub.checks = append(pub.checks, stagedCheck{guard: guard, path: path, data: data})
+		pub.checks = append(pub.checks, stagedCheck{path: path, data: data})
 		return nil
 	}
 	for _, lines := range chunks {
@@ -471,7 +476,16 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				clean = !guardChanges(guard, l.Raw)
 				judged[key] = clean
 				if !clean {
-					withheld = append(withheld, l.TS)
+					if headDirty == nil {
+						if headDirty, err = committedRowKeys(ctx, p, s, guard, dir, func(dirty bool) bool { return dirty }); err != nil {
+							return pub, err
+						}
+					}
+					if headDirty[key] {
+						predated = append(predated, l.TS)
+					} else {
+						withheld = append(withheld, l.TS)
+					}
 				}
 			}
 			if clean {
@@ -489,7 +503,11 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 			return filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, ls[0].TS, ls[len(ls)-1].TS))
 		}
 		path, data := name(all), auditLinesBytes(all)
-		if have, err := os.ReadFile(path); err != nil || !bytes.Equal(have, data) {
+		taken, err := nameTaken(p, path, data)
+		if err != nil {
+			return pub, err
+		}
+		if have, err := os.ReadFile(path); taken || err != nil || !bytes.Equal(have, data) {
 			var fresh []row
 			for _, r := range eligible {
 				if !published[r.key] {
@@ -504,8 +522,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				lines[i] = r.l
 			}
 			path, data = name(lines), auditLinesBytes(lines)
-			taken, err := nameTaken(p, guard, path, data)
-			if err != nil {
+			if taken, err = nameTaken(p, path, data); err != nil {
 				return pub, err
 			}
 			if taken {
@@ -515,7 +532,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				// the local archive and is reported.
 				for _, r := range fresh {
 					one, oneData := name([]audit.Line{r.l}), auditLinesBytes([]audit.Line{r.l})
-					oneTaken, err := nameTaken(p, guard, one, oneData)
+					oneTaken, err := nameTaken(p, one, oneData)
 					if err != nil {
 						return pub, err
 					}
@@ -551,15 +568,22 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		pub.withheld = append(pub.withheld, w)
 	}
 	pub.cursor = cursor
+	before, beforeCursor, err := pendingReported(p, s, "predated-head", predated)
+	if err != nil {
+		return pub, err
+	}
+	for _, ts := range before {
+		pub.predated = append(pub.predated, WithheldRow{Stream: streamLabel(s), TS: ts})
+	}
+	pub.predatedCursor = beforeCursor
 	return pub, nil
 }
 
 // stagedCheck is what refuseForeignStaging needs to judge one candidate again
 // under the index lock.
 type stagedCheck struct {
-	guard audit.LineGuard
-	path  string
-	data  []byte
+	path string
+	data []byte
 }
 
 // streamPublication is what one stream contributes to a full publication.
@@ -567,8 +591,11 @@ type streamPublication struct {
 	candidates []audit.PublicationCandidate
 	checks     []stagedCheck
 	withheld   []WithheldRow
-	replaced   []string
 	cursor     *withheldCursor
+	// predated are the rows HEAD holds in a copy the guard would change, with the
+	// cursor that records them once shown.
+	predated       []WithheldRow
+	predatedCursor *withheldCursor
 }
 
 // streamLabel names a stream for a person.
@@ -577,33 +604,6 @@ func streamLabel(s audit.Stream) string {
 		return "mission " + s.Mission + " session " + s.Session
 	}
 	return "session " + s.Session
-}
-
-// installPublicationCopy writes the eligible copy of a chunk. A copy that is
-// already there with different bytes is a conflict, except when it holds a row
-// the guard would change: an earlier release published the whole chunk, and
-// the copy without the withheld rows can carry the same first and last
-// timestamps and so the same name. That copy is derived from the archive, so
-// it is replaced. It reports whether a copy was replaced.
-func installPublicationCopy(p layout.Policy, guard audit.LineGuard, path string, data []byte) (bool, error) {
-	existing, err := os.ReadFile(path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-	case err != nil:
-		return false, fmt.Errorf("reading existing audit copy %s: %w", path, err)
-	case !bytes.Equal(existing, data):
-		replace, err := mayReplace(p, guard, path, existing, data)
-		if err != nil {
-			return false, err
-		}
-		if replace {
-			if err := audit.ReplacePublication(p, path, data); err != nil {
-				return false, fmt.Errorf("replacing audit copy %s: %w", path, err)
-			}
-			return true, nil
-		}
-	}
-	return false, audit.WriteLocalAtomic(p, path, data)
 }
 
 // guardChanges reports whether the line guard would change raw's payload. A

@@ -14380,8 +14380,8 @@ object, counts as a row the guard would change. A row sealed in any of a
 session's dated archive directories counts as sealed, not pending.
 
 Every seal returns what it did in `SealResult`: the withheld rows (stream and
-timestamp), the staged copies it unstaged, the copies it replaced, and the
-committed copies that hold such a row and stay in history. `Notice` renders
+timestamp, with the reason when its name was taken) and the committed copies
+that hold such a row and stay in history. `Notice` renders
 them; `Acknowledge` saves the per-stream record under the local `cursors`
 directory that keeps later commands quiet about rows already reported. A caller
 acknowledges only after it has shown the notice, so a command that discards the
@@ -14391,29 +14391,33 @@ pre-commit seal and `audit seal` on stderr, `mission close`, `abandon`,
 list), the MCP correction tool in its result's `warnings`, the dead-session
 repair on stderr.
 
-An earlier release may already have staged or committed a copy holding such a
-row. The local archive is the source of truth for what a stream has sealed, and
-what the next commit publishes is decided from the index and HEAD by blob id,
-never from the work tree and never from git's rename detection: the index
-(`git ls-files -s`) is compared with HEAD (`git ls-tree -r`) for the published
-directory of every archive directory of each stream (a session that spans dated
-directories has one for each) whose archive holds a chunk it owns, whether or
-not the work tree still has the file.
-`TestFullPublicationUnstagesCopiesInEveryArchiveDirectory` covers the
-non-selected directory. For each chunk the stream writes directly in that
-directory, a blob the index shares with HEAD is HEAD's own and is left. A staged
-blob that differs from HEAD's and that the guard would change is new content: a
-path HEAD lacks is removed from the index, and its work-tree file is deleted
-only while it still holds the bytes classified, so a local edit survives; a path
-HEAD holds goes back to HEAD's blob (`update-index --cacheinfo`). The seal never
-removes a path that is in HEAD from the index and never deletes one from disk: a
-teammate's committed chunk, a legacy `log.jsonl`, an agent's
-`artifacts/*.jsonl` and this stream's own committed chunk stay. An address is
-reported as already in history, naming the path, only when HEAD's own blob holds
-it. A copy at the name the seal would write that holds a row the guard would
-change is replaced, for example when only an interior row is withheld and the
-clean copy has the same first and last timestamps as the full one. Publication
-collects the eligible rows of every archive directory of the stream, the set the
+**The seal only adds.** In one index transaction it writes and stages new
+publication files at paths that are absent from both the index and HEAD. It
+never modifies, replaces or removes an existing index entry, and never deletes a
+work-tree file it did not just write. The local archive is the source of truth
+for what a stream has sealed; what is already staged or committed is read from
+the index (`git ls-files -s`) and HEAD (`git ls-tree -r`) by blob id, never from
+the work tree and never from git's rename detection. Four cases follow.
+
+1. A path the seal would publish that already holds a different entry (index or
+   HEAD, clean or dirty) is taken. The seal falls back to one row per file, each
+   named by its own timestamp; a row whose own name is also taken is withheld
+   with the reason "name taken by a different published copy" and reported.
+2. A staged copy at any audit path of the stream that the guard would change, in
+   any dated directory of the stream (the archive's and every one the index
+   names), including one the user staged by hand, blocks the commit. The seal
+   changes nothing and prints each path with `git restore --staged <path>`, or
+   `git rm --cached <path>` when HEAD lacks it. The user's bytes stay where they
+   were in the work tree, the index and the archive
+   (`TestSealBlocksAStagedAddressCopyAndChangesNothing`,
+   `TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes`,
+   `TestFullPublicationBlocksCopiesInEveryArchiveDirectory`).
+3. A copy HEAD holds that the guard would change never blocks a commit; it is
+   reported once as published before the current guard.
+4. A path with unmerged stages is refused
+   (`TestSealRefusesAConflictedPublicationPath`).
+
+Publication collects the eligible rows of every archive directory of the stream, the set the
 seal reads, not the selected directory alone. A row held by two directories is
 published once, keyed by its timestamp and canonical payload, so chunks of
 different dated directories that share their first and last timestamps and
@@ -14427,92 +14431,56 @@ commit, and reports it once as published before the current guard
 `TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard`). Rows HEAD holds
 in clean chunks of any of the stream's dated directories also count as
 published, so a later seal does not publish them again
-(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). A staged
-copy the seal drops from the index first has its rows imported into the local
-archive, so none is lost (`TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops`). A
-copy at a derived name is replaced only when HEAD's copy at that path loses no
-clean row (`TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks`), and
-a path in a merge conflict is refused (`TestSealRefusesAConflictedPublicationPath`).
-A publication name never blocks a commit and is never overwritten. When the
-name a reduced chunk derives (its unpublished rows, named by their first and
-last timestamps) already holds other bytes that the seal may not replace, in the
-work tree or else in the index or HEAD, the chunk's unpublished rows are
-published one per file, each named by its own timestamp. A row whose own name
-holds other bytes too is withheld with the reason "name taken by a different
-published copy": it stays in the local archive, `Notice` lists it with the
-guard's withheld rows, and the commit proceeds. Every row is published once or
-reported (`TestFullPublicationNeverTakesACommittedChunksName`,
-`TestFullPublicationWithholdsARowWhoseOwnNameIsTaken`).
+(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). A
+publication name never blocks a commit and is never overwritten
+(`TestFullPublicationNeverTakesACommittedChunksName`,
+`TestFullPublicationWithholdsARowWhoseOwnNameIsTaken`,
+`TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide`,
+`TestFullPublicationNeverChangesWhatWasStagedByHand`,
+`TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks`).
+
 The index is changed in one transaction (`audit.IndexTx`), taken the way git
-takes it: `<gitdir>/index.lock` is created with `O_EXCL` and never waited for
-(the path comes from `git rev-parse --git-path index`, so a linked worktree
-locks its own), the index is copied to a private candidate, and the check of
-what is staged, the add, and the removal or restoration of copies the guard
-would change all run against the candidate, after which the candidate is
-renamed over the index while the lock is still held. No other git process can
-stage between any two of those steps: its `git add` or `update-index` fails with
-"index.lock exists" (`TestPublicationCheckAndStageAreOneTransaction`,
-`TestUnstageDirtyPublications_ExcludesAConcurrentStaging`). A held lock is not
-waited for: the seal fails at once, with the index unchanged and a message that
-says to run the command again (`TestPublicationDefersWhileTheIndexIsLocked`).
-A plain `git commit` does not hold the lock for the hook: it releases
-`index.lock` before it runs `pre-commit` (GIT_INDEX_FILE is the ordinary
-index), so the seal takes the lock itself. `git commit -a`, `-i` and `<paths>`
-do hold it and set GIT_INDEX_FILE to `.git/index.lock` or a
-`.git/next-index-*.lock`; when the seal runs as git's pre-commit hook
-(`ethos hook pre-commit` sets `SealOptions.GitHook`, a standalone seal never
-does, whatever its GIT_INDEX_FILE is called) and GIT_INDEX_FILE is not the
-ordinary index and ends in `.lock`, the transaction takes no second lock but still works on a private
-copy of that file, which `Commit` renames over it, so a rejected stage leaves
-the hook's index as git wrote it. In both modes the copy is
-`<index>.ethos-candidate-*`, created beside the index with O_EXCL so the rename
-cannot cross devices, given the old index's permission bits just before the
-install (a 0600 index stays 0600), and removed on every path, so a failed seal
-leaves no candidate in the git directory
-(`TestPublicationKeepsThePermissionsOfThePrivateIndex`)
+takes it, in every commit form. The seal creates `<index>.lock` with `O_EXCL`
+and never waits for it, where `<index>` is the file `git rev-parse --git-path
+index` names (so GIT_INDEX_FILE and a linked worktree's own index are followed).
+It copies the index to a private candidate `<index>.ethos-candidate-*`, created
+beside it so the rename cannot cross devices. The check of what is staged and
+the adds run against the candidate; `Commit` gives the candidate the old index's
+permission bits (a 0600 index stays 0600) and renames it over the index while the
+lock is held. Every path removes the candidate and the lock, so a failed seal
+leaves the index as it was and nothing in the git directory
 (`TestSealLeavesTheIndexUnchangedWhenVerificationFails`,
-`TestPreCommitHookDoesNotHoldTheIndexLock`,
-`TestFullPublicationUnderEveryCommitForm`). The work-tree file of a copy dropped
-from the index is removed only after the install succeeds, and only while its
-bytes still equal what was classified, so a failed install leaves the dirty
-file and the index as they were
-(`TestSealKeepsADroppedFileWhenTheIndexInstallFails`). A run with nothing to check or
-change takes no lock. Before it writes a copy the seal also reads
-the index entry at that path. It writes and stages only over an entry that is
-absent, equal to HEAD's (mode and blob), exactly the bytes it would write as a
-regular file (100644), or one the guard would change, which it replaces or
-drops. Any other entry (a hand-staged edit, a different clean version, a
-symlink, a version that changes a row the archive also holds) is refused: the
-seal fails for that stream with one message naming the path and `git restore
---staged <path>`, writes and stages nothing, and in the pre-commit hook that
-blocks the commit. A user editing an audit chunk by hand is not supported, so
-the seal does not try to merge or keep such a version. A rerun leaves the index
-as the first run left it (`TestFullPublicationRefusesAVersionTheUserStaged`,
-`TestFullPublicationRefusesAStagedSymlink`,
-`TestFullPublicationRefusesAStagedChangeToAnArchivedRow`,
-`TestFullPublicationRerunLeavesTheIndexAlone`). An index git cannot read is
-reported by the staging that follows.
-`TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
+`TestPublicationKeepsThePermissionsOfThePrivateIndex`). No other git process can
+stage between the steps: its `git add` fails with "index.lock exists"
+(`TestPublicationCheckAndStageAreOneTransaction`). A held lock is not waited for:
+the seal fails at once, with the index unchanged and a message to run the command
+again (`TestPublicationDefersWhileTheIndexIsLocked`).
+
+A plain `git commit` releases `index.lock` before it runs `pre-commit`, so the
+seal takes it. `git commit -a`, `-i` and `<paths>` hold git's own lock and set
+GIT_INDEX_FILE to `.git/index.lock` or a `.git/next-index-*.lock`; the seal then
+locks `<that file>.lock`, a different name, which is harmless and correct
+(`TestPreCommitHookDoesNotHoldTheIndexLock`,
+`TestFullPublicationUnderEveryCommitForm`,
+`TestStandaloneSealTakesTheLockOfAnAlternateLockNamedIndex`). A run with nothing
+to check or add takes no lock. Before it stages a copy the seal reads the entry
+at that path in the candidate and in HEAD; any entry other than the exact bytes
+it is writing makes the name taken, and an entry that appears while the seal runs
+fails the commit with a request to commit again. An index git cannot read is
+reported by the staging that follows. The cases above run through the real hook
+and binary in `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
 `TestFullPublicationNeverTouchesACommittedChunk`,
-`TestFullPublicationReplacesACopyWhoseNameWouldCollide`,
-`TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone`,
-`TestFullPublicationReportsAStagedChangeToACommittedChunk`,
+`TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree`,
+`TestFullPublicationBlocksAStagedChangeToACommittedChunkHoldingAnAddress`,
 `TestFullPublicationWithRowsInAnotherArchiveDirectory`,
-`TestFullPublicationDirtyCopyBesideADeletedSimilarChunk`,
-`TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex`,
-`TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone`,
+`TestFullPublicationBlocksADirtyCopyBesideADeletedSimilarChunk`,
+`TestFullPublicationBlocksAStagedEditOfACommittedChunk`,
+`TestFullPublicationBlocksACopyWhoseWorkTreeFileIsGone`,
+`TestFullPublicationBlocksAStagedCopyHoldingAnAddress`,
+`TestFullPublicationRerunLeavesTheIndexAlone`,
 `TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory` and
-`TestMissionCloseIsTheFirstToReportAWithheldRow` run it through the real hook
-and binary.
-
-The unstage step scans every dated directory of a session that holds a staged
-path, whether or not the archive or the work tree has that directory: the index
-names them. Rows of a dropped copy are archived first, and only rows the archive
-reader accepts are written (a ts that parses, no duplicate JSON key, no trailing
-data, one payload per ts). A refused row is not kept; the notice names it by line
-and digest, never its content (`TestSealUnstagesAnAddressCopyUnderADateWithNoArchive`,
-`TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive`).
+`TestMissionCloseIsTheFirstToReportAWithheldRow`.
 
 The address pass does not treat an image scale name (`icon@2x.png`,
 `sprite@1.5x.webp`) as an address: a match is kept only when its domain, minus

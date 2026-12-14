@@ -26,10 +26,51 @@ func relTo(t *testing.T, root, path string) string {
 	return rel
 }
 
-// TestFullPublicationDirtyCopyBesideADeletedSimilarChunk: git pairs a staged
-// dirty copy with a deleted committed chunk of similar content as a rename, so a
-// listing of added paths never shows it. The dirty copy must not reach HEAD.
-func TestFullPublicationDirtyCopyBesideADeletedSimilarChunk(t *testing.T) {
+// requireBlocked commits through the real hook and fails unless the seal blocks
+// the commit, names each command, and leaves the index as it was (apart from the
+// file the commit itself stages). It returns the output.
+func requireBlocked(t *testing.T, root, name string, commands ...string) string {
+	t.Helper()
+	other := func(ls string) string {
+		var keep []string
+		for _, l := range strings.Split(ls, "\n") {
+			if !strings.HasSuffix(l, "\t"+name) {
+				keep = append(keep, l)
+			}
+		}
+		return strings.Join(keep, "\n")
+	}
+	writeFile(t, filepath.Join(root, name), "package fixture\n")
+	gitIn(t, root, "add", "--", name)
+	before := other(gitIn(t, root, "ls-files", "-s"))
+	headOf := func() string {
+		cmd := exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD")
+		cmd.Dir = root
+		out, _ := cmd.Output() // no output before the first commit
+		return string(out)
+	}
+	head := headOf()
+	bin, hookDir := t.TempDir(), t.TempDir()
+	require.NoError(t, os.Symlink(ethosBinary, filepath.Join(bin, "ethos")))
+	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), hooks.PreCommit, 0o700))
+	cmd := exec.Command("git", "-c", "core.hooksPath="+hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "commit", "-m", "fixture "+name)
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	require.Error(t, err, "the commit must be blocked: %s", out)
+	for _, c := range commands {
+		assert.Contains(t, string(out), c)
+	}
+	assert.Equal(t, before, other(gitIn(t, root, "ls-files", "-s")), "the index is as it was")
+	assert.Equal(t, head, headOf(), "nothing was committed")
+	return string(out)
+}
+
+// TestFullPublicationBlocksADirtyCopyBesideADeletedSimilarChunk: git pairs a
+// staged dirty copy with a deleted committed chunk of similar content as a
+// rename, so a listing of added paths never shows it. The seal reads the index by
+// path and blob, so it still blocks the commit and names the copy.
+func TestFullPublicationBlocksADirtyCopyBesideADeletedSimilarChunk(t *testing.T) {
 	p, root := stateRepo(t)
 	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
 	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
@@ -49,15 +90,14 @@ func TestFullPublicationDirtyCopyBesideADeletedSimilarChunk(t *testing.T) {
 	gitIn(t, root, "add", "--", relTo(t, root, next))
 
 	assert.Contains(t, gitIn(t, root, "diff", "--cached", "--name-status"), "R", "the fixture must show git a rename")
-	withheldCommit(t, root, "a.go")
 
-	requireNoAddressInGit(t, root)
+	requireBlocked(t, root, "a.go", "git rm --cached "+filepath.ToSlash(relTo(t, root, next)))
 }
 
-// TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex: a staged
-// edit of a committed chunk that the guard would change is new content, not
-// history. The index goes back to HEAD's blob and the commit keeps it.
-func TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex(t *testing.T) {
+// TestFullPublicationBlocksAStagedEditOfACommittedChunk: a staged edit of a
+// committed chunk that the guard would change is the user's, not history. The
+// seal does not restore HEAD's blob; it blocks the commit and names the command.
+func TestFullPublicationBlocksAStagedEditOfACommittedChunk(t *testing.T) {
 	p, root := stateRepo(t)
 	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
 	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
@@ -74,17 +114,17 @@ func TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex(t *testing.T
 	gitIn(t, root, "add", "--", rel)
 	writeFile(t, chunk, clean)
 
-	out := withheldCommit(t, root, "a.go")
+	requireBlocked(t, root, "a.go", "git restore --staged "+filepath.ToSlash(rel))
 
-	assert.Equal(t, clean, gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(rel)), "the commit keeps HEAD's clean blob")
-	assert.NotContains(t, out, "they are in history", "HEAD's own blob is clean")
-	requireNoAddressInGit(t, root)
+	assert.Equal(t, clean, gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(rel)), "HEAD keeps its clean blob")
+	assert.Equal(t, dirty, gitIn(t, root, "show", ":"+filepath.ToSlash(rel)), "the staged bytes are the user's")
 }
 
-// TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone: an earlier release
+// TestFullPublicationBlocksACopyWhoseWorkTreeFileIsGone: an earlier release
 // staged a copy holding an address and the file was then deleted from the work
-// tree. The index still holds it and the commit would publish it.
-func TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone(t *testing.T) {
+// tree. The index still holds it and the commit would publish it, so the seal
+// blocks the commit and names it.
+func TestFullPublicationBlocksACopyWhoseWorkTreeFileIsGone(t *testing.T) {
 	p, root := stateRepo(t)
 	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
 	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
@@ -95,9 +135,7 @@ func TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone(t *testing.T) {
 	gitIn(t, root, "add", "--", relTo(t, root, chunk))
 	require.NoError(t, os.Remove(chunk))
 
-	withheldCommit(t, root, "a.go")
-
-	requireNoAddressInGit(t, root)
+	requireBlocked(t, root, "a.go", "git rm --cached "+filepath.ToSlash(relTo(t, root, chunk)))
 }
 
 // TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory: a session
@@ -120,12 +158,14 @@ func TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory(t *testing.T
 	}
 }
 
-// TestFullPublicationUnstagesCopiesInEveryArchiveDirectory: a session that spans
+// TestFullPublicationBlocksCopiesInEveryArchiveDirectory: a session that spans
 // dated archive directories has a published directory for each, and an older
 // release may have staged a dirty copy in any of them, the one the seal did not
 // select included. The work-tree files are gone, so only the index holds them.
-func TestFullPublicationUnstagesCopiesInEveryArchiveDirectory(t *testing.T) {
+// The seal names every one.
+func TestFullPublicationBlocksCopiesInEveryArchiveDirectory(t *testing.T) {
 	p, root := stateRepo(t)
+	var commands []string
 	row := func(ts int64) string {
 		return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Grep","tool_input":{"pattern":"mail ` + withheldAddr + `"},"record":"full"}` + "\n"
 	}
@@ -138,11 +178,10 @@ func TestFullPublicationUnstagesCopiesInEveryArchiveDirectory(t *testing.T) {
 		writeFile(t, copyPath, row(ts))
 		gitIn(t, root, "add", "--", relTo(t, root, copyPath))
 		require.NoError(t, os.Remove(copyPath))
+		commands = append(commands, "git rm --cached "+filepath.ToSlash(relTo(t, root, copyPath)))
 	}
 
-	withheldCommit(t, root, "a.go")
-
-	requireNoAddressInGit(t, root)
+	requireBlocked(t, root, "a.go", commands...)
 }
 
 // publishedOnce fails unless needle appears exactly once in HEAD.
@@ -197,8 +236,9 @@ func TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories(t *testing.
 }
 
 // replacedChunkFixture archives a session chunk with a row the guard would
-// change in the middle and puts the same chunk in the work tree, as an earlier
-// release left it. It returns the work-tree path relative to the checkout.
+// change in the middle and, unless stage is nil, puts the same chunk in the work
+// tree and stages it with stage, as an earlier release left it. It returns the
+// path of the copy, relative to the checkout.
 func replacedChunkFixture(t *testing.T, stage func(t *testing.T, root, path, rel string)) (root, rel string) {
 	t.Helper()
 	p, root := stateRepo(t)
@@ -216,10 +256,12 @@ func replacedChunkFixture(t *testing.T, stage func(t *testing.T, root, path, rel
 	rel, err = filepath.Rel(root, path)
 	require.NoError(t, err)
 	rel = filepath.ToSlash(rel)
-	writeFile(t, path, chunk)
-	stage(t, root, path, rel)
-	require.NoError(t, os.Remove(path))
-	writeFile(t, path, chunk)
+	if stage != nil {
+		writeFile(t, path, chunk)
+		stage(t, root, path, rel)
+		require.NoError(t, os.Remove(path))
+		writeFile(t, path, chunk)
+	}
 	return root, rel
 }
 
@@ -242,38 +284,13 @@ func userRow(ts int64, file string, reorder bool) string {
 	return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Edit","tool_input":{"file_path":"` + file + `"},"record":"full"}`
 }
 
-// failingCommit is withheldCommit for a commit the seal must refuse. It
-// returns the output and whether the commit failed.
-func failingCommit(t *testing.T, root, name string) (string, bool) {
-	t.Helper()
-	bin, hookDir := t.TempDir(), t.TempDir()
-	require.NoError(t, os.Symlink(ethosBinary, filepath.Join(bin, "ethos")))
-	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), hooks.PreCommit, 0o700))
-	writeFile(t, filepath.Join(root, name), "package fixture\n")
-	gitIn(t, root, "add", "--", name)
-	cmd := exec.Command("git", "-c", "core.hooksPath="+hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "commit", "-m", "fixture "+name)
-	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
-	out, err := cmd.CombinedOutput()
-	return string(out), err != nil
-}
-
-// requireRefused fails unless the seal refused the staged entry at rel, named
-// it with the command that unstages it, and left the index as it was.
-func requireRefused(t *testing.T, root, rel string, before string, out string, failed bool) {
-	t.Helper()
-	assert.True(t, failed, "the commit must be blocked: %s", out)
-	assert.Contains(t, out, rel)
-	assert.Contains(t, out, "git restore --staged "+rel)
-	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", filepath.ToSlash(filepath.Dir(rel))), "the index is untouched")
-}
-
-// TestFullPublicationRefusesWhatWasStagedByHand: the index holds, at a
-// publication path, something the seal did not write and cannot account for.
-// The seal does not overwrite it and does not guess: the commit is blocked with
-// a message naming the path and the command that unstages it, and the index is
-// as it was.
-func TestFullPublicationRefusesWhatWasStagedByHand(t *testing.T) {
+// TestFullPublicationNeverChangesWhatWasStagedByHand: the index holds, at the
+// path the seal would publish under, something that is not the seal's copy and
+// holds nothing the guard would change. The seal only adds, so it does not
+// overwrite that entry: the name is taken, the clean rows go under names of
+// their own, the commit succeeds, and HEAD gets exactly the entry the user
+// staged.
+func TestFullPublicationNeverChangesWhatWasStagedByHand(t *testing.T) {
 	cases := []struct {
 		name  string
 		stage func(t *testing.T, root, path, rel string)
@@ -290,22 +307,24 @@ func TestFullPublicationRefusesWhatWasStagedByHand(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root, rel := replacedChunkFixture(t, tc.stage)
-			before := gitIn(t, root, "ls-files", "-s", "--", filepath.ToSlash(filepath.Dir(rel)))
+			staged := strings.Fields(gitIn(t, root, "ls-files", "-s", "--", rel))
 
-			out, failed := failingCommit(t, root, "a.go")
+			withheldCommit(t, root, "a.go")
 
-			requireRefused(t, root, rel, before, out, failed)
+			committed := strings.Fields(gitIn(t, root, "ls-tree", "HEAD", "--", rel))
+			require.Len(t, committed, 4, "the staged path is in HEAD")
+			assert.Equal(t, staged[0], committed[0], "the mode the user staged")
+			assert.Equal(t, staged[1], committed[2], "the blob the user staged")
+			requireNoAddressInGit(t, root)
 		})
 	}
 }
 
-// TestFullPublicationRerunLeavesTheIndexAlone: an entry the guard would change
-// is replaced by the first seal; a second seal changes nothing.
+// TestFullPublicationRerunLeavesTheIndexAlone: the first seal publishes the
+// clean rows of a chunk that holds one the guard would change; a second seal
+// changes nothing.
 func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
-	root, rel := replacedChunkFixture(t, func(t *testing.T, root, path, rel string) {
-		t.Helper()
-		gitIn(t, root, "add", "--", rel)
-	})
+	root, rel := replacedChunkFixture(t, nil)
 	dir := filepath.ToSlash(filepath.Dir(rel))
 	withheldCommit(t, root, "a.go")
 	before := gitIn(t, root, "ls-files", "-s", "--", dir)
@@ -389,10 +408,7 @@ func commitForm(t *testing.T, root string, args ...string) (string, bool) {
 func TestFullPublicationUnderEveryCommitForm(t *testing.T) {
 	for _, form := range []string{"-a", "paths"} {
 		t.Run(form, func(t *testing.T) {
-			root, rel := replacedChunkFixture(t, func(t *testing.T, root, path, rel string) {
-				t.Helper()
-				gitIn(t, root, "add", "--", rel)
-			})
+			root, rel := replacedChunkFixture(t, nil)
 			writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
 			gitIn(t, root, "add", "--", "a.go")
 			gitIn(t, root, "commit", "-q", "-m", "base", "--", "a.go") // not the staged audit copy

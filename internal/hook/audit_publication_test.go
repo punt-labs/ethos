@@ -83,20 +83,17 @@ func TestPendingWithheld_NamesADamagedRecord(t *testing.T) {
 	assert.Contains(t, diag.String(), cursor.path)
 }
 
-// TestSealResultNotice names every kind of thing the seal did to a copy.
+// TestSealResultNotice names every kind of row the seal reports.
 func TestSealResultNotice(t *testing.T) {
 	res := SealResult{
-		Withheld:     1,
-		WithheldRows: []WithheldRow{{Stream: "session s", TS: 1000}},
-		Unstaged:     []string{".punt-labs/ethos/sessions/d-s/audit-1-2.jsonl"},
-		Replaced:     []string{".punt-labs/ethos/sessions/d-s/audit-3-4.jsonl"},
-		InHistory:    []string{".punt-labs/ethos/sessions/d-s/audit-5-6.jsonl"},
+		Withheld:        1,
+		WithheldRows:    []WithheldRow{{Stream: "session s", TS: 1000}},
+		PublishedBefore: []WithheldRow{{Stream: "session s", TS: 2000}},
 	}
 	n := res.Notice()
 	assert.Contains(t, n, "withheld 1 sealed audit row(s)")
 	assert.Contains(t, n, "session s at "+audit.FormatLineTS(1000))
-	assert.Contains(t, n, "ethos: audit seal: unstaged 1 audit copy(ies) whose content the current redaction removes: .punt-labs/ethos/sessions/d-s/audit-1-2.jsonl")
-	assert.Contains(t, n, "replaced 1 audit copy(ies)")
-	assert.Contains(t, n, "in history")
+	assert.Contains(t, n, "published before the current guard")
+	assert.Contains(t, n, "session s at "+audit.FormatLineTS(2000))
 	assert.Empty(t, SealResult{}.Notice())
 }

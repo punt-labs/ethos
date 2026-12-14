@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +33,11 @@ func gitOK(t *testing.T, root string, args ...string) string {
 
 func toolRow(ts int64, tool string) string {
 	return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"s","tool":"` + tool + `","record":"full"}` + "\n"
+}
+
+// addressRow is a row the guard would change: it holds a mail address.
+func addressRow(ts int64) string {
+	return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
 }
 
 // TestSealRefusesAConflictedPublicationPath: during a merge the index holds
@@ -84,11 +88,11 @@ func TestSealRefusesAConflictedPublicationPath(t *testing.T) {
 	assert.Equal(t, before, gitOK(t, root, "ls-files", "-s", "--", rel), "the conflict stages are intact")
 }
 
-// TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex: only git's own
-// pre-commit hook may work on an index.lock that git holds. A standalone seal
-// whose GIT_INDEX_FILE merely ends in ".lock" takes that file's own lock like
-// any other index, so a process holding it makes the seal defer.
-func TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex(t *testing.T) {
+// TestStandaloneSealTakesTheLockOfAnAlternateLockNamedIndex: a seal whose
+// GIT_INDEX_FILE ends in ".lock" takes that file's own lock like any other
+// index, so a process holding it makes the seal defer. Git's pre-commit hook
+// gets no exception: for `git commit -a` it locks "index.lock.lock".
+func TestStandaloneSealTakesTheLockOfAnAlternateLockNamedIndex(t *testing.T) {
 	root := t.TempDir()
 	gitOK(t, root, "init", "-q", "-b", "main")
 	require.NoError(t, os.WriteFile(filepath.Join(root, "source.txt"), []byte("x\n"), 0o600))
@@ -117,17 +121,16 @@ func TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex(t *testing.T) {
 }
 
 // TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks: a committed
-// copy holding a row the guard would change is the seal's to replace only when
-// nothing clean is lost. Here the committed copy also holds a clean row (150)
-// that the archive-derived replacement lacks, so the seal leaves that copy as it
-// is: it neither loses row 150 nor takes its name.
+// copy holding a row the guard would change is history; the seal neither
+// replaces it nor takes its name. The committed copy also holds a clean row
+// (150) that the archive-derived copy lacks, and stays as it is.
 func TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks(t *testing.T) {
 	root := t.TempDir()
 	gitOK(t, root, "init", "-q", "-b", "main")
 	p := hookPolicy(t, root, root, layout.RecordFull)
 	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
 	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-	dirty := `{"ts":"` + audit.FormatLineTS(200) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
+	dirty := addressRow(200)
 	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
 	require.NoError(t, err)
 	chunk := audit.SessionChunkFile(100, 300)
@@ -156,128 +159,159 @@ func TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks(t *testing.T)
 	assert.Empty(t, strings.TrimSpace(gitOK(t, root, "diff", "--cached", "--name-only", "--", rel)), "nothing is staged over it")
 }
 
-// TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops: a chunk staged by an earlier
-// release whose work-tree file is gone and whose rows the local archive never
-// held is dropped from the index because it holds an address. Its rows must
-// reach the local archive first, so nothing is lost; the address is not staged.
-func TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops(t *testing.T) {
-	root := t.TempDir()
-	gitOK(t, root, "init", "-q", "-b", "main")
-	p := hookPolicy(t, root, root, layout.RecordFull)
-	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
-	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
-	require.NoError(t, err)
-	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
-	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
-
-	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
-	staged := dirty + toolRow(60, "Read")
-	file := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(50, 60))
-	rel, err := filepath.Rel(root, file)
-	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
-	require.NoError(t, os.WriteFile(file, []byte(staged), 0o600))
-	gitOK(t, root, "add", "-f", "--", filepath.ToSlash(rel))
-	require.NoError(t, os.Remove(file)) // the work-tree copy is gone
-
-	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
-
-	require.NoError(t, err)
-	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), filepath.ToSlash(rel), "the copy is out of the index")
-	chunks, err := audit.ReadStreamForPublication(context.Background(), p, s, archiveDir)
-	require.NoError(t, err)
-	archived := map[int64]string{}
-	for _, c := range chunks {
-		for _, l := range c {
-			archived[l.TS] = string(l.Raw)
-		}
-	}
-	assert.Contains(t, archived, int64(50), "the row with the address is kept in the local archive")
-	assert.Contains(t, archived[50], "alice@example.com")
-	assert.Contains(t, archived, int64(60), "the clean row is kept too")
+// blockFixture is a repository in full mode with one archived chunk (ts 100) and
+// one live row, ready to seal.
+type blockFixture struct {
+	root       string
+	p          layout.Policy
+	s          audit.Stream
+	archiveDir string
+	now        time.Time
 }
 
-// TestSealUnstagesAnAddressCopyUnderADateWithNoArchive: the stream's archive is
-// under one date; an older release staged an address-bearing copy under another
-// date, where there is no archive directory and no work-tree file. The index
-// alone knows it, and the next commit would publish it.
-func TestSealUnstagesAnAddressCopyUnderADateWithNoArchive(t *testing.T) {
+func newBlockFixture(t *testing.T) blockFixture {
+	t.Helper()
 	root := t.TempDir()
 	gitOK(t, root, "init", "-q", "-b", "main")
-	p := hookPolicy(t, root, root, layout.RecordFull)
-	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
-	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	f := blockFixture{root: root, p: hookPolicy(t, root, root, layout.RecordFull), s: audit.Stream{Namespace: audit.SessionNS, Session: "s"}, now: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}
+	var err error
+	f.archiveDir, err = audit.ArchiveDir(f.p, f.s, "2026-11-04")
 	require.NoError(t, err)
-	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
-	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
-
-	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
-	older := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-01-s", audit.SessionChunkFile(50, 60))
-	rel, err := filepath.Rel(root, older)
-	require.NoError(t, err)
-	rel = filepath.ToSlash(rel)
-	require.NoError(t, os.MkdirAll(filepath.Dir(older), 0o700))
-	require.NoError(t, os.WriteFile(older, []byte(dirty+toolRow(60, "Read")), 0o600))
-	gitOK(t, root, "add", "-f", "--", rel)
-	require.NoError(t, os.Remove(older))
-	require.NoError(t, os.Remove(filepath.Dir(older)))
-
-	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
-
-	require.NoError(t, err)
-	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), rel, "the address copy is out of the index")
-	gitOK(t, root, "commit", "-q", "-m", "next")
-	found, _ := gitTry(root, "grep", "-l", "alice@example.com", "HEAD") // exit 1 means no match
-	assert.Empty(t, found, "no address is in HEAD")
+	require.NoError(t, audit.WriteLocalAtomic(f.p, filepath.Join(f.archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(f.p, f.s.LivePath(f.p), []byte(toolRow(200, "Read"))))
+	return f
 }
 
-// TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive: a staged-only
-// copy holds an address row and a row whose JSON repeats a key. The archive
-// reader refuses such a row, so importing it would fail every later read. It is
-// withheld and reported, the copy is still unstaged, and later seals succeed.
-func TestSealKeepsAStagedCopyWithADuplicateKeyRowOutOfTheArchive(t *testing.T) {
-	root := t.TempDir()
-	gitOK(t, root, "init", "-q", "-b", "main")
-	p := hookPolicy(t, root, root, layout.RecordFull)
-	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
-	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+// publication returns the absolute and checkout-relative path of a chunk copy of
+// the stream in the dated directory date.
+func (f blockFixture) publication(t *testing.T, date, chunk string) (string, string) {
+	t.Helper()
+	file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", date+"-s", chunk)
+	rel, err := filepath.Rel(f.root, file)
 	require.NoError(t, err)
-	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
-	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+	return file, filepath.ToSlash(rel)
+}
 
-	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
-	dup := `{"ts":"` + audit.FormatLineTS(60) + `","session":"s","tool":"Read","tool":"Write","record":"full"}` + "\n"
-	file := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(50, 60))
-	rel, err := filepath.Rel(root, file)
+func (f blockFixture) seal() (SealResult, error) {
+	return SealRepoWithPolicy(f.p, f.now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+}
+
+// archiveListing is every file of the stream's local archive directory and its
+// bytes, for a before and after comparison.
+func archiveListing(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
-	rel = filepath.ToSlash(rel)
-	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
-	require.NoError(t, os.WriteFile(file, []byte(dirty+dup), 0o600))
-	gitOK(t, root, "add", "-f", "--", rel)
-	require.NoError(t, os.Remove(file))
-
-	res, err := SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
-
-	require.NoError(t, err)
-	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), rel, "the copy is unstaged")
-	assert.Len(t, res.RefusedRows, 1)
-	assert.Contains(t, res.Notice(), "not valid audit rows")
-	assert.NotContains(t, res.Notice(), "alice", "the notice never quotes a row")
-	chunks, err := audit.ReadStreamForPublication(context.Background(), p, s, archiveDir)
-	require.NoError(t, err, "the archive still reads")
-	archived := map[int64]bool{}
-	for _, c := range chunks {
-		for _, l := range c {
-			archived[l.TS] = true
-		}
+	m := map[string]string{}
+	for _, e := range entries {
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		require.NoError(t, err)
+		m[e.Name()] = string(b)
 	}
-	assert.True(t, archived[50], "the address row is kept locally")
-	assert.False(t, archived[60], "the unreadable row is not imported")
+	return m
+}
 
-	_, err = SealRepoWithPolicy(p, now.Add(time.Minute), SealOptions{StartDate: func(string) string { return "2026-11-04" }})
-	require.NoError(t, err, "a second seal succeeds")
-	gitOK(t, root, "commit", "-q", "-m", "next", "--allow-empty")
+// requireArchiveKept asserts every file listed in before is still in dir with the
+// same bytes. A seal may add files to the archive (it archives the live rows); it
+// may not change or remove one.
+func requireArchiveKept(t *testing.T, before map[string]string, dir string) {
+	t.Helper()
+	after := archiveListing(t, dir)
+	for name, body := range before {
+		assert.Equal(t, body, after[name], "archive file %s keeps its bytes", name)
+	}
+}
+
+// TestSealBlocksAStagedAddressCopyAndChangesNothing: a copy that holds an
+// address is staged at an audit path of the stream, in HEAD or not, under the
+// archive's date or an older one that has no archive and no work-tree directory.
+// The seal does not unstage, replace or import it. It blocks the commit, names
+// the command that unstages it, and leaves the index, the work tree and the
+// archive as they were.
+func TestSealBlocksAStagedAddressCopyAndChangesNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		date        string
+		workTree    bool
+		inHead      bool
+		wantCommand string
+	}{
+		{"same date, work tree file gone", "2026-11-04", false, false, "git rm --cached "},
+		{"older date with no directory", "2026-11-01", false, false, "git rm --cached "},
+		{"older date, work tree file present", "2026-11-01", true, false, "git rm --cached "},
+		{"in HEAD and restaged with an address", "2026-11-04", true, true, "git restore --staged "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newBlockFixture(t)
+			file, rel := f.publication(t, tc.date, audit.SessionChunkFile(50, 60))
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			if tc.inHead {
+				require.NoError(t, os.WriteFile(file, []byte(toolRow(50, "Read")+toolRow(60, "Read")), 0o600))
+				gitOK(t, f.root, "add", "-f", "--", rel)
+				gitOK(t, f.root, "commit", "-q", "-m", "earlier release")
+			}
+			staged := addressRow(50) + toolRow(60, "Read")
+			require.NoError(t, os.WriteFile(file, []byte(staged), 0o600))
+			gitOK(t, f.root, "add", "-f", "--", rel)
+			if !tc.workTree {
+				require.NoError(t, os.Remove(file))
+				if dir := filepath.Dir(file); !tc.inHead {
+					require.NoError(t, os.Remove(dir))
+				}
+			}
+			index := gitOK(t, f.root, "ls-files", "-s")
+			head, _ := gitTry(f.root, "rev-parse", "--verify", "--quiet", "HEAD^{tree}") // exit 1 before the first commit
+			archive := archiveListing(t, f.archiveDir)
+			workTree, workErr := os.ReadFile(file)
+
+			_, err := f.seal()
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantCommand+rel)
+			assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index is unchanged")
+			headAfter, _ := gitTry(f.root, "rev-parse", "--verify", "--quiet", "HEAD^{tree}")
+			assert.Equal(t, head, headAfter, "HEAD is unchanged")
+			requireArchiveKept(t, archive, f.archiveDir)
+			got, gotErr := os.ReadFile(file)
+			assert.Equal(t, workErr == nil, gotErr == nil, "the work-tree file is neither created nor removed")
+			assert.Equal(t, string(workTree), string(got), "the work-tree file keeps its bytes")
+		})
+	}
+}
+
+// TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes is the
+// fixture of a path where the four places disagree: the archive derives one
+// copy, HEAD holds another, the index a third (it holds an address), and the work
+// tree a fourth. The commit is blocked and every place keeps its bytes.
+func TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes(t *testing.T) {
+	f := newBlockFixture(t)
+	chunk := audit.SessionChunkFile(100, 300)
+	archived := toolRow(100, "Read") + toolRow(200, "Read") + toolRow(300, "Read")
+	require.NoError(t, audit.WriteLocalAtomic(f.p, filepath.Join(f.archiveDir, chunk), []byte(archived)))
+	file, rel := f.publication(t, "2026-11-04", chunk)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	inHead := toolRow(100, "Read") + toolRow(150, "Read") + toolRow(300, "Read")
+	require.NoError(t, os.WriteFile(file, []byte(inHead), 0o600))
+	gitOK(t, f.root, "add", "-f", "--", rel)
+	gitOK(t, f.root, "commit", "-q", "-m", "earlier release")
+	inIndex := toolRow(100, "Read") + addressRow(200) + toolRow(300, "Read")
+	require.NoError(t, os.WriteFile(file, []byte(inIndex), 0o600))
+	gitOK(t, f.root, "add", "-f", "--", rel)
+	inWorkTree := toolRow(100, "Read") + toolRow(250, "Read") + toolRow(300, "Read")
+	require.NoError(t, os.WriteFile(file, []byte(inWorkTree), 0o600))
+	index := gitOK(t, f.root, "ls-files", "-s")
+	headBlob := gitOK(t, f.root, "rev-parse", "HEAD:"+rel)
+	archive := archiveListing(t, f.archiveDir)
+
+	_, err := f.seal()
+
+	require.Error(t, err, "the commit is blocked")
+	assert.Contains(t, err.Error(), "git restore --staged "+rel)
+	assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index keeps its entry")
+	assert.Equal(t, headBlob, gitOK(t, f.root, "rev-parse", "HEAD:"+rel), "HEAD keeps its blob")
+	requireArchiveKept(t, archive, f.archiveDir)
+	got, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.Equal(t, inWorkTree, string(got), "the work tree keeps its bytes")
+	assert.Equal(t, inIndex, gitOK(t, f.root, "cat-file", "blob", ":0:"+rel), "the staged bytes are the user's")
 }

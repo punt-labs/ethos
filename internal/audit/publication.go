@@ -30,14 +30,20 @@ func NewPublicationCandidate(path string, verified []byte) PublicationCandidate 
 // it was. Nothing is done until the first Env or Commit that needs git, so a
 // run with nothing to publish takes no lock.
 //
-// A plain `git commit` does not hold this lock while pre-commit runs: it
-// releases index.lock after writing the index, so the check and the stage must
-// be made one transaction here. `git commit -a`, `-i` and `<paths>` do hold it,
-// with GIT_INDEX_FILE naming the lock (or a next-index file); then the
-// transaction takes no second lock, but still changes a private copy and
-// renames it over that file only on Commit, so a rejected stage leaves the
-// file as git wrote it (TestPreCommitHookDoesNotHoldTheIndexLock records both;
-// TestSealLeavesTheIndexUnchangedWhenVerificationFails the rejection).
+// The lock is the same in every mode: "<index>.lock" for whatever index
+// GIT_INDEX_FILE names, or the default one. A plain `git commit` does not hold
+// the ordinary lock while pre-commit runs, so the check and the stage are one
+// transaction here. `git commit -a`, `-i` and `<paths>` run pre-commit with
+// GIT_INDEX_FILE naming git's own lock (.git/index.lock or a next-index file);
+// the transaction then locks "<that file>.lock", a name git never uses, works
+// on a candidate, and renames it over that file only on Commit, so a rejected
+// stage leaves the file as git wrote it (TestPreCommitHookDoesNotHoldTheIndexLock
+// records both; TestSealLeavesTheIndexUnchangedWhenVerificationFails the
+// rejection).
+//
+// The transaction only adds. It stages new files at paths that neither the
+// index nor HEAD holds, and changes no existing entry; the caller enforces that
+// before it commits.
 //
 // The candidate is "<index>.ethos-candidate-*", created beside the index with
 // O_EXCL, as git creates its own lock and temp files, so the rename never
@@ -50,25 +56,12 @@ type IndexTx struct {
 	cand     string
 	env      []string
 	started  bool
-	// inGitHook is set only for git's pre-commit hook, which may be handed the
-	// index lock git holds as GIT_INDEX_FILE.
-	inGitHook bool
 }
 
 // BeginIndexTx returns a transaction on the index of the checkout of p. It
-// takes the lock of whatever index GIT_INDEX_FILE names, however that file is
-// named.
+// locks the index GIT_INDEX_FILE names, however that file is named.
 func BeginIndexTx(p layout.Policy) *IndexTx {
 	return &IndexTx{p: p, checkout: filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))}
-}
-
-// BeginHookIndexTx is BeginIndexTx for git's own pre-commit hook, the one
-// caller that may find the index lock already held by the git process that
-// started it. Only the hook entry point knows that; a file name never does.
-func BeginHookIndexTx(p layout.Policy) *IndexTx {
-	t := BeginIndexTx(p)
-	t.inGitHook = true
-	return t
 }
 
 // Checkout is the directory git runs in.
@@ -91,38 +84,30 @@ func (t *IndexTx) start() error {
 	if err != nil {
 		return err
 	}
-	// Either git holds the lock (GIT_INDEX_FILE is its index.lock or a
-	// next-index file) and the candidate replaces that file, or this takes the
-	// ordinary index's lock. Everything after is the same: copy, change the
-	// copy, rename it over the index.
-	index, held, err := t.heldByGit()
+	// git rev-parse --git-path index follows GIT_INDEX_FILE, so this is the
+	// index the caller is committing, whatever it is called.
+	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: t.checkout, Env: env, Args: []string{"rev-parse", "--git-path", "index"}})
 	if err != nil {
 		return err
 	}
-	if !held {
-		out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: t.checkout, Env: env, Args: []string{"rev-parse", "--git-path", "index"}})
-		if err != nil {
-			return err
+	index, err := gitenv.IndexPathOutput(out)
+	if err != nil {
+		return fmt.Errorf("reading publication index path: %w", err)
+	}
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(t.checkout, index)
+	}
+	lock, err := os.OpenFile(index+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("taking publication index lock: %w: %s exists, so the audit copies were not published, the local archive is retained and the index is unchanged; run the command again when the other git process is done", gitenv.ErrIndexBusy, index+".lock")
 		}
-		index, err = gitenv.IndexPathOutput(out)
-		if err != nil {
-			return fmt.Errorf("reading publication index path: %w", err)
-		}
-		if !filepath.IsAbs(index) {
-			index = filepath.Join(t.checkout, index)
-		}
-		lock, err := os.OpenFile(index+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			if errors.Is(err, os.ErrExist) {
-				return fmt.Errorf("taking publication index lock: %w: %s exists, so the audit copies were not published, the local archive is retained and the index is unchanged; run the command again when the other git process is done", gitenv.ErrIndexBusy, index+".lock")
-			}
-			return fmt.Errorf("taking publication index lock: %w", err)
-		}
-		t.lock = lock.Name()
-		if err := lock.Close(); err != nil {
-			os.Remove(t.lock)
-			return err
-		}
+		return fmt.Errorf("taking publication index lock: %w", err)
+	}
+	t.lock = lock.Name()
+	if err := lock.Close(); err != nil {
+		os.Remove(t.lock)
+		return err
 	}
 	t.index = index
 	t.started = true
@@ -163,36 +148,6 @@ func (t *IndexTx) start() error {
 	}
 	t.env = gitenv.WithIndex(env, t.cand)
 	return nil
-}
-
-// heldByGit reports whether GIT_INDEX_FILE names an index lock git itself
-// holds. Only git's pre-commit hook (inGitHook) can have been handed one; any
-// other caller locks the file it names. `git commit -a`, `-i` and `<paths>` run pre-commit with GIT_INDEX_FILE
-// at .git/index.lock or at a .git/next-index-*.lock, which no other process can
-// stage into; a plain commit sets it to the ordinary index, which git has
-// released, and that one is locked here. A file that is not the ordinary index
-// and ends in ".lock" is git's. It returns that file, made absolute.
-func (t *IndexTx) heldByGit() (string, bool, error) {
-	file, ok := os.LookupEnv("GIT_INDEX_FILE")
-	if !t.inGitHook || !ok || !strings.HasSuffix(file, ".lock") {
-		return "", false, nil
-	}
-	// git rev-parse --git-path index follows GIT_INDEX_FILE, so ask without it.
-	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: t.checkout, Env: gitenv.Parsed(), Args: []string{"rev-parse", "--git-path", "index"}})
-	if err != nil {
-		return "", false, err
-	}
-	def, err := gitenv.IndexPathOutput(out)
-	if err != nil {
-		return "", false, fmt.Errorf("reading the ordinary index path: %w", err)
-	}
-	abs := func(p string) string {
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(t.checkout, p)
-		}
-		return filepath.Clean(p)
-	}
-	return abs(file), abs(file) != abs(def), nil
 }
 
 // Commit installs the candidate as the index, still holding the lock, and

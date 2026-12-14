@@ -206,21 +206,6 @@ func WriteLocalAtomic(p layout.Policy, dest string, data []byte) error {
 
 var installLocalFile = os.Link
 
-// ReplacePublication atomically replaces an existing publication copy in the
-// checkout with data. The seal calls it only for a copy that holds a row the
-// current redaction would change: the archive is the source of truth, the copy
-// is derived, and a copy that leaks must not make the commit conflict. It
-// refuses a symlink and never falls back across devices.
-func ReplacePublication(p layout.Policy, dest string, data []byte) error {
-	if _, err := p.LockPath("audit-stream", "validate"); err != nil {
-		return err
-	}
-	if err := ensureDestinationDir(p, filepath.Dir(dest)); err != nil {
-		return err
-	}
-	return replaceAuditFile(p, dest, data)
-}
-
 // ReplaceLocalFile atomically updates a mutable local collection under its
 // writer's lock. It is deliberately unavailable for published files. Legacy
 // migration uses this rather than staging beside a tracked audit.jsonl.

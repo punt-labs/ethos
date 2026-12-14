@@ -24,10 +24,6 @@ type SealOptions struct {
 	// An existing archive directory wins; otherwise an empty result falls back
 	// to the first live line's date, then now.
 	StartDate func(sessionID string) string
-	// GitHook is set only by git's pre-commit hook entry point. The index lock
-	// git holds during `git commit -a`, `-i` or `<paths>` is then the
-	// GIT_INDEX_FILE the seal works from; a standalone seal never assumes it.
-	GitHook bool
 
 	// predated collects the timestamps of rows that were published before the
 	// current guard and are left as history.
@@ -53,19 +49,6 @@ type SealResult struct {
 	// change: published before the guard knew the field. They are history, are
 	// left, and are reported once so they can be scrubbed forward.
 	PublishedBefore []WithheldRow
-	// RefusedRows names the lines of an unstaged copy that could not be kept in
-	// the local archive because the archive reader would refuse them. They are
-	// named by position and digest, never quoted.
-	RefusedRows []string
-	// Unstaged lists the staged publication copies, relative to the checkout,
-	// that held a row the guard would change and were dropped from the index.
-	Unstaged []string
-	// Replaced lists the publication copies, relative to the checkout, that held
-	// such a row and were rewritten without it.
-	Replaced []string
-	// InHistory lists committed publication copies, relative to the checkout,
-	// that hold such a row. They are shared history: the seal leaves them.
-	InHistory []string
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
@@ -86,7 +69,7 @@ type WithheldRow struct {
 }
 
 // Notice returns the lines a caller must show the user, empty when the seal
-// withheld, unstaged and replaced nothing new.
+// withheld nothing new and found no row published before the current guard.
 func (r SealResult) Notice() string {
 	var b strings.Builder
 	if r.Withheld > 0 {
@@ -115,22 +98,6 @@ func (r SealResult) Notice() string {
 		}
 		fmt.Fprintf(&b, "ethos: audit seal: %d audit row(s) were published before the current guard and hold content it would change; they are in history and were left as they are (%s)\n",
 			len(r.PublishedBefore), strings.Join(rows, ", "))
-	}
-	if len(r.Unstaged) > 0 {
-		fmt.Fprintf(&b, "ethos: audit seal: unstaged %d audit copy(ies) whose content the current redaction removes: %s\n",
-			len(r.Unstaged), strings.Join(r.Unstaged, ", "))
-	}
-	if len(r.RefusedRows) > 0 {
-		fmt.Fprintf(&b, "ethos: audit seal: %d line(s) of an unstaged audit copy are not valid audit rows and were not kept: %s\n",
-			len(r.RefusedRows), strings.Join(r.RefusedRows, "; "))
-	}
-	if len(r.Replaced) > 0 {
-		fmt.Fprintf(&b, "ethos: audit seal: replaced %d audit copy(ies) whose content the current redaction removes: %s\n",
-			len(r.Replaced), strings.Join(r.Replaced, ", "))
-	}
-	if len(r.InHistory) > 0 {
-		fmt.Fprintf(&b, "ethos: audit seal: %d committed audit copy(ies) hold content the current redaction would remove; they are in history and were left as they are: %s\n",
-			len(r.InHistory), strings.Join(r.InHistory, ", "))
 	}
 	return b.String()
 }
