@@ -110,7 +110,7 @@ func TestPersonalModeWritesOnlyMachineLocalStorage(t *testing.T) {
 				}
 				if !(mode == "unsupported" && name == "*") {
 					res, err := ensure(ctx, roots, global, o)
-					res, err = o.withGuard(ctx, roots, global, res, err)
+					_, err = o.withGuard(ctx, roots, global, res, err)
 					require.NoError(t, err)
 				}
 
