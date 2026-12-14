@@ -13,9 +13,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
@@ -153,7 +156,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			continue
 		}
 		if f[2] != "0" {
-			return &stagedRefusal{fmt.Sprintf("%s is in a merge conflict; resolve the merge conflict first, then commit again", name)}
+			return &stagedRefusal{fmt.Sprintf("%s is in a merge conflict; resolve the merge conflict first, then commit again", escapeControl(name))}
 		}
 		staged[name] = treeEntry{mode: f[0], blob: f[1]}
 	}
@@ -193,22 +196,50 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		bodies, err := readBlobs(run, stagedBlobs(staged, names))
-		if err != nil {
-			return fmt.Errorf("reading the staged audit copies: %w", err)
+		// Each blob is judged as it arrives and then forgotten, so memory holds
+		// one blob however many copies are staged. A blob can serve a session and
+		// a mission path, and each namespace has its own guard.
+		type verdict struct {
+			blob string
+			ns   audit.Namespace
+		}
+		var blobs []string
+		need := map[string][]audit.Namespace{}
+		for _, name := range names {
+			ns, _ := auditCopyNS(root, name)
+			b := staged[name].blob
+			if _, ok := need[b]; !ok {
+				blobs = append(blobs, b)
+			}
+			if !slices.Contains(need[b], ns) {
+				need[b] = append(need[b], ns)
+			}
 		}
 		guards := map[audit.Namespace]audit.LineGuard{}
-		for _, name := range names {
+		dirty := map[verdict]bool{}
+		err := scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+			_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
+			return err
+		}, blobs, func(blob string, body []byte) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			ns, _ := auditCopyNS(root, name)
-			guard, ok := guards[ns]
-			if !ok {
-				guard = LiveLineGuard(p, ns)
-				guards[ns] = guard
+			for _, ns := range need[blob] {
+				guard, ok := guards[ns]
+				if !ok {
+					guard = LiveLineGuard(p, ns)
+					guards[ns] = guard
+				}
+				dirty[verdict{blob, ns}] = copyHoldsChange(guard, body)
 			}
-			if copyHoldsChange(guard, bodies[staged[name].blob]) {
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("reading the staged audit copies: %w", err)
+		}
+		for _, name := range names {
+			ns, _ := auditCopyNS(root, name)
+			if dirty[verdict{staged[name].blob, ns}] {
 				_, inHead := head[name]
 				found = append(found, blocked{name: name, inHead: inHead})
 			}
@@ -221,9 +252,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	fmt.Fprintf(&b, "%d staged audit copy(ies) hold content the current redaction would change; the commit is blocked and nothing was changed. Unstage them (the files stay in your work tree) and commit again:", len(found))
 	for _, f := range found {
 		if f.inHead {
-			fmt.Fprintf(&b, "\n  git restore --staged %s", f.name)
+			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(f.name))
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached %s", f.name)
+			fmt.Fprintf(&b, "\n  git rm --cached -- %s", shellWord(f.name))
 		}
 	}
 	return &stagedRefusal{b.String()}
@@ -275,51 +306,115 @@ func auditCopyNS(root, name string) (audit.Namespace, bool) {
 	return 0, false
 }
 
-// stagedBlobs returns the distinct blob ids of names, in order.
-func stagedBlobs(staged map[string]treeEntry, names []string) []string {
-	var blobs []string
-	seen := map[string]bool{}
-	for _, n := range names {
-		if b := staged[n].blob; !seen[b] {
-			seen[b] = true
-			blobs = append(blobs, b)
-		}
+// blobStream runs git with stdin as its input and its output copied to stdout as
+// it is produced.
+type blobStream func(stdin io.Reader, stdout io.Writer, args ...string) error
+
+// scanBlobs streams `git cat-file --batch` for blobs through a pipe and calls
+// visit with each blob as it arrives, in order. It stops at the first error,
+// from git, the output or visit. Only one blob is held, in a buffer reused for
+// the next, so visit must not keep its body.
+func scanBlobs(stream blobStream, blobs []string, visit func(blob string, body []byte) error) error {
+	pr, pw := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := stream(strings.NewReader(strings.Join(blobs, "\n")+"\n"), pw, "cat-file", "--batch")
+		pw.CloseWithError(err) // nil closes with EOF
+		done <- err
+	}()
+	err := visitBatch(bufio.NewReader(pr), blobs, visit)
+	// Closing the read side stops git when an early return left output unread.
+	pr.Close()
+	gitErr := <-done
+	if err != nil {
+		return err
 	}
-	return blobs
+	return gitErr
 }
 
-// readBlobs returns the bytes of every blob in one git process
-// (cat-file --batch), so the cost is not a function of how many there are.
-func readBlobs(run func(io.Reader, ...string) ([]byte, error), blobs []string) (map[string][]byte, error) {
-	out, err := run(strings.NewReader(strings.Join(blobs, "\n")+"\n"), "cat-file", "--batch")
-	if err != nil {
-		return nil, err
-	}
-	r := bufio.NewReader(bytes.NewReader(out))
-	bodies := make(map[string][]byte, len(blobs))
+func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body []byte) error) error {
+	var buf []byte
 	for _, blob := range blobs {
 		header, err := r.ReadString('\n')
 		if err != nil {
-			return nil, fmt.Errorf("reading the header of blob %s: %w", blob, err)
+			return fmt.Errorf("reading the header of blob %s: %w", blob, err)
 		}
 		f := strings.Fields(header)
 		if len(f) != 3 || f[1] != "blob" {
-			return nil, fmt.Errorf("blob %s: %s", blob, strings.TrimSpace(header))
+			return fmt.Errorf("blob %s: %s", blob, strings.TrimSpace(header))
 		}
 		size, err := strconv.Atoi(f[2])
 		if err != nil || size < 0 {
-			return nil, fmt.Errorf("blob %s: bad size %q", blob, f[2])
+			return fmt.Errorf("blob %s: bad size %q", blob, f[2])
 		}
-		body := make([]byte, size)
+		if cap(buf) < size {
+			buf = make([]byte, size)
+		}
+		body := buf[:size]
 		if _, err := io.ReadFull(r, body); err != nil {
-			return nil, fmt.Errorf("reading blob %s: %w", blob, err)
+			return fmt.Errorf("reading blob %s: %w", blob, err)
 		}
-		if _, err := r.ReadByte(); err != nil { // the newline after the body
-			return nil, fmt.Errorf("reading blob %s: %w", blob, err)
+		if _, err := r.Discard(1); err != nil { // the newline after the body
+			return fmt.Errorf("reading blob %s: %w", blob, err)
 		}
-		bodies[blob] = body
+		if err := visit(blob, body); err != nil {
+			return err
+		}
 	}
-	return bodies, nil
+	return nil
+}
+
+// shellWord renders s as one word for a POSIX shell that expands to exactly s
+// and that shows no control character. Plain runs are single-quoted (a quote
+// becomes '\”); each control character, and each byte of one (a C1 control such
+// as CSI is several), becomes "$(printf '\ooo')", so the printed advice cannot
+// carry a terminal sequence and still names the path. A newline stays inside the
+// quotes: a command substitution would strip it.
+func shellWord(s string) string {
+	var b, run strings.Builder
+	flush := func() {
+		if run.Len() > 0 {
+			b.WriteString(audit.ShellQuote(run.String()))
+			run.Reset()
+		}
+	}
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		invalid := r == utf8.RuneError && n == 1
+		if r == '\n' || !invalid && !unicode.IsControl(r) {
+			run.WriteString(s[i : i+n])
+		} else {
+			flush()
+			for _, c := range []byte(s[i : i+n]) {
+				fmt.Fprintf(&b, `"$(printf '\%03o')"`, c)
+			}
+		}
+		i += n
+	}
+	flush()
+	if b.Len() == 0 {
+		return "''"
+	}
+	return b.String()
+}
+
+// escapeControl returns s with each control character, and each byte that is not
+// valid UTF-8, written as \xNN, so printing a path cannot send a terminal
+// sequence.
+func escapeControl(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if unicode.IsControl(r) || r == utf8.RuneError && n == 1 {
+			for _, c := range []byte(s[i : i+n]) {
+				fmt.Fprintf(&b, `\x%02x`, c)
+			}
+		} else {
+			b.WriteString(s[i : i+n])
+		}
+		i += n
+	}
+	return b.String()
 }
 
 // commitIndex installs tx. It is a variable-free wrapper so a test can make the

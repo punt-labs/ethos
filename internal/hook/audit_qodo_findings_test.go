@@ -236,10 +236,10 @@ func TestSealBlocksAStagedAddressCopyAndChangesNothing(t *testing.T) {
 		inHead      bool
 		wantCommand string
 	}{
-		{"same date, work tree file gone", "2026-11-04", false, false, "git rm --cached "},
-		{"older date with no directory", "2026-11-01", false, false, "git rm --cached "},
-		{"older date, work tree file present", "2026-11-01", true, false, "git rm --cached "},
-		{"in HEAD and restaged with an address", "2026-11-04", true, true, "git restore --staged "},
+		{"same date, work tree file gone", "2026-11-04", false, false, "git rm --cached -- "},
+		{"older date with no directory", "2026-11-01", false, false, "git rm --cached -- "},
+		{"older date, work tree file present", "2026-11-01", true, false, "git rm --cached -- "},
+		{"in HEAD and restaged with an address", "2026-11-04", true, true, "git restore --staged -- "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newBlockFixture(t)
@@ -306,7 +306,7 @@ func TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes(t *test
 	_, err := f.seal()
 
 	require.Error(t, err, "the commit is blocked")
-	assert.Contains(t, err.Error(), "git restore --staged "+rel)
+	assert.Contains(t, err.Error(), "git restore --staged -- "+rel)
 	assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index keeps its entry")
 	assert.Equal(t, headBlob, gitOK(t, f.root, "rev-parse", "HEAD:"+rel), "HEAD keeps its blob")
 	requireArchiveKept(t, archive, f.archiveDir)

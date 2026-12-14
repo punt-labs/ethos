@@ -14416,7 +14416,12 @@ the work tree and never from git's rename detection. Four cases follow.
    `TestSealBlocksAStagedAddressCopyOfAStreamOnlyTheIndexHolds`), including one
    the user staged by hand, blocks the commit. The scan runs before the archival
    budget starts, on git's own deadline, and a failure or timeout of it blocks
-   the commit; it is never read as "allow". The seal
+   the commit; it is never read as "allow". The blobs are streamed from git and
+   judged one at a time, so memory holds one blob (`TestScanBlobsHoldsOneBlobAtATime`).
+   The commands print each path as one POSIX-quoted word after `--`, with a
+   control character written as a `"$(printf '\033')"` word, so pasting them into
+   a shell unstages exactly that path and prints no terminal sequence
+   (`TestStagedAdviceIsSafeToPasteIntoAShell`). The seal
    changes nothing and prints each path with `git restore --staged <path>`, or
    `git rm --cached <path>` when HEAD lacks it. The user's bytes stay where they
    were in the work tree, the index and the archive
