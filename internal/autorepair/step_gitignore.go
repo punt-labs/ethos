@@ -2,11 +2,13 @@ package autorepair
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/redact"
@@ -32,7 +34,7 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 		return out, nil
 	}
 	if env.Personal {
-		return excludeLocalZone(env)
+		return excludeLocalZone(ctx, env)
 	}
 	// refreshHookSections logs its own failure. A failed refresh must not stop
 	// the .gitignore conversion, but the hooks it left in place are residuals
@@ -88,7 +90,7 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 // excludeLocalZone is the personal-checkout form of the step: no tracked file
 // is written; .git/info/exclude (the git directory worktrees share) carries
 // the local-zone rule instead. Items counts exclude files written.
-func excludeLocalZone(env Env) (Outcome, error) {
+func excludeLocalZone(ctx context.Context, env Env) (Outcome, error) {
 	var out Outcome
 	checkout, err := env.CheckoutRoot()
 	if err != nil {
@@ -98,32 +100,51 @@ func excludeLocalZone(env Env) (Outcome, error) {
 	if err != nil {
 		return out, fmt.Errorf("locating the store for the local-zone exclude: %w", err)
 	}
-	out.Items, err = excludeZoneIn(checkout, store, env.Policy, env.Log)
+	z, err := excludeZoneIn(ctx, checkout, store, env.Policy, env.Log)
+	out.Items, out.Residuals, out.Deferred = z.items, z.residuals, z.deferred
 	return out, err
 }
 
+// zoneResult is what excludeZoneIn did: exclude files written, conditions it
+// could not fix, and whether a held lock made it skip a checkout for this run.
+type zoneResult struct {
+	items     int
+	residuals []Residual
+	deferred  bool
+}
+
 // excludeZoneIn makes git ignore the local zone in the checkout and, when it
-// differs, the store checkout that owns the local files. It returns how many
-// exclude files it wrote and logs each write.
-func excludeZoneIn(checkout, store string, p layout.Policy, log Logger) (int, error) {
+// differs, the store checkout that owns the local files, and logs each write.
+// A rule that a .gitignore negation defeats is a residual, not an error, and is
+// never appended again. A held exclude lock defers the checkout to the next run
+// once ctx ends.
+func excludeZoneIn(ctx context.Context, checkout, store string, p layout.Policy, log Logger) (zoneResult, error) {
 	roots := []string{checkout}
 	if store != "" && store != checkout {
 		roots = append(roots, store)
 	}
-	items := 0
+	var z zoneResult
 	for _, root := range roots {
-		changed, err := enable.ExcludeLocalZone(root, p)
+		changed, err := enable.ExcludeLocalZone(ctx, root, p)
 		if changed || err != nil {
 			log.Logf(stepGitignore, "exclude-local-zone", []string{root}, err)
 		}
 		if changed {
-			items++
+			z.items++
 		}
-		if err != nil {
-			return items, fmt.Errorf("excluding the local zone in %s: %w", root, err)
+		var defeated *enable.DefeatedError
+		switch {
+		case errors.As(err, &defeated):
+			z.residuals = append(z.residuals, actionableResidual(stepGitignore, "local-zone",
+				"the local zone is tracked because "+defeated.By+" un-ignores it",
+				"remove that negation; "+defeated.Rule+" is already in .git/info/exclude"))
+		case errors.Is(err, claudemd.ErrLockBusy):
+			z.deferred = true
+		case err != nil:
+			return z, fmt.Errorf("excluding the local zone in %s: %w", root, err)
 		}
 	}
-	return items, nil
+	return z, nil
 }
 
 // isSessionsIgnore reports whether line, without its line ending, is one of

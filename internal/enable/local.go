@@ -2,6 +2,7 @@ package enable
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -240,6 +241,12 @@ func ensureSharedLockExcludes(root string, tx *fileTransaction, existingOnly boo
 }
 
 func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) error {
+	return ensureLocalExcludesCtx(context.Background(), root, tx, targets...)
+}
+
+// ensureLocalExcludesCtx is ensureLocalExcludes that gives up on a held exclude
+// lock when ctx ends, with an error wrapping claudemd.ErrLockBusy.
+func ensureLocalExcludesCtx(ctx context.Context, root string, tx *fileTransaction, targets ...string) error {
 	if len(targets) == 0 {
 		return nil
 	}
@@ -264,7 +271,7 @@ func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) er
 		}
 		// vox, quarry and biff append to the same file: hold its sibling lock
 		// (the mandated name, beside it) and read it under the lock.
-		if err := claudemd.WithLock(path, func() error { return appendExcludeRules(root, tx, path, targets) }); err != nil {
+		if err := claudemd.WithLockContext(ctx, path, func() error { return appendExcludeRules(root, tx, path, targets) }); err != nil {
 			return fmt.Errorf("writing %s: %w", path, err)
 		}
 	}
@@ -279,15 +286,50 @@ const localZoneProbe = ".punt-labs/local/.zone"
 // .git/info/exclude, in the git directory worktrees share, and writes no
 // tracked file. It does nothing when git already ignores the zone. The
 // autorepair gitignore step calls it for a checkout no shared marker decides.
-func ExcludeLocalZone(root string, p layout.Policy) (changed bool, err error) {
+func ExcludeLocalZone(ctx context.Context, root string, p layout.Policy) (changed bool, err error) {
 	pending, err := pendingExcludeRules(root, []string{localZoneProbe})
 	if err != nil {
 		return false, err
 	}
-	if err := ensureLocalExcludes(root, &fileTransaction{p: p}, localZoneProbe); err != nil {
+	if err := ensureLocalExcludesCtx(ctx, root, &fileTransaction{p: p}, localZoneProbe); err != nil {
+		if d := defeatedBy(root); d != nil {
+			return len(pending) > 0, d
+		}
 		return false, err
 	}
 	return len(pending) > 0, nil
+}
+
+// DefeatedError reports that the local-zone rule is in .git/info/exclude but a
+// higher-priority rule (By, as "source:line pattern") un-ignores the zone. The
+// rule is not appended again; the cause is for the repository owner to fix.
+type DefeatedError struct{ Rule, By string }
+
+func (e *DefeatedError) Error() string {
+	return fmt.Sprintf("%s in .git/info/exclude is defeated by %s", e.Rule, e.By)
+}
+
+// defeatedBy returns the negation that keeps the zone tracked, or nil when the
+// zone is ignored or no negation is the cause.
+func defeatedBy(root string) *DefeatedError {
+	if excluded, err := LocalZoneExcluded(root); err != nil || excluded {
+		return nil
+	}
+	// check-ignore does not print a negation that wins, so look for it in the
+	// ignore files that can carry one.
+	for _, rel := range []string{".gitignore", ".punt-labs/.gitignore"} {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			continue
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "!") && strings.Contains(line, "local") && strings.Contains(line, ".punt-labs") {
+				return &DefeatedError{Rule: "/" + LocalIgnoreRule, By: fmt.Sprintf("%s:%d %s", rel, i+1, line)}
+			}
+		}
+	}
+	return nil
 }
 
 // LocalZoneExcluded reports whether git ignores the whole .punt-labs/local/
@@ -382,6 +424,10 @@ func appendExcludeRules(root string, tx *fileTransaction, path string, targets [
 	if !before.exists {
 		before.mode = 0o644
 	}
+	rules = withoutStandingRules(before.data, rules)
+	if len(rules) == 0 {
+		return nil
+	}
 	after := appendLines(before.data, rules)
 	next := fileSnapshot{path: path, mode: before.mode, data: after, exists: true}
 	if err := next.replace(tx.p); err != nil {
@@ -439,4 +485,31 @@ func checkLocalTargets(root string, targets ...string) error {
 		return fmt.Errorf("personal target %s is tracked by git", first)
 	}
 	return nil
+}
+
+// withoutStandingRules drops each rule whose exact line is already in data with
+// no negation after it: appending it again changes nothing git evaluates, and a
+// rule defeated from another file would otherwise gain a copy on every run. A
+// later negation in the same file does beat the rule, so then it is appended.
+func withoutStandingRules(data []byte, rules []string) []string {
+	lines := strings.Split(string(data), "\n")
+	var out []string
+	for _, rule := range rules {
+		last := -1
+		for i, l := range lines {
+			if strings.TrimRight(l, "\r") == rule {
+				last = i
+			}
+		}
+		standing := last >= 0
+		for _, l := range lines[last+1:] {
+			if standing && strings.HasPrefix(strings.TrimSpace(l), "!") {
+				standing = false
+			}
+		}
+		if !standing {
+			out = append(out, rule)
+		}
+	}
+	return out
 }

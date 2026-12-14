@@ -10,6 +10,7 @@
 package claudemd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
@@ -451,6 +453,44 @@ func lockPathFor(host string) (string, error) {
 // caller (rollback) that must edit a host file under the same exclusion.
 // fn does not run when the lock cannot be taken.
 func WithLock(host string, fn func() error) error { return withLock(host, fn) }
+
+// ErrLockBusy reports that the sibling lock stayed held by another process until
+// the context ended.
+var ErrLockBusy = errors.New("lock is held by another process")
+
+// WithLockContext is WithLock that gives up when ctx ends: it tries the lock
+// every 10ms and returns an error wrapping ErrLockBusy at the deadline, without
+// running fn. A context that can never end waits for the lock as WithLock does.
+func WithLockContext(ctx context.Context, host string, fn func() error) error {
+	if ctx.Done() == nil {
+		return withLock(host, fn)
+	}
+	lockPath, err := lockPathFor(host)
+	if err != nil {
+		return err
+	}
+	f, err := openLock(lockPath)
+	if err != nil {
+		return fmt.Errorf("opening lock %s: %w", lockPath, err)
+	}
+	defer func() { _ = f.Close() }()
+	for {
+		held, err := tryflock(f)
+		if err != nil {
+			return fmt.Errorf("locking %s: %w", lockPath, err)
+		}
+		if held {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("locking %s: %w", lockPath, errors.Join(ErrLockBusy, ctx.Err()))
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	defer func() { _ = funlock(f) }()
+	return fn()
+}
 
 // withLock runs fn while holding the sibling lock of the host path as written.
 func withLock(host string, fn func() error) error {

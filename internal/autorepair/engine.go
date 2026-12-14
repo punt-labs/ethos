@@ -30,6 +30,8 @@ type Result struct {
 	Items     int
 	Repaired  bool
 	Residuals []Residual
+	// Deferred is true when a held lock made Ensure skip work until the next run.
+	Deferred bool
 }
 
 // Line is the one diagnostic line a repair earns, or "" when nothing was
@@ -91,25 +93,31 @@ func (o *options) applyPersonal(ctx context.Context) {
 // layout stamp says: a personal stamp written by an earlier release records no
 // exclude rule, and the stamp fast path would never write one. It costs one
 // `git check-ignore` and returns how many exclude files it wrote.
-func (o options) guardZone(roots resolve.Located) int {
+func (o options) guardZone(ctx context.Context, roots resolve.Located) zoneResult {
 	if !o.personal || roots.Err() != nil || roots.Checkout == "" {
-		return 0
+		return zoneResult{}
 	}
 	r, policy := repositoryTarget(roots)
 	if r == nil {
-		return 0
+		return zoneResult{}
 	}
 	log := newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger)
-	items, _ := excludeZoneIn(roots.Checkout, roots.Store, policy, log)
-	return items
+	z, _ := excludeZoneIn(ctx, roots.Checkout, roots.Store, policy, log)
+	if z.deferred {
+		log.Logf(stepGitignore, "exclude-local-zone deferred: exclude lock is held", nil, nil)
+	}
+	return z
 }
 
 // withGuard folds the personal zone guard into an Ensure result.
-func (o options) withGuard(roots resolve.Located, res Result, err error) (Result, error) {
-	if n := o.guardZone(roots); n > 0 {
-		res.Items += n
+func (o options) withGuard(ctx context.Context, roots resolve.Located, res Result, err error) (Result, error) {
+	z := o.guardZone(ctx, roots)
+	if z.items > 0 {
+		res.Items += z.items
 		res.Repaired = true
 	}
+	res.Residuals = append(res.Residuals, z.residuals...)
+	res.Deferred = res.Deferred || z.deferred
 	return res, err
 }
 
@@ -133,7 +141,7 @@ func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, 
 	o.logger = diagnostic.FromContext(ctx)
 	o.applyPersonal(ctx)
 	res, err := ensure(ctx, roots, global, o)
-	return o.withGuard(roots, res, err)
+	return o.withGuard(ctx, roots, res, err)
 }
 
 // EnsureUnbounded is Ensure with no step or pass budget: every step runs to
@@ -147,7 +155,7 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 	o.recheck = true
 	o.applyPersonal(ctx)
 	res, err := ensure(ctx, roots, global, o)
-	return o.withGuard(roots, res, err)
+	return o.withGuard(ctx, roots, res, err)
 }
 
 // unbounded stands in for "no budget": context.WithTimeout accepts it and the

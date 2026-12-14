@@ -1,6 +1,7 @@
 package enable
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,7 @@ func TestExcludeLocalZoneUsesTheSharedGitDirectory(t *testing.T) {
 	gitRun(t, dir, "worktree", "add", "-q", wt)
 	p, err := layout.NewRepository(dir, wt, layout.RecordBlame)
 	require.NoError(t, err)
-	_, err = ExcludeLocalZone(wt, p)
+	_, err = ExcludeLocalZone(context.Background(), wt, p)
 	require.NoError(t, err)
 	exclude := readFile(t, filepath.Join(dir, ".git", "info", "exclude"))
 	assert.Contains(t, exclude, "/.punt-labs/local/")
@@ -72,11 +73,11 @@ func TestExcludeLocalZoneChecksTheDirectoryNotADotFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".punt-labs/local/.*\n"), 0o644))
 	p, err := layout.NewRepository(root, root, layout.RecordBlame)
 	require.NoError(t, err)
-	changed, err := ExcludeLocalZone(root, p)
+	changed, err := ExcludeLocalZone(context.Background(), root, p)
 	require.NoError(t, err)
 	assert.True(t, changed)
 	require.NoError(t, testhelpers.GitCommand("-C", root, "check-ignore", "-q", ".punt-labs/local/quarry/capture.txt").Run())
-	changed, err = ExcludeLocalZone(root, p)
+	changed, err = ExcludeLocalZone(context.Background(), root, p)
 	require.NoError(t, err)
 	assert.False(t, changed, "a second run writes nothing")
 }
@@ -305,7 +306,7 @@ func TestExcludeLocalZoneStagesBesideTheExcludeFile(t *testing.T) {
 		t.Skip("directory permissions are not enforced")
 	}
 
-	changed, err := ExcludeLocalZone(root, p)
+	changed, err := ExcludeLocalZone(context.Background(), root, p)
 	require.NoError(t, err)
 	assert.True(t, changed)
 	data, err := os.ReadFile(filepath.Join(root, ".git", "info", "exclude"))
@@ -316,4 +317,23 @@ func TestExcludeLocalZoneStagesBesideTheExcludeFile(t *testing.T) {
 	for _, e := range entries {
 		assert.NotContains(t, e.Name(), "enable-", "no staging file is left behind")
 	}
+}
+
+// A .gitignore negation outranks .git/info/exclude. Repeated runs must not
+// append the same rule again, and must say what defeats it.
+func TestExcludeLocalZoneAppendsADefeatedRuleOnce(t *testing.T) {
+	root := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	for range 3 {
+		_, err = ExcludeLocalZone(context.Background(), root, p)
+		var d *DefeatedError
+		require.ErrorAs(t, err, &d)
+		assert.Contains(t, d.By, "!.punt-labs/local/")
+		assert.Contains(t, d.By, ".gitignore")
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(data), "/.punt-labs/local/\n"), string(data))
 }

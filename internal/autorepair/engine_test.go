@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -721,4 +723,58 @@ func TestEnsureUnboundedFinishesAStepEnsureAbandons(t *testing.T) {
 	assert.True(t, res.Repaired, "with no budget the slow step finishes")
 	assert.Equal(t, 1, res.Items)
 	assert.FileExists(t, filepath.Join(r.global, "layout.yaml"), "the stamp lands in one pass")
+}
+
+// A held exclude lock (vox, quarry, biff append to the same file) must not hang
+// a command: the guard waits for the context, skips, and says so.
+func TestEnsurePersonalDefersTheExcludeGuardWhenItsLockIsHeld(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	_, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	exclude := filepath.Join(r.store, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, nil, 0o644))
+
+	held, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = claudemd.WithLock(exclude, func() error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	defer close(release)
+
+	short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	res, err := Ensure(short, r.roots, r.global)
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), time.Second)
+	assert.True(t, res.Deferred, "the skipped guard is reported")
+	data, rerr := os.ReadFile(exclude)
+	require.NoError(t, rerr)
+	assert.NotContains(t, string(data), "/.punt-labs/local/")
+}
+
+// A negation in .gitignore outranks info/exclude: three commands leave one rule
+// and a residual that names the negation.
+func TestEnsurePersonalReportsADefeatedExcludeOnce(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+	ctx := WithPersonalCheckout(t.Context())
+	var res Result
+	for range 3 {
+		var err error
+		res, err = Ensure(ctx, r.roots, r.global)
+		require.NoError(t, err)
+	}
+	data, err := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(data), "/.punt-labs/local/\n"), string(data))
+	require.NotEmpty(t, res.Residuals)
+	assert.Contains(t, res.Residuals[len(res.Residuals)-1].Reason, "!.punt-labs/local/")
 }
