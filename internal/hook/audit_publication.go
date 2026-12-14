@@ -652,7 +652,7 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 	if err != nil {
 		return nil, fmt.Errorf("listing the archive directories of %s: %w", s.Key(), err)
 	}
-	seenDir, seenBlob := map[string]bool{}, map[string]bool{}
+	var searched []string // slash paths relative to the checkout
 	for _, d := range append([]string{selected}, dirs...) {
 		r, err := filepath.Rel(audit.ArchiveRoot(p), d)
 		if err != nil || !filepath.IsLocal(r) {
@@ -662,7 +662,19 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 		if err != nil {
 			return nil, err
 		}
-		dir := filepath.ToSlash(rel)
+		searched = append(searched, filepath.ToSlash(rel))
+	}
+	// A date directory HEAD holds exists on disk nowhere once the work tree and
+	// the archive no longer have it, so StreamDirs cannot name it.
+	if hasHead {
+		more, err := headStreamDirs(git, checkout, p, s)
+		if err != nil {
+			return nil, err
+		}
+		searched = append(searched, more...)
+	}
+	seenDir, seenBlob := map[string]bool{}, map[string]bool{}
+	for _, dir := range searched {
 		if seenDir[dir] {
 			continue
 		}
@@ -695,6 +707,31 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 		}
 	}
 	return keys, nil
+}
+
+// headStreamDirs returns the directories HEAD holds for stream s in the
+// checkout's record tree, by slash path relative to the checkout: every dated
+// session directory SessionDirMatches accepts, or the mission's directory.
+func headStreamDirs(git func(...string) ([]byte, error), checkout string, p layout.Policy, s audit.Stream) ([]string, error) {
+	rec, err := filepath.Rel(checkout, p.CheckoutRecordRoot())
+	if err != nil {
+		return nil, err
+	}
+	rec = filepath.ToSlash(rec)
+	if s.Namespace == audit.MissionNS {
+		return []string{rec + "/missions/" + s.Mission}, nil
+	}
+	out, err := git("ls-tree", "-d", "-z", "--name-only", "HEAD", "--", rec+"/sessions/")
+	if err != nil {
+		return nil, fmt.Errorf("listing session directories in HEAD: %w", err)
+	}
+	var dirs []string
+	for _, n := range strings.Split(string(out), "\x00") {
+		if n != "" && audit.SessionDirMatches(path.Base(n), s.Session) {
+			dirs = append(dirs, n)
+		}
+	}
+	return dirs, nil
 }
 
 // rowKey is the identity of a published row: its timestamp and the digest of its
