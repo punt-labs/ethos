@@ -904,14 +904,18 @@ func SealSessionWithPolicy(p layout.Policy, sessionID string, now time.Time, opt
 }
 
 func init() {
-	autorepair.SealSession = func(p layout.Policy, sessionID, startDate string, now time.Time) (int, error) {
+	autorepair.SealSession = func(p layout.Policy, sessionID, startDate string, now time.Time) (int, []string, error) {
 		res, err := SealSessionWithPolicy(p, sessionID, now, SealOptions{
 			StartDate: func(string) string { return startDate },
 		})
-		// The repair reports a count; what the seal withheld is shown here.
-		if rErr := res.Report(sealDiag); rErr != nil {
-			err = errors.Join(err, rErr)
+		// The repair log gets what the seal withheld. It is not acknowledged: no
+		// person has seen it, so the next seal a user runs reports it.
+		var notes []string
+		for _, l := range strings.Split(strings.TrimSpace(res.Notice()), "\n") {
+			if l != "" {
+				notes = append(notes, l)
+			}
 		}
-		return res.LinesSealed, err
+		return res.LinesSealed, notes, err
 	}
 }

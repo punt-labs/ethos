@@ -98,7 +98,7 @@ func TestSessionsWriterCheckoutMissingAttemptsNoSeal(t *testing.T) {
 	autorepair.ResolvePlaceholders(t, sessions, "2147483646", gone)
 	calls := 0
 	orig := autorepair.SealSession
-	autorepair.SealSession = func(layout.Policy, string, string, time.Time) (int, error) { calls++; return 0, nil }
+	autorepair.SealSession = func(layout.Policy, string, string, time.Time) (int, []string, error) { calls++; return 0, nil, nil }
 	t.Cleanup(func() { autorepair.SealSession = orig })
 
 	_, err := autorepair.RunSessions(context.Background(), env)
