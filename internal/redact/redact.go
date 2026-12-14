@@ -62,9 +62,10 @@ const (
 //
 // One class of ordinary text is exempt: an image scale suffix. A name such
 // as icon@2x.png or sprite@1.5x.webp has the shape of an address, but its
-// domain, minus the final extension, is only scale factors (<digits>x).
-// Redacting it would rename the file in every record that names it. A real
-// domain that merely starts with a digit (ops@2xcorp.com) is still matched.
+// domain, minus the final extension, is only scale factors (<digits>x), and the
+// extension is an image or asset one (png, jpg, pdf, ...). Redacting it would
+// rename the file in every record that names it. A real domain is still
+// matched: ops@2xcorp.com, ops@2x.com, bob@3x.io.
 var EmailPattern addressPattern
 
 // addressPattern is the address pass: emailRE minus the scale-suffix names.
@@ -75,13 +76,20 @@ var emailRE = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2
 
 // scaleDomain matches the domain of an image scale suffix, without its
 // extension: one or more scale factors such as 2x or 1.5x.
-var scaleDomain = regexp.MustCompile(`^\d+(?:\.\d+)?x(?:\.\d+(?:\.\d+)?x)*$`)
+var scaleDomain = regexp.MustCompile(`(?i)^\d+(?:\.\d+)?x(?:\.\d+(?:\.\d+)?x)*$`)
+
+// assetExt are the final labels that make a scale-shaped name a file: ops@2x.com
+// and bob@3x.io are addresses, icon@2x.png is not.
+var assetExt = map[string]bool{
+	"png": true, "jpg": true, "jpeg": true, "gif": true, "webp": true, "svg": true,
+	"avif": true, "ico": true, "bmp": true, "tiff": true, "pdf": true,
+}
 
 // isAddress reports whether a match of emailRE is an address.
 func isAddress(m string) bool {
 	_, domain, _ := strings.Cut(m, "@")
 	i := strings.LastIndexByte(domain, '.')
-	return i < 0 || !scaleDomain.MatchString(domain[:i])
+	return i < 0 || !assetExt[strings.ToLower(domain[i+1:])] || !scaleDomain.MatchString(domain[:i])
 }
 
 // MatchString reports whether s holds an address.

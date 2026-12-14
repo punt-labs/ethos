@@ -14392,31 +14392,46 @@ list), the MCP correction tool in its result's `warnings`, the dead-session
 repair on stderr.
 
 An earlier release may already have staged or committed a copy holding such a
-row. The seal replaces a copy at the name it would write when that copy holds a
-row the guard would change, for example when only an interior row is withheld
-and the clean copy has the same first and last timestamps as the full one. It
-unstages a copy only when the copy is staged, absent from HEAD, directly in the
-published directory of a stream the run sealed, and under a chunk name that
-stream writes. It deletes the copy's work-tree file only while the file still
-holds the bytes it classified, so a local edit survives. It never untracks or
-deletes a path that is in HEAD: a teammate's committed chunk, a legacy
-`log.jsonl`, an agent's `artifacts/*.jsonl`, or this stream's own committed
-chunk. A staged change to a committed chunk that still holds such a row is
-reported as an address already in history, naming the path, and left staged.
+row. The local archive is the source of truth for what a stream has sealed, and
+what the next commit publishes is decided from the index and HEAD by blob id,
+never from the work tree and never from git's rename detection: the index
+(`git ls-files -s`) is compared with HEAD (`git ls-tree -r`) for the published
+directory of each stream whose archive holds a chunk it owns, whether or not the
+work tree still has the file. For each chunk the stream writes directly in that
+directory, a blob the index shares with HEAD is HEAD's own and is left. A staged
+blob that differs from HEAD's and that the guard would change is new content: a
+path HEAD lacks is removed from the index, and its work-tree file is deleted
+only while it still holds the bytes classified, so a local edit survives; a path
+HEAD holds goes back to HEAD's blob (`update-index --cacheinfo`). The seal never
+removes a path that is in HEAD from the index and never deletes one from disk: a
+teammate's committed chunk, a legacy `log.jsonl`, an agent's
+`artifacts/*.jsonl` and this stream's own committed chunk stay. An address is
+reported as already in history, naming the path, only when HEAD's own blob holds
+it. A copy at the name the seal would write that holds a row the guard would
+change is replaced, for example when only an interior row is withheld and the
+clean copy has the same first and last timestamps as the full one. Publication
+collects the eligible rows of every archive directory of the stream, the set the
+seal reads, not the selected directory alone.
 `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
 `TestFullPublicationNeverTouchesACommittedChunk`,
 `TestFullPublicationReplacesACopyWhoseNameWouldCollide`,
 `TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone`,
 `TestFullPublicationReportsAStagedChangeToACommittedChunk`,
-`TestFullPublicationWithRowsInAnotherArchiveDirectory` and
+`TestFullPublicationWithRowsInAnotherArchiveDirectory`,
+`TestFullPublicationDirtyCopyBesideADeletedSimilarChunk`,
+`TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex`,
+`TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone`,
+`TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory` and
 `TestMissionCloseIsTheFirstToReportAWithheldRow` run it through the real hook
 and binary.
 
 The address pass does not treat an image scale name (`icon@2x.png`,
-`sprite@1.5x.webp`) as an address: a match whose domain, minus the final
-extension, is only scale factors is kept. `TestEmailPattern_Corpus` pins both
-sides.
+`sprite@1.5x.webp`) as an address: a match is kept only when its domain, minus
+the final label, is only scale factors and the final label is an image or asset
+extension (png, jpg, jpeg, gif, webp, svg, avif, ico, bmp, tiff, pdf, in either
+case). `ops@2x.com`, `bob@3x.io`, `a@2x.co.uk` and `x@1.5x.net` are addresses.
+`TestEmailPattern_Corpus` pins both sides.
 
 No tracked file under `.punt-labs/ethos` holds a user home path;
 `checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path

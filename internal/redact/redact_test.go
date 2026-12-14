@@ -158,7 +158,8 @@ func TestEmailPattern_AddressShapedNonAddresses(t *testing.T) {
 func TestEmailPattern_Corpus(t *testing.T) {
 	for _, s := range []string{
 		"icon@2x.png", "logo@3x.jpg", "sprite@1.5x.webp", "web/assets/icon@2x.png",
-		"ios/Images/logo@3x.jpg", "a@2x.3x.png",
+		"ios/Images/logo@3x.jpg", "a@2x.3x.png", "a@2x.jpeg", "a@2x.gif", "a@2x.svg", "a@2x.avif",
+		"a@2x.ico", "a@2x.bmp", "a@2x.tiff", "a@2x.pdf", "ICON@2X.PNG",
 		"lodash@4.17.21", "mod@v0.14.0", "@scope/pkg@1.2.3", "user@host:path",
 	} {
 		assert.False(t, EmailPattern.MatchString(s), "%q is not an address", s)
@@ -166,6 +167,8 @@ func TestEmailPattern_Corpus(t *testing.T) {
 	}
 	for _, s := range []string{
 		"bob@example.com", "a.b+c@sub.example.co.uk", "x@y.io", "ops@2xcorp.com", "ops@2x.example.com",
+		// A scale-shaped label is exempt only before an image or asset extension.
+		"ops@2x.com", "bob@3x.io", "a@2x.co.uk", "x@1.5x.net", "ops@2x.org", "a@2x.tv",
 	} {
 		assert.True(t, EmailPattern.MatchString(s), "%q is an address", s)
 		assert.Equal(t, EmailToken, EmailPattern.ReplaceAllString(s, EmailToken))
