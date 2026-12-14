@@ -226,8 +226,14 @@ deterministic; the port adds the exclusive lock and the code-block scan.
   run need not span the line) or an indented block (line begins with a tab
   or ≥4 spaces). The canonical line is always written at column 0 with no
   info string, so it is top-level by construction (§2.4).
-- **Exclusive lock.** Hold `flock` on the target (or a sibling lock file)
-  for the whole read-modify-write. Atomic rename prevents a torn file; the
+- **Exclusive lock.** Hold `flock` on the mandated sibling lock,
+  `.<host-file-name>.punt-import.lock` in the host file's own directory
+  (`.CLAUDE.md.punt-import.lock`, named from the path as written, never from a
+  link's target), opened with `O_NOFOLLOW` on Unix, for the whole
+  read-modify-write. Enable keeps the lock out of `git status` through the
+  baseline `.gitignore` rules or the clone's `.git/info/exclude`. On Windows
+  the open refuses a lock that is a link, and the `CLAUDE.md` writer then
+  refuses to edit (no file locking there). Atomic rename prevents a torn file; the
   lock prevents the lost-update race two parallel `enable` runs would
   otherwise hit (§2.4, and §2.8 for the shared-file rule that also covers
   `settings.json`).
@@ -583,10 +589,13 @@ the dev plugin only exists in a maintainer's checkout.
 
 `internal/claudesettings` owns the write:
 
-- **Shared-local lock.** Every read-modify-write holds a lock under
-  `.punt-labs/local/ethos/locks/`, as the `CLAUDE.md` import does (R2), so no
-  lock file is left in the checkout. Ethos serializes against itself, not
-  against other punt tools' sibling `.settings.json.punt-import.lock`.
+- **Sibling lock.** Every read-modify-write holds
+  `.claude/.settings.json.punt-import.lock` (`.settings.local.json…` for
+  personal scope), the lock every punt tool takes for that file, opened with
+  `O_NOFOLLOW` on Unix. Enable keeps it out of `git status` through the baseline
+  `.gitignore` rules or `.git/info/exclude`. On Windows the open refuses a
+  lock that is a link, and the settings edit takes no lock: it is not
+  serialized against other tools there.
 - **Atomic, order-preserving.** Staged in the shared-local temp dir, synced,
   then renamed over the file. Every other key and permission entry keeps its
   value and position.

@@ -3,10 +3,12 @@
 // permissions.md §6, tool-enable-disable §2.8). It never touches
 // ~/.claude/settings.json.
 //
-// Each read-modify-write holds the repository's shared-local settings lock and
-// stages its replacement in the shared-local temp dir (DES-079), so no lock or
-// temp file is left in the checkout. Every key, permission entry, and env
-// variable outside the owned set is kept, in its original order.
+// Each read-modify-write holds the mandated sibling lock (layout.HostLockPath,
+// .<name>.punt-import.lock beside the settings file, opened without following a
+// link on Unix) and stages its replacement in the shared-local temp dir
+// (DES-079). The lock file stays in the checkout; enable keeps it out of git
+// status. Every key, permission entry, and env variable outside the owned set
+// is kept, in its original order.
 package claudesettings
 
 import (
