@@ -285,6 +285,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		root := gitRepo(t)
 		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
 			[]byte(GitignoreRule+"\n"), 0o644))
+		markPersonal(t, root)
 		writeLocalExt(t, root)
 
 		r := CheckLocalExtNotTracked(root)
@@ -295,12 +296,10 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
 			[]byte(GitignoreRule+"\n"), 0o644))
 		writeLocalExt(t, root)
-		dir := filepath.Join(root, ".punt-labs")
-		require.NoError(t, os.Chmod(dir, 0))
-		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
-		if _, err := resolve.EffectiveEnablement(root); err == nil {
-			t.Skip("directory permissions are not enforced")
-		}
+		// A directory where the marker file belongs cannot be read as a marker.
+		require.NoError(t, os.MkdirAll(filepath.Join(root, filepath.FromSlash(resolve.LocalEnabledFile)), 0o755))
+		_, enErr := resolve.EffectiveEnablement(root)
+		require.Error(t, enErr)
 		r := CheckLocalExtNotTracked(root)
 		assert.Equal(t, "WARN", r.Status, r.Detail)
 		assert.Contains(t, r.Detail, "could not verify")
@@ -431,6 +430,13 @@ func (f failingStore) ExtList(handle string) ([]string, error) {
 func markShared(t *testing.T, root string) {
 	t.Helper()
 	p := filepath.Join(root, filepath.FromSlash(resolve.ProjectEnabledFile))
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, nil, 0o644))
+}
+
+func markPersonal(t *testing.T, root string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(resolve.LocalEnabledFile))
 	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
 	require.NoError(t, os.WriteFile(p, nil, 0o644))
 }
