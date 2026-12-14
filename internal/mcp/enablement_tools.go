@@ -56,9 +56,10 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	if scope != "project" && (optOut || clear) {
 		return mcplib.NewToolResultError("opt_out and clear_opt_out require project scope"), nil
 	}
+	var localRep *enable.Report
 	switch {
 	case scope != "project" && enabling:
-		_, err = enable.EnableLocal(loc.Checkout, false)
+		localRep, err = enable.EnableLocal(loc.Checkout, false)
 	case scope != "project":
 		_, err = enable.DisableLocal(loc.Checkout)
 	case enabling:
@@ -76,6 +77,13 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	res, serr := enablementStatus(nil, nil, req, loc)
+	if localRep != nil && serr == nil && !res.IsError {
+		for _, s := range localRep.Steps {
+			if s.Step == "disabled" {
+				res.Content = append(res.Content, mcplib.NewTextContent(s.Detail))
+			}
+		}
+	}
 	if scope == "project" && enabling && serr == nil && !res.IsError {
 		if note := enable.StaysOffNote(loc.Checkout); note != "" {
 			res.Content = append(res.Content, mcplib.NewTextContent(note))

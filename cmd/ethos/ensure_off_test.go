@@ -367,3 +367,18 @@ func TestMCPProjectEnableSaysTheCheckoutStaysOffAfterAPersonalDisable(t *testing
 	}
 	assert.FileExists(t, filepath.Join(dir, ".punt-labs", "local", "ethos", "disabled"))
 }
+
+// The MCP enablement result says when a personal enable deleted the disabled marker.
+func TestMCPPersonalEnableReportsTheDisabledMarkerItDeletes(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := t.TempDir()
+	gitInitDir(t, dir, home)
+	for _, args := range []map[string]any{{"action": "enable"}, {"action": "disable"}} {
+		res := mcpCallTool(t, dir, "enablement", args)
+		require.False(t, res.IsError, toolResultText(t, res))
+	}
+	res := mcpCallTool(t, dir, "enablement", map[string]any{"action": "enable"})
+	require.False(t, res.IsError, toolResultText(t, res))
+	assert.Contains(t, toolResultText(t, res), "deleted .punt-labs/local/ethos/disabled")
+}

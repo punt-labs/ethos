@@ -45,7 +45,14 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		if err := checkExistingLocalTargets(root, resolve.LocalDisabledFile); err != nil {
 			return rep, err
 		}
-		_, rmErr := removeLocalFile(off)
+		gone, rmErr := removeLocalFile(off)
+		switch {
+		case rmErr != nil:
+		case gone:
+			rep.step("disabled", "done", "deleted "+resolve.LocalDisabledFile)
+		default:
+			rep.step("disabled", "already", "nothing to change: the project marker decides and no "+resolve.LocalDisabledFile+" is present")
+		}
 		return rep, rmErr
 	}
 	p, err := layout.NewRepository(root, root, layout.RecordBlame)
@@ -122,6 +129,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	}
 	if err := rmErr; err != nil {
 		return rep, err
+	}
+	if offGone {
+		rep.step("disabled", "done", "deleted "+resolve.LocalDisabledFile)
 	}
 	_, statErr := os.Lstat(marker)
 	if statErr != nil && !os.IsNotExist(statErr) {

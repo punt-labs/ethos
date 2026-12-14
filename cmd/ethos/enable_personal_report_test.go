@@ -133,3 +133,40 @@ func TestCLI_ProjectEnableSaysTheCheckoutStaysOffAfterAPersonalDisable(t *testin
 	assert.Contains(t, stdout, "`ethos enable`")
 	assert.FileExists(t, filepath.Join(se.repo, ".punt-labs", "local", "ethos", "disabled"), "the marker is not deleted")
 }
+
+// A personal enable reports the disabled marker it deletes (TED-9), whether or
+// not a shared marker is present, and says so when it has nothing to do under
+// one.
+func TestCLI_PersonalEnableReportsTheDisabledMarkerItDeletes(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	disabled := ".punt-labs/local/ethos/disabled"
+	t.Run("personal path", func(t *testing.T) {
+		se := enableSubprocessRepo(t)
+		for _, args := range [][]string{{"enable"}, {"disable"}} {
+			_, stderr, code := runCLI(t, se, args...)
+			require.Equal(t, 0, code, "%v: %s", args, stderr)
+		}
+		stdout, stderr, code := runCLI(t, se, "enable")
+		require.Equal(t, 0, code, stderr)
+		assert.Contains(t, stdout, "deleted "+disabled)
+		assert.NoFileExists(t, filepath.Join(se.repo, filepath.FromSlash(disabled)))
+	})
+	t.Run("shared marker present", func(t *testing.T) {
+		se := enableSubprocessRepo(t)
+		for _, args := range [][]string{{"enable", "--scope", "project"}, {"disable"}} {
+			_, stderr, code := runCLI(t, se, args...)
+			require.Equal(t, 0, code, "%v: %s", args, stderr)
+		}
+		require.FileExists(t, filepath.Join(se.repo, filepath.FromSlash(disabled)))
+		stdout, stderr, code := runCLI(t, se, "enable")
+		require.Equal(t, 0, code, stderr)
+		assert.Contains(t, stdout, "deleted "+disabled)
+		assert.NoFileExists(t, filepath.Join(se.repo, filepath.FromSlash(disabled)))
+
+		stdout, stderr, code = runCLI(t, se, "enable")
+		require.Equal(t, 0, code, stderr)
+		assert.Contains(t, stdout, "nothing to change")
+	})
+}
