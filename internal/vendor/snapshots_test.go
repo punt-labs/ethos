@@ -42,6 +42,33 @@ func TestVendorSnapshotComesFromTheSetsLayer(t *testing.T) {
 	require.NoFileExists(t, filepath.Join(dest, "checks/snapshots/portable.yaml"))
 }
 
+// The set is in the repo layer with no snapshot; the global layer has the same
+// set and a snapshot. The repo layer wins for the set, so no snapshot is written.
+func TestVendorSnapshotIgnoredWhenAnotherLayerHasTheSameSet(t *testing.T) {
+	f, dest := snapshotFixture(t)
+	writeCheckFixture(t, f.repo, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+
+	require.NoError(t, f.vendorTo(t, dest, false))
+	require.FileExists(t, filepath.Join(dest, "checks/portable.yaml"))
+	require.NoFileExists(t, filepath.Join(dest, "checks/snapshots/portable.yaml"))
+}
+
+// The project check set is looked up in ProjectChecksRoots, not Roots, and its
+// snapshot beside it: the repo layer holds a copy of the set without one.
+func TestVendorProjectCheckSnapshotComesFromProjectRoots(t *testing.T) {
+	f, dest := snapshotFixture(t)
+	project := t.TempDir()
+	f.src.ProjectChecksRoots = []string{project}
+	writeCheckFixture(t, f.repo, "checks/portable.yaml", handoffChecks)
+	writeCheckFixture(t, project, "checks/portable.yaml", handoffChecks)
+	writeCheckFixture(t, project, "checks/snapshots/portable.yaml", validSnapshot)
+
+	require.NoError(t, f.vendorTo(t, dest, false))
+	require.FileExists(t, filepath.Join(dest, "checks/snapshots/portable.yaml"))
+}
+
 // A snapshot the source deleted is pruned from the destination like any other
 // managed file whose source is gone.
 func TestVendorPrunesASnapshotTheSourceDeleted(t *testing.T) {

@@ -298,6 +298,12 @@ func dropSameFile(files map[string]bool, root string, info os.FileInfo) error {
 // the missing check set's path. checkset.LayeredStore reads a snapshot only for
 // an existing set, so an orphan is never used.
 //
+// It looks in root, the repository's own layer, only. A set that lives in a
+// bundle or in the global store is not seen, so a repository snapshot that
+// pairs with one of those is reported as an orphan: LoadForHandoff reads the
+// snapshot from the layer that holds the set, which for such a set is not this
+// repository.
+//
 // problem is set when the check set cannot be told present or absent: lstat
 // failed, or it is not a regular file (a directory, a symlink). Neither is
 // passed over, because the snapshot would then go unchecked.
