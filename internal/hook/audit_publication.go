@@ -1000,3 +1000,54 @@ func ownsChunk(s audit.Stream, dir, name string) bool {
 	cn, kind := audit.Classify(path.Base(name), s.Namespace)
 	return kind == audit.KindValid && (s.Namespace == audit.SessionNS || cn.Session == s.Session)
 }
+
+// headRowKeysAt returns the keys of the rows HEAD holds in the file at source, an
+// absolute path in the checkout. A frozen legacy log keeps its own name, which
+// committedRowKeys (it reads chunk files) does not look at. A file HEAD lacks, or
+// a repository with no commit, holds none.
+func headRowKeysAt(ctx context.Context, p layout.Policy, source string) (map[string]bool, error) {
+	keys := map[string]bool{}
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return nil, err
+	}
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	hasHead, err := headExists(env, checkout)
+	if err != nil || !hasHead {
+		return keys, err
+	}
+	rel, err := filepath.Rel(checkout, source)
+	if err != nil || !filepath.IsLocal(rel) {
+		return keys, nil
+	}
+	rel = filepath.ToSlash(rel)
+	git := func(args ...string) ([]byte, error) {
+		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+	}
+	entries, err := listTree(git, path.Dir(rel), "ls-tree", "-r", "-z", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	e, ok := entries[rel]
+	if !ok {
+		return keys, nil
+	}
+	err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+		_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
+		return err
+	}, []string{e.blob}, func(_ string, body []byte) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		for _, raw := range bytes.Split(body, []byte("\n")) {
+			if k, ok := rowKey(raw); ok {
+				keys[k] = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading %s from HEAD: %w", rel, err)
+	}
+	return keys, nil
+}

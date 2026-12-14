@@ -103,3 +103,46 @@ func TestRowsOnlyInAFrozenLegacyWorkTreeLogAreReportedOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, res.Notice(), "not archived", "reported once")
 }
+
+// TestUnarchivedRowsAtOneTimestampAreCountedAndAcknowledgedApart: a frozen legacy
+// log can hold different rows at one timestamp. Each is its own row: the count is
+// 2, and acknowledging the report hides neither's later change.
+func TestUnarchivedRowsAtOneTimestampAreCountedAndAcknowledgedApart(t *testing.T) {
+	f := newBlockFixture(t)
+	file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", "audit.jsonl")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	other := strings.Replace(addressRow(300), "alice@example.com", "bob@example.com", 1)
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(300)+other), 0o600))
+
+	res, err := f.seal()
+	require.NoError(t, err)
+	assert.Contains(t, res.Notice(), "2 audit row(s) were not archived")
+	require.NoError(t, res.Acknowledge())
+
+	third := strings.Replace(addressRow(300), "alice@example.com", "carol@example.com", 1)
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(300)+other+third), 0o600))
+	res, err = f.seal()
+	require.NoError(t, err)
+	assert.Contains(t, res.Notice(), "1 audit row(s) were not archived", "only the new row at that timestamp is reported")
+}
+
+// TestFlaggedLegacyRowsHEADHoldsAreHistoryNotWorkTreeOnly: a frozen legacy row
+// that a commit already holds is in history, and the seal says so as it does for
+// a published chunk, not that it exists in the work tree alone.
+func TestFlaggedLegacyRowsHEADHoldsAreHistoryNotWorkTreeOnly(t *testing.T) {
+	f := newBlockFixture(t)
+	file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", "audit.jsonl")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(300)), 0o600))
+	rel, err := filepath.Rel(f.root, file)
+	require.NoError(t, err)
+	gitOK(t, f.root, "add", "-f", "--", filepath.ToSlash(rel))
+	gitOK(t, f.root, "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "legacy log")
+
+	res, err := f.seal()
+	require.NoError(t, err)
+
+	n := res.Notice()
+	assert.Contains(t, n, "published before the current guard")
+	assert.NotContains(t, n, "not archived")
+}

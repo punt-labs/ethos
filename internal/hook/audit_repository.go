@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -155,18 +156,26 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			if cursor != nil {
 				res.cursors = append(res.cursors, *cursor)
 			}
-			// A row kept only in a work-tree copy is in no archive: say so once.
-			sources := map[int64]string{}
-			var kts []int64
-			for _, l := range kept {
-				if _, ok := sources[l.TS]; !ok {
-					kts = append(kts, l.TS)
-				}
-				sources[l.TS] = l.Source
+			// A row kept only in a work-tree copy is in no archive: say so once. A
+			// legacy log can hold different rows at one timestamp, so a row is
+			// identified by its payload as well, not by its timestamp alone.
+			type keptRow struct {
+				ts     int64
+				source string
 			}
-			freshKept, keptCursor := pendingOrWarn(p, s, "unarchived", kts, res.warn)
-			for _, ts := range freshKept {
-				res.Unarchived = append(res.Unarchived, WithheldRow{Stream: streamLabel(s), TS: ts, Reason: escapeControl(sources[ts])})
+			byID := map[int64]keptRow{}
+			var ids []int64
+			for _, l := range kept {
+				id := rowID(l)
+				if _, ok := byID[id]; !ok {
+					ids = append(ids, id)
+				}
+				byID[id] = keptRow{l.TS, l.Source}
+			}
+			freshKept, keptCursor := pendingOrWarn(p, s, "unarchived", ids, res.warn)
+			for _, id := range freshKept {
+				k := byID[id]
+				res.Unarchived = append(res.Unarchived, WithheldRow{Stream: streamLabel(s), TS: k.ts, Reason: escapeControl(k.source)})
 			}
 			if keptCursor != nil {
 				res.cursors = append(res.cursors, *keptCursor)
@@ -439,6 +448,7 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	// carried into the private archive; it never refuses the commit.
 	checkoutRoot := p.CheckoutRecordRoot() + string(filepath.Separator)
 	legacy := make([]audit.Line, 0, len(data.Legacy))
+	var headBySource map[string]map[string]bool
 	for _, l := range data.Legacy {
 		if err := ctx.Err(); err != nil {
 			return 0, "", err
@@ -450,7 +460,23 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 		}
 		if changed {
 			if strings.HasPrefix(l.Source, checkoutRoot) {
-				if opts.unarchived != nil {
+				// A row a commit already holds is history, reported as such; any other
+				// exists in this copy alone.
+				if headBySource == nil {
+					headBySource = map[string]map[string]bool{}
+				}
+				keys, ok := headBySource[l.Source]
+				if !ok {
+					if keys, err = headRowKeysAt(ctx, p, l.Source); err != nil {
+						return 0, "", err
+					}
+					headBySource[l.Source] = keys
+				}
+				if k, ok := rowKey(l.Raw); ok && keys[k] {
+					if opts.predated != nil {
+						*opts.predated = append(*opts.predated, l.TS)
+					}
+				} else if opts.unarchived != nil {
 					*opts.unarchived = append(*opts.unarchived, l)
 				}
 				continue
@@ -962,4 +988,16 @@ func init() {
 		}
 		return res.LinesSealed, notes, err
 	}
+}
+
+// rowID is a row's identity as a cursor key: its timestamp and payload digest,
+// folded to 64 bits. The cursor records int64 keys, and two rows of a frozen
+// legacy log can share a timestamp.
+func rowID(l audit.Line) int64 {
+	key, ok := rowKey(l.Raw)
+	if !ok {
+		key = fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(l.Raw))
+	}
+	sum := sha256.Sum256([]byte(key))
+	return int64(binary.BigEndian.Uint64(sum[:8]))
 }
