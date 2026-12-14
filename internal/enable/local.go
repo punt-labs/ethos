@@ -558,6 +558,7 @@ func appendExcludeRules(ctx context.Context, root string, tx *fileTransaction, p
 		before.mode = 0o644
 	}
 	rules = withoutStandingRules(before.data, rules)
+	defer func() { tx.protectRules(path, root, rules, targets) }()
 	if len(rules) == 0 {
 		return nil
 	}

@@ -886,3 +886,43 @@ func TestImportRollbackLeavesASecondTargetOfARepointedLink(t *testing.T) {
 	assert.Equal(t, "b\n@a.md\n", readFile(t, b), "the import in a file ethos never wrote was removed")
 	assert.Contains(t, failure.Error(), a)
 }
+
+// Another tool's personal files that ethos's exclude rules protect keep their
+// rules when ethos rolls back: vox enable may have written CLAUDE.local.md and
+// settings.local.json relying on the rules ethos added, without touching the
+// exclude file itself.
+func TestRollbackKeepsExcludeRulesThatProtectAPeersPersonalFiles(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	before := readFile(t, exclude)
+	tx := fileTransaction{p: p}
+	require.NoError(t, ensureLocalExcludes(root, &tx, "CLAUDE.local.md", ".claude/settings.local.json"))
+	require.Contains(t, readFile(t, exclude), "/CLAUDE.local.md\n")
+
+	// The peer writes its personal files after ethos added the rules.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "CLAUDE.local.md"), []byte("@.punt-labs/vox/CLAUDE.md\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".claude"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".claude", "settings.local.json"), []byte("{}\n"), 0o644))
+
+	failure := errors.New("later failure")
+	tx.finish(&failure)
+	got := readFile(t, exclude)
+	assert.Contains(t, got, "/CLAUDE.local.md\n", "the peer's file lost its rule")
+	assert.Contains(t, got, "/.claude/settings.local.json\n", "the peer's file lost its rule")
+	assert.True(t, strings.HasPrefix(got, before), "the original lines are intact: %q", got)
+}
+
+// With no personal file present afterwards, the rules are rolled back as before.
+func TestRollbackDropsExcludeRulesWhoseFilesAreGone(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	tx := fileTransaction{p: p}
+	require.NoError(t, ensureLocalExcludes(root, &tx, "CLAUDE.local.md"))
+	failure := errors.New("later failure")
+	tx.finish(&failure)
+	assert.NotContains(t, readFile(t, exclude), "/CLAUDE.local.md\n")
+}

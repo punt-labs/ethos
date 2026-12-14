@@ -58,6 +58,10 @@ type fileTransaction struct {
 	// noted is what each file held right after a writer without a lock
 	// protocol (marker, hooks, deposits, ignore files) left it.
 	noted map[string]fileSnapshot
+	// protects maps an exclude file to the rules ethos added to it and the
+	// personal files each covers. Rollback keeps a rule while one of its files
+	// is still on disk, as it keeps the lock-file rules.
+	protects map[string][]excludeRule
 }
 
 type writtenFile struct {
@@ -187,6 +191,7 @@ func (t *fileTransaction) finish(cause *error) {
 		return
 	}
 	for i := len(t.files) - 1; i >= 0; i-- {
+		t.files[i] = t.keepProtectingRules(t.files[i])
 		s := t.files[i]
 		// A lock file is shared: another tool may hold it, and deleting or
 		// replacing it would split the lock. Rollback never touches one.
@@ -444,4 +449,68 @@ func (t *fileTransaction) note(s fileSnapshot) {
 func landed(err error) bool {
 	var applied *layout.InstallDurabilityError
 	return err == nil || errors.As(err, &applied)
+}
+
+// excludeRule is a rule ethos added to an exclude file and the files it covers.
+type excludeRule struct {
+	rule  string
+	files []string // absolute; a directory counts while it holds anything
+}
+
+// protectRules notes the rules just added to the exclude file at path, with the
+// files each covers under root.
+func (t *fileTransaction) protectRules(path, root string, rules, targets []string) {
+	if t.protects == nil {
+		t.protects = map[string][]excludeRule{}
+	}
+	for _, rule := range rules {
+		er := excludeRule{rule: rule}
+		for _, target := range targets {
+			switch {
+			case target == localZoneProbe && rule == "/"+LocalIgnoreRule:
+				er.files = append(er.files, filepath.Join(root, filepath.FromSlash(strings.TrimSuffix(LocalIgnoreRule, "/"))))
+			case rule == "/"+target:
+				er.files = append(er.files, filepath.Join(root, filepath.FromSlash(target)))
+			case rule == "/.punt-labs/local/ethos/" && strings.HasPrefix(target, ".punt-labs/local/ethos/"):
+				er.files = append(er.files, filepath.Join(root, filepath.FromSlash(target)))
+			}
+		}
+		t.protects[path] = append(t.protects[path], er)
+	}
+}
+
+// keepProtectingRules adds to the rollback target of an exclude file the rules
+// ethos added that still protect a file on disk: another tool (vox) may have
+// written its personal file relying on them, without touching the exclude file.
+func (t *fileTransaction) keepProtectingRules(s fileSnapshot) fileSnapshot {
+	var keep []string
+	for _, er := range t.protects[s.path] {
+		for _, f := range er.files {
+			if present(f) {
+				keep = append(keep, er.rule)
+				break
+			}
+		}
+	}
+	if add := missingLines(s.data, keep); len(add) > 0 {
+		s.data, s.exists = appendLines(s.data, add), true
+		if s.mode == 0 {
+			s.mode = 0o644
+		}
+	}
+	return s
+}
+
+// present reports whether path exists, and for a directory whether it holds
+// anything.
+func present(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false
+	}
+	if !info.IsDir() {
+		return true
+	}
+	entries, err := os.ReadDir(path)
+	return err == nil && len(entries) > 0
 }
