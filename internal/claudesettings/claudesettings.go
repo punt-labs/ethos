@@ -153,11 +153,12 @@ func update(edit *layout.FileEdit, repoRoot string, rules map[string][]string, e
 			return confirmUnchanged(p, path, data)
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
-		if err := writeAtomic(p, path, out, mode); err != nil {
-			return err
+		err = writeAtomic(p, path, out, mode)
+		var applied *layout.InstallDurabilityError
+		if err == nil || errors.As(err, &applied) {
+			edit.Changed = true
 		}
-		edit.Changed = true
-		return nil
+		return err
 	})
 	return changedRules, changedEnv, err
 }

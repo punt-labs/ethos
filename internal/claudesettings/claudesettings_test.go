@@ -234,6 +234,22 @@ func TestARetryConfirmsAFailedDirectorySync(t *testing.T) {
 	}
 }
 
+// The rename happened even though the directory sync failed, so the edit it
+// installed must still be returned for the caller's rollback.
+func TestRegisterEditReturnsTheInstalledEditOnADurabilityError(t *testing.T) {
+	root := t.TempDir()
+	syncDestination = func(layout.Policy, string) error { return errors.New("injected directory sync failure") }
+	t.Cleanup(func() { syncDestination = layout.SyncRepositoryDestination })
+	_, _, edit, err := RegisterEdit(root, rules, nil, policy(t, root))
+	var applied *layout.InstallDurabilityError
+	if !errors.As(err, &applied) {
+		t.Fatalf("err = %v, want InstallDurabilityError", err)
+	}
+	if !edit.Changed || len(edit.After) == 0 || edit.Existed {
+		t.Errorf("edit = %+v, want the installed edit (Changed, After set, not Existed)", edit)
+	}
+}
+
 func TestRegisterWithEnvCreatesPreservesAndRoundTrips(t *testing.T) {
 	envDefaults := map[string]string{"GIT_OPTIONAL_LOCKS": "0"}
 	t.Run("creates file with permissions and env", func(t *testing.T) {

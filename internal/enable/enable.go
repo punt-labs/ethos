@@ -280,11 +280,8 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		return rep, err
 	}
 	hedit, err := claudemd.RegisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
-	if err != nil {
+	if err = tx.recordApplied(host, hedit, err); err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
-	}
-	if err := tx.record(host, hedit); err != nil {
-		return rep, err
 	}
 	if hedit.Changed {
 		rep.step("import", "done", "added "+CanonicalImport)
@@ -297,18 +294,12 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	}
 	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
 	granted, _, gedit, err := claudesettings.RegisterEdit(repoRoot, PermissionRules, nil, p)
-	if err != nil {
+	if err = tx.recordApplied(settingsPath, gedit, err); err != nil {
 		return rep, fmt.Errorf("adding ethos settings to .claude/settings.json: %w", err)
 	}
-	if err := tx.record(settingsPath, gedit); err != nil {
-		return rep, err
-	}
 	_, _, redit, err := claudesettings.DeregisterEdit(repoRoot, legacyPermissionRules, nil, p)
-	if err != nil {
+	if err = tx.recordApplied(settingsPath, redit, err); err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
-	}
-	if err := tx.record(settingsPath, redit); err != nil {
-		return rep, err
 	}
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
@@ -434,11 +425,8 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in .claude/settings.json alone, it is malformed: %v", err))
 		revoked, envRemoved, sedit, err = claudesettings.DeregisterEdit(repoRoot, disableRules, nil, p)
 	}
-	if err != nil {
+	if err = tx.recordApplied(settings, sedit, err); err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
-	}
-	if err := tx.record(settings, sedit); err != nil {
-		return rep, err
 	}
 	permissionStep(rep, revoked, ".claude/settings.json", "removed ", "no ethos rules present")
 	if len(envRemoved) > 0 {
@@ -446,11 +434,8 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	}
 
 	hedit, err := claudemd.DeregisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
-	if err != nil {
+	if err = tx.recordApplied(host, hedit, err); err != nil {
 		return rep, fmt.Errorf("removing import line: %w", err)
-	}
-	if err := tx.record(host, hedit); err != nil {
-		return rep, err
 	}
 	if hedit.Changed {
 		rep.step("import", "done", "removed "+CanonicalImport)

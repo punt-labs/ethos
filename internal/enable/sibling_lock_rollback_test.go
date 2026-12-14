@@ -291,6 +291,24 @@ func TestExcludeRuleIsReappendedWhenANegationWins(t *testing.T) {
 		"CLAUDE.local.md must be ignored after the step: %q", readFile(t, exclude))
 }
 
+// The rename installed the exclude lines even though the sync failed, so the
+// transaction must hold the edit for rollback.
+func TestExcludeAppendIsRecordedWhenItsSyncFails(t *testing.T) {
+	root := gitRepo(t)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, []byte("# mine\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	syncExclude = func(layout.Policy, string) error { return errors.New("injected sync failure") }
+	t.Cleanup(func() { syncExclude = layout.SyncRepositoryDestination })
+	tx := fileTransaction{p: p}
+	err = ensureLocalExcludes(root, &tx, "CLAUDE.local.md")
+	require.ErrorContains(t, err, "injected sync failure")
+	assert.Contains(t, readFile(t, exclude), "/CLAUDE.local.md", "the rename happened")
+	tx.finish(&err)
+	assert.Equal(t, "# mine\n", readFile(t, exclude), "rollback restores what was read")
+}
+
 // A failure partway through a plain disable rolls the whole disable back, not
 // only an opt-out one.
 func TestFailedPlainDisableRollsBackEverything(t *testing.T) {

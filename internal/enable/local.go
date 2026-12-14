@@ -75,20 +75,14 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
-	if err != nil {
-		return rep, err
-	}
-	if err := tx.record(host, hedit); err != nil {
+	if err = tx.recordApplied(host, hedit, err); err != nil {
 		return rep, err
 	}
 	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
 	granted, _, sedit, err := claudesettings.RegisterEdit(root, PermissionRules, nil, p, claudesettings.Local)
-	if err != nil {
-		return rep, err
-	}
-	if err := tx.record(filepath.Join(root, localSettings), sedit); err != nil {
+	if err = tx.recordApplied(filepath.Join(root, localSettings), sedit, err); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, localSettings, "added ", "all rules already present")
@@ -142,10 +136,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in %s alone, it is malformed: %v", localSettings, err))
 		revoked, envRemoved, sedit, err = claudesettings.DeregisterEdit(root, disableRules, nil, p, claudesettings.Local)
 	}
-	if err != nil {
-		return rep, err
-	}
-	if err := tx.record(localSettingsPath, sedit); err != nil {
+	if err = tx.recordApplied(localSettingsPath, sedit, err); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, revoked, localSettings, "removed ", "no ethos rules present")
@@ -154,10 +145,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	}
 	if _, err := os.Lstat(host); !os.IsNotExist(err) {
 		hedit, err := claudemd.DeregisterEdit(host, localImport, claudemd.WithRepository(p))
-		if err != nil {
-			return rep, err
-		}
-		if err := tx.record(host, hedit); err != nil {
+		if err = tx.recordApplied(host, hedit, err); err != nil {
 			return rep, err
 		}
 	}
@@ -324,19 +312,20 @@ func appendExcludeRules(root string, tx *fileTransaction, path string, targets [
 	if err := next.replace(tx.p); err != nil {
 		return err
 	}
-	if err := layout.SyncRepositoryDestination(tx.p, path); err != nil {
-		return err
-	}
+	// The rename has happened: record the edit before reporting a sync failure.
+	syncErr := syncExclude(tx.p, path)
 	var keep []string
 	for _, r := range rules {
 		if strings.HasSuffix(r, ".punt-import.lock") {
 			keep = append(keep, r)
 		}
 	}
-	return tx.record(path, layout.FileEdit{
+	return tx.recordApplied(path, layout.FileEdit{
 		Path: path, Changed: true, Existed: before.exists, Before: before.data, After: after,
-	}, keep...)
+	}, syncErr, keep...)
 }
+
+var syncExclude = layout.SyncRepositoryDestination
 
 func checkLocalTargets(root string, targets ...string) error {
 	if len(targets) == 0 {

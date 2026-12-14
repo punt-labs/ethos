@@ -197,6 +197,18 @@ func (t *fileTransaction) restore(s fileSnapshot) error {
 	return err
 }
 
+// recordApplied records the edit a writer made and returns err joined with any
+// recording failure. A writer whose rename succeeded but whose sync failed
+// returns both the installed edit and the error; the edit must reach the
+// transaction before the caller returns, or rollback would not know the file
+// was written.
+func (t *fileTransaction) recordApplied(lockHost string, e layout.FileEdit, err error, keep ...string) error {
+	if rerr := t.record(lockHost, e, keep...); rerr != nil {
+		return errors.Join(err, rerr)
+	}
+	return err
+}
+
 func (t *fileTransaction) restoreIfUnchanged(s fileSnapshot, w writtenFile) error {
 	if w.broken {
 		return fmt.Errorf("left %s as it is: another process wrote it between two edits of this run", s.path)
