@@ -77,6 +77,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		if werr != nil {
 			return rep, werr
 		}
+		rep.step("vendored", "done", "deposited "+localGuide)
+	} else {
+		rep.step("vendored", "already", localGuide+" is current")
 	}
 	if err := tx.snapshotShared(host); err != nil {
 		return rep, err
@@ -84,6 +87,11 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
 	if err = tx.recordImport(host, localImport, hedit, err); err != nil {
 		return rep, err
+	}
+	if hedit.Changed {
+		rep.step("import", "done", "added "+localImport+" to "+localHost)
+	} else {
+		rep.step("import", "already", localImport+" already present")
 	}
 	if err := tx.snapshotShared(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
@@ -172,11 +180,20 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if len(envRemoved) > 0 {
 		envStep(rep, envRemoved, "removed ", "")
 	}
+	hostEmptied := false
 	if _, err := os.Lstat(host); !os.IsNotExist(err) {
 		hedit, err := claudemd.DeregisterEdit(host, localImport, claudemd.WithRepository(p))
 		if err = tx.recordApplied(host, hedit, err); err != nil {
 			return rep, err
 		}
+		if hedit.Changed {
+			rep.step("import", "done", "removed "+localImport+" from "+localHost)
+			hostEmptied = len(hedit.After) == 0
+		} else {
+			rep.step("import", "already", "no import line present")
+		}
+	} else {
+		rep.step("import", "already", "no import line present")
 	}
 	removedOn, onErr := removeLocalFile(on)
 	afterLocalMarkerRemoved()
@@ -186,10 +203,21 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if err := onErr; err != nil {
 		return rep, err
 	}
+	if removedOn {
+		rep.step("marker", "done", "deleted "+resolve.LocalEnabledFile)
+	} else {
+		rep.step("marker", "already", "no marker present")
+	}
+	if _, err := os.Lstat(filepath.Join(root, localGuide)); err == nil {
+		rep.step("vendored", "kept", "guide left dormant at "+localGuide)
+	}
 	if shared {
 		offWrote, offErr := ensureMarkerFile(off, p)
 		if offWrote {
 			tx.wroteFile(off, nil, 0o644)
+		}
+		if offErr == nil {
+			removeEmptiedHost(rep, &tx, host, hostEmptied)
 		}
 		return rep, offErr
 	}
@@ -197,7 +225,43 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if offGone {
 		tx.wroteGone(off)
 	}
+	if offErr == nil {
+		removeEmptiedHost(rep, &tx, host, hostEmptied)
+	}
 	return rep, offErr
+}
+
+// removeEmptiedHost deletes CLAUDE.local.md when removing ethos's import left it
+// with no bytes. The standard (TED-15, host-file table) says disable removes the
+// import line and leaves every other byte alone; an empty file holds no other
+// byte, and one ethos's enable created would otherwise stay behind as litter. A
+// file that held anything else stays. It runs last, after every step that can
+// fail, under the host's lock, and only while the file is still empty. A
+// failure to delete it is a warning: the disable itself is complete.
+func removeEmptiedHost(rep *Report, tx *fileTransaction, host string, emptied bool) {
+	if !emptied {
+		return
+	}
+	removed := false
+	err := claudemd.WithTargetLocks(host, host, func() error {
+		info, serr := os.Lstat(host)
+		if serr != nil || !info.Mode().IsRegular() || info.Size() != 0 {
+			return nil
+		}
+		if rerr := os.Remove(host); rerr != nil {
+			return rerr
+		}
+		removed = true
+		return nil
+	})
+	if err != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("could not remove the empty %s: %v", localHost, err))
+		return
+	}
+	if removed {
+		tx.forget(host)
+		rep.step("host", "done", "deleted "+localHost+" (it held only the ethos import)")
+	}
 }
 
 func ensureMarkerFile(path string, p layout.Policy) (wrote bool, err error) {
