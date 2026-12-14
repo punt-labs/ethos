@@ -22,8 +22,10 @@ import (
 )
 
 // LayoutVersion is the layout the current binary writes. It names the
-// DES-079 layout and is independent of the release number.
-const LayoutVersion = 5
+// DES-079 layout and is independent of the release number. It changes when a
+// step is renamed or split, so a stamp that names an old step gets a full pass
+// (6: gitignore split into gitignore and gitignore-rewrite).
+const LayoutVersion = 6
 
 // Env is what a step needs: the located roots and the repository policy,
 // both zero unless the repository pass is active (a repository was located
@@ -38,6 +40,10 @@ type Env struct {
 	Global string
 	Now    time.Time
 	Log    Logger
+	// Personal is set for a checkout no shared marker decides: steps write no
+	// tracked file there, and the local zone is excluded through
+	// .git/info/exclude.
+	Personal bool
 }
 
 // InRepository reports whether the repository pass is active: the engine
@@ -153,7 +159,7 @@ func (r Residual) EffectiveAction() string {
 	if r.Action != "" {
 		return r.Action
 	}
-	return "cause recorded in ~/.punt-labs/ethos/logs/repair.log for step " + r.Step + "; clears when the condition no longer holds"
+	return "cause recorded in ~/.punt-labs/ethos/logs/ethos.log for step " + r.Step + "; clears when the condition no longer holds"
 }
 
 // DisplayAction is EffectiveAction through the prose redactor, for a screen.
@@ -237,23 +243,24 @@ var Steps []Step
 // not run: Ensure treats it as deferred and writes no stamp, so a binary
 // built before every step unit landed never stamps a store current.
 var StepOrder = []string{
-	"global-missions",   // 1
-	"global-audit",      // 2
-	"round-decisions",   // 3
-	"scrub-records",     // 4
-	"record-tree-trace", // 5
-	"live-tails",        // 6
-	"corrupt-chunks",    // 7
-	"overlays",          // 8
-	stepUntrackLocal,    // 9
-	"gitignore",         // 10
-	"config-file",       // 11
-	"repo-adrs",         // 12
-	"voice-field",       // 13
-	"bead-alias",        // 14
-	"leftovers",         // 15
-	"hook-sections",     // 16
-	"sessions",          // 17
+	"global-missions",    // 1
+	"global-audit",       // 2
+	"round-decisions",    // 3
+	"scrub-records",      // 4
+	"record-tree-trace",  // 5
+	"live-tails",         // 6
+	"corrupt-chunks",     // 7
+	"overlays",           // 8
+	stepUntrackLocal,     // 9
+	stepGitignore,        // 10
+	"config-file",        // 11
+	"repo-adrs",          // 12
+	"voice-field",        // 13
+	"bead-alias",         // 14
+	"leftovers",          // 15
+	"hook-sections",      // 16
+	"sessions",           // 17
+	stepGitignoreRewrite, // 18: last; see runSteps
 }
 
 var stepNameRE = regexp.MustCompile(`^[a-z0-9-]+$`)

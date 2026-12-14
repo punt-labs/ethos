@@ -3,10 +3,12 @@
 // permissions.md §6, tool-enable-disable §2.8). It never touches
 // ~/.claude/settings.json.
 //
-// Each read-modify-write holds the repository's shared-local settings lock and
-// stages its replacement in the shared-local temp dir (DES-079), so no lock or
-// temp file is left in the checkout. Every key, permission entry, and env
-// variable outside the owned set is kept, in its original order.
+// Each read-modify-write holds the mandated sibling lock (layout.HostLockPath,
+// .<name>.punt-import.lock beside the settings file, opened without following a
+// link on Unix) and stages its replacement in the shared-local temp dir
+// (DES-079). The lock file stays in the checkout; enable keeps it out of git
+// status. Every key, permission entry, and env variable outside the owned set
+// is kept, in its original order.
 package claudesettings
 
 import (
@@ -28,6 +30,11 @@ import (
 // ErrRefused marks a settings file left untouched because editing it is unsafe.
 var ErrRefused = errors.New("refusing to edit .claude/settings.json")
 
+// ErrEnvMalformed marks a refusal caused by the env block alone: it is not an
+// object, or an owned key is not a string. A caller that needs only the
+// permission rules can retry without env defaults.
+var ErrEnvMalformed = errors.New("env block is malformed")
+
 // Preflight verifies that the settings target can accept rules without writing
 // it. Enable uses this before changing any other repository state.
 func Preflight(repoRoot string, rules map[string][]string) error {
@@ -46,7 +53,7 @@ func PreflightWithEnv(repoRoot string, rules map[string][]string, env map[string
 		return err
 	}
 	if _, _, _, err := apply(data, rules, env, true); err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrRefused, path, err)
+		return fmt.Errorf("%w: %s: %w", ErrRefused, path, err)
 	}
 	return nil
 }
@@ -54,7 +61,7 @@ func PreflightWithEnv(repoRoot string, rules map[string][]string, env map[string
 // Register inserts each rule into its permissions tier, creating the file when
 // absent, and returns the rules it added.
 func Register(repoRoot string, rules map[string][]string, p layout.Policy) ([]string, error) {
-	added, _, err := update(repoRoot, rules, nil, p, true)
+	added, _, err := updateNoEdit(repoRoot, rules, nil, p, true)
 	return added, err
 }
 
@@ -62,7 +69,7 @@ func Register(repoRoot string, rules map[string][]string, p layout.Policy) ([]st
 // absent env default in one atomic write, creating the file when absent.
 // Existing env entries are preserved so user overrides are never clobbered.
 func RegisterWithEnv(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, error) {
-	return update(repoRoot, rules, env, p, true, targets...)
+	return updateNoEdit(repoRoot, rules, env, p, true, targets...)
 }
 
 // Deregister removes every rule from its permissions tier and returns the rules
@@ -84,7 +91,33 @@ func DeregisterWithEnv(repoRoot string, rules map[string][]string, env map[strin
 	if _, err := os.Lstat(settingsPath(repoRoot, targets...)); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}
-	return update(repoRoot, rules, env, p, false, targets...)
+	return updateNoEdit(repoRoot, rules, env, p, false, targets...)
+}
+
+func updateNoEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
+	var edit layout.FileEdit
+	return update(&edit, repoRoot, rules, env, p, grant, targets...)
+}
+
+// RegisterEdit is RegisterWithEnv that also returns what it read and wrote
+// under the lock, for a caller that may have to roll the edit back.
+func RegisterEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, layout.FileEdit, error) {
+	var edit layout.FileEdit
+	r, e, err := update(&edit, repoRoot, rules, env, p, true, targets...)
+	return r, e, edit, err
+}
+
+// DeregisterEdit is DeregisterWithEnv that also returns the edit. Changed is
+// false when there was nothing to remove.
+func DeregisterEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, layout.FileEdit, error) {
+	var edit layout.FileEdit
+	path := settingsPath(repoRoot, targets...)
+	edit.Path = path
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, edit, nil
+	}
+	r, e, err := update(&edit, repoRoot, rules, env, p, false, targets...)
+	return r, e, edit, err
 }
 
 type Target int
@@ -98,7 +131,7 @@ func settingsPath(repoRoot string, targets ...Target) string {
 	return filepath.Join(repoRoot, ".claude", "settings.json")
 }
 
-func update(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
+func update(edit *layout.FileEdit, repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
 	path := settingsPath(repoRoot, targets...)
 	if err := refuseUnsafe(repoRoot, path); err != nil {
 		return nil, nil, err
@@ -106,28 +139,28 @@ func update(repoRoot string, rules map[string][]string, env map[string]string, p
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, nil, fmt.Errorf("creating %s: %w", filepath.Dir(path), err)
 	}
-	lockPath, err := p.LockPath("claudesettings", path)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := layout.EnsureLocalDir(p, filepath.Dir(lockPath)); err != nil {
-		return nil, nil, fmt.Errorf("creating lock dir %s: %w", filepath.Dir(lockPath), err)
-	}
+	*edit = layout.FileEdit{Path: path}
 	var changedRules, changedEnv []string
-	err = withLock(lockPath, func() error {
+	err := withLock(layout.HostLockPath(path), func() error {
 		data, mode, err := read(path)
 		if err != nil {
 			return err
 		}
 		out, cr, ce, err := apply(data, rules, env, grant)
 		if err != nil {
-			return fmt.Errorf("%w: %s: %v", ErrRefused, path, err)
+			return fmt.Errorf("%w: %s: %w", ErrRefused, path, err)
 		}
 		changedRules, changedEnv = cr, ce
 		if len(cr) == 0 && len(ce) == 0 {
 			return confirmUnchanged(p, path, data)
 		}
-		return writeAtomic(p, path, out, mode)
+		edit.Existed, edit.Before, edit.After, edit.Mode, edit.Installed = data != nil, data, out, mode, mode
+		err = writeAtomic(p, path, out, mode)
+		var applied *layout.InstallDurabilityError
+		if err == nil || errors.As(err, &applied) {
+			edit.Changed = true
+		}
+		return err
 	})
 	return changedRules, changedEnv, err
 }
@@ -236,7 +269,7 @@ func apply(data []byte, rules map[string][]string, env map[string]string, grant 
 	if len(env) > 0 {
 		envObj, err := parseObject(root.get("env"))
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("env: %w", err)
+			return nil, nil, nil, fmt.Errorf("env: %w: %w", err, ErrEnvMalformed)
 		}
 		for _, k := range slices.Sorted(maps.Keys(env)) {
 			want := env[k]
@@ -244,7 +277,7 @@ func apply(data []byte, rules map[string][]string, env map[string]string, grant 
 			var existing *string
 			if raw != nil {
 				if err := json.Unmarshal(raw, &existing); err != nil || existing == nil {
-					return nil, nil, nil, fmt.Errorf("env.%s is not a string", k)
+					return nil, nil, nil, fmt.Errorf("env.%s is not a string: %w", k, ErrEnvMalformed)
 				}
 			}
 			if grant {

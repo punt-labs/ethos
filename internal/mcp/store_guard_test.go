@@ -97,6 +97,13 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 	h.RegisterTools(srv)
 	call := func(name, expected string, isError bool, args map[string]any) {
 		t.Helper()
+		if name == "enable" || name == "disable" {
+			merged := map[string]any{"action": name}
+			for k, v := range args {
+				merged[k] = v
+			}
+			name, args = "enablement", merged
+		}
 		req := callTool(args)
 		req.Params.Name = name
 		result, err := srv.GetTool(name).Handler(t.Context(), req)
@@ -117,7 +124,8 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 	call("enable", "scope must be project or local", true, map[string]any{"scope": "bogus"})
 	call("disable", "require project scope", true, map[string]any{"opt_out": true})
 	call("enable", resolve.LocalEnabledFile, false, nil)
-	call("disable", "no enablement marker", false, nil)
+	call("disable", resolve.LocalDisabledFile, false, nil) // an explicit disable is recorded
+	call("enable", resolve.LocalEnabledFile, false, nil)   // and a later enable clears it
 	call("enable", resolve.ProjectEnabledFile, false, map[string]any{"scope": "project"})
 	call("disable", resolve.ProjectOptOutFile, false, map[string]any{"scope": "project", "opt_out": true})
 	call("identity", resolve.ProjectOptOutFile, true, list)
@@ -356,4 +364,46 @@ func TestADRCreateRefusesWhenStoreUnlocatable(t *testing.T) {
 			assert.Contains(t, resultText(t, list), storeErr.Error())
 		})
 	}
+}
+
+// TED-35: one MCP tool takes an action, and an unknown or missing action is
+// refused rather than guessed.
+func TestEnablementToolRequiresAnAction(t *testing.T) {
+	h := testHandler(t)
+	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+	require.NotNil(t, srv.GetTool("enable"), "the previous names stay as deprecated aliases")
+	require.NotNil(t, srv.GetTool("disable"))
+	tool := srv.GetTool("enablement")
+	require.NotNil(t, tool)
+	for _, args := range []map[string]any{nil, {"action": "toggle"}, {"action": true}} {
+		req := callTool(args)
+		req.Params.Name = "enablement"
+		res, err := tool.Handler(t.Context(), req)
+		require.NoError(t, err)
+		require.True(t, res.IsError, "%v", args)
+		assert.Contains(t, resultText(t, res), "action")
+	}
+}
+
+// The wrapper asks the question the CLI asks (RepairModeFor): a checkout with
+// no marker whose .gitignore holds the legacy managed block is repaired by the
+// CLI, so an MCP tool call runs the repair there. No marker enables ethos, so
+// the call itself is refused, as `ethos status` says off.
+func TestAddLocatedToolRunsWhereTheCLIRepairs(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"),
+		[]byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"), 0o644))
+	h := testHandler(t)
+	loc := StoreLocation{Root: dir, Checkout: dir}
+	repairs := 0
+	WithEnsure(func(context.Context, StoreLocation) string { repairs++; return "" })(h)
+	h.RelocateStore(loc, func() StoreLocation { return loc }, func(StoreLocation) *Handler { return h })
+	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+
+	result := callRegistered(t, srv, "identity", "list")
+	require.NotNil(t, result)
+	assert.Contains(t, resultText(t, result), "ethos is off", "no marker enables ethos, so the call is refused")
+	assert.Equal(t, 1, repairs, "the repair gate ran")
 }

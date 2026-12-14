@@ -138,8 +138,8 @@ func TestChainIdempotent(t *testing.T) {
 	chainPre(t, dest)
 	before := read(t, dest)
 	res := chainPre(t, dest)
-	if res.Action != "refreshed" {
-		t.Errorf("action = %q, want refreshed", res.Action)
+	if res.Action != "already" {
+		t.Errorf("action = %q, want already", res.Action)
 	}
 	after := read(t, dest)
 	if before != after {
@@ -577,8 +577,8 @@ func TestChainMultiLineArithmeticHost(t *testing.T) {
 	if res := chainPre(t, dest); res.Action != "chained" {
 		t.Errorf("action = %q, want chained", res.Action)
 	}
-	if res := chainPre(t, dest); res.Action != "refreshed" {
-		t.Errorf("re-chain action = %q, want refreshed", res.Action)
+	if res := chainPre(t, dest); res.Action != "already" {
+		t.Errorf("re-chain action = %q, want already", res.Action)
 	}
 	if n := countBegin(read(t, dest)); n != 1 {
 		t.Errorf("BEGIN markers = %d, want 1", n)
@@ -605,8 +605,8 @@ func TestChainMultiLineArithmeticAboveSectionNoDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Chain: %v", err)
 	}
-	if res.Action != "refreshed" {
-		t.Errorf("action = %q, want refreshed", res.Action)
+	if res.Action != "already" {
+		t.Errorf("action = %q, want already", res.Action)
 	}
 	if n := countBegin(read(t, dest)); n != 1 {
 		t.Errorf("BEGIN markers = %d, want exactly 1 (no phantom-heredoc duplicate)", n)
@@ -1145,5 +1145,50 @@ func writeFile(t *testing.T, p, content string) {
 	t.Helper()
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A hook with only a group execute bit is not current: the writer sets the
+// owner bit, and git run by the owner needs it. Chain refreshes and reports it.
+func TestChainRefreshesAHookWithoutTheOwnerExecuteBit(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "pre-commit")
+	chainPre(t, dest)
+	if err := os.Chmod(dest, 0o654); err != nil {
+		t.Fatal(err)
+	}
+	res := chainPre(t, dest)
+	if res.Action != "refreshed" {
+		t.Fatalf("action = %q, want refreshed for a hook mode 0654", res.Action)
+	}
+	if fi, err := os.Stat(dest); err != nil || fi.Mode().Perm()&0o100 == 0 {
+		t.Fatalf("owner execute bit not set after Chain: %v %v", fi, err)
+	}
+}
+
+// The mode a Result records is the mode writeExec installed, not a separate
+// stat that a concurrent chmod can make differ.
+func TestResultRecordsTheModeThatWasInstalled(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "pre-commit")
+	chainPre(t, dest)
+	if err := os.Chmod(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	beforeModeRead = func(p string) {
+		if err := os.Chmod(p, 0o750); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(func() { beforeModeRead = func(string) {} })
+	// Change the content so Chain rewrites rather than reporting "already".
+	if err := os.WriteFile(dest, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res := chainPre(t, dest)
+	fi, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.WroteMode != fi.Mode().Perm() {
+		t.Fatalf("recorded mode %v, installed mode %v", res.WroteMode, fi.Mode().Perm())
 	}
 }

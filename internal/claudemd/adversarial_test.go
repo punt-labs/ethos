@@ -8,30 +8,24 @@ import (
 	"testing"
 )
 
-// TestRegisterDanglingSymlinkErrors pins the behavior for a CLAUDE.md that is a
-// symlink to a nonexistent target. resolveTarget resolves through the link with
-// filepath.EvalSymlinks, which fails on a dangling link, so Register errors and
-// writes nothing rather than materializing a file at the broken target. A
-// dangling host is malformed; erroring is the safe choice under §2.4.
-func TestRegisterDanglingSymlinkErrors(t *testing.T) {
+// TestRegisterDanglingSymlinkWritesTheTarget pins TED-15: a CLAUDE.md that is a
+// link to a file in its own directory that does not exist yet is written
+// through. The target is created, the link survives untouched.
+func TestRegisterDanglingSymlinkWritesTheTarget(t *testing.T) {
 	dir := t.TempDir()
 	link := filepath.Join(dir, "CLAUDE.md")
 	if err := os.Symlink(filepath.Join(dir, "nonexistent-target"), link); err != nil {
 		t.Fatalf("symlink: %v", err)
 	}
 	wrote, err := Register(link, canonical)
-	if err == nil {
-		t.Fatal("Register accepted a dangling symlink host")
+	if err != nil || !wrote {
+		t.Fatalf("Register = %v, %v; want a write through the link", wrote, err)
 	}
-	if wrote {
-		t.Error("Register reported a write on the error path")
-	}
-	// The link must survive untouched and its target must still not exist.
 	if _, err := os.Lstat(link); err != nil {
-		t.Errorf("dangling link removed: %v", err)
+		t.Errorf("link removed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "nonexistent-target")); !os.IsNotExist(err) {
-		t.Error("Register materialized the broken target")
+	if _, err := os.Stat(filepath.Join(dir, "nonexistent-target")); err != nil {
+		t.Error("Register did not create the link target")
 	}
 }
 

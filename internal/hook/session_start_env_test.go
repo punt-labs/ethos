@@ -196,6 +196,32 @@ func TestHandleSessionStart_EnvExportGate(t *testing.T) {
 		assert.Equal(t, "export GIT_OPTIONAL_LOCKS=0\n", string(data))
 	})
 
+	// Personal enable no longer writes an env block, so the session export is
+	// the only source of GIT_OPTIONAL_LOCKS in a personal-only checkout.
+	t.Run("personal-only enabled checkout writes CLAUDE_ENV_FILE", func(t *testing.T) {
+		checkout := t.TempDir()
+		marker := filepath.Join(checkout, resolve.LocalEnabledFile)
+		require.NoError(t, os.MkdirAll(filepath.Dir(marker), 0o755))
+		require.NoError(t, os.WriteFile(marker, nil, 0o644))
+
+		envFile := run(t, checkout)
+		data, err := os.ReadFile(envFile)
+		require.NoError(t, err)
+		assert.Equal(t, "export GIT_OPTIONAL_LOCKS=0\n", string(data))
+	})
+
+	t.Run("opted-out checkout skips CLAUDE_ENV_FILE", func(t *testing.T) {
+		checkout := t.TempDir()
+		for _, rel := range []string{resolve.ProjectEnabledFile, resolve.ProjectOptOutFile} {
+			marker := filepath.Join(checkout, rel)
+			require.NoError(t, os.MkdirAll(filepath.Dir(marker), 0o755))
+			require.NoError(t, os.WriteFile(marker, nil, 0o644))
+		}
+		envFile := run(t, checkout)
+		_, err := os.Stat(envFile)
+		assert.ErrorIs(t, err, os.ErrNotExist)
+	})
+
 	t.Run("symlinked regular enabled marker writes CLAUDE_ENV_FILE", func(t *testing.T) {
 		checkout := t.TempDir()
 		target := filepath.Join(t.TempDir(), "enabled-target")

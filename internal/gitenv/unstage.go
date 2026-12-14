@@ -1,6 +1,7 @@
 package gitenv
 
 import (
+	"context"
 	"fmt"
 	"strings"
 )
@@ -25,7 +26,7 @@ func UnstageUnder(dir string, env []string, prefix string) (int, error) {
 	if len(paths) == 0 {
 		return 0, nil
 	}
-	if err := removeCached(dir, env, paths); err != nil {
+	if err := removeCached(context.Background(), dir, env, paths, true); err != nil {
 		return 0, fmt.Errorf("unstaging %d path(s) under %s: %w", len(paths), prefix, err)
 	}
 	return len(paths), nil

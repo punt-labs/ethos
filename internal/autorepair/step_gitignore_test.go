@@ -2,6 +2,8 @@ package autorepair
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 const singleRuleBlock = "# ethos: shared machine-local zone (never track)\n.punt-labs/local/\n"
@@ -24,7 +28,7 @@ func TestGitignoreReplacesLegacyBlock(t *testing.T) {
 			wasPresent := err == nil
 			legacy := strings.Contains(string(before), "# ethos runtime (never track)")
 
-			out, err := runGitignore(context.Background(), env)
+			out, err := runGitignoreAll(context.Background(), env)
 			require.NoError(t, err)
 			assert.False(t, out.Deferred)
 			assert.Empty(t, out.Residuals)
@@ -38,7 +42,7 @@ func TestGitignoreReplacesLegacyBlock(t *testing.T) {
 				assert.Equal(t, 0, out.Items, "a current .gitignore is left alone")
 			}
 
-			again, err := runGitignore(context.Background(), env)
+			again, err := runGitignoreAll(context.Background(), env)
 			require.NoError(t, err)
 			assert.Equal(t, 0, again.Items, "second run changes nothing")
 			final, err := os.ReadFile(path)
@@ -57,7 +61,7 @@ func TestGitignorePreservesUserLines(t *testing.T) {
 	tail := "\n# build output\ndist/\n.punt-labs/**/local/**\n"
 	require.NoError(t, os.WriteFile(path, []byte(user+string(legacy)+tail), 0o644))
 
-	_, err = runGitignore(context.Background(), env)
+	_, err = runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	after := readFixture(t, path)
 	assert.True(t, strings.HasPrefix(after, user), "lines before the block are byte-for-byte")
@@ -77,11 +81,11 @@ func TestGitignoreDeletesSessionsIgnoreLine(t *testing.T) {
 
 	log := &recLog{}
 	env.Log = log
-	out, err := runGitignore(context.Background(), env)
+	out, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	assert.Empty(t, out.Residuals, "a condition ethos fixed is not a residual")
 	assert.GreaterOrEqual(t, out.Items, 1)
-	assert.Contains(t, log.steps, "gitignore:delete-sessions-ignore")
+	assert.Contains(t, log.steps, "gitignore-rewrite:delete-sessions-ignore")
 	after := readFixture(t, path)
 	assert.NotContains(t, after, ".punt-labs/ethos/sessions")
 	for _, l := range strings.Split(before, "\n") {
@@ -90,7 +94,7 @@ func TestGitignoreDeletesSessionsIgnoreLine(t *testing.T) {
 		}
 	}
 
-	again, err := runGitignore(context.Background(), env)
+	again, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	assert.Equal(t, 0, again.Items)
 	assert.Equal(t, after, readFixture(t, path))
@@ -110,7 +114,7 @@ func TestGitignoreDeleteKeepsOtherBytes(t *testing.T) {
 			path := filepath.Join(env.Roots.Checkout, ".gitignore")
 			require.NoError(t, os.WriteFile(path, []byte(singleRuleBlock+c.in), 0o640))
 			require.NoError(t, os.Chmod(path, 0o640)) // WriteFile keeps an existing file's mode
-			out, err := runGitignore(context.Background(), env)
+			out, err := runGitignoreAll(context.Background(), env)
 			require.NoError(t, err)
 			assert.Empty(t, out.Residuals)
 			assert.Equal(t, singleRuleBlock+c.want, readFixture(t, path))
@@ -134,7 +138,7 @@ func TestGitignoreDeleteUnwritableStaysActionable(t *testing.T) {
 		_ = os.Remove(f.Name())
 		t.Skip("directory writable despite mode 555 (running as root)")
 	}
-	out, err := runGitignore(context.Background(), env)
+	out, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	require.Len(t, out.Residuals, 1)
 	assert.Equal(t, ClassActionable, out.Residuals[0].Class)
@@ -164,7 +168,7 @@ func TestGitignoreKeepsPatternsOtherToolsFilesDependOn(t *testing.T) {
 	}
 	require.True(t, ignored(), "both files are ignored before the step")
 
-	out, err := runGitignore(context.Background(), env)
+	out, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	assert.True(t, ignored(), "both files are still ignored after the step")
 	require.Len(t, out.Residuals, 2)
@@ -174,7 +178,7 @@ func TestGitignoreKeepsPatternsOtherToolsFilesDependOn(t *testing.T) {
 	assert.Contains(t, ids, ".punt-labs/**/local/**")
 	assert.Contains(t, ids, filepath.Join("biff", "local", "state.json"))
 
-	again, err := runGitignore(context.Background(), env)
+	again, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	assert.True(t, ignored(), "a second run keeps them ignored")
 	assert.Equal(t, 0, again.Items)
@@ -199,7 +203,7 @@ func TestGitignoreSessionsLineIsDeleted(t *testing.T) {
 		}
 		require.True(t, ignored(), "ignored before the step")
 
-		out, err := runGitignore(context.Background(), env)
+		out, err := runGitignoreAll(context.Background(), env)
 		require.NoError(t, err)
 		assert.False(t, ignored(), "the sessions records are trackable after the step")
 		assert.Empty(t, out.Residuals)
@@ -210,7 +214,7 @@ func TestGitignoreSessionsLineIsDeleted(t *testing.T) {
 		path := filepath.Join(env.Roots.Checkout, ".gitignore")
 		user := "\n.punt-labs/ethos/sessions/\n"
 		require.NoError(t, os.WriteFile(path, []byte(block[:strings.Index(block, ".punt-labs/ethos/sessions/")]+user), 0o644))
-		out, err := runGitignore(context.Background(), env)
+		out, err := runGitignoreAll(context.Background(), env)
 		require.NoError(t, err)
 		assert.Empty(t, out.Residuals)
 		assert.NotContains(t, readFixture(t, path), ".punt-labs/ethos/sessions")
@@ -235,7 +239,7 @@ func TestGitignoreCarriesHookRefreshResiduals(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
 
-	out, err := runGitignore(context.Background(), env)
+	out, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	require.Len(t, out.Residuals, 2)
 	for _, r := range out.Residuals {
@@ -245,7 +249,7 @@ func TestGitignoreCarriesHookRefreshResiduals(t *testing.T) {
 
 func TestGitignoreRefreshesHooksFirst(t *testing.T) {
 	env := fixtureEnv(t, "corpus/v4.20.4")
-	_, err := runGitignore(context.Background(), env)
+	_, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	b := readFixture(t, filepath.Join(env.Roots.Checkout, ".git", "hooks", "pre-commit"))
 	assert.Contains(t, b, "hook pre-commit", "step 10 refreshed the hook (ethos-fdmx)")
@@ -286,7 +290,7 @@ func TestResidualsNameNoAbsolutePath(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(repo, ".gitignore"),
 		[]byte(readFixture(t, filepath.Join(repo, ".gitignore"))+".punt-labs/ethos/sessions/\n"), 0o644))
 
-	out, err := runGitignore(context.Background(), env)
+	out, err := runGitignoreAll(context.Background(), env)
 	require.NoError(t, err)
 	require.NotEmpty(t, out.Residuals)
 	home := os.Getenv("HOME")
@@ -297,4 +301,77 @@ func TestResidualsNameNoAbsolutePath(t *testing.T) {
 			assert.NotContains(t, s, home, "residual %q", r.ID)
 		}
 	}
+}
+
+// A checkout whose exclude file cannot be written does not stop the store
+// checkout from being protected; the failure is returned for the caller to
+// report.
+func TestExcludeZoneInTriesTheStoreAfterTheCheckoutFails(t *testing.T) {
+	checkout, store := t.TempDir(), t.TempDir()
+	gitIn(t, checkout, "init", "-q", "-b", "main")
+	gitIn(t, store, "init", "-q", "-b", "main")
+	info := filepath.Join(checkout, ".git", "info")
+	require.NoError(t, os.Chmod(info, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+	if os.WriteFile(filepath.Join(info, "probe"), nil, 0o644) == nil {
+		t.Skip("directory permissions are not enforced")
+	}
+	env := untrackEnv(store, &untrackLog{})
+
+	z, err := excludeZoneIn(context.Background(), checkout, store, env.Policy, &untrackLog{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), checkout)
+	assert.Equal(t, 1, z.items, "the store was still protected")
+	data, rerr := os.ReadFile(filepath.Join(store, ".git", "info", "exclude"))
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), "/.punt-labs/local/")
+}
+
+// runGitignoreAll runs both halves of the former single step, in order.
+func runGitignoreAll(ctx context.Context, env Env) (Outcome, error) {
+	out, err := runGitignore(ctx, env)
+	if err != nil {
+		return out, err
+	}
+	rw, err := runGitignoreRewrite(ctx, env)
+	out.Items += rw.Items
+	out.Residuals = append(out.Residuals, rw.Residuals...)
+	out.Deferred = out.Deferred || rw.Deferred
+	return out, err
+}
+
+// When the store cannot be repaired, the checkout keeps its legacy block: the
+// block is what makes the next command try again.
+func TestRewriteKeepsTheCheckoutBlockWhenTheStoreFails(t *testing.T) {
+	checkout, store := t.TempDir(), t.TempDir()
+	gitIn(t, checkout, "init", "-q", "-b", "main")
+	gitIn(t, store, "init", "-q", "-b", "main")
+	legacy := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/ethos/missions/*/log.jsonl\n"
+	require.NoError(t, os.WriteFile(filepath.Join(checkout, ".gitignore"), []byte(legacy), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(store, ".gitignore"), []byte(legacy), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(store, ".punt-labs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(store, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+	env := untrackEnv(store, &untrackLog{})
+	env.Roots.Checkout = checkout
+
+	_, err := runGitignoreRewrite(context.Background(), env)
+	require.Error(t, err)
+	data, rerr := os.ReadFile(filepath.Join(checkout, ".gitignore"))
+	require.NoError(t, rerr)
+	_ = data
+	hasBlock, herr := enable.HasLegacyGitignoreBlock(checkout)
+	require.NoError(t, herr)
+	assert.True(t, hasBlock, "the checkout still shows the block")
+}
+
+// A sync failure after the install is a residual, not a step failure: the
+// stamp is written and the legacy block is already retired.
+func TestDurabilityFailureIsAResidualNotAFailure(t *testing.T) {
+	_, ok := durabilityResidual("/r", "/r/.gitignore", errors.New("plain failure"))
+	assert.False(t, ok, "only a durability error is a residual")
+	r, ok := durabilityResidual("/r", "/r/.gitignore", fmt.Errorf("x: %w", &layout.InstallDurabilityError{Path: "/r/.gitignore", Err: errors.New("EIO")}))
+	require.True(t, ok)
+	assert.Equal(t, stepGitignoreRewrite, r.Step)
+	assert.Equal(t, ClassActionable, r.Class)
+	assert.NotEmpty(t, r.Action)
 }

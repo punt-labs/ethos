@@ -389,3 +389,134 @@ func migrateAuditSession(ctx context.Context, p layout.Policy, checkout, id, fil
 	})
 	return res, err
 }
+
+// RedactGlobalAudit redacts, in place, every global session audit file
+// (<globalSessionsDir>/*.audit.jsonl) in which a line has something to
+// redact. It is what runs where no repository may be written: the files live
+// under ~/.punt-labs, ethos's own store, and a credential in one must not
+// outlast an upgrade. A file with nothing to redact is not touched. It returns
+// the sessions it rewrote and the ones it could not, and keeps going past a
+// failure. When ctx is done it returns what it has.
+func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten []string, failed []AuditImportFailure, err error) {
+	files, err := EnumerateLegacyFiles(globalSessionsDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, file := range files {
+		if ctx.Err() != nil {
+			break
+		}
+		id := strings.TrimSuffix(filepath.Base(file), ".audit.jsonl")
+		// The append path writes under this per-session lock; hold it from
+		// before the read until the replacement, or an append in between is
+		// lost. A busy lock defers the session; it is never rewritten without.
+		var changed bool
+		rerr := session.NewStore(filepath.Dir(globalSessionsDir)).WithSessionLockWithin(id, redactLockBudget, func() error {
+			var ierr error
+			changed, ierr = redactPhysicalFiles(ctx, file)
+			return ierr
+		})
+		switch {
+		case rerr != nil && ctx.Err() != nil:
+		case rerr != nil:
+			failed = append(failed, AuditImportFailure{Session: id, Reason: rerr.Error(), Err: rerr})
+		case changed:
+			rewritten = append(rewritten, id)
+		}
+	}
+	if len(files) > 0 && len(failed) == 0 && ctx.Err() == nil {
+		// A retry finds the files already redacted and writes nothing, so it
+		// confirms the directory entries an earlier run could not.
+		if serr := syncDir(globalSessionsDir); serr != nil {
+			derr := &layout.InstallDurabilityError{Path: globalSessionsDir, Err: serr}
+			failed = append(failed, AuditImportFailure{Session: "sessions", Reason: derr.Error(), Err: derr})
+		}
+	}
+	return rewritten, failed, nil
+}
+
+// redactLockBudget is how long redaction waits for a session's lock before it
+// defers that session.
+var redactLockBudget = 2 * time.Second
+
+// afterRedactRead runs between reading a file and installing its redacted copy;
+// a test appends an entry there to prove the lock excludes the append path.
+var afterRedactRead = func() {}
+
+// syncFile and syncDir make a redaction durable; tests replace them to inject a
+// failure that a real filesystem will not produce.
+var (
+	syncFile = (*os.File).Sync
+	syncDir  = syncDirectory
+)
+
+// redactFileInPlace rewrites file through a temporary file in its own
+// directory when any line changes under redaction, and reports whether it did.
+func redactFileInPlace(ctx context.Context, file string) (bool, error) {
+	lines, err := ReadLegacyLines(file)
+	if err != nil {
+		return false, err
+	}
+	out, err := RedactLegacyLines(ctx, lines, "")
+	afterRedactRead()
+	if err != nil {
+		return false, err
+	}
+	var buf bytes.Buffer
+	changed := false
+	for i, l := range out {
+		if !bytes.Equal(l.Raw, lines[i].Raw) {
+			changed = true
+		}
+		buf.Write(l.Raw)
+		buf.WriteByte('\n')
+	}
+	if !changed {
+		return false, nil
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		return false, err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(file), layout.DotTempPattern(filepath.Base(file)))
+	if err != nil {
+		return false, fmt.Errorf("staging %s: %w", file, err)
+	}
+	name := tmp.Name()
+	_, werr := tmp.Write(buf.Bytes())
+	if werr == nil {
+		werr = syncFile(tmp)
+	}
+	cerr := tmp.Close()
+	if err := errors.Join(werr, cerr, os.Chmod(name, info.Mode().Perm())); err != nil {
+		_ = os.Remove(name)
+		return false, fmt.Errorf("writing %s: %w", name, err)
+	}
+	if err := os.Rename(name, file); err != nil {
+		_ = os.Remove(name)
+		return false, fmt.Errorf("replacing %s: %w", file, err)
+	}
+	// The redaction is in place; until the directory entry is durable a crash
+	// can bring the credential back, so a failed sync is reported, not hidden.
+	if err := syncDir(filepath.Dir(file)); err != nil {
+		return true, &layout.InstallDurabilityError{Path: file, Err: err}
+	}
+	return true, nil
+}
+
+// redactPhysicalFiles redacts every file EnumerateLegacyFiles folds into the
+// canonical name: the file itself and an interrupted migration's staged copy,
+// which may be the only copy. It reports whether any was rewritten.
+func redactPhysicalFiles(ctx context.Context, file string) (bool, error) {
+	wrote := false
+	var errs []error
+	for _, path := range []string{file, file + StagedSuffix} {
+		changed, err := redactFileInPlace(ctx, path)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		wrote = wrote || changed
+	}
+	return wrote, errors.Join(errs...)
+}

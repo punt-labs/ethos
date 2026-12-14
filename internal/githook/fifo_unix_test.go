@@ -107,3 +107,32 @@ func TestHooksDirGitTimeoutIsARefusal(t *testing.T) {
 		}
 	}
 }
+
+// Unchain on a hook that is a named pipe returns without opening it: reading
+// a FIFO with no writer blocks forever, and ethos disable must not hang.
+func TestUnchainNeverReadsAFIFOHook(t *testing.T) {
+	hook := filepath.Join(t.TempDir(), "pre-commit")
+	if err := syscall.Mkfifo(hook, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	type out struct {
+		res Result
+		err error
+	}
+	done := make(chan out, 1)
+	go func() {
+		res, err := Unchain(hook, "ethos", "ethos")
+		done <- out{res, err}
+	}()
+	select {
+	case o := <-done:
+		if o.err != nil {
+			t.Fatalf("Unchain(FIFO) = %v, want it left alone without error", o.err)
+		}
+		if o.res.Action != "noop" {
+			t.Errorf("Action = %q, want noop", o.res.Action)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Unchain blocked: it read a FIFO")
+	}
+}

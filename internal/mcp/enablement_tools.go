@@ -12,17 +12,21 @@ import (
 
 func (h *Handler) registerEnablementTools(s *mcpserver.MCPServer) {
 	scope := mcplib.WithString("scope", mcplib.Enum("project", "local"), mcplib.Description("Integration scope; defaults to local."))
-	h.addLocatedTool(s, mcplib.NewTool("enable", mcplib.WithDescription("Enable Ethos in the current checkout."),
-		scope, mcplib.WithBoolean("clear_opt_out", mcplib.Description("Clear the committed opt-out (project only)."))), changeEnablement)
-	h.addLocatedTool(s, mcplib.NewTool("disable", mcplib.WithDescription("Disable Ethos in the current checkout."),
-		scope, mcplib.WithBoolean("opt_out", mcplib.Description("Record a committed opt-out (project only)."))), changeEnablement)
+	h.addLocatedTool(s, mcplib.NewTool("enablement", mcplib.WithDescription("Enable or disable Ethos in the current checkout."),
+		mcplib.WithString("action", mcplib.Required(), mcplib.Enum("enable", "disable"), mcplib.Description("enable or disable.")),
+		scope,
+		mcplib.WithBoolean("clear_opt_out", mcplib.Description("With enable: clear the committed opt-out (project only).")),
+		mcplib.WithBoolean("opt_out", mcplib.Description("With disable: record a committed opt-out (project only)."))), changeEnablement)
+	// Deprecated aliases: an older plugin's slash commands still call these
+	// names, and the installer can leave that plugin beside a newer binary.
+	h.addLocatedTool(s, mcplib.NewTool("enable", mcplib.WithDescription("Deprecated: use enablement with action enable."),
+		scope, mcplib.WithBoolean("clear_opt_out", mcplib.Description("Clear the committed opt-out (project only)."))), enablementAlias("enable"))
+	h.addLocatedTool(s, mcplib.NewTool("disable", mcplib.WithDescription("Deprecated: use enablement with action disable."),
+		scope, mcplib.WithBoolean("opt_out", mcplib.Description("Record a committed opt-out (project only)."))), enablementAlias("disable"))
 	h.addLocatedTool(s, mcplib.NewTool("status", mcplib.WithDescription("Show the current checkout's effective Ethos state.")), enablementStatus)
 }
 
 func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {
-	if loc.Checkout == "" {
-		return mcplib.NewToolResultError("not in a git checkout"), nil
-	}
 	scope, err := stringArgStrict(req, "scope")
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
@@ -30,15 +34,32 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	if scope != "" && scope != "local" && scope != "project" {
 		return mcplib.NewToolResultError("scope must be project or local"), nil
 	}
-	enabling := req.Params.Name == "enable"
+	action, aerr := stringArgStrict(req, "action")
+	if aerr != nil {
+		return mcplib.NewToolResultError(aerr.Error()), nil
+	}
+	if action != "enable" && action != "disable" {
+		return mcplib.NewToolResultError("action must be enable or disable"), nil
+	}
+	enabling := action == "enable"
+	if loc.Checkout == "" {
+		return mcplib.NewToolResultError("not in a git checkout"), nil
+	}
 	optOut := boolArg(req, "opt_out", false)
 	clear := boolArg(req, "clear_opt_out", false)
+	if enabling && optOut {
+		return mcplib.NewToolResultError("opt_out belongs to action disable, not enable"), nil
+	}
+	if !enabling && clear {
+		return mcplib.NewToolResultError("clear_opt_out belongs to action enable, not disable"), nil
+	}
 	if scope != "project" && (optOut || clear) {
 		return mcplib.NewToolResultError("opt_out and clear_opt_out require project scope"), nil
 	}
+	var localRep *enable.Report
 	switch {
 	case scope != "project" && enabling:
-		_, err = enable.EnableLocal(loc.Checkout, false)
+		localRep, err = enable.EnableLocal(loc.Checkout, false)
 	case scope != "project":
 		_, err = enable.DisableLocal(loc.Checkout)
 	case enabling:
@@ -55,7 +76,20 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	return enablementStatus(nil, nil, req, loc)
+	res, serr := enablementStatus(nil, nil, req, loc)
+	if localRep != nil && serr == nil && !res.IsError {
+		for _, s := range localRep.Steps {
+			if s.Step == "disabled" {
+				res.Content = append(res.Content, mcplib.NewTextContent(s.Detail))
+			}
+		}
+	}
+	if scope == "project" && enabling && serr == nil && !res.IsError {
+		if note := enable.StaysOffNote(loc.Checkout); note != "" {
+			res.Content = append(res.Content, mcplib.NewTextContent(note))
+		}
+	}
+	return res, serr
 }
 
 func enablementStatus(_ *Handler, _ context.Context, _ mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {
@@ -64,4 +98,18 @@ func enablementStatus(_ *Handler, _ context.Context, _ mcplib.CallToolRequest, l
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	return mcplib.NewToolResultText(state.String()), nil
+}
+
+// enablementAlias is changeEnablement under a previous tool name: the same
+// handler, with the action the name stood for.
+func enablementAlias(action string) func(*Handler, context.Context, mcplib.CallToolRequest, StoreLocation) (*mcplib.CallToolResult, error) {
+	return func(h *Handler, ctx context.Context, req mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {
+		args := map[string]any{}
+		for k, v := range req.GetArguments() {
+			args[k] = v
+		}
+		args["action"] = action
+		req.Params.Arguments = args
+		return changeEnablement(h, ctx, req, loc)
+	}
 }

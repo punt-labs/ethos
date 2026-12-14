@@ -22,7 +22,7 @@ func PruneOrphanedGeneratedAgents(checkoutRoot string, keep map[string]bool) (de
 	return pruneOrphanedGeneratedAgents(checkoutRoot, keep, nil)
 }
 
-func pruneOrphanedGeneratedAgents(checkoutRoot string, keep map[string]bool, beforeWrite func(string) error) (deleted []string, err error) {
+func pruneOrphanedGeneratedAgents(checkoutRoot string, keep map[string]bool, obs *agentObserver) (deleted []string, err error) {
 	// An empty checkoutRoot would make filepath.Join collapse to the relative
 	// ".claude/agents", globbing and deleting against the process CWD instead
 	// of a real checkout. Refuse it: the caller gates on a resolved checkout,
@@ -60,16 +60,15 @@ func pruneOrphanedGeneratedAgents(checkoutRoot string, keep map[string]bool, bef
 		if !agentmark.Has(string(content)) {
 			continue
 		}
-		if beforeWrite != nil {
-			if err := beforeWrite(path); err != nil {
-				errs = append(errs, err)
-				continue
-			}
+		if err := obs.beforeWrite(path); err != nil {
+			errs = append(errs, err)
+			continue
 		}
 		if removeErr := os.Remove(path); removeErr != nil {
 			errs = append(errs, fmt.Errorf("removing agent file %s: %w", path, removeErr))
 			continue
 		}
+		obs.gone(path)
 		deleted = append(deleted, handle)
 	}
 	sort.Strings(deleted)

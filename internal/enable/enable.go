@@ -119,7 +119,7 @@ func EnableTo(repoRoot, storeRoot string, options ...Options) (*Report, error) {
 type Options struct {
 	Refresh      bool
 	ClearOptOut  bool
-	BeforeMarker func(*Report, func(string) error) error
+	BeforeMarker func(*Report, *AgentFiles) error
 }
 
 // enableTo carries per-request ignore I/O so persistence failures can be tested
@@ -170,7 +170,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := claudemd.Preflight(filepath.Join(repoRoot, "CLAUDE.md"), CanonicalImport); err != nil {
 		return rep, fmt.Errorf("checking CLAUDE.md: %w", err)
 	}
-	if err := claudesettings.PreflightWithEnv(repoRoot, PermissionRules, EnvDefaults); err != nil {
+	if err := claudesettings.Preflight(repoRoot, PermissionRules); err != nil {
 		return rep, fmt.Errorf("checking .claude/settings.json: %w", err)
 	}
 
@@ -190,12 +190,16 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	refresh := len(options) > 0 && options[0].Refresh
-	depositWarns, err := depositVendoredTo(repoRoot, Guide, Setup, refresh, &tx, p)
+	depositWarns, written, err := depositVendoredTo(repoRoot, Guide, Setup, refresh, &tx, p)
 	if err != nil {
 		return rep, err
 	}
 	rep.Warnings = append(rep.Warnings, depositWarns...)
-	rep.step("vendored", "done", "deposited "+guideRel+", "+setupRel+", and "+manifestRel)
+	if written > 0 {
+		rep.step("vendored", "done", "deposited "+guideRel+", "+setupRel+", and "+manifestRel)
+	} else {
+		rep.step("vendored", "already", "deposited files are current")
+	}
 
 	// Hooks go before gitignore protection, which can still refuse (an
 	// unwritable or unprotectable ignore file). The sections are stateless
@@ -204,7 +208,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshotHooks(hooksDir); err != nil {
 		return rep, err
 	}
-	if err := chainHooks(lk, hooksDir, rep, p); err != nil {
+	chainErr := chainHooks(lk, hooksDir, rep, p, tx.wroteHook)
+	afterHooksWritten()
+	if err := chainErr; err != nil {
 		return rep, err
 	}
 
@@ -218,6 +224,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(ignore); err != nil {
 		return rep, err
 	}
+	io.noted = tx.wroteFile
 	action, detail, err := ensureGitignoreWithIO(repoRoot, p, io)
 	if action != "" {
 		rep.step("gitignore", action, detail)
@@ -236,6 +243,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		if err := tx.snapshot(ignore); err != nil {
 			return rep, err
 		}
+		io.noted = tx.wroteFile
 		action, detail, err := ensureGitignoreWithIO(storeRoot, p, io)
 		if action != "" {
 			rep.step("gitignore:store", action, detail)
@@ -269,39 +277,47 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		}
 	}
 	host := filepath.Join(repoRoot, "CLAUDE.md")
-	target, err := gitignoreTarget(host)
+	target, err := claudemd.ResolveHost(host)
 	if err != nil {
 		return rep, err
 	}
-	if err := tx.snapshot(target); err != nil {
+	if err := tx.snapshotShared(target); err != nil {
 		return rep, err
 	}
-	added, err := claudemd.Register(host, CanonicalImport, claudemd.WithRepository(p))
-	if err != nil {
+	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
+		return rep, err
+	}
+	if err := ensureTargetLockExclude(repoRoot, host, target, &tx, false); err != nil {
+		return rep, err
+	}
+	hedit, err := claudemd.RegisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
+	if err = tx.recordImport(host, CanonicalImport, hedit, err); err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
 	}
-	if added {
+	if hedit.Changed {
 		rep.step("import", "done", "added "+CanonicalImport)
 	} else {
 		rep.step("import", "already", CanonicalImport+" already present")
 	}
 
-	if err := tx.snapshot(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
+	if err := tx.snapshotShared(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
 		return rep, err
 	}
-	granted, envAdded, err := claudesettings.RegisterWithEnv(repoRoot, PermissionRules, EnvDefaults, p)
-	if err != nil {
+	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
+	granted, _, gedit, err := claudesettings.RegisterEdit(repoRoot, PermissionRules, nil, p)
+	if err = tx.recordApplied(settingsPath, gedit, err); err != nil {
 		return rep, fmt.Errorf("adding ethos settings to .claude/settings.json: %w", err)
 	}
-	if _, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p); err != nil {
+	_, _, redit, err := claudesettings.DeregisterEdit(repoRoot, legacyPermissionRules, nil, p)
+	if err = tx.recordApplied(settingsPath, redit, err); err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
 	}
-	permissionStep(rep, granted, "added ", "all rules already present")
-	envStep(rep, envAdded, "set ", "all env defaults already present")
+	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
 	if len(options) > 0 && options[0].BeforeMarker != nil {
-		if err := options[0].BeforeMarker(rep, func(path string) error { return tx.snapshot(path) }); err != nil {
-			return rep, err
+		hookErr := options[0].BeforeMarker(rep, &AgentFiles{snapshot: func(p string) error { return tx.snapshot(p) }, wrote: tx.wroteFile, gone: tx.wroteGone})
+		if hookErr != nil {
+			return rep, hookErr
 		}
 	}
 	if optedOut {
@@ -309,7 +325,11 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
-		if err := os.Remove(path); err != nil {
+		rmErr := os.Remove(path)
+		if rmErr == nil {
+			tx.wroteGone(path)
+		}
+		if err := rmErr; err != nil {
 			return rep, fmt.Errorf("clearing opt-out: %w", err)
 		}
 		rep.step("opt-out", "done", "deleted "+resolve.ProjectOptOutFile)
@@ -317,10 +337,24 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(filepath.Join(repoRoot, markerRel)); err != nil {
 		return rep, err
 	}
-	if err := writeMarker(repoRoot); err != nil {
+	created, err := writeMarker(repoRoot)
+	if created {
+		tx.wroteFile(filepath.Join(repoRoot, markerRel), nil, 0o644)
+	}
+	if err != nil {
 		return rep, err
 	}
-	rep.step("marker", "done", markerRel)
+	if !created {
+		// Not ours to roll back, and not ours to report as done.
+		tx.forget(filepath.Join(repoRoot, markerRel))
+		rep.step("marker", "already", markerRel)
+	} else {
+		rep.step("marker", "done", markerRel)
+	}
+
+	if note := StaysOffNote(repoRoot); note != "" {
+		rep.step("local", "off", note)
+	}
 
 	hint, warning := configStatus(storeRoot)
 	if warning != "" {
@@ -383,31 +417,64 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	}
 
 	host := filepath.Join(repoRoot, "CLAUDE.md")
-	tx := fileTransaction{p: p}
-	if recordOptOut {
-		defer tx.finish(&resultErr)
-		target, err := gitignoreTarget(host)
-		if err != nil {
-			return rep, err
-		}
-		if err := tx.snapshot(target, filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
-			return rep, err
-		}
-	}
-
-	// Settings first: a refusal aborts before anything else changes.
-	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, EnvDefaults, p)
-	if err != nil {
-		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
-	}
-	permissionStep(rep, revoked, "removed ", "no ethos rules present")
-	envStep(rep, envRemoved, "removed ", "no ethos env defaults present")
-
-	removed, err := claudemd.Deregister(host, CanonicalImport, claudemd.WithRepository(p))
-	if err != nil {
+	// Refuse an escaping CLAUDE.md link before the first write, so a refusal
+	// cannot leave the repository half disabled.
+	if err := claudemd.CheckLink(host); err != nil {
 		return rep, fmt.Errorf("removing import line: %w", err)
 	}
-	if removed {
+	tx := fileTransaction{p: p}
+	defer tx.finish(&resultErr)
+	settings := filepath.Join(repoRoot, ".claude", "settings.json")
+	hostTarget, err := claudemd.ResolveHost(host)
+	if err != nil {
+		return rep, err
+	}
+	// Everything disable changes is snapshotted up front, so a failure at any
+	// later step rolls the whole disable back, opt-out or not.
+	if err := tx.snapshotShared(settings, hostTarget); err != nil {
+		return rep, err
+	}
+	if err := tx.snapshot(filepath.Join(repoRoot, markerRel)); err != nil {
+		return rep, err
+	}
+	if err := tx.snapshotHooks(hooksDir); err != nil {
+		return rep, err
+	}
+	afterDisableSnapshot()
+
+	// Disable must always be able to leave, so a lock that cannot be kept out
+	// of git status is a warning, not a refusal. With the hooks directory
+	// unverified (git failed) this usually fails too, and the warning names the
+	// locks the user may need to ignore or delete.
+	if err := ensureSharedLockExcludes(repoRoot, &tx, true); err != nil {
+		rep.Warnings = append(rep.Warnings, err.Error())
+	}
+	if err := ensureTargetLockExclude(repoRoot, host, hostTarget, &tx, true); err != nil {
+		rep.Warnings = append(rep.Warnings, err.Error())
+	}
+
+	// The CLAUDE.md link was checked above, so this settings edit is the first
+	// write that can still fail; the transaction rolls it back.
+	revoked, envRemoved, sedit, err := claudesettings.DeregisterEdit(repoRoot, disableRules, legacyEnvDefaults, p)
+	if errors.Is(err, claudesettings.ErrEnvMalformed) {
+		// Enable writes no env block, so a malformed one is not ours to refuse
+		// over: leave it, remove the rules, and say so.
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in .claude/settings.json alone, it is malformed: %v", err))
+		revoked, envRemoved, sedit, err = claudesettings.DeregisterEdit(repoRoot, disableRules, nil, p)
+	}
+	if err = tx.recordApplied(settings, sedit, err); err != nil {
+		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
+	}
+	permissionStep(rep, revoked, ".claude/settings.json", "removed ", "no ethos rules present")
+	if len(envRemoved) > 0 {
+		envStep(rep, envRemoved, "removed ", "")
+	}
+
+	hedit, err := claudemd.DeregisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
+	if err = tx.recordApplied(host, hedit, err); err != nil {
+		return rep, fmt.Errorf("removing import line: %w", err)
+	}
+	if hedit.Changed {
 		rep.step("import", "done", "removed "+CanonicalImport)
 	} else {
 		rep.step("import", "already", "no import line present")
@@ -415,17 +482,30 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 
 	if recordOptOut {
 		path := filepath.Join(repoRoot, resolve.ProjectOptOutFile)
-		if err := tx.snapshot(path, filepath.Join(repoRoot, markerRel)); err != nil {
+		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
-		if err := ensureMarkerFile(path, p); err != nil {
+		markWrote, markErr := ensureMarkerFile(path, p)
+		if markWrote {
+			tx.wroteFile(path, nil, 0o644)
+		}
+		if err := markErr; err != nil {
 			return rep, fmt.Errorf("recording project opt-out: %w", err)
 		}
 		rep.step("opt-out", "done", resolve.ProjectOptOutFile)
 	}
 	markerRemoved, err := removeMarker(repoRoot)
+	if markerRemoved {
+		tx.wroteGone(filepath.Join(repoRoot, markerRel))
+	}
 	if err != nil {
 		return rep, err
+	}
+	afterMarkerRemoved()
+	if !markerRemoved {
+		// Nothing was removed, so there is nothing to put back: a marker that
+		// appears from here on is a peer's, and rollback must not delete it.
+		tx.forget(filepath.Join(repoRoot, markerRel))
 	}
 	if markerRemoved {
 		rep.step("marker", "done", "deleted "+markerRel)
@@ -433,12 +513,9 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		rep.step("marker", "already", "no marker present")
 	}
 
-	if recordOptOut {
-		if err := tx.snapshotHooks(hooksDir); err != nil {
-			return rep, err
-		}
-	}
-	if err := unchainHooks(lk, hooksDir, rep, p); err != nil {
+	unchainErr := unchainHooks(lk, hooksDir, rep, p, tx.wroteHook)
+	afterHooksWritten()
+	if err := unchainErr; err != nil {
 		return rep, err
 	}
 
@@ -455,7 +532,7 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 }
 
 // permissionStep records the .claude/settings.json outcome, naming each rule.
-func permissionStep(rep *Report, rules []string, verb, none string) {
+func permissionStep(rep *Report, rules []string, file, verb, none string) {
 	if len(rules) == 0 {
 		rep.step("permissions", "already", none)
 		return
@@ -475,7 +552,7 @@ func permissionStep(rep *Report, rules []string, verb, none string) {
 	if len(ask) > 0 {
 		parts = append(parts, "ask: "+strings.Join(ask, ", "))
 	}
-	rep.step("permissions", "done", verb+strings.Join(parts, "; ")+" in .claude/settings.json")
+	rep.step("permissions", "done", verb+strings.Join(parts, "; ")+" in "+file)
 }
 
 // envStep records the .claude/settings.json env outcome, naming each entry.
@@ -487,27 +564,48 @@ func envStep(rep *Report, entries []string, verb, none string) {
 	rep.step("env", "done", verb+strings.Join(entries, ", ")+" in .claude/settings.json")
 }
 
-func writeMarker(repoRoot string) error {
+// beforeMarkerCreate is a test seam: it runs just before the exclusive create,
+// where another process can win the race.
+var beforeMarkerCreate = func() {}
+
+// afterMarkerRemoved is a test seam: it runs once disable has removed (or
+// found absent) the marker, where a peer can create one.
+var afterMarkerRemoved = func() {}
+
+// writeMarker creates the enabled marker and reports whether this call created
+// it. A marker that already existed, or that a concurrent enable wrote first,
+// is created=false: the caller must neither report it as done nor roll it back.
+func writeMarker(repoRoot string) (created bool, err error) {
 	path := filepath.Join(repoRoot, markerRel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("creating marker dir: %w", err)
+		return false, fmt.Errorf("creating marker dir: %w", err)
 	}
 	present, err := resolve.EnabledMarker(repoRoot)
 	if err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return false, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
 	if present {
-		return nil // a regular file already: nothing to write
+		return false, nil // a regular file already: nothing to write
 	}
+	beforeMarkerCreate()
 	// O_EXCL: never through a link or onto anything that appeared since.
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		present, perr := resolve.EnabledMarker(repoRoot)
+		if perr == nil && present {
+			return false, nil // a concurrent enable won the race; the marker is there
+		}
+		if perr != nil {
+			err = errors.Join(err, perr)
+		}
+	}
 	if err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return false, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
 	if err := f.Close(); err != nil {
-		return fmt.Errorf("writing marker %s: %w", markerRel, err)
+		return true, fmt.Errorf("writing marker %s: %w", markerRel, err)
 	}
-	return nil
+	return true, nil
 }
 
 // removeMarker deletes the enabled marker and reports whether it removed one.
@@ -539,7 +637,7 @@ func hooksTarget(repoRoot string) (githook.Lookup, string, error) {
 
 // chainHooks chains the seal and trailer sections into pre-commit and
 // commit-msg in dir, the hooks directory hooksTarget verified.
-func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) error {
+func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy, note func(githook.Result)) error {
 	rep.Warnings = append(rep.Warnings, l.Warnings...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("creating hooks dir %s: %w", dir, err)
@@ -550,6 +648,7 @@ func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) erro
 			return fmt.Errorf("no hook template for %s", name)
 		}
 		res, err := githook.Chain(filepath.Join(dir, name), s.src, s.tag, s.ident, githook.WithRepository(p))
+		note(res)
 		if err != nil {
 			return fmt.Errorf("chaining %s: %w", name, err)
 		}
@@ -589,7 +688,7 @@ func unchainTarget(repoRoot string, force bool) (githook.Lookup, string, error) 
 
 // unchainHooks strips the seal and trailer sections from the hooks in dir. An
 // empty dir means unchainTarget found none it could verify.
-func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) error {
+func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy, note func(githook.Result)) error {
 	rep.Warnings = append(rep.Warnings, l.Warnings...)
 	if dir == "" {
 		rep.step("hook:*", "skipped", fmt.Sprintf(
@@ -602,6 +701,7 @@ func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) er
 			return fmt.Errorf("no hook template for %s", name)
 		}
 		res, err := githook.Unchain(filepath.Join(dir, name), s.tag, s.ident, githook.WithRepository(p))
+		note(res)
 		if err != nil {
 			return fmt.Errorf("unchaining %s: %w", name, err)
 		}
@@ -738,3 +838,31 @@ func countNonEmptyLines(path string) int {
 	}
 	return n
 }
+
+// afterDisableSnapshot is a test seam: it runs once disable has snapshotted
+// every file it may change, before the first edit.
+var afterDisableSnapshot = func() {}
+
+// afterHooksWritten is a test seam: it runs once the hooks are written, before
+// the run records them.
+var afterHooksWritten = func() {}
+
+// AgentFiles is what BeforeMarker uses to keep its own file writes inside the
+// rollback. Snapshot runs before a file is written or removed; Wrote reports
+// the bytes and mode the callback installed, and Gone a file it removed. The
+// callback reports what it wrote; the transaction never reads a file back, so a
+// peer's later edit is not taken for the callback's own.
+type AgentFiles struct {
+	snapshot func(string) error
+	wrote    func(path string, data []byte, mode os.FileMode)
+	gone     func(path string)
+}
+
+// Snapshot records path's state before the callback changes it.
+func (a *AgentFiles) Snapshot(path string) error { return a.snapshot(path) }
+
+// Wrote records the bytes and mode the callback left at path.
+func (a *AgentFiles) Wrote(path string, data []byte, mode os.FileMode) { a.wrote(path, data, mode) }
+
+// Gone records that the callback removed path.
+func (a *AgentFiles) Gone(path string) { a.gone(path) }

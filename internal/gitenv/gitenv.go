@@ -80,14 +80,15 @@ func OutputEnv(dir, git string, env []string, args ...string) ([]byte, error) {
 
 // Spec describes one bounded git command for Run.
 type Spec struct {
-	Git    string        // the git binary
-	Dir    string        // cmd.Dir; "" is the working directory
-	Env    []string      // nil inherits the process environment
-	Args   []string      // arguments after git
-	Stdin  io.Reader     // nil for none
-	Stdout io.Writer     // nil: captured and returned
-	Stderr io.Writer     // nil: captured on the *exec.ExitError
-	Limit  time.Duration // 0: the shared deadline (Timeout, or SetTimeout's)
+	Git    string          // the git binary
+	Dir    string          // cmd.Dir; "" is the working directory
+	Env    []string        // nil inherits the process environment
+	Args   []string        // arguments after git
+	Stdin  io.Reader       // nil for none
+	Stdout io.Writer       // nil: captured and returned
+	Stderr io.Writer       // nil: captured on the *exec.ExitError
+	Limit  time.Duration   // 0: the shared deadline (Timeout, or SetTimeout's)
+	Ctx    context.Context // nil: no parent; a deadline or cancel here stops git too
 
 	// Network marks git that talks to a remote or may ask the user something
 	// (clone, submodule add). It cannot prompt: GIT_TERMINAL_PROMPT=0, no
@@ -129,7 +130,11 @@ func Run(s Spec) ([]byte, error) {
 	if limit == 0 {
 		limit = time.Duration(deadline.Load())
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	parent := s.Ctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	// Every git is stopped, with its group, when ethos is interrupted: ethos
 	// catches SIGINT, SIGTERM, SIGHUP and SIGQUIT while it runs, cancels the

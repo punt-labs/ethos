@@ -257,13 +257,13 @@ func TestMCP_EnablementChangesRunningServer(t *testing.T) {
 	c := startMCPClient(t, env)
 	identityArgs := map[string]interface{}{"method": "list"}
 	assert.True(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "enable", nil).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "enable"}).IsError)
 	require.FileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
 	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "disable", map[string]interface{}{"scope": "project", "opt_out": true}).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "disable", "scope": "project", "opt_out": true}).IsError)
 	assert.Contains(t, resultText(t, callTool(t, c, "status", nil)), ".punt-labs/ethos/opt-out")
 	assert.True(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "enable", map[string]interface{}{"scope": "project", "clear_opt_out": true}).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "enable", "scope": "project", "clear_opt_out": true}).IsError)
 	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
 }
 
@@ -473,4 +473,40 @@ func TestMCP_Role_List(t *testing.T) {
 		"method": "list",
 	})
 	assert.False(t, result.IsError, "role list should not be an error: %s", resultText(t, result))
+}
+
+// An older plugin's slash commands call the tools by their previous names.
+func TestMCP_DeprecatedEnableAndDisableNamesStillWork(t *testing.T) {
+	env := setupMCPTestEnv(t)
+	require.NoError(t, os.Remove(filepath.Join(env.repo, ".punt-labs/ethos/enabled")))
+	require.NoError(t, os.WriteFile(filepath.Join(env.repo, ".gitignore"),
+		[]byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
+	c := startMCPClient(t, env)
+	identityArgs := map[string]interface{}{"method": "list"}
+	require.True(t, callTool(t, c, "identity", identityArgs).IsError)
+	require.False(t, callTool(t, c, "enable", nil).IsError)
+	require.FileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
+	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
+	require.False(t, callTool(t, c, "disable", nil).IsError)
+	assert.NoFileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
+}
+
+// A flag that belongs to the other action is an error naming the flag and the
+// action, not a silently ignored argument.
+func TestMCP_EnablementRefusesAFlagOfTheOtherAction(t *testing.T) {
+	env := setupMCPTestEnv(t)
+	c := startMCPClient(t, env)
+	for _, tc := range []struct {
+		args map[string]interface{}
+		want []string
+	}{
+		{map[string]interface{}{"action": "enable", "scope": "project", "opt_out": true}, []string{"opt_out", "enable"}},
+		{map[string]interface{}{"action": "disable", "scope": "project", "clear_opt_out": true}, []string{"clear_opt_out", "disable"}},
+	} {
+		res := callTool(t, c, "enablement", tc.args)
+		require.True(t, res.IsError, "%v", tc.args)
+		for _, w := range tc.want {
+			assert.Contains(t, resultText(t, res), w)
+		}
+	}
 }

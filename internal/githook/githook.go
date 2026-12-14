@@ -50,7 +50,7 @@ type Result struct {
 	// Path is the file operated on — the symlink target when the hook was a
 	// symlink, the hook path otherwise.
 	Path string
-	// Action is one of: installed, chained, refreshed, skipped-non-shell
+	// Action is one of: installed, chained, refreshed, already, skipped-non-shell
 	// (Chain); removed, reduced, noop, absent (Unchain).
 	// A write action is also retained with *layout.InstallDurabilityError:
 	// the edit already applied, but crash durability is unconfirmed.
@@ -58,6 +58,12 @@ type Result struct {
 	// Warnings holds advisory messages (symlink redirection, non-shell host,
 	// unconditional exit/exec tail).
 	Warnings []string
+	// Wrote and WroteMode are the bytes and permission bits this call installed,
+	// as it wrote them: a caller records them instead of reading the file back.
+	// Gone is set when the call removed the hook.
+	Wrote     []byte
+	WroteMode os.FileMode
+	Gone      bool
 }
 
 // Chain installs the marker section carrying src into the hook at destPath.
@@ -90,7 +96,7 @@ func Chain(destPath string, src []byte, tag, ident string, opts ...Option) (Resu
 	if err != nil {
 		if os.IsNotExist(err) {
 			res.Action = "installed"
-			if err := writeExec(destPath, markerForm(tag, src), policies...); err != nil {
+			if err := writeExecNoting(&res, destPath, markerForm(tag, src), policies...); err != nil {
 				return hookWriteFailure(res, err)
 			}
 			return res, nil
@@ -109,7 +115,7 @@ func Chain(destPath string, src []byte, tag, ident string, opts ...Option) (Resu
 	hadMarker := hasBegin(data, tag)
 	if !hadMarker && isOurStandalone(data, ident) {
 		res.Action = "refreshed"
-		if err := writeExec(destPath, markerForm(tag, src), policies...); err != nil {
+		if err := writeExecNoting(&res, destPath, markerForm(tag, src), policies...); err != nil {
 			return hookWriteFailure(res, err)
 		}
 		return res, nil
@@ -155,12 +161,17 @@ func Chain(destPath string, src []byte, tag, ident string, opts ...Option) (Resu
 		out = append(out, eol...)
 	}
 	out = append(out, section...)
-	if hadMarker {
+	switch {
+	case hadMarker && bytes.Equal(out, data) && isExecutable(destPath):
+		// Nothing to change: leave the file, and its mtime, alone (TED-9).
+		res.Action = "already"
+		return res, confirmHookInstall(destPath, policies...)
+	case hadMarker:
 		res.Action = "refreshed"
-	} else {
+	default:
 		res.Action = "chained"
 	}
-	if err := writeExec(destPath, out, policies...); err != nil {
+	if err := writeExecNoting(&res, destPath, out, policies...); err != nil {
 		return hookWriteFailure(res, err)
 	}
 	return res, nil
@@ -184,6 +195,13 @@ func Unchain(destPath, tag, ident string, opts ...Option) (Result, error) {
 	}
 	destPath = target
 	res.Path = target
+
+	// A FIFO, socket or device holds no hook of ours, and reading a FIFO with
+	// no writer blocks forever: leave it alone without opening it.
+	if info, serr := os.Stat(destPath); serr == nil && !info.Mode().IsRegular() {
+		res.Action = "noop"
+		return res, nil
+	}
 
 	data, err := os.ReadFile(destPath)
 	if err != nil {
@@ -218,10 +236,11 @@ func Unchain(destPath, tag, ident string, opts ...Option) (Result, error) {
 			return res, fmt.Errorf("removing %s: %w", destPath, err)
 		}
 		res.Action = "removed"
+		res.Gone = true
 		return res, nil
 	}
 	res.Action = "reduced"
-	if err := writeExec(destPath, stripped, policies...); err != nil {
+	if err := writeExecNoting(&res, destPath, stripped, policies...); err != nil {
 		return hookWriteFailure(res, err)
 	}
 	return res, nil
@@ -518,7 +537,12 @@ func warnTail(last string) string {
 // (only the owner-exec bit is OR'd in if missing) so chaining never silently
 // widens a 0700 hook to 0755; a brand-new hook gets 0755. A temp-file failure
 // aborts loudly.
-func writeExec(dest string, data []byte, policies ...layout.Policy) error {
+// beforeModeRead runs in writeExec before it reads the mode to install; a test
+// changes the hook there to prove the recorded mode is the installed one.
+var beforeModeRead = func(string) {}
+
+func writeExec(dest string, data []byte, policies ...layout.Policy) (os.FileMode, error) {
+	beforeModeRead(dest)
 	// Preserve an existing hook's mode; a new hook gets 0755.
 	mode := os.FileMode(0o755)
 	if fi, err := os.Stat(dest); err == nil {
@@ -526,35 +550,35 @@ func writeExec(dest string, data []byte, policies ...layout.Policy) error {
 	}
 	tmp, err := createTemp(dest, policies...)
 	if err != nil {
-		return fmt.Errorf("cannot create a staging file for %s — hook not installed: %w", dest, err)
+		return 0, fmt.Errorf("cannot create a staging file for %s — hook not installed: %w", dest, err)
 	}
 	name := tmp.Name()
 	defer func() { _ = os.Remove(name) }()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("writing %s: %w", name, err)
+		return 0, fmt.Errorf("writing %s: %w", name, err)
 	}
 	if len(policies) > 0 {
 		if err := tmp.Chmod(mode); err != nil {
 			_ = tmp.Close()
-			return fmt.Errorf("setting mode on %s: %w", name, err)
+			return 0, fmt.Errorf("setting mode on %s: %w", name, err)
 		}
 		if err := syncHookFile(tmp); err != nil {
-			return fmt.Errorf("syncing %s: %w", name, errors.Join(err, tmp.Close()))
+			return 0, fmt.Errorf("syncing %s: %w", name, errors.Join(err, tmp.Close()))
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("closing %s: %w", name, err)
+		return 0, fmt.Errorf("closing %s: %w", name, err)
 	}
 	if len(policies) == 0 {
 		if err := os.Chmod(name, mode); err != nil {
-			return fmt.Errorf("setting mode on %s: %w", name, err)
+			return 0, fmt.Errorf("setting mode on %s: %w", name, err)
 		}
 	}
 	if err := os.Rename(name, dest); err != nil {
-		return fmt.Errorf("renaming %s to %s: %w", name, dest, err)
+		return 0, fmt.Errorf("renaming %s to %s: %w", name, dest, err)
 	}
-	return confirmHookInstall(dest, policies...)
+	return mode, confirmHookInstall(dest, policies...)
 }
 
 var syncHookFile = (*os.File).Sync
@@ -585,4 +609,22 @@ func endsWithTerminator(data []byte) bool {
 	}
 	last := data[len(data)-1]
 	return last == '\n' || last == '\r'
+}
+
+// isExecutable reports whether the file at path has the owner execute bit, the
+// one the writer sets and git needs to run the hook as the repository's owner.
+func isExecutable(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.Mode().Perm()&0o100 != 0
+}
+
+// writeExecNoting is writeExec that also records on res what it installed,
+// including when only the directory sync failed (the file is in place).
+func writeExecNoting(res *Result, dest string, data []byte, policies ...layout.Policy) error {
+	mode, err := writeExec(dest, data, policies...)
+	var applied *layout.InstallDurabilityError
+	if err == nil || errors.As(err, &applied) {
+		res.Wrote, res.WroteMode = data, mode
+	}
+	return err
 }

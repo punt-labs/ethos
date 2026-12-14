@@ -421,6 +421,15 @@ func TestSymlinkedTargetsAreClassified(t *testing.T) {
 			if err := os.Symlink(linkText, link); err != nil {
 				t.Skipf("symlinks unavailable: %v", err)
 			}
+			if outside {
+				// TED-15 link-contained: such a host is refused, untouched.
+				_, err = enable.Enable(root)
+				require.ErrorContains(t, err, "resolves outside its own directory")
+				data, err := os.ReadFile(target)
+				require.NoError(t, err)
+				require.Equal(t, "# user file\n", string(data))
+				return
+			}
 			_, err = enable.Enable(root)
 			require.NoError(t, err)
 			covered, err := enable.LocalIgnored(root)
@@ -439,8 +448,12 @@ func TestSymlinkedTargetsAreClassified(t *testing.T) {
 			checkSymlinkWriterPaths(t, root, "docs/AGENTS.md")
 			entries, err := os.ReadDir(filepath.Dir(target))
 			require.NoError(t, err)
-			require.Len(t, entries, 1, "no adjacent staging debris at either physical target")
-			require.Equal(t, "AGENTS.md", entries[0].Name())
+			var names []string
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			require.ElementsMatch(t, []string{"AGENTS.md", ".AGENTS.md.punt-import.lock"}, names,
+				"the user file and the target's sibling lock; no staging debris at the physical target")
 		})
 	}
 }

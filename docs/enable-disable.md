@@ -147,7 +147,10 @@ Git's clone-local `info/exclude` instead of editing shared `.gitignore`.
 Local integration paths must be untracked. If the project is already enabled,
 personal disable adds an
 ignored `disabled` marker and personal enable removes it. Neither command
-changes the shared guide, settings, or Git hooks.
+changes the shared guide, settings, or Git hooks. Personal disable writes the
+local `disabled` marker even where no shared marker exists, so an older repo's
+legacy `.gitignore` block is not converted; a later project enable leaves this
+checkout off until a personal `ethos enable`.
 
 `ethos status` and `ethos doctor` report effective enablement and the
 deciding marker. In order of precedence: project opt-out, personal disabled,
@@ -226,8 +229,14 @@ deterministic; the port adds the exclusive lock and the code-block scan.
   run need not span the line) or an indented block (line begins with a tab
   or ≥4 spaces). The canonical line is always written at column 0 with no
   info string, so it is top-level by construction (§2.4).
-- **Exclusive lock.** Hold `flock` on the target (or a sibling lock file)
-  for the whole read-modify-write. Atomic rename prevents a torn file; the
+- **Exclusive lock.** Hold `flock` on the mandated sibling lock,
+  `.<host-file-name>.punt-import.lock` in the host file's own directory
+  (`.CLAUDE.md.punt-import.lock`, named from the path as written, never from a
+  link's target), opened with `O_NOFOLLOW` on Unix, for the whole
+  read-modify-write. Enable keeps the lock out of `git status` through the
+  baseline `.gitignore` rules or the clone's `.git/info/exclude`. On Windows
+  the lock is held with `LockFileEx` and the open refuses a lock that is a
+  link. Atomic rename prevents a torn file; the
   lock prevents the lost-update race two parallel `enable` runs would
   otherwise hit (§2.4, and §2.8 for the shared-file rule that also covers
   `settings.json`).
@@ -572,24 +581,23 @@ Running `ethos enable` is the user's consent to use ethos in this repo
 `mcp__plugin_ethos_self__*`, and `Skill(ethos:*)` to `permissions.allow`.
 It does not add any `permissions.ask` rules. It removes the exact ask rules
 shipped by older Ethos versions, which overrode these allows, and leaves
-unrelated asks and all denies alone. It also sets
-`env.GIT_OPTIONAL_LOCKS` to `"0"` when absent so background `git status` and
-`git diff` calls in agent sessions do not take `.git/index.lock` (DES-086);
-an existing value set by the repository is preserved. `disable` removes
-exactly the current allow and retired ask values and removes `env.GIT_OPTIONAL_LOCKS`
-only when its value is still `"0"` (dropping an empty `env` object); like the
-owned permission rules, this is stateless (no provenance sidecar), so a
-pre-existing `"0"` is also removed on `disable` while any non-default override
+unrelated asks and all denies alone. It writes no `env` block; the
+SessionStart hook exports `GIT_OPTIONAL_LOCKS=0` for the session instead
+(DES-086). `disable` removes exactly the current allow and retired ask values,
+and also removes `env.GIT_OPTIONAL_LOCKS` when its value is still `"0"`, the
+entry older versions wrote (dropping an empty `env` object); any other value
 (such as `"1"`) is preserved.
 `~/.claude/settings.json` is never edited, and no `ethos-dev` rule is granted:
 the dev plugin only exists in a maintainer's checkout.
 
 `internal/claudesettings` owns the write:
 
-- **Shared-local lock.** Every read-modify-write holds a lock under
-  `.punt-labs/local/ethos/locks/`, as the `CLAUDE.md` import does (R2), so no
-  lock file is left in the checkout. Ethos serializes against itself, not
-  against other punt tools' sibling `.settings.json.punt-import.lock`.
+- **Sibling lock.** Every read-modify-write holds
+  `.claude/.settings.json.punt-import.lock` (`.settings.local.json…` for
+  personal scope), the lock every punt tool takes for that file, opened with
+  `O_NOFOLLOW` on Unix. Enable keeps it out of `git status` through the baseline
+  `.gitignore` rules or `.git/info/exclude`. On Windows the lock is held with
+  `LockFileEx` and the open refuses a lock that is a link.
 - **Atomic, order-preserving.** Staged in the shared-local temp dir, synced,
   then renamed over the file. Every other key and permission entry keeps its
   value and position.

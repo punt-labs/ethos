@@ -326,6 +326,13 @@ machine_ethos() (
   unset ETHOS_REPO_ROOT
   "$INSTALL_DIR/$BINARY" "$@"
 )
+# The verification step runs in the same neutral directory, so it never
+# reads the repository the installer was started from.
+machine_doctor() (
+  cd / || exit 1
+  unset ETHOS_REPO_ROOT
+  "$INSTALL_DIR/$BINARY" doctor
+)
 if seed_out="$(machine_ethos seed 2>&1)"; then
   printf '%s\n' "$seed_out"
   ok "Starter content deployed (existing files updated where the release is newer)"
@@ -342,7 +349,7 @@ fi
 
 info "Verifying installation..."
 printf '\n'
-if machine_ethos doctor; then
+if machine_doctor; then
   if [ "$SKIP_PLUGIN" = "1" ]; then
     printf '\n%b%b%s CLI installed (CLI-only mode — Claude Code plugin skipped)%b\n\n' "$GREEN" "$BOLD" "$BINARY" "$NC"
     printf 'The CLI is fully functional — via the command line, MCP ("ethos serve"),\n'

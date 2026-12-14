@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const repairLine = "ethos: upgraded storage (3 items; see ~/.punt-labs/ethos/logs/repair.log)"
+const repairLine = "ethos: upgraded storage (3 items; see ~/.punt-labs/ethos/logs/ethos.log)"
 
 // The repair line reaches the user through the JSON the hook prints, in both
 // systemMessage and additionalContext: session-start stderr goes to an unread

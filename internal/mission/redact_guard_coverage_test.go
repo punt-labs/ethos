@@ -40,6 +40,8 @@ var guardedSinks = map[string]string{
 	"internal/hook.prepareStreamPublication":                   "guardChanges",
 	"internal/mission.ReplaceRecordFile":                       "guardWrite",
 	"internal/auditimport.migrateAuditSession":                 "guard",
+	"internal/auditimport.redactFileInPlace":                   "RedactLegacyLines",
+	"internal/auditimport.RedactLegacyLines":                   "GuardAuditLineFull",
 	"internal/audit.QuarantineLocal":                           "recoverLines",
 	"internal/audit.SalvageChunk":                              "salvageBytes",
 	"internal/audit.salvageBytes":                              "recoverLines",
