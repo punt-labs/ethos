@@ -97,6 +97,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	_, statErr := os.Lstat(marker)
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return rep, fmt.Errorf("examining %s: %w", resolve.LocalEnabledFile, statErr)
+	}
 	present := statErr == nil
 	if err := ensureMarkerFile(marker, p); err != nil {
 		return rep, err

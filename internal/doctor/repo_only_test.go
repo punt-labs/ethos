@@ -287,6 +287,21 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		r := CheckLocalExtNotTracked(root)
 		assert.Equal(t, "PASS", r.Status, r.Detail)
 	})
+	t.Run("an unreadable marker is not a pass", func(t *testing.T) {
+		root := gitRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
+			[]byte(GitignoreRule+"\n"), 0o644))
+		writeLocalExt(t, root)
+		dir := filepath.Join(root, ".punt-labs")
+		require.NoError(t, os.Chmod(dir, 0))
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+		if _, err := resolve.EffectiveEnablement(root); err == nil {
+			t.Skip("directory permissions are not enforced")
+		}
+		r := CheckLocalExtNotTracked(root)
+		assert.Equal(t, "WARN", r.Status, r.Detail)
+		assert.Contains(t, r.Detail, "could not verify")
+	})
 	t.Run("info/exclude does not count under the shared marker", func(t *testing.T) {
 		root := gitRepo(t)
 		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),

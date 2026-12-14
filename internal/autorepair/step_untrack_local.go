@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -148,7 +149,7 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 			continue
 		}
 		if untrack {
-			if only, err := holdsOnlyCopy(checkout, genv, rel); err != nil {
+			if only, err := holdsOnlyCopy(env, checkout, genv, rel); err != nil {
 				logStep(env, "untrack-local", "undecided", []string{rel}, err)
 				deferred = true
 				continue
@@ -166,15 +167,16 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 // holdsOnlyCopy reports whether the index blob of rel differs from both HEAD's
 // blob and the working file: removing the entry would drop the only copy of the
 // staged edit. An entry equal to either is safe to remove.
-func holdsOnlyCopy(checkout string, genv []string, rel string) (bool, error) {
-	read := func(args ...string) (string, bool, error) {
-		out, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: checkout, Env: genv, Args: args}, 0)
-		if err != nil {
-			return "", false, err
+func holdsOnlyCopy(env Env, checkout string, genv []string, rel string) (bool, error) {
+	read := func(stdin string, args ...string) (string, error) {
+		spec := gitenv.Spec{Git: "git", Dir: checkout, Env: genv, Args: args}
+		if stdin != "" {
+			spec.Stdin = strings.NewReader(stdin)
 		}
-		return strings.TrimSpace(string(out)), true, nil
+		out, _, err := gitenv.Read(spec, 0)
+		return strings.TrimSpace(string(out)), err
 	}
-	ls, _, err := read("ls-files", "-s", "--", rel)
+	ls, err := read("", "ls-files", "-s", "--", rel)
 	if err != nil {
 		return false, err
 	}
@@ -183,16 +185,43 @@ func holdsOnlyCopy(checkout string, genv []string, rel string) (bool, error) {
 		return false, nil
 	}
 	index := fields[1]
-	if head, _, herr := read("rev-parse", "--verify", "-q", "HEAD:"+rel); herr == nil && head == index {
+	head, herr := read("", "rev-parse", "--verify", "-q", "HEAD:"+rel)
+	if herr == nil && head == index {
 		return false, nil
 	}
-	if _, serr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(rel))); serr == nil {
-		work, _, werr := read("hash-object", "--", rel)
-		if werr == nil && work == index {
-			return false, nil
-		}
+	if herr != nil && !isExitOne(herr) {
+		logStep(env, "untrack-local", "undecided: HEAD blob unreadable", []string{rel}, herr)
 	}
-	return true, nil
+	work := filepath.Join(checkout, filepath.FromSlash(rel))
+	info, serr := os.Lstat(work)
+	if serr != nil {
+		return true, nil
+	}
+	var sum string
+	var werr error
+	if info.Mode()&os.ModeSymlink != 0 {
+		// git stores a link as its text, not as the file it points at.
+		text, lerr := os.Readlink(work)
+		if lerr != nil {
+			logStep(env, "untrack-local", "undecided: link unreadable", []string{rel}, lerr)
+			return true, nil
+		}
+		sum, werr = read(text, "hash-object", "--stdin")
+	} else {
+		sum, werr = read("", "hash-object", "--", rel)
+	}
+	if werr != nil {
+		logStep(env, "untrack-local", "undecided: working file unhashable", []string{rel}, werr)
+		return true, nil
+	}
+	return sum != index, nil
+}
+
+// isExitOne reports whether err is a process exit with status 1, which
+// rev-parse --verify -q uses for "no such object".
+func isExitOne(err error) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && ee.ExitCode() == 1
 }
 
 // errNotFile marks an index entry that is not a blob (a gitlink): permanent.

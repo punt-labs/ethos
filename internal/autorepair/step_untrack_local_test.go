@@ -322,3 +322,38 @@ func TestUntrackLocalKeepsAStagingThatLandsInTheGap(t *testing.T) {
 	require.Len(t, out.Residuals, 1)
 	assert.Equal(t, rel, out.Residuals[0].ID)
 }
+
+// A tracked local symlink is compared by its link text, as git stores it, not
+// by the content of the file it points at: it is untracked, not a residual.
+func TestUntrackLocalUntracksAStagedSymlink(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "base.txt"), []byte("base\n"), 0o644))
+	gitIn(t, dir, "add", "base.txt")
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	rel := ".punt-labs/local/ethos/link"
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".punt-labs/local/ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".punt-labs/local/ethos/target.txt"), []byte("target\n"), 0o644))
+	if err := os.Symlink("target.txt", filepath.Join(dir, rel)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	gitIn(t, dir, "add", "-f", "--", rel)
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 1, out.Items)
+	assert.Empty(t, out.Residuals, "a symlink is not a staged edit")
+	assert.Empty(t, gitIn(t, dir, "ls-files", "--", rel), "removed from the index")
+}
+
+func TestIsExitOneTellsNoSuchObjectFromAFailure(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	_, _, err := gitenv.Read(gitenv.Spec{Git: "git", Dir: dir, Env: gitenv.Parsed(),
+		Args: []string{"rev-parse", "--verify", "-q", "HEAD:nope"}}, 0)
+	require.Error(t, err)
+	assert.True(t, isExitOne(err), "exit 1 is 'no such object': %v", err)
+	_, _, err = gitenv.Read(gitenv.Spec{Git: "git", Dir: dir, Env: gitenv.Parsed(),
+		Args: []string{"rev-parse", "--verify", "not-a-ref-or-object^{tree}"}}, 0)
+	require.Error(t, err)
+	assert.False(t, isExitOne(err), "a failure that is not exit 1 is logged: %v", err)
+}
