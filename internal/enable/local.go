@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -287,17 +288,27 @@ const localZoneProbe = ".punt-labs/local/.zone"
 // tracked file. It does nothing when git already ignores the zone. The
 // autorepair gitignore step calls it for a checkout no shared marker decides.
 func ExcludeLocalZone(ctx context.Context, root string, p layout.Policy) (changed bool, err error) {
-	pending, err := pendingExcludeRules(root, []string{localZoneProbe})
-	if err != nil {
-		return false, err
-	}
-	if err := ensureLocalExcludesCtx(ctx, root, &fileTransaction{p: p}, localZoneProbe); err != nil {
+	tx := &fileTransaction{p: p}
+	err = ensureLocalExcludesCtx(ctx, root, tx, localZoneProbe)
+	// changed is whether bytes were written, whatever came after.
+	changed = len(tx.written) > 0
+	var refused *notIgnoredError
+	if errors.As(err, &refused) {
+		// Only the post-write check refusing names a defeating rule; a busy
+		// lock or an I/O error passes through unchanged.
 		if d := defeatedBy(root); d != nil {
-			return len(pending) > 0, d
+			return changed, d
 		}
-		return false, err
 	}
-	return len(pending) > 0, nil
+	return changed, err
+}
+
+// notIgnoredError is the post-write check's refusal: git still does not ignore
+// a path that must be ignored.
+type notIgnoredError struct{ target string }
+
+func (e *notIgnoredError) Error() string {
+	return fmt.Sprintf("personal scope requires %s to be ignored by git", e.target)
 }
 
 // DefeatedError reports that the local-zone rule is in .git/info/exclude but a
@@ -315,21 +326,29 @@ func defeatedBy(root string) *DefeatedError {
 	if excluded, err := LocalZoneExcluded(root); err != nil || excluded {
 		return nil
 	}
-	// check-ignore does not print a negation that wins, so look for it in the
-	// ignore files that can carry one.
+	// check-ignore cannot name a winning negation for a directory that does
+	// not exist yet, so read the ignore files that outrank info/exclude. The
+	// last rule that matches the zone decides; a negation there is the cause.
+	var by *DefeatedError
 	for _, rel := range []string{".gitignore", ".punt-labs/.gitignore"} {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			continue
 		}
+		base := path.Dir(rel)
 		for i, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if strings.HasPrefix(line, "!") && strings.Contains(line, "local") && strings.Contains(line, ".punt-labs") {
-				return &DefeatedError{Rule: "/" + LocalIgnoreRule, By: fmt.Sprintf("%s:%d %s", rel, i+1, line)}
+			negated, ok := zoneRuleMatches(base, line)
+			if !ok {
+				continue
+			}
+			if negated {
+				by = &DefeatedError{Rule: "/" + LocalIgnoreRule, By: fmt.Sprintf("%s:%d %s", rel, i+1, strings.TrimSpace(line))}
+			} else {
+				by = nil
 			}
 		}
 	}
-	return nil
+	return by
 }
 
 // LocalZoneExcluded reports whether git ignores the whole .punt-labs/local/
@@ -461,7 +480,7 @@ func checkLocalTargets(root string, targets ...string) error {
 	}
 	for _, target := range targets {
 		if pattern := matches[target].pattern; pattern == "" || strings.HasPrefix(pattern, "!") {
-			return fmt.Errorf("personal scope requires %s to be ignored by git", target)
+			return &notIgnoredError{target: target}
 		}
 		for path := filepath.Join(root, target); path != root; path = filepath.Dir(path) {
 			fi, err := os.Lstat(path)

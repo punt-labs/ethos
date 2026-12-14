@@ -2,12 +2,16 @@ package enable
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -326,14 +330,86 @@ func TestExcludeLocalZoneAppendsADefeatedRuleOnce(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
 	p, err := layout.NewRepository(root, root, layout.RecordBlame)
 	require.NoError(t, err)
-	for range 3 {
-		_, err = ExcludeLocalZone(context.Background(), root, p)
+	for i := range 3 {
+		changed, err := ExcludeLocalZone(context.Background(), root, p)
 		var d *DefeatedError
 		require.ErrorAs(t, err, &d)
 		assert.Contains(t, d.By, "!.punt-labs/local/")
 		assert.Contains(t, d.By, ".gitignore")
+		assert.Equal(t, i == 0, changed, "changed means bytes were written: run %d", i+1)
 	}
 	data, err := os.ReadFile(filepath.Join(root, ".git", "info", "exclude"))
 	require.NoError(t, err)
 	assert.Equal(t, 1, strings.Count(string(data), "/.punt-labs/local/\n"), string(data))
+}
+
+// A busy lock or an I/O error is the answer even where a negation also defeats
+// the rule: it is passed through unchanged and nothing is reported written.
+func TestExcludeLocalZoneErrorsAreNotDefeats(t *testing.T) {
+	setup := func(t *testing.T) (string, layout.Policy) {
+		root := gitRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+		p, err := layout.NewRepository(root, root, layout.RecordBlame)
+		require.NoError(t, err)
+		return root, p
+	}
+	t.Run("held lock", func(t *testing.T) {
+		root, p := setup(t)
+		exclude := filepath.Join(root, ".git", "info", "exclude")
+		held, release := make(chan struct{}), make(chan struct{})
+		go func() {
+			_ = claudemd.WithLock(exclude, func() error { close(held); <-release; return nil })
+		}()
+		<-held
+		defer close(release)
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		changed, err := ExcludeLocalZone(ctx, root, p)
+		assert.ErrorIs(t, err, claudemd.ErrLockBusy)
+		var d *DefeatedError
+		assert.False(t, errors.As(err, &d))
+		assert.False(t, changed)
+	})
+	t.Run("permission denied", func(t *testing.T) {
+		root, p := setup(t)
+		info := filepath.Join(root, ".git", "info")
+		require.NoError(t, os.Chmod(info, 0o555))
+		t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+		if os.WriteFile(filepath.Join(info, "probe"), nil, 0o644) == nil {
+			t.Skip("directory permissions are not enforced")
+		}
+		changed, err := ExcludeLocalZone(context.Background(), root, p)
+		assert.ErrorIs(t, err, fs.ErrPermission)
+		var d *DefeatedError
+		assert.False(t, errors.As(err, &d))
+		assert.False(t, changed)
+	})
+}
+
+func TestZoneRuleMatches(t *testing.T) {
+	for _, tc := range []struct {
+		base, line       string
+		negated, applies bool
+	}{
+		{".", "!.punt-labs/local/", true, true},
+		{".", "!/.punt-labs/local", true, true},
+		{".", "!**/local/", true, true},
+		{".", "!.punt-labs/l*", true, true},
+		{".", ".punt-labs/local/", false, true},
+		{".", "!local/", true, true},
+		{".punt-labs", "!local/", true, true},
+		{".punt-labs", "!/local", true, true},
+		{".", "# !.punt-labs/local/", false, false},
+		{".", "!.punt-labs/localx/", false, false},
+		{".", "!.punt-labs/local-other/", false, false},
+		{".", "!notlocal/", false, false},
+		{".", "", false, false},
+		{".punt-labs", "!.punt-labs/local/", false, false},
+	} {
+		n, a := zoneRuleMatches(tc.base, tc.line)
+		assert.Equal(t, tc.applies, a, "%q in %s applies", tc.line, tc.base)
+		if a {
+			assert.Equal(t, tc.negated, n, "%q in %s negated", tc.line, tc.base)
+		}
+	}
 }

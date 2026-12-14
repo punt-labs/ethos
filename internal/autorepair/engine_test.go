@@ -767,10 +767,21 @@ func TestEnsurePersonalReportsADefeatedExcludeOnce(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
 	ctx := WithPersonalCheckout(t.Context())
 	var res Result
-	for range 3 {
+	for i := range 3 {
 		var err error
 		res, err = Ensure(ctx, r.roots, r.global)
 		require.NoError(t, err)
+		if i > 0 {
+			assert.False(t, res.Repaired, "run %d wrote nothing, so it reports nothing", i+1)
+			assert.Empty(t, res.Line(), "run %d", i+1)
+		}
+		n := 0
+		for _, rs := range res.Residuals {
+			if rs.Step == stepGitignore && rs.ID == "local-zone" {
+				n++
+			}
+		}
+		assert.Equal(t, 1, n, "run %d reports the defeat once", i+1)
 	}
 	data, err := os.ReadFile(filepath.Join(r.store, ".git", "info", "exclude"))
 	require.NoError(t, err)

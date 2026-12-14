@@ -124,6 +124,7 @@ func excludeZoneIn(ctx context.Context, checkout, store string, p layout.Policy,
 		roots = append(roots, store)
 	}
 	var z zoneResult
+	var errs []error
 	for _, root := range roots {
 		changed, err := enable.ExcludeLocalZone(ctx, root, p)
 		if changed || err != nil {
@@ -141,10 +142,10 @@ func excludeZoneIn(ctx context.Context, checkout, store string, p layout.Policy,
 		case errors.Is(err, claudemd.ErrLockBusy):
 			z.deferred = true
 		case err != nil:
-			return z, fmt.Errorf("excluding the local zone in %s: %w", root, err)
+			errs = append(errs, fmt.Errorf("excluding the local zone in %s: %w", root, err))
 		}
 	}
-	return z, nil
+	return z, errors.Join(errs...)
 }
 
 // isSessionsIgnore reports whether line, without its line ending, is one of

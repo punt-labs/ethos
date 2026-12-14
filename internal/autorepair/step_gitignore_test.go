@@ -298,3 +298,27 @@ func TestResidualsNameNoAbsolutePath(t *testing.T) {
 		}
 	}
 }
+
+// A checkout whose exclude file cannot be written does not stop the store
+// checkout from being protected; the failure is returned for the caller to
+// report.
+func TestExcludeZoneInTriesTheStoreAfterTheCheckoutFails(t *testing.T) {
+	checkout, store := t.TempDir(), t.TempDir()
+	gitIn(t, checkout, "init", "-q", "-b", "main")
+	gitIn(t, store, "init", "-q", "-b", "main")
+	info := filepath.Join(checkout, ".git", "info")
+	require.NoError(t, os.Chmod(info, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+	if os.WriteFile(filepath.Join(info, "probe"), nil, 0o644) == nil {
+		t.Skip("directory permissions are not enforced")
+	}
+	env := untrackEnv(store, &untrackLog{})
+
+	z, err := excludeZoneIn(context.Background(), checkout, store, env.Policy, &untrackLog{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), checkout)
+	assert.Equal(t, 1, z.items, "the store was still protected")
+	data, rerr := os.ReadFile(filepath.Join(store, ".git", "info", "exclude"))
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), "/.punt-labs/local/")
+}

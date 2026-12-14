@@ -102,7 +102,12 @@ func (o options) guardZone(ctx context.Context, roots resolve.Located) zoneResul
 		return zoneResult{}
 	}
 	log := newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger)
-	z, _ := excludeZoneIn(ctx, roots.Checkout, roots.Store, policy, log)
+	z, err := excludeZoneIn(ctx, roots.Checkout, roots.Store, policy, log)
+	if err != nil {
+		z.residuals = append(z.residuals, actionableResidual(stepGitignore, "local-zone-exclude",
+			"the local zone could not be excluded: "+err.Error(),
+			"fix the permissions of .git/info/exclude and its directory, then run any ethos command"))
+	}
 	if z.deferred {
 		log.Logf(stepGitignore, "exclude-local-zone deferred: exclude lock is held", nil, nil)
 	}
@@ -116,7 +121,11 @@ func (o options) withGuard(ctx context.Context, roots resolve.Located, res Resul
 		res.Items += z.items
 		res.Repaired = true
 	}
-	res.Residuals = append(res.Residuals, z.residuals...)
+	for _, add := range z.residuals {
+		if !hasResidual(res.Residuals, add) {
+			res.Residuals = append(res.Residuals, add)
+		}
+	}
 	res.Deferred = res.Deferred || z.deferred
 	return res, err
 }
@@ -804,4 +813,14 @@ func recheckSteps(o options, targets []*target) []string {
 		return nil
 	}
 	return steps
+}
+
+// hasResidual reports whether rs already holds a residual for the same step and id.
+func hasResidual(rs []Residual, r Residual) bool {
+	for _, have := range rs {
+		if have.Step == r.Step && have.ID == r.ID {
+			return true
+		}
+	}
+	return false
 }
