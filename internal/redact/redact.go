@@ -97,39 +97,62 @@ func isAddress(m string) bool {
 // x@2x.png, so the exemption does not apply.
 var continuation = regexp.MustCompile(`^(?:@[A-Za-z0-9.\-]+)+`)
 
-// continues reports where the address ends when the exempt name s[a:b] is the
-// local part of one: an @ and a domain follow it directly, or follow the
+// quoteScan decides, for each exempt name s[a:b] of s, whether it is the local
+// part of an address: an @ and a domain follow it directly, or follow the
 // closing quote of a quoted local part. "x@2x.png"@corp.com is an address
-// whose local part is "x@2x.png".
-func continues(s string, a, b int) (int, bool) {
+// whose local part is "x@2x.png". It reports where that address ends.
+//
+// The names of one string are visited left to right, so the line's quote state
+// and the next quote or newline are carried from one name to the next: a line
+// of many names is read once, not once per name.
+type quoteScan struct {
+	s        string
+	scanned  int  // s[:scanned] has been folded into quoted
+	quoted   bool // a quote lies on the current line before scanned
+	next     int  // index of the first quote or newline at or after nextFrom
+	nextFrom int
+	nextSet  bool
+}
+
+func (q *quoteScan) continues(a, b int) (int, bool) {
+	s := q.s
 	if c := continuation.FindStringIndex(s[b:]); c != nil {
 		return b + c[1], true
 	}
 	// The name sits in a quoted local part: an opening quote before it on the
 	// line, and the first quote after it closes the part and is followed by @.
-	line := s[:a]
-	if i := strings.LastIndexByte(line, '\n'); i >= 0 {
-		line = line[i+1:]
+	for ; q.scanned < a; q.scanned++ {
+		switch s[q.scanned] {
+		case '\n':
+			q.quoted = false
+		case '"':
+			q.quoted = true
+		}
 	}
-	if !strings.Contains(line, `"`) {
+	if !q.quoted {
 		return 0, false
 	}
-	rest := s[b:]
-	q := strings.IndexAny(rest, "\"\n")
-	if q < 0 || rest[q] != '"' {
+	if !q.nextSet || b < q.nextFrom || q.next >= 0 && q.next < b {
+		q.next, q.nextFrom, q.nextSet = -1, b, true
+		if i := strings.IndexAny(s[b:], "\"\n"); i >= 0 {
+			q.next = b + i
+		}
+	}
+	if q.next < 0 || s[q.next] != '"' {
 		return 0, false
 	}
-	c := continuation.FindStringIndex(rest[q+1:])
+	c := continuation.FindStringIndex(s[q.next+1:])
 	if c == nil {
 		return 0, false
 	}
-	return b + q + 1 + c[1], true
+	return q.next + 1 + c[1], true
 }
 
 // addressSpans returns the [start, end) of every address in s. A match that is
 // only a scale-suffix name is not one, unless an @ follows it and continues it.
 func addressSpans(s string) [][2]int {
 	var spans [][2]int
+	q := &quoteScan{s: s}
 	// The search restarts after every span, so an address that begins inside an
 	// extension (x@2x.png@a.com_jane@example.com) is still found.
 	for pos := 0; pos < len(s); {
@@ -139,7 +162,7 @@ func addressSpans(s string) [][2]int {
 		}
 		a, b := pos+loc[0], pos+loc[1]
 		if !isAddress(s[a:b]) {
-			end, ok := continues(s, a, b)
+			end, ok := q.continues(a, b)
 			if !ok {
 				pos = b
 				continue
