@@ -223,3 +223,30 @@ func TestRepositoryPublicationHonorsAlternateCommittingIndex(t *testing.T) {
 		t.Fatalf("eligible chunk not in actual committing index: %v %v", present, err)
 	}
 }
+
+// TestIndexTxCloseReportsAFileItCannotRemove: a lock or candidate that stays
+// behind stops the next git command, so a failed removal is a warning naming the
+// path. A file Commit already moved is not a failure.
+func TestIndexTxCloseReportsAFileItCannotRemove(t *testing.T) {
+	p, _, _ := publicationFixture(t)
+	tx := BeginIndexTx(p)
+	_, err := tx.Env()
+	require.NoError(t, err)
+	// A non-empty directory where the candidate was makes os.Remove fail.
+	require.NoError(t, os.Remove(tx.cand))
+	require.NoError(t, os.MkdirAll(filepath.Join(tx.cand, "inner"), 0o700))
+	var diag bytes.Buffer
+	old := closeDiag
+	closeDiag = &diag
+	t.Cleanup(func() { closeDiag = old })
+
+	tx.Close()
+
+	require.Contains(t, diag.String(), tx.cand)
+	_, err = os.Stat(tx.lock)
+	require.True(t, os.IsNotExist(err), "the lock itself was removed")
+
+	diag.Reset()
+	tx.Close()
+	require.Contains(t, diag.String(), tx.cand, "still reported while the file stays")
+}

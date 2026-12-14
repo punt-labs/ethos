@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -194,13 +195,26 @@ func (t *IndexTx) Commit() error {
 // and when nothing was started.
 func (t *IndexTx) Close() {
 	if t.cand != "" {
-		os.Remove(t.cand)
-		os.Remove(t.cand + ".lock")
+		t.remove(t.cand)
+		t.remove(t.cand + ".lock")
 	}
 	if t.lock != "" {
-		os.Remove(t.lock)
+		t.remove(t.lock)
 	}
 	t.started = false
+}
+
+// closeDiag receives the warning for a file Close could not remove. Tests
+// replace it.
+var closeDiag io.Writer = os.Stderr
+
+// remove deletes path. A file already gone is what Commit leaves; any other
+// failure is a warning naming the path, since a stale lock stops the next git
+// command.
+func (t *IndexTx) remove(path string) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(closeDiag, "ethos: audit publication: could not remove %s: %v\n", path, err)
+	}
 }
 
 // StagePublication stages an explicit trace selection in a private candidate
