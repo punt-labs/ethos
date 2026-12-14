@@ -391,7 +391,12 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	// row set never lands on another chunk's name with different bytes, because
 	// its endpoint rows are published by this chunk alone.
 	judged := map[string]bool{} // row key -> clean
-	published := map[string]bool{}
+	// A row an earlier release committed, in any dated directory of the stream,
+	// is already published.
+	published, err := committedRowKeys(ctx, p, s, guard, dir)
+	if err != nil {
+		return pub, err
+	}
 	collided := map[int64]bool{} // withheld because its own file name is taken
 	type row struct {
 		l   audit.Line

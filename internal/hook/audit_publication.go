@@ -343,6 +343,102 @@ func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard
 	return refuse
 }
 
+// committedRowKeys returns the key (timestamp and digest of the canonical
+// payload) of every row of the stream's clean chunks that HEAD already holds,
+// in the published directory of each of the stream's dated archive directories.
+// Those rows are published: a new copy of them would put the same row in
+// history twice. The index is not consulted: a different copy staged by hand at
+// a path the seal writes is refused, not accounted for.
+func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, selected string) (map[string]bool, error) {
+	keys := map[string]bool{}
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return nil, err
+	}
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	git := func(args ...string) ([]byte, error) {
+		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+	}
+	hasHead, err := headExists(env, checkout)
+	if err != nil {
+		return nil, err
+	}
+	dirs, err := audit.StreamDirs(p, s)
+	if err != nil {
+		return nil, fmt.Errorf("listing the archive directories of %s: %w", s.Key(), err)
+	}
+	seenDir, seenBlob := map[string]bool{}, map[string]bool{}
+	for _, d := range append([]string{selected}, dirs...) {
+		r, err := filepath.Rel(audit.ArchiveRoot(p), d)
+		if err != nil || !filepath.IsLocal(r) {
+			continue
+		}
+		rel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), r))
+		if err != nil {
+			return nil, err
+		}
+		dir := filepath.ToSlash(rel)
+		if seenDir[dir] {
+			continue
+		}
+		seenDir[dir] = true
+		if !hasHead {
+			continue
+		}
+		head, err := listTree(git, dir, "ls-tree", "-r", "-z", "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		for name, e := range head {
+			if !ownsChunk(s, dir, name) || seenBlob[e.blob] {
+				continue
+			}
+			seenBlob[e.blob] = true
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			b, err := git("cat-file", "blob", e.blob)
+			if err != nil {
+				return nil, fmt.Errorf("reading committed audit copy %s: %w", name, err)
+			}
+			// A copy holding a row the guard would change is the seal's to
+			// replace or leave in history; its rows are not published clean.
+			if copyHoldsChange(guard, b) {
+				continue
+			}
+			for _, raw := range bytes.Split(b, []byte("\n")) {
+				if k, ok := rowKey(raw); ok {
+					keys[k] = true
+				}
+			}
+		}
+	}
+	return keys, nil
+}
+
+// rowKey is the identity of a published row: its timestamp and the digest of its
+// canonical payload. It reports false for a line that is not an audit row.
+func rowKey(raw []byte) (string, bool) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return "", false
+	}
+	var h struct {
+		TS string `json:"ts"`
+	}
+	if json.Unmarshal(raw, &h) != nil {
+		return "", false
+	}
+	ts, err := audit.ParseLineTS(h.TS)
+	if err != nil {
+		return "", false
+	}
+	canon, err := audit.CanonicalPayload(raw)
+	if err != nil {
+		return "", false
+	}
+	return fmt.Sprintf("%d\x00%x", ts, sha256.Sum256(canon)), true
+}
+
 // withheldNameTaken is the reason a row is withheld when the only name it could
 // be published under holds a different copy.
 const withheldNameTaken = "name taken by a different published copy"
