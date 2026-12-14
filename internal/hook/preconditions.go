@@ -120,7 +120,15 @@ func evaluatePreconditions(contract *mission.Contract, toolName string, toolInpu
 				fmt.Errorf("preconditions[%d]: reading session audit: %w", i, readErr)
 		}
 		for _, path := range paths {
-			if namesAddress(path) {
+			// The log keeps a path under the checkout as <repo>/..., so an address in
+			// the checkout's own directory name is not in what a Read recorded.
+			judged := path
+			if filepath.IsAbs(path) && repoRoot != "" {
+				if rel, ok := relUnder(repoRoot, filepath.Clean(path)); ok {
+					judged = rel
+				}
+			}
+			if namesAddress(judged) {
 				return preconditionMessage(p, i) +
 						" (the required path contains an email address, which the audit log does not keep, so a Read of it cannot be verified)",
 					true, nil
