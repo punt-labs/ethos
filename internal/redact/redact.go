@@ -4,10 +4,15 @@
 // reflective walker that applies a string function to every field of a
 // record.
 //
-// Ethos writes mission records and audit lines under .punt-labs/ethos/,
-// and those trees are pushed to public repos. Every writer that reaches
-// such a tree uses this package, so there is one definition of what
-// counts as an address or a credential.
+// Ethos writes mission records, audit lines, ADRs and publication records under
+// .punt-labs/ethos/, and those trees are pushed to public repos. Every writer
+// of those records uses this package, so there is one definition of what counts
+// as an address or a credential. The identity graph (identities, extensions,
+// personalities, writing styles, talents, roles, teams, agents), generated
+// agent definitions, .punt-labs/ethos.yaml and the vendor manifests are not
+// redacted: an identity's email is its beadle binding, by operator ruling.
+// outOfScopePackages in internal/mission/redact_coverage_test.go lists those
+// packages, and the writer-coverage scan there checks the claim for the rest.
 //
 // Limitation: a path component made only of whitespace followed by .. (for
 // example "/home/ /../bob") is not normalised, so a home hidden behind it is
