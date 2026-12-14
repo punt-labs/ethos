@@ -125,3 +125,38 @@ func TestHostLinkToNonRegularFileIsRefused(t *testing.T) {
 	_, err := Register(link, canonical)
 	require.ErrorIs(t, err, ErrLinkEscapes)
 }
+
+// On a case-insensitive filesystem .GIT is git's directory too; the check is by
+// inode identity, not by name.
+func TestHostLinkIntoGitDirByOtherCaseIsRefused(t *testing.T) {
+	repo := physicalTempDir(t)
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git unavailable: %v: %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".GIT")); err != nil {
+		t.Skipf("case-sensitive filesystem: .GIT does not name .git (%v)", err)
+	}
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(".GIT/config", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	before := read(t, filepath.Join(repo, ".git", "config"))
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
+	assert.Equal(t, before, read(t, filepath.Join(repo, ".git", "config")))
+}
+
+// Identity, not spelling: a second name for the git dir is still the git dir.
+func TestHostLinkThroughAliasOfGitDirIsRefused(t *testing.T) {
+	repo := physicalTempDir(t)
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git unavailable: %v: %s", err, out)
+	}
+	if err := os.Symlink(".git", filepath.Join(repo, "innocent")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	link := filepath.Join(repo, "CLAUDE.md")
+	require.NoError(t, os.Symlink("innocent/config", link))
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
+}

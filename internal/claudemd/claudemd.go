@@ -242,7 +242,7 @@ func contained(host, real string) error {
 	}
 	rel, err := filepath.Rel(dir, real)
 	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) &&
-		!inGitDir(dir, real, rel) && regularOrAbsent(real) {
+		!inGitDir(dir, real) && regularOrAbsent(real) {
 		return nil
 	}
 	return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
@@ -254,33 +254,39 @@ func regularOrAbsent(real string) bool {
 	return err != nil || fi.Mode().IsRegular()
 }
 
-// inGitDir reports whether real is inside git's own data: a `.git` path
-// component below dir, or the git dir or common dir git reports for dir. A
-// link into .git/hooks or .git/config would make an import edit run code or
-// change repository policy.
-func inGitDir(dir, real, rel string) bool {
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		if part == ".git" {
-			return true
+// inGitDir reports whether real is inside git's own data: the git dir or
+// common dir git reports for dir, or dir/.git. A link into .git/hooks or
+// .git/config would make an import edit run code or change repository policy.
+// Identity is by inode (os.SameFile) on every ancestor of real, never by name,
+// so .GIT or .Git on a case-insensitive filesystem cannot slip past.
+func inGitDir(dir, real string) bool {
+	guarded := []os.FileInfo{}
+	add := func(path string) {
+		if fi, err := os.Stat(path); err == nil {
+			guarded = append(guarded, fi)
 		}
 	}
-	out, err := gitenv.Run(gitenv.Spec{
+	add(filepath.Join(dir, ".git"))
+	if out, err := gitenv.Run(gitenv.Spec{
 		Git: "git", Dir: dir, Env: gitenv.Parsed(),
 		Args: []string{"rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"},
-	})
-	if err != nil {
-		return false // not a repository: no git dir to protect
-	}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		g, err := filepath.EvalSymlinks(strings.TrimSpace(line))
-		if err != nil {
-			continue
-		}
-		if r, err := filepath.Rel(g, real); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-			return true
+	}); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			add(strings.TrimSpace(line))
 		}
 	}
-	return false
+	for p := real; ; p = filepath.Dir(p) {
+		if fi, err := os.Stat(p); err == nil {
+			for _, g := range guarded {
+				if os.SameFile(fi, g) {
+					return true
+				}
+			}
+		}
+		if filepath.Dir(p) == p || p == dir {
+			return false
+		}
+	}
 }
 
 // escapeControl quotes control characters so a hostile file name cannot forge
