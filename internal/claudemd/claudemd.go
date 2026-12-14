@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -254,28 +255,39 @@ func regularOrAbsent(real string) bool {
 	return err != nil || fi.Mode().IsRegular()
 }
 
-// inGitDir reports whether real is inside git's own data: the git dir or
-// common dir git reports for dir, or dir/.git. A link into .git/hooks or
-// .git/config would make an import edit run code or change repository policy.
-// Identity is by inode (os.SameFile) on every ancestor of real, never by name,
-// so .GIT or .Git on a case-insensitive filesystem cannot slip past.
+// inGitDir reports whether real is inside any git data between it and dir. A
+// link into .git/hooks or .git/config would make an import edit run code or
+// change repository policy. For every ancestor of real up to dir it refuses
+// when (a) a component is ".git" in any letter case, (b) the ancestor is the
+// same inode as the git dir or common dir git reports for dir, or (c) the
+// ancestor looks like a git dir (HEAD, objects/ and refs/), which covers a
+// nested repository's or submodule's data and a bare repository in the tree.
+// (b) is by inode so a case-insensitive filesystem or a second name cannot
+// slip past a name comparison. It fails closed: when git cannot say where its
+// directories are, the answer is yes. A directory that is not a repository
+// has none to report, and only (a) and (c) apply.
 func inGitDir(dir, real string) bool {
-	guarded := []os.FileInfo{}
-	add := func(path string) {
-		if fi, err := os.Stat(path); err == nil {
-			guarded = append(guarded, fi)
-		}
-	}
-	add(filepath.Join(dir, ".git"))
-	if out, err := gitenv.Run(gitenv.Spec{
+	var guarded []os.FileInfo
+	out, err := gitenv.Run(gitenv.Spec{
 		Git: "git", Dir: dir, Env: gitenv.Parsed(),
 		Args: []string{"rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"},
-	}); err == nil {
+	})
+	switch {
+	case err == nil:
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			add(strings.TrimSpace(line))
+			fi, err := os.Stat(strings.TrimSpace(line))
+			if err != nil {
+				return true
+			}
+			guarded = append(guarded, fi)
 		}
+	case !notARepo(err):
+		return true
 	}
 	for p := real; ; p = filepath.Dir(p) {
+		if strings.EqualFold(filepath.Base(p), ".git") || looksLikeGitDir(p) {
+			return true
+		}
 		if fi, err := os.Stat(p); err == nil {
 			for _, g := range guarded {
 				if os.SameFile(fi, g) {
@@ -287,6 +299,26 @@ func inGitDir(dir, real string) bool {
 			return false
 		}
 	}
+}
+
+// notARepo reports whether git's failure was "not a git repository".
+func notARepo(err error) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && gitenv.IsNotARepo(string(ee.Stderr))
+}
+
+// looksLikeGitDir reports whether p is a directory holding HEAD, objects/ and
+// refs/, which is what git requires of a git directory.
+func looksLikeGitDir(p string) bool {
+	if fi, err := os.Stat(filepath.Join(p, "HEAD")); err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	for _, d := range []string{"objects", "refs"} {
+		if fi, err := os.Stat(filepath.Join(p, d)); err != nil || !fi.IsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 // escapeControl quotes control characters so a hostile file name cannot forge

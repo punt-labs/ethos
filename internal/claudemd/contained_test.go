@@ -160,3 +160,43 @@ func TestHostLinkThroughAliasOfGitDirIsRefused(t *testing.T) {
 	_, err := Register(link, canonical)
 	require.ErrorIs(t, err, ErrLinkEscapes)
 }
+
+// A nested repository's git data (a submodule, a vendored clone) is not the
+// top-level git dir, so only its shape or name gives it away.
+func TestHostLinkIntoNestedOrBareGitDataIsRefused(t *testing.T) {
+	for name, setup := range map[string]func(t *testing.T, repo string) string{
+		"nested repository .git": func(t *testing.T, repo string) string {
+			sub := filepath.Join(repo, "sub")
+			require.NoError(t, os.Mkdir(sub, 0o755))
+			if out, err := exec.Command("git", "-C", sub, "init", "-q").CombinedOutput(); err != nil {
+				t.Skipf("git unavailable: %v: %s", err, out)
+			}
+			return "sub/.git/config"
+		},
+		"bare-shaped directory": func(t *testing.T, repo string) string {
+			bare := filepath.Join(repo, "data")
+			for _, d := range []string{"objects", "refs"} {
+				require.NoError(t, os.MkdirAll(filepath.Join(bare, d), 0o755))
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(bare, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644))
+			require.NoError(t, os.WriteFile(filepath.Join(bare, "config"), []byte("[core]\n"), 0o644))
+			return "data/config"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := physicalTempDir(t)
+			if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+				t.Skipf("git unavailable: %v: %s", err, out)
+			}
+			rel := setup(t, repo)
+			link := filepath.Join(repo, "CLAUDE.md")
+			if err := os.Symlink(rel, link); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			before := read(t, filepath.Join(repo, filepath.FromSlash(rel)))
+			_, err := Register(link, canonical)
+			require.ErrorIs(t, err, ErrLinkEscapes)
+			assert.Equal(t, before, read(t, filepath.Join(repo, filepath.FromSlash(rel))))
+		})
+	}
+}
