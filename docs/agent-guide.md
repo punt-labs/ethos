@@ -331,7 +331,7 @@ machine-readable form.
 
 ### MCP Tools
 
-When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 12 tools. Most use method-dispatch; `vendor` and `doctor` are single-action tools.
+When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 13 tools. Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
 
 **All tools use a consolidated `method` parameter:**
 
