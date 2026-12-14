@@ -714,49 +714,63 @@ var ErrLinkLoop = errors.New("is a link that loops back on itself")
 // maxLinkHops bounds the chain followed from a host link.
 const maxLinkHops = 40
 
-// followHostLink follows the chain of links from host by hand, so that a link
-// whose target does not exist yet resolves to that target (TED-15 writes it)
-// and every name in an error is escaped. The result is the final path with its
-// directory resolved; the file may not exist.
+// followHostLink resolves host the way the kernel does: one component at a
+// time, following each link as it is met, so a `..` after a link to a
+// directory means the parent of that directory and not of the link. It never
+// cleans an unresolved path. A missing last element is returned as it is (a
+// link to a file not created yet, which TED-15 writes); a missing directory on
+// the way is refused. Every name in an error is escaped.
 func followHostLink(host string) (string, error) {
-	cur := host
-	seen := map[string]bool{}
-	for range maxLinkHops {
-		if seen[cur] {
-			return "", fmt.Errorf("%s %w: %s; nothing was changed", escapeControl(host), ErrLinkLoop, escapeControl(cur))
+	vol := filepath.VolumeName(host)
+	root := vol + string(filepath.Separator)
+	rest := splitPath(host[len(vol):])
+	cur := root
+	hops := 0
+	for len(rest) > 0 {
+		comp := rest[0]
+		rest = rest[1:]
+		switch comp {
+		case "", ".":
+			continue
+		case "..":
+			if cur != root {
+				cur = filepath.Dir(cur)
+			}
+			continue
 		}
-		seen[cur] = true
-		li, err := os.Lstat(cur)
+		next := filepath.Join(cur, comp)
+		li, err := os.Lstat(next)
 		if os.IsNotExist(err) {
-			return resolveDir(cur)
+			if len(rest) == 0 {
+				return next, nil
+			}
+			return "", fmt.Errorf("resolving %s: directory %s does not exist; nothing was changed", escapeControl(host), escapeControl(next))
 		}
 		if err != nil {
-			return "", fmt.Errorf("stat %s: %w", escapeControl(cur), plainErr(err))
+			return "", fmt.Errorf("stat %s: %w", escapeControl(next), plainErr(err))
 		}
 		if li.Mode()&os.ModeSymlink == 0 {
-			return resolveDir(cur)
+			cur = next
+			continue
 		}
-		target, err := os.Readlink(cur)
+		if hops++; hops > maxLinkHops {
+			return "", fmt.Errorf("%s %w: more than %d links; nothing was changed", escapeControl(host), ErrLinkLoop, maxLinkHops)
+		}
+		target, err := os.Readlink(next)
 		if err != nil {
-			return "", fmt.Errorf("reading link %s: %w", escapeControl(cur), plainErr(err))
+			return "", fmt.Errorf("reading link %s: %w", escapeControl(next), plainErr(err))
 		}
-		if !filepath.IsAbs(target) {
-			target = filepath.Join(filepath.Dir(cur), target)
+		if filepath.IsAbs(target) || strings.HasPrefix(target, string(filepath.Separator)) {
+			cur = root
+			target = target[len(filepath.VolumeName(target)):]
 		}
-		cur = filepath.Clean(target)
+		rest = append(splitPath(target), rest...)
 	}
-	return "", fmt.Errorf("%s %w: more than %d links; nothing was changed", escapeControl(host), ErrLinkLoop, maxLinkHops)
+	return cur, nil
 }
 
-// resolveDir resolves the links in the directory part of p and keeps its last
-// element, which may be missing. A missing directory is refused: there is no
-// place to create the file.
-func resolveDir(p string) (string, error) {
-	dir, err := filepath.EvalSymlinks(filepath.Dir(p))
-	if err != nil {
-		return "", fmt.Errorf("resolving directory of %s: %w", escapeControl(p), plainErr(err))
-	}
-	return filepath.Join(dir, filepath.Base(p)), nil
+func splitPath(p string) []string {
+	return strings.Split(filepath.ToSlash(p), "/")
 }
 
 // plainErr strips the path a *fs.PathError carries, so a message that names the
@@ -767,4 +781,12 @@ func plainErr(err error) error {
 		return pe.Err
 	}
 	return err
+}
+
+// ResolveHost returns the file Register and Deregister would edit for the host
+// at path: the final target of a link, which may not exist yet. It applies the
+// same containment refusals.
+func ResolveHost(path string) (string, error) {
+	real, _, err := resolveTarget(path)
+	return real, err
 }

@@ -353,3 +353,22 @@ func TestHostLinkLoopIsRefusedWithEscapedNames(t *testing.T) {
 	assert.Contains(t, err.Error(), "loop")
 	assert.NotContains(t, err.Error(), "\n")
 }
+
+// `..` after a link to a directory means the parent of the directory the link
+// names, as the kernel resolves it, not the parent of the link.
+func TestHostLinkDotDotFollowsTheKernelNotTheLexicalPath(t *testing.T) {
+	repo := physicalTempDir(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "real", "inner"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "x"), []byte("decoy\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "real", "x"), []byte("real\n"), 0o644))
+	if err := os.Symlink(filepath.Join("real", "inner"), filepath.Join(repo, "dirlink")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	link := filepath.Join(repo, "CLAUDE.md")
+	require.NoError(t, os.Symlink("dirlink/../x", link)) // not Join: it would clean the ..
+
+	_, err := Register(link, canonical)
+	require.NoError(t, err)
+	assert.Equal(t, "decoy\n", read(t, filepath.Join(repo, "x")), "the lexical target is untouched")
+	assert.Contains(t, read(t, filepath.Join(repo, "real", "x")), canonical, "the file the kernel opens got the import")
+}

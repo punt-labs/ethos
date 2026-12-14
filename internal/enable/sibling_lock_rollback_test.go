@@ -504,3 +504,37 @@ func TestWriteMarkerReturnsTheRealCauseOfAnUnusableMarker(t *testing.T) {
 	require.Error(t, cause)
 	assert.Contains(t, err.Error(), cause.Error(), "the real cause is in the error")
 }
+
+// A CLAUDE.md that links to a file in its own directory that does not exist
+// yet is valid (TED-15 writes it): enable creates the target and disable, which
+// snapshots the host first, completes and removes the import.
+func TestEnableAndDisableThroughADanglingHostLink(t *testing.T) {
+	dir := gitRepo(t)
+	require.NoError(t, os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md")))
+
+	_, err := Enable(dir)
+	require.NoError(t, err, "enable through a link to a missing in-checkout file")
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), CanonicalImport)
+
+	_, err = Disable(dir, false)
+	require.NoError(t, err, "disable must complete")
+	data, err = os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), CanonicalImport)
+	got, err := os.Readlink(filepath.Join(dir, "CLAUDE.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "AGENTS.md", got, "the link is untouched")
+}
+
+func TestDisableWithAnAbsentLinkTargetCompletes(t *testing.T) {
+	dir := gitRepo(t)
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	require.NoError(t, os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md.new")))
+	require.NoError(t, os.Remove(filepath.Join(dir, "CLAUDE.md")))
+	require.NoError(t, os.Rename(filepath.Join(dir, "CLAUDE.md.new"), filepath.Join(dir, "CLAUDE.md")))
+	_, err = Disable(dir, false)
+	require.NoError(t, err, "disable with a host link to a missing file")
+}

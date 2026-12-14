@@ -269,7 +269,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		}
 	}
 	host := filepath.Join(repoRoot, "CLAUDE.md")
-	target, err := gitignoreTarget(host)
+	target, err := claudemd.ResolveHost(host)
 	if err != nil {
 		return rep, err
 	}
@@ -402,7 +402,7 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	settings := filepath.Join(repoRoot, ".claude", "settings.json")
-	hostTarget, err := gitignoreTarget(host)
+	hostTarget, err := claudemd.ResolveHost(host)
 	if err != nil {
 		return rep, err
 	}
