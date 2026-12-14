@@ -204,6 +204,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	// never "allow". Only an index git cannot read is left to the publication
 	// transaction, which reports it with the right words.
 	var unreadable *indexUnreadable
+	var scanUnreadable error
 	if err := refuseDirtyStaged(publicationCtx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
 		var refusal *stagedRefusal
 		if !opts.BlockStaged && errors.As(err, &refusal) {
@@ -211,6 +212,8 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			return res, nil
 		}
 		return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+	} else if err != nil {
+		scanUnreadable = err
 	}
 	var publish []audit.PublicationCandidate
 	var checks []stagedCheck
@@ -250,12 +253,16 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	// unlocked scan must still block this commit.
 	if len(publish) == 0 {
 		if !opts.BlockStaged {
+			if scanUnreadable != nil {
+				res.warn("the staged audit copies could not be checked (" + scanUnreadable.Error() + "); nothing was published")
+			}
 			return res, nil
 		}
 		tx := audit.BeginIndexTx(p)
 		defer closeTx(&res, tx)
-		var unreadable *indexUnreadable
-		if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil && !errors.As(err, &unreadable) {
+		// An index git cannot read is a commit whose staged copies were not
+		// verified: the pre-commit seal does not report success for it.
+		if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
 			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
 		}
 		return res, nil

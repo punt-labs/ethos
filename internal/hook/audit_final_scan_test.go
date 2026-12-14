@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -62,4 +63,41 @@ func TestBlockedCommitSaysTheIndexWasNotChanged(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "the index was not changed")
 	assert.NotContains(t, err.Error(), "nothing was changed")
+}
+
+// corruptIndexFixture is a repository whose only archived row is withheld (so the
+// seal has nothing to stage) and whose index git cannot read.
+func corruptIndexFixture(t *testing.T) blockFixture {
+	t.Helper()
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	f := blockFixture{root: root, p: hookPolicy(t, root, root, layout.RecordFull), s: audit.Stream{Namespace: audit.SessionNS, Session: "s"}, now: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}
+	dir, err := audit.ArchiveDir(f.p, f.s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(f.p, filepath.Join(dir, audit.SessionChunkFile(100, 100)), []byte(addressRow(100))))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "index"), []byte("not an index, but not empty"), 0o600))
+	return f
+}
+
+// TestPreCommitSealBlocksOnAnIndexItCannotReadWhenThereIsNothingToStage: the
+// seal must not report success for a commit whose staged copies it could not
+// check.
+func TestPreCommitSealBlocksOnAnIndexItCannotReadWhenThereIsNothingToStage(t *testing.T) {
+	f := corruptIndexFixture(t)
+
+	_, err := f.seal()
+
+	require.Error(t, err, "the staged copies were not verified")
+	assert.Contains(t, err.Error(), "reading the index")
+}
+
+// TestOtherSealsWarnOnAnIndexItCannotRead: a caller that does not block a commit
+// is told the check did not happen.
+func TestOtherSealsWarnOnAnIndexItCannotRead(t *testing.T) {
+	f := corruptIndexFixture(t)
+
+	res, err := SealRepoWithPolicy(f.p, f.now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.NoError(t, err)
+	assert.Contains(t, res.Notice(), "could not be checked")
 }
