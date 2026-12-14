@@ -14431,7 +14431,11 @@ the seal writes and stages nothing there and reports "staged version kept". An
 entry the guard would change is still replaced or dropped, and one equal to the
 copy needs no write. A rerun therefore leaves the index as the first run left
 it (`TestFullPublicationKeepsAVersionTheUserStaged`,
-`TestFullPublicationRerunLeavesTheIndexAlone`). An index git cannot read is
+`TestFullPublicationRerunLeavesTheIndexAlone`). A work-tree copy at a kept path
+that holds a row the guard would change is rewritten to the staged bytes, so
+staging the work tree later cannot bring the row back; it is read again just
+before the replacement and left, with a line on stderr, if it changed meanwhile
+(`TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree`). An index git cannot read is
 reported by the staging that follows.
 `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),

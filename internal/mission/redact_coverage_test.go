@@ -312,6 +312,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.guardChanges":               checkpoint("CanonicalPayload", "guard", "Equal", "nonObjectToolInput"),
 	"internal/hook.copyHoldsChange":            checkpoint("guardChanges"),
 	"internal/hook.installPublicationCopy":     guardOnly("payload from the rows prepareStreamPublication kept after guardChanges; an existing copy is replaced only when copyHoldsChange finds it holds a row the guard would change", "copyHoldsChange", "ReplacePublication", "WriteLocalAtomic"),
+	"internal/hook.matchWorkTreeToStaged":      guardOnly("payload from the bytes of a version already staged and kept by stagedVersionKept, which checked them with copyHoldsChange, over a copy that copyHoldsChange found holds a row the guard would change", "copyHoldsChange", "ReplacePublication"),
 	"internal/hook.emitAuditSentinel":          guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, inside an AppendMonotonic callback the scan cannot follow, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote", "AppendMonotonic"),
 	"internal/hook.emitLegacySentinel":         guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote"),
 	"internal/hook.writePendingPolicyChunk":    downstream("sealPolicyStream", "writes only the pending prefix already verified by the namespace guard"),

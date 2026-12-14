@@ -214,7 +214,12 @@ func replacedChunkFixture(t *testing.T) (root, rel string) {
 	rel, err = filepath.Rel(root, path)
 	require.NoError(t, err)
 	rel = filepath.ToSlash(rel)
-	user := row(1000, "Edit", `file_path":"staged-by-user.go`) + "\n" + row(3000, "Edit", `file_path":"b.go`) + "\n"
+	// The user's version holds the clean rows with their keys in another
+	// order: the same rows, so no divergence, but not the seal's bytes.
+	reordered := func(ts int64, file string) string {
+		return `{"record":"full","tool_input":{"file_path":"` + file + `"},"tool":"Edit","session":"fixture","ts":"` + audit.FormatLineTS(ts) + `"}`
+	}
+	user := reordered(1000, "a.go") + "\n" + reordered(3000, "b.go") + "\n"
 	writeFile(t, path, user)
 	gitIn(t, root, "add", "--", rel)
 	writeFile(t, path, chunk)
@@ -231,7 +236,7 @@ func TestFullPublicationKeepsAVersionTheUserStaged(t *testing.T) {
 	out := withheldCommit(t, root, "a.go")
 
 	assert.Contains(t, out, "staged version kept")
-	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), "staged-by-user.go")
+	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), `{"record":"full","tool_input"`)
 	requireNoAddressInGit(t, root)
 }
 
@@ -246,5 +251,26 @@ func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
 	withheldCommit(t, root, "b.go")
 
 	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", dir))
-	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), "staged-by-user.go")
+	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), `{"record":"full","tool_input"`)
+}
+
+// TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree: when the
+// user's staged version is kept, the work-tree copy that holds the address is
+// brought to that version, so staging the work tree later cannot bring the
+// address back.
+func TestFullPublicationKeptVersionLeavesNoDirtyBytesInTheWorkTree(t *testing.T) {
+	root, rel := replacedChunkFixture(t)
+
+	withheldCommit(t, root, "a.go")
+
+	body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), withheldAddr)
+	assert.Equal(t, gitIn(t, root, "show", "HEAD:"+rel), string(body), "the work tree matches what was staged")
+
+	// The local archive is ignored in a real repository; this fixture has no
+	// .gitignore, so it is left out by pathspec.
+	gitIn(t, root, "add", "-A", "--", ".", ":!.punt-labs/local")
+	gitIn(t, root, "commit", "-q", "--no-verify", "--allow-empty", "-m", "stage the work tree")
+	requireNoAddressInGit(t, root)
 }

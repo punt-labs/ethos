@@ -248,33 +248,64 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 // replace it, so the seal writes nothing at file and the caller reports it.
 // An entry the guard would change is not kept, it is what the seal drops or
 // replaces; an entry equal to data needs no write.
-func stagedVersionKept(p layout.Policy, guard audit.LineGuard, file string, data []byte) (bool, error) {
+// It returns the staged bytes when it keeps them.
+func stagedVersionKept(p layout.Policy, guard audit.LineGuard, file string, data []byte) ([]byte, bool, error) {
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	env, err := gitenv.ActualIndexEnv()
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	git := func(args ...string) ([]byte, error) {
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	rel, err := filepath.Rel(checkout, file)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	blob, err := indexBlob(git, filepath.ToSlash(rel))
 	if err != nil {
 		// An index git cannot read is reported by the staging that follows,
 		// which also stages nothing, so there is no version to overwrite.
-		return false, nil
+		return nil, false, nil
 	}
 	if blob == "" {
-		return false, nil
+		return nil, false, nil
 	}
 	b, err := git("cat-file", "blob", blob)
 	if err != nil {
-		return false, fmt.Errorf("reading staged audit copy %s: %w", rel, err)
+		return nil, false, fmt.Errorf("reading staged audit copy %s: %w", rel, err)
 	}
-	return !bytes.Equal(b, data) && !copyHoldsChange(guard, b), nil
+	if bytes.Equal(b, data) || copyHoldsChange(guard, b) {
+		return nil, false, nil
+	}
+	return b, true, nil
+}
+
+// matchWorkTreeToStaged rewrites the work-tree copy at file to the staged
+// bytes when it differs and holds a row the guard would change, so staging the
+// work tree later cannot bring that row back. The file is read again just
+// before the replacement and left alone if it changed meanwhile, or is not a
+// regular file; the local archive keeps the original rows either way.
+func matchWorkTreeToStaged(p layout.Policy, guard audit.LineGuard, file string, staged []byte) error {
+	cur, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading audit copy %s: %w", file, err)
+	}
+	if bytes.Equal(cur, staged) || !copyHoldsChange(guard, cur) {
+		return nil
+	}
+	again, err := os.ReadFile(file)
+	if err != nil || !bytes.Equal(again, cur) {
+		fmt.Fprintf(sealDiag, "ethos: audit seal: %s changed while sealing; not touched\n", file)
+		return nil
+	}
+	if err := audit.ReplacePublication(p, file, staged); err != nil {
+		return fmt.Errorf("matching audit copy %s to its staged version: %w", file, err)
+	}
+	return nil
 }
 
 // afterClassify runs between classifying a staged copy and changing its index

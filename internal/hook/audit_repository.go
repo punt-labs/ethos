@@ -399,7 +399,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		}
 		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
 		data := auditLinesBytes(eligible)
-		keep, err := stagedVersionKept(p, guard, path, data)
+		staged, keep, err := stagedVersionKept(p, guard, path, data)
 		if err != nil {
 			return pub, err
 		}
@@ -409,6 +409,9 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				return pub, err
 			}
 			pub.kept = append(pub.kept, filepath.ToSlash(name))
+			if err := matchWorkTreeToStaged(p, guard, path, staged); err != nil {
+				return pub, err
+			}
 			continue
 		}
 		replaced, err := installPublicationCopy(p, guard, path, data)
