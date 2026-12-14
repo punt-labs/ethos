@@ -15,7 +15,8 @@ done <<< "$packages"
 flags=(-race -count=1 -timeout 30m)
 pids=()
 set -m
-# shellcheck disable=SC2329
+# cleanup runs from the EXIT trap; older shellcheck reports that as SC2317, newer as SC2329.
+# shellcheck disable=SC2317,SC2329
 cleanup() {
   local pid
   for pid in "${pids[@]+"${pids[@]}"}"; do

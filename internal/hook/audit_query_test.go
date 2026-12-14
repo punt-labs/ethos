@@ -10,7 +10,7 @@ import (
 )
 
 // writeRepoTreeSession stages a repo-tree session directory at
-// <repoRoot>/.ethos/sessions/<date>-<id>/audit.jsonl with the given
+// <repoRoot>/.punt-labs/ethos/sessions/<date>-<id>/audit.jsonl with the given
 // entries, in order.
 func writeRepoTreeSession(t *testing.T, repoRoot, date, sessionID string, entries []auditEntry) string {
 	t.Helper()

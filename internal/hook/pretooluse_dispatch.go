@@ -752,7 +752,7 @@ var dispatchTierBConfirmedOpen = func() {}
 //
 // repoRoot resolution uses resolve.Roots — when there is no
 // enclosing repo (test fixture, ad-hoc invocation), the helper falls
-// back to the working directory and the .ethos tree lands there.
+// back to the working directory and the .punt-labs/ethos tree lands there.
 //
 // boundVia is stamped onto the delegation skeleton's BoundVia field
 // (DES-076 round 2) — one of the mission.BoundVia* constants naming

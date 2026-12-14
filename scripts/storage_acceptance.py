@@ -895,7 +895,8 @@ def scan_for_leaks(scratch: Path, home: Path, repo: Path, restored_head: str) ->
 def added_lines_only(patch: bytes) -> bytes:
     """`patch` with every removed hunk line dropped.
 
-    The upgrade untracks legacy record-tree trace, and the user's next commit
+    The upgrade untracks old trace under .punt-labs/ethos (never the root
+    .ethos/ folder, which it ignores), and the user's next commit
     carries those deletions; a deletion patch reproduces the old content as
     `-` lines. That content was already in history before the upgrade and is
     leaving it, not entering, so the leak scan reads only what a commit adds."""
@@ -920,8 +921,13 @@ def scan_history(scratch: Path, repo: Path, restored_head: str, home: Path | Non
 def scan_files(scratch: Path, home: Path, repo: Path) -> None:
     """The working tree and HOME hold no token and no machine path outside scratch."""
     scratch_bytes = str(scratch).encode()
+    # The v3.12.0 corpus snapshot is a verbatim release checkout and carries a
+    # root .ethos/ folder (make test-legacy-corpus reproduces it). Ethos does not
+    # touch that folder, so what it holds is not the upgrade's to scrub.
+    legacy = repo / ".ethos"
     for root in (repo, home):
-        for path in sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()):
+        for path in sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
+                           and legacy not in p.parents):
             data = path.read_bytes()
             require(not TOKEN.search(data), f"credential-shaped token survives upgrade in {path}")
             # Checked before the scratch prefix is stripped: stripping would make a leaked HOME

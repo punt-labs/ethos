@@ -16,7 +16,7 @@ import (
 // auditMigrateEnv stages a fake $HOME with a global sessions dir and
 // a separate git-init repo. Returns the home dir, repo dir, and
 // global sessions dir. Tests stage legacy files in globalDir and
-// repo-tree session dirs under <repo>/.ethos/sessions.
+// repo-tree session dirs under <repo>/.punt-labs/ethos/sessions.
 func auditMigrateEnv(t *testing.T) (home, repo, globalDir string) {
 	t.Helper()
 	home = t.TempDir()
@@ -81,7 +81,7 @@ func resetAuditShowFlagState() {
 }
 
 // writeRepoTreeAudit appends one JSONL line to
-// <repo>/.ethos/sessions/<date>-<id>/audit.jsonl shaped like the
+// <repo>/.punt-labs/ethos/sessions/<date>-<id>/audit.jsonl shaped like the
 // v3.12 entry, including the delegation_id and tool_input fields the
 // show command renders.
 func writeRepoTreeAudit(t *testing.T, repo, date, sessionID string, entry map[string]any) {
