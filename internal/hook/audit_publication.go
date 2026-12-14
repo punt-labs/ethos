@@ -239,7 +239,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	sort.Strings(names)
 	var found []string
-	nameOnly := 0 // of found, the paths that block for their name, not their content
+	nameOnly, changing, disagreeing := 0, 0, 0 // of found: blocked for their name; for content the guard would change; for a row the archive contradicts
 	if len(names) > 0 {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -253,6 +253,15 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 		var blobs []string
 		need := map[string][]audit.Namespace{}
+		// A copy that holds a row at an archived timestamp with another payload is
+		// refused too, whatever the guard says: once committed, the archive and
+		// the copy disagree on that row and every reader rejects the stream.
+		archive := newArchiveDigests(p, root)
+		type nameCheck struct {
+			name    string
+			digests rowDigests
+		}
+		checks := map[string][]nameCheck{}
 		for _, name := range names {
 			ns, kind := auditCopyKind(root, name)
 			if kind != scanContent {
@@ -265,9 +274,17 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			if !slices.Contains(need[b], ns) {
 				need[b] = append(need[b], ns)
 			}
+			d, err := archive.forName(name)
+			if err != nil {
+				return fmt.Errorf("reading the archive for %s: %w", escapeControl(name), err)
+			}
+			if d != nil {
+				checks[b] = append(checks[b], nameCheck{name, d})
+			}
 		}
 		guards := map[audit.Namespace]audit.LineGuard{}
 		dirty := map[verdict]bool{}
+		disagree := map[string]bool{}
 		var err error
 		if len(blobs) > 0 {
 			err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
@@ -283,8 +300,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 						guards[ns] = LiveLineGuard(p, ns)
 					}
 				}
-				// One pass over the body serves every namespace that wants a verdict,
-				// and ends as soon as each has found a row it would change.
+				// One pass over the body serves every verdict it feeds, and ends as
+				// soon as each is decided: a namespace has found a row it would
+				// change, and a name against an archive has found a disagreeing row.
 				return eachRow(body, func(raw []byte) (bool, error) {
 					decided := true
 					for _, ns := range nss {
@@ -294,6 +312,16 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 						}
 						if guardChanges(guards[ns], raw) {
 							dirty[k] = true
+							continue
+						}
+						decided = false
+					}
+					for _, c := range checks[blob] {
+						if disagree[c.name] {
+							continue
+						}
+						if ts, digest, ok := rowTSDigest(raw); ok && c.digests.disagrees(ts, digest) {
+							disagree[c.name] = true
 							continue
 						}
 						decided = false
@@ -313,8 +341,14 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 				// would change": it blocks for its name.
 				found = append(found, name)
 				nameOnly++
-			case dirty[verdict{staged[name].blob, ns}]:
+			case dirty[verdict{staged[name].blob, ns}] || disagree[name]:
 				found = append(found, name)
+				if dirty[verdict{staged[name].blob, ns}] {
+					changing++
+				}
+				if disagree[name] {
+					disagreeing++
+				}
 			}
 		}
 	}
@@ -355,8 +389,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 	}
 	var reasons []string
-	if n := len(found) - nameOnly; n > 0 {
-		reasons = append(reasons, fmt.Sprintf("%d staged audit copy(ies) hold content the current redaction would change", n))
+	if changing > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d staged audit copy(ies) hold content the current redaction would change", changing))
+	}
+	if disagreeing > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d staged audit copy(ies) disagree with the archive about a row (same timestamp, different payload)", disagreeing))
 	}
 	if nameOnly > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d staged path(s) named like an audit chunk but not one (its content is not scanned)", nameOnly))
