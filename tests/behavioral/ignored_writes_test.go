@@ -88,7 +88,7 @@ func TestWriteSetIncludesIgnoredChanges(t *testing.T) {
 	writeFile(t, filepath.Join(f.Repo, local+"edited.txt"), "after!")
 	require.NoError(t, os.Remove(filepath.Join(f.Repo, local+"removed.txt")))
 	writeFile(t, filepath.Join(f.Repo, local+"ethos/unexpected.txt"), "not an Ethos runtime path")
-	writeFile(t, filepath.Join(f.Repo, local+"ethos/layout.yaml"), "version: 5")
+	writeFile(t, filepath.Join(f.Repo, local+"ethos/layout.yaml"), "version: 6")
 	writeFile(t, filepath.Join(f.Repo, local+"ethos/sessions/fixture.audit.jsonl"), "{}\n")
 	writeFile(t, filepath.Join(f.Repo, local+"ethos/locks/mission-state/"+
 		"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.lock"), "")

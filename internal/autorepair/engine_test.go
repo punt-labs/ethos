@@ -906,3 +906,40 @@ func hasSessionsResidual(rs []Residual) bool {
 		return r.Step == stepGitignoreRewrite && strings.HasSuffix(r.ID, ": sessions ignore")
 	})
 }
+
+// A stamp written by the previous release (layout 5) records the
+// sessions-ignore residual under step "gitignore", which no longer produces it.
+// A recheck that reran only that step would drop the residual silently while
+// .gitignore still ignores the sessions directory. The layout version changed
+// with the step split, so the old stamp gets a full pass and the residual
+// comes back under its new owner.
+func TestOldReleaseStampGetsAFullPassAndKeepsTheSessionsResidual(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	path := filepath.Join(r.store, ".gitignore")
+	require.NoError(t, os.WriteFile(path, []byte(singleRuleBlock+".punt-labs/ethos/sessions/\n"), 0o644))
+	require.NoError(t, os.Chmod(r.store, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(r.store, 0o755) })
+	if f, err := os.CreateTemp(r.store, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	stampPath := RepositoryStampPath(policy)
+	mk := func(d string) error { return os.MkdirAll(d, 0o700) }
+
+	// What the previous release left: layout 5, the residual under "gitignore".
+	old := Stamp{Version: 5, Residual: []Residual{actionableResidual(stepGitignore, ".gitignore: sessions ignore",
+		"the sessions directory is ignored", "remove the ignore line")}}
+	require.NoError(t, WriteStamp(stampPath, old, mk))
+	require.NoError(t, WriteStamp(GlobalStampPath(r.global), Stamp{Version: LayoutVersion}, mk))
+
+	_, err = EnsureUnbounded(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(stampPath)
+	require.NoError(t, err)
+	assert.Equal(t, LayoutVersion, s.Version)
+	assert.True(t, hasSessionsResidual(s.Residual), "the residual is back under gitignore-rewrite: %v", s.Residual)
+}

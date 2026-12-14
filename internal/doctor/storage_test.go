@@ -36,7 +36,7 @@ func TestCheckStorage(t *testing.T) {
 		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion, RepairedAt: "2026-11-09T10:00:00Z", Items: 4})
 		r := CheckStorage(resolve.Located{}, g)
 		assert.Equal(t, "PASS", r.Status)
-		assert.Equal(t, "layout v5 (upgraded 2026-11-09T10:00:00Z, 4 items)", r.Detail)
+		assert.Equal(t, "layout v6 (upgraded 2026-11-09T10:00:00Z, 4 items)", r.Detail)
 	})
 	t.Run("residuals are not a pass", func(t *testing.T) {
 		g := filepath.Join(phys(t), "g")
@@ -156,7 +156,7 @@ func TestCheckStorageMessagesPromiseNothing(t *testing.T) {
 	g := filepath.Join(d, "old")
 	writeGlobalStamp(t, g, autorepair.Stamp{Version: 4})
 	old := CheckStorage(resolve.Located{}, g)
-	assert.Equal(t, "the global store is at layout v4, not v5; see ~/.punt-labs/ethos/logs/ethos.log", old.Detail)
+	assert.Equal(t, "the global store is at layout v4, not v6; see ~/.punt-labs/ethos/logs/ethos.log", old.Detail)
 }
 
 // A repository whose only residuals are the final state of pre-v4.21 mission
@@ -199,7 +199,7 @@ func TestCheckStorageOldStampFencedPasses(t *testing.T) {
 	d, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	g := filepath.Join(d, "g")
-	raw := "version: 5\nresidual:\n- step: round-decisions\n  id: m-1\n  reason: incomplete legacy history, mission fenced from lifecycle writes\n"
+	raw := "version: 6\nresidual:\n- step: round-decisions\n  id: m-1\n  reason: incomplete legacy history, mission fenced from lifecycle writes\n"
 	require.NoError(t, os.MkdirAll(g, 0o700))
 	require.NoError(t, os.WriteFile(autorepair.GlobalStampPath(g), []byte(raw), 0o600))
 	r := CheckStorage(resolve.Located{}, g)
@@ -265,7 +265,7 @@ func TestCheckStorageOldActionableGetsFallbackAction(t *testing.T) {
 	d, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	g := filepath.Join(d, "g")
-	raw := "version: 5\nresidual:\n- step: gitignore\n  id: x\n  reason: old thing\n"
+	raw := "version: 6\nresidual:\n- step: gitignore\n  id: x\n  reason: old thing\n"
 	require.NoError(t, os.MkdirAll(g, 0o700))
 	require.NoError(t, os.WriteFile(autorepair.GlobalStampPath(g), []byte(raw), 0o600))
 	r := CheckStorage(resolve.Located{}, g)
@@ -280,7 +280,7 @@ func TestCheckStorageRedactsAction(t *testing.T) {
 	require.NoError(t, err)
 	g := filepath.Join(d, "g")
 	const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
-	raw := "version: 5\nresidual:\n- class: actionable\n  step: leftovers\n  id: x\n  reason: r\n  action: delete " + token + ".lock\n"
+	raw := "version: 6\nresidual:\n- class: actionable\n  step: leftovers\n  id: x\n  reason: r\n  action: delete " + token + ".lock\n"
 	require.NoError(t, os.MkdirAll(g, 0o700))
 	require.NoError(t, os.WriteFile(autorepair.GlobalStampPath(g), []byte(raw), 0o600))
 	r := CheckStorage(resolve.Located{}, g)

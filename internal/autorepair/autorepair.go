@@ -22,8 +22,10 @@ import (
 )
 
 // LayoutVersion is the layout the current binary writes. It names the
-// DES-079 layout and is independent of the release number.
-const LayoutVersion = 5
+// DES-079 layout and is independent of the release number. It changes when a
+// step is renamed or split, so a stamp that names an old step gets a full pass
+// (6: gitignore split into gitignore and gitignore-rewrite).
+const LayoutVersion = 6
 
 // Env is what a step needs: the located roots and the repository policy,
 // both zero unless the repository pass is active (a repository was located
