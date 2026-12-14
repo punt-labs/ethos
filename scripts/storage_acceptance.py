@@ -891,13 +891,13 @@ def f_git_history(repo: Path, since: str) -> bytes:
                                "HOME": str(repo.parent)}).stdout
 
 
-def scan_for_leaks(scratch: Path, home: Path, repo: Path, restored_head: str) -> None:
+def scan_for_leaks(scratch: Path, home: Path, repo: Path, restored_head: str, repo_off: bool = False) -> None:
     """No credential-shaped token and no machine path other than the scratch tree itself.
 
     The restored snapshot's own history carries the corpus's fake token by design and an
     upgrade cannot rewrite it, so the history scan covers only commits after `restored_head`."""
     scan_history(scratch, repo, restored_head, home)
-    scan_files(scratch, home, repo)
+    scan_files(scratch, home, repo, repo_off)
 
 
 def added_lines_only(patch: bytes) -> bytes:
@@ -926,16 +926,20 @@ def scan_history(scratch: Path, repo: Path, restored_head: str, home: Path | Non
     require(not leaked, f"machine path {leaked.group(0).decode() if leaked else ''} in committed history")
 
 
-def scan_files(scratch: Path, home: Path, repo: Path) -> None:
+def scan_files(scratch: Path, home: Path, repo: Path, repo_off: bool = False) -> None:
     """The working tree and HOME hold no token and no machine path outside scratch."""
     scratch_bytes = str(scratch).encode()
     # The v3.12.0 corpus snapshot is a verbatim release checkout and carries a
     # root .ethos/ folder (make test-legacy-corpus reproduces it). Ethos does not
     # touch that folder, so what it holds is not the upgrade's to scrub.
     legacy = repo / ".ethos"
+    # Where ethos is off in the checkout it writes nothing there (TED-23, TED-37),
+    # so the records an older release left under .punt-labs are not the upgrade's
+    # to scrub; HOME and the rest of the tree are still scanned.
+    skipped = repo / ".punt-labs" if repo_off else legacy
     for root in (repo, home):
         for path in sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
-                           and legacy not in p.parents):
+                           and legacy not in p.parents and skipped not in p.parents):
             data = path.read_bytes()
             require(not TOKEN.search(data), f"credential-shaped token survives upgrade in {path}")
             # Checked before the scratch prefix is stripped: stripping would make a leaked HOME
@@ -996,8 +1000,11 @@ def upgrade(f: Fixture) -> None:
         checks = json.loads(doctor.stdout)
         require(any(row["name"] == "Storage" for row in checks), f"{label}: ethos doctor has no Storage row")
         failures = {row["name"] for row in checks if row["status"] == "FAIL"}
-        require(not failures - {"Human identity"}, f"{label}: ethos doctor failed checks: {sorted(failures)}")
-        scan_for_leaks(scratch, home, repo, restored_head)
+        # Where ethos is off here, nothing is repaired in the repository (TED-23,
+        # TED-37), so doctor still reports the legacy files that checkout holds.
+        allowed = {"Human identity"} | (set() if status["enabled"] else {"Local extension files", "Physical storage placement"})
+        require(not failures - allowed, f"{label}: ethos doctor failed checks: {sorted(failures)}")
+        scan_for_leaks(scratch, home, repo, restored_head, repo_off=not status["enabled"])
 
 
 CASES = (default_seal, modes, audit_recovery, lifecycle, required_event_failure, worktree_retention,
