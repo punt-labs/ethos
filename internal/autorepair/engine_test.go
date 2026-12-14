@@ -974,3 +974,13 @@ func TestUnwritableExcludeIsAResidualInFullMode(t *testing.T) {
 	require.NoError(t, rerr)
 	assert.Contains(t, string(data), ".punt-labs/local/", "the shared rule is still written")
 }
+
+// The rewrite waits for every earlier step whatever target it serves: a failing
+// global-only step also keeps the legacy block in place.
+func TestGitignoreRewriteWaitsForAFailingGlobalStep(t *testing.T) {
+	r := newRig(t, true)
+	r.step("global-x", ScopeGlobal, Outcome{}, errors.New("boom"))
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Equal(t, []string{"global-x"}, r.ran, "the rewrite did not run")
+}

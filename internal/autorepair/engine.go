@@ -606,9 +606,10 @@ func runSteps(ctx context.Context, base Env, roots resolve.Located, policy layou
 			block(served)
 			continue
 		}
-		if s.Name == stepGitignoreRewrite && !o.personal && anyBlocked(served) {
+		if s.Name == stepGitignoreRewrite && !o.personal && anyBlocked(g, r) {
 			// The managed block this step rewrites is what keeps an unmarked
-			// checkout in the repair: leave it until every earlier step is done.
+			// checkout in the repair: leave it until every earlier step is done,
+			// whichever target that step serves.
 			log.Logf(s.Name, "defer", nil, errors.New("an earlier step is pending; the legacy block stays until the pass completes"))
 			block(served)
 			continue
@@ -686,8 +687,8 @@ func serves(sc Scope, g, r *target) []*target {
 	return out
 }
 
-func anyBlocked(ts []*target) bool {
-	return slices.ContainsFunc(ts, func(t *target) bool { return t.blocked })
+func anyBlocked(ts ...*target) bool {
+	return slices.ContainsFunc(ts, func(t *target) bool { return t != nil && t.blocked })
 }
 
 func block(ts []*target) {
