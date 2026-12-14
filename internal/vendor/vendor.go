@@ -377,6 +377,13 @@ func (v *Vendorer) write(p *Plan) error {
 			if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
 				return err
 			}
+			if group.dir != "checks" {
+				continue
+			}
+			// The snapshot is optional: only some check sets pin a runtime.
+			if src, ok := v.find(snapshotRel(slug)); ok {
+				items = append(items, item{src, filepath.Join(v.opts.Dest, snapshotRel(slug))})
+			}
 		}
 	}
 
@@ -394,7 +401,7 @@ func (v *Vendorer) write(p *Plan) error {
 // stat is an lstat, so no link in a source layer can redirect a copy.
 func (v *Vendorer) find(rel string) (string, bool) {
 	roots := v.src.Roots
-	if rel == filepath.Join("checks", v.src.Checks+".yaml") && len(v.src.ProjectChecksRoots) > 0 {
+	if (rel == filepath.Join("checks", v.src.Checks+".yaml") || rel == snapshotRel(v.src.Checks)) && len(v.src.ProjectChecksRoots) > 0 {
 		roots = v.src.ProjectChecksRoots
 	}
 	return findInRoots(roots, rel)
@@ -478,6 +485,9 @@ func (v *Vendorer) prunable(p *Plan) ([]string, error) {
 	} {
 		for _, slug := range g.slugs {
 			keep[filepath.Join(v.opts.Dest, g.dir, slug+g.ext)] = true
+			if g.dir == "checks" {
+				keep[filepath.Join(v.opts.Dest, snapshotRel(slug))] = true
+			}
 		}
 	}
 
@@ -516,4 +526,10 @@ func (v *Vendorer) prune(p *Plan) error {
 		}
 	}
 	return nil
+}
+
+// snapshotRel is the path, relative to a layer root, of the handoff snapshot
+// that pins the runtime of check set slug.
+func snapshotRel(slug string) string {
+	return filepath.Join("checks", "snapshots", slug+".yaml")
 }
