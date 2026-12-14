@@ -401,3 +401,29 @@ func TestUntrackLocalKeepsAnotherToolsLocalFile(t *testing.T) {
 	assert.Equal(t, []string{mine}, stagedDeletions(t, dir))
 	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", vox))
 }
+
+// An entry whose working directory is a link out of the checkout is kept, and
+// the residual names that cause, not a staged edit.
+func TestUntrackLocalNamesALinkedParentNotAStagedEdit(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/sub/state.txt"
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("one\n"), 0o600))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	require.NoError(t, os.WriteFile(path, []byte("two\n"), 0o600))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	outside := t.TempDir()
+	require.NoError(t, os.RemoveAll(filepath.Dir(path)))
+	if err := os.Symlink(outside, filepath.Dir(path)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	require.Len(t, out.Residuals, 1)
+	assert.Contains(t, out.Residuals[0].Reason, "leaves the checkout")
+	assert.NotContains(t, out.Residuals[0].Reason, "staged edits")
+	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", rel), "the entry is kept")
+}

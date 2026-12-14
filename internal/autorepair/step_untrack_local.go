@@ -176,8 +176,8 @@ func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []s
 		return nil, residuals, true, nil
 	}
 	for _, rel := range candidates {
-		if only[rel] {
-			residuals = append(residuals, stagedEditResidual(rel))
+		if cause := only[rel]; cause != "" {
+			residuals = append(residuals, heldResidual(rel, cause))
 			continue
 		}
 		paths = append(paths, rel)
@@ -192,8 +192,8 @@ func untrackCandidates(ctx context.Context, env Env, checkout string) (paths []s
 // a fixed number of git calls however many paths there are (ls-files, rev-parse,
 // ls-tree, hash-object --stdin-paths) plus one per symlink, whose link text git
 // hashes by itself. Any git failure is returned: the caller defers all of them.
-func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string, rels []string) (map[string]bool, error) {
-	only := make(map[string]bool, len(rels))
+func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string, rels []string) (map[string]string, error) {
+	only := make(map[string]string, len(rels))
 	if len(rels) == 0 {
 		return only, nil
 	}
@@ -241,9 +241,15 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 		}
 		if !parentInside(realRoot, checkout, rel) {
 			logStep(env, "untrack-local", "undecided: working file's directory leaves the checkout", []string{rel}, nil)
+			only[rel] = causeOutside
 			continue
 		}
 		info, serr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(rel)))
+		if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
+			logStep(env, "untrack-local", "undecided: working file unreadable", []string{rel}, serr)
+			only[rel] = causeUnreadable
+			continue
+		}
 		if serr != nil {
 			continue
 		}
@@ -284,7 +290,9 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 		}
 		info, ok := infos[rel]
 		if !ok {
-			only[rel] = true // no working file: the index holds the only copy
+			if only[rel] == "" {
+				only[rel] = causeStaged // no working file: the index holds the only copy
+			}
 			continue
 		}
 		sum := sums[rel]
@@ -293,18 +301,20 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 			text, lerr := os.Readlink(filepath.Join(checkout, filepath.FromSlash(rel)))
 			if lerr != nil {
 				logStep(env, "untrack-local", "undecided: link unreadable", []string{rel}, lerr)
-				only[rel] = true
+				only[rel] = causeStaged
 				continue
 			}
 			out, herr := read(text, "hash-object", "--stdin")
 			if herr != nil {
 				logStep(env, "untrack-local", "undecided: working file unhashable", []string{rel}, herr)
-				only[rel] = true
+				only[rel] = causeStaged
 				continue
 			}
 			sum = strings.TrimSpace(string(out))
 		}
-		only[rel] = sum == "" || sum != idx
+		if sum == "" || sum != idx {
+			only[rel] = causeStaged
+		}
 	}
 	return only, nil
 }
@@ -418,4 +428,27 @@ func parentInside(realRoot, checkout, rel string) bool {
 	}
 	r, err := filepath.Rel(realRoot, parent)
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+// Why holdOnlyCopies keeps an index entry.
+const (
+	causeStaged     = "staged"     // the index holds the only copy of an edit
+	causeOutside    = "outside"    // the working file's directory leaves the checkout
+	causeUnreadable = "unreadable" // the working file cannot be examined
+)
+
+// heldResidual names the real reason an entry was kept, so a symlinked record
+// tree or an unreadable file is not reported as a staged edit.
+func heldResidual(rel, cause string) Residual {
+	switch cause {
+	case causeOutside:
+		return actionableResidual("untrack-local", rel,
+			"the directory of "+rel+" leaves the checkout through a link, so the file was not examined",
+			"clears when the directory is inside the checkout or "+rel+" is removed from the index")
+	case causeUnreadable:
+		return actionableResidual("untrack-local", rel,
+			rel+" cannot be examined (permissions or a damaged path)",
+			"clears when "+rel+" is readable, or removed from the index")
+	}
+	return stagedEditResidual(rel)
 }
