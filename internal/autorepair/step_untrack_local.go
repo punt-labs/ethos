@@ -50,20 +50,27 @@ func untrackLocal(ctx context.Context, env Env) (Outcome, error) {
 		return out, nil
 	}
 	beforeUntrack()
-	refused, err := gitenv.UntrackPaths(ctx, checkout, paths)
+	removed, refused, err := gitenv.UntrackPaths(ctx, checkout, paths)
+	// Count and log what git removed on every path out, including a busy index
+	// or an error after earlier batches already staged their deletions.
+	out.Items = len(removed)
+	if len(removed) > 0 {
+		logStep(env, "untrack-local", "untracked", removed, nil)
+	}
+	for _, rel := range refused {
+		out.Residuals = append(out.Residuals, stagedEditResidual(rel))
+	}
+	if len(refused) > 0 {
+		logStep(env, "untrack-local", "kept: staged edits", refused, nil)
+	}
 	if errors.Is(err, gitenv.ErrIndexBusy) {
 		logStep(env, "untrack-local", "deferred: index busy", nil, err)
 		out.Deferred = true
 		return out, nil
 	}
 	if err != nil {
-		return Outcome{}, fmt.Errorf("untracking local paths in %s: %w", checkout, err)
+		return out, fmt.Errorf("untracking local paths in %s: %w", checkout, err)
 	}
-	for _, rel := range refused {
-		out.Residuals = append(out.Residuals, stagedEditResidual(rel))
-	}
-	logStep(env, "untrack-local", "untracked", paths, nil)
-	out.Items = len(paths) - len(refused)
 	return out, nil
 }
 

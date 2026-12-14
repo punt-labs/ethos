@@ -11,7 +11,7 @@ import (
 var ErrIndexBusy = errors.New("git index is locked by another process")
 
 // untrackBatch bounds the paths given to one git invocation.
-const untrackBatch = 256
+var untrackBatch = 256
 
 // indexLocked is git's own line when another process holds the index lock.
 var indexLocked = regexp.MustCompile(`Unable to create '[^']*index\.lock': File exists`)
@@ -28,54 +28,59 @@ var refusedStaged = regexp.MustCompile(`staged content different from both|chang
 // file under its own index lock, so a staging that lands after the caller
 // looked is never discarded. Entries git refuses for that reason are returned
 // in refused and stay in the index.
-func UntrackPaths(ctx context.Context, repo string, paths []string) (refused []string, err error) {
+func UntrackPaths(ctx context.Context, repo string, paths []string) (removed, refused []string, err error) {
 	env, err := ActualIndexEnv()
 	if err != nil {
-		return nil, fmt.Errorf("selecting index to untrack from: %w", err)
+		return nil, nil, fmt.Errorf("selecting index to untrack from: %w", err)
 	}
 	for len(paths) > 0 {
 		if err := ctx.Err(); err != nil {
-			return refused, err
+			return removed, refused, err
 		}
 		n := min(len(paths), untrackBatch)
-		got, err := untrackBatchOf(repo, env, paths[:n])
-		refused = append(refused, got...)
+		gone, kept, err := untrackBatchOf(repo, env, paths[:n])
+		removed = append(removed, gone...)
+		refused = append(refused, kept...)
 		if err != nil {
-			return refused, err
+			return removed, refused, err
 		}
+		afterUntrackBatch()
 		paths = paths[n:]
 	}
-	return refused, nil
+	return removed, refused, nil
 }
+
+// afterUntrackBatch is a test seam, called after each batch is removed.
+var afterUntrackBatch = func() {}
 
 // untrackBatchOf removes the batch in one git call. When git refuses the whole
 // batch over staged content it retries path by path, because git removes
 // nothing from a batch it refuses in part.
-func untrackBatchOf(repo string, env, paths []string) ([]string, error) {
-	err := removeCached(repo, env, paths, false)
+func untrackBatchOf(repo string, env, paths []string) (removed, refused []string, err error) {
+	err = removeCached(repo, env, paths, false)
 	if err == nil {
-		return nil, nil
+		return paths, nil, nil
 	}
 	if indexLocked.MatchString(err.Error()) {
-		return nil, fmt.Errorf("untracking %d path(s): %w", len(paths), errors.Join(ErrIndexBusy, err))
+		return nil, nil, fmt.Errorf("untracking %d path(s): %w", len(paths), errors.Join(ErrIndexBusy, err))
 	}
 	if !refusedStaged.MatchString(err.Error()) {
-		return nil, fmt.Errorf("untracking %d path(s): %w", len(paths), err)
+		return nil, nil, fmt.Errorf("untracking %d path(s): %w", len(paths), err)
 	}
-	var refused []string
 	for _, p := range paths {
 		perr := removeCached(repo, env, []string{p}, false)
 		switch {
 		case perr == nil:
+			removed = append(removed, p)
 		case indexLocked.MatchString(perr.Error()):
-			return refused, fmt.Errorf("untracking %s: %w", p, errors.Join(ErrIndexBusy, perr))
+			return removed, refused, fmt.Errorf("untracking %s: %w", p, errors.Join(ErrIndexBusy, perr))
 		case refusedStaged.MatchString(perr.Error()):
 			refused = append(refused, p)
 		default:
-			return refused, fmt.Errorf("untracking %s: %w", p, perr)
+			return removed, refused, fmt.Errorf("untracking %s: %w", p, perr)
 		}
 	}
-	return refused, nil
+	return removed, refused, nil
 }
 
 // removeCached stages the removal of paths from the index env selects. Paths
