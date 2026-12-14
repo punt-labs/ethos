@@ -5,6 +5,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -140,4 +141,55 @@ func TestFullPublicationUnstagesCopiesInEveryArchiveDirectory(t *testing.T) {
 	withheldCommit(t, root, "a.go")
 
 	requireNoAddressInGit(t, root)
+}
+
+// publishedOnce fails unless needle appears exactly once in HEAD.
+func publishedOnce(t *testing.T, root, needle string) {
+	t.Helper()
+	out := gitIn(t, root, "grep", "-h", "-o", needle, "HEAD")
+	assert.Equal(t, 1, strings.Count(out, needle), "%s must be published exactly once", needle)
+}
+
+// TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories: chunks of
+// one session in two dated archive directories can share their first and last
+// timestamps and differ inside, or in how a row is encoded. They must not name
+// the same immutable file with different bytes: the commit succeeds and every
+// clean row is published exactly once.
+func TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories(t *testing.T) {
+	row := func(ts int64, file string, reorder bool) string {
+		if reorder {
+			return `{"record":"full","tool_input":{"file_path":"` + file + `"},"tool":"Edit","session":"fixture","ts":"` + audit.FormatLineTS(ts) + `"}`
+		}
+		return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Edit","tool_input":{"file_path":"` + file + `"},"record":"full"}`
+	}
+	cases := []struct {
+		name    string
+		first   []string
+		second  []string
+		needles []string
+	}{
+		{"different interior rows",
+			[]string{row(1000, "a.go", false), row(2000, "b.go", false), row(3000, "c.go", false)},
+			[]string{row(1000, "a.go", false), row(2500, "d.go", false), row(3000, "c.go", false)},
+			[]string{`"file_path":"a.go"`, `"file_path":"b.go"`, `"file_path":"c.go"`, `"file_path":"d.go"`}},
+		{"same rows encoded differently",
+			[]string{row(1000, "a.go", false), row(3000, "c.go", false)},
+			[]string{row(1000, "a.go", true), row(3000, "c.go", true)},
+			[]string{`"file_path":"a.go"`, `"file_path":"c.go"`}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, root := stateRepo(t)
+			sessions := filepath.Join(audit.ArchiveRoot(p), "sessions")
+			chunk := func(rows []string) []byte { return []byte(strings.Join(rows, "\n") + "\n") }
+			require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(sessions, "2026-11-04-fixture", audit.SessionChunkFile(1000, 3000)), chunk(tc.first)))
+			require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(sessions, "2026-11-05-fixture", audit.SessionChunkFile(1000, 3000)), chunk(tc.second)))
+
+			withheldCommit(t, root, "a.go")
+
+			for _, n := range tc.needles {
+				publishedOnce(t, root, n)
+			}
+		})
+	}
 }

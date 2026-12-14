@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -350,12 +351,28 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	}
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	var withheld []int64
+	// A row sealed in two archive directories is one row. Chunks of different
+	// dated directories can share their first and last timestamps and differ in
+	// an interior row or in how a row is encoded, and a copy is named by those
+	// endpoints; publishing each row once, by its canonical payload, leaves no
+	// two chunks with the same name and different bytes.
+	published := map[string]bool{}
 	for _, lines := range chunks {
 		var eligible []audit.Line
 		for _, l := range lines {
 			if !audit.Eligible(s, l) {
 				continue
 			}
+			canon, err := audit.CanonicalPayload(l.Raw)
+			if err != nil {
+				withheld = append(withheld, l.TS)
+				continue
+			}
+			key := fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(canon))
+			if published[key] {
+				continue
+			}
+			published[key] = true
 			if err := ctx.Err(); err != nil {
 				return pub, err
 			}
