@@ -380,7 +380,7 @@ func TestUntrackLocalInPersonalModeOnlyReportsTheLocalZone(t *testing.T) {
 	assert.Zero(t, out.Items, "a personal checkout stages nothing")
 	assert.Empty(t, stagedDeletions(t, dir))
 	require.Len(t, out.Residuals, 1)
-	assert.Contains(t, out.Residuals[0].Action, "git rm --cached -- "+local)
+	assert.Contains(t, out.Residuals[0].Action, "leave it tracked")
 	assert.NotEmpty(t, gitIn(t, dir, "ls-files", "--", obsolete), "the record tree is not touched")
 }
 

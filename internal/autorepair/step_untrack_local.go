@@ -390,7 +390,7 @@ func isImportLockName(rel string) bool {
 func trackedLocalResidual(rel string) Residual {
 	return actionableResidual("untrack-local", rel,
 		"the index tracks machine-local "+rel+"; a personal checkout never changes the index",
-		"run `git rm --cached -- "+rel+"` and commit, or leave it tracked")
+		"leave it tracked, or untrack it from a checkout that shares the repository's record (full mode); a personal checkout never does")
 }
 
 // holdBatch bounds the paths given to one git call when the candidates are

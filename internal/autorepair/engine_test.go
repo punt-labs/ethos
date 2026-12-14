@@ -824,7 +824,7 @@ func TestEnsureCurrentPersonalStampReportsTheTrackedLocalZone(t *testing.T) {
 	assert.NotEmpty(t, gitIn(t, r.store, "ls-files", "--", tracked), "a personal checkout never changes the index")
 	assert.FileExists(t, path, "the file stays on disk")
 	require.Len(t, res.Residuals, 1)
-	assert.Contains(t, res.Residuals[0].Action, "git rm --cached -- "+tracked)
+	assert.Contains(t, res.Residuals[0].Action, "leave it tracked")
 }
 
 // The legacy .gitignore block is what keeps an unmarked checkout in the

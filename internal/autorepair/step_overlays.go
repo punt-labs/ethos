@@ -8,8 +8,10 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/identity"
 )
 
+const stepOverlays = "overlays"
+
 func init() {
-	Register(Step{Name: "overlays", Scope: ScopeRepository, Run: runOverlays})
+	Register(Step{Name: stepOverlays, Scope: ScopeRepository, Run: runOverlays})
 }
 
 // runOverlays moves repository identity overlays from their pre-DES-079

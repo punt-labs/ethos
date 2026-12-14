@@ -969,8 +969,10 @@ func stoppedByBudget(ctx context.Context, err error) bool {
 // where repair is a no-op (Windows).
 var repairSupported = supported
 
-// personalSteps are the repository steps a personal checkout runs: the two
-// that write only .git/info/exclude and the local zone's own files. Every
+// personalSteps are the repository steps a personal checkout runs: the three
+// that write only .git/info/exclude and machine-local files (overlays moves the
+// untracked *.local.yaml credentials into the local zone and never touches the
+// index). Every
 // other repository step writes the shared tree, the index or the hooks, so a
 // personal pass leaves it; a step of both scopes then sees no repository.
-var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true}
+var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true, stepOverlays: true}
