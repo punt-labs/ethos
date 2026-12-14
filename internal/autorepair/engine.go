@@ -434,7 +434,6 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 
 	release, lerr := acquire(o.globalLockPath(global), o.lockWait)
 	if lerr != nil {
-		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
 		// Busy, or the lock file cannot be made: the holder is converting, or
 		// the next entry will. The caller continues.
 		return Result{}, nil
@@ -522,7 +521,6 @@ func cheapPass(ctx context.Context, names []string, roots resolve.Located, globa
 	}
 	release, lerr := acquire(o.globalLockPath(global), 0)
 	if lerr != nil {
-		newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger).Logf("engine", "guard-lock", nil, lerr)
 		return Result{}, nil // a hook never waits on a repair
 	}
 	defer release()
