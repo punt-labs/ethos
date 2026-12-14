@@ -201,8 +201,15 @@ func vendorRunner() mcp.VendorRunner {
 // boundary and dest rewritten under it. For --to, or a destination outside the
 // checkout, there is no boundary and vendor checks only the destination itself.
 func defaultDestBoundary(dest string) (boundary, resolved string, err error) {
-	store := currentRoots().Store
-	if vendorTo != "" || store == "" {
+	if vendorTo != "" {
+		return "", dest, nil
+	}
+	loc := currentRoots()
+	if err := loc.StoreFailure(); err != nil {
+		return "", "", fmt.Errorf("locating the repository store: %w", err)
+	}
+	store := loc.Store
+	if store == "" {
 		return "", dest, nil
 	}
 	rel, err := filepath.Rel(store, dest)
