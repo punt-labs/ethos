@@ -424,6 +424,14 @@ func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten
 			rewritten = append(rewritten, id)
 		}
 	}
+	if len(files) > 0 && len(failed) == 0 && ctx.Err() == nil {
+		// A retry finds the files already redacted and writes nothing, so it
+		// confirms the directory entries an earlier run could not.
+		if serr := syncDir(globalSessionsDir); serr != nil {
+			derr := &layout.InstallDurabilityError{Path: globalSessionsDir, Err: serr}
+			failed = append(failed, AuditImportFailure{Session: "sessions", Reason: derr.Error(), Err: derr})
+		}
+	}
 	return rewritten, failed, nil
 }
 
@@ -434,6 +442,13 @@ var redactLockBudget = 2 * time.Second
 // afterRedactRead runs between reading a file and installing its redacted copy;
 // a test appends an entry there to prove the lock excludes the append path.
 var afterRedactRead = func() {}
+
+// syncFile and syncDir make a redaction durable; tests replace them to inject a
+// failure that a real filesystem will not produce.
+var (
+	syncFile = (*os.File).Sync
+	syncDir  = syncDirectory
+)
 
 // redactFileInPlace rewrites file through a temporary file in its own
 // directory when any line changes under redaction, and reports whether it did.
@@ -469,6 +484,9 @@ func redactFileInPlace(ctx context.Context, file string) (bool, error) {
 	}
 	name := tmp.Name()
 	_, werr := tmp.Write(buf.Bytes())
+	if werr == nil {
+		werr = syncFile(tmp)
+	}
 	cerr := tmp.Close()
 	if err := errors.Join(werr, cerr, os.Chmod(name, info.Mode().Perm())); err != nil {
 		_ = os.Remove(name)
@@ -477,6 +495,11 @@ func redactFileInPlace(ctx context.Context, file string) (bool, error) {
 	if err := os.Rename(name, file); err != nil {
 		_ = os.Remove(name)
 		return false, fmt.Errorf("replacing %s: %w", file, err)
+	}
+	// The redaction is in place; until the directory entry is durable a crash
+	// can bring the credential back, so a failed sync is reported, not hidden.
+	if err := syncDir(filepath.Dir(file)); err != nil {
+		return true, &layout.InstallDurabilityError{Path: file, Err: err}
 	}
 	return true, nil
 }
