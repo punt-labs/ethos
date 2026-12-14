@@ -124,8 +124,10 @@ func TestHostLinkToNonRegularFileIsRefused(t *testing.T) {
 	}
 	_, err := Register(link, canonical)
 	require.ErrorIs(t, err, ErrNotRegular)
-	assert.NotErrorIs(t, err, ErrLinkEscapes, "a directory target is not an escape")
-	assert.Contains(t, err.Error(), "not a regular file")
+	assert.ErrorIs(t, err, ErrLinkEscapes, "every refusal matches the general sentinel")
+	assert.Contains(t, err.Error(), "resolves to a non-regular file")
+	assert.NotContains(t, err.Error(), "outside its own directory")
+	assert.Contains(t, err.Error(), "non-regular file")
 }
 
 // A failure to ask git is refused (fail closed) but is not reported as an
@@ -140,7 +142,7 @@ func TestHostLinkRefusalNamesAGitFailure(t *testing.T) {
 	t.Setenv("PATH", t.TempDir()) // no git: the lookup fails, not "not a repository"
 	_, err := Register(link, canonical)
 	require.ErrorIs(t, err, ErrUnverifiable)
-	assert.NotErrorIs(t, err, ErrLinkEscapes)
+	assert.ErrorIs(t, err, ErrLinkEscapes)
 	assert.NotContains(t, err.Error(), "resolves outside its own directory")
 	assert.Contains(t, err.Error(), "cannot verify "+link+" stays out of git data")
 	assert.Equal(t, "# a\n", read(t, filepath.Join(repo, "AGENTS.md")))
@@ -179,6 +181,26 @@ func TestHostLinkThroughAliasOfGitDirIsRefused(t *testing.T) {
 	require.NoError(t, os.Symlink("innocent/config", link))
 	_, err := Register(link, canonical)
 	require.ErrorIs(t, err, ErrLinkEscapes)
+	require.ErrorIs(t, err, ErrGitData)
+	assert.Contains(t, err.Error(), "resolves into git data")
+}
+
+// git prints the path followed by one newline; a path with a newline or a space is
+// still the path. A link to an ordinary file in such a checkout is allowed.
+func TestHostLinkInCheckoutWithTrailingSpaceIsAllowed(t *testing.T) {
+	repo := filepath.Join(physicalTempDir(t), "re\npo ")
+	require.NoError(t, os.Mkdir(repo, 0o755))
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git unavailable: %v: %s", err, out)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# a\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	added, err := Register(link, canonical)
+	require.NoError(t, err)
+	assert.True(t, added)
 }
 
 // A nested repository's git data (a submodule, a vendored clone) is not the

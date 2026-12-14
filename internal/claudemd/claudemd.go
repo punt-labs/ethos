@@ -33,14 +33,16 @@ var ErrUnclosedFence = errors.New("ends inside an unclosed code fence; close it 
 // host's own directory (TED-15, link-contained).
 var ErrLinkEscapes = errors.New("is a link that resolves outside its own directory")
 
-// ErrNotRegular reports a host link whose target exists and is not a regular
-// file (a directory, a device, a socket).
-var ErrNotRegular = errors.New("is a link to something that is not a regular file")
-
-// ErrUnverifiable reports a host link that could not be shown to stay out of
-// git's data, because git or the filesystem failed to answer. The write is
-// refused (fail closed) and the cause is wrapped.
-var ErrUnverifiable = errors.New("cannot verify that a link stays out of git data")
+// The refusals below each also match ErrLinkEscapes, with a message of their
+// own. ErrGitData: the target is inside git's data. ErrNotRegular: the target
+// exists and is a directory, device or socket. ErrUnverifiable: git or the
+// filesystem could not answer, so the link is refused (fail closed) and the
+// cause is wrapped.
+var (
+	ErrGitData      = errors.New("link resolves into git data")
+	ErrNotRegular   = errors.New("link resolves to a non-regular file")
+	ErrUnverifiable = errors.New("cannot verify that a link stays out of git data")
+)
 
 // Preflight returns an error wrapping ErrUnclosedFence when Register would
 // refuse to append line to the CLAUDE.md at path, so enable can refuse before
@@ -253,7 +255,10 @@ func contained(host, real string) error {
 		return fmt.Errorf("resolving directory of %s: %w", host, err)
 	}
 	unverifiable := func(err error) error {
-		return fmt.Errorf("cannot verify %s stays out of git data: %w: %w", host, err, ErrUnverifiable)
+		return &refusal{
+			msg:  fmt.Sprintf("cannot verify %s stays out of git data: %v; nothing was changed", host, err),
+			kind: ErrUnverifiable, cause: err,
+		}
 	}
 	rel, err := filepath.Rel(dir, real)
 	if err != nil {
@@ -267,7 +272,10 @@ func contained(host, real string) error {
 		return unverifiable(err)
 	}
 	if inGit {
-		return fmt.Errorf("%s %w: %s, which is git's own data; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+		return &refusal{
+			msg:  fmt.Sprintf("%s resolves into git data: %s; nothing was changed", host, escapeControl(real)),
+			kind: ErrGitData,
+		}
 	}
 	switch fi, err := os.Stat(real); {
 	case errors.Is(err, fs.ErrNotExist):
@@ -275,9 +283,26 @@ func contained(host, real string) error {
 	case err != nil:
 		return unverifiable(err)
 	case !fi.Mode().IsRegular():
-		return fmt.Errorf("%s %w: %s (%s); nothing was changed", host, ErrNotRegular, escapeControl(real), fi.Mode().Type())
+		return &refusal{
+			msg:  fmt.Sprintf("%s resolves to a non-regular file (%s): %s; nothing was changed", host, fi.Mode().Type(), escapeControl(real)),
+			kind: ErrNotRegular,
+		}
 	}
 	return nil
+}
+
+// refusal is a link refusal with its own message. It matches ErrLinkEscapes
+// (every refusal is one, for callers that test that) and its specific kind.
+type refusal struct {
+	msg   string
+	kind  error
+	cause error
+}
+
+func (r *refusal) Error() string { return r.msg }
+func (r *refusal) Unwrap() error { return r.cause }
+func (r *refusal) Is(t error) bool {
+	return t == ErrLinkEscapes || t == r.kind
 }
 
 // inGitDir reports whether real is inside any git data between it and dir. A
@@ -294,21 +319,24 @@ func contained(host, real string) error {
 // and (c) apply.
 func inGitDir(dir, real string) (bool, error) {
 	var guarded []os.FileInfo
-	out, err := gitenv.Run(gitenv.Spec{
-		Git: "git", Dir: dir, Env: gitenv.Parsed(),
-		Args: []string{"rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"},
-	})
-	switch {
-	case err == nil:
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			fi, err := os.Stat(strings.TrimSpace(line))
-			if err != nil {
-				return false, fmt.Errorf("git reported a git directory that cannot be examined: %w", err)
+	// One query per path: a path may hold a newline or edge spaces, so the
+	// output is never split or trimmed, only its one trailing newline removed.
+	for _, flag := range []string{"--git-dir", "--git-common-dir"} {
+		out, err := gitenv.Run(gitenv.Spec{
+			Git: "git", Dir: dir, Env: gitenv.Parsed(),
+			Args: []string{"rev-parse", "--path-format=absolute", flag},
+		})
+		if err != nil {
+			if notARepo(err) {
+				break
 			}
-			guarded = append(guarded, fi)
+			return false, fmt.Errorf("git could not report its directories: %w", err)
 		}
-	case !notARepo(err):
-		return false, fmt.Errorf("asking git where its directories are: %w", err)
+		fi, err := os.Stat(strings.TrimSuffix(string(out), "\n"))
+		if err != nil {
+			return false, fmt.Errorf("git reported a git directory that cannot be examined: %w", err)
+		}
+		guarded = append(guarded, fi)
 	}
 	for p := real; ; p = filepath.Dir(p) {
 		if strings.EqualFold(filepath.Base(p), ".git") || looksLikeGitDir(p) {
