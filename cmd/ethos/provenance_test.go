@@ -105,6 +105,10 @@ func TestProvenanceCLIVerifiesActualPartialCommitIndex(t *testing.T) {
 
 func TestProvenanceCLIStagedSelectionUsesActualIndex(t *testing.T) {
 	se, base, id := publicationFixtureCLI(t)
+	// The first command in a checkout no shared marker decides writes the
+	// clone-local exclude and says so once; the runs below must be silent.
+	_, stderr, exit := runCLI(t, se, "provenance", "verify-index", "--staged")
+	require.Equal(t, 0, exit, stderr)
 	for _, flags := range [][]string{nil, {"--json"}} {
 		args := append([]string{"provenance", "verify-index", "--staged"}, flags...)
 		stdout, stderr, exit := runCLI(t, se, args...)
@@ -112,7 +116,7 @@ func TestProvenanceCLIStagedSelectionUsesActualIndex(t *testing.T) {
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	}
-	_, _, exit := runCLI(t, se, "provenance", "verify-index")
+	_, _, exit = runCLI(t, se, "provenance", "verify-index")
 	assert.NotZero(t, exit, "explicit mode still requires a manifest")
 	stdout, stderr, exit := runCLI(t, se, "mission", "publish", id, "--base", base, "--json")
 	require.Equal(t, 0, exit, stderr)
