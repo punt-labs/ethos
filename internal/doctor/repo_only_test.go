@@ -185,6 +185,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 	// Nothing is exposed yet, but the next `ext set --local` would be.
 	t.Run("missing rule warns", func(t *testing.T) {
 		root := gitRepo(t)
+		markShared(t, root)
 		writeLocalExt(t, root)
 
 		r := CheckLocalExtNotTracked(root)
@@ -238,6 +239,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		} {
 			t.Run(rel, func(t *testing.T) {
 				root := gitRepo(t)
+				markShared(t, root)
 				require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"),
 					[]byte(GitignoreRule+"\n"), 0o644))
 				p := filepath.Join(root, filepath.FromSlash(rel))
@@ -266,6 +268,7 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 		} {
 			t.Run(rule, func(t *testing.T) {
 				root := gitRepo(t)
+				markShared(t, root)
 				require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"),
 					[]byte(rule+"\n"), 0o644))
 				writeLocalExt(t, root)
@@ -422,4 +425,12 @@ func (f failingStore) ExtList(handle string) ([]string, error) {
 		return nil, f.extErr
 	}
 	return f.IdentityStore.ExtList(handle)
+}
+
+// markShared writes the committed enabled marker, so the repository is on.
+func markShared(t *testing.T, root string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(resolve.ProjectEnabledFile))
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, nil, 0o644))
 }

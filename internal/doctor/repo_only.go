@@ -182,6 +182,14 @@ func CheckLocalExtNotTracked(repoRoot string) Result {
 			strings.Join(tracked, ", "))}
 	}
 
+	// Where ethos is off (opted out, never enabled, locally disabled) a missing
+	// rule is not a problem to fix: the check must not push the user to change
+	// a repository that declined (TED-23, TED-37). A tracked overlay above is a
+	// leaked secret whatever the state, so it stays a FAIL.
+	if state, serr := resolve.EffectiveEnablement(repoRoot); serr == nil && !state.Enabled {
+		return Result{Name: name, Status: "PASS", Detail: "not enabled here"}
+	}
+
 	// One predicate, shared with enable/setup/vendor: doctor must not call a
 	// repo protected that those commands would still write the rule into, or
 	// the operator gets a green check and a stageable secret.

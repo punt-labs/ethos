@@ -57,6 +57,8 @@ func TestCheckStorage(t *testing.T) {
 		g := filepath.Join(phys(t), "g")
 		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
 		store := phys(t)
+		require.NoError(t, os.MkdirAll(filepath.Join(store, ".punt-labs", "ethos"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(store, resolve.ProjectEnabledFile), nil, 0o644))
 		r := CheckStorage(resolve.Located{Store: store, Checkout: store}, g)
 		assert.Equal(t, "WARN", r.Status)
 		assert.Contains(t, r.Detail, "repository")
@@ -303,4 +305,37 @@ func TestCheckStorageLayoutWarnKeepsGlobalLines(t *testing.T) {
 	assert.Equal(t, "WARN", r.Status)
 	require.Len(t, r.Lines, 1)
 	assert.Contains(t, r.Lines[0], "do x")
+}
+
+// Where ethos is off, doctor must not ask the user to change the repository
+// (TED-23, TED-37): a missing repository stamp and a missing ignore rule are
+// the expected state, not a warning.
+func TestChecksDoNotNudgeWhereEthosIsOff(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+	}{
+		{"never enabled", nil},
+		{"opted out", []string{resolve.ProjectOptOutFile}},
+		{"locally disabled", []string{resolve.ProjectEnabledFile, resolve.LocalDisabledFile}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := gitRepo(t)
+			for _, rel := range tc.files {
+				p := filepath.Join(root, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, nil, 0o644))
+			}
+			g := filepath.Join(t.TempDir(), "g")
+			writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+			real, err := filepath.EvalSymlinks(root)
+			require.NoError(t, err)
+
+			ext := CheckLocalExtNotTracked(real)
+			assert.Equal(t, "PASS", ext.Status, ext.Detail)
+			assert.Equal(t, "not enabled here", ext.Detail)
+			st := CheckStorage(resolve.Located{Store: real, Checkout: real}, g)
+			assert.Equal(t, "PASS", st.Status, st.Detail)
+		})
+	}
 }

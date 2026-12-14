@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
@@ -52,7 +53,8 @@ func CheckStorage(loc resolve.Located, global string) Result {
 				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
 			}
 		}
-		if bad := stampProblem("repository", rs, rerr); bad != "" {
+		missingWhereOff := errors.Is(rerr, fs.ErrNotExist) && offHere(loc)
+		if bad := stampProblem("repository", rs, rerr); bad != "" && !missingWhereOff {
 			return Result{Name: name, Status: "WARN", Lines: residualLines(residuals), Detail: bad}
 		}
 		items += rs.Items
@@ -150,4 +152,21 @@ func stampProblem(which string, s autorepair.Stamp, err error) string {
 		return fmt.Sprintf("the %s store is at layout v%d, not v%d; see ~/.punt-labs/ethos/logs/ethos.log", which, s.Version, autorepair.LayoutVersion)
 	}
 	return ""
+}
+
+// offHere reports whether ethos is off in the checkout (opted out, never
+// enabled, locally disabled) and nothing is converting it: no repository stamp
+// is expected there, and doctor must not ask for one (TED-23, TED-37). A
+// checkout that still holds the legacy .gitignore block is being converted, so
+// its stamp is checked. An unreadable marker is not "off".
+func offHere(loc resolve.Located) bool {
+	if loc.CheckoutErr != nil || loc.Checkout == "" {
+		return false
+	}
+	state, err := resolve.EffectiveEnablement(loc.Checkout)
+	if err != nil || state.Enabled {
+		return false
+	}
+	legacy, err := enable.HasLegacyGitignoreBlock(loc.Checkout)
+	return err == nil && !legacy
 }
