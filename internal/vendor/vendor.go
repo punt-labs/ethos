@@ -55,6 +55,11 @@ type Options struct {
 	Apply        bool     // write; without it the run only plans
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
+
+	// DestBoundary is the resolved checkout root when Dest is the default
+	// inside it. Every component from it down to Dest must then be a real
+	// directory; without it only Dest itself is checked.
+	DestBoundary string
 }
 
 // ExtFile is one extension base file in the closure.
@@ -131,6 +136,9 @@ func New(src Sources, opts Options) (*Vendorer, error) {
 // --apply — writes the snapshot, its manifest, and verifies the result
 // before reporting success.
 func (v *Vendorer) Run() (*Plan, error) {
+	if err := v.checkDestRoot(); err != nil {
+		return nil, err
+	}
 	seeds, err := v.seeds()
 	if err != nil {
 		return nil, err
@@ -486,6 +494,42 @@ func rootHolding(roots []string, rel string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// checkDestRoot refuses a destination that a symlink could redirect, before
+// planning, copying or pruning touch it. Dest itself must not be a link; with a
+// DestBoundary, neither may any directory from the boundary down to Dest. A
+// component that does not exist yet ends the check: it will be created here.
+func (v *Vendorer) checkDestRoot() error {
+	dest := filepath.Clean(v.opts.Dest)
+	paths := []string{dest}
+	if b := filepath.Clean(v.opts.DestBoundary); v.opts.DestBoundary != "" {
+		rel, err := filepath.Rel(b, dest)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("vendor: destination %s is outside the checkout %s", dest, b)
+		}
+		paths = nil
+		p := b
+		if rel != "." {
+			for _, part := range strings.Split(rel, string(filepath.Separator)) {
+				p = filepath.Join(p, part)
+				paths = append(paths, p)
+			}
+		}
+	}
+	for _, p := range paths {
+		info, err := os.Lstat(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("vendor: checking destination %s: %w", p, err)
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("vendor: refusing destination %s: it is a symlink", p)
+		}
+	}
+	return nil
 }
 
 // checkSnapshotDestinations refuses a link in the destination path of any

@@ -83,6 +83,10 @@ func runVendor(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	boundary, dest, err := defaultDestBoundary(dest)
+	if err != nil {
+		return err
+	}
 	checks, checkRoots, err := vendorChecks(vendorRoots(is))
 	if err != nil {
 		return err
@@ -100,6 +104,7 @@ func runVendor(cmd *cobra.Command, args []string) error {
 		Team:         vendorTeam,
 		All:          vendorAll,
 		Dest:         dest,
+		DestBoundary: boundary,
 		Prune:        vendorPrune,
 		Apply:        vendorApply,
 		AllowExtKeys: vendorAllowExtKeys,
@@ -166,7 +171,12 @@ func vendorRunner() mcp.VendorRunner {
 			if destinationErr != nil {
 				return nil, destinationErr
 			}
-			opts.Dest = defaultDest
+			boundary, dest, err := defaultDestBoundary(defaultDest)
+			if err != nil {
+				return nil, err
+			}
+			opts.Dest = dest
+			opts.DestBoundary = boundary
 			opts.GuardChecks = true
 		}
 		v, err := vendor.New(sources, opts)
@@ -184,6 +194,26 @@ func vendorRunner() mcp.VendorRunner {
 		}
 		return plan, nil
 	}
+}
+
+// defaultDestBoundary pins the default destination to the resolved checkout
+// root, so vendor can refuse a link anywhere between the two. It returns the
+// boundary and dest rewritten under it. For --to, or a destination outside the
+// checkout, there is no boundary and vendor checks only the destination itself.
+func defaultDestBoundary(dest string) (boundary, resolved string, err error) {
+	store := currentRoots().Store
+	if vendorTo != "" || store == "" {
+		return "", dest, nil
+	}
+	rel, err := filepath.Rel(store, dest)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", dest, nil
+	}
+	real, err := filepath.EvalSymlinks(store)
+	if err != nil {
+		return "", "", fmt.Errorf("resolving checkout root %s: %w", store, err)
+	}
+	return real, filepath.Join(real, rel), nil
 }
 
 // vendorDest resolves where the snapshot is written: --to, else the
