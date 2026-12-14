@@ -215,8 +215,10 @@ func (s *scan) walkZone(table []layout.Entry, root, zone string) (bool, error) {
 		}
 		if _, _, ok := layout.ClassifyIn(table, rel); !ok {
 			s.files[rel] = true
-		} else if set, orphan := orphanSnapshot(root, rel); orphan {
+		} else if set, orphan, problem := orphanSnapshot(root, rel); orphan {
 			s.orphans[rel+" (no "+set+")"] = true
+		} else if problem != "" {
+			s.skipped[problem] = true
 		}
 		if layout.MisplacedLocal(rel) {
 			s.misplaced[rel] = true
@@ -295,13 +297,25 @@ func dropSameFile(files map[string]bool, root string, info os.FileInfo) error {
 // .punt-labs/ethos/checks/<slug>.yaml does not exist under root. It returns
 // the missing check set's path. checkset.LayeredStore reads a snapshot only for
 // an existing set, so an orphan is never used.
-func orphanSnapshot(root, rel string) (set string, orphan bool) {
+//
+// problem is set when the check set cannot be told present or absent: lstat
+// failed, or it is not a regular file (a directory, a symlink). Neither is
+// passed over, because the snapshot would then go unchecked.
+func orphanSnapshot(root, rel string) (set string, orphan bool, problem string) {
 	const dir = ".punt-labs/ethos/checks/snapshots/"
 	slug, ok := strings.CutSuffix(strings.TrimPrefix(rel, dir), ".yaml")
 	if !strings.HasPrefix(rel, dir) || !ok || strings.Contains(slug, "/") {
-		return "", false
+		return "", false, ""
 	}
 	set = ".punt-labs/ethos/checks/" + slug + ".yaml"
-	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(set)))
-	return set, errors.Is(err, fs.ErrNotExist)
+	info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(set)))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return set, true, ""
+	case err != nil:
+		return set, false, fmt.Sprintf("%s cannot be checked for %s: %v", set, rel, err)
+	case !info.Mode().IsRegular():
+		return set, false, fmt.Sprintf("%s is not a regular file, so %s cannot be paired with it", set, rel)
+	}
+	return set, false, ""
 }

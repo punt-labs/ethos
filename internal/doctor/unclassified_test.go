@@ -512,6 +512,31 @@ func TestCheckUnclassifiedFiles_SealCursorIsClassified(t *testing.T) {
 	assert.Equal(t, "PASS", r.Status, r.Detail)
 }
 
+// TestCheckUnclassifiedFiles_UnreadableCheckSetIsNotAMatch: a directory or a
+// symlink where the check set should be is not a set the snapshot can pair with
+// and not a missing one; the check must say so instead of passing.
+func TestCheckUnclassifiedFiles_UnreadableCheckSetIsNotAMatch(t *testing.T) {
+	for _, kind := range []string{"directory", "symlink"} {
+		t.Run(kind, func(t *testing.T) {
+			root := repoTemp(t)
+			touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+			set := filepath.Join(root, ".punt-labs", "ethos", "checks", "go-default.yaml")
+			if kind == "directory" {
+				require.NoError(t, os.MkdirAll(set, 0o755))
+			} else {
+				target := filepath.Join(t.TempDir(), "set.yaml")
+				require.NoError(t, os.WriteFile(target, nil, 0o644))
+				if err := os.Symlink(target, set); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			r := CheckUnclassifiedFiles(root)
+			assert.Equal(t, "WARN", r.Status, r.Detail)
+			assert.Contains(t, r.Detail, "checks/go-default.yaml is not a regular file")
+		})
+	}
+}
+
 // TestCheckUnclassifiedFiles_OrphanSnapshotWarns: a snapshot is read only for
 // an existing check set of the same slug, so one without it (renamed or
 // deleted set, a typo) is classified but dead, and the check says so.
