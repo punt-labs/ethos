@@ -444,9 +444,10 @@ var chokePoints = map[string]bool{
 // bytes redacted nor raw.
 var guardPassThrough = map[string]int{"internal/mission.guardWrite": 1}
 
-// redactorConstructors names the functions whose first result is a value of
-// the named type, so a variable assigned from one has that type.
-var redactorConstructors = map[string]string{"NewPathRedactor": "PathRedactor"}
+// redactorConstructors names, as "<dir>.<Func>", the functions whose first
+// result is a value of the named type, so a variable assigned from one has
+// that type. A constructor of the same name in another package earns nothing.
+var redactorConstructors = map[string]string{"internal/mission.NewPathRedactor": "PathRedactor"}
 
 // osWritePrims are the os functions that create or move a file. Any
 // reference to one counts as a write, called or held as a value.
@@ -537,12 +538,22 @@ func scanFuncs(t *testing.T, sources map[string]string) map[string]*funcInfo {
 					if !ok || len(vs.Values) == 0 {
 						continue
 					}
-					fi := newFuncInfo(fields)
-					fi.key = p.dir + "." + vs.Names[0].Name
-					for _, v := range vs.Values {
-						fi.scan(p.dir, p.imports, v)
+					// "var a, b = f, g" declares two functions: record each name
+					// with its own initializer, so a writer is not hidden behind
+					// an exempt neighbour. With one multi-value initializer
+					// every name shares it.
+					for i, name := range vs.Names {
+						fi := newFuncInfo(fields)
+						fi.key = p.dir + "." + name.Name
+						if len(vs.Values) == len(vs.Names) {
+							fi.scan(p.dir, p.imports, vs.Values[i])
+						} else {
+							for _, v := range vs.Values {
+								fi.scan(p.dir, p.imports, v)
+							}
+						}
+						mergeFunc(out, fi)
 					}
-					mergeFunc(out, fi)
 				}
 			}
 		}
@@ -672,7 +683,7 @@ func (fi *funcInfo) scan(dir string, imports map[string]string, node ast.Node) {
 			noteParams(fi, n.Type.Params)
 		case *ast.AssignStmt:
 			noteAssign(fi, n.Lhs, n.Rhs)
-			fi.noteTypes(n.Lhs, n.Rhs)
+			fi.noteTypes(dir, imports, n.Lhs, n.Rhs)
 		case *ast.RangeStmt:
 			noteAssign(fi, []ast.Expr{n.Key, n.Value}, []ast.Expr{n.X})
 		case *ast.ValueSpec:
@@ -689,7 +700,7 @@ func (fi *funcInfo) scan(dir string, imports map[string]string, node ast.Node) {
 				}
 			}
 			noteAssign(fi, lhs, n.Values)
-			fi.noteTypes(lhs, n.Values)
+			fi.noteTypes(dir, imports, lhs, n.Values)
 			if len(n.Values) == 0 {
 				for _, id := range n.Names {
 					fi.zero[id.Name] = true
@@ -759,7 +770,7 @@ func (fi *funcInfo) typeOf(e ast.Expr) string {
 // noteTypes records the types and files that an assignment shows: a composite
 // literal, a constructor in redactorConstructors, and os.OpenFile, Create or
 // CreateTemp for a file.
-func (fi *funcInfo) noteTypes(lhs, rhs []ast.Expr) {
+func (fi *funcInfo) noteTypes(dir string, imports map[string]string, lhs, rhs []ast.Expr) {
 	if len(lhs) == 0 {
 		return
 	}
@@ -779,11 +790,11 @@ func (fi *funcInfo) noteTypes(lhs, rhs []ast.Expr) {
 	case *ast.CallExpr:
 		switch fn := x.Fun.(type) {
 		case *ast.Ident:
-			if tn := redactorConstructors[fn.Name]; tn != "" {
+			if tn := redactorConstructors[dir+"."+fn.Name]; tn != "" {
 				fi.types[first.Name] = tn
 			}
 		case *ast.SelectorExpr:
-			if tn := redactorConstructors[fn.Sel.Name]; tn != "" {
+			if tn := redactorConstructors[selectorPkg(fn, imports)+"."+fn.Sel.Name]; tn != "" {
 				fi.types[first.Name] = tn
 			}
 			if p, ok := fn.X.(*ast.Ident); ok && p.Name == "os" &&
@@ -792,6 +803,15 @@ func (fi *funcInfo) noteTypes(lhs, rhs []ast.Expr) {
 			}
 		}
 	}
+}
+
+// selectorPkg returns the package directory that the qualifier of fn names,
+// or "" when the qualifier is not an imported package.
+func selectorPkg(fn *ast.SelectorExpr, imports map[string]string) string {
+	if p, ok := fn.X.(*ast.Ident); ok {
+		return imports[p.Name]
+	}
+	return ""
 }
 
 // noteAssign records, for each identifier on the left, the expression
@@ -1451,10 +1471,15 @@ func (d Doc) Content() string { return d.s }
 		{"F redacted plus raw concatenated", `func Stray(s string, b []byte) error { return os.WriteFile("y", []byte(RedactRecord(s)+string(b)), 0o600) }`},
 		{"G unrelated Content method", `func Stray(d Doc) error { return os.WriteFile("y", []byte(d.Content()), 0o600) }`},
 		{"H a redaction call elsewhere excuses an OpenFile write", `func Stray(s string, b []byte) { _ = RedactRecord(s); f, _ := os.OpenFile("y", 0, 0); f.Write(b) }`},
+		{"I second name of a grouped var next to an exempt one", `var Ok, Stray = func() error { return os.WriteFile("z", nil, 0o600) }, func(b []byte) error { return os.WriteFile("y", b, 0o600) }`},
+		{"J constructor of the same name in another package", "func NewPathRedactor() Doc { return Doc{} }\nfunc Stray(s string) error { r := NewPathRedactor(); return os.WriteFile(\"y\", []byte(r.Content()), 0o600) }"},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			reg := registry()
+			if strings.HasPrefix(row.name, "I ") {
+				reg["internal/p.Ok"] = exempt("test: the first name of the group")
+			}
 			if strings.HasPrefix(row.name, "E ") {
 				reg["internal/p.Helper"] = checkpoint("Inner") // a checkpoint that passes its payload on, with no index
 			}
