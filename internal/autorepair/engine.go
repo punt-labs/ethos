@@ -507,6 +507,12 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 				"untrack it from a checkout that shares the repository record (full mode), or remove it from the repository"))
 			continue
 		}
+		if o.personal && !stampIgnored(ctx, roots, t.path) {
+			// The defeat is already a residual (step gitignore, local-zone); the
+			// stamp is withheld so the next command looks again.
+			log.Logf("engine", "stamp-not-ignored", []string{t.path}, nil)
+			continue
+		}
 		if werr := WriteStamp(t.path, s, t.ensure); werr != nil {
 			log.Logf("engine", "write-stamp", []string{t.path}, werr)
 		}

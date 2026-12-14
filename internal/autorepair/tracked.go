@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
@@ -82,4 +83,33 @@ func stampTracked(ctx context.Context, roots resolve.Located, path string) bool 
 func ServesRepository(roots resolve.Located) bool {
 	r, _ := repositoryTarget(roots)
 	return r != nil
+}
+
+// stampIgnored reports whether the stamp at path may be written by a personal
+// pass: a stamp outside any repository is ethos's own, and one inside the
+// repository's local zone must be proven ignored, or git add -A stages it. A
+// question git cannot answer counts as not ignored.
+func stampIgnored(ctx context.Context, roots resolve.Located, path string) bool {
+	dir := roots.Store
+	if dir == "" || roots.Err() != nil {
+		return true
+	}
+	inside := false
+	for _, root := range []string{dir, realPath(dir)} {
+		if rel, err := filepath.Rel(root, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			inside = true
+		}
+	}
+	if !inside {
+		return true // the global store's stamp is ethos's own
+	}
+	ignored, err := enable.LocalZoneIgnored(ctx, dir)
+	return err == nil && ignored
+}
+
+func realPath(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		return real
+	}
+	return p
 }

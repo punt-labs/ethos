@@ -1078,3 +1078,23 @@ func TestPersonalGuardReportsAnUnusableLock(t *testing.T) {
 	}
 	assert.True(t, found, "residuals: %+v", res.Residuals)
 }
+
+// A personal pass writes its layout stamp only where the stamp's directory is
+// proven ignored: a negation in .gitignore that defeats the exclude leaves the
+// stamp withheld, as git add -A would stage it. The global stamp is unaffected.
+func TestEnsurePersonalWithholdsTheStampWhereTheLocalZoneIsNotIgnored(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("!.punt-labs/local/\n"), 0o644))
+	res, err := Ensure(WithPersonalCheckout(t.Context()), r.roots, r.global)
+	require.NoError(t, err)
+	policy, perr := r.roots.Layout()
+	require.NoError(t, perr)
+	assert.NoFileExists(t, PersonalRepositoryStampPath(policy), "the stamp was written where git would stage it")
+	assert.FileExists(t, GlobalStampPath(r.global), "the global pass still stamps")
+	var withheld bool
+	for _, rs := range res.Residuals {
+		withheld = withheld || rs.ID == "local-zone"
+	}
+	assert.True(t, withheld, "the defeat stays reported: %+v", res.Residuals)
+}
