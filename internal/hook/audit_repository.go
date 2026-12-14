@@ -506,61 +506,73 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		if len(eligible) == 0 {
 			continue
 		}
-		all := make([]audit.Line, len(eligible))
-		for i, r := range eligible {
-			all[i] = r.l
-		}
 		name := func(ls []audit.Line) string {
 			return filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, ls[0].TS, ls[len(ls)-1].TS))
 		}
-		path, data := name(all), auditLinesBytes(all)
+		// Only rows HEAD does not hold are candidates, under any name.
+		var fresh []row
+		for _, r := range eligible {
+			if !published[r.key] {
+				fresh = append(fresh, r)
+			}
+		}
+		if len(fresh) == 0 {
+			continue
+		}
+		lines := make([]audit.Line, len(fresh))
+		for i, r := range fresh {
+			lines[i] = r.l
+		}
+		path, data := name(lines), auditLinesBytes(lines)
 		taken, err := nameTaken(p, path, data)
 		if err != nil {
 			return pub, err
 		}
-		if have, err := os.ReadFile(path); taken || err != nil || !bytes.Equal(have, data) {
-			var fresh []row
-			for _, r := range eligible {
-				if !published[r.key] {
-					fresh = append(fresh, r)
-				}
-			}
-			if len(fresh) == 0 {
-				continue
-			}
-			lines := make([]audit.Line, len(fresh))
-			for i, r := range fresh {
-				lines[i] = r.l
-			}
-			path, data = name(lines), auditLinesBytes(lines)
-			if taken, err = nameTaken(p, path, data); err != nil {
+		if !taken {
+			// A path HEAD holds is never staged again, even with these bytes: a
+			// user may have removed it from the index on purpose.
+			held, err := headHolds(p, path)
+			if err != nil {
 				return pub, err
 			}
-			if taken {
-				// A name never blocks a commit and never overwrites: the
-				// chunk's fresh rows go one per file, each named by its own
-				// timestamp, and a row whose own name is taken too stays in
-				// the local archive and is reported.
+			if held {
 				for _, r := range fresh {
-					one, oneData := name([]audit.Line{r.l}), auditLinesBytes([]audit.Line{r.l})
-					oneTaken, err := nameTaken(p, one, oneData)
-					if err != nil {
-						return pub, err
-					}
-					if oneTaken {
-						withheld = append(withheld, r.l.TS)
-						collided[r.l.TS] = true
-						continue
-					}
 					published[r.key] = true
-					if err := emit(one, oneData); err != nil {
-						return pub, err
-					}
 				}
 				continue
 			}
 		}
-		for _, r := range eligible {
+		if taken {
+			// A name never blocks a commit and never overwrites: the chunk's
+			// fresh rows go one per file, each named by its own timestamp, and a
+			// row whose own name is taken too stays in the local archive and is
+			// reported.
+			for _, r := range fresh {
+				one, oneData := name([]audit.Line{r.l}), auditLinesBytes([]audit.Line{r.l})
+				oneTaken, err := nameTaken(p, one, oneData)
+				if err != nil {
+					return pub, err
+				}
+				if oneTaken {
+					withheld = append(withheld, r.l.TS)
+					collided[r.l.TS] = true
+					continue
+				}
+				published[r.key] = true
+				held, err := headHolds(p, one)
+				if err != nil {
+					return pub, err
+				}
+				if held {
+					continue
+				}
+				if err := emit(one, oneData); err != nil {
+					return pub, err
+				}
+			}
+			continue
+		}
+		for _, r := range fresh {
 			published[r.key] = true
 		}
 		if err := emit(path, data); err != nil {

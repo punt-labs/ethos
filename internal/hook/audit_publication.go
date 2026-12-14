@@ -728,6 +728,30 @@ func nameTaken(p layout.Policy, file string, data []byte) (bool, error) {
 	return recordedDiffers(env, checkout, filepath.ToSlash(rel), data)
 }
 
+// headHolds reports whether HEAD has an entry at file. A path HEAD holds is
+// history: the seal never stages it again, whether or not the index still has it
+// (a user may have removed it from the index on purpose).
+func headHolds(p layout.Policy, file string) (bool, error) {
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	hasHead, err := headExists(env, checkout)
+	if err != nil || !hasHead {
+		return false, err
+	}
+	rel, err := filepath.Rel(checkout, file)
+	if err != nil {
+		return false, err
+	}
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", filepath.ToSlash(rel)}})
+	if err != nil {
+		return false, fmt.Errorf("reading %s in HEAD: %w", rel, err)
+	}
+	return len(out) > 0, nil
+}
+
 // headExists reports whether the repository has a commit. An unborn branch has
 // a HEAD that names nothing, and every staged path is then new.
 func headExists(env []string, checkout string) (bool, error) {

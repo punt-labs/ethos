@@ -308,7 +308,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.appendPolicyAudit":          guardOnly("appends the entry handleAuditLog built through buildAuditEntryNote, which redacted the tool input, and guards the line again with guardAuditLineFull", "guardAuditLineFull", "StampEligibility", "AppendSession"),
 	"internal/hook.sealPolicyStream":           guardOnly("seals the live file's lines, which every audit writer redacted; the namespace line guard from LiveLineGuard checks them again", "LiveLineGuard", "RedactLive", "RedactLiveUntil", "guard", "payloadChanged", "writePendingPolicyChunk"),
 	"internal/hook.payloadChanged":             checkpoint("CanonicalPayload", "Equal"),
-	"internal/hook.prepareStreamPublication":   guardOnly("writes only the rows guardChanges kept, as new files at names no work-tree, index or HEAD entry holds; it never replaces or removes an existing copy", "LiveLineGuard", "guardChanges", "WriteLocalAtomic"),
+	"internal/hook.prepareStreamPublication":   guardOnly("writes only the rows guardChanges kept, as new files at names no work-tree, index or HEAD entry holds, and never at a path HEAD holds even with the same bytes (headHolds); it never replaces or removes an existing copy", "LiveLineGuard", "guardChanges", "WriteLocalAtomic"),
 	"internal/hook.guardChanges":               checkpoint("CanonicalPayload", "guard", "Equal", "nonObjectToolInput"),
 	"internal/hook.copyHoldsChange":            checkpoint("guardChanges"),
 	"internal/hook.emitAuditSentinel":          guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, inside an AppendMonotonic callback the scan cannot follow, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote", "AppendMonotonic"),
