@@ -34,19 +34,46 @@ var sealDiag io.Writer = os.Stderr
 // those rows (SealResult.Acknowledge).
 type withheldCursor struct {
 	policy layout.Policy
+	stream audit.Stream
 	path   string
 	known  []int64
 }
 
+// save writes the record. The snapshot in c may be old: another seal can have
+// saved rows since it was read, so under the stream lock the file is read again
+// and the two are merged, never replaced.
 func (c withheldCursor) save() error {
-	b, err := json.Marshal(c.known)
-	if err != nil {
-		return fmt.Errorf("encoding withheld-row record: %w", err)
-	}
-	if err := audit.ReplaceLocalFile(c.policy, c.path, b); err != nil {
-		return fmt.Errorf("saving withheld-row record %s: %w", c.path, err)
-	}
-	return nil
+	return audit.WithStreamLock(c.policy, c.stream, func() error {
+		known := c.known
+		raw, err := os.ReadFile(c.path)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return fmt.Errorf("reading withheld-row record %s: %w", c.path, err)
+		default:
+			var saved []int64
+			// A damaged record holds nothing worth keeping; c.known replaces it.
+			if json.Unmarshal(raw, &saved) == nil {
+				seen := make(map[int64]bool, len(known))
+				for _, ts := range known {
+					seen[ts] = true
+				}
+				for _, ts := range saved {
+					if !seen[ts] {
+						known = append(known, ts)
+					}
+				}
+			}
+		}
+		b, err := json.Marshal(known)
+		if err != nil {
+			return fmt.Errorf("encoding withheld-row record: %w", err)
+		}
+		if err := audit.ReplaceLocalFile(c.policy, c.path, b); err != nil {
+			return fmt.Errorf("saving withheld-row record %s: %w", c.path, err)
+		}
+		return nil
+	})
 }
 
 // pendingWithheld returns the timestamps in ts that no earlier caller has shown,
@@ -104,7 +131,7 @@ func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) (
 	if len(fresh) == 0 {
 		return nil, nil, nil
 	}
-	return fresh, &withheldCursor{policy: p, path: cursorPath, known: known}, nil
+	return fresh, &withheldCursor{policy: p, stream: s, path: cursorPath, known: known}, nil
 }
 
 // treeEntry is one file of the index or of HEAD: its git mode and blob id.
