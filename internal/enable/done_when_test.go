@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,15 +25,15 @@ func TestRepositoryDepositedGuidesMatchEmbeddedSources(t *testing.T) {
 }
 
 // A second enable writes nothing (PL-2027: the guide was rewritten on every
-// run). Every file the first run produced keeps its bytes and its mtime.
+// run). Every file the first run produced keeps its bytes and its inode: every write is an atomic rename onto a new inode.
 func TestRepeatEnableRewritesNothing(t *testing.T) {
 	root := gitRepo(t)
 	_, err := Enable(root)
 	require.NoError(t, err)
 
 	type state struct {
-		data  string
-		mtime time.Time
+		data string
+		info os.FileInfo
 	}
 	snapshot := func() map[string]state {
 		out := map[string]state{}
@@ -56,13 +55,12 @@ func TestRepeatEnableRewritesNothing(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			out[path] = state{string(data), info.ModTime()}
+			out[path] = state{string(data), info}
 			return nil
 		}))
 		return out
 	}
 	before := snapshot()
-	time.Sleep(20 * time.Millisecond) // a rewrite must be visible in the mtime
 	_, err = Enable(root)
 	require.NoError(t, err)
 	after := snapshot()
@@ -72,7 +70,7 @@ func TestRepeatEnableRewritesNothing(t *testing.T) {
 		now, ok := after[path]
 		require.True(t, ok, "%s disappeared", path)
 		assert.Equal(t, was.data, now.data, "%s changed", path)
-		assert.True(t, was.mtime.Equal(now.mtime), "%s was rewritten (mtime %v -> %v)", path, was.mtime, now.mtime)
+		assert.True(t, os.SameFile(was.info, now.info), "%s was rewritten (new inode)", path)
 	}
 	assert.Equal(t, len(before), len(after), "a repeat run created files")
 }
