@@ -113,3 +113,23 @@ func TestCLI_PersonalDisableWithALegacyBlockLeavesTrackedFilesAlone(t *testing.T
 	require.NoError(t, err, string(out))
 	assert.Empty(t, strings.TrimSpace(string(out)), "a tracked file changed")
 }
+
+// A project enable in a checkout the user disabled personally leaves it off
+// (TED-24); the command says so instead of claiming the checkout is on, and
+// the marker stays.
+func TestCLI_ProjectEnableSaysTheCheckoutStaysOffAfterAPersonalDisable(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	for _, args := range [][]string{{"enable"}, {"disable"}} {
+		_, stderr, code := runCLI(t, se, args...)
+		require.Equal(t, 0, code, "%v: %s", args, stderr)
+	}
+	stdout, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	require.Equal(t, 0, code, stderr)
+	assert.Contains(t, stdout, "stays off")
+	assert.Contains(t, stdout, ".punt-labs/local/ethos/disabled")
+	assert.Contains(t, stdout, "`ethos enable`")
+	assert.FileExists(t, filepath.Join(se.repo, ".punt-labs", "local", "ethos", "disabled"), "the marker is not deleted")
+}

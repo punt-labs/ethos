@@ -741,3 +741,13 @@ func removeCreatedHost(rep *Report, tx *fileTransaction, root string, emptied bo
 	}
 	rep.step("host", "done", "deleted "+localHost+" (ethos created it and it held only the ethos import)")
 }
+
+// StaysOffNote says why a project enable leaves the checkout off: a personal
+// disable wrote the local disabled marker, which only a personal enable removes
+// (TED-24, TED-9). It is empty when no such marker exists.
+func StaysOffNote(checkout string) string {
+	if _, err := os.Lstat(filepath.Join(checkout, resolve.LocalDisabledFile)); err != nil {
+		return ""
+	}
+	return "this checkout stays off because of " + resolve.LocalDisabledFile + "; `ethos enable` turns it on here" // msgguard: allow the user chooses a personal enable to turn the checkout on
+}

@@ -75,7 +75,13 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	return enablementStatus(nil, nil, req, loc)
+	res, serr := enablementStatus(nil, nil, req, loc)
+	if scope == "project" && enabling && serr == nil && !res.IsError {
+		if note := enable.StaysOffNote(loc.Checkout); note != "" {
+			res.Content = append(res.Content, mcplib.NewTextContent(note))
+		}
+	}
+	return res, serr
 }
 
 func enablementStatus(_ *Handler, _ context.Context, _ mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {

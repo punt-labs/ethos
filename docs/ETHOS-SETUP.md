@@ -52,6 +52,9 @@ hook configuration. Disable with the same scope, or use plain
 configuration. Guides, config, and audit data stay on disk. Project
 disable protects Git hooks used by another enabled worktree unless
 `--force` is supplied. Use `ethos status` to check the effective state.
+Personal disable writes the local `disabled` marker even where no shared
+marker exists, so an older repo's legacy `.gitignore` block is not converted;
+a later project enable leaves this checkout off until a personal `ethos enable`.
 
 ## `ethos setup` — populate this repo's identities + team
 

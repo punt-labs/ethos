@@ -343,3 +343,27 @@ func toolResultText(t *testing.T, res *mcplib.CallToolResult) string {
 	}
 	return b.String()
 }
+
+// The MCP enablement tool says the same when a project enable leaves the
+// checkout off because of a personal disable.
+func TestMCPProjectEnableSaysTheCheckoutStaysOffAfterAPersonalDisable(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := t.TempDir()
+	gitInitDir(t, dir, home)
+	for _, args := range []map[string]any{
+		{"action": "enable"}, {"action": "disable"}, {"action": "enable", "scope": "project"},
+	} {
+		res := mcpCallTool(t, dir, "enablement", args)
+		if args["scope"] != "project" {
+			require.False(t, res.IsError, toolResultText(t, res))
+			continue
+		}
+		require.False(t, res.IsError, toolResultText(t, res))
+		text := toolResultText(t, res)
+		assert.Contains(t, text, "stays off")
+		assert.Contains(t, text, ".punt-labs/local/ethos/disabled")
+		assert.Contains(t, text, "`ethos enable`")
+	}
+	assert.FileExists(t, filepath.Join(dir, ".punt-labs", "local", "ethos", "disabled"))
+}

@@ -352,6 +352,10 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		rep.step("marker", "done", markerRel)
 	}
 
+	if note := StaysOffNote(repoRoot); note != "" {
+		rep.step("local", "off", note)
+	}
+
 	hint, warning := configStatus(storeRoot)
 	if warning != "" {
 		rep.Warnings = append(rep.Warnings, warning)

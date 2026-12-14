@@ -147,7 +147,10 @@ Git's clone-local `info/exclude` instead of editing shared `.gitignore`.
 Local integration paths must be untracked. If the project is already enabled,
 personal disable adds an
 ignored `disabled` marker and personal enable removes it. Neither command
-changes the shared guide, settings, or Git hooks.
+changes the shared guide, settings, or Git hooks. Personal disable writes the
+local `disabled` marker even where no shared marker exists, so an older repo's
+legacy `.gitignore` block is not converted; a later project enable leaves this
+checkout off until a personal `ethos enable`.
 
 `ethos status` and `ethos doctor` report effective enablement and the
 deciding marker. In order of precedence: project opt-out, personal disabled,
