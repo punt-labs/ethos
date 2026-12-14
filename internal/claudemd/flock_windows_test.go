@@ -3,6 +3,7 @@
 package claudemd
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -36,4 +37,22 @@ func TestWindowsLockExcludesASecondHandle(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("second handle never got the lock after release")
 	}
+}
+
+// A sibling lock that is a link is refused, not followed: the handle that is
+// locked is the one that was checked. Skipped where the account cannot create
+// symbolic links.
+func TestWindowsOpenLockRefusesALink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "elsewhere")
+	require.NoError(t, os.WriteFile(target, nil, 0o600))
+	lock := filepath.Join(dir, ".CLAUDE.md.punt-import.lock")
+	if err := os.Symlink(target, lock); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	f, err := openLock(lock)
+	if err == nil {
+		_ = f.Close()
+	}
+	require.Error(t, err)
 }

@@ -30,14 +30,31 @@ func funlock(f *os.File) error {
 	return nil
 }
 
-// openLock refuses a lock that is a link or other reparse point, since
-// os.OpenFile on Windows follows it. The check and the open are two steps, so
-// it narrows the window and does not close it.
+// openLock opens the sibling lock without following a link: the file is opened
+// as itself (FILE_FLAG_OPEN_REPARSE_POINT), and the opened handle is refused if
+// it is a reparse point or a directory. The check is made on the handle that is
+// then locked, so no replacement between a check and an open can redirect it.
 func openLock(path string) (*os.File, error) {
-	if fi, err := os.Lstat(path); err == nil && !fi.Mode().IsRegular() {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, fmt.Errorf("lock %s: %w", path, err)
+	}
+	h, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_ALWAYS,
+		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		_ = windows.CloseHandle(h)
+		return nil, &os.PathError{Op: "stat", Path: path, Err: err}
+	}
+	if info.FileAttributes&(windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_DIRECTORY) != 0 {
+		_ = windows.CloseHandle(h)
 		return nil, fmt.Errorf("lock %s is not a regular file", path)
 	}
-	return os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	return os.NewFile(uintptr(h), path), nil
 }
 
 // tryflock takes the exclusive lock without waiting; it reports false when
