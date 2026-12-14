@@ -2,6 +2,7 @@ package claudemd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -84,4 +85,43 @@ func TestHostLinkBelowItsDirectoryIsFollowed(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, wrote)
 	assert.Equal(t, "# agents\n"+canonical+"\n", read(t, target))
+}
+
+// A link into git's own data would make an import edit rewrite repository
+// policy or a hook that git then runs.
+func TestHostLinkIntoGitDirIsRefused(t *testing.T) {
+	for _, rel := range []string{".git/config", ".git/hooks/pre-commit"} {
+		t.Run(rel, func(t *testing.T) {
+			repo := physicalTempDir(t)
+			if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+				t.Skipf("git unavailable: %v: %s", err, out)
+			}
+			target := filepath.Join(repo, filepath.FromSlash(rel))
+			require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
+			require.NoError(t, os.WriteFile(target, []byte("[core]\n"), 0o755))
+			link := filepath.Join(repo, "CLAUDE.md")
+			if err := os.Symlink(rel, link); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			for name, call := range map[string]func() error{
+				"Preflight": func() error { return Preflight(link, canonical) },
+				"Register":  func() error { _, err := Register(link, canonical); return err },
+			} {
+				err := call()
+				require.ErrorIs(t, err, ErrLinkEscapes, name)
+			}
+			assert.Equal(t, "[core]\n", read(t, target))
+		})
+	}
+}
+
+func TestHostLinkToNonRegularFileIsRefused(t *testing.T) {
+	repo := physicalTempDir(t)
+	require.NoError(t, os.Mkdir(filepath.Join(repo, "docs"), 0o755))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("docs", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
 }

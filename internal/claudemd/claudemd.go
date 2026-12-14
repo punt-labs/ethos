@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/textscan"
 )
@@ -240,10 +241,46 @@ func contained(host, real string) error {
 		return fmt.Errorf("resolving directory of %s: %w", host, err)
 	}
 	rel, err := filepath.Rel(dir, real)
-	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) &&
+		!inGitDir(dir, real, rel) && regularOrAbsent(real) {
 		return nil
 	}
 	return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+}
+
+// regularOrAbsent is false for a target that exists and is not a regular file.
+func regularOrAbsent(real string) bool {
+	fi, err := os.Stat(real)
+	return err != nil || fi.Mode().IsRegular()
+}
+
+// inGitDir reports whether real is inside git's own data: a `.git` path
+// component below dir, or the git dir or common dir git reports for dir. A
+// link into .git/hooks or .git/config would make an import edit run code or
+// change repository policy.
+func inGitDir(dir, real, rel string) bool {
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if part == ".git" {
+			return true
+		}
+	}
+	out, err := gitenv.Run(gitenv.Spec{
+		Git: "git", Dir: dir, Env: gitenv.Parsed(),
+		Args: []string{"rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"},
+	})
+	if err != nil {
+		return false // not a repository: no git dir to protect
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		g, err := filepath.EvalSymlinks(strings.TrimSpace(line))
+		if err != nil {
+			continue
+		}
+		if r, err := filepath.Rel(g, real); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // escapeControl quotes control characters so a hostile file name cannot forge
