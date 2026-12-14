@@ -37,7 +37,7 @@ var guardedSinks = map[string]string{
 	"internal/mission.Store.appendTraceLine":                   "guardWrite",
 	"internal/mission.Store.prepareTraceSummary":               "guardWrite",
 	"internal/hook.sealPolicyStream":                           "guard",
-	"internal/hook.prepareStreamPublication":                   "guard",
+	"internal/hook.prepareStreamPublication":                   "guardChanges",
 	"internal/mission.ReplaceRecordFile":                       "guardWrite",
 	"internal/auditimport.migrateAuditSession":                 "guard",
 	"internal/audit.QuarantineLocal":                           "recoverLines",

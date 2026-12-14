@@ -157,7 +157,9 @@ func runMissionCorrect(cmd *cobra.Command, idOrPrefix string) error {
 	// caller reading only stdout must not be blind to a durability
 	// warning that a human running interactively would see on stderr.
 	if p, ok := ms.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, "mission correct", res)
+		if sErr != nil {
 			msg := fmt.Sprintf("sealing mission log: %v", sErr)
 			addMissionSealWarning(&outcome, "mission correct: "+msg)
 		}

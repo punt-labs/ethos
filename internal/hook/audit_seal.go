@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 )
 
@@ -37,9 +39,80 @@ type SealResult struct {
 	// guard would change them now, not reported by an earlier run. They stay in
 	// the local archive.
 	Withheld int
+	// WithheldRows names those rows, by stream and timestamp.
+	WithheldRows []WithheldRow
+	// Unstaged lists the staged publication copies, relative to the checkout,
+	// that held a row the guard would change and were dropped from the index.
+	Unstaged []string
+	// Replaced lists the publication copies, relative to the checkout, that held
+	// such a row and were rewritten without it.
+	Replaced []string
+	// InHistory lists committed publication copies, relative to the checkout,
+	// that hold such a row. They are shared history: the seal leaves them.
+	InHistory []string
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
+
+	// cursors hold the withheld-row records to save once a caller has shown the
+	// Notice, so a row is reported by the first caller that prints, not by one
+	// that discards the result.
+	cursors []withheldCursor
+}
+
+// WithheldRow names one sealed row kept out of publication.
+type WithheldRow struct {
+	Stream string
+	TS     int64
+}
+
+// Notice returns the lines a caller must show the user, empty when the seal
+// withheld, unstaged and replaced nothing new.
+func (r SealResult) Notice() string {
+	var b strings.Builder
+	if r.Withheld > 0 {
+		rows := make([]string, 0, len(r.WithheldRows))
+		for _, w := range r.WithheldRows {
+			rows = append(rows, fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS)))
+		}
+		fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds (%s)\n",
+			r.Withheld, strings.Join(rows, ", "))
+	}
+	if len(r.Unstaged) > 0 {
+		fmt.Fprintf(&b, "ethos: audit seal: unstaged %d audit copy(ies) whose content the current redaction removes: %s\n",
+			len(r.Unstaged), strings.Join(r.Unstaged, ", "))
+	}
+	if len(r.Replaced) > 0 {
+		fmt.Fprintf(&b, "ethos: audit seal: replaced %d audit copy(ies) whose content the current redaction removes: %s\n",
+			len(r.Replaced), strings.Join(r.Replaced, ", "))
+	}
+	if len(r.InHistory) > 0 {
+		fmt.Fprintf(&b, "ethos: audit seal: %d committed audit copy(ies) hold content the current redaction would remove; they are in history and were left as they are: %s\n",
+			len(r.InHistory), strings.Join(r.InHistory, ", "))
+	}
+	return b.String()
+}
+
+// Acknowledge records the withheld rows as shown. A caller calls it after it
+// has printed or returned the Notice, never before.
+func (r SealResult) Acknowledge() error {
+	var errs []error
+	for _, c := range r.cursors {
+		errs = append(errs, c.save())
+	}
+	return errors.Join(errs...)
+}
+
+// Report writes the Notice to w and, once that succeeds, acknowledges it.
+func (r SealResult) Report(w io.Writer) error {
+	n := r.Notice()
+	if n == "" {
+		return r.Acknowledge()
+	}
+	if _, err := io.WriteString(w, n); err != nil {
+		return fmt.Errorf("writing audit seal notice: %w", err)
+	}
+	return r.Acknowledge()
 }
 
 // SealRepo archives all known session and mission streams under the supplied

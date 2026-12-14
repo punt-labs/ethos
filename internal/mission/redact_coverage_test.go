@@ -230,7 +230,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/audit.writeFile":                                 sink(1, "function-valued file write used by appendAtFloor and WriteLocalAtomic; its callers pass bytes they were handed, and those callers are checked"),
 	"internal/hook.applyCommitMessage":                         exempt("rewrites the commit message file the operator is writing; payload from that file's own text plus trailer IDs validated against commitMissionID and commitDelegationID; not a mission or audit record"),
 	"internal/hook.ApplyCommitMessage":                         exempt("passes os.Rename to the commit-message installer; the bytes are the operator's message plus trailer IDs validated against commitMissionID and commitDelegationID"),
-	"internal/hook.recordWithheld":                             exempt("writes only a JSON list of int64 timestamps of withheld rows to the machine-local cursors directory; no audit payload"),
+	"internal/hook.withheldCursor.save":                        exempt("writes only a JSON list of int64 timestamps of withheld rows to the machine-local cursors directory; no audit payload"),
 	"internal/hook.ensureNewlineBoundary":                      exempt("writes the single byte \\n to terminate a torn audit tail; no payload"),
 	"internal/hook.writeAgentFileWithPolicy":                   exempt("payload from the generated .claude/agents definition built from identity content, which is operator-authored and out of scope (identity graph)"),
 	"internal/mission.Store.appendTraceLine":                   sink(0, "appends the line prepareTraceSummary built; callers pass its output"),
@@ -308,7 +308,10 @@ var writerRegistry = map[string]writerEntry{
 	"internal/hook.appendPolicyAudit":          guardOnly("appends the entry handleAuditLog built through buildAuditEntryNote, which redacted the tool input, and guards the line again with guardAuditLineFull", "guardAuditLineFull", "StampEligibility", "AppendSession"),
 	"internal/hook.sealPolicyStream":           guardOnly("seals the live file's lines, which every audit writer redacted; the namespace line guard from LiveLineGuard checks them again", "LiveLineGuard", "RedactLive", "RedactLiveUntil", "guard", "payloadChanged", "writePendingPolicyChunk"),
 	"internal/hook.payloadChanged":             checkpoint("CanonicalPayload", "Equal"),
-	"internal/hook.prepareStreamPublication":   guardOnly("publishes only sealed lines the namespace line guard leaves unchanged; a line it would change is withheld and stays in the local archive", "LiveLineGuard", "guard", "CanonicalPayload", "WriteLocalAtomic"),
+	"internal/hook.prepareStreamPublication":   checkpoint("LiveLineGuard", "guardChanges", "installPublicationCopy"),
+	"internal/hook.guardChanges":               checkpoint("CanonicalPayload", "guard", "Equal", "nonObjectToolInput"),
+	"internal/hook.copyHoldsChange":            checkpoint("guardChanges"),
+	"internal/hook.installPublicationCopy":     guardOnly("payload from the rows prepareStreamPublication kept after guardChanges; an existing copy is replaced only when copyHoldsChange finds it holds a row the guard would change", "copyHoldsChange", "ReplacePublication", "WriteLocalAtomic"),
 	"internal/hook.emitAuditSentinel":          guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, inside an AppendMonotonic callback the scan cannot follow, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote", "AppendMonotonic"),
 	"internal/hook.emitLegacySentinel":         guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, then guardAuditLineNote checks it", "redactReason", "guardAuditLineNote"),
 	"internal/hook.writePendingPolicyChunk":    downstream("sealPolicyStream", "writes only the pending prefix already verified by the namespace guard"),
@@ -342,7 +345,10 @@ var writerRegistry = map[string]writerEntry{
 	"internal/audit.renameRetire":      exempt("renames an existing sealed chunk to .corrupt; no new content"),
 	"internal/audit.writeFileAtomic":   exempt("payload from the session tombstone the caller builds: " + reasonGlobal),
 	"internal/audit.ReplaceLocalFile":  payloadCheckpoint(2, "EnsureLocalDir", "replaceAuditFile"),
-	"internal/audit.replaceAuditFile":  sink(2, "local staging and atomic installation; callers validate destination class and guard payloads before passing data"),
+	// ReplacePublication replaces a derived copy with bytes installPublicationCopy
+	// built from rows guardChanges kept.
+	"internal/audit.ReplacePublication": payloadCheckpoint(2, "ensureDestinationDir", "replaceAuditFile"),
+	"internal/audit.replaceAuditFile":   sink(2, "local staging and atomic installation; callers validate destination class and guard payloads before passing data"),
 	// WriteLocalAtomic installs via a function-valued os.Link, invisible to the
 	// primitive matcher. Pin its implementation AND discover every payload caller.
 	"internal/audit.WriteLocalAtomic": payloadCheckpoint(2, "CreateLocalTemp", "writeFile", "installLocalFile"),

@@ -1448,7 +1448,9 @@ func runMissionClose(idOrPrefix, status string) error {
 	// Use the store's captured roots and consent: S owns retention, while C
 	// owns eligible publication. A seal failure cannot undo the accepted close.
 	if p, ok := ms.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, "mission close", res)
+		if sErr != nil {
 			addMissionSealWarning(&outcome, fmt.Sprintf("mission close: sealing mission log: %v", sErr))
 		}
 	} else {
@@ -1531,7 +1533,9 @@ func runMissionAbandon(idOrPrefix, reason string, disclaim []string) error {
 	// abandon event is complete on disk even if no commit immediately
 	// follows. Non-fatal — the mission is already abandoned.
 	if p, ok := ms.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, "mission abandon", res)
+		if sErr != nil {
 			addMissionSealWarning(&outcome, fmt.Sprintf("mission abandon: sealing mission log: %v", sErr))
 		}
 	} else {
@@ -1954,6 +1958,20 @@ func addMissionSealWarning(outcome *mission.MutationOutcome, warning string) {
 	}
 }
 
+// addSealNotice adds what a mission seal withheld, unstaged or replaced to the
+// outcome's warnings, which the command prints, and then records the withheld
+// rows as reported.
+func addSealNotice(outcome *mission.MutationOutcome, op string, res hook.SealResult) {
+	if n := strings.TrimSuffix(res.Notice(), "\n"); n != "" {
+		for _, line := range strings.Split(n, "\n") {
+			addMissionSealWarning(outcome, strings.TrimPrefix(line, "ethos: "))
+		}
+	}
+	if err := res.Acknowledge(); err != nil {
+		addMissionSealWarning(outcome, op+": "+err.Error())
+	}
+}
+
 func printMissionMutationWarnings(outcome mission.MutationOutcome) {
 	for _, warning := range outcome.Warnings {
 		fmt.Fprintln(os.Stderr, "ethos: "+warning)
@@ -2048,7 +2066,9 @@ func runMissionExport(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := hook.SealMissionWithPolicy(archivePolicy, id, time.Now(), hook.SealOptions{}); err != nil {
+		res, err := hook.SealMissionWithPolicy(archivePolicy, id, time.Now(), hook.SealOptions{})
+		reportSeal(os.Stderr, res)
+		if err != nil {
 			return fmt.Errorf("full export incomplete: sealing mission %s locally: %w", id, err)
 		}
 		trace, err := ms.SnapshotFullTrace(id)

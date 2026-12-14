@@ -3,7 +3,6 @@ package hook
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
-	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -152,15 +150,20 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	var publicationErrors []error
 	for _, entry := range archives {
 		err := withSealStreamLock(p, entry.stream, bounded, func() error {
-			paths, withheld, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
-			publish = append(publish, paths...)
-			res.Withheld += withheld
+			pub, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
+			publish = append(publish, pub.candidates...)
+			res.WithheldRows = append(res.WithheldRows, pub.withheld...)
+			res.Replaced = append(res.Replaced, pub.replaced...)
+			if pub.cursor != nil {
+				res.cursors = append(res.cursors, *pub.cursor)
+			}
 			return err
 		})
 		if err != nil {
 			publicationErrors = append(publicationErrors, fmt.Errorf("preparing stream %s: %w", entry.stream.Key(), err))
 		}
 	}
+	res.Withheld = len(res.WithheldRows)
 	if len(publicationErrors) > 0 {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", errors.Join(publicationErrors...))
 	}
@@ -171,9 +174,18 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
-	if _, err := unstageDirtyPublications(publicationCtx, p, archives); err != nil {
+	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives)
+	res.Unstaged, res.InHistory = unstaged, inHistory
+	if err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
+	// A copy this run replaced may already be in HEAD with the address: that
+	// commit is history, and the replacement only keeps it out of the next one.
+	committed, err := committedAmong(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())), res.Replaced)
+	if err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	res.InHistory = append(res.InHistory, committed...)
 	return res, nil
 }
 
@@ -326,15 +338,17 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 // lines and returns them as staging candidates. A sealed line the guard would
 // now change (it was written before a redaction pass existed, so it holds
 // something that pass removes) is withheld: it stays in the local archive, is
-// never copied toward git, and does not fail the commit. The int is how many
-// rows were withheld that an earlier run had not already reported.
-func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) ([]audit.PublicationCandidate, int, error) {
+// never copied toward git, and does not fail the commit. The withheld rows
+// returned are those an earlier run had not already reported; the cursor that
+// records them is saved only when a caller has shown them.
+func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) (streamPublication, error) {
+	var pub streamPublication
 	guard := LiveLineGuard(p, s.Namespace)
 	chunks, err := audit.ReadStreamForPublication(ctx, p, s, dir)
 	if err != nil {
-		return nil, 0, err
+		return pub, err
 	}
-	var candidates []audit.PublicationCandidate
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	var withheld []int64
 	for _, lines := range chunks {
 		var eligible []audit.Line
@@ -343,15 +357,11 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				continue
 			}
 			if err := ctx.Err(); err != nil {
-				return nil, 0, err
+				return pub, err
 			}
 			// A changed payload cannot keep evidence for its old digest, so it
 			// is not published, and the archive keeps the original.
-			changed, err := guardChanges(guard, l.Raw)
-			if err != nil {
-				return nil, 0, err
-			}
-			if changed {
+			if guardChanges(guard, l.Raw) {
 				withheld = append(withheld, l.TS)
 				continue
 			}
@@ -360,154 +370,118 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		if len(eligible) == 0 {
 			continue
 		}
-		if len(candidates) == 0 {
+		if len(pub.candidates) == 0 {
 			if err := audit.InvalidateAppendFloor(p, s); err != nil {
-				return nil, 0, err
+				return pub, err
 			}
 		}
 		rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
 		if err != nil {
-			return nil, 0, err
+			return pub, err
 		}
 		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
 		data := auditLinesBytes(eligible)
-		if err := audit.WriteLocalAtomic(p, path, data); err != nil {
-			return nil, 0, err
-		}
-		candidates = append(candidates, audit.NewPublicationCandidate(path, data))
-	}
-	fresh, err := recordWithheld(p, s, withheld)
-	if err != nil {
-		return nil, 0, err
-	}
-	return candidates, fresh, nil
-}
-
-// guardChanges reports whether the line guard would change raw's payload.
-// A payload that cannot be read after the guard ran counts as changed.
-func guardChanges(guard audit.LineGuard, raw []byte) (bool, error) {
-	out, _, _ := guard(raw)
-	before, err := audit.CanonicalPayload(raw)
-	if err != nil {
-		return false, err
-	}
-	after, err := audit.CanonicalPayload(out)
-	if err != nil {
-		return true, nil
-	}
-	return !bytes.Equal(before, after), nil
-}
-
-// unstageDirtyPublications removes from the actual index every staged audit
-// copy under a published stream directory that the guard would change. A
-// release that did not sweep some field may have staged such a copy under a
-// name this run no longer writes, so replacing by name is not enough. The
-// copy's work-tree file is removed too, so a later `git add -A` cannot bring
-// it back; the local archive keeps the original rows. It returns the number
-// of staged copies dropped.
-func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive) (int, error) {
-	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
-	env, err := gitenv.ActualIndexEnv()
-	if err != nil {
-		return 0, err
-	}
-	dropped := 0
-	for _, entry := range archives {
-		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
+		replaced, err := installPublicationCopy(p, guard, path, data)
 		if err != nil {
-			return dropped, err
+			return pub, err
 		}
-		dir, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
-		if err != nil {
-			return dropped, err
-		}
-		guard := LiveLineGuard(p, entry.stream.Namespace)
-		list, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"--literal-pathspecs", "ls-files", "-z", "--", filepath.ToSlash(dir)}})
-		if err != nil {
-			return dropped, fmt.Errorf("listing staged audit copies under %s: %w", dir, err)
-		}
-		var dirty []string
-		for _, name := range strings.Split(string(list), "\x00") {
-			if !strings.HasSuffix(name, ".jsonl") {
-				continue
-			}
-			blob, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"cat-file", "blob", ":0:" + name}})
+		if replaced {
+			name, err := filepath.Rel(checkout, path)
 			if err != nil {
-				return dropped, fmt.Errorf("reading staged audit copy %s: %w", name, err)
+				return pub, err
 			}
-			for _, raw := range bytes.Split(blob, []byte("\n")) {
-				if len(bytes.TrimSpace(raw)) == 0 {
-					continue
-				}
-				if err := ctx.Err(); err != nil {
-					return dropped, err
-				}
-				changed, err := guardChanges(guard, raw)
-				if err != nil || changed {
-					dirty = append(dirty, name)
-					break
-				}
-			}
+			pub.replaced = append(pub.replaced, filepath.ToSlash(name))
 		}
-		if len(dirty) == 0 {
-			continue
-		}
-		if err := gitenv.UntrackPaths(ctx, checkout, dirty); err != nil {
-			return dropped, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
-		}
-		for _, name := range dirty {
-			if err := os.Remove(filepath.Join(checkout, filepath.FromSlash(name))); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return dropped, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
-			}
-		}
-		dropped += len(dirty)
+		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
 	}
-	return dropped, nil
+	fresh, cursor, err := pendingWithheld(p, s, withheld)
+	if err != nil {
+		return pub, err
+	}
+	for _, ts := range fresh {
+		pub.withheld = append(pub.withheld, WithheldRow{Stream: streamLabel(s), TS: ts})
+	}
+	pub.cursor = cursor
+	return pub, nil
 }
 
-// recordWithheld saves the timestamps of the withheld rows in the checkout's
-// local state and returns how many were not saved by an earlier run, so each
-// withheld row is reported once and a later commit stays quiet.
-func recordWithheld(p layout.Policy, s audit.Stream, ts []int64) (int, error) {
-	if len(ts) == 0 {
-		return 0, nil
+// streamPublication is what one stream contributes to a full publication.
+type streamPublication struct {
+	candidates []audit.PublicationCandidate
+	withheld   []WithheldRow
+	replaced   []string
+	cursor     *withheldCursor
+}
+
+// streamLabel names a stream for a person.
+func streamLabel(s audit.Stream) string {
+	if s.Namespace == audit.MissionNS {
+		return "mission " + s.Mission + " session " + s.Session
 	}
-	path := filepath.Join(p.LocalRoot(), "cursors", fmt.Sprintf("withheld-%x.json", sha256.Sum256([]byte(s.Key()))))
-	var known []int64
-	raw, err := os.ReadFile(path)
+	return "session " + s.Session
+}
+
+// installPublicationCopy writes the eligible copy of a chunk. A copy that is
+// already there with different bytes is a conflict, except when it holds a row
+// the guard would change: an earlier release published the whole chunk, and
+// the copy without the withheld rows can carry the same first and last
+// timestamps and so the same name. That copy is derived from the archive, so
+// it is replaced. It reports whether a copy was replaced.
+func installPublicationCopy(p layout.Policy, guard audit.LineGuard, path string, data []byte) (bool, error) {
+	existing, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
-		return 0, fmt.Errorf("reading withheld-row record %s: %w", path, err)
-	default:
-		if err := json.Unmarshal(raw, &known); err != nil {
-			// A damaged record only means the rows are reported again.
-			known = nil
+		return false, fmt.Errorf("reading existing audit copy %s: %w", path, err)
+	case !bytes.Equal(existing, data) && copyHoldsChange(guard, existing):
+		if err := audit.ReplacePublication(p, path, data); err != nil {
+			return false, fmt.Errorf("replacing audit copy %s: %w", path, err)
 		}
+		return true, nil
 	}
-	seen := make(map[int64]bool, len(known))
-	for _, t := range known {
-		seen[t] = true
-	}
-	fresh := 0
-	for _, t := range ts {
-		if !seen[t] {
-			seen[t] = true
-			known = append(known, t)
-			fresh++
-		}
-	}
-	if fresh == 0 {
-		return 0, nil
-	}
-	b, err := json.Marshal(known)
+	return false, audit.WriteLocalAtomic(p, path, data)
+}
+
+// guardChanges reports whether the line guard would change raw's payload. A
+// payload that cannot be read, before or after the guard, counts as changed:
+// it cannot be published with evidence for its digest, so it is withheld. So
+// does a tool_input that is not an object, which has no hash or preview to
+// rebuild.
+func guardChanges(guard audit.LineGuard, raw []byte) bool {
+	before, err := audit.CanonicalPayload(raw)
 	if err != nil {
-		return 0, fmt.Errorf("encoding withheld-row record: %w", err)
+		return true
 	}
-	if err := audit.ReplaceLocalFile(p, path, b); err != nil {
-		return 0, fmt.Errorf("saving withheld-row record %s: %w", path, err)
+	if nonObjectToolInput(raw) {
+		return true
 	}
-	return fresh, nil
+	out, _, _ := guard(raw)
+	after, err := audit.CanonicalPayload(out)
+	if err != nil {
+		return true
+	}
+	return !bytes.Equal(before, after)
+}
+
+// nonObjectToolInput reports whether raw has a tool_input that is not an object.
+func nonObjectToolInput(raw []byte) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	v, ok := fields["tool_input"]
+	return ok && !bytes.HasPrefix(bytes.TrimSpace(v), []byte("{"))
+}
+
+// copyHoldsChange reports whether any row of a publication copy is one the
+// guard would change.
+func copyHoldsChange(guard audit.LineGuard, body []byte) bool {
+	for _, raw := range bytes.Split(body, []byte("\n")) {
+		if len(bytes.TrimSpace(raw)) != 0 && guardChanges(guard, raw) {
+			return true
+		}
+	}
+	return false
 }
 
 func writePendingPolicyChunk(p layout.Policy, s audit.Stream, dir string, pending []audit.Line, opts SealOptions) (string, error) {
@@ -703,6 +677,10 @@ func init() {
 		res, err := SealSessionWithPolicy(p, sessionID, now, SealOptions{
 			StartDate: func(string) string { return startDate },
 		})
+		// The repair reports a count; what the seal withheld is shown here.
+		if rErr := res.Report(sealDiag); rErr != nil {
+			err = errors.Join(err, rErr)
+		}
 		return res.LinesSealed, err
 	}
 }

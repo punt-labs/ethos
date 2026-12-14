@@ -14337,12 +14337,48 @@ Under `record: full`, a sealed row written by an earlier release can hold an
 address in a field that release did not sweep. Publication rechecks each
 eligible row with the current guard; a row the guard would change is withheld:
 it stays in the local archive, is never copied toward git, and does not block
-the commit. `ethos audit seal` prints one line naming how many rows were
-newly withheld, and a per-stream record under the local `cursors` directory
-keeps later commits quiet about rows already reported.
-`TestFullPublicationWithholdsSealedRowsTheGuardWouldChange` and
-`TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk)
-run it through the real hook and binary.
+the commit. A row whose payload cannot be read, or whose `tool_input` is not an
+object, counts as a row the guard would change. A row sealed in any of a
+session's dated archive directories counts as sealed, not pending.
+
+Every seal returns what it did in `SealResult`: the withheld rows (stream and
+timestamp), the staged copies it unstaged, the copies it replaced, and the
+committed copies that hold such a row and stay in history. `Notice` renders
+them; `Acknowledge` saves the per-stream record under the local `cursors`
+directory that keeps later commands quiet about rows already reported. A caller
+acknowledges only after it has shown the notice, so a command that discards the
+result never marks a row as reported. Every sealing entry point shows it: the
+pre-commit seal and `audit seal` on stderr, `mission close`, `abandon`,
+`correct` and `export --full` as warnings (on stderr, and in the JSON warnings
+list), the MCP correction tool in its result's `warnings`, the dead-session
+repair on stderr.
+
+An earlier release may already have staged or committed a copy holding such a
+row. The seal replaces a copy at the name it would write when that copy holds a
+row the guard would change, for example when only an interior row is withheld
+and the clean copy has the same first and last timestamps as the full one. It
+unstages a copy only when the copy is staged, absent from HEAD, directly in the
+published directory of a stream the run sealed, and under a chunk name that
+stream writes. It deletes the copy's work-tree file only while the file still
+holds the bytes it classified, so a local edit survives. It never untracks or
+deletes a path that is in HEAD: a teammate's committed chunk, a legacy
+`log.jsonl`, an agent's `artifacts/*.jsonl`, or this stream's own committed
+chunk. A staged change to a committed chunk that still holds such a row is
+reported as an address already in history, naming the path, and left staged.
+`TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
+`TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
+`TestFullPublicationNeverTouchesACommittedChunk`,
+`TestFullPublicationReplacesACopyWhoseNameWouldCollide`,
+`TestFullPublicationLeavesWorkTreeAndUnrelatedFilesAlone`,
+`TestFullPublicationReportsAStagedChangeToACommittedChunk`,
+`TestFullPublicationWithRowsInAnotherArchiveDirectory` and
+`TestMissionCloseIsTheFirstToReportAWithheldRow` run it through the real hook
+and binary.
+
+The address pass does not treat an image scale name (`icon@2x.png`,
+`sprite@1.5x.webp`) as an address: a match whose domain, minus the final
+extension, is only scale factors is kept. `TestEmailPattern_Corpus` pins both
+sides.
 
 No tracked file under `.punt-labs/ethos` holds a user home path;
 `checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path

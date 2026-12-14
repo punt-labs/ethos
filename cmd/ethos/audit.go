@@ -16,6 +16,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// reportSeal shows what a seal withheld, unstaged or replaced, and only then
+// records the withheld rows as reported. Every caller that seals prints it, so
+// a row is reported by the first command that meets it.
+func reportSeal(w io.Writer, res hook.SealResult) {
+	if err := res.Report(w); err != nil {
+		fmt.Fprintf(w, "ethos: audit seal: %v\n", err)
+	}
+}
+
 // --- audit (bare command) ---
 
 var auditCmd = &cobra.Command{
@@ -284,9 +293,7 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 			fmt.Fprintf(errOut, "ethos: audit seal: skipping vacuum cross-check: cannot resolve home dir: %v\n", hErr)
 		}
 	}
-	if res.Withheld > 0 {
-		fmt.Fprintf(errOut, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds\n", res.Withheld)
-	}
+	reportSeal(errOut, res)
 	if err != nil {
 		// Captured full-consent publication is not an optional archival warning,
 		// even after switching to blame or when joined with an archive error.

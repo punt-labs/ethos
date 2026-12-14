@@ -864,7 +864,19 @@ func (h *Handler) handleCorrectMission(req mcplib.CallToolRequest) (*mcplib.Call
 	// correction is durable on disk even if no commit immediately
 	// follows. Best-effort — the correction is already recorded.
 	if p, ok := h.missionStore.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		// What the seal withheld or unstaged goes into the tool result, which is
+		// what this caller shows; the withheld rows are recorded as reported once
+		// it is in the warnings.
+		if n := strings.TrimSuffix(res.Notice(), "\n"); n != "" {
+			for _, line := range strings.Split(n, "\n") {
+				outcome.Warnings = append(outcome.Warnings, strings.TrimPrefix(line, "ethos: "))
+			}
+		}
+		if aErr := res.Acknowledge(); aErr != nil {
+			outcome.Warnings = append(outcome.Warnings, fmt.Sprintf("recording withheld audit rows as reported: %v", aErr))
+		}
+		if sErr != nil {
 			outcome.Warnings = append(outcome.Warnings, fmt.Sprintf("sealing mission log: %v", sErr))
 		}
 	} else {
