@@ -124,7 +124,8 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 	call("enable", "scope must be project or local", true, map[string]any{"scope": "bogus"})
 	call("disable", "require project scope", true, map[string]any{"opt_out": true})
 	call("enable", resolve.LocalEnabledFile, false, nil)
-	call("disable", "no enablement marker", false, nil)
+	call("disable", resolve.LocalDisabledFile, false, nil) // an explicit disable is recorded
+	call("enable", resolve.LocalEnabledFile, false, nil)   // and a later enable clears it
 	call("enable", resolve.ProjectEnabledFile, false, map[string]any{"scope": "project"})
 	call("disable", resolve.ProjectOptOutFile, false, map[string]any{"scope": "project", "opt_out": true})
 	call("identity", resolve.ProjectOptOutFile, true, list)

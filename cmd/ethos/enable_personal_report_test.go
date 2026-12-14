@@ -5,10 +5,13 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 )
 
 // Personal enable and disable report every file they write or remove, as
@@ -77,4 +80,36 @@ func TestCLI_PersonalDisableKeepsAnEmptyHostFileItDidNotCreate(t *testing.T) {
 	require.NoError(t, err, "a file that existed before enable was deleted")
 	assert.Zero(t, info.Size())
 	assert.NoFileExists(t, filepath.Join(se.repo, ".punt-labs", "local", "ethos", "created-host"))
+}
+
+// A personal enable then disable in a checkout that holds only the legacy
+// managed .gitignore block leaves ethos off: the next commands do not run the
+// full conversion, so no tracked file changes.
+func TestCLI_PersonalDisableWithALegacyBlockLeavesTrackedFilesAlone(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	const legacy = "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
+	se := enableSubprocessRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".gitignore"), []byte(legacy), 0o644))
+	id := filepath.Join(se.repo, ".punt-labs", "ethos", "identities", "x.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(id), 0o755))
+	require.NoError(t, os.WriteFile(id, []byte("name: X\nhandle: x\nkind: human\n"), 0o644))
+	gitRunEnv(t, se.repo, se.env, "add", ".gitignore", ".punt-labs")
+	gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+
+	for _, args := range [][]string{{"enable"}, {"disable"}, {"doctor"}, {"whoami"}} {
+		_, stderr, code := runCLI(t, se, args...)
+		if args[0] == "enable" || args[0] == "disable" { // doctor and whoami exit by their findings
+			require.Equal(t, 0, code, "%v: %s", args, stderr)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+	require.NoError(t, err)
+	assert.Equal(t, legacy, string(got), ".gitignore was rewritten after a personal disable")
+	status := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=no")
+	status.Env = se.env
+	out, err := status.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Empty(t, strings.TrimSpace(string(out)), "a tracked file changed")
 }

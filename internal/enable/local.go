@@ -152,10 +152,17 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if err := checkExistingLocalTargets(root, localHost, localSettings, resolve.LocalEnabledFile, resolve.LocalDisabledFile); err != nil {
 		return rep, err
 	}
-	if shared {
-		if err := checkLocalTargets(context.Background(), root, resolve.LocalDisabledFile); err != nil {
+	// The disabled marker records an explicit disable, so a checkout that still
+	// holds the legacy .gitignore block is not taken for one ethos should
+	// convert. Under a shared marker it is the whole effect; otherwise it is
+	// kept only where the local zone is ignored, and disable still leaves.
+	recordOff := true
+	if err := checkLocalTargets(context.Background(), root, resolve.LocalDisabledFile); err != nil {
+		if shared {
 			return rep, err
 		}
+		recordOff = false
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("not recording the disable in %s: %v", resolve.LocalDisabledFile, err))
 	}
 	p, err := layout.NewRepository(root, root, layout.RecordBlame)
 	if err != nil {
@@ -221,19 +228,20 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if _, err := os.Lstat(filepath.Join(root, localGuide)); err == nil {
 		rep.step("vendored", "kept", "guide left dormant at "+localGuide)
 	}
-	if shared {
-		offWrote, offErr := ensureMarkerFile(off, p)
+	var offErr error
+	if recordOff {
+		var offWrote bool
+		offWrote, offErr = ensureMarkerFile(off, p)
 		if offWrote {
 			tx.wroteFile(off, nil, 0o644)
+			rep.step("disabled", "done", "wrote "+resolve.LocalDisabledFile)
 		}
-		if offErr == nil {
-			removeCreatedHost(rep, &tx, root, hostEmptied)
+	} else {
+		var offGone bool
+		offGone, offErr = removeLocalFile(off)
+		if offGone {
+			tx.wroteGone(off)
 		}
-		return rep, offErr
-	}
-	offGone, offErr := removeLocalFile(off)
-	if offGone {
-		tx.wroteGone(off)
 	}
 	if offErr == nil {
 		removeCreatedHost(rep, &tx, root, hostEmptied)
