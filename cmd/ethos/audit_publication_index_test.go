@@ -1,0 +1,118 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/audit"
+)
+
+// What the next commit publishes is decided from the index and HEAD by blob,
+// never from the work tree or from git's rename guesses.
+
+func relTo(t *testing.T, root, path string) string {
+	t.Helper()
+	rel, err := filepath.Rel(root, path)
+	require.NoError(t, err)
+	return rel
+}
+
+// TestFullPublicationDirtyCopyBesideADeletedSimilarChunk: git pairs a staged
+// dirty copy with a deleted committed chunk of similar content as a rename, so a
+// listing of added paths never shows it. The dirty copy must not reach HEAD.
+func TestFullPublicationDirtyCopyBesideADeletedSimilarChunk(t *testing.T) {
+	p, root := stateRepo(t)
+	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
+	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
+	clean := missionRow(1000, "S1", "one") + "\n" + missionRow(2000, "S1", "two") + "\n" + missionRow(2500, "S1", "three") + "\n"
+	dirty := clean + missionRow(3000, "S1", "mail "+withheldAddr) + "\n"
+	// The committed file the dirty copy resembles is not a chunk, so the seal
+	// does not put it back.
+	old := filepath.Join(missions, "artifacts", "old.jsonl")
+	next := filepath.Join(missions, audit.MissionChunkFile("S1", 1000, 3000))
+	// It is closer to the dirty copy than the clean copy the seal stages, so git
+	// pairs it with the dirty copy as a rename.
+	writeFile(t, old, dirty+missionRow(3500, "S1", "five")+"\n")
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archive, audit.MissionChunkFile("S1", 1000, 3000)), []byte(dirty)))
+	commitPlain(t, root, relTo(t, root, old))
+	gitIn(t, root, "rm", "-q", "--", relTo(t, root, old))
+	writeFile(t, next, dirty)
+	gitIn(t, root, "add", "--", relTo(t, root, next))
+
+	assert.Contains(t, gitIn(t, root, "diff", "--cached", "--name-status"), "R", "the fixture must show git a rename")
+	withheldCommit(t, root, "a.go")
+
+	requireNoAddressInGit(t, root)
+}
+
+// TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex: a staged
+// edit of a committed chunk that the guard would change is new content, not
+// history. The index goes back to HEAD's blob and the commit keeps it.
+func TestFullPublicationRestoresACommittedChunkEditedOnlyInTheIndex(t *testing.T) {
+	p, root := stateRepo(t)
+	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
+	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
+	clean := missionRow(1000, "S1", "clean") + "\n"
+	dirty := missionRow(1000, "S1", "mail "+withheldAddr) + "\n"
+	chunk := filepath.Join(missions, audit.MissionChunkFile("S1", 1000, 1000))
+	// The archive holds the row in a chunk of another name, so the seal has no
+	// reason to rewrite this copy.
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archive, audit.MissionChunkFile("S1", 1000, 1500)), []byte(clean+missionRow(1500, "S1", "more")+"\n")))
+	writeFile(t, chunk, clean)
+	rel := relTo(t, root, chunk)
+	commitPlain(t, root, rel)
+	writeFile(t, chunk, dirty)
+	gitIn(t, root, "add", "--", rel)
+	writeFile(t, chunk, clean)
+
+	out := withheldCommit(t, root, "a.go")
+
+	assert.Equal(t, clean, gitIn(t, root, "show", "HEAD:"+filepath.ToSlash(rel)), "the commit keeps HEAD's clean blob")
+	assert.NotContains(t, out, "they are in history", "HEAD's own blob is clean")
+	requireNoAddressInGit(t, root)
+}
+
+// TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone: an earlier release
+// staged a copy holding an address and the file was then deleted from the work
+// tree. The index still holds it and the commit would publish it.
+func TestFullPublicationUnstagesACopyWhoseWorkTreeFileIsGone(t *testing.T) {
+	p, root := stateRepo(t)
+	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
+	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
+	dirty := missionRow(1000, "S1", "mail "+withheldAddr) + "\n"
+	chunk := filepath.Join(missions, audit.MissionChunkFile("S1", 1000, 1000))
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archive, audit.MissionChunkFile("S1", 1000, 1000)), []byte(dirty)))
+	writeFile(t, chunk, dirty)
+	gitIn(t, root, "add", "--", relTo(t, root, chunk))
+	require.NoError(t, os.Remove(chunk))
+
+	withheldCommit(t, root, "a.go")
+
+	requireNoAddressInGit(t, root)
+}
+
+// TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory: a session
+// with several dated archive directories publishes the eligible rows of all of
+// them, the set the seal reads, not only the selected one.
+func TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory(t *testing.T) {
+	p, root := stateRepo(t)
+	sessions := filepath.Join(audit.ArchiveRoot(p), "sessions")
+	row := func(ts int64, file string) string {
+		return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"Edit","tool_input":{"file_path":"` + file + `"},"record":"full"}`
+	}
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(sessions, "2026-11-04-fixture", audit.SessionChunkFile(2000, 2000)), []byte(row(2000, "one.go")+"\n")))
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(sessions, "2026-11-05-fixture", audit.SessionChunkFile(1000, 1000)), []byte(row(1000, "two.go")+"\n")))
+
+	withheldCommit(t, root, "a.go")
+
+	for _, ts := range []int64{1000, 2000} {
+		out := gitIn(t, root, "grep", "-l", audit.FormatLineTS(ts), "HEAD")
+		assert.NotEmpty(t, out, "row %d was not published", ts)
+	}
+}
