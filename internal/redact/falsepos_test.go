@@ -138,6 +138,83 @@ func TestSecrets_BearerAndCodeSpanLeaks(t *testing.T) {
 	}
 }
 
+// TestSecrets_BacktickSuffixNeverSurvives: a backtick inside a credential
+// does not end it unless nothing of the credential follows. Each input has
+// secret text after the backtick; none may survive, on the first pass or the
+// second.
+func TestSecrets_BacktickSuffixNeverSurvives(t *testing.T) {
+	var ins []string
+	for _, c := range []string{"/", ":", "!", "?", ">", "]", ".", ",", ";"} {
+		ins = append(ins,
+			"`token=abc`"+c+"more",
+			"see `x?token=abc`"+c+"more",
+			"x?token=abc`"+c+"more",
+			"`password: abc`"+c+"more",
+		)
+	}
+	ins = append(ins, "https://x/cb?token=abc`def", "https://x/cb?token=abc`def&a=b")
+	for _, in := range ins {
+		t.Run(in, func(t *testing.T) {
+			got := SecretsString(in)
+			assert.NotContains(t, got, "more")
+			assert.NotContains(t, got, "def")
+			assert.NotContains(t, got, "abc")
+			assert.Equal(t, got, SecretsString(got), "second pass must change nothing")
+		})
+	}
+}
+
+// TestSecrets_ClosingBacktickKept: a backtick that closes the span is not
+// part of the credential.
+func TestSecrets_ClosingBacktickKept(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"run `token=abc` now", "run `token=[redacted-secret]` now"},
+		{"(`token=abc`)", "(`token=[redacted-secret]`)"},
+		{"`token=abc`.", "`token=[redacted-secret]`."},
+		{"see `x?token=abc` now", "see `x?token=[redacted-secret]` now"},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, SecretsString(tt.in), tt.in)
+	}
+}
+
+// TestSecrets_QuotedValueWithBacktick: a quoted value ends at its own quote,
+// never at a backtick, even after an earlier literal backtick on the line.
+func TestSecrets_QuotedValueWithBacktick(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{`{"a": "` + "`" + `", "password": "x` + "`" + `yz"}`, `{"a": "` + "`" + `", "password": "[redacted-secret]"}`},
+		{"`a password=\"x`yz\"", "`a password=[redacted-secret]"},
+		{"`a password='x`yz'", "`a password=[redacted-secret]"},
+		{"`a` \"password\": \"x`yz\"", "`a` \"password\": \"[redacted-secret]\""},
+	}
+	for _, tt := range tests {
+		got := SecretsString(tt.in)
+		assert.Equal(t, tt.want, got, tt.in)
+		assert.NotContains(t, got, "yz")
+	}
+}
+
+// TestSecrets_AuthorizationAlwaysCredential: an explicit Authorization value
+// is redacted whatever its shape, quoted or not, with or without a scheme.
+func TestSecrets_AuthorizationAlwaysCredential(t *testing.T) {
+	tests := []struct{ in, gone string }{
+		{`Authorization = "Bearer abc"`, "abc"},
+		{`"Authorization": "Bearer abc"`, "abc"},
+		{`"authorization": "Basic dXNlcjpwdw"`, "dXNlcjpwdw"},
+		{`"Authorization": "opaque"`, "opaque"},
+		{`Authorization = 'Bearer abc'`, "abc"},
+		{`{\"Authorization\": \"Bearer abc\"}`, "abc"},
+		{`Authorization: Bearer abc`, "abc"},
+		{`Authorization: Token abc`, "abc"},
+	}
+	for _, tt := range tests {
+		got := SecretsString(tt.in)
+		assert.NotContains(t, got, tt.gone, tt.in)
+		assert.Contains(t, got, SecretToken, tt.in)
+		assert.Equal(t, got, SecretsString(got), "second pass must change nothing")
+	}
+}
+
 // TestSecrets_RealTokensStillRedacted pins that the exemptions above do not
 // let a credential through in the same positions.
 func TestSecrets_RealTokensStillRedacted(t *testing.T) {

@@ -150,6 +150,13 @@ var (
 	authHeader = regexp.MustCompile(
 		`(?i)(\bauthorization\s*[:=]\s*(?:bearer|basic|token)\s+)[^\s"']+`)
 
+	// authQuoted matches a quoted Authorization value: a TOML or YAML
+	// `Authorization = "Bearer x"` or a JSON `"Authorization": "x"`, with the
+	// quotes backslash-escaped or not. The name says it is a credential, so the
+	// value is redacted whatever its shape, scheme included.
+	authQuoted = regexp.MustCompile(
+		`(?i)(\bauthorization\\?["']?\s*[:=]\s*)(\\"(?:[^\\]|\\[^"])*?\\"|"(?:[^"\\]|\\.)*"|'[^']*')`)
+
 	// bearer needs 16 characters of token so ordinary prose
 	// ("the bearer of bad news") passes.
 	bearer = regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._~+/=\-]{16,}`)
@@ -166,7 +173,7 @@ var (
 	// finds the value already redacted.
 	// The value may not end in punctuation that closes the surrounding text,
 	// so a redacted URL keeps its final period or parenthesis.
-	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)([^\s"'&#\x60]*[^\s"'&#\x60.,;:)}\]])`)
+	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)([^\s"'&#]*[^\s"'&#.,;:)}\]])`)
 
 	// flagValue matches --name value.
 	flagValue = regexp.MustCompile(`(?i)(--[A-Za-z0-9_\-]*` + secretName + `[A-Za-z0-9_\-]*\s+)(` + flagValueRE + `)`)
@@ -243,6 +250,9 @@ func SecretsString(s string) string {
 		})
 	}
 	if strings.ContainsAny(s, ":=") {
+		if strings.Contains(strings.ToLower(s), "authorization") {
+			s = replaceValueWith(authQuoted, s, nil, quotedLike)
+		}
 		s = authHeader.ReplaceAllString(s, "${1}"+SecretToken)
 	}
 	if strings.Contains(strings.ToLower(s), "bearer") {
@@ -317,8 +327,9 @@ func replaceValueWith(re *regexp.Regexp, s string, skip func(s string, at int, n
 	last := 0
 	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
 		name, start, end := s[m[2]:m[3]], m[4], m[5]
-		// Quoted forms (wrap != nil) end at their own quote, never at a backtick.
-		if wrap == nil {
+		// A quoted value (wrap != nil, or one that opens with a quote, an
+		// escape or a '$') ends where its own delimiter does, never at a backtick.
+		if wrap == nil && start < end && !strings.ContainsRune("\"'\\$", rune(s[start])) {
 			if i := codeSpanEnd(s, start, end); i >= 0 {
 				end = i
 			}
@@ -355,14 +366,26 @@ func quoted(q string) func(string) string {
 	return func(string) string { return q + SecretToken + q }
 }
 
+// quotedLike replaces a quoted value with SecretToken inside the quote it
+// was written with, an escaped double quote included.
+func quotedLike(val string) string {
+	switch {
+	case strings.HasPrefix(val, `\"`):
+		return quoted(`\"`)(val)
+	case strings.HasPrefix(val, `'`):
+		return quoted(`'`)(val)
+	}
+	return quoted(`"`)(val)
+}
+
 // codeSpanEnd returns where the value s[start:end] ends if it runs into the
 // closing backtick of an inline code span, or -1. The match sits in a span
 // when an odd number of backticks precede it on its line; the end is then the
 // first backtick of the value, which is start itself when the value opens
 // with it (the name was alone in the span), but only when that backtick closes
-// the span: the text after it is empty, a blank, or closing punctuation. A
-// backtick followed by more word characters is part of the credential, which
-// is then taken whole, as it is outside a span.
+// the span: nothing of the match follows it, or a blank does. A backtick
+// followed by more of the match (abc`/rest, abc`:rest) is part of the
+// credential, which is then taken whole, as it is outside a span.
 func codeSpanEnd(s string, start, end int) int {
 	i := strings.IndexByte(s[start:end], '`')
 	if i < 0 {
@@ -373,7 +396,7 @@ func codeSpanEnd(s string, start, end int) int {
 		return -1
 	}
 	at := start + i
-	if at+1 < len(s) && !strings.ContainsRune(" \t\r\n.,;:!?)]}>/", rune(s[at+1])) {
+	if at+1 < end && !strings.ContainsRune(" \t\r\n", rune(s[at+1])) {
 		return -1
 	}
 	return at
