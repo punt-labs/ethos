@@ -156,9 +156,11 @@ func runMissionCorrect(cmd *cobra.Command, idOrPrefix string) error {
 	// field, matching runMissionShow/runMissionResults: a scriptable
 	// caller reading only stdout must not be blind to a durability
 	// warning that a human running interactively would see on stderr.
+	var res hook.SealResult
 	if p, ok := ms.RepositoryPolicy(); ok {
-		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
-		addSealNotice(&outcome, "mission correct", res)
+		var sErr error
+		res, sErr = hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, res)
 		if sErr != nil {
 			msg := fmt.Sprintf("sealing mission log: %v", sErr)
 			addMissionSealWarning(&outcome, "mission correct: "+msg)
@@ -168,18 +170,16 @@ func runMissionCorrect(cmd *cobra.Command, idOrPrefix string) error {
 		addMissionSealWarning(&outcome, "mission correct: "+msg)
 	}
 
-	if jsonOutput {
-		payload := map[string]any{
-			"mission_id": id,
-			"kind":       string(c.Kind),
-			"round":      c.Round,
-			"author":     c.Author,
-		}
-		printMissionMutationJSON(outcome, payload)
-		return nil
+	err = writeSealedMission(os.Stdout, os.Stderr, outcome, map[string]any{
+		"mission_id": id,
+		"kind":       string(c.Kind),
+		"round":      c.Round,
+		"author":     c.Author,
+	}, fmt.Sprintf("corrected: %s kind=%s round=%d by %s\n", id, c.Kind, c.Round, c.Author))
+	finishSealedMission("mission correct", res, err)
+	if err != nil {
+		return fmt.Errorf("mission correct: writing the response: %w", err)
 	}
-	printMissionMutationWarnings(outcome)
-	fmt.Printf("corrected: %s kind=%s round=%d by %s\n", id, c.Kind, c.Round, c.Author)
 	return nil
 }
 
