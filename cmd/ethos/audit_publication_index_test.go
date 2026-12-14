@@ -296,7 +296,6 @@ func TestFullPublicationNeverChangesWhatWasStagedByHand(t *testing.T) {
 		stage func(t *testing.T, root, path, rel string)
 	}{
 		{"a different clean version", stageBody(userRow(1000, "a.go", true) + "\n" + userRow(3000, "b.go", true) + "\n")},
-		{"a version that changes an archived row", stageBody(userRow(1000, "other.go", false) + "\n" + userRow(3000, "b.go", false) + "\n")},
 		{"a symlink", func(t *testing.T, root, path, rel string) {
 			t.Helper()
 			require.NoError(t, os.Remove(path))
@@ -489,4 +488,17 @@ func TestFullPublicationUpgradeFromCommittedChunks(t *testing.T) {
 
 	assert.Equal(t, before, gitIn(t, root, "ls-tree", "-r", "HEAD", "--", filepath.ToSlash(relTo(t, root, dir))))
 	assert.Empty(t, strings.TrimSpace(gitIn(t, root, "status", "--porcelain", "--", filepath.ToSlash(relTo(t, root, dir)))))
+}
+
+// TestFullPublicationBlocksAVersionThatChangesAnArchivedRow: the index holds, at
+// the path the seal would publish under, a version that has another payload at an
+// archived timestamp. The seal still never changes what was staged by hand, but
+// committing it would make archive and history disagree on that row, and every
+// later seal fail, so the commit is blocked and the index is left as it was.
+func TestFullPublicationBlocksAVersionThatChangesAnArchivedRow(t *testing.T) {
+	root, rel := replacedChunkFixture(t, stageBody(userRow(1000, "other.go", false)+"\n"+userRow(3000, "b.go", false)+"\n"))
+
+	out := requireBlocked(t, root, "a.go", ":(top,literal)"+rel+"'")
+
+	assert.Contains(t, out, "disagree with the archive")
 }
