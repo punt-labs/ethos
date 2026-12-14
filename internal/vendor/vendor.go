@@ -12,6 +12,7 @@ package vendor
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/attribute"
+	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
@@ -374,16 +376,24 @@ func (v *Vendorer) write(p *Plan) error {
 		{"checks", ".yaml", p.Checks},
 	} {
 		for _, slug := range group.slugs {
-			if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
-				return err
-			}
 			if group.dir != "checks" {
+				if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
+					return err
+				}
 				continue
 			}
-			// The snapshot is optional: only some check sets pin a runtime.
-			if src, ok := v.find(snapshotRel(slug)); ok {
-				items = append(items, item{src, filepath.Join(v.opts.Dest, snapshotRel(slug))})
+			cs, err := v.checkSource(slug)
+			if err != nil {
+				return err
 			}
+			items = append(items, item{cs.set, filepath.Join(v.opts.Dest, "checks", slug+".yaml")})
+			if cs.snapshot == "" {
+				continue
+			}
+			if _, _, err := regularPath(v.opts.Dest, snapshotRel(slug)); err != nil {
+				return fmt.Errorf("vendor: snapshot destination: %w", err)
+			}
+			items = append(items, item{cs.snapshot, filepath.Join(v.opts.Dest, snapshotRel(slug))})
 		}
 	}
 
@@ -401,27 +411,102 @@ func (v *Vendorer) write(p *Plan) error {
 // stat is an lstat, so no link in a source layer can redirect a copy.
 func (v *Vendorer) find(rel string) (string, bool) {
 	roots := v.src.Roots
-	if (rel == filepath.Join("checks", v.src.Checks+".yaml") || rel == snapshotRel(v.src.Checks)) && len(v.src.ProjectChecksRoots) > 0 {
+	if rel == filepath.Join("checks", v.src.Checks+".yaml") && len(v.src.ProjectChecksRoots) > 0 {
 		roots = v.src.ProjectChecksRoots
 	}
 	return findInRoots(roots, rel)
 }
 
 func findInRoots(roots []string, rel string) (string, bool) {
+	root, ok := rootHolding(roots, rel)
+	if !ok {
+		return "", false
+	}
+	return filepath.Join(root, rel), true
+}
+
+// rootHolding returns the first root that holds rel as a regular file or
+// directory.
+func rootHolding(roots []string, rel string) (string, bool) {
 	for _, root := range roots {
 		if root == "" {
 			continue
 		}
-		p := filepath.Join(root, rel)
-		info, err := os.Lstat(p)
+		info, err := os.Lstat(filepath.Join(root, rel))
 		if err != nil {
 			continue
 		}
 		if info.IsDir() || info.Mode().IsRegular() {
-			return p, true
+			return root, true
 		}
 	}
 	return "", false
+}
+
+// checkSource is where check set slug comes from. snapshot is empty when the
+// set's own layer holds none: LoadForHandoff reads a snapshot only from the
+// layer that holds the set, so one in another layer is not this set's.
+type checkSource struct{ root, set, snapshot string }
+
+// checkSource finds the set and its snapshot, and rejects a snapshot that
+// LoadForHandoff would not accept, before anything is written.
+func (v *Vendorer) checkSource(slug string) (checkSource, error) {
+	roots := v.src.Roots
+	if slug == v.src.Checks && len(v.src.ProjectChecksRoots) > 0 {
+		roots = v.src.ProjectChecksRoots
+	}
+	setRel := filepath.Join("checks", slug+".yaml")
+	root, ok := rootHolding(roots, setRel)
+	if !ok {
+		return checkSource{}, fmt.Errorf("vendor: %s not found in any source layer", setRel)
+	}
+	cs := checkSource{root: root, set: filepath.Join(root, setRel)}
+	snap, exists, err := regularPath(root, snapshotRel(slug))
+	if err != nil {
+		return checkSource{}, fmt.Errorf("vendor: snapshot source: %w", err)
+	}
+	if !exists {
+		return cs, nil
+	}
+	set, err := checkset.NewLayeredStoreWithBundle(root, "", "", true).LoadForHandoff(slug)
+	if err != nil {
+		return checkSource{}, fmt.Errorf("vendor: loading check set %s: %w", cs.set, err)
+	}
+	for _, c := range set.Checks {
+		if c.InvalidSnapshotSidecar {
+			return checkSource{}, fmt.Errorf("vendor: %s", c.InvalidSnapshotSidecarMessage())
+		}
+	}
+	cs.snapshot = snap
+	return cs, nil
+}
+
+// regularPath follows rel below root one component at a time. A missing
+// component means the file is absent (exists is false); a symlink at any
+// component, a non-directory in the middle, a final component that is not a
+// regular file, or any error other than ErrNotExist is an error naming the path.
+func regularPath(root, rel string) (path string, exists bool, err error) {
+	path = root
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i, part := range parts {
+		path = filepath.Join(path, part)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, fmt.Errorf("checking %s: %w", path, err)
+		}
+		switch {
+		case info.Mode()&fs.ModeSymlink != 0:
+			return "", false, fmt.Errorf("refusing %s: it is a symlink", path)
+		case i < len(parts)-1 && !info.IsDir():
+			return "", false, fmt.Errorf("refusing %s: not a directory (mode %s)", path, info.Mode().Type())
+		case i == len(parts)-1 && !info.Mode().IsRegular():
+			return "", false, fmt.Errorf("refusing %s: not a regular file (mode %s)", path, info.Mode().Type())
+		}
+	}
+	return path, true, nil
 }
 
 // copyRegular copies one regular file, creating parent directories.
@@ -485,7 +570,16 @@ func (v *Vendorer) prunable(p *Plan) ([]string, error) {
 	} {
 		for _, slug := range g.slugs {
 			keep[filepath.Join(v.opts.Dest, g.dir, slug+g.ext)] = true
-			if g.dir == "checks" {
+			if g.dir != "checks" {
+				continue
+			}
+			// Keep the snapshot only while the set's source layer has one; a
+			// snapshot the source deleted goes like any other stale file.
+			cs, err := v.checkSource(slug)
+			if err != nil {
+				return nil, err
+			}
+			if cs.snapshot != "" {
 				keep[filepath.Join(v.opts.Dest, snapshotRel(slug))] = true
 			}
 		}

@@ -169,10 +169,4 @@ func TestVendorKeepsCheckSnapshots(t *testing.T) {
 	require.NoError(t, err)
 	require.FileExists(t, filepath.Join(f.repo, "checks/snapshots/portable.yaml"))
 	require.NoFileExists(t, filepath.Join(f.repo, "checks/snapshots/unused.yaml"))
-
-	// A second run with no source snapshot must not delete the vendored one.
-	require.NoError(t, os.Remove(filepath.Join(f.global, "checks/snapshots/portable.yaml")))
-	_, err = f.run(t, Options{Handles: []string{"agent"}, Apply: true, Prune: true})
-	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(f.repo, "checks/snapshots/portable.yaml"))
 }
