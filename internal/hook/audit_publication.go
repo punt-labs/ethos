@@ -325,7 +325,12 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 	}
 	const what = "staged audit copy(ies) hold content the current redaction would change"
-	const unstage = "Unstage them (the files stay in your work tree)"
+	unstage := "Unstage them (the files stay in your work tree)"
+	if saveDir != "" {
+		// A work-tree file is missing or differs, so "the files stay" would be
+		// false for it: say what the first commands do instead.
+		unstage = "Unstage them (the first commands keep the staged bytes that no work-tree file holds)"
+	}
 	return &stagedRefusal{
 		msg:     fmt.Sprintf("%d %s; the commit is blocked and nothing was changed. %s and commit again:%s", len(found), what, unstage, b.String()),
 		skipped: fmt.Sprintf("%d %s; nothing was published or changed. %s:%s", len(found), what, unstage, b.String()),

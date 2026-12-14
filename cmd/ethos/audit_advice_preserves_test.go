@@ -46,6 +46,8 @@ func TestBlockedCommitAdviceKeepsStagedBytesNoWorkTreeFileHolds(t *testing.T) {
 					require.NoError(t, err, "%q must work verbatim: %s", l, got)
 				}
 			}
+			assert.NotContains(t, out, "the files stay in your work tree", "false here: the work-tree file is missing or differs")
+			assert.Contains(t, out, "first commands keep the staged bytes", "the header says what the commands do")
 			assert.Empty(t, strings.TrimSpace(gitIn(t, root, "ls-files", "-s", "--", rel)), "the copy is unstaged")
 			saved, err := filepath.Glob(filepath.Join(p.LocalRoot(), "staged-copies", "*"))
 			require.NoError(t, err)
@@ -71,4 +73,6 @@ func TestBlockedCommitAdviceDoesNotSaveWhatTheWorkTreeHolds(t *testing.T) {
 	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+rel+"'")
 
 	assert.NotContains(t, out, "cat-file")
+	assert.Contains(t, out, "the files stay in your work tree")
+	assert.NotContains(t, out, "first commands keep")
 }
