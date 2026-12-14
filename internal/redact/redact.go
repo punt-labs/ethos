@@ -101,21 +101,24 @@ var continuation = regexp.MustCompile(`^(?:@[A-Za-z0-9.\-]+)+`)
 // only a scale-suffix name is not one, unless an @ follows it and continues it.
 func addressSpans(s string) [][2]int {
 	var spans [][2]int
-	last := 0
-	for _, loc := range emailRE.FindAllStringIndex(s, -1) {
-		a, b := loc[0], loc[1]
-		if a < last {
-			continue
+	// The search restarts after every span, so an address that begins inside an
+	// extension (x@2x.png@a.com_jane@example.com) is still found.
+	for pos := 0; pos < len(s); {
+		loc := emailRE.FindStringIndex(s[pos:])
+		if loc == nil {
+			break
 		}
+		a, b := pos+loc[0], pos+loc[1]
 		if !isAddress(s[a:b]) {
 			c := continuation.FindStringIndex(s[b:])
 			if c == nil {
+				pos = b
 				continue
 			}
 			b += c[1]
 		}
 		spans = append(spans, [2]int{a, b})
-		last = b
+		pos = b
 	}
 	return spans
 }

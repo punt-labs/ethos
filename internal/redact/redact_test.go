@@ -3,6 +3,7 @@ package redact
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -194,6 +195,23 @@ func TestEmailPattern_ExemptNameFollowedByAnAt(t *testing.T) {
 		assert.Equal(t, tc.want != tc.in, EmailPattern.MatchString(tc.in), tc.in)
 	}
 	assert.NotContains(t, Prose("x@2x.png@corp.com"), "corp.com")
+}
+
+// TestEmailPattern_AddressInsideAnExtension: an address that begins inside the
+// run an exempt name's @ extends is still found. After each span the search
+// restarts, so no @ with a domain after it survives.
+func TestEmailPattern_AddressInsideAnExtension(t *testing.T) {
+	domainAfterAt := regexp.MustCompile(`@[A-Za-z0-9\-]+\.[A-Za-z]`)
+	for _, in := range []string{
+		"icon@2x.png@corp.com+bob@evil.com",
+		"x@2x.png@a.com_jane@example.com",
+		"icon@2x.png@corp.com and bob@evil.com",
+	} {
+		out := EmailPattern.ReplaceAllString(in, EmailToken)
+		assert.False(t, domainAfterAt.MatchString(out), "%q -> %q keeps an address", in, out)
+		assert.True(t, EmailPattern.MatchString(in), in)
+	}
+	assert.Equal(t, "icon@2x.png", EmailPattern.ReplaceAllString("icon@2x.png", EmailToken))
 }
 
 func TestProse(t *testing.T) {
