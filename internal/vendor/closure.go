@@ -11,6 +11,47 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/identity"
 )
 
+// sameSnapshot refuses a check set that the checkout and the identity/role
+// layers hold with different snapshots. The snapshot is each layer's own,
+// beside its set, so the comparison is presence and bytes. It validates both
+// before anything is written.
+func (v *Vendorer) sameSnapshot(slug string) error {
+	project, err := v.checkSource(slug)
+	if err != nil {
+		return err
+	}
+	setRel := filepath.Join("checks", slug+".yaml")
+	root, ok := rootHolding(v.src.Roots, setRel)
+	if !ok {
+		return fmt.Errorf("check set %q not found for identity/role policy", slug)
+	}
+	canonical, exists, err := regularPath(root, snapshotRel(slug))
+	if err != nil {
+		return fmt.Errorf("vendor: snapshot source: %w", err)
+	}
+	if !exists {
+		canonical = ""
+	}
+	if (project.snapshot == "") != (canonical == "") {
+		return fmt.Errorf("check set %q has conflicting checkout and identity/role snapshots: only one layer has one", slug)
+	}
+	if project.snapshot == "" {
+		return nil
+	}
+	a, err := os.ReadFile(project.snapshot)
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(canonical)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(a, b) {
+		return fmt.Errorf("check set %q has conflicting checkout and identity/role snapshots", slug)
+	}
+	return nil
+}
+
 // closure walks the reference graph outward from the seed handles to a
 // fixed point, collecting everything a resolvable set needs.
 //
@@ -165,6 +206,9 @@ func (v *Vendorer) closure(seeds []string) (*Plan, error) {
 			}
 			if !bytes.Equal(data, canonical) {
 				return nil, fmt.Errorf("check set %q has conflicting checkout and identity/role sources", ref)
+			}
+			if err := v.sameSnapshot(ref); err != nil {
+				return nil, err
 			}
 		}
 		set, err := checkset.Decode(data)
