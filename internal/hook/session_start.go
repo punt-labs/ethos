@@ -205,7 +205,7 @@ func HandleSessionStartContext(ctx context.Context, r io.Reader, deps SessionSta
 	}
 
 	if storeFailure == nil && loc.Checkout != "" {
-		if enabled, err := resolve.EnabledMarker(loc.Checkout); err == nil && enabled {
+		if state, err := resolve.EffectiveEnablement(loc.Checkout); err == nil && state.Enabled {
 			exportSessionEnv()
 		}
 	}
