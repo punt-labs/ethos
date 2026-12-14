@@ -41,6 +41,7 @@ var ErrLinkEscapes = errors.New("is a link that resolves outside its own directo
 var (
 	ErrGitData      = errors.New("link resolves into git data")
 	ErrNotRegular   = errors.New("link resolves to a non-regular file")
+	ErrOwnLock      = errors.New("link resolves to the host's own sibling lock")
 	ErrUnverifiable = errors.New("cannot verify that a link stays out of git data")
 )
 
@@ -96,6 +97,9 @@ func Register(path, line string, opts ...Option) (bool, error) {
 	}
 	wrote := false
 	err = withLock(path, func() error {
+		if err := recheck(path, real); err != nil {
+			return err
+		}
 		data, err := readIfExists(real)
 		if err != nil {
 			return err
@@ -186,6 +190,9 @@ func Deregister(path, line string, opts ...Option) (bool, error) {
 	}
 	wrote := false
 	err = withLock(path, func() error {
+		if err := recheck(path, real); err != nil {
+			return err
+		}
 		data, err := readIfExists(real)
 		if err != nil {
 			return err
@@ -274,6 +281,12 @@ func contained(host, real string) error {
 	}
 	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+	}
+	if real == filepath.Join(dir, filepath.Base(layout.HostLockPath(host))) {
+		return &refusal{
+			msg:  fmt.Sprintf("%s is a link to its own lock %s; nothing was changed", host, escapeControl(real)),
+			kind: ErrOwnLock,
+		}
 	}
 	inGit, err := inGitDir(dir, real)
 	if err != nil {
@@ -433,7 +446,27 @@ func withLock(host string, fn func() error) error {
 		return fmt.Errorf("locking %s: %w", lockPath, err)
 	}
 	defer func() { _ = funlock(f) }()
+	if afterLock != nil {
+		afterLock()
+	}
 	return fn()
+}
+
+// afterLock is a test seam, called once the lock is held, to stage a change
+// between the early link check and the write.
+var afterLock func()
+
+// recheck resolves path again under the lock and refuses when it no longer
+// names the file that was checked before the lock was taken.
+func recheck(path, real string) error {
+	now, _, err := resolveTarget(path)
+	if err != nil {
+		return err
+	}
+	if now != real {
+		return fmt.Errorf("%s changed from %s to %s while it was being locked; nothing was changed", path, escapeControl(real), escapeControl(now))
+	}
+	return nil
 }
 
 // createTemp uses shared-local repository staging when a policy is supplied,

@@ -130,6 +130,56 @@ func TestHostLinkToNonRegularFileIsRefused(t *testing.T) {
 	assert.Contains(t, err.Error(), "non-regular file")
 }
 
+// The link is resolved and checked before the lock, so it is checked again
+// once the lock is held: a link repointed in between must not be followed.
+func TestHostLinkSwappedAfterTheCheckIsNotFollowed(t *testing.T) {
+	outside := physicalTempDir(t)
+	victim := filepath.Join(outside, "victim.md")
+	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
+	repo := physicalTempDir(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# a\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, call := range map[string]func() error{
+		"Register":   func() error { _, err := Register(link, canonical); return err },
+		"Deregister": func() error { _, err := Deregister(link, canonical); return err },
+	} {
+		afterLock = func() {
+			require.NoError(t, os.Remove(link))
+			require.NoError(t, os.Symlink(victim, link))
+		}
+		err := call()
+		afterLock = nil
+		require.ErrorIs(t, err, ErrLinkEscapes, name)
+		assert.Equal(t, "victim\n", read(t, victim), name)
+		require.NoError(t, os.Remove(link))
+		require.NoError(t, os.Symlink("AGENTS.md", link))
+	}
+}
+
+// A host linked to its own sibling lock would be renamed over the locked
+// inode, so the next writer would serialize against nothing.
+func TestHostLinkToItsOwnLockIsRefused(t *testing.T) {
+	repo := physicalTempDir(t)
+	lock := filepath.Join(repo, ".CLAUDE.md.punt-import.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(filepath.Base(lock), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, call := range map[string]func() error{
+		"Register":   func() error { _, err := Register(link, canonical); return err },
+		"Deregister": func() error { _, err := Deregister(link, canonical); return err },
+	} {
+		err := call()
+		require.ErrorIs(t, err, ErrLinkEscapes, name)
+		assert.Contains(t, err.Error(), "its own lock", name)
+	}
+	assert.Equal(t, "", read(t, lock))
+}
+
 // A failure to ask git is refused (fail closed) but is not reported as an
 // escape: the cause is named so the user can fix git, not the link.
 func TestHostLinkRefusalNamesAGitFailure(t *testing.T) {
