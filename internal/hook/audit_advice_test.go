@@ -156,8 +156,12 @@ func TestScanBlobsHoldsOneBlobAtATime(t *testing.T) {
 				maxLag = lag
 			}
 		})
-	}, blobs, func(blob string, body []byte) error {
+	}, blobs, func(blob string, r io.Reader) error {
 		visited.Add(1)
+		body, err := io.ReadAll(r)
+		if err != nil {
+			return err
+		}
 		if len(body) != size {
 			return fmt.Errorf("blob %s has %d bytes", blob, len(body))
 		}
@@ -185,7 +189,7 @@ func TestScanBlobsStopsAtTheFirstError(t *testing.T) {
 	var written atomic.Int64
 	err := scanBlobs(func(_ io.Reader, stdout io.Writer, _ ...string) error {
 		return fakeBatch(n, 1<<10, stdout, func(int) { written.Add(1) })
-	}, blobs, func(string, []byte) error {
+	}, blobs, func(string, io.Reader) error {
 		visits++
 		return stop
 	})

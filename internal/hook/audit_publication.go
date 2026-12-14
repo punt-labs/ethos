@@ -273,19 +273,33 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
 				_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
 				return err
-			}, blobs, func(blob string, body []byte) error {
+			}, blobs, func(blob string, body io.Reader) error {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				for _, ns := range need[blob] {
-					guard, ok := guards[ns]
-					if !ok {
-						guard = LiveLineGuard(p, ns)
-						guards[ns] = guard
+				nss := need[blob]
+				for _, ns := range nss {
+					if _, ok := guards[ns]; !ok {
+						guards[ns] = LiveLineGuard(p, ns)
 					}
-					dirty[verdict{blob, ns}] = copyHoldsChange(guard, body)
 				}
-				return nil
+				// One pass over the body serves every namespace that wants a verdict,
+				// and ends as soon as each has found a row it would change.
+				return eachRow(body, func(raw []byte) (bool, error) {
+					decided := true
+					for _, ns := range nss {
+						k := verdict{blob, ns}
+						if dirty[k] {
+							continue
+						}
+						if guardChanges(guards[ns], raw) {
+							dirty[k] = true
+							continue
+						}
+						decided = false
+					}
+					return decided, nil
+				})
 			})
 		}
 		if err != nil {
@@ -457,10 +471,10 @@ func auditCopyKind(root, name string) (audit.Namespace, auditPathKind) {
 type blobStream func(stdin io.Reader, stdout io.Writer, args ...string) error
 
 // scanBlobs streams `git cat-file --batch` for blobs through a pipe and calls
-// visit with each blob as it arrives, in order. It stops at the first error,
-// from git, the output or visit. Only one blob is held, in a buffer reused for
-// the next, so visit must not keep its body.
-func scanBlobs(stream blobStream, blobs []string, visit func(blob string, body []byte) error) error {
+// visit with each blob as a bounded reader as it arrives, in order. It stops at the first error,
+// from git, the output or visit. visit reads the body, which ends at the blob's
+// size and is valid only during the call.
+func scanBlobs(stream blobStream, blobs []string, visit func(blob string, body io.Reader) error) error {
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
@@ -478,8 +492,7 @@ func scanBlobs(stream blobStream, blobs []string, visit func(blob string, body [
 	return gitErr
 }
 
-func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body []byte) error) error {
-	var buf []byte
+func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body io.Reader) error) error {
 	for _, blob := range blobs {
 		header, err := r.ReadString('\n')
 		if err != nil {
@@ -489,25 +502,54 @@ func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body []
 		if len(f) != 3 || f[1] != "blob" {
 			return fmt.Errorf("blob %s: %s", blob, strings.TrimSpace(header))
 		}
-		size, err := strconv.Atoi(f[2])
+		size, err := strconv.ParseInt(f[2], 10, 64)
 		if err != nil || size < 0 {
 			return fmt.Errorf("blob %s: bad size %q", blob, f[2])
 		}
-		if cap(buf) < size {
-			buf = make([]byte, size)
+		// visit reads the body as a stream bounded to its size, so memory does not
+		// scale with the blob; whatever it leaves unread is skipped to reach the
+		// next header.
+		body := io.LimitReader(r, size)
+		if err := visit(blob, body); err != nil {
+			return err
 		}
-		body := buf[:size]
-		if _, err := io.ReadFull(r, body); err != nil {
+		if _, err := io.Copy(io.Discard, body); err != nil {
 			return fmt.Errorf("reading blob %s: %w", blob, err)
 		}
 		if _, err := r.Discard(1); err != nil { // the newline after the body
 			return fmt.Errorf("reading blob %s: %w", blob, err)
 		}
-		if err := visit(blob, body); err != nil {
+	}
+	return nil
+}
+
+// eachRow calls fn with each non-blank line of r, holding one line at a time; fn
+// must not keep the slice. It stops when fn reports stop or fails. A short read
+// of r is an error.
+func eachRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
+	br := bufio.NewReader(r)
+	var long []byte // a line longer than the reader's buffer, joined
+	for {
+		line, err := br.ReadSlice('\n')
+		if errors.Is(err, bufio.ErrBufferFull) {
+			long = append(long, line...)
+			continue
+		}
+		if long != nil {
+			line, long = append(long, line...), nil
+		}
+		if len(bytes.TrimSpace(line)) != 0 {
+			if stop, ferr := fn(bytes.TrimSuffix(line, []byte("\n"))); stop || ferr != nil {
+				return ferr
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 	}
-	return nil
 }
 
 // shellWord renders s as one word for a POSIX shell that expands to exactly s
@@ -781,17 +823,17 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 	err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
 		_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
 		return err
-	}, blobs, func(blob string, body []byte) error {
+	}, blobs, func(blob string, body io.Reader) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for _, raw := range bytes.Split(body, []byte("\n")) {
+		return eachRow(body, func(raw []byte) (bool, error) {
 			k, ok := rowKey(raw)
 			if ok && want(guard != nil && guardChanges(guard, raw)) {
 				keys[k] = true
 			}
-		}
-		return nil
+			return false, nil
+		})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("reading the committed audit copies: %w", err)
@@ -1035,16 +1077,16 @@ func headRowKeysAt(ctx context.Context, p layout.Policy, source string) (map[str
 	err = scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
 		_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
 		return err
-	}, []string{e.blob}, func(_ string, body []byte) error {
+	}, []string{e.blob}, func(_ string, body io.Reader) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for _, raw := range bytes.Split(body, []byte("\n")) {
+		return eachRow(body, func(raw []byte) (bool, error) {
 			if k, ok := rowKey(raw); ok {
 				keys[k] = true
 			}
-		}
-		return nil
+			return false, nil
+		})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("reading %s from HEAD: %w", rel, err)

@@ -774,17 +774,6 @@ func nonObjectToolInput(raw []byte) bool {
 	return ok && !bytes.HasPrefix(bytes.TrimSpace(v), []byte("{"))
 }
 
-// copyHoldsChange reports whether any row of a publication copy is one the
-// guard would change.
-func copyHoldsChange(guard audit.LineGuard, body []byte) bool {
-	for _, raw := range bytes.Split(body, []byte("\n")) {
-		if len(bytes.TrimSpace(raw)) != 0 && guardChanges(guard, raw) {
-			return true
-		}
-	}
-	return false
-}
-
 func writePendingPolicyChunk(p layout.Policy, s audit.Stream, dir string, pending []audit.Line, opts SealOptions) (string, error) {
 	if len(pending) == 0 {
 		return "", nil
