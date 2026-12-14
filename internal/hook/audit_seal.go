@@ -50,6 +50,10 @@ type SealResult struct {
 	// InHistory lists committed publication copies, relative to the checkout,
 	// that hold such a row. They are shared history: the seal leaves them.
 	InHistory []string
+	// Changed lists staged publication copies, relative to the checkout, that
+	// were staged again while the seal ran. The seal did not judge the newer
+	// content and did not touch it.
+	Changed []string
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
@@ -89,6 +93,10 @@ func (r SealResult) Notice() string {
 	if len(r.InHistory) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: %d committed audit copy(ies) hold content the current redaction would remove; they are in history and were left as they are: %s\n",
 			len(r.InHistory), strings.Join(r.InHistory, ", "))
+	}
+	if len(r.Changed) > 0 {
+		fmt.Fprintf(&b, "ethos: audit seal: %d audit copy(ies) changed while sealing; not touched: %s\n",
+			len(r.Changed), strings.Join(r.Changed, ", "))
 	}
 	return b.String()
 }

@@ -107,11 +107,11 @@ type treeEntry struct{ mode, blob string }
 // classified, so a local edit survives; the local archive keeps the original
 // rows. A stream whose archive holds no chunk it owns has nothing to publish
 // and git is not consulted for it; the archive, not the work tree, says so.
-func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive) (unstaged, inHistory []string, err error) {
+func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive) (unstaged, inHistory, skipped []string, err error) {
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	env, err := gitenv.ActualIndexEnv()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	git := func(args ...string) ([]byte, error) {
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
@@ -124,7 +124,7 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		scans = append(scans, e)
 		dirs, err := audit.StreamDirs(p, e.stream)
 		if err != nil {
-			return nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
+			return nil, nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
 		}
 		for _, d := range dirs {
 			if r, err := filepath.Rel(audit.ArchiveRoot(p), d); err == nil && filepath.IsLocal(r) && d != e.dir {
@@ -135,11 +135,11 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 	for _, entry := range scans {
 		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
 		if err != nil {
-			return unstaged, inHistory, err
+			return unstaged, inHistory, skipped, err
 		}
 		dirRel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
 		if err != nil {
-			return unstaged, inHistory, err
+			return unstaged, inHistory, skipped, err
 		}
 		dir := filepath.ToSlash(dirRel)
 		if !holdsOwnedChunk(entry.stream, dir, entry.dir) {
@@ -147,18 +147,18 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		}
 		if !headChecked {
 			if hasHead, err = headExists(env, checkout); err != nil {
-				return unstaged, inHistory, err
+				return unstaged, inHistory, skipped, err
 			}
 			headChecked = true
 		}
 		staged, err := listTree(git, dir, "ls-files", "-s", "-z")
 		if err != nil {
-			return unstaged, inHistory, err
+			return unstaged, inHistory, skipped, err
 		}
 		head := map[string]treeEntry{}
 		if hasHead {
 			if head, err = listTree(git, dir, "ls-tree", "-r", "-z", "HEAD"); err != nil {
-				return unstaged, inHistory, err
+				return unstaged, inHistory, skipped, err
 			}
 		}
 		names := make([]string, 0, len(staged))
@@ -192,9 +192,20 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 			}
 			b, dirty, err := dirtyBlob(se.blob)
 			if err != nil {
-				return unstaged, inHistory, err
+				return unstaged, inHistory, skipped, err
 			}
 			if !dirty {
+				continue
+			}
+			afterClassify()
+			// Another process may have staged a newer blob since it was
+			// classified; that one was never judged, so it is not touched.
+			cur, err := indexBlob(git, name)
+			if err != nil {
+				return unstaged, inHistory, skipped, err
+			}
+			if cur != se.blob {
+				skipped = append(skipped, name)
 				continue
 			}
 			if !inHead {
@@ -203,11 +214,11 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 				continue
 			}
 			if _, err := git("update-index", "--cacheinfo", he.mode+","+he.blob+","+name); err != nil {
-				return unstaged, inHistory, fmt.Errorf("restoring %s to its committed content: %w", name, err)
+				return unstaged, inHistory, skipped, fmt.Errorf("restoring %s to its committed content: %w", name, err)
 			}
 			unstaged = append(unstaged, name)
 			if _, headDirty, err := dirtyBlob(he.blob); err != nil {
-				return unstaged, inHistory, err
+				return unstaged, inHistory, skipped, err
 			} else if headDirty {
 				inHistory = append(inHistory, name)
 			}
@@ -216,19 +227,38 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 			continue
 		}
 		if err := gitenv.UntrackPaths(ctx, checkout, dropped); err != nil {
-			return unstaged, inHistory, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
+			return unstaged, inHistory, skipped, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
 		}
 		for _, name := range dropped {
 			file := filepath.Join(checkout, filepath.FromSlash(name))
 			if body, err := os.ReadFile(file); err == nil && bytes.Equal(body, classified[name]) {
 				if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return unstaged, inHistory, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
+					return unstaged, inHistory, skipped, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
 				}
 			}
 			unstaged = append(unstaged, name)
 		}
 	}
-	return unstaged, inHistory, nil
+	return unstaged, inHistory, skipped, nil
+}
+
+// afterClassify runs between classifying a staged copy and changing its index
+// entry. It is a test seam for a concurrent staging.
+var afterClassify = func() {}
+
+// indexBlob returns the blob id the index holds for name, empty when the
+// index no longer has it.
+func indexBlob(git func(args ...string) ([]byte, error), name string) (string, error) {
+	out, err := git("ls-files", "-s", "-z", "--", name)
+	if err != nil {
+		return "", fmt.Errorf("re-reading the index entry of %s: %w", name, err)
+	}
+	// "<mode> <blob> <stage>\t<name>\x00"
+	f := strings.Fields(string(out))
+	if len(f) < 2 {
+		return "", nil
+	}
+	return f[1], nil
 }
 
 // headExists reports whether the repository has a commit. An unborn branch has

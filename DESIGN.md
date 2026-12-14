@@ -14414,7 +14414,17 @@ it. A copy at the name the seal would write that holds a row the guard would
 change is replaced, for example when only an interior row is withheld and the
 clean copy has the same first and last timestamps as the full one. Publication
 collects the eligible rows of every archive directory of the stream, the set the
-seal reads, not the selected directory alone.
+seal reads, not the selected directory alone. A row held by two directories is
+published once, keyed by its timestamp and canonical payload, so chunks of
+different dated directories that share their first and last timestamps and
+differ inside, or in encoding, do not name one immutable file with different
+bytes (`TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories`).
+Immediately before it removes or restores an index entry the seal reads the
+entry again; one staged with a blob other than the classified one was staged
+after the seal looked, is not judged, is left, and is reported as changed while
+sealing (`TestUnstageDirtyPublications_KeepsANewerStaging`). Git offers no
+compare-and-swap for `update-index`, so a staging in the instants between that
+read and the update is not detected.
 `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
 `TestFullPublicationNeverTouchesACommittedChunk`,

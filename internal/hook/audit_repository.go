@@ -175,8 +175,8 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
-	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives)
-	res.Unstaged, res.InHistory = unstaged, inHistory
+	unstaged, inHistory, skipped, err := unstageDirtyPublications(publicationCtx, p, archives)
+	res.Unstaged, res.InHistory, res.Changed = unstaged, inHistory, skipped
 	if err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
