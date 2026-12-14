@@ -50,9 +50,14 @@ func CheckStorage(loc resolve.Located, global string) Result {
 		// stamp whenever the shared one is not current, as the engine does.
 		mode := autorepair.RepairFull
 		if loc.CheckoutErr == nil && loc.Checkout != "" {
-			if m, merr := autorepair.RepairModeFor(loc.Checkout); merr == nil {
-				mode = m
+			m, merr := autorepair.RepairModeFor(loc.Checkout)
+			if merr != nil {
+				// The command gate skips the repository pass here, so no stamp
+				// is coming: name the unreadable state, not a missing stamp.
+				return Result{Name: name, Status: "FAIL", Lines: residualLines(residuals),
+					Detail: "cannot tell whether ethos is enabled here, so the repository was not repaired: " + redact.Prose(merr.Error())}
 			}
+			mode = m
 		}
 		if mode != autorepair.RepairOff {
 			rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))

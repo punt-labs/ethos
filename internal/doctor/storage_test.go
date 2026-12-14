@@ -427,3 +427,21 @@ func TestCheckStorageAgreesWithRepairInEveryState(t *testing.T) {
 		}
 	}
 }
+
+// When the enablement state cannot be read, the command gate skips the
+// repository pass; doctor says so as a FAIL naming the cause, and never falls
+// back to expecting a stamp.
+func TestCheckStorageFailsWhenTheEnablementStateCannotBeRead(t *testing.T) {
+	d, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	g := filepath.Join(d, "g")
+	writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+	store := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(store, resolve.ProjectEnabledFile), 0o755)) // a directory, not a marker
+	_, merr := autorepair.RepairModeFor(store)
+	require.Error(t, merr)
+
+	r := CheckStorage(resolve.Located{Store: store, Checkout: store}, g)
+	assert.Equal(t, "FAIL", r.Status)
+	assert.Contains(t, r.Detail, resolve.ProjectEnabledFile)
+}
