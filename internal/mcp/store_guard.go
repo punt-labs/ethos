@@ -28,11 +28,11 @@ var strictTools = map[string]bool{"identity": true, "adr": true}
 // unguardedTools never touch the repository store: session keeps a global-only
 // store, and doctor reports on the store's state. The matching CLI
 // commands are exempt from the store refusal too.
-var unguardedTools = map[string]bool{"session": true, "doctor": true, "enablement": true, "status": true}
+var unguardedTools = map[string]bool{"session": true, "doctor": true, "enablement": true, "enable": true, "disable": true, "status": true}
 
 func runsWhileOff(tool string) bool {
 	switch tool {
-	case "enablement", "status", "doctor":
+	case "enablement", "enable", "disable", "status", "doctor":
 		return true
 	default:
 		return false

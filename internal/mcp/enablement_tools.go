@@ -17,6 +17,12 @@ func (h *Handler) registerEnablementTools(s *mcpserver.MCPServer) {
 		scope,
 		mcplib.WithBoolean("clear_opt_out", mcplib.Description("With enable: clear the committed opt-out (project only).")),
 		mcplib.WithBoolean("opt_out", mcplib.Description("With disable: record a committed opt-out (project only)."))), changeEnablement)
+	// Deprecated aliases: an older plugin's slash commands still call these
+	// names, and the installer can leave that plugin beside a newer binary.
+	h.addLocatedTool(s, mcplib.NewTool("enable", mcplib.WithDescription("Deprecated: use enablement with action enable."),
+		scope, mcplib.WithBoolean("clear_opt_out", mcplib.Description("Clear the committed opt-out (project only)."))), enablementAlias("enable"))
+	h.addLocatedTool(s, mcplib.NewTool("disable", mcplib.WithDescription("Deprecated: use enablement with action disable."),
+		scope, mcplib.WithBoolean("opt_out", mcplib.Description("Record a committed opt-out (project only)."))), enablementAlias("disable"))
 	h.addLocatedTool(s, mcplib.NewTool("status", mcplib.WithDescription("Show the current checkout's effective Ethos state.")), enablementStatus)
 }
 
@@ -72,4 +78,18 @@ func enablementStatus(_ *Handler, _ context.Context, _ mcplib.CallToolRequest, l
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	return mcplib.NewToolResultText(state.String()), nil
+}
+
+// enablementAlias is changeEnablement under a previous tool name: the same
+// handler, with the action the name stood for.
+func enablementAlias(action string) func(*Handler, context.Context, mcplib.CallToolRequest, StoreLocation) (*mcplib.CallToolResult, error) {
+	return func(h *Handler, ctx context.Context, req mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {
+		args := map[string]any{}
+		for k, v := range req.GetArguments() {
+			args[k] = v
+		}
+		args["action"] = action
+		req.Params.Arguments = args
+		return changeEnablement(h, ctx, req, loc)
+	}
 }

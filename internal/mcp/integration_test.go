@@ -474,3 +474,19 @@ func TestMCP_Role_List(t *testing.T) {
 	})
 	assert.False(t, result.IsError, "role list should not be an error: %s", resultText(t, result))
 }
+
+// An older plugin's slash commands call the tools by their previous names.
+func TestMCP_DeprecatedEnableAndDisableNamesStillWork(t *testing.T) {
+	env := setupMCPTestEnv(t)
+	require.NoError(t, os.Remove(filepath.Join(env.repo, ".punt-labs/ethos/enabled")))
+	require.NoError(t, os.WriteFile(filepath.Join(env.repo, ".gitignore"),
+		[]byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
+	c := startMCPClient(t, env)
+	identityArgs := map[string]interface{}{"method": "list"}
+	require.True(t, callTool(t, c, "identity", identityArgs).IsError)
+	require.False(t, callTool(t, c, "enable", nil).IsError)
+	require.FileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
+	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
+	require.False(t, callTool(t, c, "disable", nil).IsError)
+	assert.NoFileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
+}

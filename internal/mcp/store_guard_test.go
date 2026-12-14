@@ -371,8 +371,8 @@ func TestEnablementToolRequiresAnAction(t *testing.T) {
 	h := testHandler(t)
 	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
 	h.RegisterTools(srv)
-	require.Nil(t, srv.GetTool("enable"), "the verb-named tools are replaced by enablement")
-	require.Nil(t, srv.GetTool("disable"))
+	require.NotNil(t, srv.GetTool("enable"), "the previous names stay as deprecated aliases")
+	require.NotNil(t, srv.GetTool("disable"))
 	tool := srv.GetTool("enablement")
 	require.NotNil(t, tool)
 	for _, args := range []map[string]any{nil, {"action": "toggle"}, {"action": true}} {
