@@ -116,7 +116,7 @@ func resetPipelineFlags(t *testing.T) {
 	missionResultFile = ""
 	missionResultVerify = false
 	missionResultBase = "main"
-	missionExportDir = ".ethos/missions"
+	missionExportDir = ""
 	t.Cleanup(func() {
 		jsonOutput = false
 		pipelineInstVars = nil
@@ -132,7 +132,7 @@ func resetPipelineFlags(t *testing.T) {
 		missionResultFile = ""
 		missionResultVerify = false
 		missionResultBase = "main"
-		missionExportDir = ".ethos/missions"
+		missionExportDir = ""
 	})
 }
 
@@ -660,7 +660,7 @@ func TestPipelineCLI_InstantiateReal(t *testing.T) {
 	assert.Contains(t, stdout, "Created pipeline")
 
 	// Verify mission files on disk. DES-054 two-tree storage lands
-	// contracts under <repoRoot>/.ethos/missions/<id>/contract.yaml.
+	// contracts under <repoRoot>/.punt-labs/ethos/missions/<id>/contract.yaml.
 	missionsDir := filepath.Join(home, ".punt-labs", "ethos", "missions")
 	entries, err := os.ReadDir(missionsDir)
 	require.NoError(t, err)

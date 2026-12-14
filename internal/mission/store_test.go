@@ -4856,7 +4856,7 @@ func TestStore_CreateSkipsCorruptMissionDuringConflictCheck(t *testing.T) {
 
 // TestStore_TwoRoot_CreateWritesToRepoTree asserts that a Store
 // constructed with NewStoreWithRoots writes a new mission under
-// <repoRoot>/.ethos/missions/<id>/ rather than the legacy
+// <repoRoot>/.punt-labs/ethos/missions/<id>/ rather than the legacy
 // <globalRoot>/missions/<id>.yaml shape.
 func TestStore_TwoRoot_CreateWritesToRepoTree(t *testing.T) {
 	repoRoot := t.TempDir()
@@ -4980,7 +4980,7 @@ func TestStore_TwoRoot_CloseStaysInItsLayer(t *testing.T) {
 
 	// No repo-tree per-mission directory should have been created
 	// for this mission's data (the missions.jsonl trace lives at
-	// .ethos/missions.jsonl, not under .ethos/missions/<id>/).
+	// .punt-labs/ethos/missions.jsonl, not under .punt-labs/ethos/missions/<id>/).
 	repoMissionDir := filepath.Join(repoRoot, ".punt-labs", "ethos", "missions",
 		"m-2026-05-22-021")
 	_, err = os.Stat(repoMissionDir)

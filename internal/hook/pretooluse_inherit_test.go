@@ -14,7 +14,7 @@ import (
 
 // TestFindDelegationByID_HitReturnsRecordAndMission pins the happy
 // path of the shared cross-mission lookup: a delegation that exists
-// under one of <repo>/.ethos/missions/*/delegations/<id>/ resolves to
+// under one of <repo>/.punt-labs/ethos/missions/*/delegations/<id>/ resolves to
 // (record, missionID, nil). The depth gate and the inheritance walk
 // both depend on this contract.
 func TestFindDelegationByID_HitReturnsRecordAndMission(t *testing.T) {

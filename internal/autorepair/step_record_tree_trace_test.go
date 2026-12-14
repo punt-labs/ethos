@@ -26,15 +26,9 @@ import (
 func traceFiles(t *testing.T, env Env) []string {
 	t.Helper()
 	var out []string
-	roots := []string{env.Policy.RecordRoot()}
-	if legacy := repair.LegacyRecordRoot(env.Policy); legacy != "" {
-		roots = append(roots, legacy)
-	}
-	for _, root := range roots {
-		for _, f := range listFiles(t, root) {
-			if _, ok := classifyTrace(f); ok {
-				out = append(out, f)
-			}
+	for _, f := range listFiles(t, env.Policy.RecordRoot()) {
+		if _, ok := classifyTrace(f); ok {
+			out = append(out, f)
 		}
 	}
 	return out
@@ -51,9 +45,7 @@ func run5(t *testing.T, env Env) Outcome {
 // the only round authority and stays, as a residual naming step 3. Every
 // other trace is archived and deleted.
 func TestRecordTreeTraceOverCorpus(t *testing.T) {
-	// v3.12.0 kept its record tree at .ethos/, the legacy root the inventory
-	// also walks; its one live audit tail is archived like any other trace.
-	withTrace := map[string]bool{"v3.12.0": true, "v4.0.0": true, "v4.8.0": true, "v4.13.0": true, "v4.17.0": true, "v4.20.4": true}
+	withTrace := map[string]bool{"v4.0.0": true, "v4.8.0": true, "v4.13.0": true, "v4.17.0": true, "v4.20.4": true}
 	for _, v := range corpusVersions {
 		t.Run(v, func(t *testing.T) {
 			env := corpusEnv(t, v)
@@ -571,4 +563,21 @@ func TestRecordTreeTraceArchivesLegacySessionUnderItsOwnDate(t *testing.T) {
 	}
 	assert.FileExists(t, filepath.Join(audit.ArchiveRoot(env.Policy), "sessions", legacyDir, chunk), "archived under its own date")
 	assert.NoFileExists(t, filepath.Join(src, chunk), "cleared from the record tree")
+}
+
+// A root .ethos/ folder is not a record tree: the step reads, archives and
+// deletes nothing in it.
+func TestRecordTreeTraceIgnoresRootEthosFolder(t *testing.T) {
+	env := corpusEnv(t, "v3.12.0")
+	old := filepath.Join(env.Roots.Store, ".ethos")
+	require.DirExists(t, old)
+	before := hashFiles(t, old)
+	require.NotEmpty(t, before)
+
+	out := run5(t, env)
+
+	assert.Equal(t, 0, out.Items)
+	assert.Empty(t, out.Residuals)
+	assert.Equal(t, before, hashFiles(t, old), ".ethos/ is untouched")
+	assert.Empty(t, listFiles(t, env.Policy.TraceArchiveRoot()), "nothing archived from .ethos/")
 }
