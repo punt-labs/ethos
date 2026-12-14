@@ -29,6 +29,10 @@ type SealOptions struct {
 	// GIT_INDEX_FILE the seal works from; a standalone seal never assumes it.
 	GitHook bool
 
+	// predated collects the timestamps of rows that were published before the
+	// current guard and are left as history.
+	predated *[]int64
+
 	checkpointHistory bool
 	beforePublication func()
 	beforeStage       func()
@@ -45,6 +49,10 @@ type SealResult struct {
 	Withheld int
 	// WithheldRows names those rows, by stream and timestamp.
 	WithheldRows []WithheldRow
+	// PublishedBefore names rows already in HEAD that the current guard would
+	// change: published before the guard knew the field. They are history, are
+	// left, and are reported once so they can be scrubbed forward.
+	PublishedBefore []WithheldRow
 	// Unstaged lists the staged publication copies, relative to the checkout,
 	// that held a row the guard would change and were dropped from the index.
 	Unstaged []string
@@ -95,6 +103,14 @@ func (r SealResult) Notice() string {
 			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: %s; they stay in the local archive and the commit proceeds (%s)\n",
 				len(taken), withheldNameTaken, strings.Join(taken, ", "))
 		}
+	}
+	if len(r.PublishedBefore) > 0 {
+		rows := make([]string, 0, len(r.PublishedBefore))
+		for _, w := range r.PublishedBefore {
+			rows = append(rows, fmt.Sprintf("%s at %s", w.Stream, audit.FormatLineTS(w.TS)))
+		}
+		fmt.Fprintf(&b, "ethos: audit seal: %d audit row(s) were published before the current guard and hold content it would change; they are in history and were left as they are (%s)\n",
+			len(r.PublishedBefore), strings.Join(rows, ", "))
 	}
 	if len(r.Unstaged) > 0 {
 		fmt.Fprintf(&b, "ethos: audit seal: unstaged %d audit copy(ies) whose content the current redaction removes: %s\n",

@@ -14419,6 +14419,20 @@ published once, keyed by its timestamp and canonical payload, so chunks of
 different dated directories that share their first and last timestamps and
 differ inside, or in encoding, do not name one immutable file with different
 bytes (`TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories`).
+A row HEAD already holds is history and is never pending: when the current guard
+would change a row read from a published copy that HEAD holds (a teammate's
+older release, pulled into a clone), the seal leaves it, does not refuse the
+commit, and reports it once as published before the current guard
+(`SealResult.PublishedBefore`,
+`TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard`). Rows HEAD holds
+in clean chunks of any of the stream's dated directories also count as
+published, so a later seal does not publish them again
+(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). A staged
+copy the seal drops from the index first has its rows imported into the local
+archive, so none is lost (`TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops`). A
+copy at a derived name is replaced only when HEAD's copy at that path loses no
+clean row (`TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks`), and
+a path in a merge conflict is refused (`TestSealRefusesAConflictedPublicationPath`).
 A publication name never blocks a commit and is never overwritten. When the
 name a reduced chunk derives (its unpublished rows, named by their first and
 last timestamps) already holds other bytes that the seal may not replace, in the

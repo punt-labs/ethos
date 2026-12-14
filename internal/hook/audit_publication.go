@@ -47,10 +47,16 @@ func (c withheldCursor) save() error {
 // and the cursor that records them once a caller has. It writes nothing, so a
 // caller that discards the result leaves the rows to be reported again.
 func pendingWithheld(p layout.Policy, s audit.Stream, ts []int64) ([]int64, *withheldCursor, error) {
+	return pendingReported(p, s, "withheld", ts)
+}
+
+// pendingReported is pendingWithheld for any kind of row a seal reports once;
+// each kind has its own record.
+func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) ([]int64, *withheldCursor, error) {
 	if len(ts) == 0 {
 		return nil, nil, nil
 	}
-	cursorPath := filepath.Join(p.LocalRoot(), "cursors", fmt.Sprintf("withheld-%x.json", sha256.Sum256([]byte(s.Key()))))
+	cursorPath := filepath.Join(p.LocalRoot(), "cursors", fmt.Sprintf("%s-%x.json", kind, sha256.Sum256([]byte(s.Key()))))
 	var known []int64
 	raw, err := os.ReadFile(cursorPath)
 	switch {
@@ -438,8 +444,9 @@ func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard
 }
 
 // committedRowKeys returns the key (timestamp and digest of the canonical
-// payload) of every row of the stream's clean chunks that HEAD already holds,
-// in the published directory of each of the stream's dated archive directories.
+// payload) of every row of the stream's chunks that HEAD already holds (only the
+// clean ones when guard is not nil), in the published directory of each of the
+// stream's dated archive directories.
 // Those rows are published: a new copy of them would put the same row in
 // history twice. The index is not consulted: a different copy staged by hand at
 // a path the seal writes is refused, not accounted for.
@@ -497,7 +504,7 @@ func committedRowKeys(ctx context.Context, p layout.Policy, s audit.Stream, guar
 			}
 			// A copy holding a row the guard would change is the seal's to
 			// replace or leave in history; its rows are not published clean.
-			if copyHoldsChange(guard, b) {
+			if guard != nil && copyHoldsChange(guard, b) {
 				continue
 			}
 			for _, raw := range bytes.Split(b, []byte("\n")) {
@@ -531,6 +538,44 @@ func rowKey(raw []byte) (string, bool) {
 		return "", false
 	}
 	return fmt.Sprintf("%d\x00%x", ts, sha256.Sum256(canon)), true
+}
+
+// withoutPublishedBeforeGuard removes from pending the rows that came from a
+// published copy, that HEAD already holds, and that the current guard would
+// change. They were published before the guard knew the field; they are history
+// that the seal does not rewrite and must not be blocked by. It returns the
+// timestamps it removed, for the seal to report once.
+func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, dir string, pending []audit.Line) ([]audit.Line, []int64, error) {
+	root := p.CheckoutRecordRoot() + string(filepath.Separator)
+	var head map[string]bool
+	var before []int64
+	kept := make([]audit.Line, 0, len(pending))
+	for _, l := range pending {
+		if !strings.HasPrefix(l.Source, root) {
+			kept = append(kept, l)
+			continue
+		}
+		out, _, _ := guard(l.Raw)
+		changed, err := payloadChanged(l, out)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !changed {
+			kept = append(kept, l)
+			continue
+		}
+		if head == nil {
+			if head, err = committedRowKeys(ctx, p, s, nil, dir); err != nil {
+				return nil, nil, err
+			}
+		}
+		if k, ok := rowKey(l.Raw); ok && head[k] {
+			before = append(before, l.TS)
+			continue
+		}
+		kept = append(kept, l)
+	}
+	return kept, before, nil
 }
 
 // withheldNameTaken is the reason a row is withheld when the only name it could

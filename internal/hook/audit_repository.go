@@ -120,7 +120,20 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			break
 		}
 		err := withSealStreamLock(p, s, bounded, func() error {
-			n, dir, err := sealPolicyStream(ctx, p, s, now, opts, bounded)
+			var before []int64
+			streamOpts := opts
+			streamOpts.predated = &before
+			n, dir, err := sealPolicyStream(ctx, p, s, now, streamOpts, bounded)
+			if fresh, cursor, cerr := pendingReported(p, s, "predated", before); cerr != nil {
+				err = errors.Join(err, cerr)
+			} else {
+				for _, ts := range fresh {
+					res.PublishedBefore = append(res.PublishedBefore, WithheldRow{Stream: streamLabel(s), TS: ts})
+				}
+				if cursor != nil {
+					res.cursors = append(res.cursors, *cursor)
+				}
+			}
 			res.LinesSealed += n
 			if n > 0 {
 				res.SessionsSealed++
@@ -289,6 +302,15 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	if opts.DryRun {
 		reportf(opts, "would archive %d line(s) for stream %s\n", len(pending), s.Key())
 		return len(pending), "", nil
+	}
+	// A row HEAD already holds is history, whatever the guard now says about
+	// it: it is neither pending nor a reason to refuse the commit.
+	pending, before, err := withoutPublishedBeforeGuard(ctx, p, s, guard, dir, pending)
+	if err != nil {
+		return 0, "", err
+	}
+	if opts.predated != nil {
+		*opts.predated = append(*opts.predated, before...)
 	}
 	// Any pending line a source other than the live file would still change
 	// (frozen legacy, a published copy) is not ours to rewrite; do not

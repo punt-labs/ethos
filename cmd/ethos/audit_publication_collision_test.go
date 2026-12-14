@@ -135,3 +135,29 @@ func TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory(t *test
 		publishedOnce(t, root, `"ts":"`+audit.FormatLineTS(ts)+`"`)
 	}
 }
+
+// TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard: a teammate's
+// older release committed a chunk whose row holds an address in a field it did
+// not sweep. A clone has it in HEAD and not in its local archive. The current
+// guard would change that row, but it is already in history: an unrelated
+// commit must succeed, and the seal says once that the row was published
+// before the current guard.
+func TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard(t *testing.T) {
+	p, root := stateRepo(t)
+	dir := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-fixture")
+	old := filepath.Join(dir, audit.SessionChunkFile(1000, 1000))
+	writeFile(t, old, `{"ts":"`+audit.FormatLineTS(1000)+`","session":"fixture","tool":"Grep","tool_input":{"pattern":"mail `+withheldAddr+`"},"record":"full"}`+"\n")
+	oldRel := relTo(t, root, old)
+	commitPlain(t, root, oldRel)
+	head := gitIn(t, root, "ls-tree", "HEAD", "--", oldRel)
+
+	out := withheldCommit(t, root, "a.go")
+
+	assert.Equal(t, head, gitIn(t, root, "ls-tree", "HEAD", "--", oldRel), "history is left as it is")
+	assert.Contains(t, out, "published before the current guard")
+	assert.Contains(t, out, audit.FormatLineTS(1000), "the row is named")
+
+	out = withheldCommit(t, root, "b.go")
+
+	assert.NotContains(t, out, "published before the current guard", "reported once")
+}
