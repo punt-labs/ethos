@@ -198,6 +198,7 @@ var writerRegistry = map[string]writerEntry{
 	"internal/audit.installLocalFile":                          exempt("function-valued os.Link: links an already staged file into place; adds no bytes"),
 	"internal/audit.writeFile":                                 sink(1, "function-valued file write used by appendAtFloor and WriteLocalAtomic; its callers pass bytes they were handed, and those callers are checked"),
 	"internal/hook.ApplyCommitMessage":                         exempt("passes os.Rename to the commit-message installer; the bytes are the operator's message plus trailer IDs validated against commitMissionID and commitDelegationID"),
+	"internal/hook.recordWithheld":                             exempt("writes only a JSON list of int64 timestamps of withheld rows to the machine-local cursors directory; no audit payload"),
 	"internal/hook.ensureNewlineBoundary":                      exempt("writes the single byte \\n to terminate a torn audit tail; no payload"),
 	"internal/hook.writeAgentFileWithPolicy":                   exempt("generated .claude/agents definition built from identity content, which is operator-authored and out of scope (identity graph)"),
 	"internal/mission.Store.appendTraceLine":                   sink(0, "appends the line prepareTraceSummary built; callers pass its output"),
