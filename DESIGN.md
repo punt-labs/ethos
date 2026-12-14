@@ -14177,6 +14177,51 @@ a quoted value ends at its own quote. An `Authorization` value is redacted whate
 its shape, bare or quoted, TOML, YAML or JSON. Pinned in
 `internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
 
+### Verification record (Linear PL-7, 2026-12-14)
+
+PL-7 re-measured the Context above against main and found every listed
+writer redacting. Each row names the call that applies the redactor and the
+test that plants a home path, an address and a `ghp_` token and finds none on
+disk.
+
+| Writer | Redactor call | Test |
+|---|---|---|
+| `contract.yaml` (`Store.Create`, `Update`) | `RedactedYAMLNotify`, `internal/mission/store.go` | `TestStore_Create_RedactsContract`, `TestStore_Update_RedactsContract` |
+| `results.yaml` (`AppendResult`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendResult_RedactsResult` |
+| `reflections.yaml` (`AppendReflection`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendReflection_RedactsReflection` |
+| delegation prompt and record | `RedactedYAMLNotify`, `delegation.go`; `PathRedactor.Content` for the prompt | `TestDelegationWriters_Redact` |
+| event log | `RedactRecordNotify`, `log.go` | `TestStore_Abandon_RedactsEventLog` |
+| `missions.jsonl` | `RedactRecordNotify` in `prepareTraceSummary`, `trace.go` | `TestAppendTraceSummary_Redacts` |
+| `ethos mission export` | `RedactedYAMLNotify`, `cmd/ethos/mission.go` | `TestMissionExport_RedactsLegacyRecords` |
+| publication and provenance | `RedactPublicationSnapshot` | `internal/mission` publication tests |
+| session audit line | `lineguard.RedactToolInputWith` (credential, path and per-tool address passes) | `TestAudit_NoToolPayloadLeaksToTheLiveFile`, `TestCLI_HookAuditLogRedactsThePayloadOnDisk` |
+
+The credential pass is `redact.SecretsString`; `TestCredentialPatterns` holds
+one hit and one near miss for each family in decision 2. Every writer builds
+its bytes with `NewPathRedactor`, which fails closed when no home directory
+can be named.
+
+`TestTrackedWritersAreRedacted` is the coverage invariant. It parses the
+non-test Go source of `cmd`, `internal` and `plugin`, and treats a function as
+a writer when it calls an `os` file-creating primitive (`WriteFile`,
+`OpenFile`, `Create`, `CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`)
+or a registered payload sink. A writer must either be registered with a reason
+(lock, global untracked state, sink, downstream of a redacting caller) or call
+a redaction function, and the data argument of each write must be fed by one.
+A package that is in neither the registry nor the out-of-scope list fails when
+it gains a writer, and a registry entry for a function that no longer writes
+fails as stale. `TestCheckWriters_Mutants` shows the checker failing for a
+stray write, a removed redactor call and a hollowed-out redaction function.
+
+Known boundary: addresses are swept in prompt-bearing fields and enrolled
+tools only, so an address in a structured audit field of an unenrolled tool
+(a Grep pattern, an unknown MCP tool) is stored as written. Credentials and
+home paths are removed from every string.
+
+No tracked file under `.punt-labs/ethos` holds a user home path;
+`checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path
+`{scratch}/home/go/pkg/mod`, so no scrub commit was needed.
+
 ---
 
 ## DES-081: Ethos 2.0 — a storage interface with an embedded local backend and an `ethosd` service (PROPOSED)
