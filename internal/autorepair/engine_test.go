@@ -1040,3 +1040,21 @@ func TestPersonalGuardDefersWhileTheRepairLockIsHeld(t *testing.T) {
 		assert.NotContains(t, string(data), ".punt-labs/local/", "no exclude rule was written")
 	}
 }
+
+// An unwritable .git/info/exclude is bookkeeping in full mode: the shared
+// .gitignore rule is the protection, and that rule is what the rewrite
+// installs. The residual must not keep the legacy block, or the rewrite that
+// would fix the protection never runs.
+func TestGitignoreRewriteRunsDespiteAnUnwritableExclude(t *testing.T) {
+	r := newRig(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
+	r.opts.steps = append(r.opts.steps, Step{Name: stepGitignore, Scope: ScopeRepository,
+		Run: func(context.Context, Env) (Outcome, error) {
+			return Outcome{Residuals: []Residual{actionableResidual(stepGitignore, "local-zone-exclude",
+				"the local zone could not be excluded in .git/info/exclude", "fix the permissions")}}, nil
+		}})
+	r.opts.order = append(r.opts.order, stepGitignore)
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Contains(t, r.ran, stepGitignoreRewrite)
+}

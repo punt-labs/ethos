@@ -986,7 +986,13 @@ var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true,
 
 // hasActionable reports whether any residual still needs a person's action.
 func hasActionable(rs []Residual) bool {
-	return slices.ContainsFunc(rs, func(r Residual) bool { return r.EffectiveClass() == ClassActionable })
+	return slices.ContainsFunc(rs, func(r Residual) bool {
+		if r.Step == stepGitignore && r.ID == "local-zone-exclude" {
+			// Bookkeeping: the rewrite installs the shared rule that protects the zone.
+			return false
+		}
+		return r.EffectiveClass() == ClassActionable
+	})
 }
 
 // legacyBlockPresent reports whether the checkout's or the store's .gitignore
