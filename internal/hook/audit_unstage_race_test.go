@@ -117,3 +117,39 @@ func TestSealKeepsADroppedFileWhenTheIndexInstallFails(t *testing.T) {
 	assert.FileExists(t, dirty, "the dirty file is still there")
 	assert.Equal(t, before, policyGit(t, root, "ls-files", "-s"), "the real index is unchanged")
 }
+
+// TestSealLeavesAHeldIndexLockUnchangedWhenVerificationFails: under
+// `git commit -a` the hook's GIT_INDEX_FILE is the index.lock git holds. A
+// publication whose staged bytes fail verification must leave that file as it
+// was: the seal changes a private candidate and renames it over the file only
+// when everything has passed.
+func TestSealLeavesAHeldIndexLockUnchangedWhenVerificationFails(t *testing.T) {
+	root := t.TempDir()
+	policyGit(t, root, "init", "-q")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "source.txt"), []byte("x\n"), 0o600))
+	policyGit(t, root, "add", "source.txt")
+	held := filepath.Join(root, ".git", "index.lock")
+	index, err := os.ReadFile(filepath.Join(root, ".git", "index"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(held, index, 0o600))
+	t.Setenv("GIT_INDEX_FILE", held)
+
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	row := func(tool string) string {
+		return `{"ts":"` + audit.FormatLineTS(100) + `","session":"s","tool":"` + tool + `","record":"full"}` + "\n"
+	}
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(row("Read"))))
+	before := policyGit(t, root, "ls-files", "-s")
+	opts := SealOptions{StartDate: func(string) string { return "2026-11-04" }}
+	opts.beforeStage = func() {
+		path := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(100, 100))
+		require.NoError(t, os.WriteFile(path, []byte(row("Other")), 0o600))
+	}
+
+	_, err = SealRepoWithPolicy(p, now, opts)
+
+	require.Error(t, err, "changed evidence must stop publication")
+	assert.Equal(t, before, policyGit(t, root, "ls-files", "-s"), "the hook's index is unchanged")
+}

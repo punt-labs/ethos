@@ -14436,8 +14436,11 @@ A plain `git commit` does not hold the lock for the hook: it releases
 index), so the seal takes the lock itself. `git commit -a`, `-i` and `<paths>`
 do hold it and set GIT_INDEX_FILE to `.git/index.lock` or a
 `.git/next-index-*.lock`; when GIT_INDEX_FILE is not the ordinary index and ends
-in `.lock`, the transaction works on that file in place and takes no second
-lock (`TestPreCommitHookDoesNotHoldTheIndexLock`,
+in `.lock`, the transaction takes no second lock but still works on a private
+copy of that file, which `Commit` renames over it, so a rejected stage leaves
+the hook's index as git wrote it
+(`TestSealLeavesAHeldIndexLockUnchangedWhenVerificationFails`,
+`TestPreCommitHookDoesNotHoldTheIndexLock`,
 `TestFullPublicationUnderEveryCommitForm`). The work-tree file of a copy dropped
 from the index is removed only after the install succeeds, and only while its
 bytes still equal what was classified, so a failed install leaves the dirty
