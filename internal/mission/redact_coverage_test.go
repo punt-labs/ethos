@@ -377,7 +377,8 @@ var writerRegistry = map[string]writerEntry{
 	"internal/audit.TryLock":                       exempt(reasonLock),
 	"internal/autorepair.repairOrphan":             checkpoint("QuarantineLocal", "salvage"),
 	"internal/autorepair.recoverHeld":              checkpoint("RecoverHeldQuarantine"),
-	"internal/audit.StagePublication":              exempt("copies Git index bytes to a local candidate and installs that index; no record payload is written by this helper; sealPolicyStream checks the selected record files separately"),
+	"internal/audit.IndexTx.start":                 exempt("copies Git index bytes to a local candidate; no record payload is written by this helper"),
+	"internal/audit.IndexTx.Commit":                exempt("installs the candidate Git index over the actual index; no record payload is written by this helper; sealPolicyStream checks the selected record files separately"),
 
 	// Repository ADRs are in scope; standalone global ADRs share these helpers.
 	"internal/adr.Store.withLock":   exempt(reasonLock),

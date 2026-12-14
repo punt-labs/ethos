@@ -14419,12 +14419,22 @@ published once, keyed by its timestamp and canonical payload, so chunks of
 different dated directories that share their first and last timestamps and
 differ inside, or in encoding, do not name one immutable file with different
 bytes (`TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories`).
-Immediately before it removes or restores an index entry the seal reads the
-entry again; one staged with a blob other than the classified one was staged
-after the seal looked, is not judged, is left, and is reported as changed while
-sealing (`TestUnstageDirtyPublications_KeepsANewerStaging`). Git offers no
-compare-and-swap for `update-index`, so a staging in the instants between that
-read and the update is not detected. Before it writes a copy the seal also reads
+The index is changed in one transaction (`audit.IndexTx`), taken the way git
+takes it: `<gitdir>/index.lock` is created with `O_EXCL` and never waited for
+(the path comes from `git rev-parse --git-path index`, so a linked worktree
+locks its own), the index is copied to a private candidate, and the check of
+what is staged, the add, and the removal or restoration of copies the guard
+would change all run against the candidate, after which the candidate is
+renamed over the index while the lock is still held. No other git process can
+stage between any two of those steps: its `git add` or `update-index` fails with
+"index.lock exists" (`TestPublicationCheckAndStageAreOneTransaction`,
+`TestUnstageDirtyPublications_ExcludesAConcurrentStaging`). A held lock is not
+waited for: the seal fails at once, with the index unchanged and a message that
+says to run the command again (`TestPublicationDefersWhileTheIndexIsLocked`).
+`git commit` does not hold the lock for the hook: it releases `index.lock`
+before it runs `pre-commit`, so the seal has to take it itself
+(`TestPreCommitHookDoesNotHoldTheIndexLock`). A run with nothing to check or
+change takes no lock. Before it writes a copy the seal also reads
 the index entry at that path. It writes and stages only over an entry that is
 absent, equal to HEAD's (mode and blob), exactly the bytes it would write as a
 regular file (100644), or one the guard would change, which it replaces or

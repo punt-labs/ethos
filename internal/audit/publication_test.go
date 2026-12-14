@@ -5,9 +5,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,6 +76,66 @@ func TestPublicationRejectsStagedBytesOrModeDifferentFromVerifiedChunk(t *testin
 		}
 		assertRejected(t, []byte("replacement"), "is not a regular blob")
 	})
+}
+
+// TestPublicationCheckAndStageAreOneTransaction: a writer that restages the
+// path between the check and the add is refused by git's own index lock, so the
+// staged blob is the verified one and the competing version is not overwritten
+// after the fact. The seam is the check callback, which runs under the lock.
+func TestPublicationCheckAndStageAreOneTransaction(t *testing.T) {
+	p, path, index := publicationFixture(t)
+	root := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	body, err := os.ReadFile(path)
+	require.NoError(t, err)
+	other := filepath.Join(root, "other.txt")
+	require.NoError(t, os.WriteFile(other, []byte("a different version\n"), 0o600))
+	otherBlob := strings.TrimSpace(runGit(t, root, "hash-object", "-w", "other.txt"))
+	rel, err := filepath.Rel(root, path)
+	require.NoError(t, err)
+
+	var competing []byte
+	var competingErr error
+	tx := BeginIndexTx(p)
+	defer tx.Close()
+	check := func(env []string) error {
+		cmd := testhelpers.GitCommand("update-index", "--add", "--cacheinfo", "100644,"+otherBlob+","+filepath.ToSlash(rel))
+		cmd.Dir = root
+		competing, competingErr = cmd.CombinedOutput()
+		return nil
+	}
+	require.NoError(t, StagePublicationIn(tx, []PublicationCandidate{NewPublicationCandidate(path, body)}, check))
+	require.NoError(t, tx.Commit())
+
+	require.Error(t, competingErr, "the competing restage must be refused: %s", competing)
+	require.Contains(t, string(competing), "index.lock")
+	data, present, err := IndexBlob(root, path)
+	require.NoError(t, err)
+	require.True(t, present)
+	require.Equal(t, body, data, "the staged version is the verified one")
+	tx.Close()
+	_, err = os.Stat(index + ".lock")
+	require.ErrorIs(t, err, os.ErrNotExist, "the lock is released")
+}
+
+// TestPublicationDefersWhileTheIndexIsLocked: a held index.lock is not waited
+// for. The transaction fails at once with a message that says what to do, and
+// the index is as it was.
+func TestPublicationDefersWhileTheIndexIsLocked(t *testing.T) {
+	p, path, index := publicationFixture(t)
+	before, err := os.ReadFile(index)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(index+".lock", []byte("foreign lock"), 0o600))
+
+	err = stageFixturePublication(t, p, path)
+
+	require.ErrorIs(t, err, gitenv.ErrIndexBusy)
+	require.ErrorContains(t, err, "run the command again")
+	after, err := os.ReadFile(index)
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+	lock, err := os.ReadFile(index + ".lock")
+	require.NoError(t, err)
+	require.Equal(t, "foreign lock", string(lock), "a lock that is not ours is left alone")
 }
 
 func TestRepositoryPublicationFailurePreservesActualIndex(t *testing.T) {

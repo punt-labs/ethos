@@ -22,6 +22,158 @@ func NewPublicationCandidate(path string, verified []byte) PublicationCandidate 
 	return PublicationCandidate{path: path, sum: sha256.Sum256(verified)}
 }
 
+// IndexTx is one transaction on the checkout's actual index, taken the way git
+// takes it: index.lock is created with O_EXCL and never waited for, the index
+// is copied to a private candidate, every check and change runs against the
+// candidate (Env), and Commit renames the candidate over the index while the
+// lock is still held. A transaction that is not committed leaves the index as
+// it was. Nothing is done until the first Env or Commit that needs git, so a
+// run with nothing to publish takes no lock.
+//
+// A pre-commit hook does not already hold this lock: git commit releases
+// index.lock after it has written the index and before it runs the hook, so
+// the check and the stage must be made one transaction here
+// (TestPreCommitHookDoesNotHoldTheIndexLock).
+type IndexTx struct {
+	p        layout.Policy
+	checkout string
+	index    string
+	lock     string
+	cand     string
+	env      []string
+	started  bool
+}
+
+// BeginIndexTx returns a transaction on the index of the checkout of p.
+func BeginIndexTx(p layout.Policy) *IndexTx {
+	return &IndexTx{p: p, checkout: filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))}
+}
+
+// Checkout is the directory git runs in.
+func (t *IndexTx) Checkout() string { return t.checkout }
+
+// Env is the git environment that targets the candidate index. The first call
+// takes the lock, so it fails when another process holds it.
+func (t *IndexTx) Env() ([]string, error) {
+	if err := t.start(); err != nil {
+		return nil, err
+	}
+	return t.env, nil
+}
+
+func (t *IndexTx) start() error {
+	if t.started {
+		return nil
+	}
+	p := t.p
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return err
+	}
+	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: t.checkout, Env: env, Args: []string{"rev-parse", "--git-path", "index"}})
+	if err != nil {
+		return err
+	}
+	index, err := gitenv.IndexPathOutput(out)
+	if err != nil {
+		return fmt.Errorf("reading publication index path: %w", err)
+	}
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(t.checkout, index)
+	}
+	lock, err := os.OpenFile(index+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("taking publication index lock: %w: %s exists, so the audit copies were not published, the local archive is retained and the index is unchanged; run the command again when the other git process is done", gitenv.ErrIndexBusy, index+".lock")
+		}
+		return fmt.Errorf("taking publication index lock: %w", err)
+	}
+	t.index, t.lock = index, lock.Name()
+	if err := lock.Close(); err != nil {
+		t.Close()
+		return err
+	}
+	t.started = true
+	fail := func(err error) error {
+		t.Close()
+		return err
+	}
+	data, err := os.ReadFile(index)
+	missing := errors.Is(err, os.ErrNotExist)
+	if err != nil && !missing {
+		return fail(err)
+	}
+	if !missing && len(data) == 0 {
+		return fail(fmt.Errorf("audit publication: actual index %s is empty or corrupt, so ethos did not publish (actual index unchanged)", index))
+	}
+	candidate, err := layout.CreateLocalTemp(p, "audit-index", "")
+	if err != nil {
+		return fail(err)
+	}
+	t.cand = candidate.Name()
+	if len(data) > 0 {
+		if _, err := candidate.Write(data); err != nil {
+			candidate.Close()
+			return fail(err)
+		}
+	}
+	if err := candidate.Close(); err != nil {
+		return fail(err)
+	}
+	// An absent index must stay absent for git to initialize it, rather than
+	// presenting an invalid empty index file.
+	if missing {
+		if err := os.Remove(t.cand); err != nil {
+			return fail(err)
+		}
+	}
+	t.env = gitenv.WithIndex(env, t.cand)
+	return nil
+}
+
+// Commit installs the candidate as the index, still holding the lock, and
+// confirms the directory. It does nothing when no step needed the lock.
+func (t *IndexTx) Commit() error {
+	if !t.started {
+		return nil
+	}
+	if _, err := os.Stat(t.cand); errors.Is(err, os.ErrNotExist) {
+		return nil // an absent index that nothing created stays absent
+	}
+	f, err := os.OpenFile(t.cand, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	err = f.Sync()
+	err = errors.Join(err, f.Close())
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(t.cand, t.index); err != nil {
+		return fmt.Errorf("installing audit publication index (no cross-device fallback): %w", err)
+	}
+	// Git's index directory already exists; we create no destination ancestors.
+	// Confirm that exact parent while still owning index.lock, even if an
+	// alternate index or a linked checkout's shared Git directory is outside S/C.
+	if err := syncAuditDirectory(filepath.Dir(t.index)); err != nil {
+		return fmt.Errorf("confirming audit publication index: %w", &layout.InstallDurabilityError{Path: t.index, Err: err})
+	}
+	return nil
+}
+
+// Close releases the lock and removes the candidate. It is safe after Commit
+// and when nothing was started.
+func (t *IndexTx) Close() {
+	if t.cand != "" {
+		os.Remove(t.cand)
+		os.Remove(t.cand + ".lock")
+	}
+	if t.lock != "" {
+		os.Remove(t.lock)
+	}
+	t.started = false
+}
+
 // StagePublication stages an explicit trace selection in a private candidate
 // index. Git's actual lock excludes intervening cooperating writers from the
 // snapshot through installation. A failed add never changes the actual index;
@@ -30,13 +182,25 @@ func NewPublicationCandidate(path string, verified []byte) PublicationCandidate 
 // the index is applied, not rolled back, and retry must confirm durability again.
 // This function is used ONLY for full publication, never local archival.
 func StagePublication(p layout.Policy, chunks []PublicationCandidate) error {
+	tx := BeginIndexTx(p)
+	defer tx.Close()
+	if err := StagePublicationIn(tx, chunks, nil); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// StagePublicationIn stages chunks in tx's candidate index. check, when not
+// nil, runs first against the candidate with the lock held, so what it saw is
+// what the add then replaces. The caller commits tx.
+func StagePublicationIn(tx *IndexTx, chunks []PublicationCandidate, check func(env []string) error) error {
 	if len(chunks) == 0 {
 		return nil
 	}
+	p, checkout := tx.p, tx.checkout
 	if _, err := p.LockPath("audit-publication", "validate"); err != nil {
 		return err
 	}
-	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	specs := make([]string, 0, len(chunks))
 	for _, chunk := range chunks {
 		path := chunk.path
@@ -50,60 +214,15 @@ func StagePublication(p layout.Policy, chunks []PublicationCandidate) error {
 		}
 		specs = append(specs, filepath.ToSlash(rel))
 	}
-	env, err := gitenv.ActualIndexEnv()
+	env, err := tx.Env()
 	if err != nil {
 		return err
 	}
-	out, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"rev-parse", "--git-path", "index"}})
-	if err != nil {
-		return err
-	}
-	index, err := gitenv.IndexPathOutput(out)
-	if err != nil {
-		return fmt.Errorf("reading publication index path: %w", err)
-	}
-	if !filepath.IsAbs(index) {
-		index = filepath.Join(checkout, index)
-	}
-	lock, err := os.OpenFile(index+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("taking publication index lock: %w", err)
-	}
-	defer os.Remove(lock.Name())
-	if err := lock.Close(); err != nil {
-		return err
-	}
-	data, err := os.ReadFile(index)
-	missing := errors.Is(err, os.ErrNotExist)
-	if err != nil && !missing {
-		return err
-	}
-	if !missing && len(data) == 0 {
-		return fmt.Errorf("audit publication: actual index %s is empty or corrupt, so ethos did not publish (actual index unchanged)", index)
-	}
-	candidate, err := layout.CreateLocalTemp(p, "audit-index", "")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(candidate.Name())
-	defer os.Remove(candidate.Name() + ".lock")
-	if len(data) > 0 {
-		if _, err := candidate.Write(data); err != nil {
-			candidate.Close()
+	if check != nil {
+		if err := check(env); err != nil {
 			return err
 		}
 	}
-	if err := candidate.Close(); err != nil {
-		return err
-	}
-	// An absent index must stay absent for git to initialize it, rather than
-	// presenting an invalid empty index file.
-	if missing {
-		if err := os.Remove(candidate.Name()); err != nil {
-			return err
-		}
-	}
-	env = gitenv.WithIndex(env, candidate.Name())
 	args := append([]string{"--literal-pathspecs", "add", "--"}, specs...)
 	if _, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: args}); err != nil {
 		var exit *exec.ExitError
@@ -129,24 +248,6 @@ func StagePublication(p layout.Policy, chunks []PublicationCandidate) error {
 		if !strings.HasPrefix(string(entry), "100644 ") && !strings.HasPrefix(string(entry), "100755 ") {
 			return fmt.Errorf("staged audit entry %s is not a regular blob (actual index unchanged)", path)
 		}
-	}
-	f, err := os.OpenFile(candidate.Name(), os.O_RDWR, 0)
-	if err != nil {
-		return err
-	}
-	err = f.Sync()
-	err = errors.Join(err, f.Close())
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(candidate.Name(), index); err != nil {
-		return fmt.Errorf("installing audit publication index (no cross-device fallback): %w", err)
-	}
-	// Git's index directory already exists; we create no destination ancestors.
-	// Confirm that exact parent while still owning index.lock, even if an
-	// alternate index or a linked checkout's shared Git directory is outside S/C.
-	if err := syncAuditDirectory(filepath.Dir(index)); err != nil {
-		return fmt.Errorf("confirming audit publication index: %w", &layout.InstallDurabilityError{Path: index, Err: err})
 	}
 	return nil
 }

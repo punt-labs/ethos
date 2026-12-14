@@ -316,6 +316,29 @@ func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
 	requireNoAddressInGit(t, root)
 }
 
+// TestPreCommitHookDoesNotHoldTheIndexLock: git commit writes the index and
+// releases index.lock before it runs pre-commit, so the hook is not already in
+// a transaction on the index. The seal therefore takes the lock itself and
+// makes its check and its stage one transaction (audit.IndexTx).
+func TestPreCommitHookDoesNotHoldTheIndexLock(t *testing.T) {
+	root := t.TempDir()
+	gitIn(t, root, "init", "-q")
+	hookDir, record := t.TempDir(), filepath.Join(t.TempDir(), "lock-state")
+	script := "#!/bin/sh\nif test -e \"$(git rev-parse --git-path index.lock)\"; then echo held > '" + record + "'; else echo free > '" + record + "'; fi\n"
+	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), []byte(script), 0o700))
+	writeFile(t, filepath.Join(root, "f.txt"), "x\n")
+	gitIn(t, root, "add", "--", "f.txt")
+
+	cmd := exec.Command("git", "-c", "core.hooksPath="+hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "-c", "user.email=f@example.invalid", "commit", "-q", "-m", "x")
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+
+	state, err := os.ReadFile(record)
+	require.NoError(t, err)
+	assert.Equal(t, "free\n", string(state))
+}
+
 // overlappingChunks archives Qodo's three clean chunks of one session, whose
 // time ranges overlap: [1000,1100], [1100,1500,3000] and [1500,2500,3000]. It
 // returns the archive's chunk file names with their bodies.

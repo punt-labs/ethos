@@ -107,13 +107,17 @@ type treeEntry struct{ mode, blob string }
 // classified, so a local edit survives; the local archive keeps the original
 // rows. A stream whose archive holds no chunk it owns has nothing to publish
 // and git is not consulted for it; the archive, not the work tree, says so.
-func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive) (unstaged, inHistory, skipped []string, err error) {
-	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
-	env, err := gitenv.ActualIndexEnv()
-	if err != nil {
-		return nil, nil, nil, err
-	}
+func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []streamArchive, tx *audit.IndexTx) (unstaged, inHistory []string, err error) {
+	checkout := tx.Checkout()
+	// Every read and change below is made on tx's candidate index, with the
+	// index lock held from the first of them: what is classified is what is
+	// changed, and nothing else can stage in between. The lock is taken at the
+	// first git call, so a stream with nothing to scan takes none.
 	git := func(args ...string) ([]byte, error) {
+		env, err := tx.Env()
+		if err != nil {
+			return nil, err
+		}
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	hasHead, headChecked := false, false
@@ -124,7 +128,7 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		scans = append(scans, e)
 		dirs, err := audit.StreamDirs(p, e.stream)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
+			return nil, nil, fmt.Errorf("listing the archive directories of %s: %w", e.stream.Key(), err)
 		}
 		for _, d := range dirs {
 			if r, err := filepath.Rel(audit.ArchiveRoot(p), d); err == nil && filepath.IsLocal(r) && d != e.dir {
@@ -135,30 +139,34 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 	for _, entry := range scans {
 		rel, err := filepath.Rel(audit.ArchiveRoot(p), entry.dir)
 		if err != nil {
-			return unstaged, inHistory, skipped, err
+			return unstaged, inHistory, err
 		}
 		dirRel, err := filepath.Rel(checkout, filepath.Join(p.CheckoutRecordRoot(), rel))
 		if err != nil {
-			return unstaged, inHistory, skipped, err
+			return unstaged, inHistory, err
 		}
 		dir := filepath.ToSlash(dirRel)
 		if !holdsOwnedChunk(entry.stream, dir, entry.dir) {
 			continue
 		}
 		if !headChecked {
+			env, err := tx.Env()
+			if err != nil {
+				return unstaged, inHistory, err
+			}
 			if hasHead, err = headExists(env, checkout); err != nil {
-				return unstaged, inHistory, skipped, err
+				return unstaged, inHistory, err
 			}
 			headChecked = true
 		}
 		staged, err := listTree(git, dir, "ls-files", "-s", "-z")
 		if err != nil {
-			return unstaged, inHistory, skipped, err
+			return unstaged, inHistory, err
 		}
 		head := map[string]treeEntry{}
 		if hasHead {
 			if head, err = listTree(git, dir, "ls-tree", "-r", "-z", "HEAD"); err != nil {
-				return unstaged, inHistory, skipped, err
+				return unstaged, inHistory, err
 			}
 		}
 		names := make([]string, 0, len(staged))
@@ -192,33 +200,23 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 			}
 			b, dirty, err := dirtyBlob(se.blob)
 			if err != nil {
-				return unstaged, inHistory, skipped, err
+				return unstaged, inHistory, err
 			}
 			if !dirty {
 				continue
 			}
 			afterClassify()
-			// Another process may have staged a newer blob since it was
-			// classified; that one was never judged, so it is not touched.
-			cur, err := indexBlob(git, name)
-			if err != nil {
-				return unstaged, inHistory, skipped, err
-			}
-			if cur != se.blob {
-				skipped = append(skipped, name)
-				continue
-			}
 			if !inHead {
 				classified[name] = b
 				dropped = append(dropped, name)
 				continue
 			}
 			if _, err := git("update-index", "--cacheinfo", he.mode+","+he.blob+","+name); err != nil {
-				return unstaged, inHistory, skipped, fmt.Errorf("restoring %s to its committed content: %w", name, err)
+				return unstaged, inHistory, fmt.Errorf("restoring %s to its committed content: %w", name, err)
 			}
 			unstaged = append(unstaged, name)
 			if _, headDirty, err := dirtyBlob(he.blob); err != nil {
-				return unstaged, inHistory, skipped, err
+				return unstaged, inHistory, err
 			} else if headDirty {
 				inHistory = append(inHistory, name)
 			}
@@ -226,20 +224,24 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		if len(dropped) == 0 {
 			continue
 		}
-		if err := gitenv.UntrackPaths(ctx, checkout, dropped); err != nil {
-			return unstaged, inHistory, skipped, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
+		env, err := tx.Env()
+		if err != nil {
+			return unstaged, inHistory, err
+		}
+		if err := gitenv.UntrackPathsIn(ctx, checkout, env, dropped); err != nil {
+			return unstaged, inHistory, fmt.Errorf("unstaging audit copies the guard would change: %w", err)
 		}
 		for _, name := range dropped {
 			file := filepath.Join(checkout, filepath.FromSlash(name))
 			if body, err := os.ReadFile(file); err == nil && bytes.Equal(body, classified[name]) {
 				if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return unstaged, inHistory, skipped, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
+					return unstaged, inHistory, fmt.Errorf("removing unstaged audit copy %s: %w", name, err)
 				}
 			}
 			unstaged = append(unstaged, name)
 		}
 	}
-	return unstaged, inHistory, skipped, nil
+	return unstaged, inHistory, nil
 }
 
 // refuseForeignStaging fails when the index holds, at file, something the seal
@@ -249,12 +251,21 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 // it replaces or drops. Anything else was staged by hand: the seal does not
 // overwrite it and does not guess, it names the path and the command that
 // unstages it.
+//
+// The seal checks twice: early, against the actual index, so a refusal costs
+// nothing; and again with the index lock held, against the candidate it then
+// stages into (see staging in sealPublication), so the entry cannot change
+// between the check and the add.
 func refuseForeignStaging(p layout.Policy, guard audit.LineGuard, file string, data []byte) error {
-	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	env, err := gitenv.ActualIndexEnv()
 	if err != nil {
 		return err
 	}
+	return refuseForeignStagingIn(env, filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())), guard, file, data)
+}
+
+// refuseForeignStagingIn is refuseForeignStaging against the index env selects.
+func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard, file string, data []byte) error {
 	git := func(args ...string) ([]byte, error) {
 		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}

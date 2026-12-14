@@ -148,11 +148,13 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	}
 	publicationCtx := context.WithoutCancel(ctx)
 	var publish []audit.PublicationCandidate
+	var checks []stagedCheck
 	var publicationErrors []error
 	for _, entry := range archives {
 		err := withSealStreamLock(p, entry.stream, bounded, func() error {
 			pub, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
 			publish = append(publish, pub.candidates...)
+			checks = append(checks, pub.checks...)
 			res.WithheldRows = append(res.WithheldRows, pub.withheld...)
 			res.Replaced = append(res.Replaced, pub.replaced...)
 			if pub.cursor != nil {
@@ -171,13 +173,30 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	if opts.beforeStage != nil {
 		opts.beforeStage()
 	}
-	if err := audit.StagePublication(p, publish); err != nil {
+	// One transaction on the index: the check of what is already staged, the
+	// stage, and the removal of copies the guard would change are made against
+	// a candidate index while index.lock is held, and installed together, so
+	// no other git process can stage between any two of them.
+	tx := audit.BeginIndexTx(p)
+	defer tx.Close()
+	verify := func(env []string) error {
+		for _, c := range checks {
+			if err := refuseForeignStagingIn(env, tx.Checkout(), c.guard, c.path, c.data); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := audit.StagePublicationIn(tx, publish, verify); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
-	unstaged, inHistory, skipped, err := unstageDirtyPublications(publicationCtx, p, archives)
-	res.Unstaged, res.InHistory, res.Changed = unstaged, inHistory, skipped
+	unstaged, inHistory, err := unstageDirtyPublications(publicationCtx, p, archives, tx)
+	res.Unstaged, res.InHistory = unstaged, inHistory
 	if err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	// A copy this run replaced may already be in HEAD with the address: that
@@ -443,6 +462,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 			pub.replaced = append(pub.replaced, filepath.ToSlash(name))
 		}
 		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
+		pub.checks = append(pub.checks, stagedCheck{guard: guard, path: path, data: data})
 	}
 	fresh, cursor, err := pendingWithheld(p, s, withheld)
 	if err != nil {
@@ -455,9 +475,18 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	return pub, nil
 }
 
+// stagedCheck is what refuseForeignStaging needs to judge one candidate again
+// under the index lock.
+type stagedCheck struct {
+	guard audit.LineGuard
+	path  string
+	data  []byte
+}
+
 // streamPublication is what one stream contributes to a full publication.
 type streamPublication struct {
 	candidates []audit.PublicationCandidate
+	checks     []stagedCheck
 	withheld   []WithheldRow
 	replaced   []string
 	cursor     *withheldCursor

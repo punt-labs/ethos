@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,19 +15,12 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
-// stagedBlob returns the index's blob id for rel.
-func stagedBlob(t *testing.T, root, rel string) string {
-	t.Helper()
-	f := strings.Fields(policyGit(t, root, "ls-files", "-s", "--", rel))
-	require.GreaterOrEqual(t, len(f), 2, "%s is not in the index", rel)
-	return f[1]
-}
-
-// TestUnstageDirtyPublications_KeepsANewerStaging: something stages a newer
-// blob after the seal classified the staged one and before it restores or
-// removes it. The newer staging is not the one that was classified, so it is
-// left as it is and reported.
-func TestUnstageDirtyPublications_KeepsANewerStaging(t *testing.T) {
+// TestUnstageDirtyPublications_ExcludesAConcurrentStaging: another process
+// tries to stage a newer blob at the path after the seal classified the staged
+// one and before it restores or removes it. The seal holds the index lock for
+// the whole transaction, so that staging is refused by git and the seal's
+// change applies to the entry it classified.
+func TestUnstageDirtyPublications_ExcludesAConcurrentStaging(t *testing.T) {
 	const addr = "alice@example.com"
 	row := func(ts, text string) string {
 		return `{"ts":"` + ts + `","session":"s","tool":"Grep","tool_input":{"pattern":"` + text + `"},"record":"full"}` + "\n"
@@ -49,33 +43,43 @@ func TestUnstageDirtyPublications_KeepsANewerStaging(t *testing.T) {
 			file := filepath.Join(root, filepath.FromSlash(rel))
 			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 			commit := func() {
-				policyGit(t, root, "add", "--", rel)
 				policyGit(t, root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x", "--allow-empty")
 			}
 			if committed {
 				require.NoError(t, os.WriteFile(file, []byte(row(audit.FormatLineTS(1000), "clean")), 0o600))
-				commit()
-			} else {
-				// An unborn HEAD is fine; a commit of something else makes HEAD exist.
-				policyGit(t, root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x", "--allow-empty")
+				policyGit(t, root, "add", "--", rel)
 			}
+			commit()
 			require.NoError(t, os.WriteFile(file, []byte(row(audit.FormatLineTS(1000), "mail "+addr)), 0o600))
 			policyGit(t, root, "add", "--", rel)
 
-			newer := row(audit.FormatLineTS(1000), "newer and clean")
+			otherFile := filepath.Join(root, "newer.txt")
+			require.NoError(t, os.WriteFile(otherFile, []byte("newer and clean\n"), 0o600))
+			newer := strings.TrimSpace(policyGit(t, root, "hash-object", "-w", otherFile))
+			var out []byte
+			var seamErr error
 			afterClassify = func() {
-				require.NoError(t, os.WriteFile(file, []byte(newer), 0o600))
-				policyGit(t, root, "add", "--", rel)
+				cmd := exec.Command("git", "update-index", "--add", "--cacheinfo", "100644,"+newer+","+rel)
+				cmd.Dir = root
+				out, seamErr = cmd.CombinedOutput()
 			}
 			t.Cleanup(func() { afterClassify = func() {} })
 
-			unstaged, _, skipped, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}})
+			tx := audit.BeginIndexTx(p)
+			defer tx.Close()
+			unstaged, _, err := unstageDirtyPublications(context.Background(), p, []streamArchive{{stream: s, dir: archiveDir}}, tx)
 			require.NoError(t, err)
+			require.NoError(t, tx.Commit())
 
-			assert.Equal(t, []string{rel}, skipped, "the entry changed while sealing")
-			assert.Empty(t, unstaged)
-			want := strings.TrimSpace(policyGit(t, root, "hash-object", file))
-			assert.Equal(t, want, stagedBlob(t, root, rel), "the newer staged blob survives")
+			require.Error(t, seamErr, "the concurrent staging must be refused: %s", out)
+			assert.Contains(t, string(out), "index.lock")
+			assert.Equal(t, []string{rel}, unstaged)
+			listed := policyGit(t, root, "ls-files", "-s", "--", rel)
+			if committed {
+				assert.Equal(t, strings.TrimSpace(policyGit(t, root, "rev-parse", "HEAD:"+rel)), strings.Fields(listed)[1], "the entry went back to HEAD's blob")
+			} else {
+				assert.Empty(t, strings.TrimSpace(listed), "the entry is out of the index")
+			}
 		})
 	}
 }
