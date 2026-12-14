@@ -14172,7 +14172,7 @@ function words (the PL-1843 case); any other word after the space (`?token= abcd
 is redacted. `Bearer` followed by a value is redacted unless the value is a hyphenated
 phrase of scheme words (`authentication-scheme-description`); an opaque lowercase token
 is redacted. A backtick inside a credential ends it only where nothing of the match
-follows or a blank does (`abc`/rest`, `abc`:rest` and `abc`.more` are taken whole), and
+follows or a blank does (``abc`/rest``, ``abc`:rest`` and ``abc`.more`` are taken whole), and
 a quoted value ends at its own quote. An `Authorization` value is redacted whatever
 its shape, bare or quoted, TOML, YAML or JSON. Pinned in
 `internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
