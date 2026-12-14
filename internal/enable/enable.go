@@ -421,6 +421,12 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	// The CLAUDE.md link was checked above, so this settings edit is the first
 	// write that can still fail; the transaction rolls it back.
 	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, legacyEnvDefaults, p)
+	if errors.Is(err, claudesettings.ErrEnvMalformed) {
+		// Enable writes no env block, so a malformed one is not ours to refuse
+		// over: leave it, remove the rules, and say so.
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in .claude/settings.json alone, it is malformed: %v", err))
+		revoked, envRemoved, err = claudesettings.DeregisterWithEnv(repoRoot, disableRules, nil, p)
+	}
 	if err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
 	}

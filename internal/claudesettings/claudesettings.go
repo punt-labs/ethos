@@ -30,6 +30,11 @@ import (
 // ErrRefused marks a settings file left untouched because editing it is unsafe.
 var ErrRefused = errors.New("refusing to edit .claude/settings.json")
 
+// ErrEnvMalformed marks a refusal caused by the env block alone: it is not an
+// object, or an owned key is not a string. A caller that needs only the
+// permission rules can retry without env defaults.
+var ErrEnvMalformed = errors.New("env block is malformed")
+
 // Preflight verifies that the settings target can accept rules without writing
 // it. Enable uses this before changing any other repository state.
 func Preflight(repoRoot string, rules map[string][]string) error {
@@ -48,7 +53,7 @@ func PreflightWithEnv(repoRoot string, rules map[string][]string, env map[string
 		return err
 	}
 	if _, _, _, err := apply(data, rules, env, true); err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrRefused, path, err)
+		return fmt.Errorf("%w: %s: %w", ErrRefused, path, err)
 	}
 	return nil
 }
@@ -116,7 +121,7 @@ func update(repoRoot string, rules map[string][]string, env map[string]string, p
 		}
 		out, cr, ce, err := apply(data, rules, env, grant)
 		if err != nil {
-			return fmt.Errorf("%w: %s: %v", ErrRefused, path, err)
+			return fmt.Errorf("%w: %s: %w", ErrRefused, path, err)
 		}
 		changedRules, changedEnv = cr, ce
 		if len(cr) == 0 && len(ce) == 0 {
@@ -231,7 +236,7 @@ func apply(data []byte, rules map[string][]string, env map[string]string, grant 
 	if len(env) > 0 {
 		envObj, err := parseObject(root.get("env"))
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("env: %w", err)
+			return nil, nil, nil, fmt.Errorf("env: %w: %w", err, ErrEnvMalformed)
 		}
 		for _, k := range slices.Sorted(maps.Keys(env)) {
 			want := env[k]
@@ -239,7 +244,7 @@ func apply(data []byte, rules map[string][]string, env map[string]string, grant 
 			var existing *string
 			if raw != nil {
 				if err := json.Unmarshal(raw, &existing); err != nil || existing == nil {
-					return nil, nil, nil, fmt.Errorf("env.%s is not a string", k)
+					return nil, nil, nil, fmt.Errorf("env.%s is not a string: %w", k, ErrEnvMalformed)
 				}
 			}
 			if grant {

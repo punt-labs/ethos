@@ -314,6 +314,41 @@ func TestDisableRemovesLegacyGitOptionalLocksEnv(t *testing.T) {
 	}
 }
 
+// Enable writes no env block and no longer reads one, so a malformed env must
+// not make disable refuse: it is left alone, the ethos rules are still removed,
+// and the report warns.
+func TestDisableToleratesMalformedEnvBlock(t *testing.T) {
+	for name, body := range map[string]string{
+		"env not an object": `{"permissions":{"allow":["Bash(ethos:*)"]},"env":"oops"}`,
+		"key not a string":  `{"permissions":{"allow":["Bash(ethos:*)"]},"env":{"GIT_OPTIONAL_LOCKS":0}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := gitRepo(t)
+			settings := filepath.Join(dir, ".claude", "settings.json")
+			if _, err := Enable(dir); err != nil {
+				t.Fatalf("Enable: %v", err)
+			}
+			if err := os.WriteFile(settings, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			rep, err := Disable(dir, false)
+			if err != nil {
+				t.Fatalf("Disable refused on a malformed env block: %v", err)
+			}
+			got := readFile(t, settings)
+			if strings.Contains(got, "Bash(ethos:*)") {
+				t.Errorf("ethos rule not removed: %s", got)
+			}
+			if !strings.Contains(got, `"env"`) {
+				t.Errorf("malformed env was not left alone: %s", got)
+			}
+			if !strings.Contains(strings.Join(rep.Warnings, "\n"), "env") {
+				t.Errorf("no warning about the env block: %v", rep.Warnings)
+			}
+		})
+	}
+}
+
 func TestEnablePreservesUserGitOptionalLocksOverride(t *testing.T) {
 	dir := gitRepo(t)
 	settings := filepath.Join(dir, ".claude", "settings.json")
