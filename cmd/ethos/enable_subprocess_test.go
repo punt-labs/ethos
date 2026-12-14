@@ -377,6 +377,41 @@ func TestCLI_EnableOpenFenceHostExit1(t *testing.T) {
 	}
 }
 
+// TED-15 link-contained: a CLAUDE.md linked to a file outside the repository is
+// refused before anything is written, in or out of the repository.
+func TestCLI_EnableRefusesHostLinkedOutsideRepository(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	victim := filepath.Join(se.home, "bashrc")
+	if err := os.WriteFile(victim, []byte("export A=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(se.repo, "CLAUDE.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	if code != 1 {
+		t.Fatalf("enable exit = %d, want 1; stderr: %s", code, stderr)
+	}
+	if !strings.Contains(stderr, victim) {
+		t.Errorf("stderr = %q, want the resolved target %s", stderr, victim)
+	}
+	got, err := os.ReadFile(victim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "export A=1\n" {
+		t.Errorf("file outside the repository was written: %q", got)
+	}
+	for _, rel := range []string{".punt-labs/ethos/enabled", ".punt-labs/ethos/CLAUDE.md", ".claude/settings.json"} {
+		if _, err := os.Lstat(filepath.Join(se.repo, rel)); !os.IsNotExist(err) {
+			t.Errorf("refused enable still wrote %s: %v", rel, err)
+		}
+	}
+}
+
 func TestCLI_DisableWorktreeRefusal(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")

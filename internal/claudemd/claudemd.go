@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
@@ -26,6 +27,10 @@ import (
 // never closes. Claude Code's Markdown lexer runs such a fence to EOF, so an
 // import appended below it would never load.
 var ErrUnclosedFence = errors.New("ends inside an unclosed code fence; close it first")
+
+// ErrLinkEscapes reports a host file that is a symlink resolving outside the
+// host's own directory (TED-15, link-contained).
+var ErrLinkEscapes = errors.New("is a link that resolves outside its own directory")
 
 // Preflight returns an error wrapping ErrUnclosedFence when Register would
 // refuse to append line to the CLAUDE.md at path, so enable can refuse before
@@ -212,6 +217,9 @@ func resolveTarget(path string) (string, os.FileMode, error) {
 		if err != nil {
 			return "", 0, fmt.Errorf("resolving symlink %s: %w", abs, err)
 		}
+		if err := contained(abs, real); err != nil {
+			return "", 0, err
+		}
 		fi, err := os.Stat(real)
 		if err != nil {
 			return "", 0, fmt.Errorf("stat symlink target %s: %w", real, err)
@@ -219,6 +227,30 @@ func resolveTarget(path string) (string, os.FileMode, error) {
 		return real, fi.Mode().Perm(), nil
 	}
 	return abs, li.Mode().Perm(), nil
+}
+
+// contained refuses a host link whose resolved target lies outside the host's
+// own directory (TED-15): git stores a tracked link as the link itself, so an
+// outside target is broken in every other clone, and following it would let a
+// checkout make the tool rewrite any file the user can write. The error names
+// the target with control characters escaped.
+func contained(host, real string) error {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(host))
+	if err != nil {
+		return fmt.Errorf("resolving directory of %s: %w", host, err)
+	}
+	rel, err := filepath.Rel(dir, real)
+	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil
+	}
+	return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+}
+
+// escapeControl quotes control characters so a hostile file name cannot forge
+// terminal output.
+func escapeControl(s string) string {
+	q := strconv.QuoteToASCII(s)
+	return q[1 : len(q)-1]
 }
 
 // readIfExists returns the file's bytes, or nil when it does not exist.

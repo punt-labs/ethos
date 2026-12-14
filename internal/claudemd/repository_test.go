@@ -17,7 +17,8 @@ func TestRepositoryHostSymlinkStagingAndConcurrentLock(t *testing.T) {
 	store, checkout := physicalTempDir(t), physicalTempDir(t)
 	p, err := layout.NewRepository(store, checkout, layout.RecordBlame)
 	require.NoError(t, err)
-	target := fixture(t, "AGENTS.md", "# host\n")
+	target := filepath.Join(checkout, "AGENTS.md")
+	require.NoError(t, os.WriteFile(target, []byte("# host\n"), 0o644))
 	link := filepath.Join(checkout, "CLAUDE.md")
 	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)

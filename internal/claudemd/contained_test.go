@@ -1,0 +1,87 @@
+package claudemd
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TED-15 link-contained: a host symlink may resolve only to a file in the
+// host's own directory or below it. Anything else is refused before a byte is
+// written, so a checkout cannot make the tool rewrite ~/.bashrc.
+func TestHostLinkMustStayInsideItsDirectory(t *testing.T) {
+	outside := physicalTempDir(t)
+	victim := filepath.Join(outside, "bashrc")
+	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
+	repo := physicalTempDir(t)
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	for name, call := range map[string]func() error{
+		"Preflight":  func() error { return Preflight(link, canonical) },
+		"Register":   func() error { _, err := Register(link, canonical); return err },
+		"Deregister": func() error { _, err := Deregister(link, canonical); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := call()
+			require.Error(t, err)
+			assert.ErrorIs(t, err, ErrLinkEscapes)
+			assert.Contains(t, err.Error(), victim, "the refusal names the resolved target")
+			assert.Equal(t, "victim\n", read(t, victim), "the file outside the repository is untouched")
+		})
+	}
+	entries, err := os.ReadDir(repo)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1, "a refused host leaves no lock or staging file beside it")
+}
+
+func TestHostLinkRefusalEscapesControlCharacters(t *testing.T) {
+	outside := physicalTempDir(t)
+	victim := filepath.Join(outside, "evil\nname\x1b[31m")
+	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
+	repo := physicalTempDir(t)
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
+	assert.NotContains(t, err.Error(), "\n")
+	assert.NotContains(t, err.Error(), "\x1b")
+	assert.Contains(t, err.Error(), `\n`)
+}
+
+func TestHostLinkThroughInsideLinkToOutsideIsRefused(t *testing.T) {
+	outside := physicalTempDir(t)
+	victim := filepath.Join(outside, "bashrc")
+	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
+	repo := physicalTempDir(t)
+	if err := os.Symlink(victim, filepath.Join(repo, "hop")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	link := filepath.Join(repo, "CLAUDE.md")
+	require.NoError(t, os.Symlink("hop", link))
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
+	assert.Equal(t, "victim\n", read(t, victim))
+}
+
+func TestHostLinkBelowItsDirectoryIsFollowed(t *testing.T) {
+	repo := physicalTempDir(t)
+	require.NoError(t, os.Mkdir(filepath.Join(repo, "docs"), 0o755))
+	target := filepath.Join(repo, "docs", "AGENTS.md")
+	require.NoError(t, os.WriteFile(target, []byte("# agents\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("docs/AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	wrote, err := Register(link, canonical)
+	require.NoError(t, err)
+	assert.True(t, wrote)
+	assert.Equal(t, "# agents\n"+canonical+"\n", read(t, target))
+}
