@@ -61,7 +61,7 @@ func TestCheckStorage(t *testing.T) {
 		assert.Equal(t, "WARN", r.Status)
 		assert.Contains(t, r.Detail, "repository")
 	})
-	t.Run("personal stamp only counts during personal enablement", func(t *testing.T) {
+	t.Run("personal stamp counts unless the project marker decides", func(t *testing.T) {
 		g := filepath.Join(phys(t), "g")
 		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 1})
 		store := phys(t)
@@ -73,8 +73,8 @@ func TestCheckStorage(t *testing.T) {
 		stamp := autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 2}
 		require.NoError(t, autorepair.WriteStamp(path, stamp, ensureDir))
 		r := CheckStorage(loc, g)
-		assert.Equal(t, "WARN", r.Status)
-		assert.Contains(t, r.Detail, "no layout stamp for the repository store")
+		assert.Equal(t, "PASS", r.Status, "a disabled checkout that wrote a personal stamp has no missing stamp")
+		assert.Contains(t, r.Detail, "3 items")
 		require.NoError(t, os.WriteFile(filepath.Join(store, resolve.LocalEnabledFile), nil, 0o600))
 		r = CheckStorage(loc, g)
 		assert.Equal(t, "PASS", r.Status)

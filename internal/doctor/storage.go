@@ -48,7 +48,7 @@ func CheckStorage(loc resolve.Located, global string) Result {
 		rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
 		if errors.Is(rerr, fs.ErrNotExist) && loc.CheckoutErr == nil {
 			state, err := resolve.EffectiveEnablement(loc.Checkout)
-			if err == nil && state.DecidingFile == resolve.LocalEnabledFile {
+			if err == nil && state.DecidingFile != resolve.ProjectEnabledFile {
 				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
 			}
 		}

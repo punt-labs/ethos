@@ -189,11 +189,27 @@ func CheckLocalExtNotTracked(repoRoot string) Result {
 	if err != nil {
 		return Result{Name: name, Status: "WARN", Detail: "could not verify: " + err.Error()}
 	}
+	if !ignored && !sharedMarker(repoRoot) {
+		// A personal checkout keeps the rule in .git/info/exclude, which
+		// protects this clone only; accept it where no shared marker decides.
+		ignored, err = enable.LocalZoneExcluded(repoRoot)
+		if err != nil {
+			return Result{Name: name, Status: "WARN", Detail: "could not verify: " + err.Error()}
+		}
+	}
 	if !ignored {
 		return Result{Name: name, Status: "WARN", Detail: fmt.Sprintf(
 			"no .gitignore rule for %s; a local overlay written here would be tracked", GitignoreRule)}
 	}
 	return Result{Name: name, Status: "PASS", Detail: "ignored and untracked"}
+}
+
+// sharedMarker reports whether the committed project marker decides
+// enablement for the checkout, so only a rule that travels with the repository
+// counts as protection.
+func sharedMarker(repoRoot string) bool {
+	state, err := resolve.EffectiveEnablement(repoRoot)
+	return err == nil && state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile
 }
 
 // trackedLocalExt lists the machine-local files under .punt-labs/ that git

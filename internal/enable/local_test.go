@@ -55,13 +55,30 @@ func TestExcludeLocalZoneUsesTheSharedGitDirectory(t *testing.T) {
 	gitRun(t, dir, "worktree", "add", "-q", wt)
 	p, err := layout.NewRepository(dir, wt, layout.RecordBlame)
 	require.NoError(t, err)
-	require.NoError(t, ExcludeLocalZone(wt, p))
+	_, err = ExcludeLocalZone(wt, p)
+	require.NoError(t, err)
 	exclude := readFile(t, filepath.Join(dir, ".git", "info", "exclude"))
 	assert.Contains(t, exclude, "/.punt-labs/local/")
 	require.NoError(t, testhelpers.GitCommand("-C", wt, "check-ignore", "-q", ".punt-labs/local/quarry/x").Run())
 	require.NoError(t, testhelpers.GitCommand("-C", dir, "check-ignore", "-q", ".punt-labs/local/quarry/x").Run())
 	assert.NoFileExists(t, filepath.Join(wt, ".gitignore"))
 	assert.NoFileExists(t, filepath.Join(dir, ".gitignore"))
+}
+
+// A rule that ignores only dot files under the zone does not ignore the zone:
+// the directory rule is still written, and an ordinary file name is ignored.
+func TestExcludeLocalZoneChecksTheDirectoryNotADotFile(t *testing.T) {
+	root := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".punt-labs/local/.*\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	changed, err := ExcludeLocalZone(root, p)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	require.NoError(t, testhelpers.GitCommand("-C", root, "check-ignore", "-q", ".punt-labs/local/quarry/capture.txt").Run())
+	changed, err = ExcludeLocalZone(root, p)
+	require.NoError(t, err)
+	assert.False(t, changed, "a second run writes nothing")
 }
 
 func TestPersonalEnablementPreservesSharedIntegration(t *testing.T) {

@@ -94,11 +94,36 @@ func excludeLocalZone(env Env) (Outcome, error) {
 	if err != nil {
 		return out, fmt.Errorf("locating the checkout for the local-zone exclude: %w", err)
 	}
-	if err := enable.ExcludeLocalZone(checkout, env.Policy); err != nil {
-		env.Log.Logf(stepGitignore, "exclude-local-zone", []string{checkout}, err)
-		return out, fmt.Errorf("excluding the local zone in %s: %w", checkout, err)
+	store, err := env.StoreRoot()
+	if err != nil {
+		return out, fmt.Errorf("locating the store for the local-zone exclude: %w", err)
 	}
-	return out, nil
+	out.Items, err = excludeZoneIn(checkout, store, env.Policy, env.Log)
+	return out, err
+}
+
+// excludeZoneIn makes git ignore the local zone in the checkout and, when it
+// differs, the store checkout that owns the local files. It returns how many
+// exclude files it wrote and logs each write.
+func excludeZoneIn(checkout, store string, p layout.Policy, log Logger) (int, error) {
+	roots := []string{checkout}
+	if store != "" && store != checkout {
+		roots = append(roots, store)
+	}
+	items := 0
+	for _, root := range roots {
+		changed, err := enable.ExcludeLocalZone(root, p)
+		if changed || err != nil {
+			log.Logf(stepGitignore, "exclude-local-zone", []string{root}, err)
+		}
+		if changed {
+			items++
+		}
+		if err != nil {
+			return items, fmt.Errorf("excluding the local zone in %s: %w", root, err)
+		}
+	}
+	return items, nil
 }
 
 // isSessionsIgnore reports whether line, without its line ending, is one of

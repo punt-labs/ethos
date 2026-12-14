@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/punt-labs/ethos/v4/internal/vendor"
 	"github.com/stretchr/testify/assert"
@@ -275,13 +276,24 @@ func TestCheckLocalExtNotTracked(t *testing.T) {
 			})
 		}
 	})
-
-	// .git/info/exclude protects this clone and no other. Doctor must not
-	// bless a repo whose protection does not travel.
-	t.Run("info/exclude does not count", func(t *testing.T) {
+	// .git/info/exclude protects this clone and no other: accepted for a personal
+	// checkout, refused where the committed marker decides enablement.
+	t.Run("info/exclude counts for a personal checkout", func(t *testing.T) {
 		root := gitRepo(t)
 		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
 			[]byte(GitignoreRule+"\n"), 0o644))
+		writeLocalExt(t, root)
+
+		r := CheckLocalExtNotTracked(root)
+		assert.Equal(t, "PASS", r.Status, r.Detail)
+	})
+	t.Run("info/exclude does not count under the shared marker", func(t *testing.T) {
+		root := gitRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "info", "exclude"),
+			[]byte(GitignoreRule+"\n"), 0o644))
+		marker := filepath.Join(root, resolve.ProjectEnabledFile)
+		require.NoError(t, os.MkdirAll(filepath.Dir(marker), 0o755))
+		require.NoError(t, os.WriteFile(marker, nil, 0o644))
 		writeLocalExt(t, root)
 
 		r := CheckLocalExtNotTracked(root)

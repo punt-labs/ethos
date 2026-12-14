@@ -279,8 +279,27 @@ const localZoneProbe = ".punt-labs/local/.zone"
 // .git/info/exclude, in the git directory worktrees share, and writes no
 // tracked file. It does nothing when git already ignores the zone. The
 // autorepair gitignore step calls it for a checkout no shared marker decides.
-func ExcludeLocalZone(root string, p layout.Policy) error {
-	return ensureLocalExcludes(root, &fileTransaction{p: p}, localZoneProbe)
+func ExcludeLocalZone(root string, p layout.Policy) (changed bool, err error) {
+	pending, err := pendingExcludeRules(root, []string{localZoneProbe})
+	if err != nil {
+		return false, err
+	}
+	if err := ensureLocalExcludes(root, &fileTransaction{p: p}, localZoneProbe); err != nil {
+		return false, err
+	}
+	return len(pending) > 0, nil
+}
+
+// LocalZoneExcluded reports whether git ignores the whole .punt-labs/local/
+// directory in this clone, by a rule in .gitignore or in .git/info/exclude.
+func LocalZoneExcluded(root string) (bool, error) {
+	dir := strings.TrimSuffix(LocalIgnoreRule, "/")
+	matches, err := gitIgnoreMatchesInScope(root, []string{dir, dir + "/"}, true)
+	if err != nil {
+		return false, err
+	}
+	bare, directory := matches[dir], matches[dir+"/"]
+	return directoryRuleExcludes(bare, directory, directory.pattern != "" && !strings.HasPrefix(directory.pattern, "!")), nil
 }
 
 // HasLegacyGitignoreBlock reports whether the .gitignore at repoRoot still
@@ -299,17 +318,39 @@ func HasLegacyGitignoreBlock(repoRoot string) bool {
 // now. A target that a later negation un-ignores counts as not ignored, whether
 // or not the rule text is already in the file.
 func pendingExcludeRules(root string, targets []string) ([]string, error) {
-	matches, err := gitIgnoreMatchesInScope(root, targets, true)
-	if err != nil {
-		return nil, err
+	var probes []string
+	zone := false
+	for _, target := range targets {
+		if target == localZoneProbe {
+			zone = true
+			continue
+		}
+		probes = append(probes, target)
+	}
+	matches := map[string]gitIgnoreMatch{}
+	if len(probes) > 0 {
+		var err error
+		if matches, err = gitIgnoreMatchesInScope(root, probes, true); err != nil {
+			return nil, err
+		}
 	}
 	var rules []string
-	for _, target := range targets {
+	if zone {
+		// A match on one file name proves nothing about the directory (a
+		// `.punt-labs/local/.*` rule ignores `.zone` only): ask for the
+		// directory's own rule.
+		excluded, err := LocalZoneExcluded(root)
+		if err != nil {
+			return nil, err
+		}
+		if !excluded {
+			rules = append(rules, "/"+LocalIgnoreRule)
+		}
+	}
+	for _, target := range probes {
 		if pattern := matches[target].pattern; pattern == "" || strings.HasPrefix(pattern, "!") {
 			rule := "/" + target
 			switch target {
-			case localZoneProbe:
-				rule = "/" + LocalIgnoreRule
 			case localGuide, resolve.LocalEnabledFile, resolve.LocalDisabledFile:
 				rule = "/.punt-labs/local/ethos/"
 			}

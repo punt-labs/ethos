@@ -134,6 +134,32 @@ func TestEnsureWritesStampsAndIsIdempotent(t *testing.T) {
 	assert.Equal(t, string(logBefore), string(logAfter), "no log line on the fast path")
 }
 
+// A personal stamp written before the exclude rule existed is current, yet the
+// rule must still be written: the stamp says nothing about git's state.
+func TestEnsurePersonalWritesTheExcludeWhateverTheStampSays(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	ctx := WithPersonalCheckout(t.Context())
+	first, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+	s, err := ReadStamp(PersonalRepositoryStampPath(policy))
+	require.NoError(t, err)
+	require.True(t, s.Current(), "the personal stamp is current")
+	exclude := filepath.Join(r.store, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, nil, 0o644)) // the rule an old stamp never recorded
+	_ = first
+
+	res, err := Ensure(ctx, r.roots, r.global)
+	require.NoError(t, err)
+	data, rerr := os.ReadFile(exclude)
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), "/.punt-labs/local/")
+	assert.True(t, res.Repaired, "the write is counted so it is logged")
+	assert.NotEmpty(t, res.Line())
+}
+
 func TestEnsurePersonalStampDoesNotSatisfyFullRepair(t *testing.T) {
 	r := newRig(t, true)
 	gitIn(t, r.store, "init", "-q", "-b", "main")

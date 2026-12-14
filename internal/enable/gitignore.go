@@ -435,7 +435,14 @@ func gitLocalDirectoryExcluded(repoRoot string) (bool, error) {
 }
 
 func gitDirectoryMatchesExclude(bare, directory gitIgnoreMatch) bool {
-	if !directory.excludes() {
+	return directoryRuleExcludes(bare, directory, directory.excludes())
+}
+
+// directoryRuleExcludes is gitDirectoryMatchesExclude with the question of whose
+// rule counts left to the caller: excluded says the directory match is a
+// positive rule the caller accepts.
+func directoryRuleExcludes(bare, directory gitIgnoreMatch, excluded bool) bool {
+	if !excluded {
 		return false
 	}
 	// Apply this criterion BEFORE the same-rule shortcut: trailing ** and

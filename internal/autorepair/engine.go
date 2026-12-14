@@ -87,6 +87,32 @@ func (o *options) applyPersonal(ctx context.Context) {
 	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
 }
 
+// guardZone keeps the local zone ignored in a personal checkout whatever the
+// layout stamp says: a personal stamp written by an earlier release records no
+// exclude rule, and the stamp fast path would never write one. It costs one
+// `git check-ignore` and returns how many exclude files it wrote.
+func (o options) guardZone(roots resolve.Located) int {
+	if !o.personal || roots.Err() != nil || roots.Checkout == "" {
+		return 0
+	}
+	r, policy := repositoryTarget(roots)
+	if r == nil {
+		return 0
+	}
+	log := newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger)
+	items, _ := excludeZoneIn(roots.Checkout, roots.Store, policy, log)
+	return items
+}
+
+// withGuard folds the personal zone guard into an Ensure result.
+func (o options) withGuard(roots resolve.Located, res Result, err error) (Result, error) {
+	if n := o.guardZone(roots); n > 0 {
+		res.Items += n
+		res.Repaired = true
+	}
+	return res, err
+}
+
 // Ensure brings the global store and, in a repository that has used ethos,
 // the repository store to the current layout. Current stamps cost two stats
 // and two small reads. Otherwise it runs the registered steps in StepOrder
@@ -106,7 +132,8 @@ func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, 
 	o := defaultOptions()
 	o.logger = diagnostic.FromContext(ctx)
 	o.applyPersonal(ctx)
-	return ensure(ctx, roots, global, o)
+	res, err := ensure(ctx, roots, global, o)
+	return o.withGuard(roots, res, err)
 }
 
 // EnsureUnbounded is Ensure with no step or pass budget: every step runs to
@@ -119,7 +146,8 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 	o.ensureBudget = unbounded
 	o.recheck = true
 	o.applyPersonal(ctx)
-	return ensure(ctx, roots, global, o)
+	res, err := ensure(ctx, roots, global, o)
+	return o.withGuard(roots, res, err)
 }
 
 // unbounded stands in for "no budget": context.WithTimeout accepts it and the
