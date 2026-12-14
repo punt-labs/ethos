@@ -423,3 +423,18 @@ func TestHasLegacyGitignoreBlockSurfacesAReadError(t *testing.T) {
 	_, err = HasLegacyGitignoreBlock(root)
 	assert.Error(t, err, "an unreadable .gitignore is not 'no legacy block'")
 }
+
+// One rule re-includes the zone and another ignores only its dotfiles: the
+// dotfile probe passes while ordinary files stay stageable. That is a defeat,
+// not protection.
+func TestExcludeLocalZoneChecksAnOrdinaryNameToo(t *testing.T) {
+	root := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"),
+		[]byte("!.punt-labs/local/\n.punt-labs/local/.*\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	_, err = ExcludeLocalZone(context.Background(), root, p)
+	var d *DefeatedError
+	require.ErrorAs(t, err, &d, "ordinary files under the zone are still stageable")
+	assert.Contains(t, d.By, "!.punt-labs/local/")
+}

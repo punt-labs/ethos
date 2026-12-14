@@ -480,6 +480,25 @@ func checkLocalTargets(root string, targets ...string) error {
 	if !filepath.IsAbs(root) || root != filepath.Clean(root) {
 		return fmt.Errorf("invalid checkout root %q", root)
 	}
+	// The zone probe stands for the whole directory: a dotfile name alone can be
+	// ignored by `.punt-labs/local/.*` while ordinary names stay stageable.
+	// Ask for the directory rule itself and probe an ordinary name too.
+	var expanded []string
+	for _, t := range targets {
+		if t != localZoneProbe {
+			expanded = append(expanded, t)
+			continue
+		}
+		zoneIgnored, err := LocalZoneExcluded(root)
+		if err != nil {
+			return err
+		}
+		if !zoneIgnored {
+			return &notIgnoredError{target: LocalIgnoreRule}
+		}
+		expanded = append(expanded, t, strings.TrimSuffix(t, ".zone")+"zone")
+	}
+	targets = expanded
 	matches, err := gitIgnoreMatchesInScope(root, targets, true)
 	if err != nil {
 		return err
