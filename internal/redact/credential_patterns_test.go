@@ -33,6 +33,9 @@ var credentialPatterns = []struct {
 	hit    string // contains one credential
 	secret string // the substring of hit that must not survive
 	miss   string // looks like the family but is not a credential; kept whole
+	// want is the whole expected output of hit when it is not hit with secret
+	// replaced by SecretToken (a PEM block is replaced whole).
+	want string
 }{
 	{name: "ghp token", alt: `gh[pousr]_[A-Za-z0-9]`,
 		hit: "pushed with ghp_" + rep("a1B2", 9) + " today", secret: "ghp_" + rep("a1B2", 9),
@@ -73,7 +76,7 @@ var credentialPatterns = []struct {
 		hit: "gitlab glpat-" + rep("o5P6", 6) + " end", secret: "glpat-" + rep("o5P6", 6),
 		miss: " glpat-" + rep("o", 19)},
 	{name: "google api key", alt: `AIza[0-9A-Za-z_\-]`,
-		hit: "google AIza" + rep("q7R8", 9) + "xyz end", secret: "AIza" + rep("q7R8", 9) + "xyz",
+		hit: "google AIza" + rep("q7R8", 8) + "q7R end", secret: "AIza" + rep("q7R8", 8) + "q7R",
 		miss: " AIza" + rep("q", 34)},
 	{name: "npm token", alt: `npm_[A-Za-z0-9]`,
 		hit: "npm npm_" + rep("s9T0", 8) + " end", secret: "npm_" + rep("s9T0", 8),
@@ -94,8 +97,8 @@ var credentialPatterns = []struct {
 		miss: " ASIA" + "ABCDEFGHIJKLMNO"},
 	{name: "pem block", named: "pemRE",
 		hit:    "k\n-----BEGIN " + "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA7\n-----END " + "RSA PRIVATE KEY-----\nz",
-		secret: "MIIEowIBAAKCAQEA7",
-		miss:   "-----BEGIN " + "PUBLIC KEY-----\nMIIB\n-----END " + "PUBLIC KEY-----"},
+		secret: "MIIEowIBAAKCAQEA7", want: "k\n" + SecretToken + "\nz",
+		miss: "-----BEGIN " + "PUBLIC KEY-----\nMIIB\n-----END " + "PUBLIC KEY-----"},
 	{name: "url userinfo password", named: "urlUserinfo",
 		hit: "dsn postgres://app:hunter2hunter2@db.internal/x", secret: "hunter2hunter2",
 		miss: "ssh://git@host.example/x and https://example.com/p"},
@@ -106,7 +109,7 @@ var credentialPatterns = []struct {
 		hit: "Authorization: token abc123def456ghi789", secret: "abc123def456ghi789",
 		miss: "Authorization is handled upstream"},
 	{name: "quoted authorization", named: "authQuoted",
-		hit: `Authorization = "Basic dXNlcjpwYXNzd29yZA=="`, secret: "dXNlcjpwYXNzd29yZA==",
+		hit: `Authorization = "Basic dXNlcjpwYXNzd29yZA=="`, secret: "Basic dXNlcjpwYXNzd29yZA==",
 		miss: `"Authorization-Mode": "none"`},
 	// A bare Bearer value outside an Authorization header: the header pass does
 	// not see it, the bearer pass does.
@@ -136,9 +139,13 @@ var credentialPatterns = []struct {
 func TestCredentialPatterns(t *testing.T) {
 	for _, tt := range credentialPatterns {
 		t.Run(tt.name+" is redacted", func(t *testing.T) {
-			got := SecretsString(tt.hit)
-			assert.NotContains(t, got, tt.secret)
-			assert.Contains(t, got, SecretToken)
+			// The whole output is pinned, so a pattern that eats the text
+			// around the secret, or leaves part of it, fails.
+			want := tt.want
+			if want == "" {
+				want = strings.Replace(tt.hit, tt.secret, SecretToken, 1)
+			}
+			assert.Equal(t, want, SecretsString(tt.hit))
 		})
 		t.Run(tt.name+" near miss is kept", func(t *testing.T) {
 			assert.Equal(t, tt.miss, SecretsString(tt.miss))
