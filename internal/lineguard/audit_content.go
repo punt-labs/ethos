@@ -388,6 +388,10 @@ func sweepPII(v any, mode sweepMode) (any, bool) {
 // as is. Keys that collapse to one redacted key keep all their values: a key
 // that was not renamed keeps its name, and a renamed key that finds its name
 // taken gets "#2", "#3" and so on, in sorted order of the original keys.
+// sweepProbe, when set, is called once for each name sweepKeys checks for a
+// collision. Tests count the calls; it is nil in production.
+var sweepProbe func()
+
 func sweepKeys(x map[string]any, sweepVal func(k string, v any) (any, bool)) (map[string]any, bool) {
 	keys := slices.Sorted(maps.Keys(x))
 	vals := make(map[string]any, len(x))
@@ -417,6 +421,9 @@ func sweepKeys(x map[string]any, sweepVal func(k string, v any) (any, bool)) (ma
 		name := nk
 		i := max(next[nk], 2)
 		for {
+			if sweepProbe != nil {
+				sweepProbe()
+			}
 			if _, taken := out[name]; !taken {
 				break
 			}
