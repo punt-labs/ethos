@@ -270,13 +270,31 @@ func StagePublicationIn(tx *IndexTx, chunks []PublicationCandidate, check func(e
 			return err
 		}
 	}
-	args := append([]string{"--literal-pathspecs", "add", "--"}, specs...)
-	if _, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: args}); err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
-			return fmt.Errorf("staging audit publication (actual index unchanged): %w: %s", err, strings.TrimSpace(string(exit.Stderr)))
+	// A path the index already holds is the user's entry, and `git add` would
+	// rewrite its mode from the work tree. The check above has judged its bytes.
+	listed, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs", "ls-files", "-z", "--"}, specs...)})
+	if err != nil {
+		return fmt.Errorf("staging audit publication (actual index unchanged): listing held copies: %w", err)
+	}
+	held := map[string]bool{}
+	for _, n := range strings.Split(string(listed), "\x00") {
+		held[n] = true
+	}
+	var add []string
+	for _, s := range specs {
+		if !held[s] {
+			add = append(add, s)
 		}
-		return fmt.Errorf("staging audit publication (actual index unchanged): %w", err)
+	}
+	if len(add) > 0 {
+		args := append([]string{"--literal-pathspecs", "add", "--"}, add...)
+		if _, err := gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: args}); err != nil {
+			var exit *exec.ExitError
+			if errors.As(err, &exit) && len(exit.Stderr) > 0 {
+				return fmt.Errorf("staging audit publication (actual index unchanged): %w: %s", err, strings.TrimSpace(string(exit.Stderr)))
+			}
+			return fmt.Errorf("staging audit publication (actual index unchanged): %w", err)
+		}
 	}
 	for i, path := range specs {
 		spec := gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"cat-file", "blob", ":0:" + path}}
