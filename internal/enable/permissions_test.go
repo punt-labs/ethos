@@ -262,20 +262,43 @@ func envMap(t *testing.T, path string) map[string]string {
 	return doc.Env
 }
 
-func TestEnableDisableRoundTripsGitOptionalLocksEnv(t *testing.T) {
+// TED-25: enable adds permission entries only. An env block is not among the
+// entries the standard lets a tool register, so neither scope writes one.
+func TestEnableWritesNoEnvBlock(t *testing.T) {
 	dir := gitRepo(t)
-	settings := filepath.Join(dir, ".claude", "settings.json")
-	enabled, err := Enable(dir)
+	rep, err := Enable(dir)
 	if err != nil {
 		t.Fatalf("Enable: %v", err)
 	}
-	if !slices.ContainsFunc(enabled.Steps, func(s StepResult) bool {
-		return s.Step == "env" && s.Status == "done" && strings.Contains(s.Detail, "GIT_OPTIONAL_LOCKS=0")
-	}) {
-		t.Errorf("enable report missing env step: %+v", enabled.Steps)
+	if slices.ContainsFunc(rep.Steps, func(s StepResult) bool { return s.Step == "env" }) {
+		t.Errorf("enable report has an env step: %+v", rep.Steps)
 	}
-	if got := envMap(t, settings)["GIT_OPTIONAL_LOCKS"]; got != "0" {
-		t.Errorf("after enable env.GIT_OPTIONAL_LOCKS = %q, want %q", got, "0")
+	if got := envMap(t, filepath.Join(dir, ".claude", "settings.json")); len(got) != 0 {
+		t.Errorf("project enable wrote env = %v, want none", got)
+	}
+
+	local := gitRepo(t)
+	if err := os.WriteFile(filepath.Join(local, ".gitignore"), []byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EnableLocal(local, false); err != nil {
+		t.Fatalf("EnableLocal: %v", err)
+	}
+	if got := envMap(t, filepath.Join(local, ".claude", "settings.local.json")); len(got) != 0 {
+		t.Errorf("personal enable wrote env = %v, want none", got)
+	}
+}
+
+// Older ethos wrote env.GIT_OPTIONAL_LOCKS="0"; disable still withdraws it.
+func TestDisableRemovesLegacyGitOptionalLocksEnv(t *testing.T) {
+	dir := gitRepo(t)
+	settings := filepath.Join(dir, ".claude", "settings.json")
+	if _, err := Enable(dir); err != nil {
+		t.Fatalf("Enable: %v", err)
+	}
+	legacy := `{"permissions":{"allow":["Bash(ethos:*)"]},"env":{"GIT_OPTIONAL_LOCKS":"0"}}`
+	if err := os.WriteFile(settings, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	disabled, err := Disable(dir, false)
 	if err != nil {

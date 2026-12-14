@@ -170,7 +170,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := claudemd.Preflight(filepath.Join(repoRoot, "CLAUDE.md"), CanonicalImport); err != nil {
 		return rep, fmt.Errorf("checking CLAUDE.md: %w", err)
 	}
-	if err := claudesettings.PreflightWithEnv(repoRoot, PermissionRules, EnvDefaults); err != nil {
+	if err := claudesettings.Preflight(repoRoot, PermissionRules); err != nil {
 		return rep, fmt.Errorf("checking .claude/settings.json: %w", err)
 	}
 
@@ -292,15 +292,14 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
 		return rep, err
 	}
-	granted, envAdded, err := claudesettings.RegisterWithEnv(repoRoot, PermissionRules, EnvDefaults, p)
+	granted, err := claudesettings.Register(repoRoot, PermissionRules, p)
 	if err != nil {
 		return rep, fmt.Errorf("adding ethos settings to .claude/settings.json: %w", err)
 	}
 	if _, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p); err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
 	}
-	permissionStep(rep, granted, "added ", "all rules already present")
-	envStep(rep, envAdded, "set ", "all env defaults already present")
+	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
 	if len(options) > 0 && options[0].BeforeMarker != nil {
 		if err := options[0].BeforeMarker(rep, func(path string) error { return tx.snapshot(path) }); err != nil {
@@ -407,12 +406,14 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	}
 
 	// Settings first: a refusal aborts before anything else changes.
-	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, EnvDefaults, p)
+	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, legacyEnvDefaults, p)
 	if err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
 	}
-	permissionStep(rep, revoked, "removed ", "no ethos rules present")
-	envStep(rep, envRemoved, "removed ", "no ethos env defaults present")
+	permissionStep(rep, revoked, ".claude/settings.json", "removed ", "no ethos rules present")
+	if len(envRemoved) > 0 {
+		envStep(rep, envRemoved, "removed ", "")
+	}
 
 	removed, err := claudemd.Deregister(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
@@ -466,7 +467,7 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 }
 
 // permissionStep records the .claude/settings.json outcome, naming each rule.
-func permissionStep(rep *Report, rules []string, verb, none string) {
+func permissionStep(rep *Report, rules []string, file, verb, none string) {
 	if len(rules) == 0 {
 		rep.step("permissions", "already", none)
 		return
@@ -486,7 +487,7 @@ func permissionStep(rep *Report, rules []string, verb, none string) {
 	if len(ask) > 0 {
 		parts = append(parts, "ask: "+strings.Join(ask, ", "))
 	}
-	rep.step("permissions", "done", verb+strings.Join(parts, "; ")+" in .claude/settings.json")
+	rep.step("permissions", "done", verb+strings.Join(parts, "; ")+" in "+file)
 }
 
 // envStep records the .claude/settings.json env outcome, naming each entry.

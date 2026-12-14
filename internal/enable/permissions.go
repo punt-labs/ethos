@@ -74,10 +74,10 @@ var disableRules = map[string][]string{
 	"ask":   legacyPermissionRules["ask"],
 }
 
-// EnvDefaults are the environment variables owned by ethos enable in
-// .claude/settings.json. GIT_OPTIONAL_LOCKS=0 prevents background git status
-// and git diff calls in agent sessions from taking .git/index.lock, which
-// otherwise causes spurious deferrals in live-verified handoff gates (DES-086).
-var EnvDefaults = map[string]string{
+// legacyEnvDefaults is the env entry older ethos wrote to settings. enable no
+// longer writes an env block (it is not among the entries tool-enable-disable
+// TED-25 lets a tool register; the SessionStart hook exports the same variable
+// per session), but disable still withdraws the value older versions added.
+var legacyEnvDefaults = map[string]string{
 	"GIT_OPTIONAL_LOCKS": "0",
 }

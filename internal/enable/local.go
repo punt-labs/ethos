@@ -49,7 +49,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := claudemd.Preflight(host, localImport); err != nil {
 		return rep, err
 	}
-	if err := claudesettings.PreflightWithEnv(root, PermissionRules, EnvDefaults, claudesettings.Local); err != nil {
+	if err := claudesettings.PreflightWithEnv(root, PermissionRules, nil, claudesettings.Local); err != nil {
 		return rep, err
 	}
 	tx := fileTransaction{p: p}
@@ -79,12 +79,11 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
-	granted, envAdded, err := claudesettings.RegisterWithEnv(root, PermissionRules, EnvDefaults, p, claudesettings.Local)
+	granted, _, err := claudesettings.RegisterWithEnv(root, PermissionRules, nil, p, claudesettings.Local)
 	if err != nil {
 		return rep, err
 	}
-	permissionStep(rep, granted, "added ", "all rules already present")
-	envStep(rep, envAdded, "set ", "all env defaults already present")
+	permissionStep(rep, granted, localSettings, "added ", "all rules already present")
 
 	marker := filepath.Join(root, resolve.LocalEnabledFile)
 	if err := tx.snapshot(off, marker); err != nil {
@@ -129,12 +128,14 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	if err := ensurePersonalLockExcludes(root, &tx, true); err != nil {
 		return rep, err
 	}
-	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(root, disableRules, EnvDefaults, p, claudesettings.Local)
+	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(root, disableRules, legacyEnvDefaults, p, claudesettings.Local)
 	if err != nil {
 		return rep, err
 	}
-	permissionStep(rep, revoked, "removed ", "no ethos rules present")
-	envStep(rep, envRemoved, "removed ", "no ethos env defaults present")
+	permissionStep(rep, revoked, localSettings, "removed ", "no ethos rules present")
+	if len(envRemoved) > 0 {
+		envStep(rep, envRemoved, "removed ", "")
+	}
 	if _, err := os.Lstat(host); !os.IsNotExist(err) {
 		if _, err := claudemd.Deregister(host, localImport, claudemd.WithRepository(p)); err != nil {
 			return rep, err

@@ -572,14 +572,11 @@ Running `ethos enable` is the user's consent to use ethos in this repo
 `mcp__plugin_ethos_self__*`, and `Skill(ethos:*)` to `permissions.allow`.
 It does not add any `permissions.ask` rules. It removes the exact ask rules
 shipped by older Ethos versions, which overrode these allows, and leaves
-unrelated asks and all denies alone. It also sets
-`env.GIT_OPTIONAL_LOCKS` to `"0"` when absent so background `git status` and
-`git diff` calls in agent sessions do not take `.git/index.lock` (DES-086);
-an existing value set by the repository is preserved. `disable` removes
-exactly the current allow and retired ask values and removes `env.GIT_OPTIONAL_LOCKS`
-only when its value is still `"0"` (dropping an empty `env` object); like the
-owned permission rules, this is stateless (no provenance sidecar), so a
-pre-existing `"0"` is also removed on `disable` while any non-default override
+unrelated asks and all denies alone. It writes no `env` block; the
+SessionStart hook exports `GIT_OPTIONAL_LOCKS=0` for the session instead
+(DES-086). `disable` removes exactly the current allow and retired ask values,
+and also removes `env.GIT_OPTIONAL_LOCKS` when its value is still `"0"`, the
+entry older versions wrote (dropping an empty `env` object); any other value
 (such as `"1"`) is preserved.
 `~/.claude/settings.json` is never edited, and no `ethos-dev` rule is granted:
 the dev plugin only exists in a maintainer's checkout.
