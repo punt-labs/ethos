@@ -987,31 +987,6 @@ func TestGitignoreRewriteWaitsForAFailingGlobalStep(t *testing.T) {
 	assert.Equal(t, []string{"global-x"}, r.ran, "the rewrite did not run")
 }
 
-// An earlier step that leaves an actionable residual (a staged edit it must not
-// discard, say) keeps the legacy block too, and the pass leaves no stamp, so
-// the next pass runs every step again and finishes once the cause is cleared.
-func TestGitignoreRewriteWaitsForAnActionableResidual(t *testing.T) {
-	r := newRig(t, true)
-	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
-	pending := true
-	r.opts.steps = append(r.opts.steps, Step{Name: "config-file", Scope: ScopeRepository,
-		Run: func(context.Context, Env) (Outcome, error) {
-			if pending {
-				return Outcome{Residuals: []Residual{actionableResidual("config-file", "x", "a staged edit is kept", "commit or reset it")}}, nil
-			}
-			return Outcome{}, nil
-		}})
-	r.opts.order = append(r.opts.order, "config-file")
-	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
-	r.ensure()
-	assert.NotContains(t, r.ran, stepGitignoreRewrite, "the block stays while a step has an action pending")
-
-	pending = false
-	r.ran = nil
-	r.ensure()
-	assert.Contains(t, r.ran, stepGitignoreRewrite, "the next pass finishes the repair")
-}
-
 // The personal guard writes the exclude file and the index, so it takes the
 // repository repair lock like the pass does. While another process holds it,
 // Ensure defers the guard instead of writing around that process.
@@ -1057,4 +1032,29 @@ func TestGitignoreRewriteRunsDespiteAnUnwritableExclude(t *testing.T) {
 	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
 	r.ensure()
 	assert.Contains(t, r.ran, stepGitignoreRewrite)
+}
+
+// A residual that lasts (a hook section skipped because it is tracked, say) is
+// recorded in the stamp and shown by doctor; it does not hold the legacy block.
+// Holding it would keep the full pass running on every command forever. Only a
+// step that is blocked, deferred or failed holds the rewrite.
+func TestGitignoreRewriteDoesNotWaitForALastingResidual(t *testing.T) {
+	r := newRig(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
+	r.opts.steps = append(r.opts.steps, Step{Name: "hook-sections", Scope: ScopeRepository,
+		Run: func(context.Context, Env) (Outcome, error) {
+			return Outcome{Residuals: []Residual{actionableResidual("hook-sections", "skipped-tracked", "the hook is tracked and was left", "untrack it yourself")}}, nil
+		}})
+	r.opts.order = append(r.opts.order, "hook-sections")
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.Contains(t, r.ran, stepGitignoreRewrite, "the rewrite runs although a residual is pending")
+	stamp, err := r.repoStamp()
+	require.NoError(t, err, "the stamp is written")
+	require.Len(t, stamp.Residual, 1, "the residual is in the stamp, where doctor reads it")
+	assert.Equal(t, "skipped-tracked", stamp.Residual[0].ID)
+
+	r.ran = nil
+	r.ensure()
+	assert.Empty(t, r.ran, "the next command finds the stamp current and runs nothing")
 }
