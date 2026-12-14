@@ -93,3 +93,31 @@ func TestProseShapes(t *testing.T) {
 		})
 	}
 }
+
+// TestSecrets_BacktickAndSpacedQueryCredentials pins two bypasses a narrower
+// matcher must not open: a credential wrapped in backticks, and one spaced
+// after a query parameter's '='.
+func TestSecrets_BacktickAndSpacedQueryCredentials(t *testing.T) {
+	ghp := "ghp_" + strings.Repeat("a", 36)
+	jwt := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnopqrstuv"
+	tests := []struct{ name, in, want string }{
+		{"colon backtick", "password: `hunter2`", "password: `[redacted-secret]`"},
+		{"env backtick", "run TOKEN=`abc123` now", "run TOKEN=`[redacted-secret]` now"},
+		{"flag backtick", "tool --token `abc123` run", "tool --token `[redacted-secret]` run"},
+		{"spaced ghp", "?token= " + ghp + " end", "?token= [redacted-secret] end"},
+		{"spaced mixed", "x?token= AbC123def456 end", "x?token= [redacted-secret] end"},
+		{"spaced jwt", "&key= " + jwt, "&key= [redacted-secret]"},
+		{"spaced token jwt", "&token= " + jwt + ".", "&token= [redacted-secret]."},
+		{"spaced long word", "?token= abcdefghijklmnop end", "?token= [redacted-secret] end"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := SecretsString(tt.in)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, got, SecretsString(got), "idempotent")
+		})
+	}
+	for _, in := range []string{"`token:` and `x`", "`id-token: write` / `contents: write`", "?token= from"} {
+		assert.Equal(t, in, SecretsString(in), in)
+	}
+}

@@ -81,6 +81,11 @@ const (
 	bareEnd   = `(?:[^\s"',;.)}\x60\\]|\\[^nrt\s"'\x60])`
 	bareValue = bareMid + `*` + bareEnd
 
+	// backtickValue is a value in an inline code span: `hunter2`. It is
+	// quoted, not bare, so it is redacted whole; a span holding whitespace is
+	// prose that happens to start with a backtick, not a value.
+	backtickValue = `\x60[^\x60\s]+\x60`
+
 	// valueRE is the value of an assignment, longest-form first: a quoted
 	// string (the quotes may themselves be backslash-escaped, as in JSON
 	// pasted into a shell argument), a shell substitution, or a bare run.
@@ -91,6 +96,7 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` + // $(cmd)
 		`|\$\{[^}]*\}` + // ${VAR}
 		`|["'][^\n]*` + // an opening quote with no close (a truncated preview): to line end
+		`|` + backtickValue +
 		`|` + bareValue
 
 	// flagValueRE is valueRE for a --flag: a bare value that starts with
@@ -102,6 +108,7 @@ const (
 		`|\$\((?:[^()]|\([^()]*\))*\)` +
 		`|\$\{[^}]*\}` +
 		`|["'][^\n]*` +
+		`|` + backtickValue +
 		`|[^\s\-"'\x60\\](?:` + bareMid + `*` + bareEnd + `)?`
 )
 
@@ -280,11 +287,19 @@ func replaceValue(re *regexp.Regexp, s string, skip func(s string, at int, name,
 	last := 0
 	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
 		g1, g2 := s[m[2]:m[3]], s[m[4]:m[5]]
-		if keepValue(g2) || (skip != nil && skip(s, m[0], g1, g2)) {
+		inner, tick := g2, len(g2) >= 2 && g2[0] == '`' && g2[len(g2)-1] == '`'
+		if tick {
+			inner = g2[1 : len(g2)-1]
+		}
+		if keepValue(inner) || (skip != nil && skip(s, m[0], g1, g2)) {
 			continue
 		}
 		b.WriteString(s[last:m[4]])
-		b.WriteString(SecretToken)
+		if tick {
+			b.WriteString("`" + SecretToken + "`")
+		} else {
+			b.WriteString(SecretToken)
+		}
 		last = m[5]
 	}
 	if last == 0 {
@@ -308,13 +323,18 @@ func permissionScope(_ string, _ int, name, val string) bool {
 // spacedQueryValue reports whether the match is a URL query parameter with
 // blanks after the '=': ?token= followed by prose is an empty parameter named
 // in a sentence, not an assignment. A URL has no blanks, so the next word is
-// not its value.
-func spacedQueryValue(s string, at int, name, _ string) bool {
+// not its value. Only a plain word is taken for prose: ?token= ghp_x is a
+// credential someone spaced.
+func spacedQueryValue(s string, at int, name, val string) bool {
 	if at == 0 || (s[at-1] != '?' && s[at-1] != '&') {
 		return false
 	}
-	return strings.HasSuffix(name, " ") || strings.HasSuffix(name, "\t")
+	return (strings.HasSuffix(name, " ") || strings.HasSuffix(name, "\t")) && proseWord.MatchString(val)
 }
+
+// proseWord is a short lowercase word. A value with a digit, a capital, '_',
+// '-' or more than 12 letters may be a credential and is redacted.
+var proseWord = regexp.MustCompile(`^[a-z]{1,12}$`)
 
 // IsSecretKey reports whether name is credential-bearing: it contains
 // token, secret, password, passwd, api_key, apikey, private_key or
