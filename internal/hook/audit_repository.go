@@ -226,8 +226,20 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	}
 	// With nothing to stage there is no transaction: no lock, no candidate and no
 	// rename over the index, which would break git's racily-clean protection. The
-	// pre-pass has already judged what the index holds.
+	// pre-pass has already judged what the index holds. The pre-commit seal still
+	// looks once more under the index lock, on a candidate it never installs: git
+	// does not hold the lock while the hook runs, so a copy staged after the
+	// unlocked scan must still block this commit.
 	if len(publish) == 0 {
+		if !opts.BlockStaged {
+			return res, nil
+		}
+		tx := audit.BeginIndexTx(p)
+		defer tx.Close()
+		var unreadable *indexUnreadable
+		if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil && !errors.As(err, &unreadable) {
+			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+		}
 		return res, nil
 	}
 	// One transaction on the index, and it only adds: the check of what is
