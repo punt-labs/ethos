@@ -27,11 +27,11 @@ func TestPublicationHelperCallersRequireGuardedPayload(t *testing.T) {
 				payload, prefix := "raw", ""
 				switch mode {
 				case "guarded":
-					payload, prefix = "guarded", "guarded := RedactRecord(raw); "
+					payload, prefix = "guarded", "guarded := mission.RedactRecord(raw); "
 				case "decoy":
-					prefix = "RedactRecord(nil); "
+					prefix = "mission.RedactRecord(nil); "
 				}
-				sources["internal/hook/coverage_mutant.go"] = "package hook\nfunc stray(raw []byte) error { " + prefix + "return " + strings.ReplaceAll(call, "PAYLOAD", payload) + " }\n"
+				sources["internal/hook/coverage_mutant.go"] = "package hook\nimport \"github.com/punt-labs/ethos/v4/internal/mission\"\nfunc stray(raw []byte) error { " + prefix + "return " + strings.ReplaceAll(call, "PAYLOAD", payload) + " }\n"
 				bad := checkWriters(scanFuncs(t, sources), writerRegistry, outOfScopePackages, chokePoints)
 				var mutantFindings []string
 				for _, finding := range bad {

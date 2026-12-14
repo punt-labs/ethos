@@ -2601,7 +2601,7 @@ func (s *Store) writeContractNoteAt(c *Contract, dest string, out *MutationOutco
 	if err != nil {
 		return nil, fmt.Errorf("writing contract %s: %w", c.MissionID, err)
 	}
-	if err := s.writeBytesWithOutcome(dest, data, true, out); err != nil {
+	if err := s.writeBytesWithOutcome(dest, data, out); err != nil {
 		return nil, err
 	}
 	return say, nil
@@ -3297,7 +3297,7 @@ func (s *Store) writeReflectionsLockedNote(missionID string, rs []Reflection) (A
 		return nil, err
 	}
 	if s.twoTreeStorage {
-		return say, s.writeBytes(dest, data, true)
+		return say, s.writeBytes(dest, data)
 	}
 	tmp := layout.TmpPath(dest)
 	// Uniform symlink policy (paths.go): refuse symlinks at dest and
@@ -4007,7 +4007,7 @@ func (s *Store) writeResultsLockedNoteWithOutcome(missionID string, rs []Result,
 		return nil, err
 	}
 	if s.twoTreeStorage {
-		return say, s.writeBytesWithOutcome(dest, data, true, out)
+		return say, s.writeBytesWithOutcome(dest, data, out)
 	}
 	tmp := layout.TmpPath(dest)
 	// Uniform symlink policy (paths.go): refuse symlinks at dest and

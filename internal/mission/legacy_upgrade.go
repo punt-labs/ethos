@@ -218,11 +218,11 @@ func (s *Store) upgradeLegacyAuthority(id string, out *MutationOutcome) (bool, e
 		return false, err
 	}
 	if cb != nil {
-		if err := s.writeBytesWithOutcome(s.correctionsPath(id), cb, false, out); err != nil {
+		if err := s.writeBytesWithOutcome(s.correctionsPath(id), cb, out); err != nil {
 			return false, err
 		}
 	}
-	if err := s.writeBytesWithOutcome(path, contractBytes, true, out); err != nil {
+	if err := s.writeBytesWithOutcome(path, contractBytes, out); err != nil {
 		return false, fmt.Errorf("installing upgraded contract: %w", err)
 	}
 	return true, nil

@@ -110,7 +110,7 @@ func TestGlobalFallbackEventFailureRestoresExactBytes(t *testing.T) {
 func TestGlobalFallbackDoesNotAuthorizeArbitraryDestinations(t *testing.T) {
 	stores, _ := globalFallbackStores(t)
 	outside := filepath.Join(t.TempDir(), "outside.yaml")
-	require.Error(t, stores[1].writeBytes(outside, []byte("do not install"), false))
+	require.Error(t, stores[1].installSavedBytes(outside, []byte("do not install"), nil))
 	assert.NoFileExists(t, outside, "ownership refusal must happen before installation")
 }
 

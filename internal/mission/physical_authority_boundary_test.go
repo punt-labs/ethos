@@ -36,7 +36,7 @@ func TestPhysicalAuthorityRejectsRedirectedMissionAncestry(t *testing.T) {
 				_, err := repo.Load(c.MissionID)
 				assert.ErrorContains(t, err, "symlink", "must refuse A, not silently load valid G")
 				var out MutationOutcome
-				assert.Error(t, repo.writeBytesWithOutcome(path, []byte("untrusted install"), false, &out))
+				assert.Error(t, repo.installSavedBytes(path, []byte("untrusted install"), &out))
 				_, err = os.Lstat(path)
 				assert.True(t, os.IsNotExist(err))
 			})
