@@ -220,6 +220,46 @@ func TestRecordUsesTheBytesReadUnderTheLock(t *testing.T) {
 	assert.Equal(t, "read under lock\n", readFile(t, path), "rolled back to the locked read, not the stale snapshot")
 }
 
+// If the lock cannot be taken, rollback does not restore the file unlocked: it
+// leaves the file and says so.
+func TestRollbackLeavesAFileWhenItsLockCannotBeTaken(t *testing.T) {
+	root := gitRepo(t)
+	settings := filepath.Join(root, ".claude", "settings.json")
+	lock := filepath.Join(root, ".claude", ".settings.json.punt-import.lock")
+	failure := errors.New("refresh failed")
+	_, err := EnableTo(root, root, Options{
+		BeforeMarker: func(*Report, func(string) error) error {
+			require.NoError(t, os.Remove(lock))
+			require.NoError(t, os.Mkdir(lock, 0o755)) // cannot be opened as a lock
+			return failure
+		},
+	})
+	require.ErrorIs(t, err, failure)
+	assert.Contains(t, err.Error(), "could not take its lock")
+	assert.FileExists(t, settings, "the file is left, not restored without its lock")
+}
+
+// Two edits of one file must chain: the second read what the first wrote. If
+// not, a peer wrote in between and the file is no longer ours to restore.
+func TestRecordMarksAFileNotRestorableWhenTheChainBreaks(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	path := filepath.Join(root, "host.txt")
+	require.NoError(t, os.WriteFile(path, []byte("original\n"), 0o644))
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(path))
+	require.NoError(t, os.WriteFile(path, []byte("one\n"), 0o644))
+	require.NoError(t, tx.record(path, layout.FileEdit{Path: path, Changed: true, Existed: true, Before: []byte("original\n"), After: []byte("one\n")}))
+	// A peer wrote "peer", then our second edit read that and wrote "two".
+	require.NoError(t, os.WriteFile(path, []byte("two\n"), 0o644))
+	require.NoError(t, tx.record(path, layout.FileEdit{Path: path, Changed: true, Existed: true, Before: []byte("peer\n"), After: []byte("two\n")}))
+	err = errors.New("later failure")
+	tx.finish(&err)
+	assert.Equal(t, "two\n", readFile(t, path), "the file a peer touched is left")
+	assert.Contains(t, err.Error(), "another process wrote")
+}
+
 // A writer that changed nothing records nothing, so rollback cannot undo
 // another process's write to that file.
 func TestRecordIgnoresANoOpEdit(t *testing.T) {

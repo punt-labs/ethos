@@ -55,6 +55,9 @@ type fileTransaction struct {
 type writtenFile struct {
 	lockHost string // the host path as written, whose sibling lock guards the file
 	state    fileSnapshot
+	// broken: a later edit of this run read bytes other than the earlier edit
+	// wrote, so a peer wrote in between and the file is not ours to restore.
+	broken bool
 }
 
 // record notes an edit a writer made under the file's lock. lockHost is the
@@ -112,7 +115,9 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 	if t.written == nil {
 		t.written = map[string]writtenFile{}
 	}
-	t.written[e.Path] = writtenFile{lockHost: lockHost, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
+	prev := t.written[e.Path]
+	broken := prev.broken || had && (prev.state.exists != e.Existed || !bytes.Equal(prev.state.data, e.Before))
+	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
 	return nil
 }
 
@@ -173,7 +178,7 @@ func (t *fileTransaction) finish(cause *error) {
 // restore rolls s back. A file ethos recorded as its own write is restored
 // under its sibling lock and only while it is unchanged since; otherwise it is
 // left alone and the error says why. Where the lock cannot be taken (Windows),
-// the check still runs, unlocked.
+// the file is left and the error says so (no unlocked restore).
 func (t *fileTransaction) restore(s fileSnapshot) error {
 	w, ok := t.written[s.path]
 	if !ok {
@@ -187,12 +192,15 @@ func (t *fileTransaction) restore(s fileSnapshot) error {
 		return nil
 	})
 	if !ran {
-		err = errors.Join(lockErr, t.restoreIfUnchanged(s, w))
+		return fmt.Errorf("left %s as it is: could not take its lock: %w", s.path, lockErr)
 	}
 	return err
 }
 
 func (t *fileTransaction) restoreIfUnchanged(s fileSnapshot, w writtenFile) error {
+	if w.broken {
+		return fmt.Errorf("left %s as it is: another process wrote it between two edits of this run", s.path)
+	}
 	now, err := snapshotFile(s.path)
 	if err != nil {
 		return err
