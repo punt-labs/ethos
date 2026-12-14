@@ -1,9 +1,13 @@
 package redact
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -252,7 +256,7 @@ func TestCredentialTable_CoversEveryFamily(t *testing.T) {
 		assert.True(t, ok, "a row names regexp %s, which is not in credentialRegexes", name)
 	}
 
-	declared := regexpVars(t, "redact.go")
+	declared := regexpSites(t, ".")
 	for _, name := range declared {
 		_, cred := credentialRegexes[name]
 		_, other := otherRegexes[name]
@@ -303,37 +307,144 @@ var quantifier = regexp.MustCompile(`\{[0-9]+(?:,[0-9]*)?\}`)
 // alternative when only a length changes.
 func stripQuantifiers(s string) string { return quantifier.ReplaceAllString(s, "") }
 
-// regexpVars returns the package-level variables of file that are assigned
-// regexp.MustCompile.
-func regexpVars(t *testing.T, file string) []string {
+// regexpCompilers are the functions of package regexp that build a pattern.
+var regexpCompilers = map[string]bool{"Compile": true, "MustCompile": true, "CompilePOSIX": true, "MustCompilePOSIX": true}
+
+// regexpSites returns a name for every place a non-test file of the package in
+// dir refers to a regexp compiler, called or held: any depth, any file, any
+// import name or a dot import. A site that initializes a package-level
+// variable is named for it (a second site in the same declaration is
+// "name#2"); a site anywhere else is named "func <Name>" for its function,
+// with "#2", "#3" for more in one function, or "var <Name>" in a declaration
+// that is not a variable's initializer.
+func regexpSites(t *testing.T, dir string) []string {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
 	require.NoError(t, err)
 	var names []string
-	for _, d := range f.Decls {
-		gd, ok := d.(*ast.GenDecl)
-		if !ok || gd.Tok != token.VAR {
-			continue
-		}
-		for _, spec := range gd.Specs {
-			vs := spec.(*ast.ValueSpec)
-			for i, v := range vs.Values {
-				call, ok := v.(*ast.CallExpr)
-				if !ok || i >= len(vs.Names) {
+	for _, pkg := range pkgs {
+		for _, f := range pkg.Files {
+			local, dot := "", false
+			for _, imp := range f.Imports {
+				if imp.Path.Value != `"regexp"` {
 					continue
 				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok {
-					continue
+				local = "regexp"
+				if imp.Name != nil {
+					local = imp.Name.Name
+					dot = local == "."
 				}
-				if x, ok := sel.X.(*ast.Ident); ok && x.Name == "regexp" && sel.Sel.Name == "MustCompile" {
-					names = append(names, vs.Names[i].Name)
+			}
+			if local == "" {
+				continue
+			}
+			count := map[string]int{}
+			site := func(owner string) {
+				count[owner]++
+				if n := count[owner]; n > 1 {
+					owner = fmt.Sprintf("%s#%d", owner, n)
+				}
+				names = append(names, owner)
+			}
+			find := func(root ast.Node, owner string) {
+				ast.Inspect(root, func(n ast.Node) bool {
+					switch x := n.(type) {
+					case *ast.SelectorExpr:
+						if id, ok := x.X.(*ast.Ident); ok && !dot && id.Name == local && regexpCompilers[x.Sel.Name] {
+							site(owner)
+						}
+					case *ast.Ident:
+						if dot && regexpCompilers[x.Name] {
+							site(owner)
+						}
+					}
+					return true
+				})
+			}
+			for _, d := range f.Decls {
+				switch d := d.(type) {
+				case *ast.FuncDecl:
+					if d.Body != nil {
+						find(d.Body, "func "+d.Name.Name)
+					}
+				case *ast.GenDecl:
+					for _, spec := range d.Specs {
+						vs, ok := spec.(*ast.ValueSpec)
+						if !ok || d.Tok != token.VAR {
+							if ok {
+								find(vs, "var "+vs.Names[0].Name)
+							}
+							continue
+						}
+						for i, v := range vs.Values {
+							owner := vs.Names[0].Name
+							if i < len(vs.Names) {
+								owner = vs.Names[i].Name
+							}
+							find(v, owner)
+						}
+					}
 				}
 			}
 		}
 	}
 	sort.Strings(names)
 	return names
+}
+
+// TestRegexpSites_FindsEveryCompiler: each way a new pattern can enter the
+// package without being a top-level regexp.MustCompile in redact.go is a site,
+// so TestCredentialTable_CoversEveryFamily sees it.
+func TestRegexpSites_FindsEveryCompiler(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"package-level MustCompile", "var a = regexp.MustCompile(`x`)", []string{"a"}},
+		{"MustCompilePOSIX", "var a = regexp.MustCompilePOSIX(`x`)", []string{"a"}},
+		{"Compile with its error", "var a, _ = regexp.Compile(`x`)", []string{"a"}},
+		{"inside a function", "func f() *regexp.Regexp { return regexp.MustCompile(`x`) }", []string{"func f"}},
+		{"two in one function", "func f() { regexp.MustCompile(`x`); regexp.MustCompile(`y`) }", []string{"func f", "func f#2"}},
+		{"inside a slice of structs", "var tbl = []struct{ re *regexp.Regexp }{{regexp.MustCompile(`x`)}, {regexp.MustCompile(`y`)}}", []string{"tbl", "tbl#2"}},
+		{"inside a func literal", "var g = func() *regexp.Regexp { return regexp.MustCompile(`x`) }", []string{"g"}},
+		{"held as a value", "var mk = regexp.MustCompile", []string{"mk"}},
+		{"grouped, second name", "var ( a = 1; b = regexp.MustCompile(`x`) )", []string{"b"}},
+		{"in a method", "type T struct{}\nfunc (T) m() { _ = regexp.MustCompile(`x`) }", []string{"func m"}},
+		{"in init", "func init() { _ = regexp.MustCompile(`x`) }", []string{"func init"}},
+		{"unrelated name", "var a = other.MustCompile(`x`)", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			src := "package p\nimport \"regexp\"\nvar _ = regexp.QuoteMeta\n" + tc.src + "\n"
+			if tc.name == "unrelated name" {
+				src = "package p\nimport (\"regexp\"; other \"regexp\")\nvar _ = regexp.QuoteMeta\n" + tc.src + "\n"
+				src = strings.Replace(src, "other.MustCompile", "notregexp.MustCompile", 1)
+				src = strings.Replace(src, "import (\"regexp\"; other \"regexp\")", "import \"regexp\"\ntype nr struct{}\nvar notregexp = struct{ MustCompile func(string) int }{}", 1)
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0o600))
+			assert.Equal(t, tc.want, regexpSites(t, dir))
+		})
+	}
+	t.Run("aliased import", func(t *testing.T) {
+		dir := t.TempDir()
+		src := "package p\nimport re \"regexp\"\nvar a = re.MustCompile(`x`)\n"
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0o600))
+		assert.Equal(t, []string{"a"}, regexpSites(t, dir))
+	})
+	t.Run("dot import", func(t *testing.T) {
+		dir := t.TempDir()
+		src := "package p\nimport . \"regexp\"\nvar a = MustCompile(`x`)\n"
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0o600))
+		assert.Equal(t, []string{"a"}, regexpSites(t, dir))
+	})
+	t.Run("a second file", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "a.go"), []byte("package p\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "b.go"), []byte("package p\nimport \"regexp\"\nvar b = regexp.MustCompile(`x`)\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "c_test.go"), []byte("package p\nimport \"regexp\"\nvar c = regexp.MustCompile(`x`)\n"), 0o600))
+		assert.Equal(t, []string{"b"}, regexpSites(t, dir), "a test file is not production code")
+	})
 }
 
 // TestCredentialPass_KeepsTheTextAroundASecret pins that the characters on
