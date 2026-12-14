@@ -14137,14 +14137,24 @@ it is written, so a wrong reading of the source is never installed.
 Field-aware redaction is why the decoded tree is used and not a regex over the file:
 a tool grant such as `Bash(gh auth token:*)` is acted on and keeps its text, the same
 words in prose are redacted (`TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode`).
-Where a patch cannot be proven, the record is re-encoded whole in the canonical
-encoding instead, and the credential is still removed. That happens for a document
-with an anchor or alias, a credential-named key that holds a list or a mapping, a
-plain, quoted or folded scalar that spans lines in the source, a scalar with an
-explicit tag, a comment whose text is not unique in the file, and a block scalar
-whose lines the parser joined (`TestPatchYAMLDoc_FallsBackToReencoding` pins each). A
-credential that appears only in a YAML anchor name counts as a change, because
-expanding aliases drops the anchor.
+The upgrade never re-encodes a record. Where the scalar patch cannot be proven (a
+document with an anchor or alias, a scalar that spans lines in the source, a scalar
+with an explicit tag, a comment whose text is not unique in the file, a block scalar
+whose lines the parser joined), the content pass runs over the source lines of the
+file and the result is accepted only if it parses to the redacted tree. If that also
+fails (a credential-named key that holds a list or mapping, a key block split across
+lines of a plain scalar, a redacted token that cannot follow an explicit tag), the
+record is refused: it is a residual, reported by the upgrade log and `ethos doctor`,
+and its bytes are left as they were (`TestPatchYAMLDoc_NeverReencodes` pins each).
+Text the node tree does not hold (a comment it did not attach, a `%YAML` directive,
+`---` and `...` markers, text after `...`) is redacted line by line, must be stable
+under the pass afterwards, and the file must still parse to the same tree
+(`TestPatchYAMLDoc_StrayTextIsRedacted`). A JSONL line that cannot be patched in its
+string literals gets the same line-level pass, accepted only when it parses to the
+redacted value, and is otherwise refused. A credential that appears only in a YAML
+anchor name counts as a change; its name is written as `redacted-secret` at every
+use. The explicit `ScrubFiles` entry point, not the upgrade, still writes the
+canonical encoding.
 
 The record is judged by the writer's checks (home paths in kept fields, unknown
 fields) whether or not the redaction changed it, so such a record is reported as a

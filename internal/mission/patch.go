@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -20,12 +21,12 @@ import (
 // redactJSONLines) stay for the callers that write a canonical form.
 //
 // A patch is only used when it can be proven. Each changed scalar is located
-// by its source position, its source text is checked against the value the
-// parser decoded, and the patched file is parsed again and compared with the
-// redacted tree. Anything that fails a step makes the caller fall back to the
-// re-encoding path: anchors and aliases, a credential-named key that holds a
-// list or mapping, a multi-line plain, quoted or folded scalar, an explicit
-// tag, a comment whose text is not unique in the file.
+// by its source position, and the patched file is parsed again and compared
+// with the redacted tree. What the scalar patch cannot reach (anchors and
+// aliases, multi-line scalars, explicit tags, a comment whose text is not
+// unique) is redacted on its own source lines under the same comparison.
+// What neither reaches is refused, and the file is left as it was: the upgrade
+// never re-encodes.
 
 // edit replaces data[start:end] with text.
 type edit struct {
@@ -531,39 +532,124 @@ func parseOneYAML(data []byte) (yaml.Node, error) {
 	return doc, nil
 }
 
-// patchYAMLDoc is redactYAMLDoc that changes only the bytes of the values it
-// redacts. When the document cannot be patched provably it returns what
-// redactYAMLDoc returns, the re-encoded document; patched says which.
-func patchYAMLDoc(f, pp func(string) string, typ reflect.Type, data []byte) (out []byte, changed, patched bool, err error) {
+// patchYAMLDoc is redactYAMLDoc that changes only the bytes it redacts, and
+// never re-encodes. It tries, in order: a patch of each changed scalar at its
+// source position; the content pass over the source lines of the file. A
+// result is accepted only when it parses to the redacted tree. Text the tree
+// does not hold (a comment it did not attach, a directive, a document marker)
+// is redacted line by line and must then be stable under the pass. When no
+// result qualifies the record is refused, and the caller leaves it as it was.
+func patchYAMLDoc(f, pp func(string) string, typ reflect.Type, data []byte) ([]byte, bool, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
-		return data, false, false, nil
+		return data, false, nil
 	}
 	doc, err := parseOneYAML(data)
 	if err != nil {
-		return nil, false, false, err
+		return nil, false, err
 	}
-	if hasAnchors(&doc) {
-		out, changed, err = redactYAMLDoc(f, pp, typ, data)
-		return out, changed, false, err
-	}
+	// The expected result: the document with aliases expanded, redacted.
+	anchored := anchorRedacted(&doc, f)
 	red := cloneYAMLNode(&doc)
+	budget := maxYAMLNodes
+	if err := expandAliases(&red, &budget); err != nil {
+		return nil, false, err
+	}
 	typ = recordType(typ, &doc)
-	w := yamlRedactor{f: f, p: pp}
+	w := yamlRedactor{f: f, p: pp, changed: anchored}
 	w.walk(&red, typ, modeContent, "")
 	if w.leak != "" {
-		return nil, false, false, fmt.Errorf("redacting yaml: field %s %s; remove or rephrase it", safeField(w.leak), w.rule)
+		return nil, false, fmt.Errorf("redacting yaml: field %s %s; remove or rephrase it", safeField(w.leak), w.rule)
 	}
-	if !w.changed {
-		return data, false, false, nil
-	}
-	if out, ok := patchedBytes(data, &doc, &red); ok {
-		if err := checkPathFieldsDoc(pp, typ, data, out); err != nil {
-			return nil, false, false, err
+	out := data
+	if w.changed {
+		var ok bool
+		if !hasAnchors(&doc) {
+			out, ok = patchedBytes(data, &doc, &red)
 		}
-		return out, true, true, nil
+		if !ok {
+			out, ok = redactedLines(f, data, &red)
+		}
+		if !ok {
+			return nil, false, errors.New("redacting yaml: the record cannot be redacted in place without rewriting other bytes (an anchor, a multi-line value or a tag); it is left as it was")
+		}
 	}
-	out, changed, err = redactYAMLDoc(f, pp, typ, data)
-	return out, changed, false, err
+	strays, ok := redactStray(f, out)
+	if !ok {
+		return nil, false, errors.New("redacting yaml: text outside the record's values (a comment, directive or document marker) still holds a credential after redaction; it is left as it was")
+	}
+	if !bytes.Equal(strays, out) {
+		if !parsesTo(strays, &red) {
+			return nil, false, errors.New("redacting yaml: redacting a comment, directive or document marker changed the record's values; it is left as it was")
+		}
+		out = strays
+	}
+	if bytes.Equal(out, data) {
+		return data, false, nil
+	}
+	if err := checkPathFieldsDoc(pp, typ, data, out); err != nil {
+		return nil, false, err
+	}
+	return out, true, nil
+}
+
+// parsesTo reports whether data is one YAML document that, with its aliases
+// expanded, holds the values of want.
+func parsesTo(data []byte, want *yaml.Node) bool {
+	got, err := parseOneYAML(data)
+	if err != nil {
+		return false
+	}
+	budget := maxYAMLNodes
+	if expandAliases(&got, &budget) != nil {
+		return false
+	}
+	return sameTree(&got, want)
+}
+
+var anchorToken = regexp.MustCompile(`([&*])\[redacted-secret\]`)
+
+// redactedLines applies f to each line of data and returns the result when it
+// parses to want. A value the line pass handles differently from the field
+// walk (a kept field, a path field, a secret that spans lines) fails the
+// comparison, and the caller refuses the record.
+func redactedLines(f func(string) string, data []byte, want *yaml.Node) ([]byte, bool) {
+	lines := strings.Split(string(data), "\n")
+	for i, l := range lines {
+		lines[i] = f(l)
+	}
+	// A name after & or * cannot hold brackets; a redacted anchor or alias
+	// name is written without them, the same at every use.
+	out := anchorToken.ReplaceAll([]byte(strings.Join(lines, "\n")), []byte("${1}redacted-secret"))
+	if !parsesTo(out, want) {
+		return nil, false
+	}
+	return out, true
+}
+
+// redactStray applies f to the lines of data that the parsed tree does not
+// hold: comment, directive and document-marker lines, and the comment that
+// trails a line. It reports false when a line is not stable under f after it.
+func redactStray(f func(string) string, data []byte) ([]byte, bool) {
+	lines := strings.Split(string(data), "\n")
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		head, tail := "", l
+		if !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, "%") && !strings.HasPrefix(t, "---") && !strings.HasPrefix(t, "...") {
+			k := strings.Index(l, " #")
+			if k < 0 {
+				continue
+			}
+			head, tail = l[:k], l[k:]
+		}
+		nt := f(tail)
+		if nt != tail {
+			lines[i] = head + nt
+			if f(nt) != nt {
+				return nil, false
+			}
+		}
+	}
+	return []byte(strings.Join(lines, "\n")), true
 }
 
 func patchedBytes(data []byte, doc, red *yaml.Node) ([]byte, bool) {
@@ -612,11 +698,18 @@ func patchJSONLines(f, p func(string) string, typ reflect.Type, data []byte) ([]
 			lines[i], changed = out, true
 			continue
 		}
-		var b bytes.Buffer
-		if err := writeOrdered(&b, red); err != nil {
-			return nil, false, fmt.Errorf("line %d: encoding json: %w", i+1, err)
+		// No exact patch: the content pass over the line's own bytes, accepted
+		// only when it parses to the redacted value. The line is never
+		// re-encoded.
+		cand := []byte(f(string(line)))
+		var want, got bytes.Buffer
+		cd := json.NewDecoder(bytes.NewReader(cand))
+		cd.UseNumber()
+		cv, err := readOrdered(cd)
+		if err != nil || writeOrdered(&want, red) != nil || writeOrdered(&got, cv) != nil || !bytes.Equal(want.Bytes(), got.Bytes()) {
+			return nil, false, fmt.Errorf("line %d: redacting json: the line cannot be redacted in place without rewriting other bytes; it is left as it was", i+1)
 		}
-		lines[i], changed = b.Bytes(), true
+		lines[i], changed = cand, true
 	}
 	if !changed {
 		return data, false, nil

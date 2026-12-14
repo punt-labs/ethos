@@ -469,7 +469,8 @@ func installScrubbed(p layout.Policy, dest string, data []byte, mo *MutationOutc
 // scrubContent redacts the bytes of one tracked record with f, the content
 // pass, and r's path pass, as the record's type directs. With patch, a record
 // is changed only in the bytes of the values it redacts (patchYAMLDoc,
-// patchJSONLines); without, it is re-encoded.
+// patchJSONLines) and is refused when that cannot be proven; without, it is
+// re-encoded (the explicit ScrubFiles).
 func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte, patch bool) ([]byte, bool, error) {
 	var out []byte
 	var changed bool
@@ -485,7 +486,7 @@ func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte
 		// The record's type supplies the modes, as in the writer: path
 		// fields get the path pass only and IDs and enums are kept.
 		if patch {
-			out, changed, _, err = patchYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
+			out, changed, err = patchYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
 		} else {
 			out, changed, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
 		}

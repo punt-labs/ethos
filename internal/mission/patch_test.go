@@ -58,12 +58,11 @@ func TestPatchYAMLDoc_OnlyTheCredentialChanges(t *testing.T) {
 	r := PathRedactor{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, changed, patched, err := patchYAMLDoc(r.Content, r.Path, nil, []byte(tt.in))
+			out, changed, err := patchYAMLDoc(r.Content, r.Path, nil, []byte(tt.in))
 			require.NoError(t, err)
 			assert.True(t, changed)
-			assert.True(t, patched, "the document should be patched, not re-encoded")
 			assert.Equal(t, tt.want, string(out))
-			again, changed, _, err := patchYAMLDoc(r.Content, r.Path, nil, out)
+			again, changed, err := patchYAMLDoc(r.Content, r.Path, nil, out)
 			require.NoError(t, err)
 			assert.False(t, changed, "a second run changes nothing")
 			assert.Equal(t, string(out), string(again))
@@ -71,26 +70,68 @@ func TestPatchYAMLDoc_OnlyTheCredentialChanges(t *testing.T) {
 	}
 }
 
-// TestPatchYAMLDoc_FallsBackToReencoding: what cannot be patched provably is
-// re-encoded, and the credential is still gone. Each case names why.
-func TestPatchYAMLDoc_FallsBackToReencoding(t *testing.T) {
-	tests := []struct{ name, in, gone string }{
-		{"anchor and alias", "a: &x \"" + patchGHP + "\"\nb: *x\n", patchGHP},
-		{"credential key holding a list", "tokens:\n  - one\n  - two\nz: 1\n", "one"},
-		{"multi-line plain scalar", "a: first\n  second " + patchGHP + "\nz: 1\n", patchGHP},
-		{"folded block that joins lines", "p: >\n  one\n  two " + patchGHP + "\nz: 1\n", patchGHP},
-		{"explicit tag", "a: !!str " + patchGHP + "\n", patchGHP},
+// TestPatchYAMLDoc_NeverReencodes: a record whose values cannot be patched at
+// their source position is redacted on its own source lines when that parses
+// to the redacted tree, and is refused, untouched, when it does not. It is
+// never re-encoded, so no byte outside the credential changes. An empty want
+// means the record is refused.
+func TestPatchYAMLDoc_NeverReencodes(t *testing.T) {
+	const tok = SecretToken
+	tests := []struct{ name, in, want string }{
+		{"anchor and alias",
+			"a: &x \"" + patchGHP + "\"\nb: *x\n",
+			"a: &x \"" + tok + "\"\nb: *x\n"},
+		{"multi-line plain scalar",
+			"a: first\n  second " + patchGHP + "\nz: 1\n",
+			"a: first\n  second " + tok + "\nz: 1\n"},
+		{"folded block that joins lines",
+			"p: >\n  one\n  two " + patchGHP + "\nz: 1\n",
+			"p: >\n  one\n  two " + tok + "\nz: 1\n"},
+		{"explicit tag: the token cannot follow it as plain text",
+			"a: !!str " + patchGHP + "\n", ""},
+		{"credential key holding a list (no line holds a credential)",
+			"tokens:\n  - one\n  - two\nz: 1\n", ""},
+		{"key block in a literal scalar",
+			"p: |\n  -----BEGIN PRIVATE KEY-----\n  abc\n  -----END PRIVATE KEY-----\n",
+			"p: |\n  " + tok + "\n"},
 	}
 	r := PathRedactor{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, changed, patched, err := patchYAMLDoc(r.Content, r.Path, nil, []byte(tt.in))
+			out, changed, err := patchYAMLDoc(r.Content, r.Path, nil, []byte(tt.in))
+			if tt.want == "" {
+				require.Error(t, err)
+				assert.False(t, changed)
+				assert.Nil(t, out, "a refused record yields no bytes, so the caller keeps the file")
+				return
+			}
 			require.NoError(t, err)
 			assert.True(t, changed)
-			assert.False(t, patched)
-			assert.NotContains(t, string(out), tt.gone)
+			assert.Equal(t, tt.want, string(out))
+			again, changed, err := patchYAMLDoc(r.Content, r.Path, nil, out)
+			require.NoError(t, err)
+			assert.False(t, changed)
+			assert.Equal(t, string(out), string(again))
 		})
 	}
+}
+
+// TestPatchYAMLDoc_StrayTextIsRedacted: text the YAML tree does not hold (a
+// trailing comment, comments around a directive and document markers) is
+// redacted too, and every other byte stays.
+func TestPatchYAMLDoc_StrayTextIsRedacted(t *testing.T) {
+	in := "%YAML 1.1 # d " + patchGHP + "\n# before " + patchGHP + "\n---\na:   1   # trail " + patchGHP +
+		"\nb: 'x'\n# after b " + patchGHP + "\n...\n# after end " + patchGHP + "\n"
+	want := strings.ReplaceAll(in, patchGHP, SecretToken)
+	r := PathRedactor{}
+	out, changed, err := patchYAMLDoc(r.Content, r.Path, nil, []byte(in))
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, want, string(out))
+	again, changed, err := patchYAMLDoc(r.Content, r.Path, nil, out)
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Equal(t, want, string(again))
 }
 
 // TestPatchJSONLines_OnlyTheCredentialChanges patches inside the string
@@ -111,6 +152,31 @@ func TestPatchJSONLines_OnlyTheCredentialChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, changed)
 	assert.Equal(t, string(out), string(again))
+}
+
+// TestPatchJSONLines_RefusesWhatItCannotPatch: a line whose redacted value
+// is not reachable by patching its bytes is refused, never re-encoded.
+func TestPatchJSONLines_RefusesWhatItCannotPatch(t *testing.T) {
+	r := PathRedactor{}
+	out, changed, err := patchJSONLines(r.Content, r.Path, nil, []byte("{\"id\":\"m\",  \"tokens\":[\"a\",\"b\"]}\n"))
+	require.Error(t, err)
+	assert.False(t, changed)
+	assert.Nil(t, out)
+}
+
+// TestScrubFilesDeferring_RefusedRecordIsLeftUntouched: through the upgrade
+// entry point, a record that cannot be redacted in place is a residual and
+// its bytes are unchanged.
+func TestScrubFilesDeferring_RefusedRecordIsLeftUntouched(t *testing.T) {
+	p, repo, global := deferFixture(t)
+	rel := ".punt-labs/ethos/missions/" + deferMission + "/reflections.yaml"
+	in := "reflections:\n    - reason: x\n      tokens:\n        - one\n        - two\n"
+	writeTree(t, repo, map[string]string{rel: in})
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{rel})
+	require.Error(t, err)
+	assert.Equal(t, 1, res.Failed)
+	assert.Empty(t, res.Changed)
+	assert.Equal(t, in, readFileRel(t, repo, rel))
 }
 
 // TestScrubFilesDeferring_PatchesOnlyTheCredential runs the patch through the
