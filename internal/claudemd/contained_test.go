@@ -427,3 +427,27 @@ func TestVolumeEscapesWithWindowsRules(t *testing.T) {
 		assert.Equal(t, c.want, volumeEscapes(c.host, c.target, win), "%s -> %s", c.host, c.target)
 	}
 }
+
+// A checkout directory is attacker-chosen text: no refusal prints its name raw.
+func TestRefusalsEscapeTheHostPath(t *testing.T) {
+	outside := physicalTempDir(t)
+	victim := filepath.Join(outside, "bashrc")
+	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
+	repo := filepath.Join(physicalTempDir(t), "repo\n\x1b[31mX")
+	require.NoError(t, os.MkdirAll(repo, 0o755))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, run := range map[string]func() error{
+		"register":   func() error { _, err := Register(link, canonical); return err },
+		"deregister": func() error { _, err := Deregister(link, canonical); return err },
+		"preflight":  func() error { return Preflight(link, canonical) },
+		"checklink":  func() error { return CheckLink(link) },
+	} {
+		err := run()
+		require.Error(t, err, name)
+		assert.NotContains(t, err.Error(), "\n", name)
+		assert.NotContains(t, err.Error(), "\x1b", name)
+	}
+}

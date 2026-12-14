@@ -252,14 +252,14 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 func resolveTarget(path string) (string, os.FileMode, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return "", 0, fmt.Errorf("resolving path %s: %w", path, err)
+		return "", 0, fmt.Errorf("resolving path %s: %w", escapeControl(path), plainErr(err))
 	}
 	li, err := os.Lstat(abs)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return abs, 0o644, nil
 		}
-		return "", 0, fmt.Errorf("stat %s: %w", abs, err)
+		return "", 0, fmt.Errorf("stat %s: %w", escapeControl(abs), plainErr(err))
 	}
 	if li.Mode()&os.ModeSymlink != 0 {
 		real, err := followHostLink(abs)
@@ -289,11 +289,11 @@ func resolveTarget(path string) (string, os.FileMode, error) {
 func contained(host, real string) error {
 	dir, err := filepath.EvalSymlinks(filepath.Dir(host))
 	if err != nil {
-		return fmt.Errorf("resolving directory of %s: %w", host, err)
+		return fmt.Errorf("resolving directory of %s: %w", escapeControl(host), plainErr(err))
 	}
 	unverifiable := func(err error) error {
 		return &refusal{
-			msg:  fmt.Sprintf("cannot verify %s stays out of git data: %v; nothing was changed", host, err),
+			msg:  fmt.Sprintf("cannot verify %s stays out of git data: %v; nothing was changed", escapeControl(host), escapeControl(err.Error())),
 			kind: ErrUnverifiable, cause: err,
 		}
 	}
@@ -302,11 +302,11 @@ func contained(host, real string) error {
 		return unverifiable(err)
 	}
 	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("%s %w: %s; nothing was changed", host, ErrLinkEscapes, escapeControl(real))
+		return fmt.Errorf("%s %w: %s; nothing was changed", escapeControl(host), ErrLinkEscapes, escapeControl(real))
 	}
 	if real == filepath.Join(dir, filepath.Base(layout.HostLockPath(host))) {
 		return &refusal{
-			msg:  fmt.Sprintf("%s is a link to its own lock %s; nothing was changed", host, escapeControl(real)),
+			msg:  fmt.Sprintf("%s is a link to its own lock %s; nothing was changed", escapeControl(host), escapeControl(real)),
 			kind: ErrOwnLock,
 		}
 	}
@@ -316,7 +316,7 @@ func contained(host, real string) error {
 	}
 	if inGit {
 		return &refusal{
-			msg:  fmt.Sprintf("%s resolves into git data: %s; nothing was changed", host, escapeControl(real)),
+			msg:  fmt.Sprintf("%s resolves into git data: %s; nothing was changed", escapeControl(host), escapeControl(real)),
 			kind: ErrGitData,
 		}
 	}
@@ -327,7 +327,7 @@ func contained(host, real string) error {
 		return unverifiable(err)
 	case !fi.Mode().IsRegular():
 		return &refusal{
-			msg:  fmt.Sprintf("%s resolves to a non-regular file (%s): %s; nothing was changed", host, fi.Mode().Type(), escapeControl(real)),
+			msg:  fmt.Sprintf("%s resolves to a non-regular file (%s): %s; nothing was changed", escapeControl(host), fi.Mode().Type(), escapeControl(real)),
 			kind: ErrNotRegular,
 		}
 	}
@@ -440,7 +440,7 @@ func readIfExists(real string) ([]byte, error) {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("reading %s: %w", real, err)
+		return nil, fmt.Errorf("reading %s: %w", escapeControl(real), plainErr(err))
 	}
 	return data, nil
 }
@@ -448,7 +448,7 @@ func readIfExists(real string) ([]byte, error) {
 func lockPathFor(host string) (string, error) {
 	abs, err := filepath.Abs(host)
 	if err != nil {
-		return "", fmt.Errorf("resolving path %s: %w", host, err)
+		return "", fmt.Errorf("resolving path %s: %w", escapeControl(host), plainErr(err))
 	}
 	return layout.HostLockPath(abs), nil
 }
