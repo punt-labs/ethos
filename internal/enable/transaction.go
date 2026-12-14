@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
+	"github.com/punt-labs/ethos/v4/internal/githook"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
@@ -364,31 +365,9 @@ func (t *fileTransaction) snapshotShared(paths ...string) error {
 // (whatever it returned). Rollback restores the snapshot only while the file
 // still holds these bytes; a path never noted is left alone. A path that
 // cannot be read is not noted, so it is left too.
-func (t *fileTransaction) wrote(paths ...string) {
-	for _, p := range paths {
-		s, err := snapshotFile(p)
-		if err != nil {
-			continue
-		}
-		if t.noted == nil {
-			t.noted = map[string]fileSnapshot{}
-		}
-		t.noted[p] = s
-	}
-}
 
 // wroteHooks is wrote for every hook file in dir, through links as the
 // snapshot did.
-func (t *fileTransaction) wroteHooks(dir string) {
-	if dir == "" {
-		return
-	}
-	for _, name := range layout.HookNames() {
-		if target, err := hookSnapshotTarget(filepath.Join(dir, name)); err == nil {
-			t.wrote(target)
-		}
-	}
-}
 
 // errChangedSinceWrite marks a file another process changed after this run
 // wrote it.
@@ -417,4 +396,53 @@ func (t *fileTransaction) recordImport(host, line string, e layout.FileEdit, err
 		t.written[e.Path] = w
 	}
 	return err
+}
+
+// wroteFile notes the state a writer left: the bytes and mode it installed, as
+// the writer returns them. Rollback restores the file only while it still holds
+// this state; nothing here reads the file back, because a read after the write
+// would take a peer's edit for ethos's own.
+func (t *fileTransaction) wroteFile(path string, data []byte, mode os.FileMode) {
+	t.note(fileSnapshot{path: path, mode: mode, data: data, exists: true})
+}
+
+// wroteGone notes that the writer removed path.
+func (t *fileTransaction) wroteGone(path string) {
+	t.note(fileSnapshot{path: path})
+}
+
+// wroteHook notes what githook.Chain or Unchain installed or removed.
+func (t *fileTransaction) wroteHook(res githook.Result) {
+	switch {
+	case res.Gone:
+		t.wroteGone(res.Path)
+	case res.Wrote != nil:
+		t.wroteFile(res.Path, res.Wrote, res.WroteMode)
+	}
+}
+
+func (t *fileTransaction) note(s fileSnapshot) {
+	if t.noted == nil {
+		t.noted = map[string]fileSnapshot{}
+	}
+	t.noted[s.path] = s
+}
+
+// landed reports whether a writer's file is in place: it succeeded, or only
+// the directory sync after the rename failed.
+func landed(err error) bool {
+	var applied *layout.InstallDurabilityError
+	return err == nil || errors.As(err, &applied)
+}
+
+// wroteByCallback notes the state of files a caller wrote through the
+// BeforeMarker callback, whose bytes this package never sees (generated agent
+// definitions). It is the one place a state is read back after the write; every
+// writer in this package reports its own bytes instead.
+func (t *fileTransaction) wroteByCallback(paths ...string) {
+	for _, p := range paths {
+		if s, err := snapshotFile(p); err == nil {
+			t.note(s)
+		}
+	}
 }

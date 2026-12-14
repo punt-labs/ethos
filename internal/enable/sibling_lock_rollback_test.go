@@ -743,3 +743,25 @@ func TestEnableRollbackRemovesOnlyItsOwnImportLine(t *testing.T) {
 	assert.Contains(t, got, peer, "the peer's import stays")
 	assert.NotContains(t, got, CanonicalImport, "ethos's own import is gone")
 }
+
+// A peer edits a hook after ethos wrote it and before the run records what it
+// wrote. The record holds the bytes ethos wrote, not a re-read of the file, so
+// a later failure leaves the peer's hook alone.
+func TestRollbackKeepsAPeersHookEditMadeRightAfterTheWrite(t *testing.T) {
+	dir := gitRepo(t)
+	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
+	afterHooksWritten = func() {
+		f, err := os.OpenFile(hook, os.O_APPEND|os.O_WRONLY, 0)
+		require.NoError(t, err)
+		_, err = f.WriteString("# peer line\n")
+		require.NoError(t, err)
+		require.NoError(t, f.Close())
+	}
+	t.Cleanup(func() { afterHooksWritten = func() {} })
+
+	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(*Report, func(string) error) error {
+		return errors.New("later step fails")
+	}})
+	require.Error(t, err)
+	assert.Contains(t, readFile(t, hook), "# peer line", "the peer's edit survives the rollback")
+}

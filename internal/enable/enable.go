@@ -208,8 +208,8 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshotHooks(hooksDir); err != nil {
 		return rep, err
 	}
-	chainErr := chainHooks(lk, hooksDir, rep, p)
-	tx.wroteHooks(hooksDir)
+	chainErr := chainHooks(lk, hooksDir, rep, p, tx.wroteHook)
+	afterHooksWritten()
 	if err := chainErr; err != nil {
 		return rep, err
 	}
@@ -224,8 +224,8 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(ignore); err != nil {
 		return rep, err
 	}
+	io.noted = tx.wroteFile
 	action, detail, err := ensureGitignoreWithIO(repoRoot, p, io)
-	tx.wrote(ignore)
 	if action != "" {
 		rep.step("gitignore", action, detail)
 	}
@@ -243,8 +243,8 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		if err := tx.snapshot(ignore); err != nil {
 			return rep, err
 		}
+		io.noted = tx.wroteFile
 		action, detail, err := ensureGitignoreWithIO(storeRoot, p, io)
-		tx.wrote(ignore)
 		if action != "" {
 			rep.step("gitignore:store", action, detail)
 		}
@@ -320,7 +320,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 			hooked = append(hooked, path)
 			return tx.snapshot(path)
 		})
-		tx.wrote(hooked...)
+		tx.wroteByCallback(hooked...)
 		if hookErr != nil {
 			return rep, hookErr
 		}
@@ -331,7 +331,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 			return rep, err
 		}
 		rmErr := os.Remove(path)
-		tx.wrote(path)
+		if rmErr == nil {
+			tx.wroteGone(path)
+		}
 		if err := rmErr; err != nil {
 			return rep, fmt.Errorf("clearing opt-out: %w", err)
 		}
@@ -341,7 +343,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		return rep, err
 	}
 	created, err := writeMarker(repoRoot)
-	tx.wrote(filepath.Join(repoRoot, markerRel))
+	if created {
+		tx.wroteFile(filepath.Join(repoRoot, markerRel), nil, 0o644)
+	}
 	if err != nil {
 		return rep, err
 	}
@@ -482,15 +486,19 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
-		markErr := ensureMarkerFile(path, p)
-		tx.wrote(path)
+		markWrote, markErr := ensureMarkerFile(path, p)
+		if markWrote {
+			tx.wroteFile(path, nil, 0o644)
+		}
 		if err := markErr; err != nil {
 			return rep, fmt.Errorf("recording project opt-out: %w", err)
 		}
 		rep.step("opt-out", "done", resolve.ProjectOptOutFile)
 	}
 	markerRemoved, err := removeMarker(repoRoot)
-	tx.wrote(filepath.Join(repoRoot, markerRel))
+	if markerRemoved {
+		tx.wroteGone(filepath.Join(repoRoot, markerRel))
+	}
 	if err != nil {
 		return rep, err
 	}
@@ -506,8 +514,8 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		rep.step("marker", "already", "no marker present")
 	}
 
-	unchainErr := unchainHooks(lk, hooksDir, rep, p)
-	tx.wroteHooks(hooksDir)
+	unchainErr := unchainHooks(lk, hooksDir, rep, p, tx.wroteHook)
+	afterHooksWritten()
 	if err := unchainErr; err != nil {
 		return rep, err
 	}
@@ -630,7 +638,7 @@ func hooksTarget(repoRoot string) (githook.Lookup, string, error) {
 
 // chainHooks chains the seal and trailer sections into pre-commit and
 // commit-msg in dir, the hooks directory hooksTarget verified.
-func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) error {
+func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy, note func(githook.Result)) error {
 	rep.Warnings = append(rep.Warnings, l.Warnings...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("creating hooks dir %s: %w", dir, err)
@@ -641,6 +649,7 @@ func chainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) erro
 			return fmt.Errorf("no hook template for %s", name)
 		}
 		res, err := githook.Chain(filepath.Join(dir, name), s.src, s.tag, s.ident, githook.WithRepository(p))
+		note(res)
 		if err != nil {
 			return fmt.Errorf("chaining %s: %w", name, err)
 		}
@@ -680,7 +689,7 @@ func unchainTarget(repoRoot string, force bool) (githook.Lookup, string, error) 
 
 // unchainHooks strips the seal and trailer sections from the hooks in dir. An
 // empty dir means unchainTarget found none it could verify.
-func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) error {
+func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy, note func(githook.Result)) error {
 	rep.Warnings = append(rep.Warnings, l.Warnings...)
 	if dir == "" {
 		rep.step("hook:*", "skipped", fmt.Sprintf(
@@ -693,6 +702,7 @@ func unchainHooks(l githook.Lookup, dir string, rep *Report, p layout.Policy) er
 			return fmt.Errorf("no hook template for %s", name)
 		}
 		res, err := githook.Unchain(filepath.Join(dir, name), s.tag, s.ident, githook.WithRepository(p))
+		note(res)
 		if err != nil {
 			return fmt.Errorf("unchaining %s: %w", name, err)
 		}
@@ -833,3 +843,7 @@ func countNonEmptyLines(path string) int {
 // afterDisableSnapshot is a test seam: it runs once disable has snapshotted
 // every file it may change, before the first edit.
 var afterDisableSnapshot = func() {}
+
+// afterHooksWritten is a test seam: it runs once the hooks are written, before
+// the run records them.
+var afterHooksWritten = func() {}

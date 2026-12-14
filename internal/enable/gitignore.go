@@ -697,10 +697,13 @@ type gitignoreIO struct {
 	syncFile        func(*os.File) error
 	rename          func(string, string) error
 	syncDestination func(layout.Policy, string) error
+	// noted, when set, receives the bytes and mode installed at target, as the
+	// writer wrote them, before the directory sync.
+	noted func(target string, data []byte, mode os.FileMode)
 }
 
 func defaultGitignoreIO() gitignoreIO {
-	return gitignoreIO{(*os.File).Sync, os.Rename, layout.SyncRepositoryDestination}
+	return gitignoreIO{syncFile: (*os.File).Sync, rename: os.Rename, syncDestination: layout.SyncRepositoryDestination}
 }
 
 // createGitignoreTemp stages in the canonical shared-local zone. Its name comes
@@ -777,6 +780,9 @@ func writeGitignoreWithIO(path string, data []byte, p layout.Policy, io gitignor
 	if err := io.rename(name, target); err != nil {
 		_ = os.Remove(name)
 		return fmt.Errorf("renaming %s to %s: %w", name, target, err)
+	}
+	if io.noted != nil {
+		io.noted(target, data, mode)
 	}
 	if err := io.syncDestination(p, target); err != nil {
 		return &layout.InstallDurabilityError{Path: target, Err: err}

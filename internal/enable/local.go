@@ -71,7 +71,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	old := tx.files[len(tx.files)-1]
 	if !old.exists || refresh && !bytes.Equal(old.data, Guide) {
 		werr := writeVendored(guide, Guide, p)
-		tx.wrote(guide)
+		if landed(werr) {
+			tx.wroteFile(guide, Guide, 0o644)
+		}
 		if werr != nil {
 			return rep, werr
 		}
@@ -96,8 +98,10 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshot(off, marker); err != nil {
 		return rep, err
 	}
-	_, rmErr := removeLocalFile(off)
-	tx.wrote(off)
+	offGone, rmErr := removeLocalFile(off)
+	if offGone {
+		tx.wroteGone(off)
+	}
 	if err := rmErr; err != nil {
 		return rep, err
 	}
@@ -106,8 +110,10 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, fmt.Errorf("examining %s: %w", resolve.LocalEnabledFile, statErr)
 	}
 	present := statErr == nil
-	markErr := ensureMarkerFile(marker, p)
-	tx.wrote(marker)
+	markWrote, markErr := ensureMarkerFile(marker, p)
+	if markWrote {
+		tx.wroteFile(marker, nil, 0o644)
+	}
 	if err := markErr; err != nil {
 		return rep, err
 	}
@@ -175,31 +181,36 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	removedOn, onErr := removeLocalFile(on)
 	afterLocalMarkerRemoved()
 	if removedOn {
-		tx.wrote(on)
+		tx.wroteGone(on)
 	}
 	if err := onErr; err != nil {
 		return rep, err
 	}
 	if shared {
-		offErr := ensureMarkerFile(off, p)
-		tx.wrote(off)
+		offWrote, offErr := ensureMarkerFile(off, p)
+		if offWrote {
+			tx.wroteFile(off, nil, 0o644)
+		}
 		return rep, offErr
 	}
-	_, offErr := removeLocalFile(off)
-	tx.wrote(off)
+	offGone, offErr := removeLocalFile(off)
+	if offGone {
+		tx.wroteGone(off)
+	}
 	return rep, offErr
 }
 
-func ensureMarkerFile(path string, p layout.Policy) error {
+func ensureMarkerFile(path string, p layout.Policy) (wrote bool, err error) {
 	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() {
-		return nil
+		return false, nil
 	} else if !os.IsNotExist(err) {
 		if err != nil {
-			return err
+			return false, err
 		}
-		return fmt.Errorf("%s is not a regular file", path)
+		return false, fmt.Errorf("%s is not a regular file", path)
 	}
-	return writeVendored(path, nil, p)
+	err = writeVendored(path, nil, p)
+	return landed(err), err
 }
 
 func removeLocalFile(path string) (removed bool, err error) {

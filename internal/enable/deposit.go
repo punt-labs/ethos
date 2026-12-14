@@ -134,8 +134,8 @@ func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *f
 			}
 		}
 		werr := writeVendored(path, want[rel], p)
-		if tx != nil {
-			tx.wrote(path)
+		if tx != nil && landed(werr) {
+			tx.wroteFile(path, want[rel], 0o644)
 		}
 		if werr != nil {
 			return nil, 0, werr
