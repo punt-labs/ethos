@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
+	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -613,11 +614,11 @@ func runSteps(ctx context.Context, base Env, roots resolve.Located, policy layou
 			block(served)
 			continue
 		}
-		if s.Name == stepGitignoreRewrite && !o.personal && anyBlocked(g, r) {
+		if s.Name == stepGitignoreRewrite && !o.personal && (anyBlocked(g, r) || hasActionable(res.Residuals) && legacyBlockPresent(roots)) {
 			// The managed block this step rewrites is what keeps an unmarked
 			// checkout in the repair: leave it until every earlier step is done,
 			// whichever target that step serves.
-			log.Logf(s.Name, "defer", nil, errors.New("an earlier step is pending; the legacy block stays until the pass completes"))
+			log.Logf(s.Name, "defer", nil, errors.New("an earlier step is pending or left an action; the legacy block stays until the pass completes"))
 			block(served)
 			continue
 		}
@@ -976,3 +977,23 @@ var repairSupported = supported
 // other repository step writes the shared tree, the index or the hooks, so a
 // personal pass leaves it; a step of both scopes then sees no repository.
 var personalSteps = map[string]bool{stepGitignore: true, stepUntrackLocal: true, stepOverlays: true}
+
+// hasActionable reports whether any residual still needs a person's action.
+func hasActionable(rs []Residual) bool {
+	return slices.ContainsFunc(rs, func(r Residual) bool { return r.EffectiveClass() == ClassActionable })
+}
+
+// legacyBlockPresent reports whether the checkout's or the store's .gitignore
+// still holds the legacy block. An unreadable file counts as present: the block
+// is not proven gone.
+func legacyBlockPresent(roots resolve.Located) bool {
+	for _, root := range []string{roots.Checkout, roots.Store} {
+		if root == "" {
+			continue
+		}
+		if has, err := enable.HasLegacyGitignoreBlock(root); has || err != nil {
+			return true
+		}
+	}
+	return false
+}

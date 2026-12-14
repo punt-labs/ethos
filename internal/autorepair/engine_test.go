@@ -986,3 +986,28 @@ func TestGitignoreRewriteWaitsForAFailingGlobalStep(t *testing.T) {
 	r.ensure()
 	assert.Equal(t, []string{"global-x"}, r.ran, "the rewrite did not run")
 }
+
+// An earlier step that leaves an actionable residual (a staged edit it must not
+// discard, say) keeps the legacy block too, and the pass leaves no stamp, so
+// the next pass runs every step again and finishes once the cause is cleared.
+func TestGitignoreRewriteWaitsForAnActionableResidual(t *testing.T) {
+	r := newRig(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".gitignore"), []byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/local/**\n"), 0o644))
+	pending := true
+	r.opts.steps = append(r.opts.steps, Step{Name: "config-file", Scope: ScopeRepository,
+		Run: func(context.Context, Env) (Outcome, error) {
+			if pending {
+				return Outcome{Residuals: []Residual{actionableResidual("config-file", "x", "a staged edit is kept", "commit or reset it")}}, nil
+			}
+			return Outcome{}, nil
+		}})
+	r.opts.order = append(r.opts.order, "config-file")
+	r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
+	r.ensure()
+	assert.NotContains(t, r.ran, stepGitignoreRewrite, "the block stays while a step has an action pending")
+
+	pending = false
+	r.ran = nil
+	r.ensure()
+	assert.Contains(t, r.ran, stepGitignoreRewrite, "the next pass finishes the repair")
+}
