@@ -61,7 +61,7 @@ func PreflightWithEnv(repoRoot string, rules map[string][]string, env map[string
 // Register inserts each rule into its permissions tier, creating the file when
 // absent, and returns the rules it added.
 func Register(repoRoot string, rules map[string][]string, p layout.Policy) ([]string, error) {
-	added, _, err := update(repoRoot, rules, nil, p, true)
+	added, _, err := updateNoEdit(repoRoot, rules, nil, p, true)
 	return added, err
 }
 
@@ -69,7 +69,7 @@ func Register(repoRoot string, rules map[string][]string, p layout.Policy) ([]st
 // absent env default in one atomic write, creating the file when absent.
 // Existing env entries are preserved so user overrides are never clobbered.
 func RegisterWithEnv(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, error) {
-	return update(repoRoot, rules, env, p, true, targets...)
+	return updateNoEdit(repoRoot, rules, env, p, true, targets...)
 }
 
 // Deregister removes every rule from its permissions tier and returns the rules
@@ -91,7 +91,31 @@ func DeregisterWithEnv(repoRoot string, rules map[string][]string, env map[strin
 	if _, err := os.Lstat(settingsPath(repoRoot, targets...)); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}
-	return update(repoRoot, rules, env, p, false, targets...)
+	return updateNoEdit(repoRoot, rules, env, p, false, targets...)
+}
+
+func updateNoEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
+	var edit layout.FileEdit
+	return update(&edit, repoRoot, rules, env, p, grant, targets...)
+}
+
+// RegisterEdit is RegisterWithEnv that also returns what it read and wrote
+// under the lock, for a caller that may have to roll the edit back.
+func RegisterEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, layout.FileEdit, error) {
+	var edit layout.FileEdit
+	r, e, err := update(&edit, repoRoot, rules, env, p, true, targets...)
+	return r, e, edit, err
+}
+
+// DeregisterEdit is DeregisterWithEnv that also returns the edit. Changed is
+// false when there was nothing to remove.
+func DeregisterEdit(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, targets ...Target) ([]string, []string, layout.FileEdit, error) {
+	var edit layout.FileEdit
+	if _, err := os.Lstat(settingsPath(repoRoot, targets...)); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, edit, nil
+	}
+	r, e, err := update(&edit, repoRoot, rules, env, p, false, targets...)
+	return r, e, edit, err
 }
 
 type Target int
@@ -105,7 +129,7 @@ func settingsPath(repoRoot string, targets ...Target) string {
 	return filepath.Join(repoRoot, ".claude", "settings.json")
 }
 
-func update(repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
+func update(edit *layout.FileEdit, repoRoot string, rules map[string][]string, env map[string]string, p layout.Policy, grant bool, targets ...Target) ([]string, []string, error) {
 	path := settingsPath(repoRoot, targets...)
 	if err := refuseUnsafe(repoRoot, path); err != nil {
 		return nil, nil, err
@@ -113,6 +137,7 @@ func update(repoRoot string, rules map[string][]string, env map[string]string, p
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, nil, fmt.Errorf("creating %s: %w", filepath.Dir(path), err)
 	}
+	*edit = layout.FileEdit{Path: path}
 	var changedRules, changedEnv []string
 	err := withLock(layout.HostLockPath(path), func() error {
 		data, mode, err := read(path)
@@ -127,7 +152,12 @@ func update(repoRoot string, rules map[string][]string, env map[string]string, p
 		if len(cr) == 0 && len(ce) == 0 {
 			return confirmUnchanged(p, path, data)
 		}
-		return writeAtomic(p, path, out, mode)
+		edit.Existed, edit.Before, edit.After = data != nil, data, out
+		if err := writeAtomic(p, path, out, mode); err != nil {
+			return err
+		}
+		edit.Changed = true
+		return nil
 	})
 	return changedRules, changedEnv, err
 }

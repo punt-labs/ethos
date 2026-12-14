@@ -57,18 +57,82 @@ type writtenFile struct {
 	state    fileSnapshot
 }
 
-// wrote records the current state of path as ethos's own write. lockHost is
-// the host path as written (the lock is named from it, not from a link target).
-func (t *fileTransaction) wrote(lockHost, path string) error {
-	s, err := snapshotFile(path)
-	if err != nil {
-		return fmt.Errorf("recording %s after writing it: %w", path, err)
+// record notes an edit a writer made under the file's lock. lockHost is the
+// host path as written (the lock is named from it, not from a link target).
+// The rollback target becomes the bytes the writer read under the lock, and the
+// state rollback expects to find becomes the bytes it wrote, so neither is a
+// later re-read. An edit that changed nothing records nothing, and drops the
+// file's earlier snapshot unless an earlier edit of this run changed it.
+// keep lists lines the rollback target must still hold (the exclude rules
+// that cover the lock files).
+func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...string) error {
+	if e.Path == "" {
+		return nil
+	}
+	_, had := t.written[e.Path]
+	if !e.Changed {
+		if !had {
+			t.forget(e.Path)
+		}
+		return nil
+	}
+	mode := os.FileMode(0o644)
+	if info, err := os.Lstat(e.Path); err == nil {
+		mode = info.Mode()
+	}
+	if !had {
+		before := e.Before
+		exists := e.Existed
+		if add := missingLines(before, keep); len(add) > 0 {
+			before = appendLines(before, add)
+			exists = true
+		}
+		found := false
+		for i := range t.files {
+			if t.files[i].path == e.Path {
+				t.files[i].data, t.files[i].exists = before, exists
+				found = true
+			}
+		}
+		if !found {
+			t.files = append(t.files, fileSnapshot{path: e.Path, mode: mode, data: before, exists: exists})
+		}
+	}
+	if had {
+		// A later edit of a file this run already changed: the rollback target
+		// stays the first read, plus any lines that must outlive the rollback.
+		for i := range t.files {
+			if t.files[i].path == e.Path {
+				if add := missingLines(t.files[i].data, keep); len(add) > 0 {
+					t.files[i].data, t.files[i].exists = appendLines(t.files[i].data, add), true
+				}
+			}
+		}
 	}
 	if t.written == nil {
 		t.written = map[string]writtenFile{}
 	}
-	t.written[path] = writtenFile{lockHost: lockHost, state: s}
+	t.written[e.Path] = writtenFile{lockHost: lockHost, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
 	return nil
+}
+
+func missingLines(data []byte, lines []string) []string {
+	have := strings.Split(string(data), "\n")
+	var add []string
+	for _, l := range lines {
+		if !slices.Contains(have, l) {
+			add = append(add, l)
+		}
+	}
+	return add
+}
+
+func appendLines(data []byte, lines []string) []byte {
+	out := bytes.Clone(data)
+	if len(out) > 0 && out[len(out)-1] != '\n' {
+		out = append(out, '\n')
+	}
+	return append(out, strings.Join(lines, "\n")+"\n"...)
 }
 
 func (t *fileTransaction) snapshot(paths ...string) error {
@@ -93,17 +157,15 @@ func (t *fileTransaction) finish(cause *error) {
 	if *cause == nil {
 		return
 	}
-	// Locks last: restoring a host takes its lock, which would recreate one
-	// the rollback had already removed.
-	for _, locks := range []bool{false, true} {
-		for i := len(t.files) - 1; i >= 0; i-- {
-			s := t.files[i]
-			if strings.HasSuffix(s.path, ".punt-import.lock") != locks {
-				continue
-			}
-			if err := t.restore(s); err != nil {
-				*cause = errors.Join(*cause, fmt.Errorf("restoring %s: %w", s.path, err))
-			}
+	for i := len(t.files) - 1; i >= 0; i-- {
+		s := t.files[i]
+		// A lock file is shared: another tool may hold it, and deleting or
+		// replacing it would split the lock. Rollback never touches one.
+		if strings.HasSuffix(s.path, ".punt-import.lock") {
+			continue
+		}
+		if err := t.restore(s); err != nil {
+			*cause = errors.Join(*cause, fmt.Errorf("restoring %s: %w", s.path, err))
 		}
 	}
 }

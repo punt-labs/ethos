@@ -279,23 +279,14 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
 		return rep, err
 	}
-	// Snapshot the locks before the first writer creates them, so a rollback
-	// removes the ones this run made.
-	if err := tx.snapshot(layout.HostLockPath(host), layout.HostLockPath(filepath.Join(repoRoot, ".claude", "settings.json"))); err != nil {
-		return rep, err
-	}
-	added, err := claudemd.Register(host, CanonicalImport, claudemd.WithRepository(p))
+	hedit, err := claudemd.RegisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
 	}
-	if added {
-		if err := tx.wrote(host, target); err != nil {
-			return rep, err
-		}
-	} else {
-		tx.forget(target)
+	if err := tx.record(host, hedit); err != nil {
+		return rep, err
 	}
-	if added {
+	if hedit.Changed {
 		rep.step("import", "done", "added "+CanonicalImport)
 	} else {
 		rep.step("import", "already", CanonicalImport+" already present")
@@ -304,18 +295,19 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshot(filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
 		return rep, err
 	}
-	granted, err := claudesettings.Register(repoRoot, PermissionRules, p)
+	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
+	granted, _, gedit, err := claudesettings.RegisterEdit(repoRoot, PermissionRules, nil, p)
 	if err != nil {
 		return rep, fmt.Errorf("adding ethos settings to .claude/settings.json: %w", err)
 	}
-	retired, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p)
+	if err := tx.record(settingsPath, gedit); err != nil {
+		return rep, err
+	}
+	_, _, redit, err := claudesettings.DeregisterEdit(repoRoot, legacyPermissionRules, nil, p)
 	if err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
 	}
-	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
-	if len(granted) == 0 && len(retired) == 0 {
-		tx.forget(settingsPath)
-	} else if err := tx.wrote(settingsPath, settingsPath); err != nil {
+	if err := tx.record(settingsPath, redit); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
@@ -412,17 +404,16 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	settings := filepath.Join(repoRoot, ".claude", "settings.json")
-	snaps := []string{settings, layout.HostLockPath(host), layout.HostLockPath(settings)}
-	var hostTarget string
-	if recordOptOut {
-		var err error
-		hostTarget, err = gitignoreTarget(host)
-		if err != nil {
-			return rep, err
-		}
-		snaps = append(snaps, hostTarget)
+	hostTarget, err := gitignoreTarget(host)
+	if err != nil {
+		return rep, err
 	}
-	if err := tx.snapshot(snaps...); err != nil {
+	// Everything disable changes is snapshotted up front, so a failure at any
+	// later step rolls the whole disable back, opt-out or not.
+	if err := tx.snapshot(settings, hostTarget, filepath.Join(repoRoot, markerRel)); err != nil {
+		return rep, err
+	}
+	if err := tx.snapshotHooks(hooksDir); err != nil {
 		return rep, err
 	}
 
@@ -436,17 +427,17 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 
 	// The CLAUDE.md link was checked above, so this settings edit is the first
 	// write that can still fail; the transaction rolls it back.
-	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(repoRoot, disableRules, legacyEnvDefaults, p)
+	revoked, envRemoved, sedit, err := claudesettings.DeregisterEdit(repoRoot, disableRules, legacyEnvDefaults, p)
 	if errors.Is(err, claudesettings.ErrEnvMalformed) {
 		// Enable writes no env block, so a malformed one is not ours to refuse
 		// over: leave it, remove the rules, and say so.
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in .claude/settings.json alone, it is malformed: %v", err))
-		revoked, envRemoved, err = claudesettings.DeregisterWithEnv(repoRoot, disableRules, nil, p)
+		revoked, envRemoved, sedit, err = claudesettings.DeregisterEdit(repoRoot, disableRules, nil, p)
 	}
 	if err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
 	}
-	if err := tx.wrote(settings, settings); err != nil {
+	if err := tx.record(settings, sedit); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, revoked, ".claude/settings.json", "removed ", "no ethos rules present")
@@ -454,16 +445,14 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		envStep(rep, envRemoved, "removed ", "")
 	}
 
-	removed, err := claudemd.Deregister(host, CanonicalImport, claudemd.WithRepository(p))
+	hedit, err := claudemd.DeregisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, fmt.Errorf("removing import line: %w", err)
 	}
-	if recordOptOut {
-		if err := tx.wrote(host, hostTarget); err != nil {
-			return rep, err
-		}
+	if err := tx.record(host, hedit); err != nil {
+		return rep, err
 	}
-	if removed {
+	if hedit.Changed {
 		rep.step("import", "done", "removed "+CanonicalImport)
 	} else {
 		rep.step("import", "already", "no import line present")
@@ -471,7 +460,7 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 
 	if recordOptOut {
 		path := filepath.Join(repoRoot, resolve.ProjectOptOutFile)
-		if err := tx.snapshot(path, filepath.Join(repoRoot, markerRel)); err != nil {
+		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
 		if err := ensureMarkerFile(path, p); err != nil {
@@ -489,11 +478,6 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		rep.step("marker", "already", "no marker present")
 	}
 
-	if recordOptOut {
-		if err := tx.snapshotHooks(hooksDir); err != nil {
-			return rep, err
-		}
-	}
 	if err := unchainHooks(lk, hooksDir, rep, p); err != nil {
 		return rep, err
 	}

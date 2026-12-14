@@ -71,30 +71,24 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 			return rep, err
 		}
 	}
-	if err := tx.snapshot(host, layout.HostLockPath(host), layout.HostLockPath(filepath.Join(root, localSettings))); err != nil {
+	if err := tx.snapshot(host); err != nil {
 		return rep, err
 	}
-	added, err := claudemd.Register(host, localImport, claudemd.WithRepository(p))
+	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, err
 	}
-	if added {
-		if err := tx.wrote(host, host); err != nil {
-			return rep, err
-		}
-	} else {
-		tx.forget(host)
+	if err := tx.record(host, hedit); err != nil {
+		return rep, err
 	}
 	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
-	granted, _, err := claudesettings.RegisterWithEnv(root, PermissionRules, nil, p, claudesettings.Local)
+	granted, _, sedit, err := claudesettings.RegisterEdit(root, PermissionRules, nil, p, claudesettings.Local)
 	if err != nil {
 		return rep, err
 	}
-	if len(granted) == 0 {
-		tx.forget(filepath.Join(root, localSettings))
-	} else if err := tx.wrote(filepath.Join(root, localSettings), filepath.Join(root, localSettings)); err != nil {
+	if err := tx.record(filepath.Join(root, localSettings), sedit); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, localSettings, "added ", "all rules already present")
@@ -136,22 +130,22 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	host := filepath.Join(root, localHost)
 	on := filepath.Join(root, resolve.LocalEnabledFile)
 	off := filepath.Join(root, resolve.LocalDisabledFile)
-	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off, layout.HostLockPath(host), layout.HostLockPath(filepath.Join(root, localSettings))); err != nil {
+	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off); err != nil {
 		return rep, err
 	}
 	if err := ensurePersonalLockExcludes(root, &tx, true); err != nil {
 		return rep, err
 	}
-	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(root, disableRules, legacyEnvDefaults, p, claudesettings.Local)
+	localSettingsPath := filepath.Join(root, localSettings)
+	revoked, envRemoved, sedit, err := claudesettings.DeregisterEdit(root, disableRules, legacyEnvDefaults, p, claudesettings.Local)
 	if errors.Is(err, claudesettings.ErrEnvMalformed) {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in %s alone, it is malformed: %v", localSettings, err))
-		revoked, envRemoved, err = claudesettings.DeregisterWithEnv(root, disableRules, nil, p, claudesettings.Local)
+		revoked, envRemoved, sedit, err = claudesettings.DeregisterEdit(root, disableRules, nil, p, claudesettings.Local)
 	}
 	if err != nil {
 		return rep, err
 	}
-	localSettingsPath := filepath.Join(root, localSettings)
-	if err := tx.wrote(localSettingsPath, localSettingsPath); err != nil {
+	if err := tx.record(localSettingsPath, sedit); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, revoked, localSettings, "removed ", "no ethos rules present")
@@ -159,10 +153,11 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		envStep(rep, envRemoved, "removed ", "")
 	}
 	if _, err := os.Lstat(host); !os.IsNotExist(err) {
-		if _, err := claudemd.Deregister(host, localImport, claudemd.WithRepository(p)); err != nil {
+		hedit, err := claudemd.DeregisterEdit(host, localImport, claudemd.WithRepository(p))
+		if err != nil {
 			return rep, err
 		}
-		if err := tx.wrote(host, host); err != nil {
+		if err := tx.record(host, hedit); err != nil {
 			return rep, err
 		}
 	}
@@ -252,22 +247,9 @@ func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) er
 	if len(targets) == 0 {
 		return nil
 	}
-	matches, err := gitIgnoreMatchesInScope(root, targets, true)
+	rules, err := pendingExcludeRules(root, targets)
 	if err != nil {
 		return err
-	}
-	var rules []string
-	for _, target := range targets {
-		if pattern := matches[target].pattern; pattern == "" || strings.HasPrefix(pattern, "!") {
-			rule := "/" + target
-			switch target {
-			case localGuide, resolve.LocalEnabledFile, resolve.LocalDisabledFile:
-				rule = "/.punt-labs/local/ethos/"
-			}
-			if !contains(rules, rule) {
-				rules = append(rules, rule)
-			}
-		}
 	}
 	if len(rules) > 0 {
 		out, err := gitenv.Run(gitenv.Spec{
@@ -286,44 +268,74 @@ func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) er
 		}
 		// vox, quarry and biff append to the same file: hold its sibling lock
 		// (the mandated name, beside it) and read it under the lock.
-		if err := claudemd.WithLock(path, func() error { return appendExcludeRules(tx, path, rules) }); err != nil {
+		if err := claudemd.WithLock(path, func() error { return appendExcludeRules(root, tx, path, targets) }); err != nil {
 			return fmt.Errorf("writing %s: %w", path, err)
 		}
 	}
 	return checkLocalTargets(root, targets...)
 }
 
-// appendExcludeRules adds the rules not already present as whole lines. The
-// caller holds the file's sibling lock, so the bytes read here are current.
-func appendExcludeRules(tx *fileTransaction, path string, rules []string) error {
-	if err := tx.snapshot(path); err != nil {
-		return err
+// pendingExcludeRules returns the rules for the targets git does not ignore
+// now. A target that a later negation un-ignores counts as not ignored, whether
+// or not the rule text is already in the file.
+func pendingExcludeRules(root string, targets []string) ([]string, error) {
+	matches, err := gitIgnoreMatchesInScope(root, targets, true)
+	if err != nil {
+		return nil, err
 	}
-	next := tx.files[len(tx.files)-1]
-	if !next.exists {
-		next.mode = 0o644
-	} else if !next.mode.IsRegular() {
-		return fmt.Errorf("local Git exclude file %s is not a regular file", path)
-	}
-	have := strings.Split(string(next.data), "\n")
-	var add []string
-	for _, r := range rules {
-		if !contains(have, r) {
-			add = append(add, r)
+	var rules []string
+	for _, target := range targets {
+		if pattern := matches[target].pattern; pattern == "" || strings.HasPrefix(pattern, "!") {
+			rule := "/" + target
+			switch target {
+			case localGuide, resolve.LocalEnabledFile, resolve.LocalDisabledFile:
+				rule = "/.punt-labs/local/ethos/"
+			}
+			if !contains(rules, rule) {
+				rules = append(rules, rule)
+			}
 		}
 	}
-	if len(add) == 0 {
-		return nil
+	return rules, nil
+}
+
+// appendExcludeRules recomputes which targets are still unignored, now that the
+// file's sibling lock is held, appends their rules, and records the edit it
+// made (the bytes it read and wrote) with the transaction. Rollback restores
+// the file to what it read, plus the lines that cover the lock files, which
+// stay for as long as the locks do.
+func appendExcludeRules(root string, tx *fileTransaction, path string, targets []string) error {
+	rules, err := pendingExcludeRules(root, targets)
+	if err != nil || len(rules) == 0 {
+		return err
 	}
-	next.data = bytes.Clone(next.data)
-	if len(next.data) > 0 && next.data[len(next.data)-1] != '\n' {
-		next.data = append(next.data, '\n')
+	before, err := snapshotFile(path)
+	if err != nil {
+		return err
 	}
-	next.data = append(next.data, strings.Join(add, "\n")+"\n"...)
+	if before.exists && !before.mode.IsRegular() {
+		return fmt.Errorf("local Git exclude file %s is not a regular file", path)
+	}
+	if !before.exists {
+		before.mode = 0o644
+	}
+	after := appendLines(before.data, rules)
+	next := fileSnapshot{path: path, mode: before.mode, data: after, exists: true}
 	if err := next.replace(tx.p); err != nil {
 		return err
 	}
-	return layout.SyncRepositoryDestination(tx.p, path)
+	if err := layout.SyncRepositoryDestination(tx.p, path); err != nil {
+		return err
+	}
+	var keep []string
+	for _, r := range rules {
+		if strings.HasSuffix(r, ".punt-import.lock") {
+			keep = append(keep, r)
+		}
+	}
+	return tx.record(path, layout.FileEdit{
+		Path: path, Changed: true, Existed: before.exists, Before: before.data, After: after,
+	}, keep...)
 }
 
 func checkLocalTargets(root string, targets ...string) error {

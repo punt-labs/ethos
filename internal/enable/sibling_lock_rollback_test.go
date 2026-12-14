@@ -130,30 +130,142 @@ func TestRollbackStillRestoresAFileNobodyElseTouched(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(root, "CLAUDE.md"))
 }
 
-// A failed run rolls back what it wrote. The sibling locks it created are
-// among those files: left behind they show in git status.
-func TestFailedProjectEnableRemovesTheLocksItCreated(t *testing.T) {
+// A lock file is shared with other tools, which may hold it: rollback never
+// deletes or replaces one, and never rolls back the exclude lines that cover
+// them, so a failed run leaves git status clean.
+func TestFailedProjectEnableLeavesTheLocksIgnored(t *testing.T) {
 	root := gitRepo(t)
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
 		BeforeMarker: func(*Report, func(string) error) error { return failure },
 	})
 	require.ErrorIs(t, err, failure)
-	assert.NoFileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"))
-	assert.NoFileExists(t, filepath.Join(root, ".claude", ".settings.json.punt-import.lock"))
-	assert.Empty(t, status(t, root), "a failed enable leaves nothing for git status to show")
+	assert.FileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"), "rollback must not delete a shared lock")
+	assert.FileExists(t, filepath.Join(root, ".claude", ".settings.json.punt-import.lock"))
+	assert.NotContains(t, status(t, root), "punt-import.lock", "the locks stay ignored")
+	assert.NoFileExists(t, filepath.Join(root, "CLAUDE.md"))
 }
 
-func TestFailedPersonalEnableRemovesTheLocksItCreated(t *testing.T) {
+func TestFailedPersonalEnableLeavesTheLocksIgnored(t *testing.T) {
 	root := gitRepo(t)
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
 	// A directory where the marker belongs fails the run after the host files.
 	require.NoError(t, os.MkdirAll(filepath.Join(root, ".punt-labs", "local", "ethos", "enabled"), 0o755))
 	_, err := EnableLocal(root, false)
 	require.Error(t, err)
-	assert.NoFileExists(t, filepath.Join(root, ".CLAUDE.local.md.punt-import.lock"))
-	assert.NoFileExists(t, filepath.Join(root, ".claude", ".settings.local.json.punt-import.lock"))
+	assert.FileExists(t, filepath.Join(root, ".CLAUDE.local.md.punt-import.lock"))
+	assert.FileExists(t, filepath.Join(root, ".claude", ".settings.local.json.punt-import.lock"))
 	assert.NoFileExists(t, filepath.Join(root, "CLAUDE.local.md"))
+	assert.NotContains(t, status(t, root), "punt-import.lock")
+}
+
+// The exclude file is rolled back like any shared file: under its lock, and
+// only while it still holds what ethos wrote.
+func TestRollbackLeavesAnExcludeAnotherToolEdited(t *testing.T) {
+	root := gitRepo(t)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	failure := errors.New("refresh failed")
+	_, err := EnableTo(root, root, Options{
+		BeforeMarker: func(*Report, func(string) error) error {
+			f, err := os.OpenFile(exclude, os.O_APPEND|os.O_WRONLY, 0o644)
+			require.NoError(t, err)
+			_, err = f.WriteString("/vox-rule\n")
+			require.NoError(t, errors.Join(err, f.Close()))
+			return failure
+		},
+	})
+	require.ErrorIs(t, err, failure)
+	assert.Contains(t, err.Error(), "changed after ethos wrote it")
+	got := readFile(t, exclude)
+	assert.Contains(t, got, "/vox-rule\n", "the other tool's rule survives the rollback")
+	assert.Contains(t, got, ".punt-import.lock", "the lock rules stay")
+}
+
+// An untouched exclude is rolled back to what it was, except for the lines
+// that cover the locks.
+func TestRollbackKeepsOnlyTheLockExcludeLines(t *testing.T) {
+	root := gitRepo(t)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	before := readFile(t, exclude)
+	failure := errors.New("refresh failed")
+	_, err := EnableTo(root, root, Options{
+		BeforeMarker: func(*Report, func(string) error) error { return failure },
+	})
+	require.ErrorIs(t, err, failure)
+	got := readFile(t, exclude)
+	assert.True(t, strings.HasPrefix(got, before), "the original lines are intact: %q", got)
+	assert.Contains(t, got, "/.CLAUDE.md.punt-import.lock")
+	assert.NotContains(t, got, ".punt-labs/local/ethos/\n", "non-lock rules were rolled back")
+}
+
+// The rollback target is what the writer read under its lock, not a snapshot
+// taken before the lock was held.
+func TestRecordUsesTheBytesReadUnderTheLock(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	path := filepath.Join(root, "host.txt")
+	require.NoError(t, os.WriteFile(path, []byte("stale\n"), 0o644))
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(path))
+	// Another tool changed the file after the snapshot, before the lock.
+	require.NoError(t, os.WriteFile(path, []byte("read under lock\n"), 0o644))
+	require.NoError(t, os.WriteFile(path, []byte("ethos wrote\n"), 0o644))
+	require.NoError(t, tx.record(path, layout.FileEdit{
+		Path: path, Changed: true, Existed: true,
+		Before: []byte("read under lock\n"), After: []byte("ethos wrote\n"),
+	}))
+	err = errors.New("later failure")
+	tx.finish(&err)
+	assert.Equal(t, "read under lock\n", readFile(t, path), "rolled back to the locked read, not the stale snapshot")
+}
+
+// A writer that changed nothing records nothing, so rollback cannot undo
+// another process's write to that file.
+func TestRecordIgnoresANoOpEdit(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	path := filepath.Join(root, "host.txt")
+	require.NoError(t, os.WriteFile(path, []byte("original\n"), 0o644))
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(path))
+	require.NoError(t, os.WriteFile(path, []byte("another tool\n"), 0o644))
+	require.NoError(t, tx.record(path, layout.FileEdit{Path: path, Changed: false}))
+	err = errors.New("later failure")
+	tx.finish(&err)
+	assert.Equal(t, "another tool\n", readFile(t, path))
+	assert.NotContains(t, err.Error(), "restoring")
+}
+
+// A rule whose text is already in the exclude file does not make the path
+// ignored when a later negation wins: the rule is appended again.
+func TestExcludeRuleIsReappendedWhenANegationWins(t *testing.T) {
+	root := gitRepo(t)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, []byte("/CLAUDE.local.md\n!/CLAUDE.local.md\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	require.NoError(t, ensureLocalExcludes(root, &fileTransaction{p: p}, "CLAUDE.local.md"))
+	require.NoError(t, testhelpers.GitCommand("-C", root, "check-ignore", "-q", "--no-index", "CLAUDE.local.md").Run(),
+		"CLAUDE.local.md must be ignored after the step: %q", readFile(t, exclude))
+}
+
+// A failure partway through a plain disable rolls the whole disable back, not
+// only an opt-out one.
+func TestFailedPlainDisableRollsBackEverything(t *testing.T) {
+	root := gitRepo(t)
+	_, err := Enable(root)
+	require.NoError(t, err)
+	hooks := filepath.Join(root, ".git", "hooks")
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "commit-msg"), []byte("#!/bin/sh\ncat <<'END'\n"), 0o755))
+	host := readFile(t, filepath.Join(root, "CLAUDE.md"))
+	settings := readFile(t, filepath.Join(root, ".claude", "settings.json"))
+	_, err = Disable(root, false)
+	require.Error(t, err)
+	assert.True(t, exists(filepath.Join(root, markerRel)), "marker was not restored")
+	assert.Equal(t, host, readFile(t, filepath.Join(root, "CLAUDE.md")), "the import line was not restored")
+	assert.Equal(t, settings, readFile(t, filepath.Join(root, ".claude", "settings.json")))
 }
 
 // A refused CLAUDE.md link must stop disable before it writes anything:
@@ -239,16 +351,14 @@ func TestForcedDisableWithoutHooksDirStillTriesTheLockExclude(t *testing.T) {
 	assert.Contains(t, joined, ".CLAUDE.md.punt-import.lock", "the warning names the locks that are not ignored")
 }
 
-func TestFailedOptOutDisableRemovesTheLocksItCreated(t *testing.T) {
+func TestFailedOptOutDisableLeavesTheLocksIgnored(t *testing.T) {
 	root := gitRepo(t)
 	_, err := Enable(root)
 	require.NoError(t, err)
-	for _, lock := range []string{".CLAUDE.md.punt-import.lock", filepath.Join(".claude", ".settings.json.punt-import.lock")} {
-		require.NoError(t, os.Remove(filepath.Join(root, lock)))
-	}
 	require.NoError(t, os.Mkdir(filepath.Join(root, ".punt-labs", "ethos", "opt-out"), 0o755))
 	_, err = DisableTo(root, root, false, true)
 	require.Error(t, err)
-	assert.NoFileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"))
-	assert.NoFileExists(t, filepath.Join(root, ".claude", ".settings.json.punt-import.lock"))
+	assert.FileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"))
+	assert.FileExists(t, filepath.Join(root, ".claude", ".settings.json.punt-import.lock"))
+	assert.NotContains(t, status(t, root), "punt-import.lock", "the locks are not in git status")
 }

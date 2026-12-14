@@ -90,12 +90,19 @@ func appendable(real string, data []byte) error {
 // A host ending inside an unclosed fence, with no live import above it, is
 // refused with an error wrapping ErrUnclosedFence.
 func Register(path, line string, opts ...Option) (bool, error) {
+	edit, err := RegisterEdit(path, line, opts...)
+	return edit.Changed, err
+}
+
+// RegisterEdit is Register that also returns what it read and wrote under the
+// lock, for a caller that may have to roll the edit back.
+func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 	policies := repositoryPolicies(opts)
 	real, mode, err := resolveTarget(path)
 	if err != nil {
-		return false, err
+		return layout.FileEdit{}, err
 	}
-	wrote := false
+	edit := layout.FileEdit{Path: real}
 	err = withLock(path, func() error {
 		if err := recheck(path, real); err != nil {
 			return err
@@ -124,15 +131,16 @@ func Register(path, line string, opts ...Option) (bool, error) {
 				out = append(out, raw...)
 			}
 		}
+		edit.Existed, edit.Before, edit.After = data != nil, data, out
 		if err := writeAtomic(real, path, out, mode, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
-			wrote = errors.As(err, &applied)
+			edit.Changed = errors.As(err, &applied)
 			return err
 		}
-		wrote = true
+		edit.Changed = true
 		return nil
 	})
-	return wrote, err
+	return edit, err
 }
 
 func insertImport(data []byte, line string) []byte {
@@ -180,15 +188,22 @@ func toolImport(line string) bool {
 // As with Register, a post-install durability failure returns true and an error.
 // A no-op retry returns false but still confirms an existing repository host.
 func Deregister(path, line string, opts ...Option) (bool, error) {
+	edit, err := DeregisterEdit(path, line, opts...)
+	return edit.Changed, err
+}
+
+// DeregisterEdit is Deregister that also returns what it read and wrote under
+// the lock. Changed is false for a no-op.
+func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 	policies := repositoryPolicies(opts)
 	real, mode, err := resolveTarget(path)
 	if err != nil {
-		return false, err
+		return layout.FileEdit{}, err
 	}
+	edit := layout.FileEdit{Path: real}
 	if _, err := os.Lstat(real); os.IsNotExist(err) {
-		return false, nil // nothing to remove, and no lock litter for it
+		return edit, nil // nothing to remove, and no lock litter for it
 	}
-	wrote := false
 	err = withLock(path, func() error {
 		if err := recheck(path, real); err != nil {
 			return err
@@ -216,15 +231,16 @@ func Deregister(path, line string, opts ...Option) (bool, error) {
 			}
 			out = append(out, l...)
 		}
+		edit.Existed, edit.Before, edit.After = data != nil, data, out
 		if err := writeAtomic(real, path, out, mode, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
-			wrote = errors.As(err, &applied)
+			edit.Changed = errors.As(err, &applied)
 			return err
 		}
-		wrote = true
+		edit.Changed = true
 		return nil
 	})
-	return wrote, err
+	return edit, err
 }
 
 // resolveTarget returns the real path to operate on (following one symlink
