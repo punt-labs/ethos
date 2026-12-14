@@ -43,10 +43,11 @@ type Check struct {
 	Snapshot     *Snapshot         `yaml:"snapshot,omitempty" json:"snapshot,omitempty"`
 	fields       map[string]bool
 
-	WorktreeSnapshot       *WorktreeSnapshot `yaml:"-" json:"worktree_snapshot,omitempty"`
-	InvalidSnapshotSidecar bool              `yaml:"-" json:"invalid_snapshot_sidecar,omitempty"`
-	HandoffPolicySlug      string            `yaml:"-" json:"-"`
-	HandoffPolicyRevision  string            `yaml:"-" json:"-"`
+	WorktreeSnapshot             *WorktreeSnapshot `yaml:"-" json:"worktree_snapshot,omitempty"`
+	InvalidSnapshotSidecar       bool              `yaml:"-" json:"invalid_snapshot_sidecar,omitempty"`
+	InvalidSnapshotSidecarReason string            `yaml:"-" json:"invalid_snapshot_sidecar_reason,omitempty"`
+	HandoffPolicySlug            string            `yaml:"-" json:"-"`
+	HandoffPolicyRevision        string            `yaml:"-" json:"-"`
 }
 
 type Snapshot struct {

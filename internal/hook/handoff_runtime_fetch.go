@@ -86,7 +86,7 @@ func handoffRuntimeBundles(loc resolve.Located, agent string) ([]handoffRuntime,
 	seen := make(map[string]int)
 	for _, check := range checks {
 		if check.InvalidSnapshotSidecar {
-			return nil, errors.New("invalid snapshot sidecar")
+			return nil, errors.New(check.InvalidSnapshotSidecarMessage())
 		}
 		profile := check.WorktreeSnapshot
 		if profile == nil || profile.Runtime == nil {

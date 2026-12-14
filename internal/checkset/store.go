@@ -44,6 +44,7 @@ func (s *LayeredStore) LoadForHandoff(slug string) (*Set, error) {
 		for i := range set.Checks {
 			if set.Checks[i].Stage == "handoff" {
 				set.Checks[i].InvalidSnapshotSidecar = true
+				set.Checks[i].InvalidSnapshotSidecarReason = err.Error()
 			}
 		}
 	} else {
@@ -120,4 +121,13 @@ func (s *LayeredStore) ValidateRef(ref string) error {
 	}
 	_, err := s.Load(ref)
 	return err
+}
+
+// InvalidSnapshotSidecarMessage describes why the check's snapshot sidecar was
+// rejected, for the deferral and error messages that report it.
+func (c Check) InvalidSnapshotSidecarMessage() string {
+	if c.InvalidSnapshotSidecarReason == "" {
+		return "invalid snapshot sidecar"
+	}
+	return "invalid snapshot sidecar: " + c.InvalidSnapshotSidecarReason
 }
