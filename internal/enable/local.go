@@ -94,13 +94,13 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshotShared(host); err != nil {
 		return rep, err
 	}
-	_, hostStat := os.Lstat(host)
-	hostExisted := hostStat == nil || !os.IsNotExist(hostStat)
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
 	if err = tx.recordImport(host, localImport, hedit, err); err != nil {
 		return rep, err
 	}
-	if !hostExisted && hedit.Changed {
+	// What the locked edit read decides who created the file, and only the file
+	// at the path as written counts (a link's target is not ours to delete).
+	if hedit.Changed && !hedit.Existed && samePath(hedit.Path, host) {
 		if err := recordCreatedHost(root, &tx, p); err != nil {
 			return rep, err
 		}
@@ -767,4 +767,16 @@ func StaysOffNote(checkout string) string {
 		return ""
 	}
 	return "this checkout stays off because of " + resolve.LocalDisabledFile + "; `ethos enable` turns it on here" // msgguard: allow the user chooses a personal enable to turn the checkout on
+}
+
+// samePath reports whether a and b name the same file by directory and name,
+// whatever links the directories pass through. The file itself is compared by
+// name: a link to another file is not the same path.
+func samePath(a, b string) bool {
+	if a == b {
+		return true
+	}
+	da, errA := filepath.EvalSymlinks(filepath.Dir(a))
+	db, errB := filepath.EvalSymlinks(filepath.Dir(b))
+	return errA == nil && errB == nil && da == db && filepath.Base(a) == filepath.Base(b)
 }

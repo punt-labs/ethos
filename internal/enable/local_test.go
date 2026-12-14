@@ -485,3 +485,32 @@ func TestDisableLocalKeepsATrackedCreatedHostRecord(t *testing.T) {
 	require.NotEmpty(t, rep.Warnings)
 	assert.Contains(t, strings.Join(rep.Warnings, "\n"), createdHost)
 }
+
+// Ownership of CLAUDE.local.md is decided from what the locked edit read, not
+// from a look before the lock: a peer that creates an empty host while ethos
+// waits for the lock owns it, and disable keeps it.
+func TestEnableLocalDoesNotClaimAHostAPeerCreatedWhileWaitingForTheLock(t *testing.T) {
+	root := gitRepo(t)
+	host := filepath.Join(root, localHost)
+	locked, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = claudemd.WithLock(host, func() error {
+			close(locked)
+			<-release
+			return os.WriteFile(host, nil, 0o644)
+		})
+	}()
+	<-locked
+	enabled := make(chan error, 1)
+	go func() { _, err := EnableLocal(root, false); enabled <- err }()
+	time.Sleep(300 * time.Millisecond) // ethos is now waiting for the host lock
+	close(release)
+	<-done
+	require.NoError(t, <-enabled)
+	assert.NoFileExists(t, filepath.Join(root, createdHost), "ethos recorded a host it did not create")
+
+	_, err := DisableLocal(root)
+	require.NoError(t, err)
+	assert.FileExists(t, host, "disable deleted a host the peer created")
+}
