@@ -240,13 +240,15 @@ func TestIndexTxCloseReportsAFileItCannotRemove(t *testing.T) {
 	closeDiag = &diag
 	t.Cleanup(func() { closeDiag = old })
 
+	cand, lock := tx.cand, tx.lock
+
 	tx.Close()
 
-	require.Contains(t, diag.String(), tx.cand)
-	_, err = os.Stat(tx.lock)
+	require.Contains(t, diag.String(), cand)
+	_, err = os.Stat(lock)
 	require.True(t, os.IsNotExist(err), "the lock itself was removed")
 
 	diag.Reset()
 	tx.Close()
-	require.Contains(t, diag.String(), tx.cand, "still reported while the file stays")
+	require.Empty(t, diag.String(), "a released transaction removes and reports nothing")
 }

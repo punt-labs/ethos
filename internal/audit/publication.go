@@ -201,6 +201,10 @@ func (t *IndexTx) Close() {
 	if t.lock != "" {
 		t.remove(t.lock)
 	}
+	// Once released the paths are no longer ours: a second Close, which a
+	// deferred call makes after a failed start, must not remove the lock another
+	// process has taken since.
+	t.cand, t.lock = "", ""
 	t.started = false
 }
 
