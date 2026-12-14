@@ -405,9 +405,12 @@ type callSite struct {
 	data  []ast.Expr
 }
 
+// A payloadSite is where a payload struct gets its contents: a composite
+// literal, or the right side of a store to one of its content fields.
 type payloadSite struct {
 	part *funcPart
 	lit  *ast.CompositeLit
+	rhs  ast.Expr
 }
 
 type funcInfo struct {
@@ -617,7 +620,24 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			}
 		case *ast.CompositeLit:
 			if _, ok := payloadStructs[typeKey(info.TypeOf(n))]; ok {
-				fi.payloads = append(fi.payloads, payloadSite{p, n})
+				fi.payloads = append(fi.payloads, payloadSite{part: p, lit: n})
+			}
+		case *ast.AssignStmt:
+			// A store to a payload field builds the payload as a literal does.
+			for i, l := range n.Lhs {
+				sel, ok := ast.Unparen(l).(*ast.SelectorExpr)
+				if !ok {
+					continue
+				}
+				for _, f := range payloadStructs[typeKey(info.TypeOf(sel.X))] {
+					if f == sel.Sel.Name {
+						rhs := n.Rhs[0]
+						if len(n.Rhs) == len(n.Lhs) {
+							rhs = n.Rhs[i]
+						}
+						fi.payloads = append(fi.payloads, payloadSite{part: p, rhs: rhs})
+					}
+				}
 			}
 		case *ast.CallExpr:
 			switch f := ast.Unparen(n.Fun).(type) {
@@ -630,8 +650,10 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			if tv, ok := info.Types[ast.Unparen(n.Fun)]; ok && tv.IsType() {
 				return true // a conversion
 			}
-			for _, tg := range c.targets(n) {
+			tgs := c.targets(n)
+			for _, tg := range tgs {
 				if tg.fn != nil {
+					fi.callees[tg.fn.Name()] = true
 					k := funcKey(tg.fn)
 					cs.keys = append(cs.keys, k)
 					fi.calleeKeys[k] = true
@@ -641,14 +663,31 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 					}
 				}
 			}
+			// A call whose callee the scan cannot resolve (a function-valued
+			// parameter or field) is known by the name it is written with. A call
+			// of a local closure is not: naming a closure after a redactor does
+			// not call the redactor.
 			if cs.name != "" {
-				fi.callees[cs.name] = true
+				v, isVar := typeutil.Callee(info, n).(*types.Var)
+				switch {
+				case len(tgs) == 0, isVar && varKey(v) != "", !isVar && hasFn(tgs):
+					fi.callees[cs.name] = true
+				}
 			}
 			cs.data, cs.write = c.writeData(n)
 			fi.calls = append(fi.calls, cs)
 		}
 		return true
 	})
+}
+
+func hasFn(ts []target) bool {
+	for _, t := range ts {
+		if t.fn != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- targets ---------------------------------------------------------------
@@ -785,6 +824,10 @@ func (c *flowCtx) writeData(call *ast.CallExpr) ([]ast.Expr, bool) {
 			if recv == nil || c.isFileWriter(recv, 0) {
 				pick(0)
 			}
+		case "io.Writer.Write", "io.StringWriter.WriteString", "io.ReaderFrom.ReadFrom":
+			if recv != nil && c.isFileWriter(recv, 0) {
+				pick(0)
+			}
 		case "io.Copy", "io.CopyN", "io.CopyBuffer", "io.WriteString":
 			if len(args) > 0 && c.isFileWriter(args[0], 0) {
 				pick(1)
@@ -833,6 +876,31 @@ func isStdStream(info *types.Info, e ast.Expr) bool {
 	return ok && v.Pkg() != nil && v.Pkg().Path() == "os" && (v.Name() == "Stdout" || v.Name() == "Stderr" || v.Name() == "Stdin")
 }
 
+// embedsFile reports whether t is a struct that embeds a file or a buffered
+// writer, so that Write is promoted from it.
+func embedsFile(t types.Type, depth int) bool {
+	if depth > 3 || t == nil {
+		return false
+	}
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	st, ok := t.Underlying().(*types.Struct)
+	if !ok {
+		return false
+	}
+	for i := 0; i < st.NumFields(); i++ {
+		f := st.Field(i)
+		if !f.Anonymous() {
+			continue
+		}
+		if k := typeKey(f.Type()); k == "os.File" || k == "bufio.Writer" || embedsFile(f.Type(), depth+1) {
+			return true
+		}
+	}
+	return false
+}
+
 // isFileWriter reports whether e is a file, or a writer that goes to one: an
 // *os.File, a *bufio.Writer, or an io.Writer variable that is assigned one.
 func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
@@ -845,8 +913,17 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 		return false // the terminal, not a file
 	}
 	tk := typeKey(info.TypeOf(e))
-	if tk == "os.File" {
+	if tk == "os.File" || embedsFile(info.TypeOf(e), 0) {
 		return true
+	}
+	if tk == "bufio.ReadWriter" {
+		tk = "bufio.Writer" // it embeds one
+	}
+	// io.Writer(f) is f.
+	if call, ok := e.(*ast.CallExpr); ok && len(call.Args) == 1 {
+		if tv, ok := info.Types[ast.Unparen(call.Fun)]; ok && tv.IsType() {
+			return c.isFileWriter(call.Args[0], depth+1)
+		}
 	}
 	if id, ok := e.(*ast.Ident); ok {
 		if v, ok := info.Uses[id].(*types.Var); ok && varKey(v) == "" {
@@ -875,7 +952,7 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 				continue
 			}
 			switch funcKey(tg.fn) {
-			case "io.MultiWriter", "bufio.NewWriter", "bufio.NewWriterSize":
+			case "io.MultiWriter", "bufio.NewWriter", "bufio.NewWriterSize", "bufio.NewReadWriter":
 				for _, a := range call.Args {
 					if c.isFileWriter(a, depth+1) {
 						return true
@@ -1038,6 +1115,15 @@ func (c *flowCtx) callFlow(call *ast.CallExpr, idx int) flow {
 			return flowRedacted
 		}
 	}
+	// A call into code outside this module is a source of bytes the scan
+	// cannot see into: os.Getenv, os.ReadFile and os.UserHomeDir return text no
+	// choke point made. Only the pure functions of pureExternal pass their
+	// arguments through.
+	for _, tg := range ts {
+		if tg.fn != nil && !pureCall(tg.fn) {
+			return flowRaw
+		}
+	}
 	if len(ts) == 1 && ts[0].fn != nil {
 		if i, ok := guardPassThrough[funcKey(ts[0].fn)]; ok && i < len(call.Args) {
 			return c.flow(call.Args[i])
@@ -1062,6 +1148,40 @@ func (c *flowCtx) callFlow(call *ast.CallExpr, idx int) flow {
 		}
 	}
 	return f
+}
+
+// pureExternal are the packages outside this module whose functions compute
+// from their arguments and receiver alone: the result is as redacted as what
+// went in. Anything else outside the module reads the world (os, net, time) and
+// is raw.
+var pureExternal = map[string]bool{
+	"strings": true, "bytes": true, "strconv": true, "fmt": true,
+	"path": true, "path/filepath": true,
+	"unicode": true, "unicode/utf8": true,
+	"encoding/json": true, "encoding/hex": true, "encoding/base64": true,
+	"gopkg.in/yaml.v3": true,
+	"sort":             true, "slices": true, "maps": true, "errors": true, "regexp": true,
+}
+
+// impureExternal are functions of a pure package that read the file system.
+var impureExternal = map[string]bool{
+	"path/filepath.Abs": true, "path/filepath.EvalSymlinks": true, "path/filepath.Glob": true,
+	"path/filepath.Walk": true, "path/filepath.WalkDir": true,
+}
+
+// pureCall reports whether the result of calling fn is made only of its
+// arguments and receiver. A function of this module is analysed by its body
+// at the points that matter, so it counts as pure here.
+func pureCall(fn *types.Func) bool {
+	fn = fn.Origin()
+	if fn.Pkg() == nil {
+		return true // a method of the universe's error type
+	}
+	p := fn.Pkg().Path()
+	if strings.HasPrefix(p, moduleDir) {
+		return true
+	}
+	return pureExternal[p] && !impureExternal[funcKey(fn)]
 }
 
 // litFlow is the flow of what a function literal returns at position idx. A
@@ -1223,6 +1343,12 @@ func (p *funcPart) recs() map[*types.Var][]*assignRec {
 				add(v, r)
 			}
 		case *ast.CallExpr:
+			// copy(dst, src) stores src into the elements of dst.
+			if b, ok := typeutil.Callee(info, n).(*types.Builtin); ok && b.Name() == "copy" && len(n.Args) == 2 {
+				if v, _ := lhsVar(n.Args[0]); v != nil {
+					add(v, &assignRec{end: n.End(), scope: scopeOf(), acc: true, accArgs: n.Args[1:]})
+				}
+			}
 			// x.Method(args) on a local value (a buffer, a builder) puts args into x.
 			if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok && len(n.Args) > 0 {
 				if s := info.Selections[sel]; s != nil && s.Kind() == types.MethodVal {
@@ -1430,9 +1556,16 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		}
 		for _, ps := range fi.payloads {
 			c := &flowCtx{a: &analysis{choke: choke, sinks: sinks}, p: ps.part, busy: map[*types.Var]bool{}}
-			if c.compositeFlow(ps.lit) != flowRedacted {
+			var f flow
+			var typ string
+			if ps.lit != nil {
+				f, typ = c.compositeFlow(ps.lit), typeKey(ps.part.unit.info.TypeOf(ps.lit))
+			} else {
+				f, typ = c.flow(ps.rhs), "payload"
+			}
+			if f != flowRedacted {
 				bad = append(bad, fmt.Sprintf(
-					"function %s builds a %s whose contents are not fed by a redaction choke point; redact the bytes it carries", k, typeKey(ps.part.unit.info.TypeOf(ps.lit))))
+					"function %s builds a %s whose contents are not fed by a redaction choke point; redact the bytes it carries", k, typ))
 			}
 		}
 	}

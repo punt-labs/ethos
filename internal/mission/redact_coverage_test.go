@@ -401,7 +401,7 @@ var writerRegistry = map[string]writerEntry{
 	// payload arguments are installFile(rel, data) index 1 and
 	// stageBytes(ctx, path, data) index 2. Checkpoints pin their implementations;
 	// publishLocked guards both summary unions with GuardPublicationSummary.
-	"internal/provenance.Publisher.installFile": payloadCheckpoint(1, "CreateLocalTemp", "Write", "rename"),
+	"internal/provenance.Publisher.installFile": payloadCheckpoint(1, "CreateLocalTemp", "Write", "Rename"),
 	"internal/provenance.Repository.stageBytes": payloadCheckpoint(2, "Read", "git"),
 
 	"internal/repair.Plan.Apply": exempt("opens existing lock files with O_RDWR to tryLock, then deletes explicitly selected obsolete files; writes no new record content"),
