@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 
-	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/identity"
 )
 
@@ -87,39 +85,15 @@ func trackedOverlayGuard(ctx context.Context, env Env) (func(legacy, local strin
 	if err != nil {
 		return nil, err
 	}
-	genv, err := gitenv.ActualIndexEnv()
-	if err != nil {
-		return nil, err
-	}
-	tracked := map[string]bool{}
-	read := func(args ...string) error {
-		out, _, rerr := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv, Args: args}, 0)
-		if rerr != nil {
-			return rerr
-		}
-		for _, p := range strings.Split(string(out), "\x00") {
-			if p != "" {
-				tracked[p] = true
-			}
-		}
-		return nil
-	}
 	scopes := []string{".punt-labs/local/ethos/identities"}
 	if env.Personal {
 		// Only a personal checkout leaves a tracked source alone: in full mode
 		// the shared record is the pass's to change.
 		scopes = append(scopes, ".punt-labs/ethos/identities")
 	}
-	if err := read(append([]string{"ls-files", "-z", "--"}, scopes...)...); err != nil {
+	tracked, err := trackedSet(ctx, checkout, scopes...)
+	if err != nil {
 		return nil, err
-	}
-	if _, _, herr := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: checkout, Env: genv,
-		Args: []string{"rev-parse", "--verify", "-q", "HEAD"}}, 0); herr == nil {
-		if err := read(append([]string{"ls-tree", "-r", "-z", "--name-only", "HEAD", "--"}, scopes...)...); err != nil {
-			return nil, err
-		}
-	} else if !isExitOne(herr) {
-		return nil, herr
 	}
 	realCheckout, err := filepath.EvalSymlinks(checkout)
 	if err != nil {

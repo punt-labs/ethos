@@ -487,6 +487,13 @@ func ensure(ctx context.Context, roots resolve.Located, global string, o options
 			s.Items += t.prior.Items
 			s.Residual = mergePrior(o, t, g, r, only, s.Residual)
 		}
+		if o.personal && stampTracked(ctx, roots, t.path) {
+			log.Logf("engine", "stamp-tracked", []string{t.path}, nil)
+			res.Residuals = append(res.Residuals, actionableResidual("engine", "stamp-tracked",
+				"git tracks the layout stamp, which a personal checkout never changes; the stamp was not written",
+				"untrack it from a checkout that shares the repository record (full mode), or remove it from the repository"))
+			continue
+		}
 		if werr := WriteStamp(t.path, s, t.ensure); werr != nil {
 			log.Logf("engine", "write-stamp", []string{t.path}, werr)
 		}
