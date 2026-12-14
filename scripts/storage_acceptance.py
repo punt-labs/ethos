@@ -104,6 +104,12 @@ def blame_path_allowed(relative: str) -> bool:
     return any(re.fullmatch(pattern, relative) for pattern in patterns)
 
 
+# TED-15: the sibling lock of a shared host file (CLAUDE.md, settings.json) is
+# deposited beside it and persists: removing it would let a waiter lock a dead
+# inode. It is gitignored (never tracked), so it is not runtime debris.
+SIBLING_LOCK = re.compile(r"\..+\.punt-import\.lock")
+
+
 def check_boundary(repo: Path, full: bool = False) -> None:
     for relative in (Path(".punt-labs"), RECORD, Path(".punt-labs/local"), LOCAL):
         path = repo / relative
@@ -130,6 +136,8 @@ def check_boundary(repo: Path, full: bool = False) -> None:
     for name, entry in inventory(repo).items():
         parts = Path(name).parts
         if parts[:3] == (".punt-labs", "local", "ethos") or name == ".git":
+            continue
+        if SIBLING_LOCK.fullmatch(parts[-1]):
             continue
         require(not any(".ethos-tmp" in p or p in {"scratch", "quarantine"} or p.endswith(".lock")
                         for p in parts), f"runtime debris outside canonical local zone: {name}")
