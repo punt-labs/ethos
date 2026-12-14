@@ -704,3 +704,24 @@ func TestRecordTakesTheModeItSawUnderTheLock(t *testing.T) {
 	require.NoError(t, serr)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 }
+
+// Personal disable finds no enabled marker to remove; a peer then enables this
+// checkout and a later write fails. The marker is the peer's, not a file this
+// run removed, so the rollback leaves it.
+func TestDisableLocalRollbackKeepsAPeersEnabledMarker(t *testing.T) {
+	dir := gitRepo(t)
+	_, err := Enable(dir) // shared marker: personal disable writes the disabled marker
+	require.NoError(t, err)
+	on := filepath.Join(dir, resolve.LocalEnabledFile)
+	off := filepath.Join(dir, resolve.LocalDisabledFile)
+	afterLocalMarkerRemoved = func() {
+		require.NoError(t, os.MkdirAll(filepath.Dir(on), 0o755))
+		require.NoError(t, os.WriteFile(on, nil, 0o644))
+		require.NoError(t, os.MkdirAll(off, 0o755)) // the disabled marker cannot be written
+	}
+	t.Cleanup(func() { afterLocalMarkerRemoved = func() {} })
+
+	_, err = DisableLocal(dir)
+	require.Error(t, err, "writing the disabled marker fails")
+	assert.FileExists(t, on, "the peer's marker survives the rollback")
+}

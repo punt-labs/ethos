@@ -42,7 +42,8 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		if err := checkExistingLocalTargets(root, resolve.LocalDisabledFile); err != nil {
 			return rep, err
 		}
-		return rep, removeLocalFile(off)
+		_, rmErr := removeLocalFile(off)
+		return rep, rmErr
 	}
 	p, err := layout.NewRepository(root, root, layout.RecordBlame)
 	if err != nil {
@@ -95,7 +96,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshot(off, marker); err != nil {
 		return rep, err
 	}
-	rmErr := removeLocalFile(off)
+	_, rmErr := removeLocalFile(off)
 	tx.wrote(off)
 	if err := rmErr; err != nil {
 		return rep, err
@@ -171,8 +172,11 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 			return rep, err
 		}
 	}
-	onErr := removeLocalFile(on)
-	tx.wrote(on)
+	removedOn, onErr := removeLocalFile(on)
+	afterLocalMarkerRemoved()
+	if removedOn {
+		tx.wrote(on)
+	}
 	if err := onErr; err != nil {
 		return rep, err
 	}
@@ -181,7 +185,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		tx.wrote(off)
 		return rep, offErr
 	}
-	offErr := removeLocalFile(off)
+	_, offErr := removeLocalFile(off)
 	tx.wrote(off)
 	return rep, offErr
 }
@@ -198,11 +202,12 @@ func ensureMarkerFile(path string, p layout.Policy) error {
 	return writeVendored(path, nil, p)
 }
 
-func removeLocalFile(path string) error {
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return err
+func removeLocalFile(path string) (removed bool, err error) {
+	err = os.Remove(path)
+	if os.IsNotExist(err) {
+		return false, nil
 	}
-	return nil
+	return err == nil, err
 }
 
 func checkExistingLocalTargets(root string, targets ...string) error {
@@ -593,3 +598,7 @@ func ensureTargetLockExclude(root, host, target string, tx *fileTransaction, exi
 	}
 	return ensureLockExcludes(root, tx, existingOnly, rel)
 }
+
+// afterLocalMarkerRemoved is a test seam: it runs once personal disable has
+// looked for the enabled marker, before anything else is written.
+var afterLocalMarkerRemoved = func() {}
