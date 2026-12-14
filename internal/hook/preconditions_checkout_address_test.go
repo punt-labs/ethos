@@ -33,3 +33,24 @@ func TestPreconditions_AddressInTheCheckoutDirectoryDoesNotBlockAbsolutePaths(t 
 	require.NoError(t, err)
 	assert.True(t, deny, "an address below the checkout still blocks")
 }
+
+// TestPreconditions_AddressInTheHomeDirectoryDoesNotBlockAFileOutsideTheCheckout:
+// the writer keeps a path under the user's home as ~/..., so an address in the
+// home directory's own name is not in what a Read recorded. A file outside the
+// checkout, below that home, must be judged on the part below the home.
+func TestPreconditions_AddressInTheHomeDirectoryDoesNotBlockAFileOutsideTheCheckout(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "alice@example.com")
+	require.NoError(t, os.MkdirAll(filepath.Join(home, "notes"), 0o700))
+	t.Setenv("HOME", home)
+	repo := t.TempDir()
+	initGitRepo(t, repo)
+	global := filepath.Join(home, ".punt-labs", "ethos")
+	target := filepath.Join(home, "notes", "n.txt")
+	require.NoError(t, os.WriteFile(target, []byte("n"), 0o600))
+	auditRead(t, repo, global, "sess-home", target)
+
+	reason, deny, err := EvaluatePreconditions(implicitContract(), "Write", map[string]any{"file_path": target}, "sess-home", repo, repo)
+
+	require.NoError(t, err)
+	assert.False(t, deny, "a Write of %q after a Read of it: %s", target, reason)
+}

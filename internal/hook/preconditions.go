@@ -120,13 +120,16 @@ func evaluatePreconditions(contract *mission.Contract, toolName string, toolInpu
 				fmt.Errorf("preconditions[%d]: reading session audit: %w", i, readErr)
 		}
 		for _, path := range paths {
-			// The log keeps a path under the checkout as <repo>/..., so an address in
-			// the checkout's own directory name is not in what a Read recorded.
+			// The log keeps a path under the checkout as <repo>/... and one under the
+			// home as ~/..., so an address in either directory's own name is not in
+			// what a Read recorded. Judge the path as the writer stores it.
 			judged := path
-			if filepath.IsAbs(path) && repoRoot != "" {
-				if rel, ok := relUnder(repoRoot, filepath.Clean(path)); ok {
-					judged = rel
+			if filepath.IsAbs(path) {
+				r, rerr := mission.NewPathRedactor(repoRoot)
+				if rerr != nil {
+					return preconditionMessage(p, i), true, fmt.Errorf("preconditions[%d]: judging the required path: %w", i, rerr)
 				}
+				judged = r.Path(path)
 			}
 			if namesAddress(judged) {
 				return preconditionMessage(p, i) +
