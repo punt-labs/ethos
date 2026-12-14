@@ -297,6 +297,20 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		return nil
 	}
 	var b strings.Builder
+	// Unstaging drops the entry and leaves only a loose object that git collects.
+	// When the work-tree file is gone or differs, that object holds the only copy
+	// of the staged bytes, so the advice first writes it to a local file.
+	var saveDir string
+	for _, f := range found {
+		if !stagedBytesAreAtRisk(run, checkout, f, staged[f].blob) {
+			continue
+		}
+		if saveDir == "" {
+			saveDir = filepath.Join(p.LocalRoot(), "staged-copies")
+			fmt.Fprintf(&b, "\n  mkdir -p %s", shellWord(saveDir))
+		}
+		fmt.Fprintf(&b, "\n  git cat-file blob %s > %s", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob)))
+	}
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
 		// :(literal) names exactly this one.
@@ -316,6 +330,18 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		msg:     fmt.Sprintf("%d %s; the commit is blocked and nothing was changed. %s and commit again:%s", len(found), what, unstage, b.String()),
 		skipped: fmt.Sprintf("%d %s; nothing was published or changed. %s:%s", len(found), what, unstage, b.String()),
 	}
+}
+
+// stagedBytesAreAtRisk reports whether unstaging name would lose the staged
+// bytes: the work-tree file is missing, is not a plain file, or does not hash to
+// blob. A file that cannot be hashed counts as at risk.
+func stagedBytesAreAtRisk(run func(io.Reader, ...string) ([]byte, error), checkout, name, blob string) bool {
+	fi, err := os.Lstat(filepath.Join(checkout, filepath.FromSlash(name)))
+	if err != nil || !fi.Mode().IsRegular() {
+		return true
+	}
+	out, err := run(nil, "hash-object", "--no-filters", "--", name)
+	return err != nil || strings.TrimSpace(string(out)) != blob
 }
 
 // listFailure wraps the failure of an index listing. Only a git that exits with
