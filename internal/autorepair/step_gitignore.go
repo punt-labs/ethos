@@ -29,8 +29,8 @@ func init() {
 
 // runGitignore is the early half: it refreshes the git hooks (a stale seal
 // section can block every commit and must not wait on anything, ethos-fdmx) and
-// makes git ignore the local zone through .git/info/exclude. Items counts
-// exclude files written.
+// makes git ignore the local zone through .git/info/exclude. In personal mode
+// Items counts the exclude files written; in full mode it counts none.
 func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 	var out Outcome
 	if ctx.Err() != nil {
@@ -50,10 +50,18 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 	// the shared .gitignore rule is written by the last step.
 	zone, err := excludeLocalZone(ctx, env)
 	// The exclude file is bookkeeping here, not part of the conversion: Items
-	// keeps counting the tracked .gitignore files the last step writes.
+	// keeps counting the tracked .gitignore files the last step writes. A
+	// failed exclude write is a residual, not a step error: the shared
+	// .gitignore rule is the protection in full mode, and an error here would
+	// block the rewrite and the stamp on every run.
 	out.Residuals = append(out.Residuals, zone.Residuals...)
 	out.Deferred = zone.Deferred
-	return out, err
+	if err != nil {
+		out.Residuals = append(out.Residuals, actionableResidual(stepGitignore, "local-zone-exclude",
+			"the local zone could not be excluded in .git/info/exclude: "+err.Error(),
+			"fix the permissions of .git/info/exclude and its directory, then run any ethos command"))
+	}
+	return out, nil
 }
 
 // runGitignoreRewrite replaces the former managed .gitignore block with the

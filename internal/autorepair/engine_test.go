@@ -943,3 +943,34 @@ func TestOldReleaseStampGetsAFullPassAndKeepsTheSessionsResidual(t *testing.T) {
 	assert.Equal(t, LayoutVersion, s.Version)
 	assert.True(t, hasSessionsResidual(s.Residual), "the residual is back under gitignore-rewrite: %v", s.Residual)
 }
+
+// In full mode the shared .gitignore rule is the protection, so a failed write
+// of .git/info/exclude is a residual, not a step error: the stamp still lands
+// instead of the whole repair repeating forever.
+func TestUnwritableExcludeIsAResidualInFullMode(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	info := filepath.Join(r.store, ".git", "info")
+	require.NoError(t, os.MkdirAll(info, 0o755))
+	require.NoError(t, os.Chmod(info, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(info, 0o755) })
+	if f, err := os.CreateTemp(info, "probe"); err == nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		t.Skip("directory permissions are not enforced")
+	}
+	policy, err := r.roots.Layout()
+	require.NoError(t, err)
+
+	_, err = Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+	s, err := ReadStamp(RepositoryStampPath(policy))
+	require.NoError(t, err, "the stamp is written")
+	assert.True(t, s.Current())
+	assert.True(t, slices.ContainsFunc(s.Residual, func(rs Residual) bool {
+		return rs.Step == stepGitignore && rs.ID == "local-zone-exclude" && strings.Contains(rs.Reason, "exclude")
+	}), "the residual names the exclude: %v", s.Residual)
+	data, rerr := os.ReadFile(filepath.Join(r.store, ".gitignore"))
+	require.NoError(t, rerr)
+	assert.Contains(t, string(data), ".punt-labs/local/", "the shared rule is still written")
+}
