@@ -137,7 +137,7 @@ func TestScrubFilesDeferring_RedactsByShapeAndByName(t *testing.T) {
 }
 
 // TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode is why the upgrade
-// cannot patch matched bytes in the raw file: a tool grant that holds a
+// decodes the record before it patches: a tool grant that holds a
 // credential-looking name (Bash(gh auth token:*)) is acted on and must stay,
 // while the same text in prose is redacted. Only the decoded document knows
 // which field a string is in.
@@ -181,6 +181,23 @@ func TestScrubFilesDeferring_AnchorNameIsRedacted(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{rel}, res.Changed)
 	assert.NotContains(t, readFileRel(t, repo, rel), ghp)
+}
+
+// TestScrubFilesDeferring_ValidatesUnchangedRecords: a record the redaction
+// does not change is still judged by the writer's checks. One with a field this
+// ethos does not know is reported as refused (a residual), and left as it was.
+func TestScrubFilesDeferring_ValidatesUnchangedRecords(t *testing.T) {
+	p, repo, global := deferFixture(t)
+	rel := ".punt-labs/ethos/missions/m-2026-09-06-001/results.yaml"
+	in := strings.Replace(nonCanonicalResults, "      prose: |", "      bogus_field: x\n      prose: |", 1)
+	require.NotEqual(t, nonCanonicalResults, in)
+	writeTree(t, repo, map[string]string{rel: in})
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{rel})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrGuardRefused)
+	assert.Equal(t, 1, res.Refused)
+	assert.Empty(t, res.Changed)
+	assert.Equal(t, in, readFileRel(t, repo, rel))
 }
 
 // nonCanonicalResults is a committed results.yaml in an older encoding: no

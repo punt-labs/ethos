@@ -19,13 +19,14 @@ func init() { Register(Step{Name: "scrub-records", Scope: ScopeRepository, Run: 
 // It runs the full redaction pass a writer runs, credentials matched by shape
 // or by name, home paths and addresses. A record in which nothing is redacted
 // is not touched, so it stays byte for byte as committed, in whatever encoding
-// it has. A record in which something is redacted is rewritten whole in the
-// canonical encoding (it may gain a field such as files_changed: [] and lose
-// redundant quotes); patching only the matched bytes is not possible for the
-// structured records, because redaction depends on each field's mode (a tool
-// grant such as Bash(gh auth token:*) is kept, a prose field is not), which
-// only the decoded document knows. The structured walkers also replace the
-// value under a credential-named key whole (DES-080 amendment, PL-2173).
+// it has. In a record in which something is redacted, only the bytes of the
+// redacted values change: the record is decoded so each field gets its own mode
+// (a tool grant such as Bash(gh auth token:*) is kept, a prose field is not),
+// and the scalars that changed are patched at their source position. A record
+// that cannot be patched provably (an anchor, a multi-line scalar, a list under
+// a credential-named key) is re-encoded in the canonical encoding. The
+// structured walkers also replace the value under a credential-named key whole
+// (DES-080 amendment, PL-2173).
 //
 // A record whose writer lock is held, or a budget that ends before every record
 // is visited, defers the rest to the next run. A record that cannot be redacted

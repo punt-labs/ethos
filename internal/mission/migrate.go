@@ -1024,7 +1024,10 @@ func (w *yamlRedactor) walkMapping(n *yaml.Node, t reflect.Type, mode redactMode
 			w.check(k.Value, "(a key)", false)
 		}
 		if km != modeKeep && k.Kind == yaml.ScalarNode && redact.IsSecretKey(k.Value) && secretYAMLValue(val) {
-			*val = yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: redact.SecretToken}
+			// The comments around the value stay, redacted as any comment is.
+			*val = yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: redact.SecretToken,
+				HeadComment: val.HeadComment, LineComment: val.LineComment, FootComment: val.FootComment}
+			w.comments(val)
 			w.changed = true
 			continue
 		}

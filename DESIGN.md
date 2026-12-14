@@ -14101,7 +14101,7 @@ records: `id-token: write` (a GitHub Actions permission), `?token= from access l
 (a query parameter named in prose), and, through a value match that ran on past the
 value, a closing backtick, a line break and the words after it. The upgrade also
 re-encoded every record it visited, so a record with nothing to redact gained
-`files_changed: []` and lost quotes. The edits landed in reviewed, committed history.
+`files_changed: []` and lost quotes and comments. The edits landed in reviewed, committed history.
 
 **Why the run-to-run difference.** The scrub runs only when the layout stamp
 (`<store>/.punt-labs/local/ethos/layout.yaml`) is absent or older, and the stamp is
@@ -14121,15 +14121,34 @@ whatever encoding it has, and running the upgrade twice leaves `git status` clea
 redact a record committed before DES-080; reporting a name match without redacting it
 would leave a credential in the tree for good.
 
-**What is rewritten, exactly.** A record that holds a credential is re-encoded whole
-in the canonical encoding (it may gain `files_changed: []` and lose redundant quotes);
-the matched bytes are not patched in the raw file. Redaction depends on the field a
-string is in: a tool grant such as `Bash(gh auth token:*)` is acted on and keeps its
-text, the same words in prose are redacted (`TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode`),
-and YAML folding, quoting and escapes mean a raw span is not the value. Key-based
-redaction still runs in the structured walkers: the value under a credential-named
-key is replaced whole. A credential that appears only in a YAML anchor name counts as
-a change, because expanding aliases drops the anchor.
+**What is rewritten, exactly.** The upgrade changes the bytes of the values it
+redacts and no others. It decodes the record (YAML into a node tree, each JSONL line
+into an ordered tree), applies the field-aware redaction to the node values, and for
+each scalar that changed rewrites only that scalar's source bytes, found by its line
+and column and its quoting style: plain and single-quoted text is spliced in place;
+a double-quoted string or a JSON string literal is spliced between its escapes, so
+`é` and `\/` elsewhere in the string survive; a literal or folded block scalar
+has the changed lines replaced and keeps its indentation; a comment is patched in
+place. Quotes, comments, key order, spacing and the other lines of the file are
+identical, a record never gains `files_changed: []`, and a second run changes
+nothing. The patched file is parsed again and compared with the redacted tree before
+it is written, so a wrong reading of the source is never installed.
+
+Field-aware redaction is why the decoded tree is used and not a regex over the file:
+a tool grant such as `Bash(gh auth token:*)` is acted on and keeps its text, the same
+words in prose are redacted (`TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode`).
+Where a patch cannot be proven, the record is re-encoded whole in the canonical
+encoding instead, and the credential is still removed. That happens for a document
+with an anchor or alias, a credential-named key that holds a list or a mapping, a
+plain, quoted or folded scalar that spans lines in the source, a scalar with an
+explicit tag, a comment whose text is not unique in the file, and a block scalar
+whose lines the parser joined (`TestPatchYAMLDoc_FallsBackToReencoding` pins each). A
+credential that appears only in a YAML anchor name counts as a change, because
+expanding aliases drops the anchor.
+
+The record is judged by the writer's checks (home paths in kept fields, unknown
+fields) whether or not the redaction changed it, so such a record is reported as a
+residual as before; it is not rewritten for that.
 
 **Matcher fixes (same change), in `redact.SecretsString`.** The false positives are
 fixed in the matchers, not by skipping the name pass. A bare value ends at whitespace
@@ -14140,9 +14159,13 @@ punctuation; an empty query value (`?token=&next=1`) is not an assignment. `id-t
 write|read|none` is a permission in any case, quoting, dotted path, JSON key or `=`
 form. `?token= from` is prose only when the word is on a short list of English
 function words (the PL-1843 case); any other word after the space (`?token= abcdef`)
-is redacted. `Bearer` followed by a run of lowercase letters and dashes is a phrase,
-not a token. Pinned in `internal/redact/falsepos_test.go` and
-`internal/mission/scrub_ordinary_test.go`.
+is redacted. `Bearer` followed by a value is redacted unless the value is a hyphenated
+phrase of scheme words (`authentication-scheme-description`); an opaque lowercase token
+is redacted. A backtick inside a credential ends it only where nothing of the match
+follows or a blank does (`abc`/rest`, `abc`:rest` and `abc`.more` are taken whole), and
+a quoted value ends at its own quote. An `Authorization` value is redacted whatever
+its shape, bare or quoted, TOML, YAML or JSON. Pinned in
+`internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
 
 ---
 
