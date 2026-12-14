@@ -852,3 +852,37 @@ func TestRecordTreatsAModeChangeBetweenEditsAsAPeerWrite(t *testing.T) {
 	assert.Contains(t, failure.Error(), "another process wrote it between two edits")
 	assert.Contains(t, readFile(t, host), "@b.md", "rollback overwrote a file a peer changed between edits")
 }
+
+// Import-only rollback removes the line from the file ethos wrote. A host link
+// repointed since resolves to a second file this run never wrote; its import is
+// left alone and the error says why.
+func TestImportRollbackLeavesASecondTargetOfARepointedLink(t *testing.T) {
+	root := physicalTempDir(t)
+	gitRun(t, root, "init", "-q")
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	a, b := filepath.Join(root, "a.md"), filepath.Join(root, "b.md")
+	host := filepath.Join(root, "CLAUDE.local.md")
+	require.NoError(t, os.WriteFile(a, []byte("a\n"), 0o644))
+	require.NoError(t, os.WriteFile(b, []byte("b\n@a.md\n"), 0o644)) // a pre-existing import of the same line
+	if err := os.Symlink("a.md", host); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshotShared(host))
+	edit, err := claudemd.RegisterEdit(host, "@a.md", claudemd.WithRepository(p))
+	require.NoError(t, err)
+	require.Equal(t, a, edit.Path)
+	require.NoError(t, tx.recordImport(host, "@a.md", edit, nil))
+
+	// A peer edits a.md, so the rollback takes the import-only path, and the
+	// link is repointed to b.md.
+	require.NoError(t, os.WriteFile(a, []byte(readFile(t, a)+"peer\n"), 0o644))
+	require.NoError(t, os.Remove(host))
+	require.NoError(t, os.Symlink("b.md", host))
+
+	failure := errors.New("later failure")
+	tx.finish(&failure)
+	assert.Equal(t, "b\n@a.md\n", readFile(t, b), "the import in a file ethos never wrote was removed")
+	assert.Contains(t, failure.Error(), a)
+}

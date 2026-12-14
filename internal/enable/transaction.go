@@ -389,7 +389,10 @@ func (t *fileTransaction) removeImportLine(s fileSnapshot, w writtenFile) error 
 	if bytes.Contains(s.data, []byte(w.importLine)) {
 		return fmt.Errorf("left %s as it is: it held %s before this run and has changed since", s.path, w.importLine)
 	}
-	_, err := claudemd.DeregisterEdit(w.lockHost, w.importLine, claudemd.WithRepository(t.p))
+	_, err := claudemd.DeregisterEdit(w.lockHost, w.importLine, claudemd.WithRepository(t.p), claudemd.OnlyTarget(s.path))
+	if errors.Is(err, claudemd.ErrTargetMoved) {
+		return fmt.Errorf("left %s as it is: it changed after ethos wrote it, and %s now resolves to another file, whose import this run did not add: %w", s.path, w.lockHost, err)
+	}
 	if err != nil {
 		return fmt.Errorf("removing %s from %s: %w", w.importLine, s.path, err)
 	}

@@ -215,6 +215,9 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 	if err != nil {
 		return layout.FileEdit{}, err
 	}
+	if only := onlyTarget(opts); only != "" && only != real {
+		return layout.FileEdit{}, fmt.Errorf("%s %w: it resolves to %s, not %s; nothing was changed", escapeControl(path), ErrTargetMoved, escapeControl(real), escapeControl(only))
+	}
 	edit := layout.FileEdit{Path: real}
 	if _, err := os.Lstat(real); os.IsNotExist(err) {
 		return edit, nil // nothing to remove, and no lock litter for it
