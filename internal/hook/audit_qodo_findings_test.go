@@ -82,3 +82,35 @@ func TestSealRefusesAConflictedPublicationPath(t *testing.T) {
 	assert.Contains(t, err.Error(), rel)
 	assert.Equal(t, before, gitOK(t, root, "ls-files", "-s", "--", rel), "the conflict stages are intact")
 }
+
+// TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex: only git's own
+// pre-commit hook may work on an index.lock that git holds. A standalone seal
+// whose GIT_INDEX_FILE merely ends in ".lock" takes that file's own lock like
+// any other index, so a process holding it makes the seal defer.
+func TestStandaloneSealDoesNotTrustAnAlternateLockNamedIndex(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "source.txt"), []byte("x\n"), 0o600))
+	gitOK(t, root, "add", "source.txt")
+	alt := filepath.Join(root, ".git", "alt-index.lock")
+	index, err := os.ReadFile(filepath.Join(root, ".git", "index"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(alt, index, 0o600))
+	holder := alt + ".lock" // another process holds the alternate index
+	require.NoError(t, os.WriteFile(holder, nil, 0o600))
+	t.Setenv("GIT_INDEX_FILE", alt)
+
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+	before := gitOK(t, root, "ls-files", "-s")
+
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.ErrorContains(t, err, "index.lock", "the seal must defer to the holder of the lock")
+	assert.Equal(t, before, gitOK(t, root, "ls-files", "-s"), "the alternate index is unchanged")
+}

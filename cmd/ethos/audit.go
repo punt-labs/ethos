@@ -239,6 +239,8 @@ func runAuditSeal(out, errOut io.Writer) error {
 // from its flags; the pre-commit hook passes commitContext alone.
 type sealFlags struct {
 	dryRun, verbose, commitContext bool
+	// gitHook is set only when git's pre-commit hook runs the seal.
+	gitHook bool
 }
 
 // sealRepository seals every repository stream under the given options.
@@ -268,6 +270,7 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 		Verbose:   f.verbose,
 		Out:       out,
 		StartDate: sessionStartDateResolver(),
+		GitHook:   f.gitHook,
 	}
 	if f.commitContext {
 		opts.CommitBudget = 5 * time.Second

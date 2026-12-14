@@ -178,6 +178,9 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	// a candidate index while index.lock is held, and installed together, so
 	// no other git process can stage between any two of them.
 	tx := audit.BeginIndexTx(p)
+	if opts.GitHook {
+		tx = audit.BeginHookIndexTx(p)
+	}
 	defer tx.Close()
 	verify := func(env []string) error {
 		for _, c := range checks {

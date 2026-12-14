@@ -157,7 +157,7 @@ func TestSealLeavesTheIndexUnchangedWhenVerificationFails(t *testing.T) {
 				return names
 			}
 			dirBefore := entries()
-			opts := SealOptions{StartDate: func(string) string { return "2026-11-04" }}
+			opts := SealOptions{StartDate: func(string) string { return "2026-11-04" }, GitHook: mode == "index held by git"}
 			opts.beforeStage = func() {
 				path := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(100, 100))
 				require.NoError(t, os.WriteFile(path, []byte(row("Other")), 0o600))

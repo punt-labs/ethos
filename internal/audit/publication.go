@@ -50,11 +50,25 @@ type IndexTx struct {
 	cand     string
 	env      []string
 	started  bool
+	// inGitHook is set only for git's pre-commit hook, which may be handed the
+	// index lock git holds as GIT_INDEX_FILE.
+	inGitHook bool
 }
 
-// BeginIndexTx returns a transaction on the index of the checkout of p.
+// BeginIndexTx returns a transaction on the index of the checkout of p. It
+// takes the lock of whatever index GIT_INDEX_FILE names, however that file is
+// named.
 func BeginIndexTx(p layout.Policy) *IndexTx {
 	return &IndexTx{p: p, checkout: filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))}
+}
+
+// BeginHookIndexTx is BeginIndexTx for git's own pre-commit hook, the one
+// caller that may find the index lock already held by the git process that
+// started it. Only the hook entry point knows that; a file name never does.
+func BeginHookIndexTx(p layout.Policy) *IndexTx {
+	t := BeginIndexTx(p)
+	t.inGitHook = true
+	return t
 }
 
 // Checkout is the directory git runs in.
@@ -152,14 +166,15 @@ func (t *IndexTx) start() error {
 }
 
 // heldByGit reports whether GIT_INDEX_FILE names an index lock git itself
-// holds. `git commit -a`, `-i` and `<paths>` run pre-commit with GIT_INDEX_FILE
+// holds. Only git's pre-commit hook (inGitHook) can have been handed one; any
+// other caller locks the file it names. `git commit -a`, `-i` and `<paths>` run pre-commit with GIT_INDEX_FILE
 // at .git/index.lock or at a .git/next-index-*.lock, which no other process can
 // stage into; a plain commit sets it to the ordinary index, which git has
 // released, and that one is locked here. A file that is not the ordinary index
 // and ends in ".lock" is git's. It returns that file, made absolute.
 func (t *IndexTx) heldByGit() (string, bool, error) {
 	file, ok := os.LookupEnv("GIT_INDEX_FILE")
-	if !ok || !strings.HasSuffix(file, ".lock") {
+	if !t.inGitHook || !ok || !strings.HasSuffix(file, ".lock") {
 		return "", false, nil
 	}
 	// git rev-parse --git-path index follows GIT_INDEX_FILE, so ask without it.

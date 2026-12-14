@@ -14445,8 +14445,10 @@ A plain `git commit` does not hold the lock for the hook: it releases
 `index.lock` before it runs `pre-commit` (GIT_INDEX_FILE is the ordinary
 index), so the seal takes the lock itself. `git commit -a`, `-i` and `<paths>`
 do hold it and set GIT_INDEX_FILE to `.git/index.lock` or a
-`.git/next-index-*.lock`; when GIT_INDEX_FILE is not the ordinary index and ends
-in `.lock`, the transaction takes no second lock but still works on a private
+`.git/next-index-*.lock`; when the seal runs as git's pre-commit hook
+(`ethos hook pre-commit` sets `SealOptions.GitHook`, a standalone seal never
+does, whatever its GIT_INDEX_FILE is called) and GIT_INDEX_FILE is not the
+ordinary index and ends in `.lock`, the transaction takes no second lock but still works on a private
 copy of that file, which `Commit` renames over it, so a rejected stage leaves
 the hook's index as git wrote it. In both modes the copy is
 `<index>.ethos-candidate-*`, created beside the index with O_EXCL so the rename

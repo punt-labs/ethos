@@ -24,6 +24,10 @@ type SealOptions struct {
 	// An existing archive directory wins; otherwise an empty result falls back
 	// to the first live line's date, then now.
 	StartDate func(sessionID string) string
+	// GitHook is set only by git's pre-commit hook entry point. The index lock
+	// git holds during `git commit -a`, `-i` or `<paths>` is then the
+	// GIT_INDEX_FILE the seal works from; a standalone seal never assumes it.
+	GitHook bool
 
 	checkpointHistory bool
 	beforePublication func()
