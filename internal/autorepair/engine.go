@@ -987,6 +987,9 @@ func hasActionable(rs []Residual) bool {
 // still holds the legacy block. An unreadable file counts as present: the block
 // is not proven gone.
 func legacyBlockPresent(roots resolve.Located) bool {
+	if roots.Err() != nil {
+		return true // the block is not proven gone
+	}
 	for _, root := range []string{roots.Checkout, roots.Store} {
 		if root == "" {
 			continue

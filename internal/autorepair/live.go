@@ -19,8 +19,11 @@ import (
 // ignore and local-zone files the index tracks. Where ethos is off, or the
 // checkout is not a git repository, there is nothing to check.
 func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
+	if roots.Err() != nil {
+		return nil // the located failure has its own doctor row
+	}
 	checkout := roots.Checkout
-	if checkout == "" || roots.CheckoutErr != nil {
+	if checkout == "" {
 		return nil
 	}
 	if _, err := os.Lstat(filepath.Join(checkout, ".git")); err != nil {
