@@ -107,7 +107,8 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 	}
 	edit := layout.FileEdit{Path: real}
 	err = withTargetLocks(path, real, func() error {
-		if err := recheck(path, real); err != nil {
+		phys, err := recheck(path, real)
+		if err != nil {
 			return err
 		}
 		data, err := readIfExists(real)
@@ -135,7 +136,7 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 			}
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
-		if err := writeAtomic(real, path, out, mode, policies...); err != nil {
+		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			edit.Changed = errors.As(err, &applied)
 			return err
@@ -208,7 +209,8 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 		return edit, nil // nothing to remove, and no lock litter for it
 	}
 	err = withTargetLocks(path, real, func() error {
-		if err := recheck(path, real); err != nil {
+		phys, err := recheck(path, real)
+		if err != nil {
 			return err
 		}
 		data, err := readIfExists(real)
@@ -235,7 +237,7 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 			out = append(out, l...)
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
-		if err := writeAtomic(real, path, out, mode, policies...); err != nil {
+		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			edit.Changed = errors.As(err, &applied)
 			return err
@@ -527,15 +529,37 @@ func withLock(host string, fn func() error) error {
 // between the early link check and the write.
 var afterLock func()
 
+// beforeInstall is a test seam, called just before the staged file is renamed
+// into place, to change the target's directory after it was checked.
+var beforeInstall func()
+
 // recheck resolves path again under the lock and refuses when it no longer
 // names the file that was checked before the lock was taken.
-func recheck(path, real string) error {
+func recheck(path, real string) (string, error) {
 	now, _, err := resolveTarget(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if now != real {
-		return fmt.Errorf("%s changed from %s to %s while it was being locked; nothing was changed", path, escapeControl(real), escapeControl(now))
+		return "", fmt.Errorf("%s changed from %s to %s while it was being locked; nothing was changed", path, escapeControl(real), escapeControl(now))
+	}
+	phys, err := filepath.EvalSymlinks(filepath.Dir(real))
+	if err != nil {
+		return "", fmt.Errorf("resolving directory of %s: %w", escapeControl(real), plainErr(err))
+	}
+	return phys, nil
+}
+
+// sameDirectory fails when the directory real sits in no longer resolves to
+// phys, the physical directory the guide's containment was checked against: a
+// parent swapped for a link would carry the install out of the checkout.
+func sameDirectory(real, phys string) error {
+	now, err := filepath.EvalSymlinks(filepath.Dir(real))
+	if err != nil {
+		return fmt.Errorf("resolving directory of %s: %w", escapeControl(real), plainErr(err))
+	}
+	if now != phys {
+		return fmt.Errorf("the directory of %s changed from %s to %s during the edit: %w", escapeControl(real), escapeControl(phys), escapeControl(now), ErrLinkEscapes)
 	}
 	return nil
 }
@@ -556,7 +580,7 @@ func createTemp(real, logical string, policies ...layout.Policy) (*os.File, erro
 // renames it over real. The rename is atomic on POSIX, so no reader ever
 // sees a torn file. Cross-device rename is a pre-commit error, never a reason
 // to fall back beside the host. logical is the caller's path; see createTemp.
-func writeAtomic(real, logical string, data []byte, mode os.FileMode, policies ...layout.Policy) error {
+func writeAtomic(real, logical string, data []byte, mode os.FileMode, phys string, policies ...layout.Policy) error {
 	tmp, err := createTemp(real, logical, policies...)
 	if err != nil {
 		return fmt.Errorf("creating staging file for %s: %w", logical, err)
@@ -584,8 +608,17 @@ func writeAtomic(real, logical string, data []byte, mode os.FileMode, policies .
 			return fmt.Errorf("setting mode on %s: %w", name, err)
 		}
 	}
+	if beforeInstall != nil {
+		beforeInstall()
+	}
+	if err := sameDirectory(real, phys); err != nil {
+		return fmt.Errorf("%w; nothing was installed", err)
+	}
 	if err := os.Rename(name, real); err != nil {
 		return fmt.Errorf("renaming %s to %s: %w", name, real, err)
+	}
+	if err := sameDirectory(real, phys); err != nil {
+		return fmt.Errorf("%w; the install may have landed elsewhere", err)
 	}
 	if len(policies) > 0 {
 		if err := syncHostDestination(policies[0], real); err != nil {

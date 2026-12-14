@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 // TED-15 link-contained: a host symlink may resolve only to a file in the
@@ -506,4 +508,31 @@ func TestLinkedHostEditWaitsForTheTargetsLock(t *testing.T) {
 	require.NoError(t, <-holderDone)
 	require.NoError(t, <-done)
 	assert.Contains(t, read(t, target), canonical)
+}
+
+// The target's directory is checked under the lock, but the replacement lands
+// by name later. A directory swapped for a link in between must not carry the
+// edit out of the checkout: the install fails and the outside file is intact.
+func TestInstallRefusesAParentSwappedForALink(t *testing.T) {
+	repo := physicalTempDir(t)
+	outside := physicalTempDir(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "docs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "docs", "AGENTS.md"), []byte("# a\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "AGENTS.md"), []byte("outside\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(filepath.Join("docs", "AGENTS.md"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	beforeInstall = func() {
+		require.NoError(t, os.Rename(filepath.Join(repo, "docs"), filepath.Join(repo, "docs.moved")))
+		require.NoError(t, os.Symlink(outside, filepath.Join(repo, "docs")))
+	}
+	t.Cleanup(func() { beforeInstall = nil })
+
+	p, perr := layout.NewRepository(repo, repo, layout.RecordBlame)
+	require.NoError(t, perr)
+	_, err := Register(link, canonical, WithRepository(p))
+	require.Error(t, err)
+	assert.Equal(t, "outside\n", read(t, filepath.Join(outside, "AGENTS.md")), "nothing landed outside")
+	assert.Equal(t, "# a\n", read(t, filepath.Join(repo, "docs.moved", "AGENTS.md")))
 }
