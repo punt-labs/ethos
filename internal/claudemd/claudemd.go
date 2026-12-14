@@ -431,6 +431,11 @@ func lockPathFor(host string) (string, error) {
 	return layout.HostLockPath(abs), nil
 }
 
+// WithLock runs fn while holding the mandated sibling lock of host, for a
+// caller (rollback) that must edit a host file under the same exclusion.
+// fn does not run when the lock cannot be taken.
+func WithLock(host string, fn func() error) error { return withLock(host, fn) }
+
 // withLock runs fn while holding the sibling lock of the host path as written.
 func withLock(host string, fn func() error) error {
 	lockPath, err := lockPathFor(host)

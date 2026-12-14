@@ -35,6 +35,37 @@ func lockLitter(t *testing.T, root, path, name string) bool {
 	return err != nil
 }
 
+// Rollback must not wipe another tool's edit: a shared file that changed after
+// ethos wrote it is left as the other tool made it, and the error says so.
+func TestRollbackLeavesAFileAnotherToolEdited(t *testing.T) {
+	root := gitRepo(t)
+	settings := filepath.Join(root, ".claude", "settings.json")
+	failure := errors.New("refresh failed")
+	_, err := EnableTo(root, root, Options{
+		BeforeMarker: func(*Report, func(string) error) error {
+			require.NoError(t, os.WriteFile(settings, []byte(`{"othertool":true}`+"\n"), 0o644))
+			return failure
+		},
+	})
+	require.ErrorIs(t, err, failure)
+	assert.Contains(t, err.Error(), "changed after ethos wrote it")
+	assert.Contains(t, err.Error(), settings)
+	assert.Equal(t, `{"othertool":true}`+"\n", readFile(t, settings))
+}
+
+// A file ethos wrote and nobody touched is still rolled back.
+func TestRollbackStillRestoresAFileNobodyElseTouched(t *testing.T) {
+	root := gitRepo(t)
+	settings := filepath.Join(root, ".claude", "settings.json")
+	failure := errors.New("refresh failed")
+	_, err := EnableTo(root, root, Options{
+		BeforeMarker: func(*Report, func(string) error) error { return failure },
+	})
+	require.ErrorIs(t, err, failure)
+	assert.NoFileExists(t, settings)
+	assert.NoFileExists(t, filepath.Join(root, "CLAUDE.md"))
+}
+
 // A failed run rolls back what it wrote. The sibling locks it created are
 // among those files: left behind they show in git status.
 func TestFailedProjectEnableRemovesTheLocksItCreated(t *testing.T) {

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
@@ -43,6 +45,29 @@ func snapshotFile(path string) (s fileSnapshot, err error) {
 type fileTransaction struct {
 	p     layout.Policy
 	files []fileSnapshot
+	// written is what ethos left in each shared host file, keyed by the file.
+	// Rollback restores such a file only while it still holds those bytes, so it
+	// never wipes an edit another tool made after ethos wrote.
+	written map[string]writtenFile
+}
+
+type writtenFile struct {
+	lockHost string // the host path as written, whose sibling lock guards the file
+	state    fileSnapshot
+}
+
+// wrote records the current state of path as ethos's own write. lockHost is
+// the host path as written (the lock is named from it, not from a link target).
+func (t *fileTransaction) wrote(lockHost, path string) error {
+	s, err := snapshotFile(path)
+	if err != nil {
+		return fmt.Errorf("recording %s after writing it: %w", path, err)
+	}
+	if t.written == nil {
+		t.written = map[string]writtenFile{}
+	}
+	t.written[path] = writtenFile{lockHost: lockHost, state: s}
+	return nil
 }
 
 func (t *fileTransaction) snapshot(paths ...string) error {
@@ -60,12 +85,52 @@ func (t *fileTransaction) finish(cause *error) {
 	if *cause == nil {
 		return
 	}
-	for i := len(t.files) - 1; i >= 0; i-- {
-		s := t.files[i]
-		if err := s.restore(t.p); err != nil {
-			*cause = errors.Join(*cause, fmt.Errorf("restoring %s: %w", s.path, err))
+	// Locks last: restoring a host takes its lock, which would recreate one
+	// the rollback had already removed.
+	for _, locks := range []bool{false, true} {
+		for i := len(t.files) - 1; i >= 0; i-- {
+			s := t.files[i]
+			if strings.HasSuffix(s.path, ".punt-import.lock") != locks {
+				continue
+			}
+			if err := t.restore(s); err != nil {
+				*cause = errors.Join(*cause, fmt.Errorf("restoring %s: %w", s.path, err))
+			}
 		}
 	}
+}
+
+// restore rolls s back. A file ethos recorded as its own write is restored
+// under its sibling lock and only while it is unchanged since; otherwise it is
+// left alone and the error says why. Where the lock cannot be taken (Windows),
+// the check still runs, unlocked.
+func (t *fileTransaction) restore(s fileSnapshot) error {
+	w, ok := t.written[s.path]
+	if !ok {
+		return s.restore(t.p)
+	}
+	var err error
+	ran := false
+	lockErr := claudemd.WithLock(w.lockHost, func() error {
+		ran = true
+		err = t.restoreIfUnchanged(s, w)
+		return nil
+	})
+	if !ran {
+		err = errors.Join(lockErr, t.restoreIfUnchanged(s, w))
+	}
+	return err
+}
+
+func (t *fileTransaction) restoreIfUnchanged(s fileSnapshot, w writtenFile) error {
+	now, err := snapshotFile(s.path)
+	if err != nil {
+		return err
+	}
+	if now.exists != w.state.exists || now.mode != w.state.mode || !bytes.Equal(now.data, w.state.data) {
+		return fmt.Errorf("left %s as it is: it changed after ethos wrote it, so the rollback does not overwrite it", s.path)
+	}
+	return s.restore(t.p)
 }
 
 func (s fileSnapshot) restore(p layout.Policy) error {

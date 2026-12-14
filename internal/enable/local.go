@@ -2,6 +2,7 @@ package enable
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -76,11 +77,17 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if _, err := claudemd.Register(host, localImport, claudemd.WithRepository(p)); err != nil {
 		return rep, err
 	}
+	if err := tx.wrote(host, host); err != nil {
+		return rep, err
+	}
 	if err := tx.snapshot(filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
 	granted, _, err := claudesettings.RegisterWithEnv(root, PermissionRules, nil, p, claudesettings.Local)
 	if err != nil {
+		return rep, err
+	}
+	if err := tx.wrote(filepath.Join(root, localSettings), filepath.Join(root, localSettings)); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, granted, localSettings, "added ", "all rules already present")
@@ -129,7 +136,15 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	revoked, envRemoved, err := claudesettings.DeregisterWithEnv(root, disableRules, legacyEnvDefaults, p, claudesettings.Local)
+	if errors.Is(err, claudesettings.ErrEnvMalformed) {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("leaving the env block in %s alone, it is malformed: %v", localSettings, err))
+		revoked, envRemoved, err = claudesettings.DeregisterWithEnv(root, disableRules, nil, p, claudesettings.Local)
+	}
 	if err != nil {
+		return rep, err
+	}
+	localSettingsPath := filepath.Join(root, localSettings)
+	if err := tx.wrote(localSettingsPath, localSettingsPath); err != nil {
 		return rep, err
 	}
 	permissionStep(rep, revoked, localSettings, "removed ", "no ethos rules present")
@@ -138,6 +153,9 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	}
 	if _, err := os.Lstat(host); !os.IsNotExist(err) {
 		if _, err := claudemd.Deregister(host, localImport, claudemd.WithRepository(p)); err != nil {
+			return rep, err
+		}
+		if err := tx.wrote(host, host); err != nil {
 			return rep, err
 		}
 	}

@@ -288,6 +288,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
 	}
+	if err := tx.wrote(host, target); err != nil {
+		return rep, err
+	}
 	if added {
 		rep.step("import", "done", "added "+CanonicalImport)
 	} else {
@@ -303,6 +306,10 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	}
 	if _, err := claudesettings.Deregister(repoRoot, legacyPermissionRules, p); err != nil {
 		return rep, fmt.Errorf("removing retired ethos permission rules from .claude/settings.json: %w", err)
+	}
+	settingsPath := filepath.Join(repoRoot, ".claude", "settings.json")
+	if err := tx.wrote(settingsPath, settingsPath); err != nil {
+		return rep, err
 	}
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
@@ -399,12 +406,14 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	defer tx.finish(&resultErr)
 	settings := filepath.Join(repoRoot, ".claude", "settings.json")
 	snaps := []string{settings, layout.HostLockPath(host), layout.HostLockPath(settings)}
+	var hostTarget string
 	if recordOptOut {
-		target, err := gitignoreTarget(host)
+		var err error
+		hostTarget, err = gitignoreTarget(host)
 		if err != nil {
 			return rep, err
 		}
-		snaps = append(snaps, target)
+		snaps = append(snaps, hostTarget)
 	}
 	if err := tx.snapshot(snaps...); err != nil {
 		return rep, err
@@ -430,6 +439,9 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	if err != nil {
 		return rep, fmt.Errorf("removing ethos settings from .claude/settings.json: %w", err)
 	}
+	if err := tx.wrote(settings, settings); err != nil {
+		return rep, err
+	}
 	permissionStep(rep, revoked, ".claude/settings.json", "removed ", "no ethos rules present")
 	if len(envRemoved) > 0 {
 		envStep(rep, envRemoved, "removed ", "")
@@ -438,6 +450,11 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	removed, err := claudemd.Deregister(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, fmt.Errorf("removing import line: %w", err)
+	}
+	if recordOptOut {
+		if err := tx.wrote(host, hostTarget); err != nil {
+			return rep, err
+		}
 	}
 	if removed {
 		rep.step("import", "done", "removed "+CanonicalImport)
