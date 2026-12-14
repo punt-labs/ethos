@@ -10,10 +10,8 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
-	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/mcp"
 	"github.com/punt-labs/ethos/v4/internal/mission"
-	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
@@ -105,29 +103,16 @@ type offKey struct{}
 //     holds the old managed block keeps the full conversion: a personal marker
 //     never gets it, because the conversion rewrites a tracked file (TED-8).
 func repairContext(ctx context.Context, checkout string) context.Context {
-	state, err := resolve.EffectiveEnablement(checkout)
+	mode, err := autorepair.RepairModeFor(checkout)
 	if err != nil {
-		processLogger.Warn("repository repair skipped: the enablement marker cannot be read",
-			"checkout", checkout, "error", err.Error())
+		processLogger.Warn("repository repair skipped: "+err.Error(), "checkout", checkout)
 		return off(ctx)
 	}
-	switch {
-	case state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile:
+	switch mode {
+	case autorepair.RepairFull:
 		return ctx
-	case !state.Enabled && state.DecidingFile != "":
-		return off(ctx) // opted out or locally disabled
-	}
-	if state.Enabled {
-		return autorepair.WithPersonalCheckout(ctx) // a personal marker only
-	}
-	legacy, err := enable.HasLegacyGitignoreBlock(checkout)
-	if err != nil {
-		processLogger.Warn("repository repair skipped: .gitignore cannot be read",
-			"checkout", checkout, "error", err.Error())
-		return off(ctx)
-	}
-	if legacy {
-		return ctx
+	case autorepair.RepairPersonal:
+		return autorepair.WithPersonalCheckout(ctx)
 	}
 	return off(ctx)
 }

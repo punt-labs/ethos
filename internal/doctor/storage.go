@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
-	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
@@ -46,21 +45,28 @@ func CheckStorage(loc resolve.Located, global string) Result {
 			return Result{Name: name, Status: "WARN", Lines: residualLines(residuals),
 				Detail: "repository layout stamp not checked: " + perr.Error()}
 		}
-		rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
-		if errors.Is(rerr, fs.ErrNotExist) && loc.CheckoutErr == nil {
-			state, err := resolve.EffectiveEnablement(loc.Checkout)
-			if err == nil && state.DecidingFile != resolve.ProjectEnabledFile {
-				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
+		// Ask what the next repair asks: where ethos is off it writes no stamp
+		// and doctor expects none; a personal checkout reads the personal
+		// stamp whenever the shared one is not current, as the engine does.
+		mode := autorepair.RepairFull
+		if loc.CheckoutErr == nil && loc.Checkout != "" {
+			if m, merr := autorepair.RepairModeFor(loc.Checkout); merr == nil {
+				mode = m
 			}
 		}
-		missingWhereOff := errors.Is(rerr, fs.ErrNotExist) && offHere(loc)
-		if bad := stampProblem("repository", rs, rerr); bad != "" && !missingWhereOff {
-			return Result{Name: name, Status: "WARN", Lines: residualLines(residuals), Detail: bad}
-		}
-		items += rs.Items
-		residuals = append(residuals, rs.Residual...)
-		if rs.RepairedAt > upgraded {
-			upgraded = rs.RepairedAt
+		if mode != autorepair.RepairOff {
+			rs, rerr := autorepair.ReadStamp(autorepair.RepositoryStampPath(p))
+			if mode == autorepair.RepairPersonal && (rerr != nil || !rs.Current()) {
+				rs, rerr = autorepair.ReadStamp(autorepair.PersonalRepositoryStampPath(p))
+			}
+			if bad := stampProblem("repository", rs, rerr); bad != "" {
+				return Result{Name: name, Status: "WARN", Lines: residualLines(residuals), Detail: bad}
+			}
+			items += rs.Items
+			residuals = append(residuals, rs.Residual...)
+			if rs.RepairedAt > upgraded {
+				upgraded = rs.RepairedAt
+			}
 		}
 	}
 	var act, settled []autorepair.Residual
@@ -152,21 +158,4 @@ func stampProblem(which string, s autorepair.Stamp, err error) string {
 		return fmt.Sprintf("the %s store is at layout v%d, not v%d; see ~/.punt-labs/ethos/logs/ethos.log", which, s.Version, autorepair.LayoutVersion)
 	}
 	return ""
-}
-
-// offHere reports whether ethos is off in the checkout (opted out, never
-// enabled, locally disabled) and nothing is converting it: no repository stamp
-// is expected there, and doctor must not ask for one (TED-23, TED-37). A
-// checkout that still holds the legacy .gitignore block is being converted, so
-// its stamp is checked. An unreadable marker is not "off".
-func offHere(loc resolve.Located) bool {
-	if loc.CheckoutErr != nil || loc.Checkout == "" {
-		return false
-	}
-	state, err := resolve.EffectiveEnablement(loc.Checkout)
-	if err != nil || state.Enabled {
-		return false
-	}
-	legacy, err := enable.HasLegacyGitignoreBlock(loc.Checkout)
-	return err == nil && !legacy
 }

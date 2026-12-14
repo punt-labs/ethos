@@ -75,8 +75,8 @@ func TestCheckStorage(t *testing.T) {
 		stamp := autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 2}
 		require.NoError(t, autorepair.WriteStamp(path, stamp, ensureDir))
 		r := CheckStorage(loc, g)
-		assert.Equal(t, "PASS", r.Status, "a disabled checkout that wrote a personal stamp has no missing stamp")
-		assert.Contains(t, r.Detail, "3 items")
+		assert.Equal(t, "PASS", r.Status, "an off checkout expects no repository stamp, and reads none")
+		assert.Contains(t, r.Detail, "1 items")
 		require.NoError(t, os.WriteFile(filepath.Join(store, resolve.LocalEnabledFile), nil, 0o600))
 		r = CheckStorage(loc, g)
 		assert.Equal(t, "PASS", r.Status)
@@ -112,6 +112,7 @@ func TestCheckStorage(t *testing.T) {
 		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 1})
 		store := phys(t)
 		rs := autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 2, Residual: []autorepair.Residual{{Step: "x", ID: "y", Reason: "z"}}}
+		markShared(t, store)
 		path := filepath.Join(store, ".punt-labs", "local", "ethos", autorepair.StampName)
 		require.NoError(t, autorepair.WriteStamp(path, rs, func(d string) error { return os.MkdirAll(d, 0o700) }))
 		r := CheckStorage(resolve.Located{Store: store, Checkout: store}, g)
@@ -123,6 +124,7 @@ func TestCheckStorage(t *testing.T) {
 		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion, RepairedAt: "2026-11-09T10:00:00Z", Items: 1})
 		store := phys(t)
 		rs := autorepair.Stamp{Version: autorepair.LayoutVersion, RepairedAt: "2026-11-09T10:00:01Z", Items: 2}
+		markShared(t, store)
 		path := filepath.Join(store, ".punt-labs", "local", "ethos", autorepair.StampName)
 		require.NoError(t, autorepair.WriteStamp(path, rs, func(d string) error { return os.MkdirAll(d, 0o700) }))
 		r := CheckStorage(resolve.Located{Store: store, Checkout: store}, g)
@@ -337,5 +339,91 @@ func TestChecksDoNotNudgeWhereEthosIsOff(t *testing.T) {
 			st := CheckStorage(resolve.Located{Store: real, Checkout: real}, g)
 			assert.Equal(t, "PASS", st.Status, st.Detail)
 		})
+	}
+}
+
+// Doctor asks the question the next repair asks (autorepair.RepairModeFor), so
+// it never reports a stamp the next command will not write, and it reads the
+// stamp the engine reads. Each state is a checkout with its stamps on disk.
+func TestCheckStorageAgreesWithRepairInEveryState(t *testing.T) {
+	phys := func(t *testing.T) string {
+		d, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+		return d
+	}
+	touch := func(t *testing.T, root, rel string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, nil, 0o644))
+	}
+	ensureDir := func(d string) error { return os.MkdirAll(d, 0o700) }
+	old := autorepair.Stamp{Version: autorepair.LayoutVersion - 1}
+	current := autorepair.Stamp{Version: autorepair.LayoutVersion, Items: 1}
+	actionable := autorepair.Stamp{Version: autorepair.LayoutVersion, Residual: []autorepair.Residual{{
+		Step: "overlays", ID: "teammate/vox", Class: autorepair.ClassActionable,
+		Reason: "overlay unreadable", Action: "check file permissions"}}}
+	legacyBlock := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/ethos/missions/*/log.jsonl\n"
+
+	for _, tc := range []struct {
+		name         string
+		setup        func(t *testing.T, checkout string)
+		shared, pers *autorepair.Stamp
+		mode         autorepair.RepairMode
+		status       string
+		contains     string
+	}{
+		{"opted out, old shared stamp", func(t *testing.T, c string) { touch(t, c, resolve.ProjectOptOutFile) },
+			&old, nil, autorepair.RepairOff, "PASS", ""},
+		{"locally disabled, old shared stamp", func(t *testing.T, c string) { touch(t, c, resolve.LocalDisabledFile) },
+			&old, nil, autorepair.RepairOff, "PASS", ""},
+		{"opted out with a legacy block and no stamp", func(t *testing.T, c string) {
+			touch(t, c, resolve.ProjectOptOutFile)
+			require.NoError(t, os.WriteFile(filepath.Join(c, ".gitignore"), []byte(legacyBlock), 0o644))
+		}, nil, nil, autorepair.RepairOff, "PASS", ""},
+		{"personal, old shared stamp, actionable personal stamp", func(t *testing.T, c string) { touch(t, c, resolve.LocalEnabledFile) },
+			&old, &actionable, autorepair.RepairPersonal, "WARN", "overlay unreadable"},
+		{"personal, old shared stamp, current personal stamp", func(t *testing.T, c string) { touch(t, c, resolve.LocalEnabledFile) },
+			&old, &current, autorepair.RepairPersonal, "PASS", ""},
+		{"personal, current shared stamp wins", func(t *testing.T, c string) { touch(t, c, resolve.LocalEnabledFile) },
+			&current, &actionable, autorepair.RepairPersonal, "PASS", ""},
+		{"shared, no stamp", func(t *testing.T, c string) { touch(t, c, resolve.ProjectEnabledFile) },
+			nil, nil, autorepair.RepairFull, "WARN", "no layout stamp for the repository store"},
+		{"shared, current stamp", func(t *testing.T, c string) { touch(t, c, resolve.ProjectEnabledFile) },
+			&current, nil, autorepair.RepairFull, "PASS", ""},
+		{"no marker, legacy block, no stamp", func(t *testing.T, c string) {
+			require.NoError(t, os.WriteFile(filepath.Join(c, ".gitignore"), []byte(legacyBlock), 0o644))
+		}, nil, nil, autorepair.RepairFull, "WARN", "no layout stamp for the repository store"},
+	} {
+		for _, linked := range []bool{false, true} {
+			name := tc.name
+			if linked {
+				name += " (linked worktree)"
+			}
+			t.Run(name, func(t *testing.T) {
+				store := phys(t)
+				checkout := store
+				if linked {
+					checkout = phys(t) // markers live in the checkout, stamps in the store
+				}
+				tc.setup(t, checkout)
+				mode, err := autorepair.RepairModeFor(checkout)
+				require.NoError(t, err)
+				require.Equal(t, tc.mode, mode, "the repair decision for this state")
+				g := filepath.Join(phys(t), "g")
+				writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+				loc := resolve.Located{Store: store, Checkout: checkout}
+				p, err := loc.Layout()
+				require.NoError(t, err)
+				if tc.shared != nil {
+					require.NoError(t, autorepair.WriteStamp(autorepair.RepositoryStampPath(p), *tc.shared, ensureDir))
+				}
+				if tc.pers != nil {
+					require.NoError(t, autorepair.WriteStamp(autorepair.PersonalRepositoryStampPath(p), *tc.pers, ensureDir))
+				}
+				r := CheckStorage(loc, g)
+				assert.Equal(t, tc.status, r.Status, r.Detail)
+				assert.Contains(t, r.Detail, tc.contains)
+			})
+		}
 	}
 }
