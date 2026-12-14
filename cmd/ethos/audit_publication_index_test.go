@@ -91,7 +91,7 @@ func TestFullPublicationBlocksADirtyCopyBesideADeletedSimilarChunk(t *testing.T)
 
 	assert.Contains(t, gitIn(t, root, "diff", "--cached", "--name-status"), "R", "the fixture must show git a rename")
 
-	requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(relTo(t, root, next))+"'")
+	requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+filepath.ToSlash(relTo(t, root, next))+"'")
 }
 
 // TestFullPublicationBlocksAStagedEditOfACommittedChunk: a staged edit of a
@@ -135,7 +135,7 @@ func TestFullPublicationBlocksACopyWhoseWorkTreeFileIsGone(t *testing.T) {
 	gitIn(t, root, "add", "--", relTo(t, root, chunk))
 	require.NoError(t, os.Remove(chunk))
 
-	requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(relTo(t, root, chunk))+"'")
+	requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+filepath.ToSlash(relTo(t, root, chunk))+"'")
 }
 
 // TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory: a session
@@ -178,7 +178,7 @@ func TestFullPublicationBlocksCopiesInEveryArchiveDirectory(t *testing.T) {
 		writeFile(t, copyPath, row(ts))
 		gitIn(t, root, "add", "--", relTo(t, root, copyPath))
 		require.NoError(t, os.Remove(copyPath))
-		commands = append(commands, "git rm --cached -- ':(literal)"+filepath.ToSlash(relTo(t, root, copyPath))+"'")
+		commands = append(commands, "git rm --cached -f -- ':(literal)"+filepath.ToSlash(relTo(t, root, copyPath))+"'")
 	}
 
 	requireBlocked(t, root, "a.go", commands...)

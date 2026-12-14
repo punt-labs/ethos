@@ -14433,8 +14433,11 @@ the work tree and never from git's rename detection. Four cases follow.
    control character written as a `"$(printf '\033')"` word, so pasting them into
    a shell unstages exactly that path and prints no terminal sequence
    (`TestStagedAdviceIsSafeToPasteIntoAShell`). The seal
-   changes nothing and prints each path with `git restore --staged <path>`, or
-   `git rm --cached <path>` when HEAD lacks it. The user's bytes stay where they
+   changes nothing and prints each path with `git restore --staged <path>`, which
+   also unstages a path HEAD lacks and a path edited after staging
+   (`TestBlockedCommitAdviceWorksForACopyEditedAfterStaging` runs the printed
+   command). Before the first commit git cannot resolve HEAD, so the command
+   is `git rm --cached -f <path>` there. The user's bytes stay where they
    were in the work tree, the index and the archive
    (`TestSealBlocksAStagedAddressCopyAndChangesNothing`,
    `TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes`,

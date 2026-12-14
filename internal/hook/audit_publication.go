@@ -197,10 +197,6 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			}
 		}
 	}
-	type blocked struct {
-		name   string
-		inHead bool
-	}
 	var names []string
 	for name, e := range staged {
 		// A blob HEAD shares is history. A symlink or a gitlink is no copy of
@@ -211,7 +207,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	var found []blocked
+	var found []string
 	if len(names) > 0 {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -266,8 +262,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		for _, name := range names {
 			ns, kind := auditCopyKind(root, name)
 			if kind == unrecognised || dirty[verdict{staged[name].blob, ns}] {
-				_, inHead := head[name]
-				found = append(found, blocked{name: name, inHead: inHead})
+				found = append(found, name)
 			}
 		}
 	}
@@ -278,11 +273,14 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
 		// :(literal) names exactly this one.
-		word := shellWord(":(literal)" + f.name)
-		if f.inHead {
-			fmt.Fprintf(&b, "\n  git restore --staged -- %s", word)
+		// restore --staged unstages a path HEAD lacks as well, and works when the
+		// work-tree file was edited after staging, where `git rm --cached` refuses.
+		// It cannot resolve an unborn HEAD, so a repository with no commit gets
+		// the forced removal from the index, which has no such limit.
+		if hasHead {
+			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(":(literal)"+f))
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached -- %s", word) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; the user's own command is the only way out
+			fmt.Fprintf(&b, "\n  git rm --cached -f -- %s", shellWord(":(literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	const what = "staged audit copy(ies) hold content the current redaction would change"

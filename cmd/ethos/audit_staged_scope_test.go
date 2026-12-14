@@ -40,7 +40,7 @@ func TestStagedCopyScanCoversEveryAuditPath(t *testing.T) {
 			gitIn(t, root, "add", "-f", "--", rel)
 			require.NoError(t, os.Remove(path))
 
-			out := requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+rel+"'")
+			out := requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+rel+"'")
 
 			assert.True(t, strings.Contains(out, rel), "the advice names the path: %s", out)
 		})
@@ -58,5 +58,5 @@ func TestStagedNearMissAuditNameBlocks(t *testing.T) {
 	gitIn(t, root, "add", "-f", "--", rel)
 	require.NoError(t, os.Remove(path)) // only the index holds it
 
-	requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+rel+"'")
+	requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+rel+"'")
 }

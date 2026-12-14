@@ -140,7 +140,7 @@ func TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree(t *testing.T)
 	edited := strings.Replace(stagedBody, `"event":"note"`, `"event":"note" `, 1)
 	writeFile(t, staged, edited)
 
-	out := requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(stagedRel)+"'")
+	out := requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+filepath.ToSlash(stagedRel)+"'")
 
 	assert.NotContains(t, out, artifactRel, "an artifact file is not an audit copy")
 	body, err := os.ReadFile(staged)
@@ -182,7 +182,7 @@ func TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide(t *testing.T) {
 			require.NoError(t, err)
 			if !committed {
 				gitIn(t, root, "add", "--", oldRel)
-				requireBlocked(t, root, "a.go", "git rm --cached -- ':(literal)"+filepath.ToSlash(oldRel)+"'")
+				requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+filepath.ToSlash(oldRel)+"'")
 				return
 			}
 			commitPlain(t, root, oldRel)

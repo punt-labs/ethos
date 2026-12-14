@@ -236,9 +236,9 @@ func TestSealBlocksAStagedAddressCopyAndChangesNothing(t *testing.T) {
 		inHead      bool
 		wantCommand string
 	}{
-		{"same date, work tree file gone", "2026-11-04", false, false, "git rm --cached -- "},
-		{"older date with no directory", "2026-11-01", false, false, "git rm --cached -- "},
-		{"older date, work tree file present", "2026-11-01", true, false, "git rm --cached -- "},
+		{"same date, work tree file gone", "2026-11-04", false, false, "git rm --cached -f -- "},
+		{"older date with no directory", "2026-11-01", false, false, "git rm --cached -f -- "},
+		{"older date, work tree file present", "2026-11-01", true, false, "git rm --cached -f -- "},
 		{"in HEAD and restaged with an address", "2026-11-04", true, true, "git restore --staged -- "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
