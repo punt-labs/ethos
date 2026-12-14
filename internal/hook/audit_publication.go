@@ -121,7 +121,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	env, err := indexEnv()
 	if err != nil {
-		return &indexUnreadable{err}
+		// A busy index lock, a rev-parse timeout or a failure to read the index
+		// is not "git cannot read the index": it is returned as it is.
+		return err
 	}
 	run := func(stdin io.Reader, args ...string) ([]byte, error) {
 		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin})
@@ -136,13 +138,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	// every stream, whether or not the archive or the work tree knows it.
 	out, err := run(nil, append([]string{"ls-files", "-s", "-z", "--"}, roots...)...)
 	if err != nil {
-		var exit *exec.ExitError
-		// Without a git that runs there is no index to stage into, so publication
-		// is deferred, as for an index git cannot read.
-		if errors.Is(err, exec.ErrNotFound) || (errors.As(err, &exit) && !errors.Is(err, gitenv.ErrTimeout) && !errors.Is(err, gitenv.ErrInterrupted)) {
-			return &indexUnreadable{err}
-		}
-		return fmt.Errorf("listing the staged audit copies: %w", err)
+		return listFailure("listing the staged audit copies", err)
 	}
 	staged := map[string]treeEntry{}
 	for _, rec := range strings.Split(string(out), "\x00") {
@@ -269,6 +265,17 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 	}
 	return &stagedRefusal{b.String()}
+}
+
+// listFailure wraps the failure of an index listing. Only a git that exits with
+// a status (an index it cannot read) or cannot be run at all is indexUnreadable;
+// a timeout or an interrupt stops the seal, as does anything else.
+func listFailure(what string, err error) error {
+	var exit *exec.ExitError
+	if errors.Is(err, exec.ErrNotFound) || (errors.As(err, &exit) && !errors.Is(err, gitenv.ErrTimeout) && !errors.Is(err, gitenv.ErrInterrupted)) {
+		return &indexUnreadable{err}
+	}
+	return fmt.Errorf("%s: %w", what, err)
 }
 
 // stagedRefusal is a refusal the user acts on, as opposed to a failure to read
@@ -488,7 +495,7 @@ func refuseForeignStagingIn(env []string, checkout, file string, data []byte) er
 // resolve it.
 func recordedDiffers(env []string, checkout, name string, data []byte) (bool, error) {
 	git := func(args ...string) ([]byte, error) {
-		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
 	}
 	same := map[string]bool{} // blob id -> holds exactly data
 	holds := func(e treeEntry) (bool, error) {
@@ -507,9 +514,7 @@ func recordedDiffers(env []string, checkout, name string, data []byte) (bool, er
 	}
 	out, err := git("ls-files", "-s", "-z", "--", name)
 	if err != nil {
-		// An index git cannot read is reported by the staging that follows,
-		// which also stages nothing, so there is nothing to overwrite.
-		return false, nil
+		return false, listFailure("listing "+name+" in the index", err)
 	}
 	// "<mode> <blob> <stage>\t<name>", one record per stage. A path in a merge
 	// conflict has stages 1 to 3, and staging the seal's copy would resolve it.
@@ -759,7 +764,15 @@ func nameTaken(p layout.Policy, file string, data []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return recordedDiffers(env, checkout, filepath.ToSlash(rel), data)
+	taken, err := recordedDiffers(env, checkout, filepath.ToSlash(rel), data)
+	var unreadable *indexUnreadable
+	if errors.As(err, &unreadable) {
+		// An index git cannot read stages nothing, so no name is taken yet. The
+		// publication transaction, which checks every path again under the index
+		// lock, refuses with the words for that index.
+		return false, nil
+	}
+	return taken, err
 }
 
 // headHolds reports whether HEAD has an entry at file. A path HEAD holds is
