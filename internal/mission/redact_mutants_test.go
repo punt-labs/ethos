@@ -65,10 +65,10 @@ func Lock() error { _, err := os.OpenFile("l", 0, 0); return err }
 	})
 	t.Run("hollowing out a choke point fails", func(t *testing.T) {
 		reg := registry()
-		reg["internal/p.RedactRecord"] = checkpoint("NewPathRedactor")
+		reg["internal/p.RedactRecord"] = checkpoint("internal/p.NewPathRedactor")
 		got := run(base, reg)
 		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "RedactRecord is registered as redacting but does not call NewPathRedactor")
+		assert.Contains(t, got[0], "RedactRecord is registered as redacting but does not call internal/p.NewPathRedactor")
 	})
 	t.Run("a stale entry fails", func(t *testing.T) {
 		reg := registry()
@@ -92,7 +92,7 @@ func Lock() error { _, err := os.OpenFile("l", 0, 0); return err }
 	t.Run("downstream needs its single registered caller", func(t *testing.T) {
 		reg := registry()
 		reg["internal/p.Inner"] = downstream("WriteRecord", "only WriteRecord calls it")
-		reg["internal/p.WriteRecord"] = checkpoint("RedactRecord")
+		reg["internal/p.WriteRecord"] = checkpoint("internal/p.RedactRecord")
 		assert.Empty(t, run(base, reg))
 		got := strings.Join(run(base+"\nfunc Other(b []byte) { _ = Inner(b) }\n", reg), "\n")
 		assert.Contains(t, got, "must have internal/p.WriteRecord as its only caller")
@@ -294,11 +294,11 @@ func openIt() (*os.File, error) { return os.OpenFile("l", 0, 0) }
 			case strings.HasPrefix(row.name, "I "):
 				reg["internal/p.Ok"] = exempt("test: the first name of the group")
 			case strings.HasPrefix(row.name, "E "):
-				reg["internal/p.Helper"] = checkpoint("Inner") // a checkpoint that passes its payload on, with no index
+				reg["internal/p.Helper"] = checkpoint("internal/p.Inner") // a checkpoint that passes its payload on, with no index
 			case strings.HasPrefix(row.name, "E1"):
 				reg["internal/p.Helper"] = exempt("claimed to write nothing tracked")
 			case strings.HasPrefix(row.name, "E2"):
-				reg["internal/p.Helper"] = guardOnly("claimed guarded", "Inner")
+				reg["internal/p.Helper"] = guardOnly("claimed guarded", "internal/p.Inner")
 			}
 			imports := `import ("bufio"; "bytes"; "io"; "os"; "strings")`
 			src := strings.Replace(base, `import ("bytes"; "io"; "os"; "strings")`, imports+"\nvar _ = bufio.NewWriter", 1) + row.src + "\n"

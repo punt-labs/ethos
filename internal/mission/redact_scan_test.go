@@ -657,7 +657,6 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			tgs := c.targets(n)
 			for _, tg := range tgs {
 				if tg.fn != nil {
-					fi.callees[tg.fn.Name()] = true
 					k := funcKey(tg.fn)
 					cs.keys = append(cs.keys, k)
 					fi.calleeKeys[k] = true
@@ -669,12 +668,16 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			}
 			// A call whose callee the scan cannot resolve (a function-valued
 			// parameter or field) is known by the name it is written with. A call
-			// of a local closure is not: naming a closure after a redactor does
-			// not call the redactor.
+			// of a declared function is known by its funcKey, never by its name, and
+			// a call of a local closure by neither: naming a function or a closure
+			// after a redactor does not call the redactor.
 			if cs.name != "" {
 				v, isVar := typeutil.Callee(info, n).(*types.Var)
 				switch {
-				case len(tgs) == 0, isVar && varKey(v) != "", !isVar && hasFn(tgs):
+				case isVar && varKey(v) != "":
+					// A package-level function variable is known by its own key.
+					fi.calleeKeys[dirOf(v.Pkg().Path())+"."+v.Name()] = true
+				case len(tgs) == 0:
 					fi.callees[cs.name] = true
 				}
 			}
@@ -685,13 +688,14 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 	})
 }
 
-func hasFn(ts []target) bool {
-	for _, t := range ts {
-		if t.fn != nil {
-			return true
-		}
+// calls reports whether fi calls what a registry entry names: a funcKey
+// ("internal/redact.Prose", "os.File.Write") is a declared function; a name
+// with no dot is a call through a function value the scan cannot resolve.
+func calls(fi *funcInfo, name string) bool {
+	if strings.Contains(name, ".") {
+		return fi.calleeKeys[name]
 	}
-	return false
+	return fi.callees[name]
 }
 
 // ---- targets ---------------------------------------------------------------
@@ -1672,7 +1676,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		switch e.class {
 		case classCheckpoint, classGuardOnly:
 			for _, c := range e.calls {
-				if !fi.callees[c] {
+				if !calls(fi, c) {
 					bad = append(bad, fmt.Sprintf("%s is registered as redacting but does not call %s", k, c))
 				}
 			}
