@@ -37,7 +37,11 @@ func NewPublicationCandidate(path string, verified []byte) PublicationCandidate 
 // transaction takes no second lock, but still changes a private copy and
 // renames it over that file only on Commit, so a rejected stage leaves the
 // file as git wrote it (TestPreCommitHookDoesNotHoldTheIndexLock records both;
-// TestSealLeavesAHeldIndexLockUnchangedWhenVerificationFails the rejection).
+// TestSealLeavesTheIndexUnchangedWhenVerificationFails the rejection).
+//
+// The candidate is "<index>.ethos-candidate-*", created beside the index with
+// O_EXCL, as git creates its own lock and temp files, so the rename never
+// crosses devices. Close removes it on every path.
 type IndexTx struct {
 	p        layout.Policy
 	checkout string
@@ -69,7 +73,6 @@ func (t *IndexTx) start() error {
 	if t.started {
 		return nil
 	}
-	p := t.p
 	env, err := gitenv.ActualIndexEnv()
 	if err != nil {
 		return err
@@ -121,11 +124,17 @@ func (t *IndexTx) start() error {
 	if !missing && len(data) == 0 {
 		return fail(fmt.Errorf("audit publication: actual index %s is empty or corrupt, so ethos did not publish (actual index unchanged)", index))
 	}
-	candidate, err := layout.CreateLocalTemp(p, "audit-index", "")
+	// The candidate sits beside the index, as git puts its own lock and temp
+	// files, so the rename over the index cannot cross devices.
+	candidate, err := os.CreateTemp(filepath.Dir(index), filepath.Base(index)+".ethos-candidate-*")
 	if err != nil {
-		return fail(err)
+		return fail(fmt.Errorf("creating audit publication candidate beside %s: %w", index, err))
 	}
 	t.cand = candidate.Name()
+	if err := candidate.Chmod(0o644); err != nil {
+		candidate.Close()
+		return fail(err)
+	}
 	if len(data) > 0 {
 		if _, err := candidate.Write(data); err != nil {
 			candidate.Close()

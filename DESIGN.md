@@ -14438,8 +14438,11 @@ do hold it and set GIT_INDEX_FILE to `.git/index.lock` or a
 `.git/next-index-*.lock`; when GIT_INDEX_FILE is not the ordinary index and ends
 in `.lock`, the transaction takes no second lock but still works on a private
 copy of that file, which `Commit` renames over it, so a rejected stage leaves
-the hook's index as git wrote it
-(`TestSealLeavesAHeldIndexLockUnchangedWhenVerificationFails`,
+the hook's index as git wrote it. In both modes the copy is
+`<index>.ethos-candidate-*`, created beside the index with O_EXCL (mode 0644) so
+the rename cannot cross devices, and removed on every path, so a failed seal
+leaves no candidate in the git directory
+(`TestSealLeavesTheIndexUnchangedWhenVerificationFails`,
 `TestPreCommitHookDoesNotHoldTheIndexLock`,
 `TestFullPublicationUnderEveryCommitForm`). The work-tree file of a copy dropped
 from the index is removed only after the install succeeds, and only while its
