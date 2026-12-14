@@ -224,6 +224,14 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		if len(dropped) == 0 {
 			continue
 		}
+		// The staged copy may be the only place a row is kept: its work-tree file
+		// can be gone and the archive may never have held it. Archive the rows
+		// first, so dropping the copy loses none.
+		for _, name := range dropped {
+			if err := importStagedRows(p, entry, classified[name]); err != nil {
+				return unstaged, inHistory, fmt.Errorf("keeping the rows of %s before it is unstaged: %w", name, err)
+			}
+		}
 		env, err := tx.Env()
 		if err != nil {
 			return unstaged, inHistory, err
@@ -237,6 +245,92 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 		}
 	}
 	return unstaged, inHistory, nil
+}
+
+// importStagedRows writes into the stream's local archive directory the rows of
+// a staged copy that the archive does not already hold, original bytes
+// included: the archive is private, and the guard applies to what is published
+// from it. A timestamp the archive already holds keeps the archive's row: the
+// audit identity is one payload per timestamp.
+func importStagedRows(p layout.Policy, entry streamArchive, body []byte) error {
+	archived, err := archivedTimestamps(p, entry)
+	if err != nil {
+		return err
+	}
+	var missing []audit.Line
+	for _, raw := range bytes.Split(body, []byte("\n")) {
+		if len(bytes.TrimSpace(raw)) == 0 {
+			continue
+		}
+		var h struct {
+			TS string `json:"ts"`
+		}
+		if err := json.Unmarshal(raw, &h); err != nil {
+			continue
+		}
+		ts, err := audit.ParseLineTS(h.TS)
+		if err != nil {
+			continue
+		}
+		// One payload per timestamp: the archive's row at ts stands.
+		if archived[ts] {
+			continue
+		}
+		missing = append(missing, audit.Line{TS: ts, Raw: append([]byte(nil), raw...)})
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	if err := audit.InvalidateAppendFloor(p, entry.stream); err != nil {
+		return err
+	}
+	name := policyChunkName(entry.stream, missing[0].TS, missing[len(missing)-1].TS)
+	return audit.WriteLocalAtomic(p, filepath.Join(entry.dir, name), auditLinesBytes(missing))
+}
+
+// archivedTimestamps returns the timestamps of the rows in the stream's local
+// archive chunks, in every archive directory of the stream. It reads the files
+// themselves and does not cross-check them against the published tree, which is
+// what the staged copy under import may disagree with.
+func archivedTimestamps(p layout.Policy, entry streamArchive) (map[int64]bool, error) {
+	dirs, err := audit.StreamDirs(p, entry.stream)
+	if err != nil {
+		return nil, fmt.Errorf("listing the archive directories of %s: %w", entry.stream.Key(), err)
+	}
+	seen := map[int64]bool{}
+	for _, d := range append([]string{entry.dir}, dirs...) {
+		files, err := os.ReadDir(d)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if f.IsDir() {
+				continue
+			}
+			if _, kind := audit.Classify(f.Name(), entry.stream.Namespace); kind != audit.KindValid {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(d, f.Name()))
+			if err != nil {
+				return nil, err
+			}
+			for _, raw := range bytes.Split(b, []byte("\n")) {
+				var h struct {
+					TS string `json:"ts"`
+				}
+				if json.Unmarshal(raw, &h) != nil {
+					continue
+				}
+				if ts, err := audit.ParseLineTS(h.TS); err == nil {
+					seen[ts] = true
+				}
+			}
+		}
+	}
+	return seen, nil
 }
 
 // commitIndex installs tx. It is a variable-free wrapper so a test can make the

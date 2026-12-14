@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,4 +154,46 @@ func TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, committed, string(got), "the committed copy is untouched, so row 150 is not lost")
 	assert.Empty(t, strings.TrimSpace(gitOK(t, root, "diff", "--cached", "--name-only", "--", rel)), "nothing is staged over it")
+}
+
+// TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops: a chunk staged by an earlier
+// release whose work-tree file is gone and whose rows the local archive never
+// held is dropped from the index because it holds an address. Its rows must
+// reach the local archive first, so nothing is lost; the address is not staged.
+func TestSealKeepsTheRowsOfAStagedOnlyChunkItDrops(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init", "-q", "-b", "main")
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	now := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	archiveDir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archiveDir, audit.SessionChunkFile(100, 100)), []byte(toolRow(100, "Read"))))
+	require.NoError(t, audit.ReplaceLocalFile(p, s.LivePath(p), []byte(toolRow(200, "Read"))))
+
+	dirty := `{"ts":"` + audit.FormatLineTS(50) + `","session":"s","tool":"Grep","tool_input":{"pattern":"mail alice@example.com"},"record":"full"}` + "\n"
+	staged := dirty + toolRow(60, "Read")
+	file := filepath.Join(p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", audit.SessionChunkFile(50, 60))
+	rel, err := filepath.Rel(root, file)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(staged), 0o600))
+	gitOK(t, root, "add", "-f", "--", filepath.ToSlash(rel))
+	require.NoError(t, os.Remove(file)) // the work-tree copy is gone
+
+	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+
+	require.NoError(t, err)
+	assert.NotContains(t, gitOK(t, root, "ls-files", "-s"), filepath.ToSlash(rel), "the copy is out of the index")
+	chunks, err := audit.ReadStreamForPublication(context.Background(), p, s, archiveDir)
+	require.NoError(t, err)
+	archived := map[int64]string{}
+	for _, c := range chunks {
+		for _, l := range c {
+			archived[l.TS] = string(l.Raw)
+		}
+	}
+	assert.Contains(t, archived, int64(50), "the row with the address is kept in the local archive")
+	assert.Contains(t, archived[50], "alice@example.com")
+	assert.Contains(t, archived, int64(60), "the clean row is kept too")
 }
