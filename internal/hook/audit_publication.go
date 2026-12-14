@@ -325,14 +325,6 @@ func (e *indexUnreadable) Unwrap() error { return e.err }
 // gitRun runs the git commands of the staged-copy scan. Tests count the calls.
 var gitRun = gitenv.Run
 
-// auditCopyNS reports whether name, a slash path relative to the checkout, is a
-// chunk file of a session (root/sessions/<date>-<id>/<chunk>) or of a mission
-// (root/missions/<mission>/<chunk>), and which kind.
-func auditCopyNS(root, name string) (audit.Namespace, bool) {
-	ns, kind := auditCopyKind(root, name)
-	return ns, kind == scanContent
-}
-
 // auditPathKind says what the staged-copy scan does with a staged path.
 type auditPathKind int
 
