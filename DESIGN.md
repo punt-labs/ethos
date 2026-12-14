@@ -14441,7 +14441,12 @@ the work tree and never from git's rename detection. Four cases follow.
    were in the work tree, the index and the archive
    (`TestSealBlocksAStagedAddressCopyAndChangesNothing`,
    `TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes`,
-   `TestFullPublicationBlocksCopiesInEveryArchiveDirectory`).
+   `TestFullPublicationBlocksCopiesInEveryArchiveDirectory`). The file that
+   stays in the work tree after the advice is untracked, so it is not published:
+   the next seal does not read its flagged rows as pending, does not refuse the
+   commit, and never stages it
+   (`TestCommitSucceedsAfterUnstagingAnUntrackedSessionCopy`,
+   `TestCommitSucceedsAfterUnstagingACopyAnEarlierReleasePublished`).
 3. A copy HEAD holds that the guard would change never blocks a commit; it is
    reported once as published before the current guard.
 4. A path with unmerged stages is refused

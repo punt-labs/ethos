@@ -786,7 +786,9 @@ func rowKey(raw []byte) (string, bool) {
 // published copy, that HEAD already holds, and that the current guard would
 // change. They were published before the guard knew the field; they are history
 // that the seal does not rewrite and must not be blocked by. It returns the
-// timestamps it removed, for the seal to report once.
+// timestamps it removed, for the seal to report once. A row from a copy HEAD
+// does not hold is dropped too, without a report: it is an unpublished file the
+// user keeps in the work tree, and the seal leaves it alone.
 func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.Stream, guard audit.LineGuard, dir string, pending []audit.Line) ([]audit.Line, []int64, error) {
 	root := p.CheckoutRecordRoot() + string(filepath.Separator)
 	var head map[string]bool
@@ -815,7 +817,11 @@ func withoutPublishedBeforeGuard(ctx context.Context, p layout.Policy, s audit.S
 			before = append(before, l.TS)
 			continue
 		}
-		kept = append(kept, l)
+		// A copy HEAD does not hold is not published: it is a file in the work
+		// tree that the user keeps out of the commit (the blocked-commit advice
+		// unstages it and leaves it there). It is not ours to rewrite and not a
+		// reason to refuse every later commit, and the seal never stages it, so
+		// the row neither archives nor publishes from here.
 	}
 	return kept, before, nil
 }
