@@ -253,7 +253,7 @@ func (s fileSnapshot) replace(p layout.Policy) error {
 // rename across mounts fails with EXDEV.
 func (s fileSnapshot) replaceBeside() error {
 	return s.replaceVia(func() (*os.File, error) {
-		return os.CreateTemp(filepath.Dir(s.path), ".ethos-exclude-*")
+		return os.CreateTemp(filepath.Dir(s.path), layout.TmpPattern("exclude", ""))
 	})
 }
 
