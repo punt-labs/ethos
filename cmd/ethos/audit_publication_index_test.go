@@ -315,3 +315,65 @@ func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
 	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", dir))
 	requireNoAddressInGit(t, root)
 }
+
+// overlappingChunks archives Qodo's three clean chunks of one session, whose
+// time ranges overlap: [1000,1100], [1100,1500,3000] and [1500,2500,3000]. It
+// returns the archive's chunk file names with their bodies.
+func overlappingChunks(t *testing.T) (root string, dir string, chunks map[string]string) {
+	t.Helper()
+	p, root := stateRepo(t)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "fixture"}
+	archive, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	r, err := filepath.Rel(audit.ArchiveRoot(p), archive)
+	require.NoError(t, err)
+	body := func(ts ...int64) string {
+		var b strings.Builder
+		for _, x := range ts {
+			b.WriteString(userRow(x, "f"+audit.FormatLineTS(x)+".go", false) + "\n")
+		}
+		return b.String()
+	}
+	chunks = map[string]string{
+		audit.SessionChunkFile(1000, 1100): body(1000, 1100),
+		audit.SessionChunkFile(1100, 3000): body(1100, 1500, 3000),
+		audit.SessionChunkFile(1500, 3000): body(1500, 2500, 3000),
+	}
+	for name, b := range chunks {
+		require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archive, name), []byte(b)))
+	}
+	return root, filepath.Join(p.CheckoutRecordRoot(), r), chunks
+}
+
+// TestFullPublicationOfOverlappingChunksPublishesEachRowOnce: the reduced row
+// set of one chunk must not take the name of another, so a fresh seal succeeds
+// and every row is in HEAD exactly once.
+func TestFullPublicationOfOverlappingChunksPublishesEachRowOnce(t *testing.T) {
+	root, _, _ := overlappingChunks(t)
+
+	withheldCommit(t, root, "a.go")
+
+	for _, ts := range []int64{1000, 1100, 1500, 2500, 3000} {
+		publishedOnce(t, root, `"ts":"`+audit.FormatLineTS(ts)+`"`)
+	}
+}
+
+// TestFullPublicationUpgradeFromCommittedChunks: the previous release committed
+// each chunk whole, under its own name, so the rows of overlapping chunks are
+// already in history more than once. The seal and the commit conflict with
+// none of them and publish nothing new.
+func TestFullPublicationUpgradeFromCommittedChunks(t *testing.T) {
+	root, dir, chunks := overlappingChunks(t)
+	var rels []string
+	for name, b := range chunks {
+		writeFile(t, filepath.Join(dir, name), b)
+		rels = append(rels, relTo(t, root, filepath.Join(dir, name)))
+	}
+	commitPlain(t, root, rels...)
+	before := gitIn(t, root, "ls-tree", "-r", "HEAD", "--", filepath.ToSlash(relTo(t, root, dir)))
+
+	withheldCommit(t, root, "a.go")
+
+	assert.Equal(t, before, gitIn(t, root, "ls-tree", "-r", "HEAD", "--", filepath.ToSlash(relTo(t, root, dir))))
+	assert.Empty(t, strings.TrimSpace(gitIn(t, root, "status", "--porcelain", "--", filepath.ToSlash(relTo(t, root, dir)))))
+}

@@ -351,14 +351,25 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 	}
 	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
 	var withheld []int64
-	// A row sealed in two archive directories is one row. Chunks of different
-	// dated directories can share their first and last timestamps and differ in
-	// an interior row or in how a row is encoded, and a copy is named by those
-	// endpoints; publishing each row once, by its canonical payload, leaves no
-	// two chunks with the same name and different bytes.
+	rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
+	if err != nil {
+		return pub, err
+	}
+	// A row sealed in two archive directories is one row. A chunk is published
+	// as it is when a copy of exactly those bytes is already at its name (an
+	// earlier release's copy, or an earlier run's). Otherwise only the rows no
+	// earlier chunk of this run publishes are, named by their own endpoints: a
+	// copy is named by its first and last rows, so a name derived from a reduced
+	// row set never lands on another chunk's name with different bytes, because
+	// its endpoint rows are published by this chunk alone.
+	judged := map[string]bool{} // row key -> clean
 	published := map[string]bool{}
 	for _, lines := range chunks {
-		var eligible []audit.Line
+		type row struct {
+			l   audit.Line
+			key string
+		}
+		var eligible []row
 		for _, l := range lines {
 			if !audit.Eligible(s, l) {
 				continue
@@ -369,35 +380,54 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 				continue
 			}
 			key := fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(canon))
-			if published[key] {
-				continue
+			clean, seen := judged[key]
+			if !seen {
+				if err := ctx.Err(); err != nil {
+					return pub, err
+				}
+				// A changed payload cannot keep evidence for its old digest, so
+				// it is not published, and the archive keeps the original.
+				clean = !guardChanges(guard, l.Raw)
+				judged[key] = clean
+				if !clean {
+					withheld = append(withheld, l.TS)
+				}
 			}
-			published[key] = true
-			if err := ctx.Err(); err != nil {
-				return pub, err
+			if clean {
+				eligible = append(eligible, row{l, key})
 			}
-			// A changed payload cannot keep evidence for its old digest, so it
-			// is not published, and the archive keeps the original.
-			if guardChanges(guard, l.Raw) {
-				withheld = append(withheld, l.TS)
-				continue
-			}
-			eligible = append(eligible, l)
 		}
 		if len(eligible) == 0 {
 			continue
+		}
+		all := make([]audit.Line, len(eligible))
+		for i, r := range eligible {
+			all[i] = r.l
+		}
+		name := func(ls []audit.Line) string {
+			return filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, ls[0].TS, ls[len(ls)-1].TS))
+		}
+		path, data := name(all), auditLinesBytes(all)
+		if have, err := os.ReadFile(path); err != nil || !bytes.Equal(have, data) {
+			var fresh []audit.Line
+			for _, r := range eligible {
+				if !published[r.key] {
+					fresh = append(fresh, r.l)
+				}
+			}
+			if len(fresh) == 0 {
+				continue
+			}
+			path, data = name(fresh), auditLinesBytes(fresh)
+		}
+		for _, r := range eligible {
+			published[r.key] = true
 		}
 		if len(pub.candidates) == 0 {
 			if err := audit.InvalidateAppendFloor(p, s); err != nil {
 				return pub, err
 			}
 		}
-		rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
-		if err != nil {
-			return pub, err
-		}
-		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
-		data := auditLinesBytes(eligible)
 		if err := refuseForeignStaging(p, guard, path, data); err != nil {
 			return pub, err
 		}
