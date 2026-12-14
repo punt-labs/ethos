@@ -384,3 +384,24 @@ func TestEnablementToolRequiresAnAction(t *testing.T) {
 		assert.Contains(t, resultText(t, res), "action")
 	}
 }
+
+// The wrapper asks the question the CLI asks (RepairModeFor): a checkout with
+// no marker whose .gitignore holds the legacy managed block is repaired by the
+// CLI, so an MCP tool call runs there and reaches the repair gate too.
+func TestAddLocatedToolRunsWhereTheCLIRepairs(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"),
+		[]byte("# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"), 0o644))
+	h := testHandler(t)
+	loc := StoreLocation{Root: dir, Checkout: dir}
+	repairs := 0
+	WithEnsure(func(context.Context, StoreLocation) string { repairs++; return "" })(h)
+	h.RelocateStore(loc, func() StoreLocation { return loc }, func(StoreLocation) *Handler { return h })
+	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+
+	result := callRegistered(t, srv, "identity", "list")
+	require.NotNil(t, result)
+	assert.NotContains(t, resultText(t, result), "ethos is off", "the call was refused")
+	assert.Equal(t, 1, repairs, "the repair gate ran")
+}

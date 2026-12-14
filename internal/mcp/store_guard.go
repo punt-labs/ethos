@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/punt-labs/ethos/v4/internal/autorepair"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
@@ -167,11 +168,18 @@ func (h *Handler) addLocatedTool(s *mcpserver.MCPServer, tool mcplib.Tool, fn fu
 		var line string
 		if !runsWhileOff(tool.Name) {
 			if loc.Checkout != "" {
-				state, err := resolve.EffectiveEnablement(loc.Checkout)
+				// The CLI's question: ethos is on where its repair would run,
+				// which includes a checkout with no marker that still holds the
+				// legacy block.
+				mode, err := autorepair.RepairModeFor(loc.Checkout)
 				if err != nil {
 					return mcplib.NewToolResultError(err.Error()), nil
 				}
-				if !state.Enabled {
+				if mode == autorepair.RepairOff {
+					state, serr := resolve.EffectiveEnablement(loc.Checkout)
+					if serr != nil {
+						return mcplib.NewToolResultError(serr.Error()), nil
+					}
 					return mcplib.NewToolResultError(state.String()), nil
 				}
 			}

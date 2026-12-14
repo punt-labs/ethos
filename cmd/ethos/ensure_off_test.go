@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	mcplib "github.com/mark3labs/mcp-go/mcp"
+	mcpserver "github.com/mark3labs/mcp-go/server"
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
 	"github.com/punt-labs/ethos/v4/internal/mcp"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -115,8 +117,8 @@ func TestRepairModeAgreesBetweenCLIAndMCP(t *testing.T) {
 			got = "skipped"
 			ensureForCommand(&cobra.Command{Use: "x"}, roots)
 			cli := got
-			got = "none" // the MCP gate skips the pass entirely where ethos is off
-			ensureForServe(context.Background(), mcp.StoreLocation{Root: dir, Checkout: dir})
+			got = "none" // a tool call the wrapper refuses never reaches the repair gate
+			mcpToolCall(t, dir)
 			assert.Equal(t, tc.want, cli, "CLI mode")
 			assert.Equal(t, cli, got, "MCP mode differs from CLI mode")
 		})
@@ -275,4 +277,26 @@ func TestRepairSessionsFollowsTheOffDecision(t *testing.T) {
 			assert.Equal(t, string(before), string(after), "the damaged chunk is byte-identical where ethos is off")
 		})
 	}
+}
+
+// mcpToolCall calls a registered, repair-gated tool through the MCP wrapper
+// (addLocatedTool) for a store at dir, as the server does for each call.
+func mcpToolCall(t *testing.T, dir string) {
+	t.Helper()
+	oldRoots := cmdRoots.Load()
+	t.Cleanup(func() { cmdRoots.Store(oldRoots) })
+	loc := mcp.StoreLocation{Root: dir, Checkout: dir}
+	h := buildServeHandler(t.TempDir(), loc)
+	h.RelocateStore(loc, func() mcp.StoreLocation { return loc }, func(l mcp.StoreLocation) *mcp.Handler {
+		return buildServeHandler(t.TempDir(), l)
+	})
+	srv := mcpserver.NewMCPServer("test", "0.0.0", mcpserver.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+	st := srv.GetTool("identity")
+	require.NotNil(t, st)
+	req := mcplib.CallToolRequest{}
+	req.Params.Name = "identity"
+	req.Params.Arguments = map[string]any{"method": "list"}
+	_, err := st.Handler(context.Background(), req)
+	require.NoError(t, err)
 }
