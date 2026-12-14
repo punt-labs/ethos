@@ -536,3 +536,30 @@ func TestInstallRefusesAParentSwappedForALink(t *testing.T) {
 	assert.Equal(t, "outside\n", read(t, filepath.Join(outside, "AGENTS.md")), "nothing landed outside")
 	assert.Equal(t, "# a\n", read(t, filepath.Join(repo, "docs.moved", "AGENTS.md")))
 }
+
+// A rename that landed but whose directory check then failed is an applied,
+// unverified edit: the error says so and the edit is marked, so a rollback
+// reports the file instead of forgetting it.
+func TestRegisterReportsAnInstallWhoseLocationCouldNotBeVerified(t *testing.T) {
+	repo := physicalTempDir(t)
+	outside := physicalTempDir(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "docs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "docs", "AGENTS.md"), []byte("# a\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(filepath.Join("docs", "AGENTS.md"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	afterRename = func() {
+		require.NoError(t, os.Rename(filepath.Join(repo, "docs"), filepath.Join(repo, "docs.moved")))
+		require.NoError(t, os.Symlink(outside, filepath.Join(repo, "docs")))
+	}
+	t.Cleanup(func() { afterRename = nil })
+
+	p, perr := layout.NewRepository(repo, repo, layout.RecordBlame)
+	require.NoError(t, perr)
+	edit, err := RegisterEdit(link, canonical, WithRepository(p))
+	var unverified *UnverifiedInstallError
+	require.ErrorAs(t, err, &unverified)
+	assert.True(t, edit.Changed, "the rename applied")
+	assert.True(t, edit.Unverified)
+}

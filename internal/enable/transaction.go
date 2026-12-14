@@ -69,6 +69,9 @@ type writtenFile struct {
 	// importLine is set for a host file's import edit: when the file changed
 	// after ethos wrote it, the rollback removes just this line.
 	importLine string
+	// unverified: the install's rename succeeded but where it landed could not be
+	// confirmed, so the rollback does not touch the file and says so.
+	unverified bool
 }
 
 // record notes an edit a writer made under the file's lock. lockHost is the
@@ -135,7 +138,7 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 	}
 	prev := t.written[e.Path]
 	broken := prev.broken || had && (prev.state.exists != e.Existed || !bytes.Equal(prev.state.data, e.Before))
-	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, importLine: prev.importLine, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
+	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, unverified: prev.unverified || e.Unverified, importLine: prev.importLine, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
 	return nil
 }
 
@@ -239,6 +242,9 @@ func (t *fileTransaction) recordApplied(lockHost string, e layout.FileEdit, err 
 }
 
 func (t *fileTransaction) restoreIfUnchanged(s fileSnapshot, w writtenFile) error {
+	if w.unverified {
+		return fmt.Errorf("left %s as is: install location unverified", s.path)
+	}
 	if w.broken {
 		return fmt.Errorf("left %s as it is: another process wrote it between two edits of this run", s.path)
 	}

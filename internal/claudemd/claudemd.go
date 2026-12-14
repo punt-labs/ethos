@@ -143,7 +143,9 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 		}
 		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
-			edit.Changed = errors.As(err, &applied)
+			var unverified *UnverifiedInstallError
+			edit.Unverified = errors.As(err, &unverified)
+			edit.Changed = errors.As(err, &applied) || edit.Unverified
 			return err
 		}
 		edit.Changed = true
@@ -249,7 +251,9 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 		}
 		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
-			edit.Changed = errors.As(err, &applied)
+			var unverified *UnverifiedInstallError
+			edit.Unverified = errors.As(err, &unverified)
+			edit.Changed = errors.As(err, &applied) || edit.Unverified
 			return err
 		}
 		edit.Changed = true
@@ -627,8 +631,11 @@ func writeAtomic(real, logical string, data []byte, mode os.FileMode, phys strin
 	if err := os.Rename(name, real); err != nil {
 		return fmt.Errorf("renaming %s to %s: %w", name, real, err)
 	}
+	if afterRename != nil {
+		afterRename()
+	}
 	if err := sameDirectory(real, phys); err != nil {
-		return fmt.Errorf("%w; the install may have landed elsewhere", err)
+		return &UnverifiedInstallError{Path: real, Err: err}
 	}
 	if len(policies) > 0 {
 		if err := syncHostDestination(policies[0], real); err != nil {
@@ -905,3 +912,22 @@ func sameLockFile(a, b string) bool {
 func WithTargetLocks(host, real string, fn func() error) error {
 	return withTargetLocks(host, real, fn)
 }
+
+// afterRename is a test seam that runs between the rename and the check that
+// the directory is still the one that was verified.
+var afterRename func()
+
+// UnverifiedInstallError means the rename returned success but the directory was
+// not the verified one afterwards: the file was installed, and where it landed
+// is unknown. The edit counts as applied (FileEdit.Unverified), so a rollback
+// reports it instead of forgetting it.
+type UnverifiedInstallError struct {
+	Path string
+	Err  error
+}
+
+func (e *UnverifiedInstallError) Error() string {
+	return fmt.Sprintf("%v; the install of %s may have landed elsewhere", e.Err, e.Path)
+}
+
+func (e *UnverifiedInstallError) Unwrap() error { return e.Err }

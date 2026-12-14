@@ -7,10 +7,13 @@ import "os"
 // were read and the bytes that were written, never a later re-read. A rollback
 // uses them to restore the file only while it still holds After.
 type FileEdit struct {
-	Path    string      // the file written (a link's resolved target)
-	Changed bool        // false when nothing was written
-	Existed bool        // the file existed before the edit
-	Mode    os.FileMode // its permission bits before the edit, when it existed
-	Before  []byte
-	After   []byte
+	Path    string // the file written (a link's resolved target)
+	Changed bool   // false when nothing was written
+	// Unverified: the rename succeeded but the directory it landed in could not
+	// be confirmed afterwards (Changed is true).
+	Unverified bool
+	Existed    bool        // the file existed before the edit
+	Mode       os.FileMode // its permission bits before the edit, when it existed
+	Before     []byte
+	After      []byte
 }

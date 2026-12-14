@@ -784,3 +784,20 @@ func TestRollbackKeepsAPeersEditToAnAgentFileTheCallbackWrote(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, "generated\npeer edit\n", readFile(t, agent), "the peer's bytes survive")
 }
+
+// A host edit whose install location could not be verified is reported by the
+// rollback, not forgotten: the error names the file and the reason.
+func TestRollbackReportsAnUnverifiedInstall(t *testing.T) {
+	dir := gitRepo(t)
+	host := filepath.Join(dir, "CLAUDE.md")
+	require.NoError(t, os.WriteFile(host, []byte("# host\n"), 0o644))
+	p, perr := layout.NewRepository(dir, dir, layout.RecordBlame)
+	require.NoError(t, perr)
+	tx := &fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(host))
+	require.NoError(t, tx.record(host, layout.FileEdit{Path: host, Changed: true, Unverified: true, Existed: true,
+		Before: []byte("# host\n"), After: []byte("# host\n@x\n")}))
+	cause := errors.New("later step fails")
+	tx.finish(&cause)
+	assert.Contains(t, cause.Error(), "left "+host+" as is: install location unverified")
+}
