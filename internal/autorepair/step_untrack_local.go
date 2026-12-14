@@ -233,7 +233,7 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 	if rerr != nil {
 		return nil, rerr
 	}
-	var hashable []string
+	var hashable, odd []string
 	infos := map[string]os.FileInfo{}
 	for _, rel := range rels {
 		if index[rel] == "" || head[rel] == index[rel] {
@@ -248,11 +248,22 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 			continue
 		}
 		infos[rel] = info
-		if info.Mode().IsRegular() && !strings.Contains(rel, "\n") {
+		if info.Mode().IsRegular() && strings.Contains(rel, "\n") {
+			odd = append(odd, rel)
+		} else if info.Mode().IsRegular() {
 			hashable = append(hashable, rel)
 		}
 	}
 	sums := map[string]string{}
+	// --stdin-paths is line-oriented, so a name with a newline is given as an
+	// argument, one call each.
+	for _, rel := range odd {
+		out, herr := read("", "hash-object", "--", rel)
+		if herr != nil {
+			return nil, herr
+		}
+		sums[rel] = strings.TrimSpace(string(out))
+	}
 	if len(hashable) > 0 {
 		out, herr := read(strings.Join(hashable, "\n")+"\n", "hash-object", "--stdin-paths")
 		if herr != nil {

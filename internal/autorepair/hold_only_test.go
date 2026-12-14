@@ -70,3 +70,25 @@ func TestHoldOnlyCopiesDoesNotReadThroughAParentLink(t *testing.T) {
 	require.NoError(t, rerr)
 	assert.NotContains(t, string(data), "hash-object", "git was not asked to hash a file outside the checkout")
 }
+
+// A file name with a newline is hashed like any other: the working copy equals
+// the index, so the index holds no copy of its own and the entry is untracked.
+func TestHoldOnlyCopiesHashesANameWithANewline(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/odd\nname.txt"
+	path := filepath.Join(r.store, filepath.FromSlash(rel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("v1\n"), 0o600))
+	gitIn(t, r.store, "add", "-f", "--", rel)
+	gitIn(t, r.store, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+	require.NoError(t, os.WriteFile(path, []byte("v2\n"), 0o600))
+	gitIn(t, r.store, "add", "--", rel) // index and working file hold v2, HEAD v1
+	env, err := hookEnv(r.roots, r.global, r.opts)
+	require.NoError(t, err)
+
+	out, err := untrackLocal(t.Context(), env)
+	require.NoError(t, err)
+	assert.Equal(t, 1, out.Items, "the index held no copy the working file lacks")
+	assert.Empty(t, gitIn(t, r.store, "ls-files", "-z", "--", ".punt-labs/local/ethos"))
+}
