@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const ensureLine = "ethos: upgraded storage (2 items; see ~/.punt-labs/ethos/logs/repair.log)"
+const ensureLine = "ethos: upgraded storage (2 items; see ~/.punt-labs/ethos/logs/ethos.log)"
 
 // Every registered tool passes the repair gate before it reads storage, and a
 // repair adds a second text block, leaving the tool's own first block alone.
