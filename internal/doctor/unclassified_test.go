@@ -537,6 +537,18 @@ func TestCheckUnclassifiedFiles_UnreadableCheckSetIsNotAMatch(t *testing.T) {
 	}
 }
 
+// A slug the store rejects (a dot) names no loadable set, so a snapshot with it
+// is not a matched pair even when a file of that name exists in checks/.
+func TestCheckUnclassifiedFiles_InvalidSlugSnapshotIsNotAPair(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/go.default.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go.default.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "WARN", r.Status, r.Detail)
+	assert.Contains(t, r.Detail, "snapshots/go.default.yaml")
+	assert.Contains(t, r.Detail, "invalid check-set slug")
+}
+
 // TestCheckUnclassifiedFiles_OrphanSnapshotWarns: a snapshot is read only for
 // an existing check set of the same slug, so one without it (renamed or
 // deleted set, a typo) is classified but dead, and the check says so.

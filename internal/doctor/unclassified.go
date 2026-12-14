@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/attribute"
 	"github.com/punt-labs/ethos/v4/internal/githook"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -314,6 +315,10 @@ func orphanSnapshot(root, rel string) (set string, orphan bool, problem string) 
 		return "", false, ""
 	}
 	set = ".punt-labs/ethos/checks/" + slug + ".yaml"
+	// The store loads only a valid slug, so neither file of an invalid one is read.
+	if err := attribute.ValidateSlug(slug); err != nil {
+		return set, false, fmt.Sprintf("%s has an invalid check-set slug and is never read: %v", rel, err)
+	}
 	info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(set)))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
