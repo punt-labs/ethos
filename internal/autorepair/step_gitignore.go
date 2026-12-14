@@ -267,10 +267,10 @@ func relTo(root, path string) string {
 // durabilityResidual turns a directory-sync failure after a successful install
 // into a residual: the file is written, so the pass and its stamp stand, and
 // the next recheck confirms the sync again.
-func durabilityResidual(root, path string, err error) (Residual, bool) {
+func durabilityResidual(root, path string, err error) (r Residual, ok bool) {
 	var durable *layout.InstallDurabilityError
 	if !errors.As(err, &durable) {
-		return Residual{}, false
+		return r, false
 	}
 	rel := relTo(root, path)
 	return actionableResidual(stepGitignoreRewrite, rel+": durability",
