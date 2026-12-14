@@ -49,7 +49,7 @@ func TestBlockedCommitAdviceKeepsStagedBytesNoWorkTreeFileHolds(t *testing.T) {
 			assert.NotContains(t, out, "the files stay in your work tree", "false here: the work-tree file is missing or differs")
 			assert.Contains(t, out, "first commands keep the staged bytes", "the header says what the commands do")
 			assert.Empty(t, strings.TrimSpace(gitIn(t, root, "ls-files", "-s", "--", rel)), "the copy is unstaged")
-			saved, err := filepath.Glob(filepath.Join(p.LocalRoot(), "staged-copies", "*"))
+			saved, err := filepath.Glob(filepath.Join(p.LocalRoot(), "staged-copies", "*.jsonl"))
 			require.NoError(t, err)
 			require.Len(t, saved, 1, "the staged bytes are kept: %s", out)
 			body, err := os.ReadFile(saved[0])
@@ -116,4 +116,28 @@ func TestBlockedCommitAdviceDoesNotSaveWhatTheWorkTreeHolds(t *testing.T) {
 	assert.NotContains(t, out, "cat-file")
 	assert.Contains(t, out, "the files stay in your work tree")
 	assert.NotContains(t, out, "first commands keep")
+}
+
+// TestBlockedCommitAdviceKeepsTheEntryWhenTheSaveFails: the unstage of a path
+// whose staged bytes no work-tree file holds is chained after the save, so a save
+// that fails (here the save directory is a file) leaves the entry staged, the only
+// reference to those bytes.
+func TestBlockedCommitAdviceKeepsTheEntryWhenTheSaveFails(t *testing.T) {
+	p, root := stateRepo(t)
+	writeFile(t, filepath.Join(root, "base.txt"), "base\n")
+	commitPlain(t, root, "base.txt")
+	path := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission, audit.MissionChunkFile("S1", 1000, 1000))
+	writeFile(t, path, missionRow(1000, "S1", "mail "+withheldAddr)+"\n")
+	rel := filepath.ToSlash(relTo(t, root, path))
+	gitIn(t, root, "add", "-f", "--", rel)
+	require.NoError(t, os.Remove(path))
+	writeFile(t, filepath.Join(p.LocalRoot(), "staged-copies"), "in the way")
+
+	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
+	run := exec.Command("sh", "-c", adviceCommand(t, out))
+	run.Dir = root
+	_, err := run.CombinedOutput()
+
+	require.Error(t, err, "the script fails when the save does")
+	assert.NotEmpty(t, strings.TrimSpace(gitIn(t, root, "ls-files", "-s", "--", rel)), "the entry is still staged")
 }

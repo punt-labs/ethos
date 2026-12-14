@@ -310,8 +310,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	var b strings.Builder
 	// Unstaging drops the entry and leaves only a loose object that git collects.
 	// When the work-tree file is gone or differs, that object holds the only copy
-	// of the staged bytes, so the advice first writes it to a local file.
+	// of the staged bytes, so the advice first writes it to a local file, and the
+	// unstage of that path is chained after the save with &&: if the save fails,
+	// pasting the block must not drop the only reference.
 	var saveDir string
+	saves := make(map[string]string, len(found))
 	for _, f := range found {
 		if !stagedBytesAreAtRisk(run, checkout, f, staged[f].blob) {
 			continue
@@ -320,7 +323,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			saveDir = filepath.Join(p.LocalRoot(), "staged-copies")
 			fmt.Fprintf(&b, "\n  mkdir -p %s", shellWord(saveDir))
 		}
-		fmt.Fprintf(&b, "\n  git cat-file blob %s > %s", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob)))
+		// .jsonl: the workspace scrubber reads only known extensions, and audit
+		// chunks are JSON lines.
+		saves[f] = fmt.Sprintf("git cat-file blob %s > %s && ", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob+".jsonl")))
 	}
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
@@ -330,9 +335,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// It cannot resolve an unborn HEAD, so a repository with no commit gets
 		// the forced removal from the index, which has no such limit.
 		if hasHead {
-			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(":(top,literal)"+f))
+			fmt.Fprintf(&b, "\n  %sgit restore --staged -- %s", saves[f], shellWord(":(top,literal)"+f))
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached -f -- %s", shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %sgit rm --cached -f -- %s", saves[f], shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string

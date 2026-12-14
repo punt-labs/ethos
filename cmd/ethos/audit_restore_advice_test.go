@@ -32,13 +32,7 @@ func TestBlockedCommitAdviceWorksForACopyEditedAfterStaging(t *testing.T) {
 
 	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
 
-	var command string
-	for _, l := range strings.Split(out, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "git restore --staged -- ") {
-			command = strings.TrimSpace(l)
-		}
-	}
-	require.NotEmpty(t, command, "the output prints the command: %s", out)
+	command := adviceCommand(t, out)
 	assert.NotContains(t, out, "git rm --cached")
 	run := exec.Command("sh", "-c", command)
 	run.Dir = root

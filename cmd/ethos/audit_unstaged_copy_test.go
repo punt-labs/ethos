@@ -30,16 +30,19 @@ func hookCommit(t *testing.T, root string) (string, error) {
 	return string(out), err
 }
 
-// adviceCommand returns the command the blocked-commit output prints.
+// adviceCommand returns the commands the blocked-commit output prints, one per
+// line, as a script to paste.
 func adviceCommand(t *testing.T, out string) string {
 	t.Helper()
+	var script []string
 	for _, l := range strings.Split(out, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "git restore --staged -- ") {
-			return strings.TrimSpace(l)
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "mkdir -p ") || strings.HasPrefix(l, "git ") {
+			script = append(script, l)
 		}
 	}
-	require.Fail(t, "the output prints no restore command", out)
-	return ""
+	require.NotEmpty(t, script, "the output prints no commands: %s", out)
+	return strings.Join(script, "\n")
 }
 
 // requireAdviceThenCommit follows the printed advice verbatim, then commits
