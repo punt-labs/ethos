@@ -70,7 +70,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 			return rep, err
 		}
 	}
-	if err := tx.snapshot(host); err != nil {
+	if err := tx.snapshot(host, layout.HostLockPath(host), layout.HostLockPath(filepath.Join(root, localSettings))); err != nil {
 		return rep, err
 	}
 	if _, err := claudemd.Register(host, localImport, claudemd.WithRepository(p)); err != nil {
@@ -122,7 +122,7 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 	host := filepath.Join(root, localHost)
 	on := filepath.Join(root, resolve.LocalEnabledFile)
 	off := filepath.Join(root, resolve.LocalDisabledFile)
-	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off); err != nil {
+	if err := tx.snapshot(host, filepath.Join(root, localSettings), on, off, layout.HostLockPath(host), layout.HostLockPath(filepath.Join(root, localSettings))); err != nil {
 		return rep, err
 	}
 	if err := ensurePersonalLockExcludes(root, &tx, true); err != nil {

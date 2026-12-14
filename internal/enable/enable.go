@@ -279,6 +279,11 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
 		return rep, err
 	}
+	// Snapshot the locks before the first writer creates them, so a rollback
+	// removes the ones this run made.
+	if err := tx.snapshot(layout.HostLockPath(host), layout.HostLockPath(filepath.Join(repoRoot, ".claude", "settings.json"))); err != nil {
+		return rep, err
+	}
 	added, err := claudemd.Register(host, CanonicalImport, claudemd.WithRepository(p))
 	if err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
@@ -392,7 +397,8 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		if err != nil {
 			return rep, err
 		}
-		if err := tx.snapshot(target, filepath.Join(repoRoot, ".claude", "settings.json")); err != nil {
+		settings := filepath.Join(repoRoot, ".claude", "settings.json")
+		if err := tx.snapshot(target, settings, layout.HostLockPath(host), layout.HostLockPath(settings)); err != nil {
 			return rep, err
 		}
 	}
