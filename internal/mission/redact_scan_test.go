@@ -1055,6 +1055,11 @@ func (c *flowCtx) flowAt(e ast.Expr, idx int) flow {
 					return flowNeutral // another field of a payload struct holds no contents
 				}
 			}
+			// A field of a value a redaction choke point returned (the Raw of a
+			// line of RedactLegacyLines's result) is part of what it redacted.
+			if s.Kind() == types.FieldVal && c.flow(x.X) == flowRedacted {
+				return flowRedacted
+			}
 			return flowRaw
 		}
 		if _, ok := info.Uses[x.Sel].(*types.Var); ok {

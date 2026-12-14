@@ -391,6 +391,13 @@ func TestRealSourceMutants(t *testing.T) {
 			"err = writeExport(os.Stdout, id, append(files, mission.TrackedFile{Path: contractPath, Data: []byte(fmt.Sprint(*c))}), ms.WriteExportFiles)",
 			"cmd/ethos.runMissionExport",
 		},
+		{
+			"the global audit rewrite writes the lines it read, not the redacted ones",
+			"internal/auditimport/import.go",
+			"\t\tbuf.Write(l.Raw)\n\t\tbuf.WriteByte('\\n')",
+			"\t\tbuf.Write(lines[i].Raw)\n\t\tbuf.WriteByte('\\n')",
+			"internal/auditimport.redactFileInPlace",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sources := loadSources(t, "../..")
