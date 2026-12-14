@@ -293,7 +293,15 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 			fmt.Fprintf(errOut, "ethos: audit seal: skipping vacuum cross-check: cannot resolve home dir: %v\n", hErr)
 		}
 	}
-	reportSeal(errOut, res)
+	if err != nil && p.RecordMode() == layout.RecordFull {
+		// The failed seal blocks the commit: show what it withheld, but leave the
+		// rows unreported until a seal that succeeds shows them.
+		if rerr := res.ReportFailed(errOut); rerr != nil {
+			fmt.Fprintf(errOut, "ethos: audit seal: %v\n", rerr)
+		}
+	} else {
+		reportSeal(errOut, res)
+	}
 	if err != nil {
 		// Captured full-consent publication is not an optional archival warning,
 		// even after switching to blame or when joined with an archive error.

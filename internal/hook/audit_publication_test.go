@@ -97,3 +97,29 @@ func TestSealResultNotice(t *testing.T) {
 	assert.Contains(t, n, "session s at "+audit.FormatLineTS(2000))
 	assert.Empty(t, SealResult{}.Notice())
 }
+
+// TestSealFailureShowsTheNoticeWithoutAcknowledging: when the seal fails, the
+// commit is blocked, so the withheld rows are shown and stay unreported until a
+// seal that succeeds shows them. The notice never says what the commit does,
+// because mission close, abandon, correct and export print it too.
+func TestSealFailureShowsTheNoticeWithoutAcknowledging(t *testing.T) {
+	root := t.TempDir()
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	_, cursor, err := pendingWithheld(p, s, []int64{1})
+	require.NoError(t, err)
+	res := SealResult{
+		Withheld:     1,
+		WithheldRows: []WithheldRow{{Stream: "session s", TS: 1}},
+		cursors:      []withheldCursor{*cursor},
+	}
+	assert.NotContains(t, res.Notice(), "commit proceeds")
+
+	var out bytes.Buffer
+	require.NoError(t, res.ReportFailed(&out))
+
+	assert.Contains(t, out.String(), "withheld 1 sealed audit row(s)")
+	fresh, _, err := pendingWithheld(p, s, []int64{1})
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1}, fresh, "a failed seal did not mark the row as reported")
+}

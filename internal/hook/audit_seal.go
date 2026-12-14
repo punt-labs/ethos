@@ -83,11 +83,11 @@ func (r SealResult) Notice() string {
 			}
 		}
 		if len(guarded) > 0 {
-			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive and the commit proceeds (%s)\n",
+			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: they hold content the current redaction would change; they stay in the local archive (%s)\n",
 				len(guarded), strings.Join(guarded, ", "))
 		}
 		if len(taken) > 0 {
-			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: %s; they stay in the local archive and the commit proceeds (%s)\n",
+			fmt.Fprintf(&b, "ethos: audit seal: withheld %d sealed audit row(s) from publication: %s; they stay in the local archive (%s)\n",
 				len(taken), withheldNameTaken, strings.Join(taken, ", "))
 		}
 	}
@@ -122,6 +122,18 @@ func (r SealResult) Report(w io.Writer) error {
 		return fmt.Errorf("writing audit seal notice: %w", err)
 	}
 	return r.Acknowledge()
+}
+
+// ReportFailed writes the Notice to w without acknowledging it. A seal that
+// failed in full mode blocks the commit, so what it withheld is shown but not
+// yet reported: the next seal that succeeds reports it.
+func (r SealResult) ReportFailed(w io.Writer) error {
+	if n := r.Notice(); n != "" {
+		if _, err := io.WriteString(w, n); err != nil {
+			return fmt.Errorf("writing audit seal notice: %w", err)
+		}
+	}
+	return nil
 }
 
 // SealRepo archives all known session and mission streams under the supplied
