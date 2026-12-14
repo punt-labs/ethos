@@ -3,12 +3,15 @@ package hook
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 // TestDamagedWithheldRecordIsInTheSealResult: callers other than the CLI (the MCP
@@ -52,4 +55,29 @@ func TestRowsOnlyInAWorkTreeCopyAreReportedOnce(t *testing.T) {
 	res, err = f.seal()
 	require.NoError(t, err)
 	assert.NotContains(t, res.Notice(), "not archived", "reported once")
+}
+
+// TestNoticeEscapesControlCharactersInPaths: a path put into a notice may carry
+// terminal escapes or newlines (the checkout directory is the user's to name), and
+// every consumer of the result, the MCP tool included, must get it escaped.
+func TestNoticeEscapesControlCharactersInPaths(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "w\x1b[31mred\nline")
+	require.NoError(t, os.MkdirAll(root, 0o700))
+	gitOK(t, root, "init", "-q", "-b", "main")
+	f := blockFixture{root: root, p: hookPolicy(t, root, root, layout.RecordFull), s: audit.Stream{Namespace: audit.SessionNS, Session: "s"}, now: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}
+	file, _ := f.publication(t, "2026-11-04", audit.SessionChunkFile(300, 300))
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(300)), 0o600))
+
+	res, err := f.seal()
+	require.NoError(t, err)
+	res.warn("path " + file)
+
+	n := res.Notice()
+	require.Contains(t, n, "not archived")
+	assert.NotContains(t, n, "\x1b", "no raw escape reaches the terminal")
+	assert.Equal(t, 0, strings.Count(strings.ReplaceAll(n, "\n", "\x00"), "\x00line"), "the name's newline does not start a line")
+	for _, l := range strings.Split(strings.TrimSpace(n), "\n") {
+		assert.True(t, strings.HasPrefix(l, "ethos: audit seal: "), "every line is the seal's own: %q", l)
+	}
 }

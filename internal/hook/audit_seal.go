@@ -174,7 +174,7 @@ func (r SealResult) Acknowledge() error {
 }
 
 // warn adds a warning line the user must see.
-func (r *SealResult) warn(w string) { r.Warnings = append(r.Warnings, w) }
+func (r *SealResult) warn(w string) { r.Warnings = append(r.Warnings, escapeControl(w)) }
 
 // addPublishedBefore adds rows HEAD already holds in a copy the guard would
 // change. A row found both at archive time and at publication is reported once.

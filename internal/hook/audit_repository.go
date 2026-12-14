@@ -166,7 +166,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			}
 			freshKept, keptCursor := pendingOrWarn(p, s, "unarchived", kts, res.warn)
 			for _, ts := range freshKept {
-				res.Unarchived = append(res.Unarchived, WithheldRow{Stream: streamLabel(s), TS: ts, Reason: sources[ts]})
+				res.Unarchived = append(res.Unarchived, WithheldRow{Stream: streamLabel(s), TS: ts, Reason: escapeControl(sources[ts])})
 			}
 			if keptCursor != nil {
 				res.cursors = append(res.cursors, *keptCursor)
@@ -700,7 +700,7 @@ type streamPublication struct {
 	warnings []string
 }
 
-func (pub *streamPublication) warn(w string) { pub.warnings = append(pub.warnings, w) }
+func (pub *streamPublication) warn(w string) { pub.warnings = append(pub.warnings, escapeControl(w)) }
 
 // streamLabel names a stream for a person.
 func streamLabel(s audit.Stream) string {
