@@ -133,8 +133,12 @@ func depositVendoredTo(repoRoot string, guide, setup []byte, refresh bool, tx *f
 				return nil, 0, err
 			}
 		}
-		if err := writeVendored(path, want[rel], p); err != nil {
-			return nil, 0, err
+		werr := writeVendored(path, want[rel], p)
+		if tx != nil {
+			tx.wrote(path)
+		}
+		if werr != nil {
+			return nil, 0, werr
 		}
 		written++
 	}

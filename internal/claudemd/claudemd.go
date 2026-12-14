@@ -855,3 +855,10 @@ func sameLockFile(a, b string) bool {
 	db, errB := filepath.EvalSymlinks(filepath.Dir(b))
 	return errA == nil && errB == nil && da == db && filepath.Base(a) == filepath.Base(b)
 }
+
+// WithTargetLocks runs fn under the sibling locks a write to real through the
+// host takes: the host's, and the target's when it differs. Rollback uses it
+// so it excludes the same writers the edit did.
+func WithTargetLocks(host, real string, fn func() error) error {
+	return withTargetLocks(host, real, fn)
+}

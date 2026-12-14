@@ -54,6 +54,9 @@ type fileTransaction struct {
 	// lock) changes. One with no write record was not changed by this run, so
 	// rollback leaves it: whatever it holds now is a peer's.
 	shared map[string]bool
+	// noted is what each file held right after a writer without a lock
+	// protocol (marker, hooks, deposits, ignore files) left it.
+	noted map[string]fileSnapshot
 }
 
 type writtenFile struct {
@@ -160,6 +163,7 @@ func (t *fileTransaction) snapshot(paths ...string) error {
 func (t *fileTransaction) forget(path string) {
 	t.files = slices.DeleteFunc(t.files, func(s fileSnapshot) bool { return s.path == path })
 	delete(t.written, path)
+	delete(t.noted, path)
 }
 
 func (t *fileTransaction) finish(cause *error) {
@@ -185,15 +189,19 @@ func (t *fileTransaction) finish(cause *error) {
 // the file is left and the error says so (no unlocked restore).
 func (t *fileTransaction) restore(s fileSnapshot) error {
 	w, ok := t.written[s.path]
-	if !ok && t.shared[s.path] {
-		return nil
-	}
 	if !ok {
-		return s.restore(t.p)
+		// A file with no record of this run's write is restored only when the
+		// writer noted what it left (wrote): a snapshot alone proves nothing
+		// about who last wrote the file.
+		n, noted := t.noted[s.path]
+		if !noted || t.shared[s.path] {
+			return nil
+		}
+		return t.restoreIfUnchanged(s, writtenFile{state: n})
 	}
 	var err error
 	ran := false
-	lockErr := claudemd.WithLock(w.lockHost, func() error {
+	lockErr := claudemd.WithTargetLocks(w.lockHost, s.path, func() error {
 		ran = true
 		err = t.restoreIfUnchanged(s, w)
 		return nil
@@ -337,4 +345,34 @@ func (t *fileTransaction) snapshotShared(paths ...string) error {
 		t.shared[p] = true
 	}
 	return nil
+}
+
+// wrote notes what each path holds now, right after this run's writer returned
+// (whatever it returned). Rollback restores the snapshot only while the file
+// still holds these bytes; a path never noted is left alone. A path that
+// cannot be read is not noted, so it is left too.
+func (t *fileTransaction) wrote(paths ...string) {
+	for _, p := range paths {
+		s, err := snapshotFile(p)
+		if err != nil {
+			continue
+		}
+		if t.noted == nil {
+			t.noted = map[string]fileSnapshot{}
+		}
+		t.noted[p] = s
+	}
+}
+
+// wroteHooks is wrote for every hook file in dir, through links as the
+// snapshot did.
+func (t *fileTransaction) wroteHooks(dir string) {
+	if dir == "" {
+		return
+	}
+	for _, name := range layout.HookNames() {
+		if target, err := hookSnapshotTarget(filepath.Join(dir, name)); err == nil {
+			t.wrote(target)
+		}
+	}
 }

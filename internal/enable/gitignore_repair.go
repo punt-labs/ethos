@@ -63,7 +63,7 @@ func repairGitignoreWithIO(repoRoot string, p layout.Policy, io gitignoreIO) (bo
 		return false, kept, err
 	}
 	if err := verifyLocalProtection(repoRoot, p, io); err != nil {
-		return true, kept, restoreRetiredBlock(path, original, retiring, p, io, err)
+		return true, kept, restoreRetiredBlock(path, original, data, retiring, p, io, err)
 	}
 	return true, kept, nil
 }
@@ -73,10 +73,13 @@ func repairGitignoreWithIO(repoRoot string, p layout.Policy, io gitignoreIO) (bo
 // markerless checkout it still needs repair, so it must not vanish with the
 // repair unfinished. A protection failure is returned as is; a failed restore
 // is joined to it.
-func restoreRetiredBlock(path string, original []byte, retiring []string, p layout.Policy, io gitignoreIO, cause error) error {
+func restoreRetiredBlock(path string, original, written []byte, retiring []string, p layout.Policy, io gitignoreIO, cause error) error {
 	var durable *layout.InstallDurabilityError
 	if len(retiring) == 0 || errors.As(cause, &durable) {
 		return cause
+	}
+	if now, rerr := readIgnoreSource(filepath.Dir(path), filepath.Base(path)); rerr != nil || !bytes.Equal(now, written) {
+		return errors.Join(cause, fmt.Errorf("left %s as it is: it changed after ethos wrote it, so the rollback does not overwrite it", path))
 	}
 	if err := writeGitignoreWithIO(path, original, p, io); err != nil {
 		return errors.Join(cause, fmt.Errorf("restoring the legacy block in %s: %w", path, err))

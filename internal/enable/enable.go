@@ -208,7 +208,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := tx.snapshotHooks(hooksDir); err != nil {
 		return rep, err
 	}
-	if err := chainHooks(lk, hooksDir, rep, p); err != nil {
+	chainErr := chainHooks(lk, hooksDir, rep, p)
+	tx.wroteHooks(hooksDir)
+	if err := chainErr; err != nil {
 		return rep, err
 	}
 
@@ -223,6 +225,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		return rep, err
 	}
 	action, detail, err := ensureGitignoreWithIO(repoRoot, p, io)
+	tx.wrote(ignore)
 	if action != "" {
 		rep.step("gitignore", action, detail)
 	}
@@ -241,6 +244,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 			return rep, err
 		}
 		action, detail, err := ensureGitignoreWithIO(storeRoot, p, io)
+		tx.wrote(ignore)
 		if action != "" {
 			rep.step("gitignore:store", action, detail)
 		}
@@ -311,8 +315,14 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
 	if len(options) > 0 && options[0].BeforeMarker != nil {
-		if err := options[0].BeforeMarker(rep, func(path string) error { return tx.snapshot(path) }); err != nil {
-			return rep, err
+		var hooked []string
+		hookErr := options[0].BeforeMarker(rep, func(path string) error {
+			hooked = append(hooked, path)
+			return tx.snapshot(path)
+		})
+		tx.wrote(hooked...)
+		if hookErr != nil {
+			return rep, hookErr
 		}
 	}
 	if optedOut {
@@ -320,7 +330,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
-		if err := os.Remove(path); err != nil {
+		rmErr := os.Remove(path)
+		tx.wrote(path)
+		if err := rmErr; err != nil {
 			return rep, fmt.Errorf("clearing opt-out: %w", err)
 		}
 		rep.step("opt-out", "done", "deleted "+resolve.ProjectOptOutFile)
@@ -329,6 +341,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		return rep, err
 	}
 	created, err := writeMarker(repoRoot)
+	tx.wrote(filepath.Join(repoRoot, markerRel))
 	if err != nil {
 		return rep, err
 	}
@@ -469,12 +482,15 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		if err := tx.snapshot(path); err != nil {
 			return rep, err
 		}
-		if err := ensureMarkerFile(path, p); err != nil {
+		markErr := ensureMarkerFile(path, p)
+		tx.wrote(path)
+		if err := markErr; err != nil {
 			return rep, fmt.Errorf("recording project opt-out: %w", err)
 		}
 		rep.step("opt-out", "done", resolve.ProjectOptOutFile)
 	}
 	markerRemoved, err := removeMarker(repoRoot)
+	tx.wrote(filepath.Join(repoRoot, markerRel))
 	if err != nil {
 		return rep, err
 	}
@@ -490,7 +506,9 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 		rep.step("marker", "already", "no marker present")
 	}
 
-	if err := unchainHooks(lk, hooksDir, rep, p); err != nil {
+	unchainErr := unchainHooks(lk, hooksDir, rep, p)
+	tx.wroteHooks(hooksDir)
+	if err := unchainErr; err != nil {
 		return rep, err
 	}
 

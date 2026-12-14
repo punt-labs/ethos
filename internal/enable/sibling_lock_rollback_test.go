@@ -592,3 +592,90 @@ func TestDisableRollbackKeepsAPeersHostEdit(t *testing.T) {
 	assert.Contains(t, readFile(t, filepath.Join(dir, "CLAUDE.md")), peer, "the peer's import survives the rollback")
 	assert.Contains(t, readFile(t, filepath.Join(dir, "CLAUDE.md")), CanonicalImport, "ethos's own line was never touched")
 }
+
+// Rollback restores only what this run wrote. A peer's edit to a file disable
+// snapshotted but never reached survives a failed disable: a hook, the marker.
+func TestDisableRollbackKeepsAPeersHookAndMarkerEdits(t *testing.T) {
+	dir := gitRepo(t)
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	settings := filepath.Join(dir, ".claude", "settings.json")
+	require.NoError(t, os.WriteFile(settings, []byte("not json"), 0o644))
+	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
+	marker := filepath.Join(dir, markerRel)
+	hookBytes, err := os.ReadFile(hook)
+	require.NoError(t, err)
+	peerHook := append(append([]byte{}, hookBytes...), []byte("echo peer\n")...)
+	afterDisableSnapshot = func() {
+		require.NoError(t, os.WriteFile(hook, peerHook, 0o755))
+		require.NoError(t, os.WriteFile(marker, []byte("peer\n"), 0o644))
+	}
+	t.Cleanup(func() { afterDisableSnapshot = func() {} })
+
+	_, err = DisableTo(dir, dir, false, true)
+	require.Error(t, err, "the settings edit fails")
+	assert.Equal(t, string(peerHook), readFile(t, hook), "the peer's hook edit survives")
+	assert.Equal(t, "peer\n", readFile(t, marker), "the peer's marker edit survives")
+}
+
+// The .gitignore rollback of a failed rule check restores only the bytes this
+// run wrote: another tool's rule added in between stays.
+func TestRepairGitignoreRollbackKeepsAPeersRule(t *testing.T) {
+	root := gitRepo(t)
+	ignore := filepath.Join(root, ".gitignore")
+	require.NoError(t, os.WriteFile(ignore, []byte(legacyGitignoreMarker+"\n.punt-labs/ethos/missions/*/log.jsonl\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".punt-labs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	io := defaultGitignoreIO()
+	rename := io.rename
+	renames := 0
+	io.rename = func(from, to string) error {
+		renames++
+		if err := rename(from, to); err != nil || renames > 1 {
+			return err
+		}
+		f, err := os.OpenFile(ignore, os.O_APPEND|os.O_WRONLY, 0)
+		require.NoError(t, err)
+		_, err = f.WriteString("# vox\n.punt-labs/vox/local/\n")
+		require.NoError(t, err)
+		return f.Close()
+	}
+	_, _, err = repairGitignoreWithIO(root, p, io)
+	require.Error(t, err)
+	assert.Contains(t, readFile(t, ignore), ".punt-labs/vox/local/", "the peer's rule survives the rollback")
+}
+
+// Rollback of a link's target takes the target's sibling lock as well: it does
+// not finish while a peer holds that lock.
+func TestRollbackWaitsForTheLinkTargetsLock(t *testing.T) {
+	dir := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# a\n"), 0o644))
+	require.NoError(t, os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md")))
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	target := filepath.Join(dir, "AGENTS.md")
+	hooksDir := filepath.Join(dir, ".git", "hooks")
+	require.NoError(t, os.WriteFile(filepath.Join(hooksDir, "commit-msg"), []byte("#!/bin/sh\ncat <<'END'\n"), 0o755))
+
+	held := make(chan struct{})
+	released := make(chan time.Time, 1)
+	afterMarkerRemoved = func() {
+		// The host edit is done; a peer now takes the target's lock for 300ms.
+		go func() {
+			_ = claudemd.WithLock(target, func() error {
+				close(held)
+				time.Sleep(300 * time.Millisecond)
+				released <- time.Now()
+				return nil
+			})
+		}()
+		<-held
+	}
+	t.Cleanup(func() { afterMarkerRemoved = func() {} })
+	_, err = DisableTo(dir, dir, false, true)
+	returned := time.Now()
+	require.Error(t, err, "the hook step fails and rolls back")
+	assert.False(t, returned.Before(<-released), "rollback waited for the target's lock")
+}

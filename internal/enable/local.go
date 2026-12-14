@@ -69,8 +69,10 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	}
 	old := tx.files[len(tx.files)-1]
 	if !old.exists || refresh && !bytes.Equal(old.data, Guide) {
-		if err := writeVendored(guide, Guide, p); err != nil {
-			return rep, err
+		werr := writeVendored(guide, Guide, p)
+		tx.wrote(guide)
+		if werr != nil {
+			return rep, werr
 		}
 	}
 	if err := tx.snapshotShared(host); err != nil {
@@ -93,7 +95,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := tx.snapshot(off, marker); err != nil {
 		return rep, err
 	}
-	if err := removeLocalFile(off); err != nil {
+	rmErr := removeLocalFile(off)
+	tx.wrote(off)
+	if err := rmErr; err != nil {
 		return rep, err
 	}
 	_, statErr := os.Lstat(marker)
@@ -101,7 +105,9 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, fmt.Errorf("examining %s: %w", resolve.LocalEnabledFile, statErr)
 	}
 	present := statErr == nil
-	if err := ensureMarkerFile(marker, p); err != nil {
+	markErr := ensureMarkerFile(marker, p)
+	tx.wrote(marker)
+	if err := markErr; err != nil {
 		return rep, err
 	}
 	if present {
@@ -165,13 +171,19 @@ func DisableLocal(root string) (_ *Report, resultErr error) {
 			return rep, err
 		}
 	}
-	if err := removeLocalFile(on); err != nil {
+	onErr := removeLocalFile(on)
+	tx.wrote(on)
+	if err := onErr; err != nil {
 		return rep, err
 	}
 	if shared {
-		return rep, ensureMarkerFile(off, p)
+		offErr := ensureMarkerFile(off, p)
+		tx.wrote(off)
+		return rep, offErr
 	}
-	return rep, removeLocalFile(off)
+	offErr := removeLocalFile(off)
+	tx.wrote(off)
+	return rep, offErr
 }
 
 func ensureMarkerFile(path string, p layout.Policy) error {
