@@ -110,6 +110,11 @@ func pendingReported(p layout.Policy, s audit.Stream, kind string, ts []int64) (
 // treeEntry is one file of the index or of HEAD: its git mode and blob id.
 type treeEntry struct{ mode, blob string }
 
+// regularMode reports whether a git mode is a regular file, with or without the
+// executable bit. The scan and the name check judge the same set: a symlink or a
+// gitlink is no copy of audit rows.
+func regularMode(mode string) bool { return mode == "100644" || mode == "100755" }
+
 // refuseDirtyStaged fails, changing nothing, when the index stages at an audit
 // path (a session or mission chunk) a copy that the guard would change and that
 // HEAD does not already hold. The seal only adds to the index: such a copy is the
@@ -200,7 +205,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	for name, e := range staged {
 		// A blob HEAD shares is history. A symlink or a gitlink is no copy of
 		// audit rows, and a gitlink's object is not in this repository.
-		if he, ok := head[name]; ok && he.blob == e.blob || e.mode != "100644" && e.mode != "100755" {
+		if he, ok := head[name]; ok && he.blob == e.blob || !regularMode(e.mode) {
 			continue
 		}
 		names = append(names, name)
@@ -523,7 +528,7 @@ func recordedDiffers(env []string, checkout, name string, data []byte) (bool, er
 	}
 	same := map[string]bool{} // blob id -> holds exactly data
 	holds := func(e treeEntry) (bool, error) {
-		if e.mode != "100644" {
+		if !regularMode(e.mode) {
 			return false, nil
 		}
 		if v, ok := same[e.blob]; ok {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -117,11 +118,43 @@ func (r SealResult) Notice() string {
 // Acknowledge records the withheld rows as shown. A caller calls it after it
 // has printed or returned the Notice, never before.
 func (r SealResult) Acknowledge() error {
-	var errs []error
+	// Two cursors of one record (the rows found at archive time and at
+	// publication) are saved as one, so neither overwrites the other's rows.
+	var order []string
+	byPath := map[string]withheldCursor{}
 	for _, c := range r.cursors {
-		errs = append(errs, c.save())
+		have, ok := byPath[c.path]
+		if !ok {
+			order = append(order, c.path)
+			byPath[c.path] = c
+			continue
+		}
+		seen := map[int64]bool{}
+		for _, ts := range have.known {
+			seen[ts] = true
+		}
+		for _, ts := range c.known {
+			if !seen[ts] {
+				have.known = append(have.known, ts)
+			}
+		}
+		byPath[c.path] = have
+	}
+	var errs []error
+	for _, path := range order {
+		errs = append(errs, byPath[path].save())
 	}
 	return errors.Join(errs...)
+}
+
+// addPublishedBefore adds rows HEAD already holds in a copy the guard would
+// change. A row found both at archive time and at publication is reported once.
+func (r *SealResult) addPublishedBefore(rows ...WithheldRow) {
+	for _, w := range rows {
+		if !slices.Contains(r.PublishedBefore, w) {
+			r.PublishedBefore = append(r.PublishedBefore, w)
+		}
+	}
 }
 
 // Report writes the Notice to w and, once that succeeds, acknowledges it.

@@ -3,12 +3,15 @@ package hook
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 )
 
@@ -57,4 +60,27 @@ func TestScanReturnsAnIndexEnvFailureUnchanged(t *testing.T) {
 	require.ErrorIs(t, err, gitenv.ErrIndexBusy)
 	var unreadable *indexUnreadable
 	assert.False(t, errors.As(err, &unreadable))
+}
+
+// TestRecordedDiffersJudgesTheModesTheScanDoes: the name check and the scan judge the same modes.
+// A staged copy with the executable bit and exactly the bytes the seal would
+// write is that copy, not a different entry; a symlink is different.
+func TestRecordedDiffersJudgesTheModesTheScanDoes(t *testing.T) {
+	f := newBlockFixture(t)
+	data := []byte(toolRow(10, "Read"))
+	name := ".punt-labs/ethos/sessions/2026-11-02-x/" + audit.SessionChunkFile(10, 10)
+	path := filepath.Join(f.root, filepath.FromSlash(name))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, data, 0o755))
+	gitOK(t, f.root, "add", "-f", "--", name)
+	require.Contains(t, gitOK(t, f.root, "ls-files", "-s", "--", name), "100755")
+	env, err := gitenv.ActualIndexEnv()
+	require.NoError(t, err)
+
+	differs, err := recordedDiffers(env, f.root, name, data)
+
+	require.NoError(t, err)
+	assert.False(t, differs, "an executable copy with the same bytes is the same copy")
+	assert.True(t, regularMode("100644") && regularMode("100755"))
+	assert.False(t, regularMode("120000") || regularMode("160000"))
 }

@@ -139,7 +139,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			n, dir, err := sealPolicyStream(ctx, p, s, now, streamOpts, bounded)
 			fresh, cursor := pendingOrWarn(p, s, "predated", before)
 			for _, ts := range fresh {
-				res.PublishedBefore = append(res.PublishedBefore, WithheldRow{Stream: streamLabel(s), TS: ts})
+				res.addPublishedBefore(WithheldRow{Stream: streamLabel(s), TS: ts})
 			}
 			if cursor != nil {
 				res.cursors = append(res.cursors, *cursor)
@@ -197,7 +197,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			if pub.cursor != nil {
 				res.cursors = append(res.cursors, *pub.cursor)
 			}
-			res.PublishedBefore = append(res.PublishedBefore, pub.predated...)
+			res.addPublishedBefore(pub.predated...)
 			if pub.predatedCursor != nil {
 				res.cursors = append(res.cursors, *pub.predatedCursor)
 			}
@@ -605,7 +605,7 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		pub.withheld = append(pub.withheld, w)
 	}
 	pub.cursor = cursor
-	before, beforeCursor := pendingOrWarn(p, s, "predated-head", predated)
+	before, beforeCursor := pendingOrWarn(p, s, "predated", predated)
 	for _, ts := range before {
 		pub.predated = append(pub.predated, WithheldRow{Stream: streamLabel(s), TS: ts})
 	}

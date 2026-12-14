@@ -319,8 +319,11 @@ func reduceToKeepList(input map[string]any, keep []string) (map[string]any, bool
 type sweepMode int
 
 const (
-	// sweepOff is a structured argument: a file_path, a glob, a cron
-	// expression. Left verbatim so a non-sensitive line keeps its bytes.
+	// sweepOff leaves a string verbatim, so a non-sensitive line keeps its
+	// bytes. A walk that starts at it (modeFor) reaches only the keys it
+	// names; sweepEveryString, which sealed audit lines use, starts at
+	// SweepPrompt, so there every string under every key, the path keys
+	// (file_path, path, notebook_path) included, gets the address sweep.
 	sweepOff sweepMode = iota
 	// SweepPrompt is prose. Addresses inside it are replaced at the
 	// match; the surrounding sentence is what makes the line useful.

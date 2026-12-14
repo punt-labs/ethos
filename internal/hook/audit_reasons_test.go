@@ -54,3 +54,28 @@ func TestUnreadableRecordIsAWarningNotAFailure(t *testing.T) {
 	assert.Nil(t, c)
 	assert.Contains(t, diag.String(), cursor.path)
 }
+
+// TestARowFoundAtArchiveAndAtPublicationIsReportedOnce: a row HEAD holds in a
+// copy the guard would change can be found by both passes of one seal. It is
+// one row in the notice, and the two records of it are saved as one file that
+// keeps every row.
+func TestARowFoundAtArchiveAndAtPublicationIsReportedOnce(t *testing.T) {
+	root := t.TempDir()
+	p := hookPolicy(t, root, root, layout.RecordFull)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "s"}
+	_, a, err := pendingReported(p, s, "predated", []int64{1, 2})
+	require.NoError(t, err)
+	_, b, err := pendingReported(p, s, "predated", []int64{2, 3})
+	require.NoError(t, err)
+	var res SealResult
+	res.addPublishedBefore(WithheldRow{Stream: "session s", TS: 1}, WithheldRow{Stream: "session s", TS: 2})
+	res.addPublishedBefore(WithheldRow{Stream: "session s", TS: 2}, WithheldRow{Stream: "session s", TS: 3})
+	res.cursors = []withheldCursor{*a, *b}
+
+	assert.Len(t, res.PublishedBefore, 3, "row 2 is one row")
+	require.NoError(t, res.Acknowledge())
+
+	fresh, _, err := pendingReported(p, s, "predated", []int64{1, 2, 3})
+	require.NoError(t, err)
+	assert.Empty(t, fresh, "every row found by either pass is recorded")
+}
