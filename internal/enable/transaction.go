@@ -273,6 +273,11 @@ func (t *fileTransaction) snapshotHooks(dir string) error {
 		if err != nil {
 			return err
 		}
+		// Unchain leaves a device or other special file alone, so there is
+		// nothing of ours to roll back there.
+		if info, err := os.Lstat(target); err == nil && !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
 		if err := t.snapshot(target); err != nil {
 			return err
 		}

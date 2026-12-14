@@ -358,6 +358,22 @@ func TestDisableRefusedLinkChangesNothing(t *testing.T) {
 	}
 }
 
+// A hook that is a link to something Unchain leaves alone (a device) is not
+// ours to snapshot or restore, and must not stop the user from leaving.
+func TestDisableIgnoresAHookLinkedToADevice(t *testing.T) {
+	root := gitRepo(t)
+	_, err := Enable(root)
+	require.NoError(t, err)
+	hook := filepath.Join(root, ".git", "hooks", "pre-commit")
+	require.NoError(t, os.RemoveAll(hook))
+	require.NoError(t, os.Symlink(os.DevNull, hook))
+	_, err = Disable(root, false)
+	require.NoError(t, err)
+	target, err := os.Readlink(hook)
+	require.NoError(t, err)
+	assert.Equal(t, os.DevNull, target, "the link is left as it was")
+}
+
 // info/exclude that cannot be written is a failure of the lock step. Enable
 // names that step; disable only warns, because the user must be able to leave.
 func breakExclude(t *testing.T, root string) {
