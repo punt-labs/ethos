@@ -2,7 +2,9 @@ package lineguard
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -56,6 +58,31 @@ func TestRedactSensitiveContent_SweepsPathKeys(t *testing.T) {
 	out, changed := RedactSensitiveContent("Read", in)
 	assert.False(t, changed)
 	assert.Equal(t, in, out)
+}
+
+// TestSweepKeys_ManyCollapsingKeysAreLinear: the sweep runs inside a
+// synchronous hook, so N address keys that collapse to one name must not cost
+// N² suffix probes. 20,000 keys took tens of seconds when each key restarted
+// its search at "#2". The names and their order stay as before: the first key
+// in sorted order keeps the bare token, the rest take "#2", "#3", ....
+func TestSweepKeys_ManyCollapsingKeysAreLinear(t *testing.T) {
+	const n = 20000
+	in := make(map[string]any, n)
+	for i := 0; i < n; i++ {
+		in[fmt.Sprintf("user%05d@example.com", i)] = i
+	}
+	start := time.Now()
+	out, changed := RedactSensitiveContent("mcp__a__b", in)
+	elapsed := time.Since(start)
+	require.True(t, changed)
+	require.Len(t, out, n)
+	// About 1s under -race; the quadratic code took 10s without it.
+	assert.Less(t, elapsed, 3*time.Second, "sweeping %d collapsing keys must be near-linear", n)
+	m := out
+	assert.Equal(t, 0, m[redact.EmailToken])
+	for _, i := range []int{1, 2, 9, 10, 19999} {
+		assert.Equal(t, i, m[fmt.Sprintf("%s#%d", redact.EmailToken, i+1)], "key %d", i)
+	}
 }
 
 // TestRedactSensitiveContent_SweepsMapKeys pins that an address used as an

@@ -400,18 +400,24 @@ func sweepKeys(x map[string]any, sweepVal func(k string, v any) (any, bool)) (ma
 			out[k] = vals[k]
 		}
 	}
+	// next remembers the first suffix not yet tried for each collapsed name, so
+	// N keys that collapse to one name cost N probes, not N²/2.
+	next := map[string]int{}
 	for _, k := range keys {
 		nk := redactKey(k)
 		if nk == k {
 			continue
 		}
 		name := nk
-		for i := 2; ; i++ {
+		i := max(next[nk], 2)
+		for {
 			if _, taken := out[name]; !taken {
 				break
 			}
 			name = nk + "#" + strconv.Itoa(i)
+			i++
 		}
+		next[nk] = i
 		out[name] = vals[k]
 	}
 	return out, true
