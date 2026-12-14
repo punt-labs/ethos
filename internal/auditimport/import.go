@@ -389,3 +389,77 @@ func migrateAuditSession(ctx context.Context, p layout.Policy, checkout, id, fil
 	})
 	return res, err
 }
+
+// RedactGlobalAudit redacts, in place, every global session audit file
+// (<globalSessionsDir>/*.audit.jsonl) in which a line has something to
+// redact. It is what runs where no repository may be written: the files live
+// under ~/.punt-labs, ethos's own store, and a credential in one must not
+// outlast an upgrade. A file with nothing to redact is not touched. It returns
+// the sessions it rewrote and the ones it could not, and keeps going past a
+// failure. When ctx is done it returns what it has.
+func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten []string, failed []AuditImportFailure, err error) {
+	files, err := EnumerateLegacyFiles(globalSessionsDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, file := range files {
+		if ctx.Err() != nil {
+			break
+		}
+		id := strings.TrimSuffix(filepath.Base(file), ".audit.jsonl")
+		changed, rerr := redactFileInPlace(ctx, file)
+		switch {
+		case rerr != nil && ctx.Err() != nil:
+		case rerr != nil:
+			failed = append(failed, AuditImportFailure{Session: id, Reason: rerr.Error(), Err: rerr})
+		case changed:
+			rewritten = append(rewritten, id)
+		}
+	}
+	return rewritten, failed, nil
+}
+
+// redactFileInPlace rewrites file through a temporary file in its own
+// directory when any line changes under redaction, and reports whether it did.
+func redactFileInPlace(ctx context.Context, file string) (bool, error) {
+	lines, err := ReadLegacyLines(file)
+	if err != nil {
+		return false, err
+	}
+	out, err := RedactLegacyLines(ctx, lines, "")
+	if err != nil {
+		return false, err
+	}
+	var buf bytes.Buffer
+	changed := false
+	for i, l := range out {
+		if !bytes.Equal(l.Raw, lines[i].Raw) {
+			changed = true
+		}
+		buf.Write(l.Raw)
+		buf.WriteByte('\n')
+	}
+	if !changed {
+		return false, nil
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		return false, err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(file), layout.DotTempPattern(filepath.Base(file)))
+	if err != nil {
+		return false, fmt.Errorf("staging %s: %w", file, err)
+	}
+	name := tmp.Name()
+	_, werr := tmp.Write(buf.Bytes())
+	cerr := tmp.Close()
+	if err := errors.Join(werr, cerr, os.Chmod(name, info.Mode().Perm())); err != nil {
+		_ = os.Remove(name)
+		return false, fmt.Errorf("writing %s: %w", name, err)
+	}
+	if err := os.Rename(name, file); err != nil {
+		_ = os.Remove(name)
+		return false, fmt.Errorf("replacing %s: %w", file, err)
+	}
+	return true, nil
+}

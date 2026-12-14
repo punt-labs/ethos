@@ -15,6 +15,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 )
 
@@ -196,8 +197,10 @@ func TestGlobalAuditOutsideRepository(t *testing.T) {
 	env.Policy = layout.Policy{} // the engine zeroes Roots and Policy together outside the repository pass
 	out, err := runGlobalAudit(context.Background(), env)
 	require.NoError(t, err)
-	assert.Equal(t, 0, out.Items)
-	assert.FileExists(t, globalAuditFile(env))
+	assert.Equal(t, 1, out.Items, "the credential is redacted in place; nothing is imported")
+	b, rerr := os.ReadFile(globalAuditFile(env))
+	require.NoError(t, rerr)
+	assert.NotContains(t, string(b), "ghp_FAKE")
 }
 
 // TestGlobalAuditDefersWhenContextDone: a context that is done before the
@@ -241,4 +244,31 @@ func TestGlobalAuditReturnsItsOutcomeInsideTheBudget(t *testing.T) {
 	assert.Contains(t, out.Residuals[0].Reason, "outlived the step budget")
 	_, statErr := os.Stat(globalAuditFile(env))
 	assert.NoError(t, statErr, "the global copy stays")
+}
+
+// Where ethos is off in the repository (no repository pass), the global
+// session audit cannot be imported, but a credential in a file under
+// ~/.punt-labs must not survive: the file is redacted in place, the repository
+// is not touched, and a second run changes nothing.
+func TestGlobalAuditWithoutARepositoryRedactsInPlace(t *testing.T) {
+	env, log := corpusEnvLogged(t, "v3.11.0")
+	home := realHome(t, env)
+	store := env.Roots.Store
+	repoBefore := treeDigest(t, store)
+	env.Policy = layout.Policy{}
+	env.Roots = resolve.Located{}
+
+	out, err := runGlobalAudit(context.Background(), env)
+	require.NoError(t, err)
+	assert.Equal(t, 1, out.Items)
+	b, rerr := os.ReadFile(globalAuditFile(env))
+	require.NoError(t, rerr, "the global copy stays: no repository holds an archive of it")
+	assert.NotContains(t, string(b), "ghp_FAKE")
+	assert.NotContains(t, string(b), home)
+	assert.Contains(t, log.steps, "global-audit:redact-in-place")
+	assert.Equal(t, repoBefore, treeDigest(t, store), "no repository write")
+
+	again, err := runGlobalAudit(context.Background(), env)
+	require.NoError(t, err)
+	assert.Equal(t, 0, again.Items)
 }
