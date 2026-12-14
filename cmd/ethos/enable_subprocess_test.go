@@ -77,6 +77,26 @@ func TestCLI_EnableHelpListsRefreshModes(t *testing.T) {
 	t.Fatalf("enable summary missing from help:\n%s", stdout)
 }
 
+// The installer verifies the install with `ethos doctor`, run from a neutral
+// directory and never from the repository it was started in.
+func TestInstallerRunsDoctorOutsideTheInvokingRepository(t *testing.T) {
+	se := enableSubprocessRepo(t)
+	installer, err := filepath.Abs("../../install.sh")
+	require.NoError(t, err)
+	record := filepath.Join(t.TempDir(), "doctor-cwd")
+	stub := filepath.Join(t.TempDir(), "ethos")
+	script := "#!/bin/sh\ncase \"$1\" in\n  version) echo ethos-test ;;\n  doctor) pwd > " + record + " ;;\nesac\nexit 0\n"
+	require.NoError(t, os.WriteFile(stub, []byte(script), 0o755))
+	cmd := exec.Command("sh", installer, "--no-plugin")
+	cmd.Dir = se.repo
+	cmd.Env = append(se.env, "ETHOS_LOCAL_BINARY="+stub)
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(output))
+	got, err := os.ReadFile(record)
+	require.NoError(t, err, "the installer never ran doctor:\n%s", output)
+	require.Equal(t, "/", strings.TrimSpace(string(got)))
+}
+
 func TestInstallerLeavesInvokingRepositoryUntouched(t *testing.T) {
 	se := enableSubprocessRepo(t)
 	installer, err := filepath.Abs("../../install.sh")
