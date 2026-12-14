@@ -20,6 +20,21 @@ func status(t *testing.T, root string) string {
 	return string(out)
 }
 
+// lockLitter reports whether a walked file is work-tree litter: any lock or
+// staging file, except a sibling .punt-import.lock that git ignores. The
+// exemption is earned by `git check-ignore`, not by the file's name.
+func lockLitter(t *testing.T, root, path, name string) bool {
+	t.Helper()
+	if !strings.HasSuffix(name, ".lock") {
+		return false
+	}
+	if !strings.HasSuffix(name, ".punt-import.lock") {
+		return true
+	}
+	err := testhelpers.GitCommand("-C", root, "check-ignore", "-q", "--no-index", path).Run()
+	return err != nil
+}
+
 // A failed run rolls back what it wrote. The sibling locks it created are
 // among those files: left behind they show in git status.
 func TestFailedProjectEnableRemovesTheLocksItCreated(t *testing.T) {

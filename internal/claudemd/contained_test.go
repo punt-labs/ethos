@@ -148,8 +148,8 @@ func TestHostLinkRefusalNamesAGitFailure(t *testing.T) {
 	assert.Equal(t, "# a\n", read(t, filepath.Join(repo, "AGENTS.md")))
 }
 
-// On a case-insensitive filesystem .GIT is git's directory too; the check is by
-// inode identity, not by name.
+// On a case-insensitive filesystem .GIT is git's directory too; the name check
+// folds case, so it is refused there (skipped on a case-sensitive one).
 func TestHostLinkIntoGitDirByOtherCaseIsRefused(t *testing.T) {
 	repo := physicalTempDir(t)
 	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
@@ -168,7 +168,8 @@ func TestHostLinkIntoGitDirByOtherCaseIsRefused(t *testing.T) {
 	assert.Equal(t, before, read(t, filepath.Join(repo, ".git", "config")))
 }
 
-// Identity, not spelling: a second name for the git dir is still the git dir.
+// A second name for the git dir is still the git dir: the link resolves
+// through the alias to .git/config, which the name check refuses.
 func TestHostLinkThroughAliasOfGitDirIsRefused(t *testing.T) {
 	repo := physicalTempDir(t)
 	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {

@@ -627,7 +627,7 @@ func TestEnableDisableLeavesNoWorkTreeLitter(t *testing.T) {
 		if path == filepath.Join(dir, ".punt-labs", "local") {
 			return filepath.SkipDir
 		}
-		if strings.HasSuffix(d.Name(), ".lock") && !strings.HasSuffix(d.Name(), ".punt-import.lock") {
+		if lockLitter(t, dir, path, d.Name()) {
 			t.Errorf("work-tree litter: %s", path)
 		}
 		return nil

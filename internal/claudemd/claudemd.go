@@ -320,8 +320,10 @@ func (r *refusal) Is(t error) bool {
 // same inode as the git dir or common dir git reports for dir, or (c) the
 // ancestor looks like a git dir (HEAD, objects/ and refs/), which covers a
 // nested repository's or submodule's data and a bare repository in the tree.
-// (b) is by inode so a case-insensitive filesystem or a second name cannot
-// slip past a name comparison. It fails closed: when git or the filesystem
+// (b) is by inode as defense in depth for a filesystem on which (a) and (c)
+// miss (a case-insensitive name git itself reports, a layout that hides the
+// shape). No test here exercises (b) alone: on Linux, (a) or (c) refuses every
+// reachable git dir first. It fails closed: when git or the filesystem
 // cannot answer, it returns the cause as an error and the caller refuses. A
 // directory that is not a repository has no git dir to report, and only (a)
 // and (c) apply.

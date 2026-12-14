@@ -74,7 +74,7 @@ func TestEnableToLinkedWorktreeKeepsRuntimeInStore(t *testing.T) {
 			if d.IsDir() && (d.Name() == ".git" || path == p.LocalRoot()) {
 				return filepath.SkipDir
 			}
-			assert.False(t, strings.Contains(d.Name(), layout.TmpMarker) || strings.HasSuffix(d.Name(), ".lock") && !strings.HasSuffix(d.Name(), ".punt-import.lock"), path)
+			assert.False(t, strings.Contains(d.Name(), layout.TmpMarker) || lockLitter(t, root, path, d.Name()), path)
 			return nil
 		}))
 	}
