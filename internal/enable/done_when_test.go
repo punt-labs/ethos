@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -56,9 +57,17 @@ func TestRepeatEnableRewritesNothing(t *testing.T) {
 				return err
 			}
 			if d.IsDir() {
-				if d.Name() == ".git" && path != root {
+				// Inside .git only the two directories enable writes: the hooks
+				// and info/exclude. The rest is git's own bookkeeping.
+				if rel, _ := filepath.Rel(root, path); strings.HasPrefix(rel, ".git"+string(filepath.Separator)) &&
+					rel != filepath.Join(".git", "hooks") && rel != filepath.Join(".git", "info") {
 					return filepath.SkipDir
 				}
+				return nil
+			}
+			if rel, _ := filepath.Rel(root, path); strings.HasPrefix(rel, ".git"+string(filepath.Separator)) &&
+				!strings.HasPrefix(rel, filepath.Join(".git", "hooks")+string(filepath.Separator)) &&
+				!strings.HasPrefix(rel, filepath.Join(".git", "info")+string(filepath.Separator)) {
 				return nil
 			}
 			info, err := d.Info()
