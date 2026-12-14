@@ -153,3 +153,50 @@ func TestScrubFilesDeferring_RewritesOnlyRecognizedCredentials(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, readFileRel(t, repo, m+"contract.yaml"), "token: [redacted-secret]", "the explicit scrub keeps the name pass")
 }
+
+// nonCanonicalResults is a committed results.yaml in an older encoding: no
+// files_changed, quoted names a writer would not quote today. It holds
+// ordinary text only.
+const nonCanonicalResults = `results:
+    - mission: m-2026-09-06-001
+      round: 1
+      created_at: "2026-09-06T10:00:00Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      evidence:
+        - name: 'Restored SLSA job: id-token:write + contents:write'
+          status: pass
+        - name: 'voxd.py has _TokenRedactFilter that strips ?token= from access log messages'
+          status: pass
+      prose: |
+        permissions:
+          id-token: write
+          contents: write
+`
+
+// TestScrubFilesDeferring_LeavesRecordWithoutCredentialAsCommitted pins that
+// the upgrade does not re-encode a committed record that holds nothing to
+// remove, and that one holding a real credential is still rewritten.
+func TestScrubFilesDeferring_LeavesRecordWithoutCredentialAsCommitted(t *testing.T) {
+	p, repo, global := deferFixture(t)
+	rel := ".punt-labs/ethos/missions/m-2026-09-06-001/results.yaml"
+	writeTree(t, repo, map[string]string{rel: nonCanonicalResults})
+	for i := 0; i < 2; i++ {
+		res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{rel})
+		require.NoError(t, err)
+		assert.Empty(t, res.Changed)
+		assert.Equal(t, nonCanonicalResults, readFileRel(t, repo, rel), "run %d", i+1)
+	}
+
+	leaky := strings.Replace(nonCanonicalResults, "status: pass\n      prose", "status: pass\n        - name: 'token=ghp_"+strings.Repeat("a", 36)+"'\n          status: pass\n      prose", 1)
+	require.NotEqual(t, nonCanonicalResults, leaky)
+	writeTree(t, repo, map[string]string{rel: leaky})
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{rel})
+	require.NoError(t, err)
+	assert.Equal(t, []string{rel}, res.Changed)
+	got := readFileRel(t, repo, rel)
+	assert.NotContains(t, got, "ghp_")
+	assert.Contains(t, got, "id-token:write + contents:write")
+	assert.Contains(t, got, "  id-token: write\n")
+}

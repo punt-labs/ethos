@@ -16,6 +16,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 )
 
 // TrackedRecordFiles returns the repo-relative, slash-separated paths git
@@ -409,15 +410,25 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 	if err != nil {
 		return false, err
 	}
-	out, err := scrubContent(r, r.Content, rel, data)
+	out, redacted, err := scrubContent(r, r.Content, rel, data)
 	if err != nil {
 		return false, err
 	}
-	if r.ShapesOnly && review != nil {
-		full := r
-		full.ShapesOnly = false
-		if all, err := scrubContent(full, full.Content, rel, data); err == nil && !bytes.Equal(all, out) {
-			*review = true
+	if r.ShapesOnly {
+		// The automatic upgrade touches a committed record only to remove a
+		// recognized credential, path or address. A record that needs none
+		// stays byte for byte as committed, even if it is not in the
+		// canonical encoding a writer would produce today: a re-encode is
+		// a diff in reviewed history that protects nothing.
+		if review != nil && redact.SecretsString(string(data)) != string(data) {
+			full := r
+			full.ShapesOnly = false
+			if all, _, err := scrubContent(full, full.Content, rel, data); err == nil && !bytes.Equal(all, out) {
+				*review = true
+			}
+		}
+		if !redacted {
+			return false, nil
 		}
 	}
 	// The file is judged by what the sink would write: its canonical form. A
@@ -448,22 +459,23 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 
 // scrubContent redacts the bytes of one tracked record with f, the content
 // pass, and r's path pass, as the record's type directs.
-func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte) ([]byte, error) {
+func scrubContent(r PathRedactor, f func(string) string, rel string, data []byte) ([]byte, bool, error) {
 	var out []byte
+	var changed bool
 	var err error
 	switch path.Ext(rel) {
 	case ".jsonl":
-		out, _, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
+		out, changed, err = redactJSONLines(f, r.Path, reflect.TypeOf(TraceSummary{}), data)
 	case ".yaml":
 		// The record's type supplies the modes, as in the writer: path
 		// fields get the path pass only and IDs and enums are kept.
-		var redacted bool
-		out, redacted, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
-		if err == nil && redacted && strings.HasSuffix(rel, "contract.yaml") {
+		out, changed, err = redactYAMLDoc(f, r.Path, artifactType(path.Base(rel)), data)
+		if err == nil && changed && strings.HasSuffix(rel, "contract.yaml") {
 			err = checkScrubbedContract(data, out)
 		}
 	default:
 		out = []byte(f(string(data)))
+		changed = !bytes.Equal(out, data)
 	}
-	return out, err
+	return out, changed, err
 }
