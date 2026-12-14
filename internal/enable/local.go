@@ -80,7 +80,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	hedit, err := claudemd.RegisterEdit(host, localImport, claudemd.WithRepository(p))
-	if err = tx.recordApplied(host, hedit, err); err != nil {
+	if err = tx.recordImport(host, localImport, hedit, err); err != nil {
 		return rep, err
 	}
 	if err := tx.snapshotShared(filepath.Join(root, localSettings)); err != nil {

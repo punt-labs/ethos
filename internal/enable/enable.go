@@ -291,7 +291,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 		return rep, err
 	}
 	hedit, err := claudemd.RegisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
-	if err = tx.recordApplied(host, hedit, err); err != nil {
+	if err = tx.recordImport(host, CanonicalImport, hedit, err); err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
 	}
 	if hedit.Changed {

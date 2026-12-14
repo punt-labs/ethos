@@ -65,6 +65,9 @@ type writtenFile struct {
 	// broken: a later edit of this run read bytes other than the earlier edit
 	// wrote, so a peer wrote in between and the file is not ours to restore.
 	broken bool
+	// importLine is set for a host file's import edit: when the file changed
+	// after ethos wrote it, the rollback removes just this line.
+	importLine string
 }
 
 // record notes an edit a writer made under the file's lock. lockHost is the
@@ -131,7 +134,7 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 	}
 	prev := t.written[e.Path]
 	broken := prev.broken || had && (prev.state.exists != e.Existed || !bytes.Equal(prev.state.data, e.Before))
-	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
+	t.written[e.Path] = writtenFile{lockHost: lockHost, broken: broken, importLine: prev.importLine, state: fileSnapshot{path: e.Path, mode: mode, data: e.After, exists: true}}
 	return nil
 }
 
@@ -216,6 +219,9 @@ func (t *fileTransaction) restore(s fileSnapshot) error {
 	if !ran {
 		return fmt.Errorf("left %s as it is: could not take its lock: %w", s.path, lockErr)
 	}
+	if errors.Is(err, errChangedSinceWrite) && w.importLine != "" {
+		return t.removeImportLine(s, w)
+	}
 	return err
 }
 
@@ -240,7 +246,7 @@ func (t *fileTransaction) restoreIfUnchanged(s fileSnapshot, w writtenFile) erro
 		return err
 	}
 	if now.exists != w.state.exists || now.mode != w.state.mode || !bytes.Equal(now.data, w.state.data) {
-		return fmt.Errorf("left %s as it is: it changed after ethos wrote it, so the rollback does not overwrite it", s.path)
+		return fmt.Errorf("left %s as it is: %w, so the rollback does not overwrite it", s.path, errChangedSinceWrite)
 	}
 	return s.restore(t.p)
 }
@@ -382,4 +388,33 @@ func (t *fileTransaction) wroteHooks(dir string) {
 			t.wrote(target)
 		}
 	}
+}
+
+// errChangedSinceWrite marks a file another process changed after this run
+// wrote it.
+var errChangedSinceWrite = errors.New("it changed after ethos wrote it")
+
+// removeImportLine is the rollback of a host file's import edit when the file
+// changed since: it takes ethos's line out with the code disable uses, under
+// the host and target locks, and keeps everything else. A line the file held
+// before this run is not ethos's to remove.
+func (t *fileTransaction) removeImportLine(s fileSnapshot, w writtenFile) error {
+	if bytes.Contains(s.data, []byte(w.importLine)) {
+		return fmt.Errorf("left %s as it is: it held %s before this run and has changed since", s.path, w.importLine)
+	}
+	_, err := claudemd.DeregisterEdit(w.lockHost, w.importLine, claudemd.WithRepository(t.p))
+	if err != nil {
+		return fmt.Errorf("removing %s from %s: %w", w.importLine, s.path, err)
+	}
+	return nil
+}
+
+// recordImport is recordApplied for an import line added to a host file.
+func (t *fileTransaction) recordImport(host, line string, e layout.FileEdit, err error) error {
+	err = t.recordApplied(host, e, err)
+	if w, ok := t.written[e.Path]; ok && e.Changed {
+		w.importLine = line
+		t.written[e.Path] = w
+	}
+	return err
 }

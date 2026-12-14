@@ -725,3 +725,21 @@ func TestDisableLocalRollbackKeepsAPeersEnabledMarker(t *testing.T) {
 	require.Error(t, err, "writing the disabled marker fails")
 	assert.FileExists(t, on, "the peer's marker survives the rollback")
 }
+
+// A peer adds its own import to CLAUDE.md after ethos added its line; enable
+// then fails. The rollback removes only ethos's line, with the same code
+// disable uses, and keeps the peer's.
+func TestEnableRollbackRemovesOnlyItsOwnImportLine(t *testing.T) {
+	dir := gitRepo(t)
+	const peer = "@.punt-labs/vox/CLAUDE.md"
+	host := filepath.Join(dir, "CLAUDE.md")
+	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(_ *Report, _ func(string) error) error {
+		_, perr := claudemd.Register(host, peer)
+		require.NoError(t, perr)
+		return errors.New("later step fails")
+	}})
+	require.Error(t, err)
+	got := readFile(t, host)
+	assert.Contains(t, got, peer, "the peer's import stays")
+	assert.NotContains(t, got, CanonicalImport, "ethos's own import is gone")
+}
