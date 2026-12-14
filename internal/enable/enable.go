@@ -283,6 +283,9 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	if err := ensureSharedLockExcludes(repoRoot, &tx, false); err != nil {
 		return rep, err
 	}
+	if err := ensureTargetLockExclude(repoRoot, host, target, &tx, false); err != nil {
+		return rep, err
+	}
 	hedit, err := claudemd.RegisterEdit(host, CanonicalImport, claudemd.WithRepository(p))
 	if err = tx.recordApplied(host, hedit, err); err != nil {
 		return rep, fmt.Errorf("adding import line: %w", err)
@@ -424,6 +427,9 @@ func DisableTo(repoRoot, storeRoot string, force bool, optOut ...bool) (_ *Repor
 	// unverified (git failed) this usually fails too, and the warning names the
 	// locks the user may need to ignore or delete.
 	if err := ensureSharedLockExcludes(repoRoot, &tx, true); err != nil {
+		rep.Warnings = append(rep.Warnings, err.Error())
+	}
+	if err := ensureTargetLockExclude(repoRoot, host, hostTarget, &tx, true); err != nil {
 		rep.Warnings = append(rep.Warnings, err.Error())
 	}
 

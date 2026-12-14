@@ -557,3 +557,16 @@ func TestDisableRollbackKeepsAPeersMarker(t *testing.T) {
 	require.Error(t, err, "the hook step fails")
 	assert.FileExists(t, marker, "the peer's marker survives the rollback")
 }
+
+// The target's own sibling lock is taken now too; it must stay out of git
+// status like the host's.
+func TestEnableThroughAHostLinkIgnoresTheTargetsLock(t *testing.T) {
+	dir := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# a\n"), 0o644))
+	require.NoError(t, os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md")))
+	_, err := Enable(dir)
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(dir, ".AGENTS.md.punt-import.lock"))
+	out := gitOutput(t, dir, "status", "--porcelain", "--untracked-files=all")
+	assert.NotContains(t, out, "punt-import.lock", "the target's lock is not offered to git")
+}

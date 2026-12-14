@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -471,4 +472,38 @@ func TestHostLinkToAnotherHostsLockIsRefused(t *testing.T) {
 		require.ErrorIs(t, err, ErrLinkEscapes, name)
 	}
 	assert.Equal(t, "", read(t, lock))
+}
+
+// Two registrations that reach one file by different names, the link and the
+// file itself, take each other's lock: the link's edit waits while the
+// target's own lock is held.
+func TestLinkedHostEditWaitsForTheTargetsLock(t *testing.T) {
+	repo := physicalTempDir(t)
+	target := filepath.Join(repo, "AGENTS.md")
+	require.NoError(t, os.WriteFile(target, []byte("# a\n"), 0o644))
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	held, release := make(chan struct{}), make(chan struct{})
+	holderDone := make(chan error, 1)
+	go func() {
+		holderDone <- WithLock(target, func() error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	done := make(chan error, 1)
+	go func() { _, err := Register(link, canonical); done <- err }()
+	select {
+	case err := <-done:
+		t.Fatalf("Register finished while the target's lock was held: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	require.NoError(t, <-holderDone)
+	require.NoError(t, <-done)
+	assert.Contains(t, read(t, target), canonical)
 }

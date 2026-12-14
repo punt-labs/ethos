@@ -564,3 +564,17 @@ func withoutStandingRules(data []byte, rules []string) []string {
 	}
 	return out
 }
+
+// ensureTargetLockExclude keeps the sibling lock of a linked host's target out
+// of git status when the target is in the checkout: edits through the link take
+// that lock too.
+func ensureTargetLockExclude(root, host, target string, tx *fileTransaction, existingOnly bool) error {
+	if target == host {
+		return nil
+	}
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil
+	}
+	return ensureLockExcludes(root, tx, existingOnly, rel)
+}

@@ -106,7 +106,7 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 		return layout.FileEdit{}, err
 	}
 	edit := layout.FileEdit{Path: real}
-	err = withLock(path, func() error {
+	err = withTargetLocks(path, real, func() error {
 		if err := recheck(path, real); err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 	if _, err := os.Lstat(real); os.IsNotExist(err) {
 		return edit, nil // nothing to remove, and no lock litter for it
 	}
-	err = withLock(path, func() error {
+	err = withTargetLocks(path, real, func() error {
 		if err := recheck(path, real); err != nil {
 			return err
 		}
@@ -821,4 +821,37 @@ func ResolveHost(path string) (string, error) {
 func isImportLock(path string) bool {
 	base := filepath.Base(path)
 	return strings.HasPrefix(base, ".") && strings.HasSuffix(base, ".punt-import.lock")
+}
+
+// withTargetLocks runs fn under the sibling lock of the host as written (the
+// name TED-15 mandates) and, when the host is a link, under the sibling lock
+// of the file it resolves to as well, so a writer that edits that file by its
+// own name excludes this one. The two are taken in path order, so two hosts
+// that link to each other's targets cannot deadlock.
+func withTargetLocks(host, real string, fn func() error) error {
+	a, err := lockPathFor(host)
+	if err != nil {
+		return err
+	}
+	b := layout.HostLockPath(real)
+	if sameLockFile(a, b) {
+		return withLock(host, fn)
+	}
+	first, second := host, real
+	if b < a {
+		first, second = real, host
+	}
+	return withLock(first, func() error { return withLock(second, fn) })
+}
+
+// sameLockFile reports whether two lock paths name one file, whatever links
+// their directories pass through. flock on two descriptors of one file would
+// block the process on itself.
+func sameLockFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	da, errA := filepath.EvalSymlinks(filepath.Dir(a))
+	db, errB := filepath.EvalSymlinks(filepath.Dir(b))
+	return errA == nil && errB == nil && da == db && filepath.Base(a) == filepath.Base(b)
 }
