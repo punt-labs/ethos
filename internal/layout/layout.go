@@ -123,6 +123,9 @@ var Table = []Entry{
 	{Pattern: ".CLAUDE.local.md.punt-import.lock", Class: Never},
 	{Pattern: ".claude/.settings.json.punt-import.lock", Class: Never},
 	{Pattern: ".claude/.settings.local.json.punt-import.lock", Class: Never},
+	// A linked host also takes the sibling lock of the file it links to, which
+	// can sit in any directory of the checkout.
+	{Pattern: "**/.*.punt-import.lock", Class: Never},
 	// The repository layout stamp autorepair writes (DES-084).
 	{Pattern: ".punt-labs/local/ethos/layout.yaml", Class: Never},
 	{Pattern: ".punt-labs/local/ethos/layout-personal.yaml", Class: Never},

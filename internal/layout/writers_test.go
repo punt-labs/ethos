@@ -448,8 +448,12 @@ func TestSymlinkedTargetsAreClassified(t *testing.T) {
 			checkSymlinkWriterPaths(t, root, "docs/AGENTS.md")
 			entries, err := os.ReadDir(filepath.Dir(target))
 			require.NoError(t, err)
-			require.Len(t, entries, 1, "no adjacent staging debris at either physical target")
-			require.Equal(t, "AGENTS.md", entries[0].Name())
+			var names []string
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			require.ElementsMatch(t, []string{"AGENTS.md", ".AGENTS.md.punt-import.lock"}, names,
+				"the user file and the target's sibling lock; no staging debris at the physical target")
 		})
 	}
 }
