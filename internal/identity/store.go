@@ -24,6 +24,8 @@ type Store struct {
 	// Sync seams are per-store so fault tests never mutate shared package state.
 	syncFile func(*os.File) error
 	syncDir  func(string) error
+	// keepLegacy, when set, names a reason to leave a legacy overlay where it is.
+	keepLegacy func(path string) string
 }
 
 // NewStore creates a Store rooted at the given directory.

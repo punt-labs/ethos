@@ -68,9 +68,10 @@ func personalFixture(t *testing.T) (resolve.Located, string) {
 	t.Setenv("HOME", t.TempDir())
 	repo := corpusRepo(t, "v4.20.4")
 	for rel, body := range map[string]string{
-		".punt-labs/ethos/config.yaml":     "active_bundle: x\n",
-		".punt-labs/local/vox/creds.json":  "{}\n",
-		".punt-labs/local/ethos/state.txt": "runtime\n",
+		".punt-labs/ethos/config.yaml":                       "active_bundle: x\n",
+		".punt-labs/local/vox/creds.json":                    "{}\n",
+		".punt-labs/ethos/identities/dev.ext/vox.local.yaml": "voice: tracked\n",
+		".punt-labs/local/ethos/state.txt":                   "runtime\n",
 	} {
 		p := filepath.Join(repo, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
