@@ -241,23 +241,24 @@ var Steps []Step
 // not run: Ensure treats it as deferred and writes no stamp, so a binary
 // built before every step unit landed never stamps a store current.
 var StepOrder = []string{
-	"global-missions",   // 1
-	"global-audit",      // 2
-	"round-decisions",   // 3
-	"scrub-records",     // 4
-	"record-tree-trace", // 5
-	"live-tails",        // 6
-	"corrupt-chunks",    // 7
-	"overlays",          // 8
-	stepUntrackLocal,    // 9
-	"config-file",       // 10
-	"repo-adrs",         // 11
-	"voice-field",       // 12
-	"bead-alias",        // 13
-	"leftovers",         // 14
-	"hook-sections",     // 15
-	"sessions",          // 16
-	stepGitignore,       // 17: last; see runSteps
+	"global-missions",    // 1
+	"global-audit",       // 2
+	"round-decisions",    // 3
+	"scrub-records",      // 4
+	"record-tree-trace",  // 5
+	"live-tails",         // 6
+	"corrupt-chunks",     // 7
+	"overlays",           // 8
+	stepUntrackLocal,     // 9
+	stepGitignore,        // 10
+	"config-file",        // 11
+	"repo-adrs",          // 12
+	"voice-field",        // 13
+	"bead-alias",         // 14
+	"leftovers",          // 15
+	"hook-sections",      // 16
+	"sessions",           // 17
+	stepGitignoreRewrite, // 18: last; see runSteps
 }
 
 var stepNameRE = regexp.MustCompile(`^[a-z0-9-]+$`)

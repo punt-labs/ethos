@@ -829,7 +829,7 @@ func TestEnsureCurrentPersonalStampStillUntracksTheLocalZone(t *testing.T) {
 // gitignore step runs last and only when no earlier step is pending: a step
 // that defers leaves the block, and the next command resumes the conversion.
 func TestGitignoreStepWaitsForEveryEarlierStep(t *testing.T) {
-	assert.Equal(t, stepGitignore, StepOrder[len(StepOrder)-1], "the block is rewritten last")
+	assert.Equal(t, stepGitignoreRewrite, StepOrder[len(StepOrder)-1], "the block is rewritten last")
 
 	for _, tc := range []struct {
 		name string
@@ -837,14 +837,34 @@ func TestGitignoreStepWaitsForEveryEarlierStep(t *testing.T) {
 		want []string
 	}{
 		{"an earlier step defers", Outcome{Deferred: true}, []string{"config-file"}},
-		{"every earlier step finished", Outcome{}, []string{"config-file", "gitignore"}},
+		{"every earlier step finished", Outcome{}, []string{"config-file", stepGitignoreRewrite}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t, true)
 			r.step("config-file", ScopeRepository, tc.out, nil)
-			r.step("gitignore", ScopeRepository, Outcome{}, nil)
+			r.step(stepGitignoreRewrite, ScopeRepository, Outcome{}, nil)
 			r.ensure()
 			assert.Equal(t, tc.want, r.ran)
 		})
 	}
+}
+
+// A step that fails must not leave the local zone stageable: adding the
+// protective rule runs early whatever the other steps do. Only the legacy
+// block's rewrite waits for them.
+func TestFailingHookRefreshStillIgnoresTheLocalZone(t *testing.T) {
+	r := newRig(t, true)
+	gitIn(t, r.store, "init", "-q", "-b", "main")
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, ".git", "hooks", "pre-commit"), 0o755), "a hook path that is a directory")
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, ".punt-labs", "ethos", "enabled"), nil, 0o644))
+	probe := ".punt-labs/local/ethos/probe.txt"
+	require.NoError(t, os.MkdirAll(filepath.Join(r.store, filepath.Dir(probe)), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(r.store, probe), []byte("x\n"), 0o600))
+	require.Contains(t, gitIn(t, r.store, "status", "--porcelain", "--untracked-files=all"), probe, "stageable before the repair")
+
+	_, err := Ensure(t.Context(), r.roots, r.global)
+	require.NoError(t, err)
+
+	assert.NotContains(t, gitIn(t, r.store, "status", "--porcelain", "--untracked-files=all"), probe, "the local zone is ignored after Ensure")
 }

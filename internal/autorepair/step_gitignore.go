@@ -14,19 +14,23 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/redact"
 )
 
-const stepGitignore = "gitignore"
+const (
+	stepGitignore = "gitignore"
+	// stepGitignoreRewrite is the last step: it rewrites the legacy .gitignore
+	// block, which is what keeps an unmarked checkout in the repair, so it waits
+	// for every earlier step (see runSteps).
+	stepGitignoreRewrite = "gitignore-rewrite"
+)
 
-func init() { Register(Step{Name: stepGitignore, Scope: ScopeRepository, Run: runGitignore}) }
+func init() {
+	Register(Step{Name: stepGitignore, Scope: ScopeRepository, Run: runGitignore})
+	Register(Step{Name: stepGitignoreRewrite, Scope: ScopeRepository, Run: runGitignoreRewrite})
+}
 
-// runGitignore replaces the former managed .gitignore block (v4.1-v4.20) with
-// the single machine-local rule and always ensures that rule. Git hooks are
-// refreshed first: a stale seal section can block every commit, and it must
-// not wait on a .gitignore conversion that refuses (ethos-fdmx). Items counts
-// .gitignore files written.
-//
-// A line that ignores the sessions record directory is deleted: the sessions
-// records are tracked, the line is matched exactly, and every other byte of the
-// file stays. A file ethos cannot rewrite leaves a residual with the cause.
+// runGitignore is the early half: it refreshes the git hooks (a stale seal
+// section can block every commit and must not wait on anything, ethos-fdmx) and
+// makes git ignore the local zone through .git/info/exclude. Items counts
+// exclude files written.
 func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 	var out Outcome
 	if ctx.Err() != nil {
@@ -41,6 +45,32 @@ func runGitignore(ctx context.Context, env Env) (Outcome, error) {
 	// of this step too.
 	hooks, _ := refreshHookSections(ctx, env, stepGitignore)
 	out.Residuals = append(out.Residuals, hooks.Residuals...)
+	// The protective part runs now, whatever the later steps do: git must ignore
+	// the local zone before any of them writes there. It adds no tracked file;
+	// the shared .gitignore rule is written by the last step.
+	zone, err := excludeLocalZone(ctx, env)
+	// The exclude file is bookkeeping here, not part of the conversion: Items
+	// keeps counting the tracked .gitignore files the last step writes.
+	out.Residuals = append(out.Residuals, zone.Residuals...)
+	out.Deferred = zone.Deferred
+	return out, err
+}
+
+// runGitignoreRewrite replaces the former managed .gitignore block with the
+// single machine-local rule and deletes a line that ignores the sessions
+// record directory. It runs last and only when every earlier step is done: the
+// block it removes is what keeps an unmarked checkout in the repair. Items
+// counts .gitignore files written. A file ethos cannot rewrite leaves a
+// residual with the cause.
+func runGitignoreRewrite(ctx context.Context, env Env) (Outcome, error) {
+	var out Outcome
+	if ctx.Err() != nil {
+		out.Deferred = true
+		return out, nil
+	}
+	if env.Personal {
+		return out, nil
+	}
 	checkout, err := env.CheckoutRoot()
 	if err != nil {
 		return out, fmt.Errorf("locating the checkout for the .gitignore repair: %w", err)
