@@ -294,3 +294,31 @@ func TestUntrackLocalKeepsAPartiallyStagedEntry(t *testing.T) {
 	assert.Equal(t, "staged", gitIn(t, dir, "show", ":"+staged), "the staged edit is still in the index")
 	assert.NotEmpty(t, out.Residuals, "the kept entry is reported")
 }
+
+// Staging that lands after the step compared blobs but before it removed the
+// entry must survive: git removes the entry only if it still matches HEAD or
+// the working file, checked under its own index lock.
+func TestUntrackLocalKeepsAStagingThatLandsInTheGap(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	rel := ".punt-labs/local/ethos/racy.txt"
+	p := filepath.Join(dir, rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, []byte("committed\n"), 0o644))
+	gitIn(t, dir, "add", "-f", "--", rel)
+	gitIn(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
+
+	beforeUntrack = func() {
+		require.NoError(t, os.WriteFile(p, []byte("late staging\n"), 0o644))
+		gitIn(t, dir, "add", "--", rel)
+		require.NoError(t, os.WriteFile(p, []byte("working\n"), 0o644))
+	}
+	t.Cleanup(func() { beforeUntrack = func() {} })
+
+	out := runUntrack(t, untrackEnv(dir, &untrackLog{}))
+	assert.Equal(t, 0, out.Items)
+	assert.Equal(t, "late staging", gitIn(t, dir, "show", ":"+rel), "the late staging is still in the index")
+	assert.Empty(t, stagedDeletions(t, dir))
+	require.Len(t, out.Residuals, 1)
+	assert.Equal(t, rel, out.Residuals[0].ID)
+}

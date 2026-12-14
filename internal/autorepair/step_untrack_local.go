@@ -49,7 +49,8 @@ func untrackLocal(ctx context.Context, env Env) (Outcome, error) {
 	if len(paths) == 0 {
 		return out, nil
 	}
-	err = gitenv.UntrackPaths(ctx, checkout, paths)
+	beforeUntrack()
+	refused, err := gitenv.UntrackPaths(ctx, checkout, paths)
 	if errors.Is(err, gitenv.ErrIndexBusy) {
 		logStep(env, "untrack-local", "deferred: index busy", nil, err)
 		out.Deferred = true
@@ -58,8 +59,11 @@ func untrackLocal(ctx context.Context, env Env) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, fmt.Errorf("untracking local paths in %s: %w", checkout, err)
 	}
+	for _, rel := range refused {
+		out.Residuals = append(out.Residuals, stagedEditResidual(rel))
+	}
 	logStep(env, "untrack-local", "untracked", paths, nil)
-	out.Items = len(paths)
+	out.Items = len(paths) - len(refused)
 	return out, nil
 }
 
@@ -142,9 +146,7 @@ func untrackCandidates(env Env, checkout string) (paths []string, residuals []Re
 				deferred = true
 				continue
 			} else if only {
-				residuals = append(residuals, actionableResidual("untrack-local", rel,
-					"the index holds staged edits to "+rel+" that are in neither HEAD nor the working file",
-					"clears when "+rel+" is committed, unstaged or removed from the index"))
+				residuals = append(residuals, stagedEditResidual(rel))
 				continue
 			}
 			paths = append(paths, rel)
@@ -225,4 +227,14 @@ func shouldUntrack(p layout.Policy, rel string, blob func() ([]byte, error)) (bo
 		return obsolete, err
 	}
 	return layout.MisplacedLocal(rel), nil
+}
+
+// beforeUntrack runs between choosing the entries and removing them; a test
+// replaces it to stage content in that gap.
+var beforeUntrack = func() {}
+
+func stagedEditResidual(rel string) Residual {
+	return actionableResidual("untrack-local", rel,
+		"the index holds staged edits to "+rel+" that are in neither HEAD nor the working file",
+		"clears when "+rel+" is committed, unstaged or removed from the index")
 }
