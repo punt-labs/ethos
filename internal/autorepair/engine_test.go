@@ -823,3 +823,28 @@ func TestEnsureCurrentPersonalStampStillUntracksTheLocalZone(t *testing.T) {
 	assert.Empty(t, gitIn(t, r.store, "ls-files", "--", tracked), "the runtime file left the index")
 	assert.FileExists(t, path, "the file stays on disk")
 }
+
+// The legacy .gitignore block is what keeps an unmarked checkout in the
+// repository repair (cmd/ethos repairContext). Rewriting it ends that, so the
+// gitignore step runs last and only when no earlier step is pending: a step
+// that defers leaves the block, and the next command resumes the conversion.
+func TestGitignoreStepWaitsForEveryEarlierStep(t *testing.T) {
+	assert.Equal(t, stepGitignore, StepOrder[len(StepOrder)-1], "the block is rewritten last")
+
+	for _, tc := range []struct {
+		name string
+		out  Outcome
+		want []string
+	}{
+		{"an earlier step defers", Outcome{Deferred: true}, []string{"config-file"}},
+		{"every earlier step finished", Outcome{}, []string{"config-file", "gitignore"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, true)
+			r.step("config-file", ScopeRepository, tc.out, nil)
+			r.step("gitignore", ScopeRepository, Outcome{}, nil)
+			r.ensure()
+			assert.Equal(t, tc.want, r.ran)
+		})
+	}
+}

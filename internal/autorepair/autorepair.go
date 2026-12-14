@@ -250,14 +250,14 @@ var StepOrder = []string{
 	"corrupt-chunks",    // 7
 	"overlays",          // 8
 	stepUntrackLocal,    // 9
-	"gitignore",         // 10
-	"config-file",       // 11
-	"repo-adrs",         // 12
-	"voice-field",       // 13
-	"bead-alias",        // 14
-	"leftovers",         // 15
-	"hook-sections",     // 16
-	"sessions",          // 17
+	"config-file",       // 10
+	"repo-adrs",         // 11
+	"voice-field",       // 12
+	"bead-alias",        // 13
+	"leftovers",         // 14
+	"hook-sections",     // 15
+	"sessions",          // 16
+	stepGitignore,       // 17: last; see runSteps
 }
 
 var stepNameRE = regexp.MustCompile(`^[a-z0-9-]+$`)

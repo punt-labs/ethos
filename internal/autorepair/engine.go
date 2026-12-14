@@ -606,6 +606,13 @@ func runSteps(ctx context.Context, base Env, roots resolve.Located, policy layou
 			block(served)
 			continue
 		}
+		if s.Name == stepGitignore && !o.personal && anyBlocked(served) {
+			// The managed block this step rewrites is what keeps an unmarked
+			// checkout in the repair: leave it until every earlier step is done.
+			log.Logf(s.Name, "defer", nil, errors.New("an earlier step is pending; the legacy block stays until the pass completes"))
+			block(served)
+			continue
+		}
 		env := base
 		if r != nil && r.needed && s.Scope != ScopeGlobal {
 			// r.needed is true only while this pass holds the repository lock.
@@ -677,6 +684,10 @@ func serves(sc Scope, g, r *target) []*target {
 		out = append(out, r)
 	}
 	return out
+}
+
+func anyBlocked(ts []*target) bool {
+	return slices.ContainsFunc(ts, func(t *target) bool { return t.blocked })
 }
 
 func block(ts []*target) {
