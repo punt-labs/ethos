@@ -280,6 +280,45 @@ func (v *Vendorer) guardProjectChecks() error {
 	if !v.opts.GuardChecks || v.src.Checks == "" || v.src.Checks == "none" {
 		return nil
 	}
+	if err := v.guardProjectCheckSet(); err != nil {
+		return err
+	}
+	return v.guardProjectSnapshot()
+}
+
+// guardProjectSnapshot refuses to replace, or leave stale, a committed snapshot
+// of the project check set that differs from the source's.
+func (v *Vendorer) guardProjectSnapshot() error {
+	rel := snapshotRel(v.src.Checks)
+	dest, exists, err := regularPath(v.opts.Dest, rel)
+	if err != nil {
+		return fmt.Errorf("vendor: project snapshot destination: %w", err)
+	}
+	if !exists {
+		return nil
+	}
+	cs, err := v.checkSource(v.src.Checks)
+	if err != nil {
+		return err
+	}
+	if cs.snapshot == "" {
+		return fmt.Errorf("vendor: destination snapshot %s has no counterpart in %s; refusing to replace the default destination; choose an explicit --to destination", dest, cs.root)
+	}
+	want, err := os.ReadFile(cs.snapshot)
+	if err != nil {
+		return err
+	}
+	existing, err := os.ReadFile(dest)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(want, existing) {
+		return fmt.Errorf("vendor: project snapshot %s differs from %s; refusing to replace the default destination; choose an explicit --to destination", cs.snapshot, dest)
+	}
+	return nil
+}
+
+func (v *Vendorer) guardProjectCheckSet() error {
 	rel := filepath.Join("checks", v.src.Checks+".yaml")
 	dest := filepath.Join(v.opts.Dest, rel)
 	info, err := os.Lstat(dest)
