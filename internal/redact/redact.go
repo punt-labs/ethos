@@ -92,25 +92,55 @@ func isAddress(m string) bool {
 	return i < 0 || !assetExt[strings.ToLower(domain[i+1:])] || !scaleDomain.MatchString(domain[:i])
 }
 
+// continuation is what keeps an exempt name from being one: a further @ and the
+// domain run after it. x@2x.png@corp.com is an address whose local part is
+// x@2x.png, so the exemption does not apply.
+var continuation = regexp.MustCompile(`^(?:@[A-Za-z0-9.\-]+)+`)
+
+// addressSpans returns the [start, end) of every address in s. A match that is
+// only a scale-suffix name is not one, unless an @ follows it and continues it.
+func addressSpans(s string) [][2]int {
+	var spans [][2]int
+	last := 0
+	for _, loc := range emailRE.FindAllStringIndex(s, -1) {
+		a, b := loc[0], loc[1]
+		if a < last {
+			continue
+		}
+		if !isAddress(s[a:b]) {
+			c := continuation.FindStringIndex(s[b:])
+			if c == nil {
+				continue
+			}
+			b += c[1]
+		}
+		spans = append(spans, [2]int{a, b})
+		last = b
+	}
+	return spans
+}
+
 // MatchString reports whether s holds an address.
 func (addressPattern) MatchString(s string) bool {
-	for _, m := range emailRE.FindAllString(s, -1) {
-		if isAddress(m) {
-			return true
-		}
-	}
-	return false
+	return len(addressSpans(s)) > 0
 }
 
 // ReplaceAllString returns s with every address replaced by repl, which is
 // used literally.
 func (addressPattern) ReplaceAllString(s, repl string) string {
-	return emailRE.ReplaceAllStringFunc(s, func(m string) string {
-		if isAddress(m) {
-			return repl
-		}
-		return m
-	})
+	spans := addressSpans(s)
+	if len(spans) == 0 {
+		return s
+	}
+	var b strings.Builder
+	prev := 0
+	for _, sp := range spans {
+		b.WriteString(s[prev:sp[0]])
+		b.WriteString(repl)
+		prev = sp[1]
+	}
+	b.WriteString(s[prev:])
+	return b.String()
 }
 
 // secretName is the case-insensitive fragment that makes a name

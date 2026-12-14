@@ -202,6 +202,7 @@ var rowlessRegexes = map[string]string{
 var otherRegexes = map[string]string{
 	"emailRE":          "address pass, tested with TestEmailPattern_Corpus",
 	"scaleDomain":      "address pass exemption for image scale names, TestEmailPattern_Corpus",
+	"continuation":     "address pass: an @ that continues an exempt scale name makes it an address, TestEmailPattern_ExemptNameFollowedByAnAt",
 	"varRef":           "shell variable reference test for envAssign values",
 	"homePath":         "home path pass",
 	"homeSlug":         "home path pass for slugs",

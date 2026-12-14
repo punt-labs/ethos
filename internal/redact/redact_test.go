@@ -177,6 +177,25 @@ func TestEmailPattern_Corpus(t *testing.T) {
 		EmailPattern.ReplaceAllString("see icon@2x.png and bob@example.com", EmailToken))
 }
 
+// TestEmailPattern_ExemptNameFollowedByAnAt: an exempt scale-suffix name that an
+// @ continues is the local part of an address, so no part of it is let through.
+func TestEmailPattern_ExemptNameFollowedByAnAt(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"x@2x.png@corp.com", EmailToken},
+		{"mail x@2x.png@corp.com now", "mail " + EmailToken + " now"},
+		{"icon@2x.png@2x.png", EmailToken},
+		{"x@2x.png@a.b@corp.com", EmailToken},
+		{"icon@2x.png and x@2x.png@corp.com", "icon@2x.png and " + EmailToken},
+		{"icon@2x.png@ trailing", "icon@2x.png@ trailing"},
+		{"icon@2x.png", "icon@2x.png"},
+		{"icon@2x.png.", "icon@2x.png."},
+	} {
+		assert.Equal(t, tc.want, EmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
+		assert.Equal(t, tc.want != tc.in, EmailPattern.MatchString(tc.in), tc.in)
+	}
+	assert.NotContains(t, Prose("x@2x.png@corp.com"), "corp.com")
+}
+
 func TestProse(t *testing.T) {
 	in := "mail jane.doe@example.com with GITHUB_TOKEN=abc from /home/alice/work and /Users/bob/x"
 	want := "mail [redacted-email] with GITHUB_TOKEN=[redacted-secret] from ~[redacted-user]/work and ~[redacted-user]/x"
