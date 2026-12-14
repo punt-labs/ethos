@@ -99,12 +99,34 @@ func RedactRecord(s string) string { NewPathRedactor := func() {}; NewPathRedact
 func W(in string) error { return os.WriteFile("x", []byte(RedactRecord(in)), 0o600) }
 `
 	choke := map[string]bool{"internal/p.RedactRecord": true}
-	reg := map[string]writerEntry{"internal/p.RedactRecord": checkpoint("NewPathRedactor")}
+	reg := map[string]writerEntry{"internal/p.RedactRecord": checkpoint("internal/p.NewPathRedactor")}
 	got := synth(t, src, reg, choke)
 	require.NotEmpty(t, got, "a local closure named like the required call satisfied the checkpoint")
 
 	ok := strings.Replace(src, "NewPathRedactor := func() {}; ", "", 1)
 	assert.Empty(t, synth(t, ok, reg, choke))
+}
+
+// A checkpoint's required call names one function. A different function of the
+// same bare name, declared in the caller's own package, does not satisfy it.
+func TestCheckWriters_CheckpointCallIsNotAnyFunctionOfTheName(t *testing.T) {
+	src := `package p
+import "os"
+func Prose(s string) string { return s }
+func RedactRecord(s string) string { return Prose(s) }
+func W(in string) error { return os.WriteFile("x", []byte(RedactRecord(in)), 0o600) }
+`
+	redactPkg := [2]string{"internal/redact/redact.go", "package redact\nfunc Prose(s string) string { return s }\n"}
+	choke := map[string]bool{"internal/p.RedactRecord": true}
+	reg := map[string]writerEntry{"internal/p.RedactRecord": checkpoint("internal/redact.Prose")}
+	got := synth(t, src, reg, choke, redactPkg)
+	assert.NotEmpty(t, got, "a local function named Prose satisfied the checkpoint on internal/redact.Prose")
+
+	// The same call written against the declared function passes.
+	real := strings.Replace(src, "func Prose(s string) string { return s }\n", "", 1)
+	real = strings.Replace(real, "import \"os\"", "import (\n\t\"os\"\n\t\"github.com/punt-labs/ethos/v4/internal/redact\"\n)", 1)
+	real = strings.Replace(real, "return Prose(s)", "return redact.Prose(s)", 1)
+	assert.Empty(t, synth(t, real, reg, choke, redactPkg))
 }
 
 // The real source, mutated the way the reviewer did.
@@ -135,4 +157,17 @@ func TestRealSourceMutants_Claims(t *testing.T) {
 			assert.Contains(t, bad, tc.want, "the checker accepted the mutant")
 		})
 	}
+}
+
+// adr.Store.prepare is registered as calling redact.Prose. A function of the
+// same name declared in package adr is not that function.
+func TestRealSourceMutants_SameNamedRedactor(t *testing.T) {
+	sources := loadSources(t, "../..")
+	orig, ok := sources["internal/adr/repository.go"]
+	require.True(t, ok)
+	require.Contains(t, orig, "next = redact.Prose(next)")
+	sources["internal/adr/repository.go"] = strings.Replace(orig, "next = redact.Prose(next)", "next = Prose(next)", 1)
+	sources["internal/adr/zz_prose.go"] = "package adr\n\nfunc Prose(s string) string { return s }\n"
+	bad := strings.Join(checkWriters(scanSources(t, sources), writerRegistry, outOfScopePackages, chokePoints), "\n")
+	assert.Contains(t, bad, "internal/adr.Store.prepare is registered as redacting but does not call internal/redact.Prose")
 }

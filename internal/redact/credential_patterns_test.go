@@ -175,25 +175,27 @@ func TestCredentialPatterns_SecretKeyedValues(t *testing.T) {
 // credential pass. Each needs a row in credentialPatterns (tokenShapes needs
 // one per alternative) or an entry in rowlessRegexes.
 var credentialRegexes = map[string]*regexp.Regexp{
-	"pemRE":       pemRE,
-	"tokenShapes": tokenShapes,
-	"urlUserinfo": urlUserinfo,
-	"authHeader":  authHeader,
-	"authQuoted":  authQuoted,
-	"bearer":      bearer,
-	"envAssign":   envAssign,
-	"colonAssign": colonAssign,
-	"queryAssign": queryAssign,
-	"flagValue":   flagValue,
-	"jsonPair":    jsonPair,
-	"jsonPairEsc": jsonPairEsc,
-	"secretKey":   secretKey,
+	"pemRE":              pemRE,
+	"tokenShapes":        tokenShapes,
+	"urlUserinfo":        urlUserinfo,
+	"authHeader":         authHeader,
+	"authQuoted":         authQuoted,
+	"bearer":             bearer,
+	"envAssign":          envAssign,
+	"colonAssign":        colonAssign,
+	"queryAssign":        queryAssign,
+	"flagValue":          flagValue,
+	"jsonPair":           jsonPair,
+	"jsonPairEsc":        jsonPairEsc,
+	"secretKey":          secretKey,
+	"secretComponentKey": secretComponentKey,
 }
 
 // rowlessRegexes are credential regexes covered by a test that is not a row of
 // credentialPatterns, with that test.
 var rowlessRegexes = map[string]string{
-	"secretKey": "TestCredentialPatterns_SecretKeyedValues",
+	"secretKey":          "TestCredentialPatterns_SecretKeyedValues",
+	"secretComponentKey": "TestIsSecretKey_WholeComponentNames",
 }
 
 // otherRegexes are the regexp variables of redact.go that are not part of the

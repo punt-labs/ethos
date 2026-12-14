@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -269,7 +270,7 @@ func removeCalls(t *testing.T, funcs map[string]*funcInfo, sources map[string]st
 	}
 	var edits []edit
 	for _, cs := range fi.calls {
-		if cs.name != callee {
+		if !slices.Contains(cs.keys, callee) {
 			continue
 		}
 		fset, info := cs.part.unit.fset, cs.part.unit.info
@@ -416,6 +417,8 @@ type payloadSite struct {
 
 type funcInfo struct {
 	key        string
+	fn         *types.Func // nil for a package-level var holding a function
+	sig        *types.Signature
 	parts      []*funcPart
 	prims      bool            // refers to an os write primitive, called or held
 	opens      bool            // opens a file
@@ -499,6 +502,8 @@ func scanAllUnits(units []*pkgUnit) map[string]*funcInfo {
 					fi := a.info(out, funcKey(fn))
 					p := &funcPart{unit: u, node: d.Body}
 					fi.parts = append(fi.parts, p)
+					fi.fn = fn
+					fi.sig, _ = fn.Type().(*types.Signature)
 					fi.takesData = fi.takesData || takesPayload(fn)
 					a.scanPart(fi, p)
 				case *ast.GenDecl:
@@ -524,6 +529,9 @@ func scanAllUnits(units []*pkgUnit) map[string]*funcInfo {
 							}
 							for _, n := range nodes {
 								p := &funcPart{unit: u, node: n}
+								if lit, ok := n.(*ast.FuncLit); ok {
+									fi.sig, _ = u.info.TypeOf(lit).(*types.Signature)
+								}
 								fi.parts = append(fi.parts, p)
 								a.scanPart(fi, p)
 							}
@@ -543,22 +551,28 @@ func takesPayload(fn *types.Func) bool {
 		return false
 	}
 	for i := 0; i < sig.Params().Len(); i++ {
-		v := sig.Params().At(i)
-		t := v.Type()
-		if s, ok := t.(*types.Slice); ok {
-			if b, ok := s.Elem().Underlying().(*types.Basic); ok && b.Kind() == types.Byte {
-				return true
-			}
-			t = s.Elem()
-		}
-		if _, ok := payloadStructs[typeKey(t)]; ok {
-			return true
-		}
-		if b, ok := t.Underlying().(*types.Basic); ok && b.Kind() == types.String && payloadNames[strings.ToLower(v.Name())] {
+		if isPayloadParam(sig.Params().At(i)) {
 			return true
 		}
 	}
 	return false
+}
+
+// isPayloadParam reports whether v holds file contents: a []byte, a payload
+// struct or a slice of them, or a data-named string.
+func isPayloadParam(v *types.Var) bool {
+	t := v.Type()
+	if s, ok := t.(*types.Slice); ok {
+		if b, ok := s.Elem().Underlying().(*types.Basic); ok && b.Kind() == types.Byte {
+			return true
+		}
+		t = s.Elem()
+	}
+	if _, ok := payloadStructs[typeKey(t)]; ok {
+		return true
+	}
+	b, ok := t.Underlying().(*types.Basic)
+	return ok && b.Kind() == types.String && payloadNames[strings.ToLower(v.Name())]
 }
 
 type varInit struct {
@@ -574,6 +588,8 @@ type analysis struct {
 	// funcs is every scanned function, for following a helper's return values.
 	funcs      map[string]*funcInfo
 	helperBusy map[string]bool
+	helperMemo map[string]flow
+	cycle      bool // a helper return read itself while being followed
 }
 
 func (a *analysis) info(out map[string]*funcInfo, key string) *funcInfo {
@@ -657,7 +673,6 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			tgs := c.targets(n)
 			for _, tg := range tgs {
 				if tg.fn != nil {
-					fi.callees[tg.fn.Name()] = true
 					k := funcKey(tg.fn)
 					cs.keys = append(cs.keys, k)
 					fi.calleeKeys[k] = true
@@ -669,12 +684,16 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 			}
 			// A call whose callee the scan cannot resolve (a function-valued
 			// parameter or field) is known by the name it is written with. A call
-			// of a local closure is not: naming a closure after a redactor does
-			// not call the redactor.
+			// of a declared function is known by its funcKey, never by its name, and
+			// a call of a local closure by neither: naming a function or a closure
+			// after a redactor does not call the redactor.
 			if cs.name != "" {
 				v, isVar := typeutil.Callee(info, n).(*types.Var)
 				switch {
-				case len(tgs) == 0, isVar && varKey(v) != "", !isVar && hasFn(tgs):
+				case isVar && varKey(v) != "":
+					// A package-level function variable is known by its own key.
+					fi.calleeKeys[dirOf(v.Pkg().Path())+"."+v.Name()] = true
+				case len(tgs) == 0:
 					fi.callees[cs.name] = true
 				}
 			}
@@ -685,13 +704,14 @@ func (a *analysis) scanPart(fi *funcInfo, p *funcPart) {
 	})
 }
 
-func hasFn(ts []target) bool {
-	for _, t := range ts {
-		if t.fn != nil {
-			return true
-		}
+// calls reports whether fi calls what a registry entry names: a funcKey
+// ("internal/redact.Prose", "os.File.Write") is a declared function; a name
+// with no dot is a call through a function value the scan cannot resolve.
+func calls(fi *funcInfo, name string) bool {
+	if strings.Contains(name, ".") {
+		return fi.calleeKeys[name]
 	}
-	return false
+	return fi.callees[name]
 }
 
 // ---- targets ---------------------------------------------------------------
@@ -843,6 +863,16 @@ func (c *flowCtx) writeData(call *ast.CallExpr) ([]ast.Expr, bool) {
 				write = true
 				data = append(data, args[1:]...)
 			}
+		case "encoding/json.Encoder.Encode", "gopkg.in/yaml.v3.Encoder.Encode", "encoding/xml.Encoder.Encode",
+			"encoding/xml.Encoder.EncodeElement", "encoding/gob.Encoder.Encode",
+			"compress/gzip.Writer.Write", "compress/zlib.Writer.Write", "compress/flate.Writer.Write",
+			"archive/tar.Writer.Write", "encoding/csv.Writer.Write", "encoding/csv.Writer.WriteAll",
+			"log.Logger.Print", "log.Logger.Printf", "log.Logger.Println":
+			// A writer that wraps a file writes what it is handed into the file.
+			if recv != nil && c.isFileWriter(recv, 0) {
+				write = true
+				data = append(data, args...)
+			}
 		default:
 			if tg.fn.Name() == "WriteTo" && len(args) == 1 && c.isFileWriter(args[0], 0) {
 				write = true
@@ -861,6 +891,9 @@ func (c *flowCtx) writeData(call *ast.CallExpr) ([]ast.Expr, bool) {
 				} else {
 					data = append(data, call) // a missing data argument is never redacted
 				}
+			} else if d, ok := c.fileArgWrite(tg, args, recv); ok {
+				write = true
+				data = append(data, d...)
 			}
 		}
 	}
@@ -941,12 +974,12 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 			}
 			// A *bufio.Writer with no visible origin (a parameter) may wrap a
 			// file; the scan counts it as one.
-			if tk == "bufio.Writer" && len(recs) == 0 {
+			if wrapperTypes[tk] && len(recs) == 0 {
 				return true
 			}
 		}
 	}
-	if _, ok := e.(*ast.SelectorExpr); ok && tk == "bufio.Writer" {
+	if _, ok := e.(*ast.SelectorExpr); ok && wrapperTypes[tk] {
 		return true // a field of unknown origin
 	}
 	if u, ok := e.(*ast.UnaryExpr); ok {
@@ -957,8 +990,7 @@ func (c *flowCtx) isFileWriter(e ast.Expr, depth int) bool {
 			if tg.fn == nil {
 				continue
 			}
-			switch funcKey(tg.fn) {
-			case "io.MultiWriter", "bufio.NewWriter", "bufio.NewWriterSize", "bufio.NewReadWriter":
+			if wrapperCtors[funcKey(tg.fn)] {
 				for _, a := range call.Args {
 					if c.isFileWriter(a, depth+1) {
 						return true
@@ -1217,7 +1249,11 @@ func (c *flowCtx) helperFlow(fn *types.Func, idx int) (_ flow, ok bool) {
 		return flowNeutral, false
 	}
 	key := funcKey(fn) + "#" + strconv.Itoa(idx)
+	if f, ok := c.a.helperMemo[key]; ok {
+		return f, true
+	}
 	if c.a.helperBusy[key] {
+		c.a.cycle = true
 		return flowNeutral, true // a recursive return adds nothing new
 	}
 	if c.a.helperBusy == nil {
@@ -1225,8 +1261,11 @@ func (c *flowCtx) helperFlow(fn *types.Func, idx int) (_ flow, ok bool) {
 	}
 	c.a.helperBusy[key] = true
 	defer delete(c.a.helperBusy, key)
+	outerCycle := c.a.cycle
+	c.a.cycle = false
 	sig, _ := fn.Type().(*types.Signature)
 	if sig == nil {
+		c.a.cycle = outerCycle
 		return flowNeutral, false
 	}
 	params := map[*types.Var]bool{}
@@ -1258,6 +1297,13 @@ func (c *flowCtx) helperFlow(fn *types.Func, idx int) (_ flow, ok bool) {
 			return true
 		})
 	}
+	if !c.a.cycle {
+		if c.a.helperMemo == nil {
+			c.a.helperMemo = map[string]flow{}
+		}
+		c.a.helperMemo[key] = f
+	}
+	c.a.cycle = c.a.cycle || outerCycle
 	return f, true
 }
 
@@ -1509,6 +1555,9 @@ func (c *flowCtx) varFlow(v *types.Var, pos token.Pos) flow {
 		delete(c.recBusy, r)
 	}
 	if !seen {
+		if c.params[v] {
+			return flowNeutral // a parameter read before any assignment holds what the caller supplied
+		}
 		return flowRaw
 	}
 	return f
@@ -1580,8 +1629,10 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		}
 	}
 
+	// One analysis for every check, so a helper's return flow is computed once.
+	shared := &analysis{choke: choke, sinks: sinks, funcs: funcs}
 	flowOf := func(cs callSite) *flowCtx {
-		return &flowCtx{a: &analysis{choke: choke, sinks: sinks, funcs: funcs}, p: cs.part, busy: map[*types.Var]bool{}}
+		return &flowCtx{a: shared, p: cs.part, busy: map[*types.Var]bool{}}
 	}
 
 	// An unregistered writer, and a registered checkpoint that is not a
@@ -1592,6 +1643,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		fi := funcs[k]
 		e, registered := registry[k]
 		if registered && (e.class != classCheckpoint || e.hasDataArg) {
+			bad = append(bad, registeredWrites(k, fi, e, flowOf)...)
 			continue
 		}
 		if !registered && !callsChoke(fi, choke) {
@@ -1635,7 +1687,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 			continue
 		}
 		for _, ps := range fi.payloads {
-			c := &flowCtx{a: &analysis{choke: choke, sinks: sinks, funcs: funcs}, p: ps.part, busy: map[*types.Var]bool{}}
+			c := &flowCtx{a: shared, p: ps.part, busy: map[*types.Var]bool{}}
 			var f flow
 			var typ string
 			if ps.lit != nil {
@@ -1672,7 +1724,7 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		switch e.class {
 		case classCheckpoint, classGuardOnly:
 			for _, c := range e.calls {
-				if !fi.callees[c] {
+				if !calls(fi, c) {
 					bad = append(bad, fmt.Sprintf("%s is registered as redacting but does not call %s", k, c))
 				}
 			}
@@ -1707,4 +1759,160 @@ func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, e
 		}
 	}
 	return out
+}
+
+// payloadParams are the parameters whose bytes a registered function may write
+// as they come: those that hold file contents (their provenance is the
+// entry's "payload from" reason or the callers' data check) and the entry's
+// declared data argument.
+func payloadParams(sig *types.Signature, e writerEntry) map[*types.Var]bool {
+	out := map[*types.Var]bool{}
+	if sig == nil {
+		return out
+	}
+	n := sig.Params().Len()
+	for i := 0; i < n; i++ {
+		v := sig.Params().At(i)
+		if isPayloadParam(v) || (e.hasDataArg && (i == e.dataArg || (sig.Variadic() && i == n-1 && e.dataArg >= n-1))) {
+			out[v] = true
+		}
+	}
+	return out
+}
+
+// registeredWrites checks the writes of a function the registry classifies as
+// a sink, exempt, guard-only or downstream (or a checkpoint that writes a
+// payload argument). Such a function is not required to build what it writes
+// from a choke point, but it is not excused from the question either: a write
+// whose bytes are neither redacted, a literal, nor the function's own payload
+// parameters must be declared in the entry, per call name and count, with the
+// reason that write is no tracked record.
+func registeredWrites(k string, fi *funcInfo, e writerEntry, flowOf func(callSite) *flowCtx) []string {
+	var bad []string
+	params := payloadParams(fi.sig, e)
+	raw := map[string]int{}
+	where := map[string][]string{}
+	for _, cs := range fi.calls {
+		if !cs.write {
+			continue
+		}
+		c := flowOf(cs)
+		c.params = params
+		if len(cs.data) == 0 || c.flows(cs.data) == flowRaw {
+			raw[cs.name]++
+			pos := cs.part.unit.fset.Position(cs.call.Pos())
+			where[cs.name] = append(where[cs.name], filepath.Base(pos.Filename)+":"+strconv.Itoa(pos.Line))
+		}
+	}
+	names := make([]string, 0, len(raw))
+	for n := range raw {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		d, ok := e.raws[n]
+		switch {
+		case !ok:
+			bad = append(bad, fmt.Sprintf(
+				"registered writer %s makes %d write(s) through %s (%s) whose bytes are not fed by a redaction choke point, a literal or its payload parameter; redact them or declare them with rawWrite(%q, %d, why)", k, raw[n], n, strings.Join(where[n], ", "), n, raw[n]))
+		case d.n != raw[n]:
+			bad = append(bad, fmt.Sprintf(
+				"registered writer %s makes %d unredacted write(s) through %s (%s), its entry declares %d; each raw write needs its own declaration", k, raw[n], n, strings.Join(where[n], ", "), d.n))
+		case strings.TrimSpace(d.why) == "":
+			bad = append(bad, fmt.Sprintf("registered writer %s declares raw writes through %s with no reason", k, n))
+		}
+	}
+	for n := range e.raws {
+		if raw[n] == 0 {
+			bad = append(bad, fmt.Sprintf("registry entry %s declares raw writes through %s, but none is unredacted now", k, n))
+		}
+	}
+	return bad
+}
+
+// wrapperCtors are the functions that wrap a writer: the result writes to the
+// file the argument is. The call itself writes nothing.
+var wrapperCtors = map[string]bool{
+	"io.MultiWriter": true, "bufio.NewWriter": true, "bufio.NewWriterSize": true, "bufio.NewReadWriter": true,
+	"encoding/json.NewEncoder": true, "gopkg.in/yaml.v3.NewEncoder": true, "encoding/xml.NewEncoder": true,
+	"encoding/gob.NewEncoder": true, "compress/gzip.NewWriter": true, "compress/gzip.NewWriterLevel": true,
+	"compress/zlib.NewWriter": true, "compress/zlib.NewWriterLevel": true, "compress/zlib.NewWriterLevelDict": true,
+	"compress/flate.NewWriter": true, "archive/tar.NewWriter": true, "encoding/csv.NewWriter": true, "log.New": true,
+}
+
+// wrapperTypes are the types of the values wrapperCtors return. One with no
+// visible origin (a parameter, a field) may wrap a file, and the scan counts it
+// as one.
+var wrapperTypes = map[string]bool{
+	"bufio.Writer": true, "encoding/json.Encoder": true, "gopkg.in/yaml.v3.Encoder": true,
+	"encoding/xml.Encoder": true, "encoding/gob.Encoder": true, "compress/gzip.Writer": true,
+	"compress/zlib.Writer": true, "compress/flate.Writer": true, "archive/tar.Writer": true,
+	"encoding/csv.Writer": true, "log.Logger": true,
+}
+
+// fileArgWrite reports whether a call hands a file to a callee that takes it as
+// a writer interface, which writes into it what the other arguments and the
+// receiver carry: emit(f, raw) with emit(w io.Writer, s string). The callee
+// cannot be told apart from a function that writes only constants, so the call
+// is a write of its other arguments. A call that passes only the file and
+// constants-free types (a wrapper constructor, a sync) carries no data and is
+// not a write; a callee that takes the file as an *os.File is analysed on its
+// own.
+func (c *flowCtx) fileArgWrite(tg target, args []ast.Expr, recv ast.Expr) ([]ast.Expr, bool) {
+	k := funcKey(tg.fn)
+	if wrapperCtors[k] {
+		return nil, false
+	}
+	sig, ok := tg.fn.Type().(*types.Signature)
+	if !ok {
+		return nil, false
+	}
+	info := c.p.unit.info
+	var data []ast.Expr
+	file := false
+	for i, a := range args {
+		if i < sig.Params().Len() && !(sig.Variadic() && i >= sig.Params().Len()-1) &&
+			hasWriteMethod(sig.Params().At(i).Type()) && c.isFileWriter(a, 0) {
+			file = true
+			continue
+		}
+		if carriesNoText(info.TypeOf(a)) {
+			continue
+		}
+		data = append(data, a)
+	}
+	if !file {
+		return nil, false
+	}
+	if recv != nil && !c.isFileWriter(recv, 0) {
+		data = append(data, recv)
+	}
+	return data, len(data) > 0
+}
+
+// hasWriteMethod reports whether t is an interface with a Write method.
+func hasWriteMethod(t types.Type) bool {
+	it, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	for i := 0; i < it.NumMethods(); i++ {
+		if it.Method(i).Name() == "Write" {
+			return true
+		}
+	}
+	return false
+}
+
+// carriesNoText reports whether a value of type t is a context, a number or a
+// bool: it cannot hold the text of a record.
+func carriesNoText(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	if typeKey(t) == "context.Context" {
+		return true
+	}
+	b, ok := t.Underlying().(*types.Basic)
+	return ok && b.Info()&types.IsString == 0
 }

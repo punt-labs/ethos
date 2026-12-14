@@ -4,10 +4,15 @@
 // reflective walker that applies a string function to every field of a
 // record.
 //
-// Ethos writes mission records and audit lines under .punt-labs/ethos/,
-// and those trees are pushed to public repos. Every writer that reaches
-// such a tree uses this package, so there is one definition of what
-// counts as an address or a credential.
+// Ethos writes mission records, audit lines, ADRs and publication records under
+// .punt-labs/ethos/, and those trees are pushed to public repos. Every writer
+// of those records uses this package, so there is one definition of what counts
+// as an address or a credential. The identity graph (identities, extensions,
+// personalities, writing styles, talents, roles, teams, agents), generated
+// agent definitions, .punt-labs/ethos.yaml and the vendor manifests are not
+// redacted: an identity's email is its beadle binding, by operator ruling.
+// outOfScopePackages in internal/mission/redact_coverage_test.go lists those
+// packages, and the writer-coverage scan there checks the claim for the rest.
 //
 // Limitation: a path component made only of whitespace followed by .. (for
 // example "/home/ /../bob") is not normalised, so a home hidden behind it is
@@ -112,12 +117,14 @@ type quoteScan struct {
 	next     int  // index of the first quote or newline at or after nextFrom
 	nextFrom int
 	nextSet  bool
-	steps    int // bytes examined by the two scans, which a test bounds
+	steps    int // bytes examined by every scan of the line, which a test bounds
 }
 
 func (q *quoteScan) continues(a, b int) (int, bool) {
 	s := q.s
-	if c := continuation.FindStringIndex(s[b:]); c != nil {
+	c := continuation.FindStringIndex(s[b:])
+	q.steps += stepsOf(c) // the anchored match reads its run and one byte past
+	if c != nil {
 		return b + c[1], true
 	}
 	// The name sits in a quoted local part: an opening quote before it on the
@@ -147,11 +154,21 @@ func (q *quoteScan) continues(a, b int) (int, bool) {
 	if q.next < 0 || s[q.next] != '"' {
 		return 0, false
 	}
-	c := continuation.FindStringIndex(s[q.next+1:])
+	c = continuation.FindStringIndex(s[q.next+1:])
+	q.steps += stepsOf(c)
 	if c == nil {
 		return 0, false
 	}
 	return q.next + 1 + c[1], true
+}
+
+// stepsOf is the bytes an anchored match of continuation examined: the run it
+// matched and the byte after it that ended the run, or the one byte that failed.
+func stepsOf(loc []int) int {
+	if loc == nil {
+		return 1
+	}
+	return loc[1] + 1
 }
 
 // addressSpans returns the [start, end) of every address in s. A match that is
@@ -161,7 +178,10 @@ func addressSpans(s string) [][2]int {
 	return spans
 }
 
-// addressSpansCounted is addressSpans and the bytes its quote scans examined.
+// addressSpansCounted is addressSpans and the bytes its scans examined: the
+// address search, the exemption test of each match, the continuation test and the
+// quote look-around. A test bounds the count, which does not depend on machine
+// speed.
 func addressSpansCounted(s string) ([][2]int, int) {
 	var spans [][2]int
 	q := &quoteScan{s: s}
@@ -170,9 +190,12 @@ func addressSpansCounted(s string) ([][2]int, int) {
 	for pos := 0; pos < len(s); {
 		loc := emailRE.FindStringIndex(s[pos:])
 		if loc == nil {
+			q.steps += len(s) - pos
 			break
 		}
+		q.steps += loc[1]
 		a, b := pos+loc[0], pos+loc[1]
+		q.steps += b - a // isAddress reads the match again
 		if !isAddress(s[a:b]) {
 			end, ok := q.continues(a, b)
 			if !ok {
@@ -215,10 +238,47 @@ func (addressPattern) ReplaceAllString(s, repl string) string {
 // way to catch a password: it has no shape of its own.
 const secretName = `(?:token|secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)`
 
-const (
-	// nameRE is any identifier-ish run that contains a credential name.
-	nameRE = `[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*`
+// secretWords are credential names too short or too common to match as a
+// substring: "pass" sits inside passage and bypass, "auth" inside author and
+// authority. They name a credential only as a whole component of a name, split
+// at a separator or a change of case: DB_PASS, MYSQL_PWD, dbPass, my-auth, but
+// not AUTHOR, PASSAGE or BYPASS_CACHE.
+var secretWords = []string{"pass", "pwd", "credentials?", "auth"}
 
+// componentName is a regular expression for a name run, made of the character
+// class nc and separated at sep, that holds a secretWords component. The run
+// starts at a word boundary or after a separator; a word in capitals ends at a
+// separator, a word in lower or title case also before a capital that starts the
+// next component, and a title-case word may follow a lowercase letter or digit.
+// What follows the name (=, :, a quote, a blank) ends it, so a word that is the
+// whole tail needs no boundary of its own.
+func componentName(nc, sep string) string {
+	var upper, lower, title []string
+	for _, w := range secretWords {
+		upper = append(upper, strings.ToUpper(w))
+		lower = append(lower, w)
+		title = append(title, strings.ToUpper(w[:1])+w[1:])
+	}
+	u := `(?-i:` + strings.Join(upper, "|") + `)`
+	l := `(?-i:` + strings.Join(lower, "|") + `|` + strings.Join(title, "|") + `)`
+	ti := `(?-i:` + strings.Join(title, "|") + `)`
+	endU := `(?:` + sep + nc + `*)?`
+	endL := `(?:(?:` + sep + `|(?-i:[A-Z]))` + nc + `*)?`
+	start := `(?:\b|` + nc + `*` + sep + `)`
+	camel := nc + `*(?-i:[a-z0-9])`
+	return `(?:` + start + `(?:` + u + endU + `|` + l + endL + `)|` + camel + ti + endL + `)`
+}
+
+// nameWith is a name run that holds a credential name: any secretName as a
+// substring, or a secretWords component.
+func nameWith(nc, sep string) string {
+	return `(?:` + nc + `*` + secretName + nc + `*|` + componentName(nc, sep) + `)`
+}
+
+// nameRE is any identifier-ish run that contains a credential name.
+var nameRE = nameWith(`[A-Za-z0-9_.\-]`, `[_.\-]`)
+
+const (
 	// bareMid and bareEnd build the bare (unquoted) value: a run that stops at
 	// whitespace or a quote and may not end in punctuation that closes the
 	// surrounding text (, ; . ) }). A backtick or a backslash is part of the
@@ -264,6 +324,9 @@ const (
 var (
 	// secretKey tests a whole map key.
 	secretKey = regexp.MustCompile(`(?i)` + secretName)
+
+	// secretComponentKey tests a whole map key for a secretWords component.
+	secretComponentKey = regexp.MustCompile(`(?i)^` + componentName(`[A-Za-z0-9_.\-]`, `[_.\-]`) + `$`)
 
 	// pemRE matches a private-key block (including PGP's "PRIVATE KEY
 	// BLOCK"), or the unterminated head of one: audit previews truncate
@@ -325,15 +388,15 @@ var (
 	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)([^\s"'&#]*[^\s"'&#.,;:)}\]])`)
 
 	// flagValue matches --name value.
-	flagValue = regexp.MustCompile(`(?i)(--[A-Za-z0-9_\-]*` + secretName + `[A-Za-z0-9_\-]*\s+)(` + flagValueRE + `)`)
+	flagValue = regexp.MustCompile(`(?i)(--` + nameWith(`[A-Za-z0-9_\-]`, `[_\-]`) + `\s+)(` + flagValueRE + `)`)
 
 	// jsonPair matches "name": "value", the form a JSON document or a
 	// tool argument takes; jsonPairEsc is the same with every quote
 	// backslash-escaped, JSON inside a shell string.
 	jsonPair = regexp.MustCompile(
-		`(?i)("[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*"\s*:\s*)("(?:[^"\\]|\\.)*")`)
+		`(?i)("` + nameRE + `"\s*:\s*)("(?:[^"\\]|\\.)*")`)
 	jsonPairEsc = regexp.MustCompile(
-		`(?i)(\\"[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*\\"\s*:\s*)(\\"(?:[^\\]|\\[^"])*?\\")`)
+		`(?i)(\\"` + nameRE + `\\"\s*:\s*)(\\"(?:[^\\]|\\[^"])*?\\")`)
 
 	// varRef is a shell variable reference or substitution, which fetches
 	// a secret rather than embedding one.
@@ -600,9 +663,11 @@ var proseWords = map[string]bool{
 
 // IsSecretKey reports whether name is credential-bearing: it contains
 // token, secret, password, passwd, api_key, apikey, private_key or
-// access_key, case-insensitively, or is authorization or proxy-authorization.
+// access_key, case-insensitively, or has pass, pwd, credential, credentials or
+// auth as a whole component (db_pass, dbPwd, my-auth, but not author or
+// passage), or is authorization or proxy-authorization.
 func IsSecretKey(name string) bool {
-	return (secretKey.MatchString(name) || authorizationKey.MatchString(name)) && !placeholderKey.MatchString(name)
+	return (secretKey.MatchString(name) || secretComponentKey.MatchString(name) || authorizationKey.MatchString(name)) && !placeholderKey.MatchString(name)
 }
 
 // authorizationKey matches the whole name of a structured authorization header,
