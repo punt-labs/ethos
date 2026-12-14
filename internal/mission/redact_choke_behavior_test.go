@@ -122,6 +122,7 @@ var chokeProof = map[string]string{
 	"internal/hook.redactReason":                   "internal/hook.TestChokePoints_RemovePlantedValues",
 	"internal/hook.redactLegacyLines":              "internal/auditimport.TestChokePoints_RemovePlantedValues",
 	"internal/auditimport.RedactLegacyLines":       "internal/auditimport.TestChokePoints_RemovePlantedValues",
+	"internal/hook.buildAuditEntryNote":            "internal/hook.TestChokePoints_AuditEntryNoteRemovesPlantedValues",
 }
 
 func TestChokePointsHaveBehaviorProofs(t *testing.T) {
