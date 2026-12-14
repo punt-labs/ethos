@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -204,26 +205,42 @@ func holdOnlyCopies(ctx context.Context, env Env, checkout string, genv []string
 		out, _, err := gitenv.Read(spec, 0)
 		return out, err
 	}
-	pathspec := append([]string{"--"}, rels...)
-	lsOut, err := read("", append([]string{"--literal-pathspecs", "ls-files", "-s", "-z"}, pathspec...)...)
-	if err != nil {
-		return nil, err
-	}
-	index := recordShas(lsOut, true)
+	index := map[string]string{}
 	head := map[string]string{}
+	haveHead := false
 	if _, herr := read("", "rev-parse", "--verify", "-q", "HEAD"); herr == nil {
-		treeOut, terr := read("", append([]string{"--literal-pathspecs", "ls-tree", "-z", "HEAD"}, pathspec...)...)
-		if terr != nil {
-			return nil, terr
-		}
-		head = recordShas(treeOut, false)
+		haveHead = true
 	} else if !isExitOne(herr) {
 		return nil, herr
+	}
+	for start := 0; start < len(rels); start += holdBatch {
+		chunk := rels[start:min(start+holdBatch, len(rels))]
+		pathspec := append([]string{"--"}, chunk...)
+		lsOut, err := read("", append([]string{"--literal-pathspecs", "ls-files", "-s", "-z"}, pathspec...)...)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(index, recordShas(lsOut, true))
+		if haveHead {
+			treeOut, terr := read("", append([]string{"--literal-pathspecs", "ls-tree", "-z", "HEAD"}, pathspec...)...)
+			if terr != nil {
+				return nil, terr
+			}
+			maps.Copy(head, recordShas(treeOut, false))
+		}
+	}
+	realRoot, rerr := filepath.EvalSymlinks(checkout)
+	if rerr != nil {
+		return nil, rerr
 	}
 	var hashable []string
 	infos := map[string]os.FileInfo{}
 	for _, rel := range rels {
 		if index[rel] == "" || head[rel] == index[rel] {
+			continue
+		}
+		if !parentInside(realRoot, checkout, rel) {
+			logStep(env, "untrack-local", "undecided: working file's directory leaves the checkout", []string{rel}, nil)
 			continue
 		}
 		info, serr := os.Lstat(filepath.Join(checkout, filepath.FromSlash(rel)))
@@ -374,4 +391,20 @@ func trackedLocalResidual(rel string) Residual {
 	return actionableResidual("untrack-local", rel,
 		"the index tracks machine-local "+rel+"; a personal checkout never changes the index",
 		"run `git rm --cached -- "+rel+"` and commit, or leave it tracked")
+}
+
+// holdBatch bounds the paths given to one git call when the candidates are
+// compared with the index and HEAD, as gitenv bounds removal.
+var holdBatch = 256
+
+// parentInside reports whether the directory holding rel resolves, through
+// every link, to a place inside the checkout. A parent that is a link out of
+// it would have git read and hash a file that is not the checkout's.
+func parentInside(realRoot, checkout, rel string) bool {
+	parent, err := filepath.EvalSymlinks(filepath.Dir(filepath.Join(checkout, filepath.FromSlash(rel))))
+	if err != nil {
+		return false
+	}
+	r, err := filepath.Rel(realRoot, parent)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
