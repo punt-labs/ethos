@@ -193,3 +193,58 @@ func TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories(t *testing.
 		})
 	}
 }
+
+// replacedChunkFixture archives a session chunk with a row the guard would
+// change in the middle and puts the same chunk in the work tree, as an earlier
+// release left it. It returns the work-tree path relative to the checkout.
+func replacedChunkFixture(t *testing.T) (root, rel string) {
+	t.Helper()
+	p, root := stateRepo(t)
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "fixture"}
+	dir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	row := func(ts int64, tool, in string) string {
+		return `{"ts":"` + audit.FormatLineTS(ts) + `","session":"fixture","tool":"` + tool + `","tool_input":{"` + in + `"},"record":"full"}`
+	}
+	chunk := row(1000, "Edit", `file_path":"a.go`) + "\n" + row(2000, "Grep", `pattern":"mail `+withheldAddr) + "\n" + row(3000, "Edit", `file_path":"b.go`) + "\n"
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(dir, audit.SessionChunkFile(1000, 3000)), []byte(chunk)))
+	r, err := filepath.Rel(audit.ArchiveRoot(p), dir)
+	require.NoError(t, err)
+	path := filepath.Join(p.CheckoutRecordRoot(), r, audit.SessionChunkFile(1000, 3000))
+	rel, err = filepath.Rel(root, path)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	user := row(1000, "Edit", `file_path":"staged-by-user.go`) + "\n" + row(3000, "Edit", `file_path":"b.go`) + "\n"
+	writeFile(t, path, user)
+	gitIn(t, root, "add", "--", rel)
+	writeFile(t, path, chunk)
+	return root, rel
+}
+
+// TestFullPublicationKeepsAVersionTheUserStaged: a copy in the work tree holds
+// a row the guard would change, and a different clean version of it is staged
+// at the same path. The seal does not stage over that version: the commit
+// holds what the user staged.
+func TestFullPublicationKeepsAVersionTheUserStaged(t *testing.T) {
+	root, rel := replacedChunkFixture(t)
+
+	out := withheldCommit(t, root, "a.go")
+
+	assert.Contains(t, out, "staged version kept")
+	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), "staged-by-user.go")
+	requireNoAddressInGit(t, root)
+}
+
+// TestFullPublicationRerunLeavesTheIndexAlone: a second seal after the first
+// changes nothing it published or kept.
+func TestFullPublicationRerunLeavesTheIndexAlone(t *testing.T) {
+	root, rel := replacedChunkFixture(t)
+	dir := filepath.ToSlash(filepath.Dir(rel))
+	withheldCommit(t, root, "a.go")
+	before := gitIn(t, root, "ls-files", "-s", "--", dir)
+
+	withheldCommit(t, root, "b.go")
+
+	assert.Equal(t, before, gitIn(t, root, "ls-files", "-s", "--", dir))
+	assert.Contains(t, gitIn(t, root, "show", "HEAD:"+rel), "staged-by-user.go")
+}

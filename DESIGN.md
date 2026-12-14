@@ -14424,7 +14424,15 @@ entry again; one staged with a blob other than the classified one was staged
 after the seal looked, is not judged, is left, and is reported as changed while
 sealing (`TestUnstageDirtyPublications_KeepsANewerStaging`). Git offers no
 compare-and-swap for `update-index`, so a staging in the instants between that
-read and the update is not detected.
+read and the update is not detected. Before it writes a copy the seal also reads
+the index entry at that path: a clean version other than the one the seal would
+write was staged before the seal began (by the user, or by an earlier seal), so
+the seal writes and stages nothing there and reports "staged version kept". An
+entry the guard would change is still replaced or dropped, and one equal to the
+copy needs no write. A rerun therefore leaves the index as the first run left
+it (`TestFullPublicationKeepsAVersionTheUserStaged`,
+`TestFullPublicationRerunLeavesTheIndexAlone`). An index git cannot read is
+reported by the staging that follows.
 `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
 `TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
 `TestFullPublicationNeverTouchesACommittedChunk`,

@@ -155,6 +155,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			publish = append(publish, pub.candidates...)
 			res.WithheldRows = append(res.WithheldRows, pub.withheld...)
 			res.Replaced = append(res.Replaced, pub.replaced...)
+			res.Kept = append(res.Kept, pub.kept...)
 			if pub.cursor != nil {
 				res.cursors = append(res.cursors, *pub.cursor)
 			}
@@ -398,6 +399,18 @@ func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stre
 		}
 		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
 		data := auditLinesBytes(eligible)
+		keep, err := stagedVersionKept(p, guard, path, data)
+		if err != nil {
+			return pub, err
+		}
+		if keep {
+			name, err := filepath.Rel(checkout, path)
+			if err != nil {
+				return pub, err
+			}
+			pub.kept = append(pub.kept, filepath.ToSlash(name))
+			continue
+		}
 		replaced, err := installPublicationCopy(p, guard, path, data)
 		if err != nil {
 			return pub, err
@@ -427,6 +440,7 @@ type streamPublication struct {
 	candidates []audit.PublicationCandidate
 	withheld   []WithheldRow
 	replaced   []string
+	kept       []string
 	cursor     *withheldCursor
 }
 

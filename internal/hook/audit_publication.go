@@ -242,6 +242,41 @@ func unstageDirtyPublications(ctx context.Context, p layout.Policy, archives []s
 	return unstaged, inHistory, skipped, nil
 }
 
+// stagedVersionKept reports whether the index already holds, at file, a clean
+// version other than data. That version was staged before this seal looked: by
+// the user, or by a seal that ran before. Staging data over it would silently
+// replace it, so the seal writes nothing at file and the caller reports it.
+// An entry the guard would change is not kept, it is what the seal drops or
+// replaces; an entry equal to data needs no write.
+func stagedVersionKept(p layout.Policy, guard audit.LineGuard, file string, data []byte) (bool, error) {
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	git := func(args ...string) ([]byte, error) {
+		return gitenv.Run(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...)})
+	}
+	rel, err := filepath.Rel(checkout, file)
+	if err != nil {
+		return false, err
+	}
+	blob, err := indexBlob(git, filepath.ToSlash(rel))
+	if err != nil {
+		// An index git cannot read is reported by the staging that follows,
+		// which also stages nothing, so there is no version to overwrite.
+		return false, nil
+	}
+	if blob == "" {
+		return false, nil
+	}
+	b, err := git("cat-file", "blob", blob)
+	if err != nil {
+		return false, fmt.Errorf("reading staged audit copy %s: %w", rel, err)
+	}
+	return !bytes.Equal(b, data) && !copyHoldsChange(guard, b), nil
+}
+
 // afterClassify runs between classifying a staged copy and changing its index
 // entry. It is a test seam for a concurrent staging.
 var afterClassify = func() {}
