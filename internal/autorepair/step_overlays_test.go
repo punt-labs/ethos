@@ -24,6 +24,22 @@ func overlayPaths(tr s81113Tree) (base, legacy, local string) {
 	return base, legacy, local
 }
 
+// overlayCopy copies a fixture into a git repository whose local zone git
+// already ignores. The step moves an overlay only once git ignores the local
+// zone, which only a real repository can show; without this the tests pass
+// only when the temporary directory happens to sit inside another
+// repository's ignored tree. TestOverlaysStepWaitsForTheLocalZoneToBeIgnored
+// covers a zone that is not yet ignored.
+func overlayCopy(t *testing.T, fixture string) s81113Tree {
+	t.Helper()
+	tr := s81113Copy(t, fixture)
+	gitIn(t, tr.Repo, "init", "-q", "-b", "main")
+	exclude := filepath.Join(tr.Repo, ".git", "info", "exclude")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o755))
+	require.NoError(t, os.WriteFile(exclude, []byte("/.punt-labs/local/\n"), 0o644))
+	return tr
+}
+
 // overlayStore is the repository identity store as the current binary reads it.
 func overlayStore(t *testing.T, env Env) *identity.Store {
 	t.Helper()
@@ -47,7 +63,7 @@ func seedRepoOverlay(t *testing.T, tr s81113Tree) (base, legacy, local string) {
 func TestOverlaysStepMovesLegacyOverlay(t *testing.T) {
 	for _, fixture := range []string{"corpus/v4.13.0", "corpus/v4.17.0", "corpus/v4.20.4"} {
 		t.Run(fixture, func(t *testing.T) {
-			tr := s81113Copy(t, fixture)
+			tr := overlayCopy(t, fixture)
 			env := tr.Env(t)
 			base, legacy, local := seedRepoOverlay(t, tr)
 			want := s81113Read(t, legacy)
@@ -86,7 +102,7 @@ func TestOverlaysStepMovesLegacyOverlay(t *testing.T) {
 }
 
 func TestOverlaysStepBothLocationsKeepsNew(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	base, legacy, local := overlayPaths(tr)
 	require.True(t, s81113Exists(legacy), "fixture holds the legacy copy")
@@ -117,7 +133,7 @@ func TestOverlaysStepBothLocationsKeepsNew(t *testing.T) {
 }
 
 func TestOverlaysStepUnreadableNewKeepsBothAndRecordsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, local, "{{{ not yaml")
@@ -133,7 +149,7 @@ func TestOverlaysStepUnreadableNewKeepsBothAndRecordsResidual(t *testing.T) {
 }
 
 func TestOverlaysStepSymlinkedLegacyIsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(legacy))
@@ -152,7 +168,7 @@ func TestOverlaysStepSymlinkedLegacyIsResidual(t *testing.T) {
 }
 
 func TestOverlaysStepMovedOverlayIs0600(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
@@ -167,7 +183,7 @@ func TestOverlaysStepMovedOverlayIs0600(t *testing.T) {
 func TestOverlaysStepLeavesCurrentLayoutAlone(t *testing.T) {
 	for _, fixture := range []string{"corpus/v4.17.0", "corpus/v4.22.1", "corpus/v3.11.0"} {
 		t.Run(fixture, func(t *testing.T) {
-			tr := s81113Copy(t, fixture)
+			tr := overlayCopy(t, fixture)
 			globalOverlay := filepath.Join(tr.Home, "identities", overlayHandle+".ext", "vox.local.yaml")
 			var before []byte
 			if s81113Exists(globalOverlay) {
@@ -185,7 +201,7 @@ func TestOverlaysStepLeavesCurrentLayoutAlone(t *testing.T) {
 }
 
 func TestOverlaysStepSymlinkedIdentityDirIsResidualAndOthersProceed(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	env := tr.Env(t)
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
@@ -203,7 +219,7 @@ func TestOverlaysStepSymlinkedIdentityDirIsResidualAndOthersProceed(t *testing.T
 }
 
 func TestOverlaysStepSymlinkedLocalOverlayIsResidual(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	target := filepath.Join(filepath.Dir(tr.Repo), "elsewhere.yaml")
@@ -221,7 +237,7 @@ func TestOverlaysStepSymlinkedLocalOverlayIsResidual(t *testing.T) {
 // hand-made legacy-location overlay (damage/overlay-both-locations minus the
 // new copy); the move is not captured from a real release.
 func TestOverlaysStepHandMadeLegacyFixtureMoves(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	out := s81113Run(t, "overlays", tr.Env(t))
@@ -232,7 +248,7 @@ func TestOverlaysStepHandMadeLegacyFixtureMoves(t *testing.T) {
 
 // Residuals land in the layout stamp: no absolute path may reach them.
 func TestOverlaysStepResidualsCarryNoAbsolutePath(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	require.NoError(t, os.Remove(local))
 	extDir := filepath.Dir(legacy)
@@ -252,7 +268,7 @@ func TestOverlaysStepEmptyNewOverlayKeepsLegacyValues(t *testing.T) {
 	const secret = "sk-LEGACYONLYabcdefghijkl"
 	for _, body := range []string{"", "{}\n", "# nothing\n", "~\n"} {
 		t.Run(body, func(t *testing.T) {
-			tr := s81113Copy(t, "damage/overlay-both-locations")
+			tr := overlayCopy(t, "damage/overlay-both-locations")
 			_, legacy, local := overlayPaths(tr)
 			s81113Write(t, legacy, "api_key: "+secret+"\n")
 			s81113Write(t, local, body)
@@ -275,7 +291,7 @@ func TestOverlaysStepEmptyNewOverlayKeepsLegacyValues(t *testing.T) {
 // The new copy wins a conflict; every key it drops is named in the log, never
 // its value.
 func TestOverlaysStepPartialOverlapLogsDroppedKeys(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, legacy, "api_key: sk-DROPPEDVALUE1\ntoken: tok-DROPPEDVALUE2\nvoice: kept-legacy\n")
 	s81113Write(t, local, "voice: newer\n")
@@ -313,7 +329,7 @@ func assertNoMoveLogged(t *testing.T, tr s81113Tree) {
 }
 
 func TestOverlaysStepFailedRenameOverEmptyNewIsNotAMove(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	s81113Write(t, legacy, "api_key: sk-RODIRabcdefghijkl\n")
 	s81113Write(t, local, "")
@@ -330,7 +346,7 @@ func TestOverlaysStepFailedRenameOverEmptyNewIsNotAMove(t *testing.T) {
 }
 
 func TestOverlaysStepFailedRenamePlainMoveIsNotAMove(t *testing.T) {
-	tr := s81113Copy(t, "damage/overlay-both-locations")
+	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
 	before := s81113Read(t, legacy)
 	require.NoError(t, os.Remove(local))
