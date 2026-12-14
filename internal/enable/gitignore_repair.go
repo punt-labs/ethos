@@ -59,13 +59,17 @@ func repairGitignoreWithIO(repoRoot string, p layout.Policy, io gitignoreIO) (bo
 	if bytes.Equal(original, data) {
 		return false, kept, verifyLocalProtection(repoRoot, p, io)
 	}
-	if err := writeGitignoreWithIO(path, data, p, io); err != nil {
-		return false, kept, err
+	werr := writeGitignoreWithIO(path, data, p, io)
+	var durable *layout.InstallDurabilityError
+	if werr != nil && !errors.As(werr, &durable) {
+		return false, kept, werr
 	}
+	// A directory-sync failure after the rename leaves the file installed: go
+	// on to confirm the rule, and report only that durability is unconfirmed.
 	if err := verifyLocalProtection(repoRoot, p, io); err != nil {
 		return true, kept, restoreRetiredBlock(path, original, data, retiring, p, io, err)
 	}
-	return true, kept, nil
+	return true, kept, werr
 }
 
 // restoreRetiredBlock puts the original file back when the new rule could not

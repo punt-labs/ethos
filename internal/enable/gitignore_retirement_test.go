@@ -320,3 +320,25 @@ func TestRepairGitignoreKeepsLegacyBlockWhenTheNewRuleDoesNotHold(t *testing.T) 
 	require.NoError(t, err)
 	assert.True(t, legacy, "the block must stay until the new rule is confirmed")
 }
+
+// A directory-sync failure after the new file is installed is a durability
+// warning: the file is written, the legacy block retired, and the error says
+// only that durability is unconfirmed.
+func TestRepairGitignoreSyncFailureAfterInstallIsADurabilityWarning(t *testing.T) {
+	root := gitRepo(t)
+	ignore := filepath.Join(root, ".gitignore")
+	require.NoError(t, os.WriteFile(ignore, []byte(legacyGitignoreMarker+"\n.punt-labs/ethos/missions/*/log.jsonl\n"), 0o644))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	io := defaultGitignoreIO()
+	io.syncDestination = func(layout.Policy, string) error { return fmt.Errorf("injected sync failure") }
+
+	changed, _, err := repairGitignoreWithIO(root, p, io)
+	var durable *layout.InstallDurabilityError
+	require.ErrorAs(t, err, &durable)
+	assert.True(t, changed, "the file was installed")
+	assert.Contains(t, readFile(t, ignore), LocalIgnoreRule)
+	legacy, lerr := HasLegacyGitignoreBlock(root)
+	require.NoError(t, lerr)
+	assert.False(t, legacy, "the install completed: the block is retired")
+}

@@ -2,6 +2,8 @@ package autorepair
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/enable"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 const singleRuleBlock = "# ethos: shared machine-local zone (never track)\n.punt-labs/local/\n"
@@ -359,4 +362,16 @@ func TestRewriteKeepsTheCheckoutBlockWhenTheStoreFails(t *testing.T) {
 	hasBlock, herr := enable.HasLegacyGitignoreBlock(checkout)
 	require.NoError(t, herr)
 	assert.True(t, hasBlock, "the checkout still shows the block")
+}
+
+// A sync failure after the install is a residual, not a step failure: the
+// stamp is written and the legacy block is already retired.
+func TestDurabilityFailureIsAResidualNotAFailure(t *testing.T) {
+	_, ok := durabilityResidual("/r", "/r/.gitignore", errors.New("plain failure"))
+	assert.False(t, ok, "only a durability error is a residual")
+	r, ok := durabilityResidual("/r", "/r/.gitignore", fmt.Errorf("x: %w", &layout.InstallDurabilityError{Path: "/r/.gitignore", Err: errors.New("EIO")}))
+	require.True(t, ok)
+	assert.Equal(t, stepGitignoreRewrite, r.Step)
+	assert.Equal(t, ClassActionable, r.Class)
+	assert.NotEmpty(t, r.Action)
 }

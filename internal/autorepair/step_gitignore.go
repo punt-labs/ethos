@@ -100,6 +100,10 @@ func runGitignoreRewrite(ctx context.Context, env Env) (Outcome, error) {
 		}
 		path := filepath.Join(root, ".gitignore")
 		changed, kept, err := enable.RepairGitignore(root, env.Policy)
+		if r, ok := durabilityResidual(root, path, err); ok {
+			out.Residuals = append(out.Residuals, r)
+			err = nil
+		}
 		for _, k := range kept {
 			out.Residuals = append(out.Residuals, actionableResidual(stepGitignoreRewrite, k.Pattern+": "+relTo(root, k.Path),
 				"the pattern still ignores another tool's local file; left in place so the file stays untracked",
@@ -258,4 +262,18 @@ func relTo(root, path string) string {
 		return filepath.Base(path)
 	}
 	return filepath.ToSlash(rel)
+}
+
+// durabilityResidual turns a directory-sync failure after a successful install
+// into a residual: the file is written, so the pass and its stamp stand, and
+// the next recheck confirms the sync again.
+func durabilityResidual(root, path string, err error) (Residual, bool) {
+	var durable *layout.InstallDurabilityError
+	if !errors.As(err, &durable) {
+		return Residual{}, false
+	}
+	rel := relTo(root, path)
+	return actionableResidual(stepGitignoreRewrite, rel+": durability",
+		fmt.Sprintf("%s was written but syncing its directory failed: %v", rel, redact.Prose(err.Error())),
+		"check the disk, then run `ethos doctor`; it confirms the sync again"), true
 }
