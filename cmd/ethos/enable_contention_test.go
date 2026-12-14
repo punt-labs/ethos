@@ -35,6 +35,16 @@ func startCLI(t *testing.T, se *cliSubprocessEnv, args ...string) *runningCLI {
 	return r
 }
 
+// kill stops the process and waits for it, so its stderr buffer is no longer
+// written when the caller reads it.
+func (r *runningCLI) kill() {
+	_ = r.cmd.Process.Kill()
+	select {
+	case <-r.done:
+	case <-time.After(10 * time.Second):
+	}
+}
+
 // Two real ethos processes and a second tool (a stand-in for vox) edit one
 // checkout's CLAUDE.md at once. The stand-in holds the mandated sibling lock
 // while both ethos processes run, and the test proves they were waiting on it:
@@ -93,6 +103,7 @@ func TestCLI_EnableContendsSafelyWithOtherWriters(t *testing.T) {
 			case err := <-p.done:
 				assert.NoError(t, err, "ethos process %d: %s", i, p.stderr)
 			case <-time.After(60 * time.Second):
+				p.kill()
 				t.Fatalf("ethos process %d did not finish: %s", i, p.stderr)
 			}
 		}

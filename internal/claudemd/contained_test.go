@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,6 +44,9 @@ func TestHostLinkMustStayInsideItsDirectory(t *testing.T) {
 
 func TestHostLinkRefusalEscapesControlCharacters(t *testing.T) {
 	outside := physicalTempDir(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("a file name cannot contain a newline on Windows")
+	}
 	victim := filepath.Join(outside, "evil\nname\x1b[31m")
 	require.NoError(t, os.WriteFile(victim, []byte("victim\n"), 0o644))
 	repo := physicalTempDir(t)
@@ -239,6 +243,9 @@ func TestHostLinkThroughAliasOfGitDirIsRefused(t *testing.T) {
 // git prints the path followed by one newline; a path with a newline or a space is
 // still the path. A link to an ordinary file in such a checkout is allowed.
 func TestHostLinkInCheckoutWithTrailingSpaceIsAllowed(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file name cannot contain a newline on Windows")
+	}
 	repo := filepath.Join(physicalTempDir(t), "re\npo ")
 	require.NoError(t, os.Mkdir(repo, 0o755))
 	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
