@@ -29,7 +29,8 @@ func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
 	if _, err := os.Lstat(filepath.Join(checkout, ".git")); err != nil {
 		return nil
 	}
-	if mode, err := RepairModeFor(checkout); err != nil || mode == RepairOff {
+	mode, merr := RepairModeFor(checkout)
+	if merr != nil || mode == RepairOff {
 		return nil
 	}
 	var out []Residual
@@ -39,7 +40,7 @@ func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
 			continue
 		}
 		seen[root] = true
-		out = append(out, liveZone(root)...)
+		out = append(out, liveZone(ctx, root, mode == RepairPersonal)...)
 	}
 	if roots.Store != "" {
 		out = append(out, liveTracked(ctx, roots.Store)...)
@@ -47,8 +48,13 @@ func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
 	return out
 }
 
-func liveZone(root string) []Residual {
+// liveZone asks the rule the mode relies on: repository-owned ignore rules for a
+// shared checkout, any rule (.git/info/exclude included) for a personal one.
+func liveZone(ctx context.Context, root string, personal bool) []Residual {
 	ignored, err := enable.LocalIgnored(root)
+	if personal {
+		ignored, err = enable.LocalZoneIgnored(ctx, root)
+	}
 	switch {
 	case err != nil:
 		return []Residual{actionableResidual(stepGitignore, "local-zone",

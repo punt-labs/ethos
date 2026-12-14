@@ -496,3 +496,27 @@ func TestCheckStorageShowsLiveGuardResiduals(t *testing.T) {
 		assert.Contains(t, r.Detail, "tracks")
 	})
 }
+
+// A personal checkout is protected by .git/info/exclude, which ethos writes
+// there and no tracked file carries. Doctor accepts that protection.
+func TestCheckStorageAcceptsAPersonalExclude(t *testing.T) {
+	d, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	repo := filepath.Join(d, "repo")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, filepath.Dir(resolve.LocalEnabledFile)), 0o755))
+	out, gerr := exec.Command("git", "init", "-q", "-b", "main", repo).CombinedOutput()
+	require.NoError(t, gerr, string(out))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, resolve.LocalEnabledFile), nil, 0o644))
+	exclude := filepath.Join(repo, ".git", "info", "exclude")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o755))
+	require.NoError(t, os.WriteFile(exclude, []byte("/.punt-labs/local/\n"), 0o644))
+	g := filepath.Join(d, "g")
+	writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+	loc := resolve.Located{Store: repo, Checkout: repo}
+	p, perr := loc.Layout()
+	require.NoError(t, perr)
+	require.NoError(t, autorepair.WriteStamp(autorepair.RepositoryStampPath(p), autorepair.Stamp{Version: autorepair.LayoutVersion}, func(d string) error { return os.MkdirAll(d, 0o700) }))
+
+	r := CheckStorage(loc, g)
+	assert.Equal(t, "PASS", r.Status, r.Detail)
+}

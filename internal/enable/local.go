@@ -613,3 +613,11 @@ func ensureTargetLockExclude(root, host, target string, tx *fileTransaction, exi
 // afterLocalMarkerRemoved is a test seam: it runs once personal disable has
 // looked for the enabled marker, before anything else is written.
 var afterLocalMarkerRemoved = func() {}
+
+// LocalZoneIgnored reports whether git ignores .punt-labs/local/ by any rule,
+// .git/info/exclude and the user's global excludes included. A personal
+// checkout is protected by those, since it writes no tracked ignore file;
+// LocalIgnored asks only about repository-owned rules.
+func LocalZoneIgnored(ctx context.Context, root string) (bool, error) {
+	return localZoneExcluded(ctx, root)
+}
