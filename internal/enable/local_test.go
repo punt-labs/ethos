@@ -14,6 +14,37 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TED-9: a repeat enable reports the marker as already there and does not
+// rewrite it.
+func TestRepeatPersonalEnableReportsTheMarkerAlready(t *testing.T) {
+	root := gitRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
+	rep, err := EnableLocal(root, false)
+	require.NoError(t, err)
+	assert.Equal(t, "done", markerStatus(t, rep))
+	marker := filepath.Join(root, resolve.LocalEnabledFile)
+	before, err := os.Stat(marker)
+	require.NoError(t, err)
+	rep, err = EnableLocal(root, false)
+	require.NoError(t, err)
+	assert.Equal(t, "already", markerStatus(t, rep))
+	after, err := os.Stat(marker)
+	require.NoError(t, err)
+	assert.True(t, os.SameFile(before, after), "the marker was replaced")
+	assert.Equal(t, before.ModTime(), after.ModTime())
+}
+
+func markerStatus(t *testing.T, rep *Report) string {
+	t.Helper()
+	for _, s := range rep.Steps {
+		if s.Step == "marker" {
+			return s.Status
+		}
+	}
+	t.Fatal("no marker step in the report")
+	return ""
+}
+
 // ExcludeLocalZone writes the rule to the exclude file of the git directory
 // worktrees share, so a linked worktree's local zone is ignored too, and no
 // tracked file is written.

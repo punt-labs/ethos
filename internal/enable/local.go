@@ -94,10 +94,16 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err := removeLocalFile(off); err != nil {
 		return rep, err
 	}
+	_, statErr := os.Lstat(marker)
+	present := statErr == nil
 	if err := ensureMarkerFile(marker, p); err != nil {
 		return rep, err
 	}
-	rep.step("marker", "done", resolve.LocalEnabledFile)
+	if present {
+		rep.step("marker", "already", resolve.LocalEnabledFile)
+	} else {
+		rep.step("marker", "done", resolve.LocalEnabledFile)
+	}
 	return rep, nil
 }
 
