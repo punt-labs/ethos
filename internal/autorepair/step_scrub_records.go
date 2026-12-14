@@ -16,10 +16,16 @@ func init() { Register(Step{Name: "scrub-records", Scope: ScopeRepository, Run: 
 // place, so the change appears as an ordinary diff (DES-080 decision 6). Items
 // counts files changed.
 //
-// It rewrites only what is certainly a credential (a token shape, a key block,
-// a URL password, an authorization header), a home path or an address. Text
-// that matches only by a credential-looking name (max_tokens=4096) is left
-// as committed and logged as name-match-kept (DES-080 amendment, PL-2173).
+// It runs the full redaction pass a writer runs, credentials matched by shape
+// or by name, home paths and addresses. A record in which nothing is redacted
+// is not touched, so it stays byte for byte as committed, in whatever encoding
+// it has. A record in which something is redacted is rewritten whole in the
+// canonical encoding (it may gain a field such as files_changed: [] and lose
+// redundant quotes); patching only the matched bytes is not possible for the
+// structured records, because redaction depends on each field's mode (a tool
+// grant such as Bash(gh auth token:*) is kept, a prose field is not), which
+// only the decoded document knows. The structured walkers also replace the
+// value under a credential-named key whole (DES-080 amendment, PL-2173).
 //
 // A record whose writer lock is held, or a budget that ends before every record
 // is visited, defers the rest to the next run. A record that cannot be redacted
@@ -50,9 +56,6 @@ func runScrubRecords(ctx context.Context, env Env) (Outcome, error) {
 	}
 	for _, w := range mo.Warnings {
 		env.Log.Logf("scrub-records", "durability-unconfirmed", nil, errors.New(w))
-	}
-	for _, rel := range res.Review {
-		env.Log.Logf("scrub-records", "name-match-kept", []string{rel}, nil)
 	}
 	for _, rel := range res.Busy {
 		env.Log.Logf("scrub-records", "defer-busy", []string{rel}, nil)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -108,50 +109,78 @@ func checkOrdinaryProse(t *testing.T, root string, scrub func(rels []string) ([]
 	assert.Empty(t, changed, "a second run changes nothing")
 }
 
-// TestScrubFilesDeferring_RewritesOnlyRecognizedCredentials pins the upgrade
-// policy (DES-080 amendment, PL-2173): the unasked scrub over committed
-// records replaces a credential recognizable by its form and a home path, and
-// leaves a match that rests on a credential-looking name alone as committed,
-// reporting it for review. The explicit `ethos mission scrub` still redacts it.
-func TestScrubFilesDeferring_RewritesOnlyRecognizedCredentials(t *testing.T) {
+// TestScrubFilesDeferring_RedactsByShapeAndByName pins the upgrade policy
+// (DES-080 amendment, PL-2173): over committed records it runs the full pass,
+// so a credential matched by its shape (a ghp_ token) and one matched by its
+// name (password: `hunter2`) are both removed, and nothing else changes in the
+// text.
+func TestScrubFilesDeferring_RedactsByShapeAndByName(t *testing.T) {
 	p, repo, global := deferFixture(t)
 	m := ".punt-labs/ethos/missions/" + deferMission + "/"
 	ghp := "ghp_" + strings.Repeat("a", 36)
-	canon := func(ctx string) string {
-		b, err := yaml.Marshal(map[string]any{"mission_id": deferMission, "context": ctx})
-		require.NoError(t, err)
-		return string(b)
-	}
-	named := canon("set max_tokens=4096 and token: abc123")
-	shaped := canon("pushed with " + ghp + " from /home/alice/x")
-	rels := []string{m + "contract.yaml", m + "reflections.yaml"}
-	writeTree(t, repo, map[string]string{
-		m + "contract.yaml":    named,
-		m + "reflections.yaml": "reflections:\n    - reason: " + ghp + "\n",
-	})
-	// The first pass also puts the contract in its canonical form; the
-	// assertions below are about the second.
-	_, _, err := ScrubFilesDeferring(context.Background(), p, global, rels[:1])
+	b, err := yaml.Marshal(map[string]any{"mission_id": deferMission,
+		"context": "pushed with " + ghp + " and password: `hunter2` via `id-token: write` ok"})
 	require.NoError(t, err)
-	named = readFileRel(t, repo, m+"contract.yaml")
+	writeTree(t, repo, map[string]string{m + "contract.yaml": string(b)})
 
-	res, _, err := ScrubFilesDeferring(context.Background(), p, global, rels)
-	require.NoError(t, err)
-	assert.Equal(t, []string{m + "reflections.yaml"}, res.Changed, "the shaped credential is rewritten")
-	assert.NotContains(t, readFileRel(t, repo, m+"reflections.yaml"), ghp)
-	assert.Equal(t, named, readFileRel(t, repo, m+"contract.yaml"), "a name-only match is left as committed")
-	assert.Equal(t, []string{m + "contract.yaml"}, res.Review, "and reported")
-
-	writeTree(t, repo, map[string]string{m + "contract.yaml": shaped})
-	res, _, err = ScrubFilesDeferring(context.Background(), p, global, []string{m + "contract.yaml"})
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{m + "contract.yaml"})
 	require.NoError(t, err)
 	assert.Equal(t, []string{m + "contract.yaml"}, res.Changed)
-	assert.Contains(t, readFileRel(t, repo, m+"contract.yaml"), "pushed with [redacted-secret] from ~[redacted-user]/x")
+	got := readFileRel(t, repo, m+"contract.yaml")
+	assert.NotContains(t, got, ghp)
+	assert.NotContains(t, got, "hunter2")
+	assert.Contains(t, got, "pushed with [redacted-secret] and password: `[redacted-secret]` via `id-token: write` ok")
 
-	writeTree(t, repo, map[string]string{m + "contract.yaml": named})
-	_, err = ScrubFiles(repo, global, []string{m + "contract.yaml"}, false)
+	res, _, err = ScrubFilesDeferring(context.Background(), p, global, []string{m + "contract.yaml"})
 	require.NoError(t, err)
-	assert.Contains(t, readFileRel(t, repo, m+"contract.yaml"), "token: [redacted-secret]", "the explicit scrub keeps the name pass")
+	assert.Empty(t, res.Changed, "a second run changes nothing")
+}
+
+// TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode is why the upgrade
+// cannot patch matched bytes in the raw file: a tool grant that holds a
+// credential-looking name (Bash(gh auth token:*)) is acted on and must stay,
+// while the same text in prose is redacted. Only the decoded document knows
+// which field a string is in.
+func TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode(t *testing.T) {
+	const grant = "Bash(gh auth token:*)"
+	require.NotEqual(t, grant, redact.SecretsString(grant), "a raw-text pass would change the grant")
+
+	p, repo, global := deferFixture(t)
+	m := ".punt-labs/ethos/missions/" + deferMission + "/"
+	ghp := "ghp_" + strings.Repeat("a", 36)
+	c := Contract{
+		MissionID: deferMission, Status: "open", Type: "implement", Leader: "claude", Worker: "bwk",
+		Evaluator:       Evaluator{Handle: "mdm"},
+		WriteSet:        []string{"internal/x.go"},
+		SuccessCriteria: []string{"prose " + ghp + " here"},
+		Tools:           []string{grant},
+		Budget:          Budget{Rounds: 1},
+		Context:         "ctx",
+	}
+	b, err := yaml.Marshal(c)
+	require.NoError(t, err)
+	writeTree(t, repo, map[string]string{m + "contract.yaml": string(b)})
+
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{m + "contract.yaml"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{m + "contract.yaml"}, res.Changed)
+	got := readFileRel(t, repo, m+"contract.yaml")
+	assert.Contains(t, got, grant, "the tool grant keeps its text")
+	assert.NotContains(t, got, ghp)
+}
+
+// TestScrubFilesDeferring_AnchorNameIsRedacted pins a credential that appears
+// only in a YAML anchor name: expanding aliases drops the anchor, so the
+// record has changed even though no value did.
+func TestScrubFilesDeferring_AnchorNameIsRedacted(t *testing.T) {
+	p, repo, global := deferFixture(t)
+	rel := ".punt-labs/ethos/missions/" + deferMission + "/reflections.yaml"
+	ghp := "ghp_" + strings.Repeat("a", 36)
+	writeTree(t, repo, map[string]string{rel: "reflections:\n    - reason: &" + ghp + " fine\n"})
+	res, _, err := ScrubFilesDeferring(context.Background(), p, global, []string{rel})
+	require.NoError(t, err)
+	assert.Equal(t, []string{rel}, res.Changed)
+	assert.NotContains(t, readFileRel(t, repo, rel), ghp)
 }
 
 // nonCanonicalResults is a committed results.yaml in an older encoding: no

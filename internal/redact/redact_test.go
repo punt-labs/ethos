@@ -101,7 +101,6 @@ func TestSecrets_KnownFalsePositives(t *testing.T) {
 		{"max_tokens setting", "max_tokens=4096", "max_tokens=[redacted-secret]"},
 		{"token-file flag names a path", "run --token-file ./t.txt", "run --token-file [redacted-secret]"},
 		{"long kebab word after sk-", "--sk-some-very-long-option-name-here", "--[redacted-secret]"},
-		{"bearer followed by a long word", "Bearer authentication-scheme-description", "Bearer [redacted-secret]"},
 		{"secret manager json key", `{"secret_manager": "vault"}`, `{"secret_manager": "[redacted-secret]"}`},
 	}
 	for _, tt := range tests {

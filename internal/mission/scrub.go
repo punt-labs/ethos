@@ -16,7 +16,6 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
-	"github.com/punt-labs/ethos/v4/internal/redact"
 )
 
 // TrackedRecordFiles returns the repo-relative, slash-separated paths git
@@ -85,10 +84,6 @@ type ScrubResult struct {
 	// path was visited.
 	Busy        []string
 	Interrupted bool
-	// Review holds the paths where the name-based credential pass would have
-	// changed a record the automatic scrub left alone (see PathRedactor.ShapesOnly).
-	// The step reports them; it never rewrites them.
-	Review []string
 	// Failed counts the paths that could not be redacted, Refused those among
 	// them the write guard refused, and Unwritable those the filesystem would
 	// not read or write.
@@ -112,9 +107,6 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 	if err != nil {
 		return res, out, fmt.Errorf("scrubbing %s: %w", repoRoot, err)
 	}
-	// The upgrade runs unasked, over records already committed: it rewrites
-	// only what is certainly a credential, and reports the rest.
-	r.ShapesOnly = true
 	if strings.TrimSpace(globalRoot) == "" {
 		return res, out, fmt.Errorf("scrubbing %s: the global store root is required for the record locks", repoRoot)
 	}
@@ -130,10 +122,7 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 			res.Interrupted = true
 			break
 		}
-		did, review, err := s.scrubFileTry(r, rel, &out)
-		if review {
-			res.Review = append(res.Review, rel)
-		}
+		did, err := s.scrubFileTry(r, rel, &out)
 		switch {
 		case errors.Is(err, ErrLockBusy):
 			res.Busy = append(res.Busy, rel)
@@ -160,20 +149,20 @@ func ScrubFilesDeferring(ctx context.Context, p layout.Policy, globalRoot string
 
 // scrubFileTry is scrubFile under the locks the file's writers take, taken
 // without waiting.
-func (s *Store) scrubFileTry(r PathRedactor, rel string, out *MutationOutcome) (did, review bool, err error) {
+func (s *Store) scrubFileTry(r PathRedactor, rel string, out *MutationOutcome) (bool, error) {
 	if err := rejectSymlinkedPath(s.checkoutRoot, rel); err != nil {
-		return false, false, err
+		return false, err
 	}
 	if s.missionDirAbsent(rel) {
-		did, err = scrubFileOutcome(r, s.policy, rel, false, out, &review)
-		return did, review, err
+		return scrubFileOutcome(r, s.policy, rel, false, out, true)
 	}
-	err = s.withRecordLocksTry(rel, func() error {
+	var did bool
+	err := s.withRecordLocksTry(rel, func() error {
 		var err error
-		did, err = scrubFileOutcome(r, s.policy, rel, false, out, &review)
+		did, err = scrubFileOutcome(r, s.policy, rel, false, out, true)
 		return err
 	})
-	return did, review, err
+	return did, err
 }
 
 // withRecordLocksTry is withRecordLocks without waiting: the same locks, in the
@@ -389,15 +378,17 @@ func scrubFile(r PathRedactor, repoRoot, rel string, dryRun bool) (bool, error) 
 }
 
 func scrubFileWithPolicy(r PathRedactor, p layout.Policy, rel string, dryRun bool) (bool, error) {
-	return scrubFileOutcome(r, p, rel, dryRun, nil, nil)
+	return scrubFileOutcome(r, p, rel, dryRun, nil, false)
 }
 
 // scrubFileOutcome is scrubFileWithPolicy. A nil mo keeps the stderr warning
 // of the original API; a non-nil mo collects it instead and prints nothing.
 //
-// When r is ShapesOnly and review is non-nil, *review is set if the full
-// credential pass would have produced different content than the one written.
-func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome, review *bool) (bool, error) {
+// With onlyRedacted, a record the redaction left unchanged is not touched,
+// even when it is not in the canonical encoding a writer would produce today:
+// the automatic upgrade rewrites a committed record only to remove a
+// credential, path or address from it.
+func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, mo *MutationOutcome, onlyRedacted bool) (bool, error) {
 	if _, err := p.LockPath("mission-summary", "missions"); err != nil {
 		return false, err
 	}
@@ -414,27 +405,14 @@ func scrubFileOutcome(r PathRedactor, p layout.Policy, rel string, dryRun bool, 
 	if err != nil {
 		return false, err
 	}
-	if r.ShapesOnly {
-		// The automatic upgrade touches a committed record only to remove a
-		// recognized credential, path or address. A record that needs none
-		// stays byte for byte as committed, even if it is not in the
-		// canonical encoding a writer would produce today: a re-encode is
-		// a diff in reviewed history that protects nothing.
-		if review != nil && redact.SecretsString(string(data)) != string(data) {
-			full := r
-			full.ShapesOnly = false
-			if all, _, err := scrubContent(full, full.Content, rel, data); err == nil && !bytes.Equal(all, out) {
-				*review = true
-			}
-		}
-		if !redacted {
-			return false, nil
-		}
+	if onlyRedacted && !redacted {
+		return false, nil
 	}
-	// The file is judged by what the sink would write: its canonical form. A
-	// file the passes left alone is still rewritten when its bytes differ
-	// from that form, so no comment, tag, directive or other syntax that the
-	// checked value does not carry stays on disk.
+	// The file is judged by what the sink would write: its canonical form.
+	// Outside the upgrade (onlyRedacted), a file the passes left alone is
+	// still rewritten when its bytes differ from that form, so no comment,
+	// tag, directive or other syntax that the checked value does not carry
+	// stays on disk.
 	canon, err := guardWrite(dest, out)
 	if err != nil {
 		return false, err

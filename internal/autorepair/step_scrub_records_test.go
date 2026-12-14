@@ -104,11 +104,13 @@ func TestScrubRecords_Corpus(t *testing.T) {
 			resultsBefore := read34(t, resultsPath)
 			reflectionsPath := filepath.Join(filepath.Dir(planted[0]), "reflections.yaml")
 			reflectionsBefore := decodeYAML34(t, reflectionsPath)
+			reflectionsBytes := read34(t, reflectionsPath)
 
 			out := run34(t, "scrub-records", env)
-			// Every planted contract changes; a file already clean but not in
-			// canonical form (older reflections.yaml) is re-encoded too.
-			assert.GreaterOrEqual(t, out.Items, len(planted), "files changed")
+			// Exactly the planted contracts change. A record with nothing to
+			// redact (an older, non-canonical reflections.yaml) is left as
+			// committed, byte for byte.
+			assert.Equal(t, len(planted), out.Items, "files changed")
 			assert.False(t, out.Deferred)
 			assert.Empty(t, out.Residuals)
 			assert.Empty(t, recordLeaks34(t, env), "no mission record may keep the token or the home path")
@@ -126,7 +128,8 @@ func TestScrubRecords_Corpus(t *testing.T) {
 				assert.Contains(t, now.Context, "corpus scenario", "text outside the secret survives")
 			}
 			assert.Equal(t, resultsBefore, read34(t, resultsPath), "an already clean accepted result is not rewritten")
-			assert.Equal(t, reflectionsBefore, decodeYAML34(t, reflectionsPath), "a re-encoded reflections file keeps every value")
+			assert.Equal(t, reflectionsBefore, decodeYAML34(t, reflectionsPath), "a reflections file keeps every value")
+			assert.Equal(t, reflectionsBytes, read34(t, reflectionsPath), "a reflections file with nothing to redact is not rewritten")
 
 			again := run34(t, "scrub-records", env)
 			assert.Zero(t, again.Items, "second run is a no-op")

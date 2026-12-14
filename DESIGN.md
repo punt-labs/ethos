@@ -13207,7 +13207,7 @@ Full writeups, including two historical exploit traces, are in
 
 ---
 
-## DES-079: What ethos puts in git — a blame tier by default, a trace tier by opt-in (amends DES-026, DES-054, DES-058, DES-070, DES-072, DES-075) (SETTLED; AMENDED 2026-11-09 by DES-084; 2026-12-13 PL-2173)
+## DES-079: What ethos puts in git — a blame tier by default, a trace tier by opt-in (amends DES-026, DES-054, DES-058, DES-070, DES-072, DES-075) (SETTLED; AMENDED 2026-11-09 by DES-084)
 
 **Status**: Settled 2026-10-23 by operator ruling; ADRs added to the blame
 tier 2026-10-24. Beads `ethos-g3g3` (implementation), `ethos-yjh0` (ADR
@@ -13900,7 +13900,7 @@ release claims until real entry-point acceptance passes.
 
 ---
 
-## DES-080: Mission-record and audit writers redact — paths, addresses and credentials (amends DES-050, DES-054) (SETTLED; AMENDED 2026-11-09 by DES-084)
+## DES-080: Mission-record and audit writers redact — paths, addresses and credentials (amends DES-050, DES-054) (SETTLED; AMENDED 2026-11-09 by DES-084; 2026-12-13 PL-2173)
 
 **Status**: Settled 2026-10-23, scope corrected 2026-10-24 after review.
 Bead `ethos-3e3f` (P1, security), mission `m-2026-10-23-025`.
@@ -14093,15 +14093,15 @@ command, prompt or contract was committed verbatim.
   not carry credentials (DES-079); the redactor is a backstop, not a
   licence.
 
-### Amendment 2026-12-13: the storage upgrade rewrites committed records only for recognized credentials (PL-2173)
+### Amendment 2026-12-13: the storage upgrade redacts committed records fully, and only when it finds a credential (PL-2173)
 
-**Finding.** The name-based credential pass (decision 2) treats a credential-looking
-name followed by any value as a secret. Run unasked by the automatic storage upgrade
-(`scrub-records`, decision 6) over committed records, it rewrote ordinary text:
-`id-token: write` (a GitHub Actions permission), `?token= from access log` (an empty
-query parameter named in prose), and, through value matching that ran on past the
-value, a closing backtick, an escaped `\n` and the words after it. The edits landed
-in reviewed, committed history with no one asking for them.
+**Finding.** The name-based credential pass (decision 2) rewrote ordinary text when
+the automatic storage upgrade (`scrub-records`, decision 6) ran it over committed
+records: `id-token: write` (a GitHub Actions permission), `?token= from access log`
+(a query parameter named in prose), and, through a value match that ran on past the
+value, a closing backtick, a line break and the words after it. The upgrade also
+re-encoded every record it visited, so a record with nothing to redact gained
+`files_changed: []` and lost quotes. The edits landed in reviewed, committed history.
 
 **Why the run-to-run difference.** The scrub runs only when the layout stamp
 (`<store>/.punt-labs/local/ethos/layout.yaml`) is absent or older, and the stamp is
@@ -14111,28 +14111,38 @@ a deferred step (lock busy, budget spent) leaves no stamp, so the next run scrub
 Verified with one binary: stamp present, record unchanged; stamp removed, record
 rewritten.
 
-**Decision.** Redaction on new writes is unchanged: every writer applies all passes
-(decision 2). The upgrade, which rewrites records already committed, applies only
-what is certainly a credential, an address or a home path: the token shapes, URL
-passwords, authorization and bearer values, and key blocks (`redact.SecretsShapes`,
-`redact.ProseShapes`, `PathRedactor.ShapesOnly`). A match that rests on a
-credential-looking name alone is left as committed and logged as `name-match-kept`
-in the repair log; the stamp is still written. The explicit `ethos mission scrub
---apply` keeps the full pass, because a person asked for it.
+**Decision.** The upgrade rewrites a committed record whenever the redactor removes a
+credential from it, matched by shape (a `ghp_` token, a key block) or by name
+(`password: hunter2`), and whenever it removes a home path or an address. It runs the
+same full pass a writer runs; there is no weaker pass for committed text. A record in
+which nothing is redacted is not touched: it stays byte for byte as committed, in
+whatever encoding it has, and running the upgrade twice leaves `git status` clean.
+`ethos mission scrub` is removed, so the upgrade is the only thing that would ever
+redact a record committed before DES-080; reporting a name match without redacting it
+would leave a credential in the tree for good.
 
-**Why.** `docs/storage-layout.md` says the upgrade never touches accepted results and
-history, stages nothing and keeps no backup: a rewrite there cannot be undone from
-the upgrade, and decision 6 already accepts that history is not rewritten, so the
-working-tree edit removes nothing already pushed. A real credential by form is worth
-that cost; a guess by name is not, and the pattern has a pinned list of known false
-positives (`max_tokens=4096`) that will always grow. Reporting keeps the signal
-without the edit.
+**What is rewritten, exactly.** A record that holds a credential is re-encoded whole
+in the canonical encoding (it may gain `files_changed: []` and lose redundant quotes);
+the matched bytes are not patched in the raw file. Redaction depends on the field a
+string is in: a tool grant such as `Bash(gh auth token:*)` is acted on and keeps its
+text, the same words in prose are redacted (`TestScrubFilesDeferring_KeepsEnforcedFieldsAtTheirMode`),
+and YAML folding, quoting and escapes mean a raw span is not the value. Key-based
+redaction still runs in the structured walkers: the value under a credential-named
+key is replaced whole. A credential that appears only in a YAML anchor name counts as
+a change, because expanding aliases drops the anchor.
 
-**Matcher fixes (same change).** A bare value stops at whitespace, a quote, a
-backtick and an escaped line break or tab, and does not end in `,;.)}`; a query
-value ends at `&` or `#`; `id-token: write|read|none` and `?token= <prose>` are not
-credentials; replacement edits only the value's bytes. Pinned in
-`internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
+**Matcher fixes (same change), in `redact.SecretsString`.** The false positives are
+fixed in the matchers, not by skipping the name pass. A bare value ends at whitespace
+or a quote and does not end in `,;.)}`; a value in an inline code span ends at its
+closing backtick, and a credential that contains a backtick, a backslash or a literal
+`\n` is replaced whole. A query value ends at `&` or `#` and keeps the URL's closing
+punctuation; an empty query value (`?token=&next=1`) is not an assignment. `id-token:
+write|read|none` is a permission in any case, quoting, dotted path, JSON key or `=`
+form. `?token= from` is prose only when the word is on a short list of English
+function words (the PL-1843 case); any other word after the space (`?token= abcdef`)
+is redacted. `Bearer` followed by a run of lowercase letters and dashes is a phrase,
+not a token. Pinned in `internal/redact/falsepos_test.go` and
+`internal/mission/scrub_ordinary_test.go`.
 
 ---
 

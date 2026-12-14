@@ -399,7 +399,10 @@ a higher number is treated as current: an older binary never converts backward.
 is idempotent by observed state, not by release number. They import this
 repository's missions, session audit and ADRs from the global store; write
 round decisions and corrections from complete validated evidence; scrub
-tracked records and rewrite live tails that predate redaction; archive
+tracked records (a record in which the redactor removes a credential, home path
+or address is rewritten whole in the canonical encoding; a record in which it
+removes nothing is left byte for byte) and rewrite live tails that predate
+redaction; archive
 record-tree trace into the local zone, redacted, then remove it from the tree;
 salvage a corrupt sealed chunk (decodable lines are redacted into a replacement
 chunk, raw bytes deleted, digests logged); move repository overlays; untrack

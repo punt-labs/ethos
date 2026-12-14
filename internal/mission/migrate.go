@@ -760,12 +760,15 @@ func redactYAMLDoc(f, p func(string) string, typ reflect.Type, data []byte) ([]b
 		}
 		return nil, false, fmt.Errorf("parsing yaml: multiple documents (only one is supported)")
 	}
+	// expandAliases drops every anchor; an anchor name that holds a
+	// credential is gone from the output, so the document has changed.
+	anchored := anchorRedacted(&doc, f)
 	budget := maxYAMLNodes
 	if err := expandAliases(&doc, &budget); err != nil {
 		return nil, false, err
 	}
 	typ = recordType(typ, &doc)
-	w := yamlRedactor{f: f, p: p}
+	w := yamlRedactor{f: f, p: p, changed: anchored}
 	w.walk(&doc, typ, modeContent, "")
 	if w.leak != "" {
 		return nil, false, fmt.Errorf("redacting yaml: field %s %s; remove or rephrase it", safeField(w.leak), w.rule)
@@ -781,6 +784,25 @@ func redactYAMLDoc(f, p func(string) string, typ reflect.Type, data []byte) ([]b
 		return nil, false, err
 	}
 	return out, true, nil
+}
+
+// anchorRedacted reports whether f would change the name of any anchor or
+// alias in n. The names are not values, and expandAliases drops them, so the
+// walk never sees them.
+func anchorRedacted(n *yaml.Node, f func(string) string) bool {
+	hit := false
+	if n.Anchor != "" && f(n.Anchor) != n.Anchor {
+		hit = true
+	}
+	if n.Kind == yaml.AliasNode && f(n.Value) != n.Value {
+		hit = true
+	}
+	for _, c := range n.Content {
+		if anchorRedacted(c, f) {
+			hit = true
+		}
+	}
+	return hit
 }
 
 // recordType is the type a document decodes into. A legacy results or
