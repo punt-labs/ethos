@@ -190,7 +190,7 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	if err := refuseDirtyStaged(publicationCtx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
 		var refusal *stagedRefusal
 		if !opts.BlockStaged && errors.As(err, &refusal) {
-			fmt.Fprintf(sealDiag, "ethos: audit seal: publication skipped, local archive retained: %s\n", refusal.skipped)
+			res.Warnings = append(res.Warnings, "publication skipped, local archive retained: "+refusal.skipped)
 			return res, nil
 		}
 		return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)

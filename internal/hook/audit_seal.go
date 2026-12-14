@@ -55,6 +55,9 @@ type SealResult struct {
 	// change: published before the guard knew the field. They are history, are
 	// left, and are reported once so they can be scrubbed forward.
 	PublishedBefore []WithheldRow
+	// Warnings are whole lines for the user that no row cursor tracks, such as
+	// a publication skipped for a staged copy. Notice includes them.
+	Warnings []string
 	// Deferred is retained for caller compatibility. Local archival is never
 	// deferred merely because a record tree is gitlink-mounted or ignored.
 	Deferred bool
@@ -78,6 +81,9 @@ type WithheldRow struct {
 // withheld nothing new and found no row published before the current guard.
 func (r SealResult) Notice() string {
 	var b strings.Builder
+	for _, w := range r.Warnings {
+		fmt.Fprintf(&b, "ethos: audit seal: %s\n", w)
+	}
 	if r.Withheld > 0 {
 		var guarded []string
 		byReason := map[string][]string{}
