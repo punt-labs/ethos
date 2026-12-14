@@ -73,12 +73,7 @@ func TestCredentialPass_KeepsTheTextAroundASecret(t *testing.T) {
 // GitHub Actions permission (id-token: write) and a URL parameter with no
 // value (?token= from) hold no credential and lose no character; a value
 // that ends before a closing backtick keeps the backtick.
-//
-// The matcher still redacts these today; PL-2173 owns that fix. The test
-// skips until it lands so that PL-7 does not carry a second, competing
-// change to the matcher. Remove the skip with that fix.
 func TestCredentialPass_PermissionNamesAreNotSecrets(t *testing.T) {
-	t.Skip("PL-2173 owns the matcher fix for id-token: write and ?token= from; remove this skip when it lands")
 	for _, in := range []string{
 		"id-token: write",
 		"id-token:write",
