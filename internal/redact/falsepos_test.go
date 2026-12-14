@@ -112,6 +112,32 @@ func TestSecrets_LeakProbes(t *testing.T) {
 	}
 }
 
+// TestSecrets_BearerAndCodeSpanLeaks pins two leaks from the security review:
+// a lowercase opaque value after Bearer, and a backtick inside a value that
+// does not close a code span.
+func TestSecrets_BearerAndCodeSpanLeaks(t *testing.T) {
+	tests := []struct{ in, want, gone string }{
+		{"Bearer abcdefghijklmnopqrst", "Bearer [redacted-secret]", "abcdefghij"},
+		{"Bearer abcdef-ghijkl-mnopqrst", "Bearer [redacted-secret]", "mnopqrst"},
+		{"`x` password=abc`def", "`x` password=[redacted-secret]", "def"},
+		{"`password=abc`def`", "`password=[redacted-secret]", "def"},
+		{"`token: abc` / `x`", "`token: [redacted-secret]` / `x`", "abc"},
+		{"(`token=abc`)", "(`token=[redacted-secret]`)", "abc"},
+		{`{"token": "ab` + "`" + `cd"}`, `{"token": "[redacted-secret]"}`, "cd"},
+		{"`a` \"password\": \"x`y\"", "`a` \"password\": \"[redacted-secret]\"", "y"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			got := SecretsString(tt.in)
+			assert.Equal(t, tt.want, got)
+			assert.NotContains(t, got, tt.gone)
+		})
+	}
+	for _, in := range []string{"Bearer authentication-scheme-description", "Bearer authentication scheme", "the Bearer token header"} {
+		assert.Equal(t, in, SecretsString(in), in)
+	}
+}
+
 // TestSecrets_RealTokensStillRedacted pins that the exemptions above do not
 // let a credential through in the same positions.
 func TestSecrets_RealTokensStillRedacted(t *testing.T) {

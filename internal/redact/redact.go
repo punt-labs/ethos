@@ -248,7 +248,7 @@ func SecretsString(s string) string {
 	if strings.Contains(strings.ToLower(s), "bearer") {
 		s = bearer.ReplaceAllStringFunc(s, func(m string) string {
 			g := bearer.FindStringSubmatch(m)
-			if !tokenLike(m[len(g[1]):]) {
+			if proseBearer(m[len(g[1]):]) {
 				return m
 			}
 			return g[1] + SecretToken
@@ -273,11 +273,23 @@ func SecretsString(s string) string {
 	return s
 }
 
-// tokenLike reports whether a bearer value has the mix of a credential: a
-// digit, a capital, or one of ._~+/=. A run of lowercase letters and dashes
-// is a phrase ("authentication-scheme-description"), not a token.
-func tokenLike(v string) bool {
-	return strings.ContainsAny(v, "0123456789._~+/=ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+// bearerProse is the vocabulary of text that describes the Bearer scheme
+// rather than carrying a token.
+var bearerProse = map[string]bool{
+	"authentication": true, "authorization": true, "auth": true,
+	"token": true, "scheme": true, "header": true, "description": true,
+}
+
+// proseBearer reports whether a bearer value is a hyphenated phrase made only
+// of bearerProse words ("authentication-scheme-description"). Any other value,
+// lowercase or not, is taken for a token: an opaque token can be all lowercase.
+func proseBearer(v string) bool {
+	for _, w := range strings.Split(strings.ToLower(v), "-") {
+		if !bearerProse[w] {
+			return false
+		}
+	}
+	return true
 }
 
 // keepValue reports whether a credential-position value is left alone: a
@@ -305,8 +317,11 @@ func replaceValueWith(re *regexp.Regexp, s string, skip func(s string, at int, n
 	last := 0
 	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
 		name, start, end := s[m[2]:m[3]], m[4], m[5]
-		if i := codeSpanEnd(s, start, end); i >= 0 {
-			end = i
+		// Quoted forms (wrap != nil) end at their own quote, never at a backtick.
+		if wrap == nil {
+			if i := codeSpanEnd(s, start, end); i >= 0 {
+				end = i
+			}
 		}
 		val := s[start:end]
 		inner, tick := val, len(val) >= 2 && val[0] == '`' && val[len(val)-1] == '`'
@@ -344,8 +359,10 @@ func quoted(q string) func(string) string {
 // closing backtick of an inline code span, or -1. The match sits in a span
 // when an odd number of backticks precede it on its line; the end is then the
 // first backtick of the value, which is start itself when the value opens
-// with it (the name was alone in the span). Outside a span a credential that
-// contains a backtick, or is wrapped in two, is taken whole.
+// with it (the name was alone in the span), but only when that backtick closes
+// the span: the text after it is empty, a blank, or closing punctuation. A
+// backtick followed by more word characters is part of the credential, which
+// is then taken whole, as it is outside a span.
 func codeSpanEnd(s string, start, end int) int {
 	i := strings.IndexByte(s[start:end], '`')
 	if i < 0 {
@@ -355,7 +372,11 @@ func codeSpanEnd(s string, start, end int) int {
 	if strings.Count(s[line:start], "`")%2 == 0 {
 		return -1
 	}
-	return start + i
+	at := start + i
+	if at+1 < len(s) && !strings.ContainsRune(" \t\r\n.,;:!?)]}>/", rune(s[at+1])) {
+		return -1
+	}
+	return at
 }
 
 // permissionScope reports whether the match is a GitHub Actions permission,
