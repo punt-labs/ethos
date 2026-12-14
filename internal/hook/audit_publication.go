@@ -235,6 +235,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	sort.Strings(names)
 	var found []string
+	nameOnly := 0 // of found, the paths that block for their name, not their content
 	if len(names) > 0 {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -288,7 +289,13 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		}
 		for _, name := range names {
 			ns, kind := auditCopyKind(root, name)
-			if kind == unrecognised || dirty[verdict{staged[name].blob, ns}] {
+			switch {
+			case kind == unrecognised:
+				// Its content was never scanned, so it is not "content the redaction
+				// would change": it blocks for its name.
+				found = append(found, name)
+				nameOnly++
+			case dirty[verdict{staged[name].blob, ns}]:
 				found = append(found, name)
 			}
 		}
@@ -324,7 +331,14 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			fmt.Fprintf(&b, "\n  git rm --cached -f -- %s", shellWord(":(literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
-	const what = "staged audit copy(ies) hold content the current redaction would change"
+	var reasons []string
+	if n := len(found) - nameOnly; n > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d staged audit copy(ies) hold content the current redaction would change", n))
+	}
+	if nameOnly > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d staged path(s) named like an audit chunk but not one (its content is not scanned)", nameOnly))
+	}
+	what := strings.Join(reasons, "; ")
 	unstage := "Unstage them (the files stay in your work tree)"
 	if saveDir != "" {
 		// A work-tree file is missing or differs, so "the files stay" would be
@@ -332,8 +346,8 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		unstage = "Unstage them (the first commands keep the staged bytes that no work-tree file holds)"
 	}
 	return &stagedRefusal{
-		msg:     fmt.Sprintf("%d %s; the commit is blocked and nothing was changed. %s and commit again:%s", len(found), what, unstage, b.String()),
-		skipped: fmt.Sprintf("%d %s; nothing was published or changed. %s:%s", len(found), what, unstage, b.String()),
+		msg:     fmt.Sprintf("%s; the commit is blocked and nothing was changed. %s and commit again:%s", what, unstage, b.String()),
+		skipped: fmt.Sprintf("%s; nothing was published or changed. %s:%s", what, unstage, b.String()),
 	}
 }
 

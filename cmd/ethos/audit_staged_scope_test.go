@@ -58,5 +58,8 @@ func TestStagedNearMissAuditNameBlocks(t *testing.T) {
 	gitIn(t, root, "add", "-f", "--", rel)
 	require.NoError(t, os.Remove(path)) // only the index holds it
 
-	requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+rel+"'")
+	out := requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+rel+"'")
+
+	assert.Contains(t, out, "named like an audit chunk but not one", "its own reason")
+	assert.NotContains(t, out, "hold content the current redaction would change", "its content was never scanned")
 }
