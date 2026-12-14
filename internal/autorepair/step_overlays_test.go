@@ -340,3 +340,32 @@ func TestOverlaysStepFailedRenamePlainMoveIsNotAMove(t *testing.T) {
 	assert.Equal(t, before, s81113Read(t, legacy))
 	assertNoMoveLogged(t, tr)
 }
+
+// A legacy overlay holds credentials. Moving it into a local zone that git
+// does not ignore would leave it one `git add -A` from a commit, so the move
+// waits until the zone is proven ignored in this pass.
+func TestOverlaysStepWaitsForTheLocalZoneToBeIgnored(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	repo := corpusRepo(t, "v4.20.4")
+	write := func(rel, data string) string {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+		return p
+	}
+	write(".punt-labs/ethos/identities/dev.yaml", "name: Dev\nhandle: dev\nkind: human\n")
+	legacy := write(".punt-labs/ethos/identities/dev.ext/vox.local.yaml", "voice: v\n")
+	local := filepath.Join(repo, ".punt-labs", "local", "ethos", "identities", "dev.ext", "vox.local.yaml")
+	// A nested .gitignore outranks .git/info/exclude, so this negation defeats
+	// the personal exclude.
+	write(".punt-labs/.gitignore", "!local/\n")
+	env := untrackEnv(repo, &untrackLog{})
+	env.Personal = true
+
+	out, err := runOverlays(t.Context(), env)
+	require.NoError(t, err)
+	assert.Zero(t, out.Items, "nothing moved")
+	assert.FileExists(t, legacy)
+	assert.NoFileExists(t, local)
+	require.NotEmpty(t, out.Residuals)
+}

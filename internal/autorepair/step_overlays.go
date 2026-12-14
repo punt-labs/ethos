@@ -27,6 +27,21 @@ func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 	if !env.InRepository() {
 		return Outcome{}, nil
 	}
+	// The move puts credentials in the local zone: prove git ignores it in this
+	// pass first, and leave the legacy copy where it is until it does.
+	zone, zerr := excludeLocalZone(ctx, env)
+	if zerr != nil || zone.Deferred || len(zone.Residuals) > 0 {
+		out := Outcome{Deferred: zone.Deferred}
+		if !zone.Deferred {
+			why := "the local zone is not ignored by git"
+			if zerr != nil {
+				why += ": " + zerr.Error()
+			}
+			out.Residuals = append(out.Residuals, actionableResidual(stepOverlays, "local-zone",
+				"legacy overlays stay where they are: "+why, "clears once git ignores .punt-labs/local/"))
+		}
+		return out, nil
+	}
 	s := identity.NewStore(env.Policy.RecordRoot(), identity.RepositoryPolicy(env.Policy))
 	if env.Personal {
 		keep, kerr := trackedOverlayGuard(ctx, env)
