@@ -505,14 +505,20 @@ func peekSessionID(data []byte) string {
 }
 
 // sessionRepairRoots is the repository the session-start repair may touch: the
-// located roots where ethos is on, none where it is off, by the same decision
+// located roots where a shared marker turns ethos on, none otherwise, by the same decision
 // every other repair entry point makes (repairContext). The global pass runs
 // either way.
 func sessionRepairRoots(ctx context.Context, loc resolve.Located) resolve.Located {
 	if loc.CheckoutErr != nil || loc.Checkout == "" {
 		return loc
 	}
-	if off, _ := repairContext(ctx, loc.Checkout).Value(offKey{}).(bool); off {
+	mode, err := autorepair.RepairModeFor(loc.Checkout)
+	if err != nil {
+		processLogger.Warn("repository repair skipped: "+err.Error(), "checkout", loc.Checkout)
+	}
+	if err != nil || mode != autorepair.RepairFull {
+		// A personal checkout repairs nothing outside machine-local storage; an
+		// unreadable state repairs nothing at all.
 		return resolve.Located{}
 	}
 	return loc
