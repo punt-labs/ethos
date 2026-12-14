@@ -384,6 +384,12 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 			return 0, "", errNeedsMigration(l.TS)
 		}
 	}
+	// A flagged frozen row in a work-tree copy of the publication tree is a file
+	// the user keeps (the blocked-commit advice leaves one there, and HEAD may
+	// hold one an earlier release wrote). It is not ours to rewrite and is not
+	// carried into the private archive; it never refuses the commit.
+	checkoutRoot := p.CheckoutRecordRoot() + string(filepath.Separator)
+	legacy := make([]audit.Line, 0, len(data.Legacy))
 	for _, l := range data.Legacy {
 		if err := ctx.Err(); err != nil {
 			return 0, "", err
@@ -394,9 +400,14 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 			return 0, "", err
 		}
 		if changed {
+			if strings.HasPrefix(l.Source, checkoutRoot) {
+				continue
+			}
 			return 0, "", errNeedsMigration(l.TS)
 		}
+		legacy = append(legacy, l)
 	}
+	data.Legacy = legacy
 	if err := ctx.Err(); err != nil {
 		return 0, "", err
 	}
