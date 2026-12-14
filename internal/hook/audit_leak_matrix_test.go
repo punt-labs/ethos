@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -50,6 +51,21 @@ func TestAudit_NoToolPayloadLeaksToTheLiveFile(t *testing.T) {
 			require.NoError(t, err)
 			for _, l := range leaks {
 				assert.NotContains(t, string(data), l, "%s line holds %q", name, l)
+			}
+
+			// A line with nothing in it would pass the checks above, so also
+			// require that this is the tool's own entry, kept, and that the
+			// token was replaced rather than the line dropped or turned into a
+			// loss marker.
+			var line map[string]any
+			require.NoError(t, json.Unmarshal(bytes.TrimSpace(data), &line), "one JSON line")
+			assert.Equal(t, name, line["tool"], "%s line names its tool", name)
+			stored, ok := line["tool_input"].(map[string]any)
+			require.True(t, ok, "%s line keeps its tool_input", name)
+			assert.Len(t, stored, len(in), "%s line keeps every input key", name)
+			assert.NotContains(t, line, "audit_error", "%s line is not a loss marker", name)
+			if strings.Contains(fmt.Sprint(in), tok) {
+				assert.Contains(t, string(data), "[redacted-secret]", "%s line shows where the token was", name)
 			}
 		})
 	}

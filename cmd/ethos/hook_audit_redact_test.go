@@ -18,9 +18,7 @@ import (
 // token, a home path and an address, and reads the session audit line it
 // wrote. Those lines are sealed and, under record: full, published (PL-7).
 func TestCLI_HookAuditLogRedactsThePayloadOnDisk(t *testing.T) {
-	if ethosBinary == "" {
-		t.Skip("ethos binary not built")
-	}
+	require.NotEmpty(t, ethosBinary, "the real CLI must build; this acceptance must not skip")
 	se := setupCLISubprocessEnv(t)
 	const sid = "redact1"
 	tok := "ghp_" + strings.Repeat("a1B2", 9)

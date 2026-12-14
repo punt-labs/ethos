@@ -25,6 +25,7 @@ func TestPublicationRedactsSelectedRecords(t *testing.T) {
 	dirty := "see /home/someuser/x and alice@example.com with " + tok
 
 	snap := selectedTest(t)
+	planted := map[string]bool{}
 	for i, rec := range snap.Records {
 		switch filepath.Base(rec.Path) {
 		case "contract.yaml":
@@ -32,6 +33,7 @@ func TestPublicationRedactsSelectedRecords(t *testing.T) {
 			require.NoError(t, yaml.Unmarshal(rec.Data, &c))
 			c.Context = dirty
 			snap.Records[i].Data = yamlTest(t, c)
+			planted[rec.Path] = true
 		case "results.yaml":
 			var rf struct {
 				Results []mission.Result `yaml:"results"`
@@ -39,6 +41,16 @@ func TestPublicationRedactsSelectedRecords(t *testing.T) {
 			require.NoError(t, yaml.Unmarshal(rec.Data, &rf))
 			rf.Results[0].Prose = dirty
 			snap.Records[i].Data = yamlTest(t, rf)
+			planted[rec.Path] = true
+		}
+	}
+	// Both missions' contract and results were found and made dirty: a test
+	// that planted nothing would pass whether or not Publish redacts.
+	require.Len(t, planted, 4, "contract and results of both missions")
+	for _, rec := range snap.Records {
+		if planted[rec.Path] {
+			assert.Contains(t, string(rec.Data), tok, "%s is dirty before Publish", rec.Path)
+			assert.Contains(t, string(rec.Data), "alice@example.com", "%s is dirty before Publish", rec.Path)
 		}
 	}
 
@@ -61,7 +73,25 @@ func TestPublicationRedactsSelectedRecords(t *testing.T) {
 	}))
 	require.Positive(t, checked, "publication wrote files to inspect")
 
-	data, err := os.ReadFile(filepath.Join(root, "missions", missionA, "contract.yaml"))
-	require.NoError(t, err)
-	assert.Contains(t, string(data), "[redacted-secret]", "the redaction ran, not a different rewrite")
+	// The redaction ran, not a different rewrite: the token's place holds the
+	// placeholder in the contract and the results of both missions.
+	for _, id := range []string{missionA, missionB} {
+		for _, name := range []string{"contract.yaml", "results.yaml"} {
+			data, err := os.ReadFile(filepath.Join(root, "missions", id, name))
+			require.NoError(t, err, "%s of %s was published", name, id)
+			assert.Contains(t, string(data), "[redacted-secret]", "%s of %s", name, id)
+		}
+	}
+
+	// What is staged in the index is what the next commit records, so read the
+	// blobs from there too: a file clean on disk and dirty in the index would
+	// still be published.
+	staged := strings.Fields(gitTest(t, p.Repository, "ls-files", "--", ".punt-labs/ethos"))
+	require.NotEmpty(t, staged, "publication staged files")
+	for _, path := range staged {
+		blob := gitTest(t, p.Repository, "show", ":"+path)
+		for _, leak := range []string{"someuser", "alice@example.com", tok} {
+			assert.NotContains(t, blob, leak, "staged %s holds %q", path, leak)
+		}
+	}
 }
