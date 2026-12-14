@@ -104,6 +104,7 @@ func TestHandoffInvalidSnapshotSidecarPreservesBasePolicy(t *testing.T) {
 	got := RunStageChecks(context.Background(), root, "worker", "handoff")
 	require.Empty(t, got.Blocking)
 	require.Contains(t, got.Advisory, "invalid snapshot sidecar")
+	require.Contains(t, got.Advisory, "field unknown not found")
 	require.Contains(t, got.Advisory, "make check")
 	_, err := handoffState(root, "worker")
 	require.Error(t, err)

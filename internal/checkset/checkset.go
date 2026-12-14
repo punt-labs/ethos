@@ -22,6 +22,10 @@ type Set struct {
 	Name        string  `yaml:"name" json:"name"`
 	Description string  `yaml:"description,omitempty" json:"description,omitempty"`
 	Checks      []Check `yaml:"checks" json:"checks"`
+
+	// InvalidSnapshotSidecarReason is set by LoadForHandoff when the set's
+	// snapshot sidecar is rejected, whether or not it attached to a check.
+	InvalidSnapshotSidecarReason string `yaml:"-" json:"-"`
 }
 
 type Check struct {
@@ -43,10 +47,11 @@ type Check struct {
 	Snapshot     *Snapshot         `yaml:"snapshot,omitempty" json:"snapshot,omitempty"`
 	fields       map[string]bool
 
-	WorktreeSnapshot       *WorktreeSnapshot `yaml:"-" json:"worktree_snapshot,omitempty"`
-	InvalidSnapshotSidecar bool              `yaml:"-" json:"invalid_snapshot_sidecar,omitempty"`
-	HandoffPolicySlug      string            `yaml:"-" json:"-"`
-	HandoffPolicyRevision  string            `yaml:"-" json:"-"`
+	WorktreeSnapshot             *WorktreeSnapshot `yaml:"-" json:"worktree_snapshot,omitempty"`
+	InvalidSnapshotSidecar       bool              `yaml:"-" json:"invalid_snapshot_sidecar,omitempty"`
+	InvalidSnapshotSidecarReason string            `yaml:"-" json:"invalid_snapshot_sidecar_reason,omitempty"`
+	HandoffPolicySlug            string            `yaml:"-" json:"-"`
+	HandoffPolicyRevision        string            `yaml:"-" json:"-"`
 }
 
 type Snapshot struct {

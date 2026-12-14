@@ -154,3 +154,19 @@ func TestVendorRepoCheckSets(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(f.repo, "checks/portable.yaml")))
 	require.Error(t, Verify(f.repo))
 }
+
+// A check set's handoff snapshot is committed beside it: vendor copies it with
+// the set and --prune keeps it, while a snapshot of a set that is not vendored
+// is pruned like any other stale managed file.
+func TestVendorKeepsCheckSnapshots(t *testing.T) {
+	f := newFixture(t)
+	f.src.Checks = "portable"
+	f.writeGlobal(t, "identities/agent.yaml", "name: Agent\nhandle: agent\nkind: agent\n")
+	f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+	writeCheckFixture(t, f.repo, "checks/snapshots/unused.yaml", validSnapshot)
+	_, err := f.run(t, Options{Handles: []string{"agent"}, Apply: true, Prune: true})
+	require.NoError(t, err)
+	require.FileExists(t, filepath.Join(f.repo, "checks/snapshots/portable.yaml"))
+	require.NoFileExists(t, filepath.Join(f.repo, "checks/snapshots/unused.yaml"))
+}

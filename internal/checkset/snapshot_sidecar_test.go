@@ -84,6 +84,9 @@ func TestSnapshotSidecarAcceptsJSONWithDeclaredSystemTools(t *testing.T) {
 	require.Equal(t, []SnapshotData{{Name: "govulncheck", URL: "https://vuln.go.dev/index/db.json", MaxAgeHours: 24, Mount: "vuln/db.json"}}, check.WorktreeSnapshot.Data)
 	check = load(strings.Replace(data, `"git"`, `"/usr/bin/git"`, 1))
 	require.True(t, check.InvalidSnapshotSidecar)
+	require.Contains(t, check.InvalidSnapshotSidecarReason, "must be executable names")
+	require.Contains(t, check.InvalidSnapshotSidecarReason, filepath.Join(root, "checks", "snapshots", "project.yaml"))
+	require.Contains(t, check.InvalidSnapshotSidecarMessage(), "invalid snapshot sidecar: ")
 }
 
 func TestSnapshotSidecarAllowsSystemOnlyProfileWithGitIndex(t *testing.T) {

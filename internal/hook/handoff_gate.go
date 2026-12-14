@@ -148,7 +148,7 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 		return baseDetails.KeyDeferralReason
 	}
 	if check.InvalidSnapshotSidecar {
-		return deferGate("invalid snapshot sidecar")
+		return deferGate(check.InvalidSnapshotSidecarMessage())
 	}
 	live := mode == checkset.IsolationLiveVerified
 	var approval liveApprovalPolicy

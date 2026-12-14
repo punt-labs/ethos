@@ -200,8 +200,12 @@ var Table = []Entry{
 	{Pattern: ".punt-labs/ethos/archetypes/*.yaml", Class: Source},
 	{Pattern: ".punt-labs/ethos/pipelines/*.yaml", Class: Source},
 	// Project check sets (DES-085): checkset.LayeredStore reads
-	// checks/<slug>.yaml and nothing deeper; `ethos vendor` writes the same.
+	// checks/<slug>.yaml, and for handoff also checks/snapshots/<slug>.yaml
+	// (the entry below); `ethos vendor` writes both.
 	{Pattern: ".punt-labs/ethos/checks/*.yaml", Class: Source},
+	// Handoff check snapshots: checks/snapshots/<slug>.yaml pins the runtime
+	// bundle for a check set (checkset/snapshot_sidecar.go); repos commit it.
+	{Pattern: ".punt-labs/ethos/checks/snapshots/*.yaml", Class: Source},
 	{Pattern: ".punt-labs/ethos-bundles/**", Class: Source},
 	{Pattern: ".claude/agents/*.md", Class: Source},
 	{Pattern: ".claude/settings.json", Class: Source}, // ethos enable permission rules

@@ -68,6 +68,17 @@ func TestCheckUnclassifiedFiles_CheckSetsPass(t *testing.T) {
 	assert.NotContains(t, r.Detail, "beadle-go.yaml")
 }
 
+// TestCheckUnclassifiedFiles_CheckSetAndSnapshotPass: a committed check set and
+// its handoff snapshot are source files, so a repository with both is not warned.
+func TestCheckUnclassifiedFiles_CheckSetAndSnapshotPass(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/go-default.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "PASS", r.Status, r.Detail)
+	assert.NotContains(t, r.Detail, "go-default.yaml")
+}
+
 func TestCheckUnclassifiedFiles_WarnsAndListsUnmatched(t *testing.T) {
 	root := t.TempDir()
 	touch(t, root, ".punt-labs/ethos/identities/bwk.yaml")
@@ -93,7 +104,7 @@ func TestCheckUnclassifiedFiles_ListsEachFileOnce(t *testing.T) {
 
 func TestCheckUnclassifiedFiles_TruncatesLongList(t *testing.T) {
 	root := t.TempDir()
-	for i := 0; i < maxListedUnclassified+5; i++ {
+	for i := range maxListedUnclassified + 5 {
 		touch(t, root, fmt.Sprintf(".punt-labs/ethos/stray/f%02d.bin", i))
 	}
 	r := CheckUnclassifiedFiles(root)
@@ -499,4 +510,58 @@ func TestCheckUnclassifiedFiles_SealCursorIsClassified(t *testing.T) {
 	touch(t, root, ".punt-labs/local/ethos/cursors/seal-0123abcd.json")
 	r := CheckUnclassifiedFiles(root)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
+}
+
+// TestCheckUnclassifiedFiles_UnreadableCheckSetIsNotAMatch: a directory or a
+// symlink where the check set should be is not a set the snapshot can pair with
+// and not a missing one; the check must say so instead of passing.
+func TestCheckUnclassifiedFiles_UnreadableCheckSetIsNotAMatch(t *testing.T) {
+	for _, kind := range []string{"directory", "symlink"} {
+		t.Run(kind, func(t *testing.T) {
+			root := repoTemp(t)
+			touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+			set := filepath.Join(root, ".punt-labs", "ethos", "checks", "go-default.yaml")
+			if kind == "directory" {
+				require.NoError(t, os.MkdirAll(set, 0o755))
+			} else {
+				target := filepath.Join(t.TempDir(), "set.yaml")
+				require.NoError(t, os.WriteFile(target, nil, 0o644))
+				if err := os.Symlink(target, set); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			r := CheckUnclassifiedFiles(root)
+			assert.Equal(t, "WARN", r.Status, r.Detail)
+			assert.Contains(t, r.Detail, "checks/go-default.yaml is not a regular file")
+		})
+	}
+}
+
+// A slug the store rejects (a dot) names no loadable set, so a snapshot with it
+// is not a matched pair even when a file of that name exists in checks/.
+func TestCheckUnclassifiedFiles_InvalidSlugSnapshotIsNotAPair(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/go.default.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go.default.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "WARN", r.Status, r.Detail)
+	assert.Contains(t, r.Detail, "snapshots/go.default.yaml")
+	assert.Contains(t, r.Detail, "invalid check-set slug")
+}
+
+// TestCheckUnclassifiedFiles_OrphanSnapshotWarns: a snapshot is read only for
+// an existing check set of the same slug, so one without it (renamed or
+// deleted set, a typo) is classified but dead, and the check says so.
+func TestCheckUnclassifiedFiles_OrphanSnapshotWarns(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/go-default.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+	assert.Equal(t, "PASS", CheckUnclassifiedFiles(root).Status)
+
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-defualt.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "WARN", r.Status, r.Detail)
+	assert.Contains(t, r.Detail, ".punt-labs/ethos/checks/snapshots/go-defualt.yaml")
+	assert.Contains(t, r.Detail, ".punt-labs/ethos/checks/go-defualt.yaml")
+	assert.NotContains(t, r.Detail, "snapshots/go-default.yaml")
 }

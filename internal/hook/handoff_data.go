@@ -78,7 +78,7 @@ func refreshHandoffData(ctx context.Context, loc resolve.Located, agent string, 
 	seen := make(map[string]bool)
 	for _, check := range checks {
 		if check.InvalidSnapshotSidecar {
-			return nil, errors.New("invalid snapshot sidecar")
+			return nil, errors.New(check.InvalidSnapshotSidecarMessage())
 		}
 		if check.WorktreeSnapshot == nil {
 			continue

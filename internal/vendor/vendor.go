@@ -12,6 +12,7 @@ package vendor
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/attribute"
+	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
@@ -53,6 +55,11 @@ type Options struct {
 	Apply        bool     // write; without it the run only plans
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
+
+	// DestBoundary is the resolved checkout root when Dest is the default
+	// inside it. Every component from it down to Dest must then be a real
+	// directory; without it only Dest itself is checked.
+	DestBoundary string
 }
 
 // ExtFile is one extension base file in the closure.
@@ -129,6 +136,9 @@ func New(src Sources, opts Options) (*Vendorer, error) {
 // --apply — writes the snapshot, its manifest, and verifies the result
 // before reporting success.
 func (v *Vendorer) Run() (*Plan, error) {
+	if err := v.checkDestRoot(); err != nil {
+		return nil, err
+	}
 	seeds, err := v.seeds()
 	if err != nil {
 		return nil, err
@@ -163,6 +173,12 @@ func (v *Vendorer) Run() (*Plan, error) {
 		return nil, err
 	}
 	p.Pruned = pruned
+
+	// A dry run reports what --apply would refuse: a link in a snapshot's
+	// destination path stops both.
+	if err := v.checkSnapshotDestinations(p); err != nil {
+		return nil, err
+	}
 
 	if !v.opts.Apply {
 		return p, nil
@@ -278,6 +294,45 @@ func (v *Vendorer) guardProjectChecks() error {
 	if !v.opts.GuardChecks || v.src.Checks == "" || v.src.Checks == "none" {
 		return nil
 	}
+	if err := v.guardProjectCheckSet(); err != nil {
+		return err
+	}
+	return v.guardProjectSnapshot()
+}
+
+// guardProjectSnapshot refuses to replace, or leave stale, a committed snapshot
+// of the project check set that differs from the source's.
+func (v *Vendorer) guardProjectSnapshot() error {
+	rel := snapshotRel(v.src.Checks)
+	dest, exists, err := regularPath(v.opts.Dest, rel)
+	if err != nil {
+		return fmt.Errorf("vendor: project snapshot destination: %w", err)
+	}
+	if !exists {
+		return nil
+	}
+	cs, err := v.checkSource(v.src.Checks)
+	if err != nil {
+		return err
+	}
+	if cs.snapshot == "" {
+		return fmt.Errorf("vendor: destination snapshot %s has no counterpart in %s; refusing to replace the default destination; choose an explicit --to destination", dest, cs.root)
+	}
+	want, err := os.ReadFile(cs.snapshot)
+	if err != nil {
+		return err
+	}
+	existing, err := os.ReadFile(dest)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(want, existing) {
+		return fmt.Errorf("vendor: project snapshot %s differs from %s; refusing to replace the default destination; choose an explicit --to destination", cs.snapshot, dest)
+	}
+	return nil
+}
+
+func (v *Vendorer) guardProjectCheckSet() error {
 	rel := filepath.Join("checks", v.src.Checks+".yaml")
 	dest := filepath.Join(v.opts.Dest, rel)
 	info, err := os.Lstat(dest)
@@ -374,9 +429,24 @@ func (v *Vendorer) write(p *Plan) error {
 		{"checks", ".yaml", p.Checks},
 	} {
 		for _, slug := range group.slugs {
-			if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
+			if group.dir != "checks" {
+				if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
+					return err
+				}
+				continue
+			}
+			cs, err := v.checkSource(slug)
+			if err != nil {
 				return err
 			}
+			items = append(items, item{cs.set, filepath.Join(v.opts.Dest, "checks", slug+".yaml")})
+			if cs.snapshot == "" {
+				continue
+			}
+			if _, _, err := regularPath(v.opts.Dest, snapshotRel(slug)); err != nil {
+				return fmt.Errorf("vendor: snapshot destination: %w", err)
+			}
+			items = append(items, item{cs.snapshot, filepath.Join(v.opts.Dest, snapshotRel(slug))})
 		}
 	}
 
@@ -401,20 +471,147 @@ func (v *Vendorer) find(rel string) (string, bool) {
 }
 
 func findInRoots(roots []string, rel string) (string, bool) {
+	root, ok := rootHolding(roots, rel)
+	if !ok {
+		return "", false
+	}
+	return filepath.Join(root, rel), true
+}
+
+// rootHolding returns the first root that holds rel as a regular file or
+// directory.
+func rootHolding(roots []string, rel string) (string, bool) {
 	for _, root := range roots {
 		if root == "" {
 			continue
 		}
-		p := filepath.Join(root, rel)
-		info, err := os.Lstat(p)
+		info, err := os.Lstat(filepath.Join(root, rel))
 		if err != nil {
 			continue
 		}
 		if info.IsDir() || info.Mode().IsRegular() {
-			return p, true
+			return root, true
 		}
 	}
 	return "", false
+}
+
+// checkDestRoot refuses a destination that a symlink could redirect, before
+// planning, copying or pruning touch it. Dest itself must not be a link; with a
+// DestBoundary, neither may any directory from the boundary down to Dest. A
+// component that does not exist yet ends the check: it will be created here.
+func (v *Vendorer) checkDestRoot() error {
+	dest := filepath.Clean(v.opts.Dest)
+	paths := []string{dest}
+	if b := filepath.Clean(v.opts.DestBoundary); v.opts.DestBoundary != "" {
+		rel, err := filepath.Rel(b, dest)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("vendor: destination %s is outside the checkout %s", dest, b)
+		}
+		paths = nil
+		p := b
+		if rel != "." {
+			for _, part := range strings.Split(rel, string(filepath.Separator)) {
+				p = filepath.Join(p, part)
+				paths = append(paths, p)
+			}
+		}
+	}
+	for _, p := range paths {
+		info, err := os.Lstat(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("vendor: checking destination %s: %w", p, err)
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("vendor: refusing destination %s: it is a symlink", p)
+		}
+	}
+	return nil
+}
+
+// checkSnapshotDestinations refuses a link in the destination path of any
+// snapshot the run would write.
+func (v *Vendorer) checkSnapshotDestinations(p *Plan) error {
+	for _, slug := range p.Checks {
+		cs, err := v.checkSource(slug)
+		if err != nil {
+			return err
+		}
+		if cs.snapshot == "" {
+			continue
+		}
+		if _, _, err := regularPath(v.opts.Dest, snapshotRel(slug)); err != nil {
+			return fmt.Errorf("vendor: snapshot destination: %w", err)
+		}
+	}
+	return nil
+}
+
+// checkSource is where check set slug comes from. snapshot is empty when the
+// set's own layer holds none: LoadForHandoff reads a snapshot only from the
+// layer that holds the set, so one in another layer is not this set's.
+type checkSource struct{ root, set, snapshot string }
+
+// checkSource finds the set and its snapshot, and rejects a snapshot that
+// LoadForHandoff would not accept, before anything is written.
+func (v *Vendorer) checkSource(slug string) (checkSource, error) {
+	roots := v.src.Roots
+	if slug == v.src.Checks && len(v.src.ProjectChecksRoots) > 0 {
+		roots = v.src.ProjectChecksRoots
+	}
+	setRel := filepath.Join("checks", slug+".yaml")
+	root, ok := rootHolding(roots, setRel)
+	if !ok {
+		return checkSource{}, fmt.Errorf("vendor: %s not found in any source layer", setRel)
+	}
+	cs := checkSource{root: root, set: filepath.Join(root, setRel)}
+	snap, exists, err := regularPath(root, snapshotRel(slug))
+	if err != nil {
+		return checkSource{}, fmt.Errorf("vendor: snapshot source: %w", err)
+	}
+	if !exists {
+		return cs, nil
+	}
+	set, err := checkset.NewLayeredStoreWithBundle(root, "", "", true).LoadForHandoff(slug)
+	if err != nil {
+		return checkSource{}, fmt.Errorf("vendor: loading check set %s: %w", cs.set, err)
+	}
+	if set.InvalidSnapshotSidecarReason != "" {
+		return checkSource{}, fmt.Errorf("vendor: %s", checkset.SidecarRejection(set.InvalidSnapshotSidecarReason))
+	}
+	cs.snapshot = snap
+	return cs, nil
+}
+
+// regularPath follows rel below root one component at a time. A missing
+// component means the file is absent (exists is false); a symlink at any
+// component, a non-directory in the middle, a final component that is not a
+// regular file, or any error other than ErrNotExist is an error naming the path.
+func regularPath(root, rel string) (path string, exists bool, err error) {
+	path = root
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i, part := range parts {
+		path = filepath.Join(path, part)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, fmt.Errorf("checking %s: %w", path, err)
+		}
+		switch {
+		case info.Mode()&fs.ModeSymlink != 0:
+			return "", false, fmt.Errorf("refusing %s: it is a symlink", path)
+		case i < len(parts)-1 && !info.IsDir():
+			return "", false, fmt.Errorf("refusing %s: not a directory (mode %s)", path, info.Mode().Type())
+		case i == len(parts)-1 && !info.Mode().IsRegular():
+			return "", false, fmt.Errorf("refusing %s: not a regular file (mode %s)", path, info.Mode().Type())
+		}
+	}
+	return path, true, nil
 }
 
 // copyRegular copies one regular file, creating parent directories.
@@ -478,6 +675,18 @@ func (v *Vendorer) prunable(p *Plan) ([]string, error) {
 	} {
 		for _, slug := range g.slugs {
 			keep[filepath.Join(v.opts.Dest, g.dir, slug+g.ext)] = true
+			if g.dir != "checks" {
+				continue
+			}
+			// Keep the snapshot only while the set's source layer has one; a
+			// snapshot the source deleted goes like any other stale file.
+			cs, err := v.checkSource(slug)
+			if err != nil {
+				return nil, err
+			}
+			if cs.snapshot != "" {
+				keep[filepath.Join(v.opts.Dest, snapshotRel(slug))] = true
+			}
 		}
 	}
 
@@ -516,4 +725,10 @@ func (v *Vendorer) prune(p *Plan) error {
 		}
 	}
 	return nil
+}
+
+// snapshotRel is the path, relative to a layer root, of the handoff snapshot
+// that pins the runtime of check set slug.
+func snapshotRel(slug string) string {
+	return filepath.Join("checks", "snapshots", slug+".yaml")
 }

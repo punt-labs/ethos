@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/attribute"
@@ -41,9 +42,12 @@ func (s *LayeredStore) LoadForHandoff(slug string) (*Set, error) {
 		return nil, err
 	}
 	if err := loadSnapshotSidecar(root, slug, set, &sidecar); err != nil {
+		reason := fmt.Sprintf("%s: %v", filepath.Join(root, "checks", "snapshots", slug+".yaml"), err)
+		set.InvalidSnapshotSidecarReason = reason
 		for i := range set.Checks {
 			if set.Checks[i].Stage == "handoff" {
 				set.Checks[i].InvalidSnapshotSidecar = true
+				set.Checks[i].InvalidSnapshotSidecarReason = reason
 			}
 		}
 	} else {
@@ -120,4 +124,28 @@ func (s *LayeredStore) ValidateRef(ref string) error {
 	}
 	_, err := s.Load(ref)
 	return err
+}
+
+// maxSidecarMessage bounds the reason text in a message: it can quote values
+// from the sidecar, and the message reaches the agent.
+const maxSidecarMessage = 300
+
+// InvalidSnapshotSidecarMessage describes why the check's snapshot sidecar was
+// rejected, for the deferral and error messages that report it.
+func (c Check) InvalidSnapshotSidecarMessage() string {
+	return SidecarRejection(c.InvalidSnapshotSidecarReason)
+}
+
+// SidecarRejection renders a sidecar rejection reason as one line: control
+// characters escaped, and cut at maxSidecarMessage bytes.
+func SidecarRejection(reason string) string {
+	if reason == "" {
+		return "invalid snapshot sidecar"
+	}
+	q := strconv.QuoteToASCII(reason)
+	q = q[1 : len(q)-1] // drop the quotes QuoteToASCII adds
+	if len(q) > maxSidecarMessage {
+		q = q[:maxSidecarMessage] + "..."
+	}
+	return "invalid snapshot sidecar: " + q
 }

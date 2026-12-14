@@ -8,6 +8,37 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A committed snapshot that differs from the source's is refused as a differing
+// check set is: the default destination is not overwritten silently.
+func TestProjectSnapshotDestinationGuard(t *testing.T) {
+	for _, scenario := range []string{"absent", "identical", "different", "source has none"} {
+		t.Run(scenario, func(t *testing.T) {
+			f := newFixture(t)
+			f.src.Checks = "portable"
+			f.src.ProjectChecksRoots = []string{f.global}
+			f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+			if scenario != "source has none" {
+				f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+			}
+			switch scenario {
+			case "identical":
+				writeCheckFixture(t, f.repo, "checks/snapshots/portable.yaml", validSnapshot)
+			case "different", "source has none":
+				writeCheckFixture(t, f.repo, "checks/snapshots/portable.yaml", validSnapshot+"# local\n")
+			}
+			v, err := New(f.src, Options{Dest: f.repo, GuardChecks: true})
+			require.NoError(t, err)
+			err = v.guardProjectChecks()
+			if scenario == "different" || scenario == "source has none" {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "checks/snapshots/portable.yaml")
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}
+
 func TestProjectCheckDestinationGuard(t *testing.T) {
 	for _, scenario := range []string{"disabled", "no reference", "none", "absent", "identical", "different", "destination directory", "missing source", "source directory"} {
 		t.Run(scenario, func(t *testing.T) {
