@@ -373,8 +373,24 @@ func TestCLI_EnableIdempotent(t *testing.T) {
 	if _, stderr, code := runCLI(t, se, "enable", "--scope", "project"); code != 0 {
 		t.Fatalf("first enable exit = %d; stderr: %s", code, stderr)
 	}
-	if _, stderr, code := runCLI(t, se, "enable", "--scope", "project"); code != 0 {
+	stdout, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+	if code != 0 {
 		t.Fatalf("second enable exit = %d; stderr: %s", code, stderr)
+	}
+	// TED-9: the repeat says it changed nothing.
+	for _, step := range []string{"vendored", "hook:pre-commit", "hook:commit-msg"} {
+		found := false
+		for _, line := range strings.Split(stdout, "\n") {
+			if f := strings.Fields(line); len(f) >= 2 && f[0] == step {
+				found = true
+				if f[1] != "already" {
+					t.Errorf("repeat enable printed %q for %s, want already", f[1], step)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("repeat enable printed no %s line:\n%s", step, stdout)
+		}
 	}
 	claude, err := os.ReadFile(filepath.Join(se.repo, "CLAUDE.md"))
 	if err != nil {

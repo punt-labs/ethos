@@ -50,7 +50,7 @@ type Result struct {
 	// Path is the file operated on — the symlink target when the hook was a
 	// symlink, the hook path otherwise.
 	Path string
-	// Action is one of: installed, chained, refreshed, skipped-non-shell
+	// Action is one of: installed, chained, refreshed, already, skipped-non-shell
 	// (Chain); removed, reduced, noop, absent (Unchain).
 	// A write action is also retained with *layout.InstallDurabilityError:
 	// the edit already applied, but crash durability is unconfirmed.
@@ -155,9 +155,14 @@ func Chain(destPath string, src []byte, tag, ident string, opts ...Option) (Resu
 		out = append(out, eol...)
 	}
 	out = append(out, section...)
-	if hadMarker {
+	switch {
+	case hadMarker && bytes.Equal(out, data) && isExecutable(destPath):
+		// Nothing to change: leave the file, and its mtime, alone (TED-9).
+		res.Action = "already"
+		return res, nil
+	case hadMarker:
 		res.Action = "refreshed"
-	} else {
+	default:
 		res.Action = "chained"
 	}
 	if err := writeExec(destPath, out, policies...); err != nil {
@@ -592,4 +597,11 @@ func endsWithTerminator(data []byte) bool {
 	}
 	last := data[len(data)-1]
 	return last == '\n' || last == '\r'
+}
+
+// isExecutable reports whether the file at path has an execute bit; git does
+// not run a hook without one.
+func isExecutable(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.Mode().Perm()&0o111 != 0
 }

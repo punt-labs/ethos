@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -990,5 +991,46 @@ func TestEnableRefusesAnOpenFenceBeforeChangingAnything(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(host); string(got) != body {
 		t.Errorf("CLAUDE.md changed: got %q, want %q", got, body)
+	}
+}
+
+// TED-9: a second enable changes nothing and says so. Every hook and vendored
+// file keeps its mtime, and the report says "already" for each.
+func TestSecondEnableChangesNothingAndSaysSo(t *testing.T) {
+	dir := gitRepo(t)
+	if _, err := Enable(dir); err != nil {
+		t.Fatalf("Enable: %v", err)
+	}
+	past := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	files := []string{
+		".git/hooks/pre-commit", ".git/hooks/commit-msg",
+		guideRel, setupRel, manifestRel,
+	}
+	for _, rel := range files {
+		if err := os.Chtimes(filepath.Join(dir, rel), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep, err := Enable(dir)
+	if err != nil {
+		t.Fatalf("re-Enable: %v", err)
+	}
+	for _, rel := range files {
+		fi, err := os.Stat(filepath.Join(dir, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !fi.ModTime().Equal(past) {
+			t.Errorf("%s was rewritten: mtime %v, want %v", rel, fi.ModTime(), past)
+		}
+	}
+	got := map[string]string{}
+	for _, s := range rep.Steps {
+		got[s.Step] = s.Status
+	}
+	for _, step := range []string{"vendored", "hook:pre-commit", "hook:commit-msg"} {
+		if got[step] != "already" {
+			t.Errorf("step %s = %q, want already", step, got[step])
+		}
 	}
 }

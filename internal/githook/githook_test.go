@@ -138,8 +138,8 @@ func TestChainIdempotent(t *testing.T) {
 	chainPre(t, dest)
 	before := read(t, dest)
 	res := chainPre(t, dest)
-	if res.Action != "refreshed" {
-		t.Errorf("action = %q, want refreshed", res.Action)
+	if res.Action != "already" {
+		t.Errorf("action = %q, want already", res.Action)
 	}
 	after := read(t, dest)
 	if before != after {
@@ -577,8 +577,8 @@ func TestChainMultiLineArithmeticHost(t *testing.T) {
 	if res := chainPre(t, dest); res.Action != "chained" {
 		t.Errorf("action = %q, want chained", res.Action)
 	}
-	if res := chainPre(t, dest); res.Action != "refreshed" {
-		t.Errorf("re-chain action = %q, want refreshed", res.Action)
+	if res := chainPre(t, dest); res.Action != "already" {
+		t.Errorf("re-chain action = %q, want already", res.Action)
 	}
 	if n := countBegin(read(t, dest)); n != 1 {
 		t.Errorf("BEGIN markers = %d, want 1", n)
@@ -605,8 +605,8 @@ func TestChainMultiLineArithmeticAboveSectionNoDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Chain: %v", err)
 	}
-	if res.Action != "refreshed" {
-		t.Errorf("action = %q, want refreshed", res.Action)
+	if res.Action != "already" {
+		t.Errorf("action = %q, want already", res.Action)
 	}
 	if n := countBegin(read(t, dest)); n != 1 {
 		t.Errorf("BEGIN markers = %d, want exactly 1 (no phantom-heredoc duplicate)", n)

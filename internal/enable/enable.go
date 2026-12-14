@@ -190,12 +190,16 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	refresh := len(options) > 0 && options[0].Refresh
-	depositWarns, err := depositVendoredTo(repoRoot, Guide, Setup, refresh, &tx, p)
+	depositWarns, written, err := depositVendoredTo(repoRoot, Guide, Setup, refresh, &tx, p)
 	if err != nil {
 		return rep, err
 	}
 	rep.Warnings = append(rep.Warnings, depositWarns...)
-	rep.step("vendored", "done", "deposited "+guideRel+", "+setupRel+", and "+manifestRel)
+	if written > 0 {
+		rep.step("vendored", "done", "deposited "+guideRel+", "+setupRel+", and "+manifestRel)
+	} else {
+		rep.step("vendored", "already", "deposited files are current")
+	}
 
 	// Hooks go before gitignore protection, which can still refuse (an
 	// unwritable or unprotectable ignore file). The sections are stateless
