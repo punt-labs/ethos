@@ -166,6 +166,12 @@ func (v *Vendorer) Run() (*Plan, error) {
 	}
 	p.Pruned = pruned
 
+	// A dry run reports what --apply would refuse: a link in a snapshot's
+	// destination path stops both.
+	if err := v.checkSnapshotDestinations(p); err != nil {
+		return nil, err
+	}
+
 	if !v.opts.Apply {
 		return p, nil
 	}
@@ -482,6 +488,24 @@ func rootHolding(roots []string, rel string) (string, bool) {
 	return "", false
 }
 
+// checkSnapshotDestinations refuses a link in the destination path of any
+// snapshot the run would write.
+func (v *Vendorer) checkSnapshotDestinations(p *Plan) error {
+	for _, slug := range p.Checks {
+		cs, err := v.checkSource(slug)
+		if err != nil {
+			return err
+		}
+		if cs.snapshot == "" {
+			continue
+		}
+		if _, _, err := regularPath(v.opts.Dest, snapshotRel(slug)); err != nil {
+			return fmt.Errorf("vendor: snapshot destination: %w", err)
+		}
+	}
+	return nil
+}
+
 // checkSource is where check set slug comes from. snapshot is empty when the
 // set's own layer holds none: LoadForHandoff reads a snapshot only from the
 // layer that holds the set, so one in another layer is not this set's.
@@ -511,10 +535,8 @@ func (v *Vendorer) checkSource(slug string) (checkSource, error) {
 	if err != nil {
 		return checkSource{}, fmt.Errorf("vendor: loading check set %s: %w", cs.set, err)
 	}
-	for _, c := range set.Checks {
-		if c.InvalidSnapshotSidecar {
-			return checkSource{}, fmt.Errorf("vendor: %s", c.InvalidSnapshotSidecarMessage())
-		}
+	if set.InvalidSnapshotSidecarReason != "" {
+		return checkSource{}, fmt.Errorf("vendor: %s", checkset.SidecarRejection(set.InvalidSnapshotSidecarReason))
 	}
 	cs.snapshot = snap
 	return cs, nil

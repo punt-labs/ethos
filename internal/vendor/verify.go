@@ -137,7 +137,20 @@ func Check(roots ...string) (*Report, error) {
 			})
 			return nil
 		}
-		return err
+		if err != nil || ref == "" || ref == "none" {
+			return err
+		}
+		// ValidateRef reads the set only. A vendored snapshot is parsed here, so
+		// a corrupt one fails the repo-only check. A set with no snapshot is fine:
+		// only some sets pin a runtime.
+		set, err := sets.LoadForHandoff(ref)
+		if err != nil {
+			return fmt.Errorf("loading check set %q: %w", ref, err)
+		}
+		if set.InvalidSnapshotSidecarReason != "" {
+			return fmt.Errorf("check set %q: %s", ref, checkset.SidecarRejection(set.InvalidSnapshotSidecarReason))
+		}
+		return nil
 	}
 
 	list, err := store.List()

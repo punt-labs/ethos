@@ -126,6 +126,48 @@ func TestVendorRejectsAnInvalidSnapshot(t *testing.T) {
 	require.NoFileExists(t, filepath.Join(dest, "checks/portable.yaml"))
 }
 
+// A sidecar for a set with no handoff check attaches to nothing and is still
+// refused: shipping it would ship a file the loader rejects.
+func TestVendorRejectsASidecarThatAttachesToNoCheck(t *testing.T) {
+	f, dest := snapshotFixture(t)
+	f.writeGlobal(t, "checks/portable.yaml", portableChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", "checks:\n  format:\n    profile: linux-worktree-v1\n    epoch: test\n    sources: {mode: worktree}\n")
+
+	err := f.vendorTo(t, dest, false)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "invalid snapshot sidecar")
+	require.NoFileExists(t, filepath.Join(dest, "checks/portable.yaml"))
+}
+
+// A dry run reports what --apply would refuse.
+func TestVendorDryRunChecksTheSnapshotDestination(t *testing.T) {
+	f, dest := snapshotFixture(t)
+	f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+	require.NoError(t, os.MkdirAll(filepath.Join(dest, "checks"), 0o755))
+	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(dest, "checks/snapshots")))
+
+	_, err := f.run(t, Options{Handles: []string{"agent"}, Dest: dest})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), filepath.Join(dest, "checks/snapshots"))
+}
+
+// The completeness check that doctor runs loads each vendored set's sidecar, so
+// a corrupt snapshot in a repo-only checkout is reported.
+func TestVerifyRejectsACorruptVendoredSnapshot(t *testing.T) {
+	f, dest := snapshotFixture(t)
+	f.writeGlobal(t, "identities/agent.yaml", "name: Agent\nhandle: agent\nkind: agent\nchecks: portable\n")
+	f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+	require.NoError(t, f.vendorTo(t, dest, false))
+	require.NoError(t, Verify(dest))
+
+	require.NoError(t, os.WriteFile(filepath.Join(dest, "checks/snapshots/portable.yaml"), []byte("checks: {full-gate: {unknown: true}}\n"), 0o644))
+	err := Verify(dest)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "invalid snapshot sidecar")
+}
+
 // The destination's path is checked as the source's is: a link in it could
 // send the write outside the destination.
 func TestVendorRefusesALinkInTheSnapshotDestination(t *testing.T) {

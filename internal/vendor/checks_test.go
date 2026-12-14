@@ -162,9 +162,9 @@ func TestVendorKeepsCheckSnapshots(t *testing.T) {
 	f := newFixture(t)
 	f.src.Checks = "portable"
 	f.writeGlobal(t, "identities/agent.yaml", "name: Agent\nhandle: agent\nkind: agent\n")
-	f.writeGlobal(t, "checks/portable.yaml", portableChecks)
-	f.writeGlobal(t, "checks/snapshots/portable.yaml", "checks: {}\n")
-	writeCheckFixture(t, f.repo, "checks/snapshots/unused.yaml", "checks: {}\n")
+	f.writeGlobal(t, "checks/portable.yaml", handoffChecks)
+	f.writeGlobal(t, "checks/snapshots/portable.yaml", validSnapshot)
+	writeCheckFixture(t, f.repo, "checks/snapshots/unused.yaml", validSnapshot)
 	_, err := f.run(t, Options{Handles: []string{"agent"}, Apply: true, Prune: true})
 	require.NoError(t, err)
 	require.FileExists(t, filepath.Join(f.repo, "checks/snapshots/portable.yaml"))
