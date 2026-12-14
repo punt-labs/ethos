@@ -267,7 +267,7 @@ func TestSealBlocksAStagedAddressCopyAndChangesNothing(t *testing.T) {
 			_, err := f.seal()
 
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), tc.wantCommand+"':(literal)"+rel+"'")
+			assert.Contains(t, err.Error(), tc.wantCommand+"':(top,literal)"+rel+"'")
 			assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index is unchanged")
 			headAfter, _ := gitTry(f.root, "rev-parse", "--verify", "--quiet", "HEAD^{tree}")
 			assert.Equal(t, head, headAfter, "HEAD is unchanged")
@@ -306,7 +306,7 @@ func TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes(t *test
 	_, err := f.seal()
 
 	require.Error(t, err, "the commit is blocked")
-	assert.Contains(t, err.Error(), "git restore --staged -- ':(literal)"+rel+"'")
+	assert.Contains(t, err.Error(), "git restore --staged -- ':(top,literal)"+rel+"'")
 	assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index keeps its entry")
 	assert.Equal(t, headBlob, gitOK(t, f.root, "rev-parse", "HEAD:"+rel), "HEAD keeps its blob")
 	requireArchiveKept(t, archive, f.archiveDir)

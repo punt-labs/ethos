@@ -71,7 +71,7 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 				require.NoError(t, os.WriteFile(file, []byte(body), 0o600))
 				rel, err := filepath.Rel(f.root, file)
 				require.NoError(t, err)
-				gitOK(t, f.root, "add", "-f", "--", ":(literal)"+filepath.ToSlash(rel))
+				gitOK(t, f.root, "add", "-f", "--", ":(top,literal)"+filepath.ToSlash(rel))
 				return filepath.ToSlash(rel)
 			}
 			if inHead {
@@ -81,7 +81,7 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			}
 			dirty := write("a*", addressRow(10))
 			clean := write("ab", toolRow(10, "Write"))
-			cleanBlob := strings.Fields(gitOK(t, f.root, "ls-files", "-s", "--", ":(literal)"+clean))[1]
+			cleanBlob := strings.Fields(gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+clean))[1]
 
 			err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
 

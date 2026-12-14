@@ -320,15 +320,15 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
-		// :(literal) names exactly this one.
+		// :(top,literal) names exactly this one, from the checkout root, wherever the user runs it.
 		// restore --staged unstages a path HEAD lacks as well, and works when the
 		// work-tree file was edited after staging, where `git rm --cached` refuses.
 		// It cannot resolve an unborn HEAD, so a repository with no commit gets
 		// the forced removal from the index, which has no such limit.
 		if hasHead {
-			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(":(literal)"+f))
+			fmt.Fprintf(&b, "\n  git restore --staged -- %s", shellWord(":(top,literal)"+f))
 		} else {
-			fmt.Fprintf(&b, "\n  git rm --cached -f -- %s", shellWord(":(literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  git rm --cached -f -- %s", shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string

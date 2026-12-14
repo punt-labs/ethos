@@ -35,7 +35,7 @@ func TestBlockedCommitAdviceKeepsStagedBytesNoWorkTreeFileHolds(t *testing.T) {
 				require.NoError(t, os.Remove(path))
 			}
 
-			out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+rel+"'")
+			out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
 
 			for _, l := range strings.Split(out, "\n") {
 				l = strings.TrimSpace(l)
@@ -59,6 +59,47 @@ func TestBlockedCommitAdviceKeepsStagedBytesNoWorkTreeFileHolds(t *testing.T) {
 	}
 }
 
+// TestBlockedCommitAdviceWorksFromASubdirectory: the printed paths are relative
+// to the checkout, but a user may be anywhere below it when git blocks. Run from
+// a subdirectory, both the restore and the unborn-HEAD removal must still name
+// the copy.
+func TestBlockedCommitAdviceWorksFromASubdirectory(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		hasHead bool
+		prefix  string
+	}{{"restore", true, "git restore --staged -- "}, {"unborn head", false, "git rm --cached -f -- "}} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, root := stateRepo(t)
+			if tc.hasHead {
+				writeFile(t, filepath.Join(root, "base.txt"), "base\n")
+				commitPlain(t, root, "base.txt")
+			}
+			path := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission, audit.MissionChunkFile("S1", 1000, 1000))
+			writeFile(t, path, missionRow(1000, "S1", "mail "+withheldAddr)+"\n")
+			rel := filepath.ToSlash(relTo(t, root, path))
+			gitIn(t, root, "add", "-f", "--", rel)
+			sub := filepath.Join(root, "pkg", "deep")
+			require.NoError(t, os.MkdirAll(sub, 0o700))
+
+			out := requireBlocked(t, root, "a.go", tc.prefix+"':(top,literal)"+rel+"'")
+
+			var command string
+			for _, l := range strings.Split(out, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(l), tc.prefix) {
+					command = strings.TrimSpace(l)
+				}
+			}
+			require.NotEmpty(t, command, out)
+			run := exec.Command("sh", "-c", command)
+			run.Dir = sub
+			got, err := run.CombinedOutput()
+			require.NoError(t, err, "the printed command must work from a subdirectory: %s", got)
+			assert.Empty(t, strings.TrimSpace(gitIn(t, root, "ls-files", "-s", "--", rel)), "the copy is unstaged")
+		})
+	}
+}
+
 // TestBlockedCommitAdviceDoesNotSaveWhatTheWorkTreeHolds: the usual case, where
 // the work-tree file is the staged copy, prints only the restore command.
 func TestBlockedCommitAdviceDoesNotSaveWhatTheWorkTreeHolds(t *testing.T) {
@@ -70,7 +111,7 @@ func TestBlockedCommitAdviceDoesNotSaveWhatTheWorkTreeHolds(t *testing.T) {
 	rel := filepath.ToSlash(relTo(t, root, path))
 	gitIn(t, root, "add", "-f", "--", rel)
 
-	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+rel+"'")
+	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
 
 	assert.NotContains(t, out, "cat-file")
 	assert.Contains(t, out, "the files stay in your work tree")

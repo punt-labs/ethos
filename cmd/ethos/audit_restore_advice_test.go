@@ -30,7 +30,7 @@ func TestBlockedCommitAdviceWorksForACopyEditedAfterStaging(t *testing.T) {
 	gitIn(t, root, "add", "-f", "--", rel)
 	writeFile(t, path, missionRow(1000, "S1", "edited after staging")+"\n")
 
-	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+rel+"'")
+	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
 
 	var command string
 	for _, l := range strings.Split(out, "\n") {

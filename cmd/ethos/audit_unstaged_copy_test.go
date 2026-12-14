@@ -47,7 +47,7 @@ func adviceCommand(t *testing.T, out string) string {
 // HEAD.
 func requireAdviceThenCommit(t *testing.T, root, rel string) {
 	t.Helper()
-	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(literal)"+rel+"'")
+	out := requireBlocked(t, root, "a.go", "git restore --staged -- ':(top,literal)"+rel+"'")
 	run := exec.Command("sh", "-c", adviceCommand(t, out))
 	run.Dir = root
 	got, err := run.CombinedOutput()

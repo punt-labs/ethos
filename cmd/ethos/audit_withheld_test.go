@@ -131,7 +131,7 @@ func TestFullPublicationBlocksAStagedCopyHoldingAnAddress(t *testing.T) {
 	out, err := add.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 
-	requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(literal)"+filepath.ToSlash(staleRel)+"'")
+	requireBlocked(t, root, "a.go", "git rm --cached -f -- ':(top,literal)"+filepath.ToSlash(staleRel)+"'")
 	gitIn(t, root, "rm", "-q", "--cached", "--", staleRel)
 
 	withheldCommit(t, root, "b.go")

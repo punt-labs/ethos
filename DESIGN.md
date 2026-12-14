@@ -14428,7 +14428,7 @@ the work tree and never from git's rename detection. Four cases follow.
    (`TestOnlyThePreCommitSealBlocksOnAStagedCopy`). The blobs are streamed from git and
    judged one at a time, so memory holds one blob (`TestScanBlobsHoldsOneBlobAtATime`).
    The commands print each path as one POSIX-quoted word after `--`, marked
-   `:(literal)` so git does not read `*`, `?` or `[` as a pattern
+   `:(top,literal)` (from the checkout root, wherever the user runs it) so git does not read `*`, `?` or `[` as a pattern
    (`TestStagedAdviceNamesOnlyTheLiteralPath`), with a
    control character written as a `"$(printf '\033')"` word, so pasting them into
    a shell unstages exactly that path and prints no terminal sequence

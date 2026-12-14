@@ -42,7 +42,7 @@ func TestSealBlocksAStagedAddressCopyOfAStreamOnlyTheIndexHolds(t *testing.T) {
 	_, err := f.seal()
 
 	require.Error(t, err, "the commit is blocked")
-	assert.Contains(t, err.Error(), "git rm --cached -f -- ':(literal)"+rel+"'")
+	assert.Contains(t, err.Error(), "git rm --cached -f -- ':(top,literal)"+rel+"'")
 	assert.Equal(t, index, gitOK(t, f.root, "ls-files", "-s"), "the index is unchanged")
 }
 
