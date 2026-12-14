@@ -407,7 +407,7 @@ func RedactGlobalAudit(ctx context.Context, globalSessionsDir string) (rewritten
 			break
 		}
 		id := strings.TrimSuffix(filepath.Base(file), ".audit.jsonl")
-		changed, rerr := redactFileInPlace(ctx, file)
+		changed, rerr := redactPhysicalFiles(ctx, file)
 		switch {
 		case rerr != nil && ctx.Err() != nil:
 		case rerr != nil:
@@ -462,4 +462,21 @@ func redactFileInPlace(ctx context.Context, file string) (bool, error) {
 		return false, fmt.Errorf("replacing %s: %w", file, err)
 	}
 	return true, nil
+}
+
+// redactPhysicalFiles redacts every file EnumerateLegacyFiles folds into the
+// canonical name: the file itself and an interrupted migration's staged copy,
+// which may be the only copy. It reports whether any was rewritten.
+func redactPhysicalFiles(ctx context.Context, file string) (bool, error) {
+	wrote := false
+	var errs []error
+	for _, path := range []string{file, file + StagedSuffix} {
+		changed, err := redactFileInPlace(ctx, path)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		wrote = wrote || changed
+	}
+	return wrote, errors.Join(errs...)
 }
