@@ -3,6 +3,7 @@ package doctor
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -444,4 +445,54 @@ func TestCheckStorageFailsWhenTheEnablementStateCannotBeRead(t *testing.T) {
 	r := CheckStorage(resolve.Located{Store: store, Checkout: store}, g)
 	assert.Equal(t, "FAIL", r.Status)
 	assert.Contains(t, r.Detail, resolve.ProjectEnabledFile)
+}
+
+// A current clean stamp records what the repair found; it does not see what
+// the repository is like now. Doctor adds the live checks, so a negation that
+// defeats the ignore rule, or a local-zone file the index tracks, shows even
+// when the stamp is clean.
+func TestCheckStorageShowsLiveGuardResiduals(t *testing.T) {
+	git := func(t *testing.T, dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	setup := func(t *testing.T) (resolve.Located, string) {
+		d, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+		repo := filepath.Join(d, "repo")
+		require.NoError(t, os.MkdirAll(filepath.Join(repo, ".punt-labs", "ethos"), 0o755))
+		git(t, repo, "init", "-q", "-b", "main")
+		require.NoError(t, os.WriteFile(filepath.Join(repo, resolve.ProjectEnabledFile), nil, 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".punt-labs/local/\n"), 0o644))
+		g := filepath.Join(d, "g")
+		writeGlobalStamp(t, g, autorepair.Stamp{Version: autorepair.LayoutVersion})
+		loc := resolve.Located{Store: repo, Checkout: repo}
+		p, perr := loc.Layout()
+		require.NoError(t, perr)
+		require.NoError(t, autorepair.WriteStamp(autorepair.RepositoryStampPath(p), autorepair.Stamp{Version: autorepair.LayoutVersion}, func(d string) error { return os.MkdirAll(d, 0o700) }))
+		return loc, g
+	}
+	t.Run("clean", func(t *testing.T) {
+		loc, g := setup(t)
+		assert.Equal(t, "PASS", CheckStorage(loc, g).Status)
+	})
+	t.Run("a negation defeats the ignore rule", func(t *testing.T) {
+		loc, g := setup(t)
+		require.NoError(t, os.WriteFile(filepath.Join(loc.Checkout, ".punt-labs", ".gitignore"), []byte("!local/\n"), 0o644))
+		r := CheckStorage(loc, g)
+		assert.Equal(t, "WARN", r.Status, r.Detail)
+		assert.Contains(t, r.Detail, "not ignored")
+	})
+	t.Run("the index tracks a local-zone file", func(t *testing.T) {
+		loc, g := setup(t)
+		f := filepath.Join(loc.Checkout, ".punt-labs", "local", "ethos", "state.txt")
+		require.NoError(t, os.MkdirAll(filepath.Dir(f), 0o755))
+		require.NoError(t, os.WriteFile(f, []byte("x\n"), 0o600))
+		git(t, loc.Checkout, "add", "-f", "--", ".punt-labs/local/ethos/state.txt")
+		r := CheckStorage(loc, g)
+		assert.Equal(t, "WARN", r.Status, r.Detail)
+		assert.Contains(t, r.Detail, "tracks")
+	})
 }

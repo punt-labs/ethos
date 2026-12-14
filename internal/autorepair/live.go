@@ -1,0 +1,85 @@
+package autorepair
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/punt-labs/ethos/v4/internal/enable"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
+	"github.com/punt-labs/ethos/v4/internal/redact"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
+)
+
+// LiveResiduals reads what the repository is like now and writes nothing: the
+// conditions the guard after every pass would report, so doctor shows them
+// whatever a current stamp recorded. It reports a local zone git does not
+// ignore and local-zone files the index tracks. Where ethos is off, or the
+// checkout is not a git repository, there is nothing to check.
+func LiveResiduals(ctx context.Context, roots resolve.Located) []Residual {
+	checkout := roots.Checkout
+	if checkout == "" || roots.CheckoutErr != nil {
+		return nil
+	}
+	if _, err := os.Lstat(filepath.Join(checkout, ".git")); err != nil {
+		return nil
+	}
+	if mode, err := RepairModeFor(checkout); err != nil || mode == RepairOff {
+		return nil
+	}
+	var out []Residual
+	seen := map[string]bool{}
+	for _, root := range []string{checkout, roots.Store} {
+		if root == "" || seen[root] {
+			continue
+		}
+		seen[root] = true
+		out = append(out, liveZone(root)...)
+	}
+	if roots.Store != "" {
+		out = append(out, liveTracked(ctx, roots.Store)...)
+	}
+	return out
+}
+
+func liveZone(root string) []Residual {
+	ignored, err := enable.LocalIgnored(root)
+	switch {
+	case err != nil:
+		return []Residual{actionableResidual(stepGitignore, "local-zone",
+			"cannot tell whether git ignores the local zone: "+redact.Prose(err.Error()),
+			"fix the cause, then run any ethos command")}
+	case !ignored:
+		return []Residual{actionableResidual(stepGitignore, "local-zone",
+			"the local zone is not ignored by git, so its files can be staged",
+			"remove the rule that un-ignores .punt-labs/local/ in a .gitignore")}
+	}
+	return nil
+}
+
+func liveTracked(ctx context.Context, store string) []Residual {
+	genv, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return nil
+	}
+	out, _, err := gitenv.Read(gitenv.Spec{Ctx: ctx, Git: "git", Dir: store, Env: genv,
+		Args: []string{"ls-files", "-z", "--", ".punt-labs/local/ethos"}}, 0)
+	if err != nil {
+		return []Residual{actionableResidual(stepUntrackLocal, "index",
+			"cannot list the index: "+redact.Prose(err.Error()), "fix the cause, then run any ethos command")}
+	}
+	n := 0
+	for _, p := range strings.Split(string(out), "\x00") {
+		if p != "" {
+			n++
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return []Residual{actionableResidual(stepUntrackLocal, "index",
+		fmt.Sprintf("the index tracks %d machine-local file(s) under .punt-labs/local/ethos/", n),
+		"commit their removal from the index, or keep them tracked on purpose")}
+}

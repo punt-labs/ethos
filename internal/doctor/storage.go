@@ -1,10 +1,12 @@
 package doctor
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
@@ -72,6 +74,11 @@ func CheckStorage(loc resolve.Located, global string) Result {
 			if rs.RepairedAt > upgraded {
 				upgraded = rs.RepairedAt
 			}
+		}
+	}
+	for _, live := range autorepair.LiveResiduals(context.Background(), loc) {
+		if !slices.ContainsFunc(residuals, func(r autorepair.Residual) bool { return r.Step == live.Step && r.ID == live.ID }) {
+			residuals = append(residuals, live)
 		}
 	}
 	var act, settled []autorepair.Residual
