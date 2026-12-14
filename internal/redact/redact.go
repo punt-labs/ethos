@@ -220,10 +220,47 @@ func (addressPattern) ReplaceAllString(s, repl string) string {
 // way to catch a password: it has no shape of its own.
 const secretName = `(?:token|secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)`
 
-const (
-	// nameRE is any identifier-ish run that contains a credential name.
-	nameRE = `[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*`
+// secretWords are credential names too short or too common to match as a
+// substring: "pass" sits inside passage and bypass, "auth" inside author and
+// authority. They name a credential only as a whole component of a name, split
+// at a separator or a change of case: DB_PASS, MYSQL_PWD, dbPass, my-auth, but
+// not AUTHOR, PASSAGE or BYPASS_CACHE.
+var secretWords = []string{"pass", "pwd", "credentials?", "auth"}
 
+// componentName is a regular expression for a name run, made of the character
+// class nc and separated at sep, that holds a secretWords component. The run
+// starts at a word boundary or after a separator; a word in capitals ends at a
+// separator, a word in lower or title case also before a capital that starts the
+// next component, and a title-case word may follow a lowercase letter or digit.
+// What follows the name (=, :, a quote, a blank) ends it, so a word that is the
+// whole tail needs no boundary of its own.
+func componentName(nc, sep string) string {
+	var upper, lower, title []string
+	for _, w := range secretWords {
+		upper = append(upper, strings.ToUpper(w))
+		lower = append(lower, w)
+		title = append(title, strings.ToUpper(w[:1])+w[1:])
+	}
+	u := `(?-i:` + strings.Join(upper, "|") + `)`
+	l := `(?-i:` + strings.Join(lower, "|") + `|` + strings.Join(title, "|") + `)`
+	ti := `(?-i:` + strings.Join(title, "|") + `)`
+	endU := `(?:` + sep + nc + `*)?`
+	endL := `(?:(?:` + sep + `|(?-i:[A-Z]))` + nc + `*)?`
+	start := `(?:\b|` + nc + `*` + sep + `)`
+	camel := nc + `*(?-i:[a-z0-9])`
+	return `(?:` + start + `(?:` + u + endU + `|` + l + endL + `)|` + camel + ti + endL + `)`
+}
+
+// nameWith is a name run that holds a credential name: any secretName as a
+// substring, or a secretWords component.
+func nameWith(nc, sep string) string {
+	return `(?:` + nc + `*` + secretName + nc + `*|` + componentName(nc, sep) + `)`
+}
+
+// nameRE is any identifier-ish run that contains a credential name.
+var nameRE = nameWith(`[A-Za-z0-9_.\-]`, `[_.\-]`)
+
+const (
 	// bareMid and bareEnd build the bare (unquoted) value: a run that stops at
 	// whitespace or a quote and may not end in punctuation that closes the
 	// surrounding text (, ; . ) }). A backtick or a backslash is part of the
@@ -269,6 +306,9 @@ const (
 var (
 	// secretKey tests a whole map key.
 	secretKey = regexp.MustCompile(`(?i)` + secretName)
+
+	// secretComponentKey tests a whole map key for a secretWords component.
+	secretComponentKey = regexp.MustCompile(`(?i)^` + componentName(`[A-Za-z0-9_.\-]`, `[_.\-]`) + `$`)
 
 	// pemRE matches a private-key block (including PGP's "PRIVATE KEY
 	// BLOCK"), or the unterminated head of one: audit previews truncate
@@ -330,15 +370,15 @@ var (
 	queryAssign = regexp.MustCompile(`(?i)([?&]` + nameRE + `=)([^\s"'&#]*[^\s"'&#.,;:)}\]])`)
 
 	// flagValue matches --name value.
-	flagValue = regexp.MustCompile(`(?i)(--[A-Za-z0-9_\-]*` + secretName + `[A-Za-z0-9_\-]*\s+)(` + flagValueRE + `)`)
+	flagValue = regexp.MustCompile(`(?i)(--` + nameWith(`[A-Za-z0-9_\-]`, `[_\-]`) + `\s+)(` + flagValueRE + `)`)
 
 	// jsonPair matches "name": "value", the form a JSON document or a
 	// tool argument takes; jsonPairEsc is the same with every quote
 	// backslash-escaped, JSON inside a shell string.
 	jsonPair = regexp.MustCompile(
-		`(?i)("[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*"\s*:\s*)("(?:[^"\\]|\\.)*")`)
+		`(?i)("` + nameRE + `"\s*:\s*)("(?:[^"\\]|\\.)*")`)
 	jsonPairEsc = regexp.MustCompile(
-		`(?i)(\\"[A-Za-z0-9_.\-]*` + secretName + `[A-Za-z0-9_.\-]*\\"\s*:\s*)(\\"(?:[^\\]|\\[^"])*?\\")`)
+		`(?i)(\\"` + nameRE + `\\"\s*:\s*)(\\"(?:[^\\]|\\[^"])*?\\")`)
 
 	// varRef is a shell variable reference or substitution, which fetches
 	// a secret rather than embedding one.
@@ -605,9 +645,11 @@ var proseWords = map[string]bool{
 
 // IsSecretKey reports whether name is credential-bearing: it contains
 // token, secret, password, passwd, api_key, apikey, private_key or
-// access_key, case-insensitively, or is authorization or proxy-authorization.
+// access_key, case-insensitively, or has pass, pwd, credential, credentials or
+// auth as a whole component (db_pass, dbPwd, my-auth, but not author or
+// passage), or is authorization or proxy-authorization.
 func IsSecretKey(name string) bool {
-	return (secretKey.MatchString(name) || authorizationKey.MatchString(name)) && !placeholderKey.MatchString(name)
+	return (secretKey.MatchString(name) || secretComponentKey.MatchString(name) || authorizationKey.MatchString(name)) && !placeholderKey.MatchString(name)
 }
 
 // authorizationKey matches the whole name of a structured authorization header,
