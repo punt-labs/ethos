@@ -97,6 +97,13 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 	h.RegisterTools(srv)
 	call := func(name, expected string, isError bool, args map[string]any) {
 		t.Helper()
+		if name == "enable" || name == "disable" {
+			merged := map[string]any{"action": name}
+			for k, v := range args {
+				merged[k] = v
+			}
+			name, args = "enablement", merged
+		}
 		req := callTool(args)
 		req.Params.Name = name
 		result, err := srv.GetTool(name).Handler(t.Context(), req)
@@ -355,5 +362,25 @@ func TestADRCreateRefusesWhenStoreUnlocatable(t *testing.T) {
 			assert.True(t, list.IsError)
 			assert.Contains(t, resultText(t, list), storeErr.Error())
 		})
+	}
+}
+
+// TED-35: one MCP tool takes an action, and an unknown or missing action is
+// refused rather than guessed.
+func TestEnablementToolRequiresAnAction(t *testing.T) {
+	h := testHandler(t)
+	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+	require.Nil(t, srv.GetTool("enable"), "the verb-named tools are replaced by enablement")
+	require.Nil(t, srv.GetTool("disable"))
+	tool := srv.GetTool("enablement")
+	require.NotNil(t, tool)
+	for _, args := range []map[string]any{nil, {"action": "toggle"}, {"action": true}} {
+		req := callTool(args)
+		req.Params.Name = "enablement"
+		res, err := tool.Handler(t.Context(), req)
+		require.NoError(t, err)
+		require.True(t, res.IsError, "%v", args)
+		assert.Contains(t, resultText(t, res), "action")
 	}
 }

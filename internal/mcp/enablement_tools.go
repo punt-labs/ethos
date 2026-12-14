@@ -12,17 +12,15 @@ import (
 
 func (h *Handler) registerEnablementTools(s *mcpserver.MCPServer) {
 	scope := mcplib.WithString("scope", mcplib.Enum("project", "local"), mcplib.Description("Integration scope; defaults to local."))
-	h.addLocatedTool(s, mcplib.NewTool("enable", mcplib.WithDescription("Enable Ethos in the current checkout."),
-		scope, mcplib.WithBoolean("clear_opt_out", mcplib.Description("Clear the committed opt-out (project only)."))), changeEnablement)
-	h.addLocatedTool(s, mcplib.NewTool("disable", mcplib.WithDescription("Disable Ethos in the current checkout."),
-		scope, mcplib.WithBoolean("opt_out", mcplib.Description("Record a committed opt-out (project only)."))), changeEnablement)
+	h.addLocatedTool(s, mcplib.NewTool("enablement", mcplib.WithDescription("Enable or disable Ethos in the current checkout."),
+		mcplib.WithString("action", mcplib.Required(), mcplib.Enum("enable", "disable"), mcplib.Description("enable or disable.")),
+		scope,
+		mcplib.WithBoolean("clear_opt_out", mcplib.Description("With enable: clear the committed opt-out (project only).")),
+		mcplib.WithBoolean("opt_out", mcplib.Description("With disable: record a committed opt-out (project only)."))), changeEnablement)
 	h.addLocatedTool(s, mcplib.NewTool("status", mcplib.WithDescription("Show the current checkout's effective Ethos state.")), enablementStatus)
 }
 
 func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest, loc StoreLocation) (*mcplib.CallToolResult, error) {
-	if loc.Checkout == "" {
-		return mcplib.NewToolResultError("not in a git checkout"), nil
-	}
 	scope, err := stringArgStrict(req, "scope")
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
@@ -30,7 +28,17 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	if scope != "" && scope != "local" && scope != "project" {
 		return mcplib.NewToolResultError("scope must be project or local"), nil
 	}
-	enabling := req.Params.Name == "enable"
+	action, aerr := stringArgStrict(req, "action")
+	if aerr != nil {
+		return mcplib.NewToolResultError(aerr.Error()), nil
+	}
+	if action != "enable" && action != "disable" {
+		return mcplib.NewToolResultError("action must be enable or disable"), nil
+	}
+	enabling := action == "enable"
+	if loc.Checkout == "" {
+		return mcplib.NewToolResultError("not in a git checkout"), nil
+	}
 	optOut := boolArg(req, "opt_out", false)
 	clear := boolArg(req, "clear_opt_out", false)
 	if scope != "project" && (optOut || clear) {

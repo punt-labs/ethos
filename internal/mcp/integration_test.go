@@ -257,13 +257,13 @@ func TestMCP_EnablementChangesRunningServer(t *testing.T) {
 	c := startMCPClient(t, env)
 	identityArgs := map[string]interface{}{"method": "list"}
 	assert.True(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "enable", nil).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "enable"}).IsError)
 	require.FileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
 	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "disable", map[string]interface{}{"scope": "project", "opt_out": true}).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "disable", "scope": "project", "opt_out": true}).IsError)
 	assert.Contains(t, resultText(t, callTool(t, c, "status", nil)), ".punt-labs/ethos/opt-out")
 	assert.True(t, callTool(t, c, "identity", identityArgs).IsError)
-	require.False(t, callTool(t, c, "enable", map[string]interface{}{"scope": "project", "clear_opt_out": true}).IsError)
+	require.False(t, callTool(t, c, "enablement", map[string]interface{}{"action": "enable", "scope": "project", "clear_opt_out": true}).IsError)
 	assert.False(t, callTool(t, c, "identity", identityArgs).IsError)
 }
 
