@@ -185,6 +185,13 @@ func Unchain(destPath, tag, ident string, opts ...Option) (Result, error) {
 	destPath = target
 	res.Path = target
 
+	// A FIFO, socket or device holds no hook of ours, and reading a FIFO with
+	// no writer blocks forever: leave it alone without opening it.
+	if info, serr := os.Stat(destPath); serr == nil && !info.Mode().IsRegular() {
+		res.Action = "noop"
+		return res, nil
+	}
+
 	data, err := os.ReadFile(destPath)
 	if err != nil {
 		if os.IsNotExist(err) {
