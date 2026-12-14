@@ -46,8 +46,10 @@ an edit outside it fails the mission.
 ## Audit
 
 - `ethos audit show --delegation <id>` — reconstruct a delegation's trail.
-- `ethos audit seal` runs at pre-commit when ethos is enabled here. Archives
-  are local by default; chunks are not committed automatically.
+- `ethos audit seal` runs at pre-commit when ethos is enabled with
+  `--scope project`, which chains the git hooks; the default personal scope
+  chains none. Archives are local by default; chunks are not committed
+  automatically.
 - A corrupt chunk is salvaged by ethos itself on its next run; no command is
   needed.
 
@@ -131,12 +133,15 @@ when something changed:
 
 Hooks and ordinary MCP requests skip this work when the checkout is off.
 
-No command is needed, and none exists. A busy lock defers the upgrade to the
+No command is needed; `ethos doctor` finishes a large conversion in one run.
+A busy lock defers the upgrade to the
 next run. Losses are logged, never fatal.
 
 Shared identities, contracts, results, corrections, provenance and ADRs,
 private credentials, configuration, global data and agent-owned files are never
-moved or deleted. Ethos performs no Git staging or commit; review tracked
+moved or deleted. Ethos makes no commit. It stages one thing: it removes
+tracked machine-local files (the local zone, obsolete trace) from the index and
+leaves them on disk. Review tracked
 changes and commit normally. Reconnect long-lived MCP servers after installing
 a new binary so they run it.
 

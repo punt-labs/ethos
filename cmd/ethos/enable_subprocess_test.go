@@ -134,6 +134,7 @@ func TestCLI_EnableSuccess(t *testing.T) {
 	for _, rel := range []string{
 		filepath.Join(".punt-labs", "ethos", "CLAUDE.md"),
 		filepath.Join(".punt-labs", "ethos", ".vendored-manifest"),
+		filepath.Join(".punt-labs", "ethos", "ETHOS-SETUP.md"), // the guide says project enable deposits it
 		filepath.Join(".punt-labs", "ethos", "enabled"),
 		"CLAUDE.md",
 	} {
@@ -162,7 +163,7 @@ func TestCLI_EnableDefaultsToPersonalScope(t *testing.T) {
 			t.Errorf("personal enable is missing %s: %v", rel, err)
 		}
 	}
-	for _, rel := range []string{".punt-labs/ethos/enabled", "CLAUDE.md", ".claude/settings.json", ".git/hooks/pre-commit"} {
+	for _, rel := range []string{".punt-labs/ethos/enabled", ".punt-labs/ethos/ETHOS-SETUP.md", "CLAUDE.md", ".claude/settings.json", ".git/hooks/pre-commit"} {
 		if _, err := os.Lstat(filepath.Join(se.repo, rel)); !os.IsNotExist(err) {
 			t.Errorf("personal enable touched %s: %v", rel, err)
 		}

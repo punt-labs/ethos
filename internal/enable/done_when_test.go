@@ -24,6 +24,20 @@ func TestRepositoryDepositedGuidesMatchEmbeddedSources(t *testing.T) {
 	}
 }
 
+// PL-1960: the guide's statements about enablement match what enable does.
+// The scope that deposits the setup guide, the scope that chains the audit
+// hooks, the refresh flag and the one thing storage repair stages are each
+// asserted against the behavior elsewhere (cmd/ethos subprocess tests); here
+// the sentences that name them must stay, and the false ones must not return.
+func TestGuideStatesWhatEnableDoes(t *testing.T) {
+	guide := string(Guide)
+	assert.Contains(t, guide, "`.punt-labs/ethos/ETHOS-SETUP.md` on\n`ethos enable --scope project`")
+	assert.Contains(t, guide, "run `ethos enable --agents-only` to regenerate")
+	assert.Contains(t, guide, "enabled with\n  `--scope project`, which chains the git hooks")
+	assert.NotContains(t, guide, "performs no Git staging")
+	assert.NotContains(t, guide, "none exists")
+}
+
 // A second enable writes nothing (PL-2027: the guide was rewritten on every
 // run). Every file the first run produced keeps its bytes and its inode: every write is an atomic rename onto a new inode.
 func TestRepeatEnableRewritesNothing(t *testing.T) {
