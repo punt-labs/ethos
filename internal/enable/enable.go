@@ -119,7 +119,7 @@ func EnableTo(repoRoot, storeRoot string, options ...Options) (*Report, error) {
 type Options struct {
 	Refresh      bool
 	ClearOptOut  bool
-	BeforeMarker func(*Report, func(string) error) error
+	BeforeMarker func(*Report, *AgentFiles) error
 }
 
 // enableTo carries per-request ignore I/O so persistence failures can be tested
@@ -315,12 +315,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	permissionStep(rep, granted, ".claude/settings.json", "added ", "all rules already present")
 
 	if len(options) > 0 && options[0].BeforeMarker != nil {
-		var hooked []string
-		hookErr := options[0].BeforeMarker(rep, func(path string) error {
-			hooked = append(hooked, path)
-			return tx.snapshot(path)
-		})
-		tx.wroteByCallback(hooked...)
+		hookErr := options[0].BeforeMarker(rep, &AgentFiles{snapshot: func(p string) error { return tx.snapshot(p) }, wrote: tx.wroteFile, gone: tx.wroteGone})
 		if hookErr != nil {
 			return rep, hookErr
 		}
@@ -847,3 +842,23 @@ var afterDisableSnapshot = func() {}
 // afterHooksWritten is a test seam: it runs once the hooks are written, before
 // the run records them.
 var afterHooksWritten = func() {}
+
+// AgentFiles is what BeforeMarker uses to keep its own file writes inside the
+// rollback. Snapshot runs before a file is written or removed; Wrote reports
+// the bytes and mode the callback installed, and Gone a file it removed. The
+// callback reports what it wrote; the transaction never reads a file back, so a
+// peer's later edit is not taken for the callback's own.
+type AgentFiles struct {
+	snapshot func(string) error
+	wrote    func(path string, data []byte, mode os.FileMode)
+	gone     func(path string)
+}
+
+// Snapshot records path's state before the callback changes it.
+func (a *AgentFiles) Snapshot(path string) error { return a.snapshot(path) }
+
+// Wrote records the bytes and mode the callback left at path.
+func (a *AgentFiles) Wrote(path string, data []byte, mode os.FileMode) { a.wrote(path, data, mode) }
+
+// Gone records that the callback removed path.
+func (a *AgentFiles) Gone(path string) { a.gone(path) }

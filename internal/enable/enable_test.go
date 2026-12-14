@@ -544,11 +544,11 @@ func TestProjectRefreshRestoresGuideLinkAndAgentOnFailure(t *testing.T) {
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(dir, dir, Options{
 		Refresh: true, ClearOptOut: true,
-		BeforeMarker: func(_ *Report, snapshot func(string) error) error {
+		BeforeMarker: func(_ *Report, files *AgentFiles) error {
 			if exists(filepath.Join(dir, markerRel)) {
 				t.Error("enablement marker was written before agent refresh")
 			}
-			if err := snapshot(agent); err != nil {
+			if err := files.Snapshot(agent); err != nil {
 				return err
 			}
 			if err := os.MkdirAll(filepath.Dir(agent), 0o755); err != nil {
@@ -557,6 +557,7 @@ func TestProjectRefreshRestoresGuideLinkAndAgentOnFailure(t *testing.T) {
 			if err := os.WriteFile(agent, []byte("new agent"), 0o644); err != nil {
 				return err
 			}
+			files.Wrote(agent, []byte("new agent"), 0o644)
 			return failure
 		},
 	})

@@ -108,7 +108,7 @@ func TestRollbackLeavesAFileAnotherToolEdited(t *testing.T) {
 	settings := filepath.Join(root, ".claude", "settings.json")
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error {
+		BeforeMarker: func(*Report, *AgentFiles) error {
 			require.NoError(t, os.WriteFile(settings, []byte(`{"othertool":true}`+"\n"), 0o644))
 			return failure
 		},
@@ -125,7 +125,7 @@ func TestRollbackStillRestoresAFileNobodyElseTouched(t *testing.T) {
 	settings := filepath.Join(root, ".claude", "settings.json")
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error { return failure },
+		BeforeMarker: func(*Report, *AgentFiles) error { return failure },
 	})
 	require.ErrorIs(t, err, failure)
 	assert.NoFileExists(t, settings)
@@ -139,7 +139,7 @@ func TestFailedProjectEnableLeavesTheLocksIgnored(t *testing.T) {
 	root := gitRepo(t)
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error { return failure },
+		BeforeMarker: func(*Report, *AgentFiles) error { return failure },
 	})
 	require.ErrorIs(t, err, failure)
 	assert.FileExists(t, filepath.Join(root, ".CLAUDE.md.punt-import.lock"), "rollback must not delete a shared lock")
@@ -168,7 +168,7 @@ func TestRollbackLeavesAnExcludeAnotherToolEdited(t *testing.T) {
 	exclude := filepath.Join(root, ".git", "info", "exclude")
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error {
+		BeforeMarker: func(*Report, *AgentFiles) error {
 			f, err := os.OpenFile(exclude, os.O_APPEND|os.O_WRONLY, 0o644)
 			require.NoError(t, err)
 			_, err = f.WriteString("/vox-rule\n")
@@ -191,7 +191,7 @@ func TestRollbackKeepsOnlyTheLockExcludeLines(t *testing.T) {
 	before := readFile(t, exclude)
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error { return failure },
+		BeforeMarker: func(*Report, *AgentFiles) error { return failure },
 	})
 	require.ErrorIs(t, err, failure)
 	got := readFile(t, exclude)
@@ -230,7 +230,7 @@ func TestRollbackLeavesAFileWhenItsLockCannotBeTaken(t *testing.T) {
 	lock := filepath.Join(root, ".claude", ".settings.json.punt-import.lock")
 	failure := errors.New("refresh failed")
 	_, err := EnableTo(root, root, Options{
-		BeforeMarker: func(*Report, func(string) error) error {
+		BeforeMarker: func(*Report, *AgentFiles) error {
 			require.NoError(t, os.Remove(lock))
 			require.NoError(t, os.Mkdir(lock, 0o755)) // cannot be opened as a lock
 			return failure
@@ -733,7 +733,7 @@ func TestEnableRollbackRemovesOnlyItsOwnImportLine(t *testing.T) {
 	dir := gitRepo(t)
 	const peer = "@.punt-labs/vox/CLAUDE.md"
 	host := filepath.Join(dir, "CLAUDE.md")
-	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(_ *Report, _ func(string) error) error {
+	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(_ *Report, _ *AgentFiles) error {
 		_, perr := claudemd.Register(host, peer)
 		require.NoError(t, perr)
 		return errors.New("later step fails")
@@ -759,9 +759,28 @@ func TestRollbackKeepsAPeersHookEditMadeRightAfterTheWrite(t *testing.T) {
 	}
 	t.Cleanup(func() { afterHooksWritten = func() {} })
 
-	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(*Report, func(string) error) error {
+	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(*Report, *AgentFiles) error {
 		return errors.New("later step fails")
 	}})
 	require.Error(t, err)
 	assert.Contains(t, readFile(t, hook), "# peer line", "the peer's edit survives the rollback")
+}
+
+// The agent-definition files a BeforeMarker callback writes are recorded from
+// the bytes it reports, never read back. A peer edits one after the write; a
+// later failure rolls back, and the peer's bytes survive.
+func TestRollbackKeepsAPeersEditToAnAgentFileTheCallbackWrote(t *testing.T) {
+	dir := gitRepo(t)
+	agent := filepath.Join(dir, ".claude", "agents", "worker.md")
+	_, err := EnableTo(dir, dir, Options{BeforeMarker: func(_ *Report, files *AgentFiles) error {
+		require.NoError(t, files.Snapshot(agent))
+		require.NoError(t, os.MkdirAll(filepath.Dir(agent), 0o755))
+		require.NoError(t, os.WriteFile(agent, []byte("generated\n"), 0o644))
+		files.Wrote(agent, []byte("generated\n"), 0o644)
+		// A peer edits the file after it was written and before the run ends.
+		require.NoError(t, os.WriteFile(agent, []byte("generated\npeer edit\n"), 0o644))
+		return errors.New("later step fails")
+	}})
+	require.Error(t, err)
+	assert.Equal(t, "generated\npeer edit\n", readFile(t, agent), "the peer's bytes survive")
 }

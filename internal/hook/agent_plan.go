@@ -166,7 +166,7 @@ func ApplyAgentPlan(p layout.Policy, plan AgentPlan) error {
 	return applyAgentPlan(p, plan, nil, nil)
 }
 
-func applyAgentPlan(p layout.Policy, plan AgentPlan, onUnmarked func(string), beforeWrite func(string) error) error {
+func applyAgentPlan(p layout.Policy, plan AgentPlan, onUnmarked func(string), obs *agentObserver) error {
 	reportAgentPlanProblems(plan)
 	if p.CheckoutRecordRoot() == "" || p.LocalRoot() == "" {
 		return fmt.Errorf("agent plan requires a repository policy")
@@ -196,14 +196,46 @@ func applyAgentPlan(p layout.Policy, plan AgentPlan, onUnmarked func(string), be
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if beforeWrite != nil {
-			if err := beforeWrite(path); err != nil {
-				return err
-			}
+		if err := obs.beforeWrite(path); err != nil {
+			return err
 		}
-		if _, err := writeAgentFileWithPolicy(p, path, file.Content); err != nil {
+		changed, err := writeAgentFileWithPolicy(p, path, file.Content)
+		if changed {
+			obs.landed(path, []byte(file.Content), 0o644)
+		}
+		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// agentObserver lets a caller that rolls back follow agent-file writes. before
+// runs ahead of a write or removal (a snapshot of the file); wrote reports the
+// bytes and mode this run installed, as the writer wrote them; removed reports
+// a file this run deleted. Every method is nil-safe, so callers that do not roll
+// back pass nil.
+type agentObserver struct {
+	before  func(path string) error
+	wrote   func(path string, data []byte, mode os.FileMode)
+	removed func(path string)
+}
+
+func (o *agentObserver) beforeWrite(path string) error {
+	if o == nil || o.before == nil {
+		return nil
+	}
+	return o.before(path)
+}
+
+func (o *agentObserver) landed(path string, data []byte, mode os.FileMode) {
+	if o != nil && o.wrote != nil {
+		o.wrote(path, data, mode)
+	}
+}
+
+func (o *agentObserver) gone(path string) {
+	if o != nil && o.removed != nil {
+		o.removed(path)
+	}
 }

@@ -434,15 +434,3 @@ func landed(err error) bool {
 	var applied *layout.InstallDurabilityError
 	return err == nil || errors.As(err, &applied)
 }
-
-// wroteByCallback notes the state of files a caller wrote through the
-// BeforeMarker callback, whose bytes this package never sees (generated agent
-// definitions). It is the one place a state is read back after the write; every
-// writer in this package reports its own bytes instead.
-func (t *fileTransaction) wroteByCallback(paths ...string) {
-	for _, p := range paths {
-		if s, err := snapshotFile(p); err == nil {
-			t.note(s)
-		}
-	}
-}
