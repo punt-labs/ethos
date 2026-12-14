@@ -68,6 +68,17 @@ func TestCheckUnclassifiedFiles_CheckSetsPass(t *testing.T) {
 	assert.NotContains(t, r.Detail, "beadle-go.yaml")
 }
 
+// TestCheckUnclassifiedFiles_CheckSetAndSnapshotPass: a committed check set and
+// its handoff snapshot are source files, so a repository with both is not warned.
+func TestCheckUnclassifiedFiles_CheckSetAndSnapshotPass(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/python-oo.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "PASS", r.Status, r.Detail)
+	assert.NotContains(t, r.Detail, "go-default.yaml")
+}
+
 func TestCheckUnclassifiedFiles_WarnsAndListsUnmatched(t *testing.T) {
 	root := t.TempDir()
 	touch(t, root, ".punt-labs/ethos/identities/bwk.yaml")
