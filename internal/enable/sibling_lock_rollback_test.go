@@ -6,10 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 )
 
@@ -33,6 +36,47 @@ func lockLitter(t *testing.T, root, path, name string) bool {
 	}
 	err := testhelpers.GitCommand("-C", root, "check-ignore", "-q", "--no-index", path).Run()
 	return err != nil
+}
+
+// Another tool (vox, quarry) appends to the same info/exclude. Ethos must wait
+// for the sibling lock of that file and read the file under it, or one of the
+// two loses its rules.
+func TestExcludeWriteWaitsForTheSiblingLock(t *testing.T) {
+	root := gitRepo(t)
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o755))
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+
+	held, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = claudemd.WithLock(exclude, func() error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+
+	done := make(chan error, 1)
+	go func() {
+		done <- ensureLocalExcludes(root, &fileTransaction{p: p}, "CLAUDE.local.md")
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("exclude was written while another tool held its lock (err=%v)", err)
+	case <-time.After(400 * time.Millisecond):
+	}
+	// The other tool's rule lands while ethos waits; ethos must keep it.
+	f, err := os.OpenFile(exclude, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	require.NoError(t, err)
+	_, err = f.WriteString("/other-tool-rule\n")
+	require.NoError(t, errors.Join(err, f.Close()))
+	close(release)
+	require.NoError(t, <-done)
+	got := readFile(t, exclude)
+	assert.Contains(t, got, "/other-tool-rule\n")
+	assert.Contains(t, got, "/CLAUDE.local.md\n")
 }
 
 // Rollback must not wipe another tool's edit: a shared file that changed after

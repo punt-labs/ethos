@@ -274,31 +274,49 @@ func ensureLocalExcludes(root string, tx *fileTransaction, targets ...string) er
 		if err != nil {
 			return err
 		}
-		if err := tx.snapshot(path); err != nil {
-			return err
-		}
-		next := tx.files[len(tx.files)-1]
-		if !next.exists {
-			next.mode = 0o644
-		} else if !next.mode.IsRegular() {
-			return fmt.Errorf("local Git exclude file %s is not a regular file", path)
-		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		next.data = bytes.Clone(next.data)
-		if len(next.data) > 0 && next.data[len(next.data)-1] != '\n' {
-			next.data = append(next.data, '\n')
-		}
-		next.data = append(next.data, strings.Join(rules, "\n")+"\n"...)
-		if err := next.replace(tx.p); err != nil {
-			return err
-		}
-		if err := layout.SyncRepositoryDestination(tx.p, path); err != nil {
-			return err
+		// vox, quarry and biff append to the same file: hold its sibling lock
+		// (the mandated name, beside it) and read it under the lock.
+		if err := claudemd.WithLock(path, func() error { return appendExcludeRules(tx, path, rules) }); err != nil {
+			return fmt.Errorf("writing %s: %w", path, err)
 		}
 	}
 	return checkLocalTargets(root, targets...)
+}
+
+// appendExcludeRules adds the rules not already present as whole lines. The
+// caller holds the file's sibling lock, so the bytes read here are current.
+func appendExcludeRules(tx *fileTransaction, path string, rules []string) error {
+	if err := tx.snapshot(path); err != nil {
+		return err
+	}
+	next := tx.files[len(tx.files)-1]
+	if !next.exists {
+		next.mode = 0o644
+	} else if !next.mode.IsRegular() {
+		return fmt.Errorf("local Git exclude file %s is not a regular file", path)
+	}
+	have := strings.Split(string(next.data), "\n")
+	var add []string
+	for _, r := range rules {
+		if !contains(have, r) {
+			add = append(add, r)
+		}
+	}
+	if len(add) == 0 {
+		return nil
+	}
+	next.data = bytes.Clone(next.data)
+	if len(next.data) > 0 && next.data[len(next.data)-1] != '\n' {
+		next.data = append(next.data, '\n')
+	}
+	next.data = append(next.data, strings.Join(add, "\n")+"\n"...)
+	if err := next.replace(tx.p); err != nil {
+		return err
+	}
+	return layout.SyncRepositoryDestination(tx.p, path)
 }
 
 func checkLocalTargets(root string, targets ...string) error {
