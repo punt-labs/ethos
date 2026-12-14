@@ -271,6 +271,7 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 	}
 	if f.commitContext {
 		opts.CommitBudget = 5 * time.Second
+		opts.BlockStaged = true // only the pre-commit seal blocks a commit on a staged copy
 	}
 	res, err := hook.SealRepoWithPolicy(p, time.Now().UTC(), opts)
 	if err != nil {

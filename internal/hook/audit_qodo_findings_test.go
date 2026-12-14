@@ -80,7 +80,7 @@ func TestSealRefusesAConflictedPublicationPath(t *testing.T) {
 	before := gitOK(t, root, "ls-files", "-s", "--", rel)
 	require.Equal(t, 2, strings.Count(before, "\n"), "stages 2 and 3: %q", before)
 
-	_, err = SealRepoWithPolicy(p, now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+	_, err = SealRepoWithPolicy(p, now, SealOptions{BlockStaged: true, StartDate: func(string) string { return "2026-11-04" }})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "resolve the merge conflict")
@@ -193,7 +193,7 @@ func (f blockFixture) publication(t *testing.T, date, chunk string) (string, str
 }
 
 func (f blockFixture) seal() (SealResult, error) {
-	return SealRepoWithPolicy(f.p, f.now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+	return SealRepoWithPolicy(f.p, f.now, SealOptions{BlockStaged: true, StartDate: func(string) string { return "2026-11-04" }})
 }
 
 // archiveListing is every file of the stream's local archive directory and its

@@ -115,13 +115,13 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	var res SealResult
 	var archives []streamArchive
 	var archiveErrors []error
-	// A staged copy the guard would change blocks the commit before the seal does
-	// anything else, so the user sees the command that unstages it first.
-	if !opts.DryRun && p.RecordMode() == layout.RecordFull {
-		// The scan is bounded by git's own deadline, not by the archival budget,
-		// and its failure is never "allow": a timeout blocks the commit. Only an
-		// index git cannot read at all is left to the publication transaction,
-		// which reports it with the right words.
+	// The pre-commit seal blocks the commit on a staged copy the guard would
+	// change before it does anything else, so the user sees the command that
+	// unstages it first. The scan is bounded by git's own deadline, not the
+	// archival budget, and its failure is never "allow". Only an index git cannot
+	// read is left to the publication transaction, which reports it with the right
+	// words. Every other caller archives first and finds the copy at publication.
+	if opts.BlockStaged && !opts.DryRun && p.RecordMode() == layout.RecordFull {
 		var unreadable *indexUnreadable
 		if err := refuseDirtyStaged(context.WithoutCancel(ctx), p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
 			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
@@ -170,6 +170,21 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		opts.beforePublication()
 	}
 	publicationCtx := context.WithoutCancel(ctx)
+	// Local archival is done and never waits on this. A staged copy the guard
+	// would change is the user's: it blocks the commit for the pre-commit seal,
+	// and for any other caller it is a warning and nothing is published. The scan
+	// runs on git's own deadline, not the archival budget, and its failure is
+	// never "allow". Only an index git cannot read is left to the publication
+	// transaction, which reports it with the right words.
+	var unreadable *indexUnreadable
+	if err := refuseDirtyStaged(publicationCtx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
+		var refusal *stagedRefusal
+		if !opts.BlockStaged && errors.As(err, &refusal) {
+			fmt.Fprintf(sealDiag, "ethos: audit seal: publication skipped, local archive retained: %s\n", refusal.skipped)
+			return res, nil
+		}
+		return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+	}
 	var publish []audit.PublicationCandidate
 	var checks []stagedCheck
 	var publicationErrors []error

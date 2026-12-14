@@ -19,6 +19,10 @@ type SealOptions struct {
 	// CommitBudget limits local archival (not required publication). Zero
 	// leaves a normal seal unbudgeted.
 	CommitBudget time.Duration
+	// BlockStaged makes a staged audit copy the guard would change fail the seal,
+	// which blocks the commit. Only the pre-commit seal sets it; any other caller
+	// archives, reports the copy as a warning and publishes nothing.
+	BlockStaged bool
 	// Out receives per-stream dry-run/verbose reporting. Nil discards it.
 	Out io.Writer
 	// StartDate returns an authoritative session start date (YYYY-MM-DD).

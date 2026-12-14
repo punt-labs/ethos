@@ -14419,9 +14419,13 @@ the work tree and never from git's rename detection. Four cases follow.
    same number of git processes for 3 sessions and 200,
    `TestStagedCopyScanCostsTheSameForAnyNumberOfSessions`,
    `TestSealBlocksAStagedAddressCopyOfAStreamOnlyTheIndexHolds`), including one
-   the user staged by hand, blocks the commit. The scan runs before the archival
-   budget starts, on git's own deadline, and a failure or timeout of it blocks
-   the commit; it is never read as "allow". The blobs are streamed from git and
+   the user staged by hand, blocks the commit of the pre-commit seal only
+   (`SealOptions.BlockStaged`). The scan runs before the archival budget starts,
+   on git's own deadline, and a failure or timeout of it blocks the commit; it is
+   never read as "allow". Any other caller (mission close, abandon, correct,
+   export, SessionEnd) archives locally first, publishes nothing while such a
+   copy is staged and reports it as a warning
+   (`TestOnlyThePreCommitSealBlocksOnAStagedCopy`). The blobs are streamed from git and
    judged one at a time, so memory holds one blob (`TestScanBlobsHoldsOneBlobAtATime`).
    The commands print each path as one POSIX-quoted word after `--`, marked
    `:(literal)` so git does not read `*`, `?` or `[` as a pattern

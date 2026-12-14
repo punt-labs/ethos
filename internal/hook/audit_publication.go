@@ -167,7 +167,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			continue
 		}
 		if f[2] != "0" {
-			return &stagedRefusal{fmt.Sprintf("%s is in a merge conflict; resolve the merge conflict first, then commit again", escapeControl(name))}
+			conflict := escapeControl(name) + " is in a merge conflict"
+			return &stagedRefusal{
+				msg:     conflict + "; resolve the merge conflict first, then commit again",
+				skipped: conflict + "; nothing was published",
+			}
 		}
 		staged[name] = treeEntry{mode: f[0], blob: f[1]}
 	}
@@ -266,7 +270,6 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		return nil
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d staged audit copy(ies) hold content the current redaction would change; the commit is blocked and nothing was changed. Unstage them (the files stay in your work tree) and commit again:", len(found))
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
 		// :(literal) names exactly this one.
@@ -277,7 +280,12 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			fmt.Fprintf(&b, "\n  git rm --cached -- %s", word) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; the user's own command is the only way out
 		}
 	}
-	return &stagedRefusal{b.String()}
+	const what = "staged audit copy(ies) hold content the current redaction would change"
+	const unstage = "Unstage them (the files stay in your work tree)"
+	return &stagedRefusal{
+		msg:     fmt.Sprintf("%d %s; the commit is blocked and nothing was changed. %s and commit again:%s", len(found), what, unstage, b.String()),
+		skipped: fmt.Sprintf("%d %s; nothing was published or changed. %s:%s", len(found), what, unstage, b.String()),
+	}
 }
 
 // listFailure wraps the failure of an index listing. Only a git that exits with
@@ -293,7 +301,10 @@ func listFailure(what string, err error) error {
 
 // stagedRefusal is a refusal the user acts on, as opposed to a failure to read
 // the index or HEAD.
-type stagedRefusal struct{ msg string }
+type stagedRefusal struct {
+	msg     string // for the pre-commit seal, which blocks the commit
+	skipped string // for any other seal, which publishes nothing and goes on
+}
 
 func (e *stagedRefusal) Error() string { return e.msg }
 
