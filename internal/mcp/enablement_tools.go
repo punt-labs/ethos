@@ -47,6 +47,12 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 	}
 	optOut := boolArg(req, "opt_out", false)
 	clear := boolArg(req, "clear_opt_out", false)
+	if enabling && optOut {
+		return mcplib.NewToolResultError("opt_out belongs to action disable, not enable"), nil
+	}
+	if !enabling && clear {
+		return mcplib.NewToolResultError("clear_opt_out belongs to action enable, not disable"), nil
+	}
 	if scope != "project" && (optOut || clear) {
 		return mcplib.NewToolResultError("opt_out and clear_opt_out require project scope"), nil
 	}

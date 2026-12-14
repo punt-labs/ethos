@@ -88,7 +88,8 @@ func WithPersonalCheckout(ctx context.Context) context.Context {
 
 // applyPersonal reads the personal mark from ctx. The steps still run: the
 // gitignore step writes the local-zone rule to .git/info/exclude instead of
-// .gitignore, and untrack-local only changes the index.
+// .gitignore, and untrack-local reports the tracked local-zone files and
+// changes nothing (a personal checkout never alters the index).
 func (o *options) applyPersonal(ctx context.Context) {
 	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
 	o.noRepository, _ = ctx.Value(noRepositoryKey{}).(bool)

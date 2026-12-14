@@ -490,3 +490,23 @@ func TestMCP_DeprecatedEnableAndDisableNamesStillWork(t *testing.T) {
 	require.False(t, callTool(t, c, "disable", nil).IsError)
 	assert.NoFileExists(t, filepath.Join(env.repo, ".punt-labs/local/ethos/enabled"))
 }
+
+// A flag that belongs to the other action is an error naming the flag and the
+// action, not a silently ignored argument.
+func TestMCP_EnablementRefusesAFlagOfTheOtherAction(t *testing.T) {
+	env := setupMCPTestEnv(t)
+	c := startMCPClient(t, env)
+	for _, tc := range []struct {
+		args map[string]interface{}
+		want []string
+	}{
+		{map[string]interface{}{"action": "enable", "scope": "project", "opt_out": true}, []string{"opt_out", "enable"}},
+		{map[string]interface{}{"action": "disable", "scope": "project", "clear_opt_out": true}, []string{"clear_opt_out", "disable"}},
+	} {
+		res := callTool(t, c, "enablement", tc.args)
+		require.True(t, res.IsError, "%v", tc.args)
+		for _, w := range tc.want {
+			assert.Contains(t, resultText(t, res), w)
+		}
+	}
+}
