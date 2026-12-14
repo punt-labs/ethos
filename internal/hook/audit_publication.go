@@ -338,21 +338,6 @@ func refuseForeignStagingIn(env []string, checkout string, guard audit.LineGuard
 // entry. It is a test seam for a concurrent staging.
 var afterClassify = func() {}
 
-// indexBlob returns the blob id the index holds for name, empty when the
-// index no longer has it.
-func indexBlob(git func(args ...string) ([]byte, error), name string) (string, error) {
-	out, err := git("ls-files", "-s", "-z", "--", name)
-	if err != nil {
-		return "", fmt.Errorf("re-reading the index entry of %s: %w", name, err)
-	}
-	// "<mode> <blob> <stage>\t<name>\x00"
-	f := strings.Fields(string(out))
-	if len(f) < 2 {
-		return "", nil
-	}
-	return f[1], nil
-}
-
 // headExists reports whether the repository has a commit. An unborn branch has
 // a HEAD that names nothing, and every staged path is then new.
 func headExists(env []string, checkout string) (bool, error) {
