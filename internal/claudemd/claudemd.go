@@ -261,16 +261,19 @@ func resolveTarget(path string) (string, os.FileMode, error) {
 		return "", 0, fmt.Errorf("stat %s: %w", abs, err)
 	}
 	if li.Mode()&os.ModeSymlink != 0 {
-		real, err := filepath.EvalSymlinks(abs)
+		real, err := followHostLink(abs)
 		if err != nil {
-			return "", 0, fmt.Errorf("resolving symlink %s: %w", abs, err)
+			return "", 0, err
 		}
 		if err := contained(abs, real); err != nil {
 			return "", 0, err
 		}
 		fi, err := os.Stat(real)
+		if os.IsNotExist(err) {
+			return real, 0o644, nil // a link to a file not created yet: write it
+		}
 		if err != nil {
-			return "", 0, fmt.Errorf("stat symlink target %s: %w", real, err)
+			return "", 0, fmt.Errorf("stat symlink target %s: %w", escapeControl(real), plainErr(err))
 		}
 		return real, fi.Mode().Perm(), nil
 	}
@@ -703,4 +706,65 @@ func isFence(content string) bool {
 // starts with a tab or four or more spaces.
 func isIndentedCode(content string) bool {
 	return strings.HasPrefix(content, "\t") || strings.HasPrefix(content, "    ")
+}
+
+// ErrLinkLoop marks a host link chain that returns to a link it already passed.
+var ErrLinkLoop = errors.New("is a link that loops back on itself")
+
+// maxLinkHops bounds the chain followed from a host link.
+const maxLinkHops = 40
+
+// followHostLink follows the chain of links from host by hand, so that a link
+// whose target does not exist yet resolves to that target (TED-15 writes it)
+// and every name in an error is escaped. The result is the final path with its
+// directory resolved; the file may not exist.
+func followHostLink(host string) (string, error) {
+	cur := host
+	seen := map[string]bool{}
+	for range maxLinkHops {
+		if seen[cur] {
+			return "", fmt.Errorf("%s %w: %s; nothing was changed", escapeControl(host), ErrLinkLoop, escapeControl(cur))
+		}
+		seen[cur] = true
+		li, err := os.Lstat(cur)
+		if os.IsNotExist(err) {
+			return resolveDir(cur)
+		}
+		if err != nil {
+			return "", fmt.Errorf("stat %s: %w", escapeControl(cur), plainErr(err))
+		}
+		if li.Mode()&os.ModeSymlink == 0 {
+			return resolveDir(cur)
+		}
+		target, err := os.Readlink(cur)
+		if err != nil {
+			return "", fmt.Errorf("reading link %s: %w", escapeControl(cur), plainErr(err))
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(cur), target)
+		}
+		cur = filepath.Clean(target)
+	}
+	return "", fmt.Errorf("%s %w: more than %d links; nothing was changed", escapeControl(host), ErrLinkLoop, maxLinkHops)
+}
+
+// resolveDir resolves the links in the directory part of p and keeps its last
+// element, which may be missing. A missing directory is refused: there is no
+// place to create the file.
+func resolveDir(p string) (string, error) {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(p))
+	if err != nil {
+		return "", fmt.Errorf("resolving directory of %s: %w", escapeControl(p), plainErr(err))
+	}
+	return filepath.Join(dir, filepath.Base(p)), nil
+}
+
+// plainErr strips the path a *fs.PathError carries, so a message that names the
+// path names it escaped.
+func plainErr(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
 }

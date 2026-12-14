@@ -300,3 +300,56 @@ func TestHostLinkIntoNestedOrBareGitDataIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// A dangling link whose target name holds a newline must not forge a line in
+// the refusal: the target is named escaped.
+func TestDanglingHostLinkRefusalEscapesTheTargetName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file name cannot contain a newline on Windows")
+	}
+	outside := physicalTempDir(t)
+	repo := physicalTempDir(t)
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink(filepath.Join(outside, "gone\nforged: line"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := Register(link, canonical)
+	require.ErrorIs(t, err, ErrLinkEscapes)
+	assert.NotContains(t, err.Error(), "\n")
+	assert.Contains(t, err.Error(), `gone\nforged: line`)
+}
+
+// TED-15: a link to a file that does not exist yet, in the host's own
+// directory, is written through: the target is created and the link stays.
+func TestDanglingHostLinkInsideTheDirectoryIsWrittenThrough(t *testing.T) {
+	repo := physicalTempDir(t)
+	link := filepath.Join(repo, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	require.NoError(t, Preflight(link, canonical))
+	changed, err := Register(link, canonical)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Contains(t, read(t, filepath.Join(repo, "AGENTS.md")), canonical)
+	got, err := os.Readlink(link)
+	require.NoError(t, err)
+	assert.Equal(t, "AGENTS.md", got, "the link itself is untouched")
+}
+
+func TestHostLinkLoopIsRefusedWithEscapedNames(t *testing.T) {
+	repo := physicalTempDir(t)
+	link := filepath.Join(repo, "CLAUDE.md")
+	other := filepath.Join(repo, "loop\nb")
+	if runtime.GOOS == "windows" {
+		t.Skip("a file name cannot contain a newline on Windows")
+	}
+	if err := os.Symlink("loop\nb", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	require.NoError(t, os.Symlink("CLAUDE.md", other))
+	_, err := Register(link, canonical)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "loop")
+	assert.NotContains(t, err.Error(), "\n")
+}
