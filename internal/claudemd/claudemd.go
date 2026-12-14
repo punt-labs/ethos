@@ -136,6 +136,11 @@ func RegisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) {
 			}
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
+		if data != nil {
+			if fi, serr := os.Stat(real); serr == nil {
+				edit.Mode = fi.Mode()
+			}
+		}
 		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			edit.Changed = errors.As(err, &applied)
@@ -237,6 +242,11 @@ func DeregisterEdit(path, line string, opts ...Option) (layout.FileEdit, error) 
 			out = append(out, l...)
 		}
 		edit.Existed, edit.Before, edit.After = data != nil, data, out
+		if data != nil {
+			if fi, serr := os.Stat(real); serr == nil {
+				edit.Mode = fi.Mode()
+			}
+		}
 		if err := writeAtomic(real, path, out, mode, phys, policies...); err != nil {
 			var applied *layout.InstallDurabilityError
 			edit.Changed = errors.As(err, &applied)

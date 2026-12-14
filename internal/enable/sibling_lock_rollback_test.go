@@ -679,3 +679,28 @@ func TestRollbackWaitsForTheLinkTargetsLock(t *testing.T) {
 	require.Error(t, err, "the hook step fails and rolls back")
 	assert.False(t, returned.Before(<-released), "rollback waited for the target's lock")
 }
+
+// A peer creates the settings file after the snapshot found it absent. The
+// rollback target is the peer's file, mode included: restoring its bytes with
+// the default mode would widen a 0600 file.
+func TestRecordTakesTheModeItSawUnderTheLock(t *testing.T) {
+	root := gitRepo(t)
+	p, err := layout.NewRepository(root, root, layout.RecordBlame)
+	require.NoError(t, err)
+	path := filepath.Join(root, "settings.json")
+	tx := fileTransaction{p: p}
+	require.NoError(t, tx.snapshot(path)) // absent
+	require.NoError(t, os.WriteFile(path, []byte("peer\n"), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte("ethos\n"), 0o600))
+	require.NoError(t, os.Chmod(path, 0o644)) // the rewrite widened it
+	require.NoError(t, tx.record(path, layout.FileEdit{
+		Path: path, Changed: true, Existed: true, Mode: 0o600,
+		Before: []byte("peer\n"), After: []byte("ethos\n"),
+	}))
+	err = errors.New("later failure")
+	tx.finish(&err)
+	assert.Equal(t, "peer\n", readFile(t, path))
+	info, serr := os.Stat(path)
+	require.NoError(t, serr)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}

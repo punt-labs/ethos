@@ -101,11 +101,18 @@ func (t *fileTransaction) record(lockHost string, e layout.FileEdit, keep ...str
 		for i := range t.files {
 			if t.files[i].path == e.Path {
 				t.files[i].data, t.files[i].exists = before, exists
+				if e.Existed && e.Mode != 0 {
+					t.files[i].mode = e.Mode
+				}
 				found = true
 			}
 		}
 		if !found {
-			t.files = append(t.files, fileSnapshot{path: e.Path, mode: mode, data: before, exists: exists})
+			snapMode := mode
+			if e.Existed && e.Mode != 0 {
+				snapMode = e.Mode
+			}
+			t.files = append(t.files, fileSnapshot{path: e.Path, mode: snapMode, data: before, exists: exists})
 		}
 	}
 	if had {
