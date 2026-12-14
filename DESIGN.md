@@ -14196,7 +14196,7 @@ is sealed and published under `record: full`.
 | delegation record and prompt | `RedactedYAMLNotify`, `delegation.go`; `PathRedactor.Content` for the prompt | `TestDelegationWriters_Redact` | record tracked, prompt local |
 | event log | `RedactRecordNotify`, `log.go` | `TestStore_Abandon_RedactsEventLog` | local (the live stream) |
 | `missions.jsonl` | `RedactRecordNotify` in `prepareTraceSummary`, `trace.go` | `TestAppendTraceSummary_Redacts` | tracked |
-| `ethos mission export` | `RedactedYAMLNotify`, `cmd/ethos/mission.go` | `TestMissionExport_RedactsLegacyRecords` | tracked |
+| `ethos mission export` | `RedactedYAMLNotify` for the contract and result, `cmd/ethos/mission.go`; `--full` adds the reflections (`RedactedYAML`), the prompts (`PathRedactor.Content`) and the event chunks (`RedactRecord`, then `guardWrite`), `internal/mission/export_trace.go` | `TestMissionExport_RedactsLegacyRecords`; `TestMissionExportFull_RedactsPlantedValues` for `--full`; `TestRealSourceMutants` removes each of the five redactors from the real source | tracked |
 | publication and provenance | `RedactPublicationSnapshot`, `internal/provenance/publish.go` | `TestPublicationRedactsSelectedRecords` (`internal/provenance`): checks the files written and the blobs staged in the index | tracked |
 | ADRs (`adr.Store.Create`, `Update`) | `Store.prepare` applies `redact.Record`, `redact.Prose` and `redact.LeakRule`, `internal/adr/repository.go` | `TestRepositoryStore_RedactsAllFreeTextAndPreservesSemantics` | tracked |
 | session audit line | `lineguard.RedactToolInputWith` (credential, path and per-tool address passes) | `TestAudit_NoToolPayloadLeaksToTheLiveFile`, `TestCLI_HookAuditLogRedactsThePayloadOnDisk` | local (the live file) |
@@ -14207,43 +14207,114 @@ is sealed and published under `record: full`.
 
 The credential pass is `redact.SecretsString`. `TestCredentialPatterns` holds
 one hit and one near miss for every family it ships, and
-`TestCredentialTable_CoversEveryFamily` parses `redact.go` so a new
-`tokenShapes` alternative or a new regexp variable without a row or a
-classification fails. Every writer builds its bytes with `NewPathRedactor`,
-which fails closed when no home directory can be named.
+`TestCredentialTable_CoversEveryFamily` parses every non-test file of package
+`redact` and finds every reference to `regexp.Compile`, `MustCompile`,
+`CompilePOSIX` or `MustCompilePOSIX`, called or held, at any depth, under any
+import name (`TestRegexpSites_FindsEveryCompiler` pins the forms), so a new
+`tokenShapes` alternative or a new pattern without a row or a classification
+fails. The writers do not all use one redactor. The mission records, the
+publication snapshot, `ethos mission export`, the audit lines, the audit
+sentinels and the legacy-audit migration build their bytes with
+`NewPathRedactor` (through `RedactRecordNotify`, `PathRedactor.Content` and
+`Body`, `lineguard.RedactToolInputQuiet`, `redactReason` or
+`auditimport.RedactLegacyLines`), which fails closed when no home directory can
+be named. ADRs (`Store.prepare`), `autorepair.WriteStamp` and
+`autorepair.FileLog.Logf` use `redact.Record` or `redact.Prose` and take no home
+lookup: they strip credentials, addresses and the home path forms `Prose`
+knows, and they have no fail-closed branch for a missing home directory.
 
 `TestTrackedWritersAreRedacted` is the coverage invariant: a routing check,
-not a byte check. It parses the non-test Go source of `cmd`, `internal` and
-`plugin`. A function is a writer when it refers to an `os` file-creating
-primitive, called or held as a value (`WriteFile`, `OpenFile`, `Create`,
-`CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`), writes to an `*os.File`
-it holds (`Write`, `WriteString`, `WriteAt`, `ReadFrom`, `io.Copy`,
-`io.WriteString`), or calls a registered sink. This includes package-level
-`var x = func(...)` and `var x = os.Rename`. An unregistered writer must call a
-redaction choke point, and the data argument of each write must be made only
-of choke-point output and literals: one raw operand in a concatenation, or in
-an `append`, makes the whole argument raw. Choke points are qualified by
-package, or by receiver type for a method, so a `Content` method on another
-type does not count. A function that opens a file but writes through nothing
-the scan recognizes fails. A helper that passes a payload argument on is
-registered with that argument's index, and then each of its callers is checked
-instead. Functions registered `exempt`, `guardOnly` or `downstream` carry a
-reason and are not checked for data flow; `guardOnly` entries are the places
-the scan cannot follow the bytes (a field assignment, a callback, a multiple
-return) and each names why. `TestCheckWriters_Mutants` and
-`TestCheckWriters_BypassMutants` fail for a stray write, a removed redactor
-call, a hollowed-out redaction function, and each of eight bypass shapes the
-invariant review found.
+not a byte check. It type-checks every non-test package of `cmd`, `internal`
+and `plugin` with `go/packages`, once for each of `GOOS` linux, darwin and
+windows (with `CGO_ENABLED=0`), and fails when any package does not type-check.
+It identifies a function, a method, a variable and a file by its `go/types`
+object, never by the spelling of a name, so an alias, a shadowing local, a
+parenthesis or a method of the same name on another type changes nothing.
 
-What the invariant does not prove: the bytes are redacted (the tests in the
-table do); that a registered `exempt` or `guardOnly` reason is true; any write
-made through `fmt.Fprint*`, `bufio`, a `json.Encoder`, a subprocess or a
-function value the scan cannot name; type identity beyond the bare type name
-(a method is matched as `PathRedactor.Body` whatever its package); a
-redaction applied by assigning to a struct field and then marshaling it; the
-order of assignments to one variable (any assignment from a choke point makes
-a variable redacted unless it was declared `var x T`); or a writer in a file
-that is not Go, such as a hook script.
+A function is a writer when it refers to a function that creates or changes a
+file, called or held as a value and called later: `os.WriteFile`, `OpenFile`,
+`Create`, `CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`, `CopyFS`, the
+`*os.Root` methods `Create`, `OpenFile`, `WriteFile`, `Rename`, `Symlink`,
+`Link`, and a package-level `var x = os.Rename`. It is a writer when it calls
+`Write`, `WriteString`, `WriteAt` or `ReadFrom` on any expression whose type is
+`*os.File` (a field, a returned file, `os.NewFile`, an indexed element, a
+parenthesized value) or on a `*bufio.Writer` over one, or uses `io.Copy`,
+`io.CopyN`, `io.CopyBuffer`, `io.WriteString`, `fmt.Fprint*` or an
+`io.WriterTo`'s `WriteTo` into such a writer; or when it calls a registered
+sink. `os.Stdout`, `os.Stderr` and `os.Stdin` are the terminal and not files. A
+call through a variable that holds a function (`wf := os.WriteFile`, a method
+expression `(*os.File).Write`) is a call of that function.
+
+An unregistered writer must call a redaction choke point, and the data of each
+write must flow from one. Data flow joins: a literal is neutral, a choke-point
+call is redacted, and anything else (a parameter, a field, a call of an
+unregistered function) is raw; an expression is as raw as its rawest operand,
+including a call's receiver and every argument, an `append`, a conversion and
+a composite literal. A call of a function literal is as redacted as the values
+the literal returns. A variable is as redacted as its last assignment in a
+block that encloses the read, joined with every later assignment in another
+block and with those that follow the read inside a loop, so reassigning raw
+bytes after a redaction makes them raw. A store into an element or a field and a
+method call on a local value (`buf.Write(raw)`) add to the variable. A struct
+that carries file contents (`mission.TrackedFile`) is as redacted as its `Data`
+field, and every construction of one in the module must be fed by a choke
+point; that is what reaches the `--full` export's prompts, reflections and
+event chunks. Choke points are named by `types.Func`, with package directory
+and receiver type, so `internal/mission.PathRedactor.Content` is not a
+`Content` method of another type. A function that opens a file but writes
+through nothing the scan recognizes fails.
+
+A helper that passes a payload argument on is registered with that argument's
+index (a variadic parameter takes every argument from it on), and then each of
+its callers is checked instead; `cmd/ethos.writeExport` is registered this way
+because the export hands `Store.WriteExportFiles` to it as a value, and a
+function that holds a registered sink as a value is itself a writer that must
+be registered. Functions registered `exempt`, `guardOnly` or `downstream` carry
+a reason and are not checked for data flow, and an entry whose function takes
+file contents as a parameter must say, in a reason containing "payload from",
+where they come from. `guardOnly` entries are the places the scan cannot follow
+the bytes (a field assignment, a callback, a multiple return) and each names
+why. `TestCheckWriters_Mutants` and `TestCheckWriters_BypassMutants` fail for a
+stray write, a removed redactor call, a hollowed-out redaction function and each
+of 47 bypass shapes, among them the 26 variants of the invariant re-review;
+`TestOutcomeWriterCheckpointsDetectRemovedCalls`,
+`TestPublicationHelperCallersRequireGuardedPayload` and `TestRealSourceMutants`
+edit the real source (an `Overlay` of the real packages, which still has to
+type-check) to remove a call, add a raw caller of a registered helper, or
+replace each of the export's five redactors, and require the scan to report it.
+
+What the invariant does not prove, exactly:
+
+- That the bytes are redacted: the tests in the table do.
+- That a registered `exempt`, `guardOnly` or `downstream` reason is true. A
+  reason is an assertion, and the byte tests named in them are the proof.
+- Reflection, `unsafe`, cgo and assembly: a write through `reflect` calls, an
+  `unsafe.Pointer` cast of a file, a cgo call or an assembly routine. The load
+  uses `CGO_ENABLED=0`.
+- Subprocesses and other languages: `os/exec`, a shell redirection, `git`, an
+  editor, a hook script or any writer that is not Go.
+- A write whose destination is not a file type the scan can see: an
+  `io.Writer` or `io.WriteCloser` parameter, field, channel element or return
+  that holds a file but is never visibly assigned one; a `json.Encoder`,
+  `yaml.Encoder` or `csv.Writer` over a file; `syscall.Write`, `unix.Pwrite`,
+  mmap; a file reopened through `/proc/self/fd`.
+- Data that leaves a variable by a path the flow rules do not follow: a field of
+  a struct other than a payload struct (`s.buf = Prose(x)` in one function and
+  a write of `s.buf` in another is raw, so it fails and does not pass
+  silently); a channel; a package-level variable; a closure reached through a
+  field, a parameter or a map; an element read back by an index or a key that is
+  unrelated to the store.
+- Aliasing: two names for one slice (`b2 := b`, then a store through `b2` after
+  the redaction), and a callee that changes its argument in place.
+- Feasibility: the last-assignment rule follows source order and block nesting,
+  so a `goto`, a labelled `continue` or a `defer` that reassigns after the write
+  is judged by where it appears.
+- A call through a function value from a parameter, field, map or channel: it is
+  an unknown call, as raw as its arguments and receiver, and it is not a write.
+  A registered sink passed to such a function is caught only because the
+  function that holds the sink must itself be registered.
+- Platforms and build tags other than linux, darwin and windows without cgo, and
+  test files, which are not production writers.
 
 Audit addresses: `lineguard.RedactSensitiveContent` sweeps addresses from every
 string and every object key of every tool's input, at any depth and under any
