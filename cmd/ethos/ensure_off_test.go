@@ -99,6 +99,7 @@ func TestRepairModeAgreesBetweenCLIAndMCP(t *testing.T) {
 		{"locally disabled", map[string]string{resolve.LocalDisabledFile: ""}, "none"},
 		{"project enabled", map[string]string{resolve.ProjectEnabledFile: ""}, "full"},
 		{"personally enabled", map[string]string{resolve.LocalEnabledFile: ""}, "personal"},
+		{"personal marker plus legacy block", map[string]string{resolve.LocalEnabledFile: "", ".gitignore": "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"}, "personal"},
 		{"legacy block", map[string]string{".gitignore": "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"}, "full"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

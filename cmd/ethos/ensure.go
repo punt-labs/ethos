@@ -101,8 +101,9 @@ type offKey struct{}
 //     through .git/info/exclude, no tracked file is written);
 //   - off, opted out, or a marker that cannot be read: no repository write
 //     (TED-23, TED-37); the global pass still runs. An unreadable marker is
-//     logged once. A repo with no marker whose .gitignore still holds the old
-//     managed block keeps the full conversion.
+//     logged once. Only a checkout with no marker at all whose .gitignore still
+//     holds the old managed block keeps the full conversion: a personal marker
+//     never gets it, because the conversion rewrites a tracked file (TED-8).
 func repairContext(ctx context.Context, checkout string) context.Context {
 	state, err := resolve.EffectiveEnablement(checkout)
 	if err != nil {
@@ -116,17 +117,17 @@ func repairContext(ctx context.Context, checkout string) context.Context {
 	case !state.Enabled && state.DecidingFile != "":
 		return off(ctx) // opted out or locally disabled
 	}
+	if state.Enabled {
+		return autorepair.WithPersonalCheckout(ctx) // a personal marker only
+	}
 	legacy, err := enable.HasLegacyGitignoreBlock(checkout)
 	if err != nil {
 		processLogger.Warn("repository repair skipped: .gitignore cannot be read",
 			"checkout", checkout, "error", err.Error())
 		return off(ctx)
 	}
-	switch {
-	case legacy:
+	if legacy {
 		return ctx
-	case state.Enabled:
-		return autorepair.WithPersonalCheckout(ctx)
 	}
 	return off(ctx)
 }

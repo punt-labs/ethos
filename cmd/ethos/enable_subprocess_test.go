@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
@@ -226,16 +227,53 @@ func TestCLI_LegacyGitignoreBlockIsStillConverted(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
-	se := enableSubprocessRepo(t)
-	legacy := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
-	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".gitignore"), []byte(legacy), 0o644))
-	_, stderr, code := runCLI(t, se, "enable")
-	require.Equal(t, 0, code, stderr)
-	runCLI(t, se, "whoami")
-	data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
-	require.NoError(t, err)
-	require.Contains(t, string(data), ".punt-labs/local/")
-	require.NotContains(t, string(data), "DES-058 live zone")
+	const legacy = "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"
+	setup := func(t *testing.T) *cliSubprocessEnv {
+		se := enableSubprocessRepo(t)
+		require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".gitignore"), []byte(legacy), 0o644))
+		id := filepath.Join(se.repo, ".punt-labs", "ethos", "identities", "x.yaml")
+		require.NoError(t, os.MkdirAll(filepath.Dir(id), 0o755))
+		require.NoError(t, os.WriteFile(id, []byte("name: X\nhandle: x\nkind: human\n"), 0o644))
+		gitRunEnv(t, se.repo, se.env, "add", ".gitignore", ".punt-labs")
+		gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+		return se
+	}
+	gitignore := func(t *testing.T, se *cliSubprocessEnv) string {
+		data, err := os.ReadFile(filepath.Join(se.repo, ".gitignore"))
+		require.NoError(t, err)
+		return string(data)
+	}
+
+	// TED-8: a bare enable changes no tracked file. A personal marker plus the
+	// old block is personal repair, never the conversion.
+	t.Run("a bare enable leaves the tracked .gitignore alone", func(t *testing.T) {
+		se := setup(t)
+		_, stderr, code := runCLI(t, se, "enable")
+		require.Equal(t, 0, code, stderr)
+		runCLI(t, se, "whoami")
+		assert.Equal(t, legacy, gitignore(t, se))
+		status := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=no")
+		status.Env = se.env
+		out, err := status.CombinedOutput()
+		require.NoError(t, err, string(out))
+		assert.Empty(t, strings.TrimSpace(string(out)), "no tracked file changed")
+	})
+	t.Run("no marker converts it", func(t *testing.T) {
+		se := setup(t)
+		runCLI(t, se, "identity", "list")
+		data := gitignore(t, se)
+		require.Contains(t, data, ".punt-labs/local/")
+		require.NotContains(t, data, "DES-058 live zone")
+	})
+	t.Run("project scope converts it", func(t *testing.T) {
+		se := setup(t)
+		_, stderr, code := runCLI(t, se, "enable", "--scope", "project")
+		require.Equal(t, 0, code, stderr)
+		runCLI(t, se, "whoami")
+		data := gitignore(t, se)
+		require.Contains(t, data, ".punt-labs/local/")
+		require.NotContains(t, data, "DES-058 live zone")
+	})
 }
 
 // PL-1843: enable must not run redaction over tracked mission records. A row
