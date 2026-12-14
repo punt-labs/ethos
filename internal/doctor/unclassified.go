@@ -95,14 +95,15 @@ type scan struct {
 	skipped   map[string]bool // why a path was not scanned
 	notes     map[string]bool // one-line findings about the hooks directory
 	misplaced map[string]bool // recognized local data physically in source
+	orphans   map[string]bool // snapshots whose check set is absent
 	zones     int             // zones that existed and were walked
 }
 
 func newScan() *scan {
-	return &scan{files: map[string]bool{}, skipped: map[string]bool{}, notes: map[string]bool{}, misplaced: map[string]bool{}}
+	return &scan{files: map[string]bool{}, skipped: map[string]bool{}, notes: map[string]bool{}, misplaced: map[string]bool{}, orphans: map[string]bool{}}
 }
 
-func (s *scan) clean() bool { return len(s.files)+len(s.skipped)+len(s.notes) == 0 }
+func (s *scan) clean() bool { return len(s.files)+len(s.skipped)+len(s.notes)+len(s.orphans) == 0 }
 
 // detail renders the findings: the unclassified files with their count, then
 // what was not scanned, then the hooks-directory lines.
@@ -119,6 +120,9 @@ func (s *scan) detail() string {
 			count = "1 file matches"
 		}
 		parts = append(parts, fmt.Sprintf("%s no entry of the path-class table: %s%s", count, strings.Join(listed, ", "), more))
+	}
+	if orphans := sortedKeys(s.orphans); len(orphans) > 0 {
+		parts = append(parts, "snapshot without a check set, never read: "+strings.Join(orphans, ", "))
 	}
 	if skipped := sortedKeys(s.skipped); len(skipped) > 0 {
 		parts = append(parts, "not scanned: "+strings.Join(skipped, ", "))
@@ -211,6 +215,8 @@ func (s *scan) walkZone(table []layout.Entry, root, zone string) (bool, error) {
 		}
 		if _, _, ok := layout.ClassifyIn(table, rel); !ok {
 			s.files[rel] = true
+		} else if set, orphan := orphanSnapshot(root, rel); orphan {
+			s.orphans[rel+" (no "+set+")"] = true
 		}
 		if layout.MisplacedLocal(rel) {
 			s.misplaced[rel] = true
@@ -282,4 +288,20 @@ func dropSameFile(files map[string]bool, root string, info os.FileInfo) error {
 		}
 	}
 	return nil
+}
+
+// orphanSnapshot reports whether rel is a handoff snapshot,
+// .punt-labs/ethos/checks/snapshots/<slug>.yaml, whose check set
+// .punt-labs/ethos/checks/<slug>.yaml does not exist under root. It returns
+// the missing check set's path. checkset.LayeredStore reads a snapshot only for
+// an existing set, so an orphan is never used.
+func orphanSnapshot(root, rel string) (set string, orphan bool) {
+	const dir = ".punt-labs/ethos/checks/snapshots/"
+	slug, ok := strings.CutSuffix(strings.TrimPrefix(rel, dir), ".yaml")
+	if !strings.HasPrefix(rel, dir) || !ok || strings.Contains(slug, "/") {
+		return "", false
+	}
+	set = ".punt-labs/ethos/checks/" + slug + ".yaml"
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(set)))
+	return set, errors.Is(err, fs.ErrNotExist)
 }

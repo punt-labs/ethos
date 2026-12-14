@@ -72,7 +72,7 @@ func TestCheckUnclassifiedFiles_CheckSetsPass(t *testing.T) {
 // its handoff snapshot are source files, so a repository with both is not warned.
 func TestCheckUnclassifiedFiles_CheckSetAndSnapshotPass(t *testing.T) {
 	root := repoTemp(t)
-	touch(t, root, ".punt-labs/ethos/checks/python-oo.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/go-default.yaml")
 	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
 	r := CheckUnclassifiedFiles(root)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
@@ -510,4 +510,21 @@ func TestCheckUnclassifiedFiles_SealCursorIsClassified(t *testing.T) {
 	touch(t, root, ".punt-labs/local/ethos/cursors/seal-0123abcd.json")
 	r := CheckUnclassifiedFiles(root)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
+}
+
+// TestCheckUnclassifiedFiles_OrphanSnapshotWarns: a snapshot is read only for
+// an existing check set of the same slug, so one without it (renamed or
+// deleted set, a typo) is classified but dead, and the check says so.
+func TestCheckUnclassifiedFiles_OrphanSnapshotWarns(t *testing.T) {
+	root := repoTemp(t)
+	touch(t, root, ".punt-labs/ethos/checks/go-default.yaml")
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-default.yaml")
+	assert.Equal(t, "PASS", CheckUnclassifiedFiles(root).Status)
+
+	touch(t, root, ".punt-labs/ethos/checks/snapshots/go-defualt.yaml")
+	r := CheckUnclassifiedFiles(root)
+	assert.Equal(t, "WARN", r.Status, r.Detail)
+	assert.Contains(t, r.Detail, ".punt-labs/ethos/checks/snapshots/go-defualt.yaml")
+	assert.Contains(t, r.Detail, ".punt-labs/ethos/checks/go-defualt.yaml")
+	assert.NotContains(t, r.Detail, "snapshots/go-default.yaml")
 }
