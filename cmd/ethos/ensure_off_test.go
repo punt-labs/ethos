@@ -171,3 +171,107 @@ func TestCLI_HeldExcludeLockDoesNotHangACommand(t *testing.T) {
 	require.NoError(t, ctx.Err(), "the command hung on the held lock")
 	assert.Less(t, time.Since(start), 15*time.Second)
 }
+
+// plantDamagedChunk writes the sealed audit chunk the repair step replaces: its
+// bytes do not decode. It returns the path and the bytes.
+func plantDamagedChunk(t *testing.T, repo string) (string, []byte) {
+	t.Helper()
+	src, err := filepath.Glob("../../internal/autorepair/testdata/damage/corrupt-sealed-chunk/repo/.punt-labs/local/ethos/trace/sessions/*/audit-*.jsonl")
+	require.NoError(t, err)
+	require.Len(t, src, 1)
+	body, err := os.ReadFile(src[0])
+	require.NoError(t, err)
+	rel := filepath.Join(".punt-labs", "local", "ethos", "trace", "sessions", filepath.Base(filepath.Dir(src[0])), filepath.Base(src[0]))
+	dst := filepath.Join(repo, rel)
+	require.NoError(t, os.MkdirAll(filepath.Dir(dst), 0o755))
+	require.NoError(t, os.WriteFile(dst, body, 0o600))
+	return dst, body
+}
+
+// Every repair entry point follows repairContext's decision: the SessionStart
+// hook builds its own repair environment, and where ethos is off it must not
+// replace a damaged audit chunk. A shared-enabled checkout does repair it, so
+// the fixture is one the repair really changes.
+func TestCLI_SessionStartDoesNotRepairWhereEthosIsOff(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	payload := `{"session_id":"off-s1","hook_event_name":"SessionStart"}`
+	for _, tc := range []struct {
+		name     string
+		files    map[string]string
+		repaired bool
+	}{
+		{"opted out", map[string]string{".punt-labs/ethos/opt-out": ""}, false},
+		{"never enabled", map[string]string{".punt-labs/ethos/identities/x.yaml": "name: X\nhandle: x\nkind: human\n"}, false},
+		{"locally disabled", map[string]string{resolve.ProjectEnabledFile: "", resolve.LocalDisabledFile: ""}, false},
+		{"shared enabled", map[string]string{resolve.ProjectEnabledFile: ""}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			se := enableSubprocessRepo(t)
+			for rel, body := range tc.files {
+				p := filepath.Join(se.repo, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, []byte(body), 0o644))
+			}
+			gitRunEnv(t, se.repo, se.env, "add", ".")
+			gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+			chunk, before := plantDamagedChunk(t, se.repo)
+			status, exclude, gitignore := repoState(t, se)
+
+			runHookIn(t, se, se.repo, "session-start", payload)
+
+			after, err := os.ReadFile(chunk)
+			if tc.repaired {
+				assert.True(t, err != nil || !bytes.Equal(before, after), "the repair replaces the damaged chunk where ethos is on")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, string(before), string(after), "the damaged chunk is byte-identical")
+			status2, exclude2, gitignore2 := repoState(t, se)
+			assert.Equal(t, status, status2, "git status changed")
+			assert.Equal(t, exclude, exclude2, ".git/info/exclude changed")
+			assert.Equal(t, gitignore, gitignore2, ".gitignore appeared")
+		})
+	}
+}
+
+// The session-start repair builds its own environment; fed an opted-out
+// checkout it must repair nothing there.
+func TestRepairSessionsFollowsTheOffDecision(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		marker   string
+		repaired bool
+	}{
+		{"opted out", resolve.ProjectOptOutFile, false},
+		{"never enabled", "", false},
+		{"locally disabled", resolve.LocalDisabledFile, false},
+		{"shared enabled", resolve.ProjectEnabledFile, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			dir := t.TempDir()
+			dir, err := filepath.EvalSymlinks(dir)
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, ".git"), 0o755))
+			if tc.marker != "" {
+				p := filepath.Join(dir, filepath.FromSlash(tc.marker))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, nil, 0o644))
+			}
+			chunk, before := plantDamagedChunk(t, dir)
+			loc := resolve.Located{Store: dir, Checkout: dir}
+
+			_, _ = repairSessions(loc)(context.Background())
+
+			after, err := os.ReadFile(chunk)
+			if tc.repaired {
+				assert.True(t, err != nil || !bytes.Equal(before, after), "repaired where ethos is on")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, string(before), string(after), "the damaged chunk is byte-identical where ethos is off")
+		})
+	}
+}

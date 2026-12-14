@@ -218,7 +218,7 @@ func repairSessions(loc resolve.Located) func(ctx context.Context) (int, error) 
 			return 0, nil
 		}
 		defer release()
-		env, err := autorepair.HookEnv(loc, global, processLogger)
+		env, err := autorepair.HookEnv(sessionRepairRoots(ctx, loc), global, processLogger)
 		if err != nil {
 			return 0, fmt.Errorf("building the repair environment: %w", err)
 		}
@@ -502,4 +502,18 @@ func peekSessionID(data []byte) string {
 		return ""
 	}
 	return probe.SessionID
+}
+
+// sessionRepairRoots is the repository the session-start repair may touch: the
+// located roots where ethos is on, none where it is off, by the same decision
+// every other repair entry point makes (repairContext). The global pass runs
+// either way.
+func sessionRepairRoots(ctx context.Context, loc resolve.Located) resolve.Located {
+	if loc.Checkout == "" {
+		return loc
+	}
+	if off, _ := repairContext(ctx, loc.Checkout).Value(offKey{}).(bool); off {
+		return resolve.Located{}
+	}
+	return loc
 }
