@@ -81,3 +81,25 @@ func TestNoticeEscapesControlCharactersInPaths(t *testing.T) {
 		assert.True(t, strings.HasPrefix(l, "ethos: audit seal: "), "every line is the seal's own: %q", l)
 	}
 }
+
+// TestRowsOnlyInAFrozenLegacyWorkTreeLogAreReportedOnce: a flagged row of a
+// frozen legacy audit.jsonl in the publication tree is not carried into the
+// private archive either. The seal says it exists only in that file, once.
+func TestRowsOnlyInAFrozenLegacyWorkTreeLogAreReportedOnce(t *testing.T) {
+	f := newBlockFixture(t)
+	file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-04-s", "audit.jsonl")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(300)), 0o600))
+
+	res, err := f.seal()
+	require.NoError(t, err)
+
+	n := res.Notice()
+	assert.Contains(t, n, "not archived")
+	assert.Contains(t, n, "exist only in the work-tree copy "+file)
+	require.NoError(t, res.Acknowledge())
+
+	res, err = f.seal()
+	require.NoError(t, err)
+	assert.NotContains(t, res.Notice(), "not archived", "reported once")
+}
