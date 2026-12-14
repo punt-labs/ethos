@@ -1,0 +1,171 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"github.com/punt-labs/ethos/v4/internal/claudemd"
+	"log/slog"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/mcp"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
+	"github.com/spf13/cobra"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
+)
+
+// repoState is what a command must leave alone where ethos is off: the paths
+// git reports, the exclude file, and the absence of .gitignore.
+func repoState(t *testing.T, se *cliSubprocessEnv) (status, exclude string, gitignore bool) {
+	t.Helper()
+	cmd := testhelpers.GitCommand("-C", se.repo, "status", "--porcelain", "--untracked-files=all")
+	cmd.Env = se.env
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	data, err := os.ReadFile(filepath.Join(se.repo, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	_, statErr := os.Stat(filepath.Join(se.repo, ".gitignore"))
+	return string(out), string(data), statErr == nil
+}
+
+// TED-23 and TED-37: where ethos is off or opted out, no command writes into
+// the repository: no exclude, no untrack, no .gitignore, no notice.
+func TestCLI_OffRepositoryIsNotWritten(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+	}{
+		{"opted out", map[string]string{".punt-labs/ethos/opt-out": ""}},
+		{"never enabled", map[string]string{
+			".punt-labs/ethos/identities/x.yaml": "name: X\nhandle: x\nkind: human\n",
+			".punt-labs/local/ethos/tracked.txt": "local\n",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			se := enableSubprocessRepo(t)
+			for rel, body := range tc.files {
+				p := filepath.Join(se.repo, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, []byte(body), 0o644))
+			}
+			gitRunEnv(t, se.repo, se.env, "add", "-f", ".")
+			gitRunEnv(t, se.repo, se.env, "commit", "-q", "-m", "init", "--no-verify")
+			status, exclude, gitignore := repoState(t, se)
+
+			for range 2 {
+				_, stderr, _ := runCLI(t, se, "identity", "list")
+				assert.Empty(t, stderr, "no repair notice where ethos is off")
+			}
+			status2, exclude2, gitignore2 := repoState(t, se)
+			assert.Equal(t, status, status2, "git status changed")
+			assert.Equal(t, exclude, exclude2, ".git/info/exclude changed")
+			assert.Equal(t, gitignore, gitignore2, ".gitignore appeared")
+		})
+	}
+}
+
+// The MCP gate and the CLI gate choose the repair mode with one rule, and an
+// unreadable marker means no repository write, logged once.
+func TestRepairModeAgreesBetweenCLIAndMCP(t *testing.T) {
+	var got string
+	old, oldLog := ensureStorage, processLogger
+	ensureStorage = func(ctx context.Context, _ resolve.Located, _ string) (autorepair.Result, error) {
+		got = autorepair.Mode(ctx)
+		return autorepair.Result{}, nil
+	}
+	t.Cleanup(func() { ensureStorage, processLogger = old, oldLog })
+
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"never enabled", nil, "none"},
+		{"opted out", map[string]string{resolve.ProjectOptOutFile: ""}, "none"},
+		{"locally disabled", map[string]string{resolve.LocalDisabledFile: ""}, "none"},
+		{"project enabled", map[string]string{resolve.ProjectEnabledFile: ""}, "full"},
+		{"personally enabled", map[string]string{resolve.LocalEnabledFile: ""}, "personal"},
+		{"legacy block", map[string]string{".gitignore": "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/**/*.ethos-tmp*\n"}, "full"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for rel, body := range tc.files {
+				p := filepath.Join(dir, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+				require.NoError(t, os.WriteFile(p, []byte(body), 0o644))
+			}
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, ".punt-labs"), 0o755))
+			roots := &repoRoots{Located: resolve.Located{Store: dir, Checkout: dir}}
+
+			got = "skipped"
+			ensureForCommand(&cobra.Command{Use: "x"}, roots)
+			cli := got
+			got = "none" // the MCP gate skips the pass entirely where ethos is off
+			ensureForServe(context.Background(), mcp.StoreLocation{Root: dir, Checkout: dir})
+			assert.Equal(t, tc.want, cli, "CLI mode")
+			assert.Equal(t, cli, got, "MCP mode differs from CLI mode")
+		})
+	}
+
+	t.Run("unreadable marker", func(t *testing.T) {
+		dir := t.TempDir()
+		locked := filepath.Join(dir, ".punt-labs")
+		require.NoError(t, os.MkdirAll(locked, 0o755))
+		require.NoError(t, os.Chmod(locked, 0))
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		if _, err := resolve.EffectiveEnablement(dir); err == nil {
+			t.Skip("directory permissions are not enforced")
+		}
+		var logs bytes.Buffer
+		processLogger = slog.New(slog.NewTextHandler(&logs, nil))
+		got = "skipped"
+		ensureForCommand(&cobra.Command{Use: "x"}, &repoRoots{Located: resolve.Located{Store: dir, Checkout: dir}})
+		assert.Equal(t, "none", got)
+		assert.Equal(t, 1, strings.Count(logs.String(), "repository repair skipped"), logs.String())
+	})
+}
+
+// A held exclude lock (vox, quarry, biff share it) must not hang a command: the
+// guard gives up at the step budget and the command still answers.
+func TestCLI_HeldExcludeLockDoesNotHangACommand(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	se := enableSubprocessRepo(t)
+	_, stderr, code := runCLI(t, se, "enable")
+	require.Equal(t, 0, code, stderr)
+	runCLI(t, se, "whoami") // lets the first repair finish and write its stamp
+	exclude := filepath.Join(se.repo, ".git", "info", "exclude")
+	require.NoError(t, os.WriteFile(exclude, nil, 0o644)) // the guard now has work
+
+	held, release := make(chan struct{}), make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = claudemd.WithLock(exclude, func() error { close(held); <-release; return nil })
+	}()
+	<-held
+	defer func() { close(release); <-done }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ethosBinary, "identity", "list")
+	cmd.Dir = se.repo
+	cmd.Env = withForcedNotUnderClaudeCode(se.env)
+	start := time.Now()
+	_ = cmd.Run()
+	require.NoError(t, ctx.Err(), "the command hung on the held lock")
+	assert.Less(t, time.Since(start), 15*time.Second)
+}

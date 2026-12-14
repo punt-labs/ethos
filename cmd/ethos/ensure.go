@@ -77,38 +77,70 @@ func ensureForServe(ctx context.Context, loc mcp.StoreLocation) string {
 	return res.Line()
 }
 
+// serveRepairContext chooses the MCP repair mode with the same rule the CLI
+// uses (repairContext). Where ethos is off the MCP server runs no repair at
+// all, as before; the CLI still runs the global pass.
 func serveRepairContext(ctx context.Context, checkout string) (context.Context, bool) {
 	if checkout == "" {
 		return ctx, true
 	}
-	state, err := resolve.EffectiveEnablement(checkout)
-	if err != nil || !state.Enabled {
+	ctx = repairContext(ctx, checkout)
+	if off, _ := ctx.Value(offKey{}).(bool); off {
 		return ctx, false
-	}
-	if state.DecidingFile == resolve.LocalEnabledFile {
-		ctx = autorepair.WithPersonalCheckout(ctx)
 	}
 	return ctx, true
 }
 
-// personalUnlessShared marks the checkout personal unless the repository has
-// the shared marker: TED-8 says a repo that has not committed to ethos gets no
-// tracked-file write from any command, and the local zone is excluded through
-// .git/info/exclude instead. An unreadable marker counts as not shared.
-func personalUnlessShared(ctx context.Context, r *repoRoots) context.Context {
+type offKey struct{}
+
+// repairContext picks how much of the repository pass a checkout gets, from
+// whether ethos is on there:
+//
+//   - the shared marker decides: the full repair;
+//   - only a personal marker: personal repair (the local zone is excluded
+//     through .git/info/exclude, no tracked file is written);
+//   - off, opted out, or a marker that cannot be read: no repository write
+//     (TED-23, TED-37); the global pass still runs. An unreadable marker is
+//     logged once. A repo with no marker whose .gitignore still holds the old
+//     managed block keeps the full conversion.
+func repairContext(ctx context.Context, checkout string) context.Context {
+	state, err := resolve.EffectiveEnablement(checkout)
+	if err != nil {
+		processLogger.Warn("repository repair skipped: the enablement marker cannot be read",
+			"checkout", checkout, "error", err.Error())
+		return off(ctx)
+	}
+	switch {
+	case state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile:
+		return ctx
+	case !state.Enabled && state.DecidingFile != "":
+		return off(ctx) // opted out or locally disabled
+	}
+	legacy, err := enable.HasLegacyGitignoreBlock(checkout)
+	if err != nil {
+		processLogger.Warn("repository repair skipped: .gitignore cannot be read",
+			"checkout", checkout, "error", err.Error())
+		return off(ctx)
+	}
+	switch {
+	case legacy:
+		return ctx
+	case state.Enabled:
+		return autorepair.WithPersonalCheckout(ctx)
+	}
+	return off(ctx)
+}
+
+func off(ctx context.Context) context.Context {
+	return context.WithValue(autorepair.WithoutRepository(ctx), offKey{}, true)
+}
+
+// repairMode is the CLI's mode for r: the same choice the MCP server makes.
+func repairMode(ctx context.Context, r *repoRoots) context.Context {
 	if r.CheckoutErr != nil || r.Checkout == "" {
 		return ctx
 	}
-	state, err := resolve.EffectiveEnablement(r.Checkout)
-	if err == nil && state.Enabled && state.DecidingFile == resolve.ProjectEnabledFile {
-		return ctx
-	}
-	// A repo with no marker whose .gitignore still holds the old managed block
-	// keeps the full conversion.
-	if enable.HasLegacyGitignoreBlock(r.Checkout) {
-		return ctx
-	}
-	return autorepair.WithPersonalCheckout(ctx)
+	return repairContext(ctx, r.Checkout)
 }
 
 // ensureForCommand runs the repair gate for cmd against r and returns the
@@ -134,7 +166,7 @@ func ensureForCommand(cmd *cobra.Command, r *repoRoots) *repoRoots {
 			return r
 		}
 	}
-	ctx = personalUnlessShared(ctx, r)
+	ctx = repairMode(ctx, r)
 	ensure := ensureStorage
 	if cmd.CommandPath() == "ethos doctor" {
 		// doctor is the one command whose repair has no budget: it finishes

@@ -58,6 +58,9 @@ type options struct {
 	recheck  bool
 	logger   *slog.Logger
 	personal bool
+	// noRepository skips the repository pass: ethos is off here, so it writes
+	// nothing into the repository (TED-23, TED-37).
+	noRepository bool
 }
 
 func (options) globalLockPath(global string) string { return globalLockPath(global) }
@@ -87,6 +90,16 @@ func WithPersonalCheckout(ctx context.Context) context.Context {
 // .gitignore, and untrack-local only changes the index.
 func (o *options) applyPersonal(ctx context.Context) {
 	o.personal, _ = ctx.Value(personalCheckoutKey{}).(bool)
+	o.noRepository, _ = ctx.Value(noRepositoryKey{}).(bool)
+}
+
+type noRepositoryKey struct{}
+
+// WithoutRepository marks ctx so Ensure runs only the global pass: no stamp,
+// step, exclude or .gitignore write happens in the repository. A command calls
+// it where ethos is off or opted out, or where the marker cannot be read.
+func WithoutRepository(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRepositoryKey{}, true)
 }
 
 // guardZone keeps the local zone ignored in a personal checkout whatever the
@@ -102,6 +115,13 @@ func (o options) guardZone(ctx context.Context, roots resolve.Located) zoneResul
 		return zoneResult{}
 	}
 	log := newFileLog(roots.Store, roots.Checkout, o.ethos, o.logger)
+	// A command's context has no deadline, so bound the guard here: a held
+	// exclude lock must not hang the command.
+	if o.stepBudget > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, o.stepBudget)
+		defer cancel()
+	}
 	z, err := excludeZoneIn(ctx, roots.Checkout, roots.Store, policy, log)
 	if err != nil {
 		z.residuals = append(z.residuals, actionableResidual(stepGitignore, "local-zone-exclude",
@@ -149,6 +169,9 @@ func Ensure(ctx context.Context, roots resolve.Located, global string) (Result, 
 	o := defaultOptions()
 	o.logger = diagnostic.FromContext(ctx)
 	o.applyPersonal(ctx)
+	if o.noRepository {
+		roots = resolve.Located{}
+	}
 	res, err := ensure(ctx, roots, global, o)
 	return o.withGuard(ctx, roots, res, err)
 }
@@ -163,6 +186,9 @@ func EnsureUnbounded(ctx context.Context, roots resolve.Located, global string) 
 	o.ensureBudget = unbounded
 	o.recheck = true
 	o.applyPersonal(ctx)
+	if o.noRepository {
+		roots = resolve.Located{}
+	}
 	res, err := ensure(ctx, roots, global, o)
 	return o.withGuard(ctx, roots, res, err)
 }
@@ -823,4 +849,18 @@ func hasResidual(rs []Residual, r Residual) bool {
 		}
 	}
 	return false
+}
+
+// Mode names how much of the repository pass ctx asks for: "full", "personal"
+// or "none". For tests and diagnostics.
+func Mode(ctx context.Context) string {
+	var o options
+	o.applyPersonal(ctx)
+	switch {
+	case o.noRepository:
+		return "none"
+	case o.personal:
+		return "personal"
+	}
+	return "full"
 }

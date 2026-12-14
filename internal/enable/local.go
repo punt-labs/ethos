@@ -366,13 +366,16 @@ func LocalZoneExcluded(root string) (bool, error) {
 // HasLegacyGitignoreBlock reports whether the .gitignore at repoRoot still
 // holds the managed block earlier releases wrote. Such a repo keeps the full
 // conversion whether or not it has a marker.
-func HasLegacyGitignoreBlock(repoRoot string) bool {
+func HasLegacyGitignoreBlock(repoRoot string) (bool, error) {
 	original, err := readIgnoreSource(repoRoot, ".gitignore")
 	if err != nil {
-		return false
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("reading .gitignore: %w", err)
 	}
 	_, retiring := removeLegacyManagedRules(original)
-	return len(retiring) > 0
+	return len(retiring) > 0, nil
 }
 
 // pendingExcludeRules returns the rules for the targets git does not ignore

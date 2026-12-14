@@ -413,3 +413,13 @@ func TestZoneRuleMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestHasLegacyGitignoreBlockSurfacesAReadError(t *testing.T) {
+	root := gitRepo(t)
+	has, err := HasLegacyGitignoreBlock(root)
+	require.NoError(t, err)
+	assert.False(t, has, "no .gitignore is an answer, not an error")
+	require.NoError(t, os.Mkdir(filepath.Join(root, ".gitignore"), 0o755))
+	_, err = HasLegacyGitignoreBlock(root)
+	assert.Error(t, err, "an unreadable .gitignore is not 'no legacy block'")
+}
