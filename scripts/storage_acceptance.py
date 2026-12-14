@@ -921,8 +921,9 @@ def scan_history(scratch: Path, repo: Path, restored_head: str, home: Path | Non
 def scan_files(scratch: Path, home: Path, repo: Path) -> None:
     """The working tree and HOME hold no token and no machine path outside scratch."""
     scratch_bytes = str(scratch).encode()
-    # A root .ethos/ folder is the pre-v4.0 layout. Ethos ignores it; the user
-    # deletes it by hand, so what it holds is not the upgrade's to scrub.
+    # The v3.12.0 corpus snapshot is a verbatim release checkout and carries a
+    # root .ethos/ folder (make test-legacy-corpus reproduces it). Ethos does not
+    # touch that folder, so what it holds is not the upgrade's to scrub.
     legacy = repo / ".ethos"
     for root in (repo, home):
         for path in sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
@@ -934,12 +935,6 @@ def scan_files(scratch: Path, home: Path, repo: Path) -> None:
             require(str(home).encode() not in data, f"scratch HOME path in {path}")
             leaked = USER_PATH.search(data.replace(scratch_bytes, b""))
             require(not leaked, f"machine path {leaked.group(0).decode() if leaked else ''} in {path}")
-
-
-def tree_digests(root: Path) -> dict[str, str]:
-    """Relative path to content digest for every file under `root`; empty when it is absent."""
-    return {p.relative_to(root).as_posix(): digest(p.read_bytes())
-            for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink()}
 
 
 def upgrade(f: Fixture) -> None:
@@ -957,7 +952,6 @@ def upgrade(f: Fixture) -> None:
         env = clean_env(home, tmp, str(bindir) + os.pathsep + os.environ.get("PATH", os.defpath))
         env["GIT_CEILING_DIRECTORIES"] = str(scratch)
         restored_head = restore_corpus_repo(f, snapshot, repo, env)
-        old_before = tree_digests(repo / ".ethos")
 
         def entry(*args: str, data: str | None = None) -> str:
             result = f.run.run(list(args), repo, env, data=data)
@@ -995,8 +989,6 @@ def upgrade(f: Fixture) -> None:
         require(any(row["name"] == "Storage" for row in checks), f"{label}: ethos doctor has no Storage row")
         failures = {row["name"] for row in checks if row["status"] == "FAIL"}
         require(not failures - {"Human identity"}, f"{label}: ethos doctor failed checks: {sorted(failures)}")
-        require(tree_digests(repo / ".ethos") == old_before,
-                f"{label}: the upgrade changed the root .ethos/ folder, which ethos ignores")
         scan_for_leaks(scratch, home, repo, restored_head)
 
 

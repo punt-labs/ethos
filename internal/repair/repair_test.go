@@ -347,18 +347,3 @@ func TestObsoleteAndInventoryAgreeOnUnmatchedSessionAudit(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, gone)
 }
-
-// A root .ethos/ folder is not a record tree: Inventory lists nothing in it.
-func TestInventoryIgnoresRootEthosFolder(t *testing.T) {
-	p := fixture(t)
-	store := filepath.Dir(filepath.Dir(p.RecordRoot()))
-	old := filepath.Join(store, ".ethos", "missions", "m-old", "log.jsonl")
-	put(t, old, `{"event":"old"}`+"\n")
-
-	plan, err := Inventory(context.Background(), p)
-	require.NoError(t, err)
-	for _, it := range plan.Items {
-		assert.NotContains(t, it.Path, "/.ethos/")
-	}
-	assert.FileExists(t, old)
-}

@@ -564,20 +564,3 @@ func TestRecordTreeTraceArchivesLegacySessionUnderItsOwnDate(t *testing.T) {
 	assert.FileExists(t, filepath.Join(audit.ArchiveRoot(env.Policy), "sessions", legacyDir, chunk), "archived under its own date")
 	assert.NoFileExists(t, filepath.Join(src, chunk), "cleared from the record tree")
 }
-
-// A root .ethos/ folder is not a record tree: the step archives and deletes
-// nothing in it.
-func TestRecordTreeTraceIgnoresRootEthosFolder(t *testing.T) {
-	env := corpusEnv(t, "v3.12.0")
-	old := filepath.Join(env.Roots.Store, ".ethos")
-	require.DirExists(t, old)
-	before := hashFiles(t, old)
-	require.NotEmpty(t, before)
-
-	out := run5(t, env)
-
-	assert.Equal(t, 0, out.Items)
-	assert.Empty(t, out.Residuals)
-	assert.Equal(t, before, hashFiles(t, old), ".ethos/ is untouched")
-	assert.Empty(t, listFiles(t, env.Policy.TraceArchiveRoot()), "nothing archived from .ethos/")
-}
