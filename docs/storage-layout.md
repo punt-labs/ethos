@@ -52,7 +52,7 @@ Paths in the first column are relative to S unless C is explicit.
 
 | Data | Destination | Sharing |
 |---|---|---|
-| Identity graph and base extensions | `.punt-labs/ethos/{identities,talents,personalities,writing-styles,roles,teams,agents,...}/` | Source, ordinary Git staging |
+| Identity graph and base extensions | `.punt-labs/ethos/{identities,talents,personalities,writing-styles,roles,teams,agents,archetypes,pipelines,...}/` | Source, ordinary Git staging |
 | Configuration | `.punt-labs/ethos.yaml` | Source; documented exception to the record-tree location |
 | Contract, including inline decisions | `.punt-labs/ethos/missions/<id>/contract.yaml` (with the `round_decisions` v1 block, written at dispatch) | Shared workflow authority |
 | All accepted results, delegation records, corrections | `.punt-labs/ethos/missions/<id>/{results.yaml,delegations/<d>/record.yaml,corrections.yaml}`. in repository (two-tree) mode `corrections.yaml` is initialized at mission create as an empty file (`version`, `mission`, `entries: []`); `results.yaml` on result; `record.yaml` when the Agent spawn passes pre-tool-use | Blame records |
@@ -61,9 +61,9 @@ Paths in the first column are relative to S unless C is explicit.
 | Plain export | `<dir>/<id>.contract.yaml` and `<dir>/<id>.result.yaml`. Default `<dir>` is `C/.punt-labs/ethos/missions` (`cmd/ethos/mission.go`, `missionExportDefaultDir`); `--dir` is cwd-relative | Unstaged |
 | Full export additions | `<dir>/<id>/log-<sid>-<t0>-<t1>.jsonl`, alongside retained prompts and reflections, same `<dir>` rule | Unstaged |
 | Published reflection aggregate (`record: full`) | `C/.punt-labs/ethos/missions/<id>/reflections.yaml` (`CheckoutRecordRoot`, `internal/mission/reflection_authority.go:569`); under `record: blame`, `ethos mission reflect` writes only the local envelope | Trace publication copy, eligible entries only |
-| Published session audit chunk (`record: full`) | `C/.punt-labs/ethos/sessions/<date>-<sid>/audit-<t0>-<t1>.jsonl` (`internal/hook/audit_repository.go:250`); the pre-commit seal adds it to the commit automatically | Trace publication copy, eligible entries only |
+| Published session audit chunk (`record: full`) | `C/.punt-labs/ethos/sessions/<date>-<sid>/audit-<t0>-<t1>.jsonl` (`internal/hook/audit_repository.go:250`; class entry `.punt-labs/ethos/sessions/*/audit-*.jsonl`); the pre-commit seal adds it to the commit automatically | Trace publication copy, eligible entries only |
 | Published delegation prompt (`record: full`) | `C/.punt-labs/ethos/missions/<id>/delegations/<d>/prompt.md` (`internal/mission/prompt_record.go:231`) | Trace publication copy, eligible entries only |
-| Published mission event chunk (`record: full`) | `C/.punt-labs/ethos/missions/<id>/log-<sid>-<t0>-<t1>.jsonl` | Trace publication copy, eligible entries only |
+| Published mission event chunk (`record: full`) | `C/.punt-labs/ethos/missions/<id>/log-<sid>-<t0>-<t1>.jsonl` (class entry `.punt-labs/ethos/missions/*/log-*.jsonl`) | Trace publication copy, eligible entries only |
 | Session audit live file | `.punt-labs/local/ethos/sessions/<sid>.audit.jsonl` | Local in both modes |
 | Mission event live file | `.punt-labs/local/ethos/missions/<id>/<sid>.log.jsonl` | Local in both modes |
 | Retained prompts and chunks | `.punt-labs/local/ethos/trace/` plus record-relative path | Local in both modes |
@@ -83,12 +83,12 @@ Paths in the first column are relative to S unless C is explicit.
 | Team bundles in the repository | `.punt-labs/ethos-bundles/**` | Source |
 | Submodule registration | `.gitmodules` (written by `team add-bundle`) | Source |
 | Vendor manifest | `.punt-labs/ethos/.vendor.yaml` | Source |
-| Project check sets | `.punt-labs/ethos/checks/<slug>.yaml` (read by `internal/checkset/store.go`, written by `ethos vendor`); a file in a subdirectory of `checks/` is not classified, except `snapshots/` | Source |
+| Project check sets | `.punt-labs/ethos/checks/<slug>.yaml` (read by `internal/checkset/store.go`, written by `ethos vendor`); a file in a subdirectory of `checks/` is not classified, except `snapshots/<slug>.yaml` | Source |
 | Handoff check snapshots | `.punt-labs/ethos/checks/snapshots/<slug>.yaml` (read by `internal/checkset/snapshot_sidecar.go`); committed with the check set it pins | Source |
 | Git hook files | hook files under an in-tree `core.hooksPath` | Source |
-| Older layouts | record-tree locks (`missions/**/*.lock`, `missions.jsonl.lock`, `identities/*.yaml.lock`), `missions/*/log.jsonl`, `log-*.quarantine`, `*.corrupt*`, `sessions/*/audit.jsonl`, `.punt-labs/ethos/config.yaml`, singular `reflection-intent.yaml` | The automatic storage upgrade converts or deletes them (steps 1-15); nothing reads them afterward. `missions/*/artifacts/**` is agent-owned and never touched |
+| Older layouts | record-tree locks (`missions/**/*.lock`, `missions.jsonl.lock`, `identities/*.yaml.lock`), `missions/*/log.jsonl`, `log-*.quarantine`, `*.corrupt*`, `sessions/*/audit.jsonl`, `missions/*/log-*.jsonl.corrupt*`, `sessions/*/audit-*.jsonl.corrupt*`, `missions/*/log-*.quarantine`, `sessions/*/audit-*.quarantine`, `.punt-labs/ethos/config.yaml`, singular `reflection-intent.yaml` | The automatic storage upgrade converts or deletes them (steps 1-15); nothing reads them afterward. `missions/*/artifacts/**` is agent-owned and never touched |
 | New worker artifacts | `.punt-labs/local/ethos/artifacts/missions/<id>/delegations/<d>/`, the value pre-tool-use exports as `MISSION_ARTIFACTS_DIR` (`internal/mission/delegation.go`, `internal/hook/pretooluse_dispatch.go`) | Agent-owned, not automatically exported or redacted |
-| Generated agents and enablement guides | C's `.claude/agents/*.md` (generated plus the three seeded review agents), the `CLAUDE.md` `@`-import, the `.gitignore` rule `.punt-labs/local/`, and `.punt-labs/ethos/{CLAUDE.md,ETHOS-SETUP.md,enabled,opt-out,.vendored-manifest}` | Intended source; staging still local to S |
+| Generated agents and enablement guides | C's `.claude/agents/*.md` (generated plus the three seeded review agents), `.claude/settings.json` (permission rules written by `ethos enable`), the `CLAUDE.md` `@`-import, the `.gitignore` rule `.punt-labs/local/`, and `.punt-labs/ethos/{CLAUDE.md,ETHOS-SETUP.md,enabled,opt-out,.vendored-manifest}` | Intended source; staging still local to S |
 
 The delegation prompt and its consent receipt are
 `.punt-labs/local/ethos/trace/missions/<id>/delegations/<d>/{prompt.md,prompt-consent.yaml}`.
