@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"go/types"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -174,8 +175,12 @@ func loadSynthetic(t *testing.T, sources map[string]string) []*pkgUnit {
 	return units
 }
 
-// loadPackages type-checks the module once per GOOS, concurrently.
-func loadPackages(t *testing.T, root string, goos []string, overlay map[string][]byte) [][]*packages.Package {
+// modulePatterns are the package patterns of the whole module scan.
+var modulePatterns = []string{"./cmd/...", "./internal/...", "./plugin/..."}
+
+// loadPackages type-checks patterns once per GOOS, concurrently. Packages the
+// patterns do not name are read from export data, not type-checked.
+func loadPackages(t *testing.T, root string, goos []string, overlay map[string][]byte, patterns []string) [][]*packages.Package {
 	t.Helper()
 	loaded := make([][]*packages.Package, len(goos))
 	errs := make([]error, len(goos))
@@ -192,7 +197,7 @@ func loadPackages(t *testing.T, root string, goos []string, overlay map[string][
 				Env:     append(os.Environ(), "GOOS="+g, "CGO_ENABLED=0"),
 				Overlay: overlay,
 			}
-			loaded[i], errs[i] = packages.Load(cfg, "./cmd/...", "./internal/...", "./plugin/...")
+			loaded[i], errs[i] = packages.Load(cfg, patterns...)
 		}()
 	}
 	wg.Wait()
@@ -241,7 +246,7 @@ var (
 // test binary.
 func basePackages(t *testing.T, root string) [][]*packages.Package {
 	t.Helper()
-	baseOnce.Do(func() { baseLoaded = loadPackages(t, root, allGOOS, nil) })
+	baseOnce.Do(func() { baseLoaded = loadPackages(t, root, allGOOS, nil, modulePatterns) })
 	require.NotNil(t, baseLoaded)
 	return baseLoaded
 }
@@ -420,14 +425,22 @@ func scanSources(t *testing.T, sources map[string]string) map[string]*funcInfo {
 	}
 	// A file is analysed under the first GOOS that includes it, so only that
 	// GOOS is type-checked again with the mutant; the others keep the baseline
-	// load, whose files the mutant does not touch.
+	// load, whose files the mutant does not touch. Within that GOOS only the
+	// packages holding a mutated file are type-checked again, against their
+	// imports' export data; every other package keeps its baseline load. The
+	// scan joins packages by name (funcKey), not by types.Object, so packages
+	// from the two loads combine.
 	redo := map[string]bool{}
+	dirs := map[string]bool{}
 	for f := range overlay {
 		g := firstGOOS(f)
 		if g == "" {
 			g = allGOOS[0] // excluded everywhere: the load reports it
 		}
 		redo[g] = true
+		rel, err := filepath.Rel(root, filepath.Dir(f))
+		require.NoError(t, err)
+		dirs["./"+filepath.ToSlash(rel)] = true
 	}
 	base := basePackages(t, root)
 	var goos []string
@@ -436,13 +449,33 @@ func scanSources(t *testing.T, sources map[string]string) map[string]*funcInfo {
 			goos = append(goos, g)
 		}
 	}
-	fresh := loadPackages(t, root, goos, overlay)
+	fresh := loadPackages(t, root, goos, overlay, slices.Sorted(maps.Keys(dirs)))
 	loaded := make([][]*packages.Package, len(allGOOS))
 	for i, g := range allGOOS {
 		loaded[i] = base[i]
-		if j := slices.Index(goos, g); j >= 0 {
-			loaded[i] = fresh[j]
+		j := slices.Index(goos, g)
+		if j < 0 {
+			continue
 		}
+		replaced := map[string]*packages.Package{}
+		for _, p := range fresh[j] {
+			replaced[p.PkgPath] = p
+		}
+		var merged []*packages.Package
+		for _, p := range base[i] {
+			if r, ok := replaced[p.PkgPath]; ok {
+				merged = append(merged, r)
+				delete(replaced, p.PkgPath)
+				continue
+			}
+			merged = append(merged, p)
+		}
+		for _, p := range fresh[j] {
+			if _, ok := replaced[p.PkgPath]; ok {
+				merged = append(merged, p) // a package the mutant adds
+			}
+		}
+		loaded[i] = merged
 	}
 	return scanAllUnits(unitsOf(t, allGOOS, loaded))
 }
