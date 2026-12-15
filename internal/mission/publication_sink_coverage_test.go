@@ -27,6 +27,7 @@ func TestPublicationHelperCallersRequireGuardedPayload(t *testing.T) {
 	} {
 		for _, mode := range []string{"raw", "guarded", "decoy"} {
 			t.Run(tc.dir+"/"+tc.call+"/"+mode, func(t *testing.T) {
+				t.Parallel()
 				redactor, imports := "RedactedYAML", tc.imports
 				if tc.dir != "internal/mission" && mode != "raw" {
 					redactor = "mission.RedactedYAML"

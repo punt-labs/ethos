@@ -3,6 +3,7 @@ package mission
 import (
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -173,14 +174,9 @@ func loadSynthetic(t *testing.T, sources map[string]string) []*pkgUnit {
 	return units
 }
 
-// loadReal type-checks every package of the module for each GOOS, so that a
-// writer in a platform-specific file is seen. A file is analysed once, under
-// the first GOOS that includes it. overlay replaces files' contents (absolute
-// path -> content), which is how a test mutates the real source.
-func loadReal(t *testing.T, root string, goos []string, overlay map[string][]byte) []*pkgUnit {
+// loadPackages type-checks the module once per GOOS, concurrently.
+func loadPackages(t *testing.T, root string, goos []string, overlay map[string][]byte) [][]*packages.Package {
 	t.Helper()
-	var units []*pkgUnit
-	seen := map[string]bool{}
 	loaded := make([][]*packages.Package, len(goos))
 	errs := make([]error, len(goos))
 	var wg sync.WaitGroup
@@ -188,6 +184,8 @@ func loadReal(t *testing.T, root string, goos []string, overlay map[string][]byt
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			loadSlots <- struct{}{}
+			defer func() { <-loadSlots }()
 			cfg := &packages.Config{
 				Mode:    packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports,
 				Dir:     root,
@@ -198,8 +196,23 @@ func loadReal(t *testing.T, root string, goos []string, overlay map[string][]byt
 		}()
 	}
 	wg.Wait()
-	for i, g := range goos {
+	for i := range goos {
 		require.NoError(t, errs[i])
+	}
+	return loaded
+}
+
+// loadSlots bounds the type-checks running at once, so parallel mutant tests
+// do not each hold three whole-module loads in memory.
+var loadSlots = make(chan struct{}, 4)
+
+// unitsOf builds the scan units of loaded, one list of packages per GOOS in the
+// order of goos. A file is analysed once, under the first GOOS that includes it.
+func unitsOf(t *testing.T, goos []string, loaded [][]*packages.Package) []*pkgUnit {
+	t.Helper()
+	var units []*pkgUnit
+	seen := map[string]bool{}
+	for i, g := range goos {
 		for _, p := range loaded[i] {
 			require.Empty(t, p.Errors, "%s (GOOS=%s) does not type-check; the scan would be unsound", p.PkgPath, g)
 			u := &pkgUnit{dir: dirOf(p.PkgPath), path: p.PkgPath, info: p.TypesInfo, fset: p.Fset}
@@ -217,6 +230,33 @@ func loadReal(t *testing.T, root string, goos []string, overlay map[string][]byt
 		}
 	}
 	return units
+}
+
+var (
+	baseOnce   sync.Once
+	baseLoaded [][]*packages.Package
+)
+
+// basePackages is the checked-in tree type-checked for every GOOS, once per
+// test binary.
+func basePackages(t *testing.T, root string) [][]*packages.Package {
+	t.Helper()
+	baseOnce.Do(func() { baseLoaded = loadPackages(t, root, allGOOS, nil) })
+	require.NotNil(t, baseLoaded)
+	return baseLoaded
+}
+
+// firstGOOS returns the first of allGOOS whose build includes file, or "" when
+// none does.
+func firstGOOS(file string) string {
+	for _, g := range allGOOS {
+		ctx := build.Default
+		ctx.GOOS, ctx.CgoEnabled = g, false
+		if ok, err := ctx.MatchFile(filepath.Dir(file), filepath.Base(file)); err == nil && ok {
+			return g
+		}
+	}
+	return ""
 }
 
 // allGOOS are the platforms whose files the scan reads.
@@ -373,7 +413,38 @@ func scanSources(t *testing.T, sources map[string]string) map[string]*funcInfo {
 			overlay[filepath.Join(root, filepath.FromSlash(p))] = []byte(s)
 		}
 	}
-	return scanAllUnits(loadReal(t, root, allGOOS, overlay))
+	// checkWriters rewrites the call records of the map it is given, so every
+	// scan builds its own, even from the shared baseline type-check.
+	if len(overlay) == 0 {
+		return scanAllUnits(unitsOf(t, allGOOS, basePackages(t, root)))
+	}
+	// A file is analysed under the first GOOS that includes it, so only that
+	// GOOS is type-checked again with the mutant; the others keep the baseline
+	// load, whose files the mutant does not touch.
+	redo := map[string]bool{}
+	for f := range overlay {
+		g := firstGOOS(f)
+		if g == "" {
+			g = allGOOS[0] // excluded everywhere: the load reports it
+		}
+		redo[g] = true
+	}
+	base := basePackages(t, root)
+	var goos []string
+	for _, g := range allGOOS {
+		if redo[g] {
+			goos = append(goos, g)
+		}
+	}
+	fresh := loadPackages(t, root, goos, overlay)
+	loaded := make([][]*packages.Package, len(allGOOS))
+	for i, g := range allGOOS {
+		loaded[i] = base[i]
+		if j := slices.Index(goos, g); j >= 0 {
+			loaded[i] = fresh[j]
+		}
+	}
+	return scanAllUnits(unitsOf(t, allGOOS, loaded))
 }
 
 // ---- scanning --------------------------------------------------------------

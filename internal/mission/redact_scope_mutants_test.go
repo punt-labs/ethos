@@ -24,6 +24,7 @@ func TestRealSourceMutants_OutOfScopeRecordWriter(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			sources := loadSources(t, "../..")
 			require.Empty(t, checkAll(scanSources(t, sources)))
 			sources["internal/enable/zz_record_writer.go"] = tc.src

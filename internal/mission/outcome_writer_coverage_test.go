@@ -40,6 +40,7 @@ func TestOutcomeWriterCheckpointsDetectRemovedCalls(t *testing.T) {
 		{"internal/mission.Store.DisclaimDelegation", "internal/mission.DisclaimDelegationRecord"},
 	} {
 		t.Run(tc.target+"/"+tc.callee, func(t *testing.T) {
+			t.Parallel()
 			require.True(t, calls(funcs[tc.target], tc.callee), "mutation must remove a real production call")
 			sources := loadSources(t, root)
 			require.Positive(t, removeCalls(t, funcs, sources, root, tc.target, tc.callee))

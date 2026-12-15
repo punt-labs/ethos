@@ -121,6 +121,7 @@ func TestRealSourceMutants_WriterFamilies(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			sources := loadSources(t, "../..")
 			orig, ok := sources[tc.file]
 			require.True(t, ok, tc.file)

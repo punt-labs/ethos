@@ -510,7 +510,9 @@ var (
 func scanReal(t *testing.T) map[string]*funcInfo {
 	t.Helper()
 	realOnce.Do(func() {
-		realFuncs = scanAllUnits(loadReal(t, filepath.Join("..", ".."), []string{"linux", "darwin", "windows"}, nil))
+		root, err := filepath.Abs(filepath.Join("..", ".."))
+		require.NoError(t, err)
+		realFuncs = scanAllUnits(unitsOf(t, allGOOS, basePackages(t, root)))
 	})
 	require.NotNil(t, realFuncs)
 	return realFuncs
