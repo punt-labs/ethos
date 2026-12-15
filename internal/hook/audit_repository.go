@@ -73,9 +73,17 @@ func SealRepoWithPolicy(p layout.Policy, now time.Time, opts SealOptions) (SealR
 	// inferred from the current mode. Run once, outside every audit/prompt lock,
 	// even after archival failure; keep both failures and all completed archives.
 	// Mission-only seal/export deliberately does not retry unrelated prompts.
+	// Under a path-list commit the retry would write an untracked copy into the
+	// checkout (git commits from a throwaway index), so it waits for the next seal.
 	if !opts.DryRun {
-		if retryErr := mission.RetryPromptPublications(p); retryErr != nil {
-			err = errors.Join(err, &PromptPublicationRetryError{Err: retryErr})
+		throwaway, throwErr := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
+		switch {
+		case throwErr != nil:
+			err = errors.Join(err, &PromptPublicationRetryError{Err: throwErr})
+		case !throwaway:
+			if retryErr := mission.RetryPromptPublications(p); retryErr != nil {
+				err = errors.Join(err, &PromptPublicationRetryError{Err: retryErr})
+			}
 		}
 	}
 	return res, err

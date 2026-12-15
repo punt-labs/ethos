@@ -151,6 +151,38 @@ func TestDispatchPromptFullFailureIsVisibleAndRetryableAfterModeChange(t *testin
 	assert.Equal(t, "captured full prompt", string(body))
 }
 
+// TestPathCommitSealDefersPromptPublication: a captured prompt whose publication
+// is pending is copied into the checkout's record tree by the seal's retry. Under
+// a path-list commit git commits from a throwaway index, so that copy would be an
+// untracked file; the retry waits for a seal that stages into the real index.
+func TestPathCommitSealDefersPromptPublication(t *testing.T) {
+	p := dispatchPromptFixture(t, layout.RecordFull)
+	checkout := filepath.Dir(filepath.Dir(p.CheckoutRecordRoot()))
+	blocker := filepath.Join(p.CheckoutRecordRoot(), "missions")
+	require.NoError(t, os.MkdirAll(filepath.Dir(blocker), 0o700))
+	require.NoError(t, os.WriteFile(blocker, []byte("existing checkout file"), 0o600))
+	result := dispatchPrompt(t, "captured full prompt")
+	require.Equal(t, "deny", result.HookSpecificOutput.Decision(), "premise: the publication is pending")
+	require.NoError(t, os.Remove(blocker))
+	entries, err := os.ReadDir(filepath.Join(p.LocalRoot(), "trace", "missions", dispatchPromptMission, "delegations"))
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	published := filepath.Join(p.CheckoutRecordRoot(), "missions", dispatchPromptMission, "delegations", entries[0].Name(), "prompt.md")
+	gitDir := string(bytes.TrimSpace(dispatchPromptGit(t, checkout, "rev-parse", "--absolute-git-dir")))
+
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(gitDir, "next-index-4242.lock"))
+	_, err = SealRepoWithPolicy(p, time.Now(), SealOptions{})
+	require.NoError(t, err)
+	assert.NoFileExists(t, published, "a path-list commit writes no prompt copy into the checkout")
+
+	require.NoError(t, os.Unsetenv("GIT_INDEX_FILE")) // t.Setenv restores it afterwards
+	_, err = SealRepoWithPolicy(p, time.Now(), SealOptions{})
+	require.NoError(t, err)
+	body, err := os.ReadFile(published)
+	require.NoError(t, err, "an ordinary seal publishes it")
+	assert.Equal(t, "captured full prompt", string(body))
+}
+
 func TestDispatchPromptFailureReservesIdentityForDifferentNextPrompt(t *testing.T) {
 	for _, receiptOnly := range []bool{false, true} {
 		t.Run(fmt.Sprintf("receipt-only-%t", receiptOnly), func(t *testing.T) {
