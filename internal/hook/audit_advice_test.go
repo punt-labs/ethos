@@ -40,12 +40,7 @@ func TestStagedAdviceIsSafeToPasteIntoAShell(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "\x1b", "no terminal sequence is printed")
-	var commands []string
-	for _, line := range strings.Split(err.Error(), "\n") {
-		if cmd, ok := strings.CutPrefix(line, "  git "); ok {
-			commands = append(commands, "git "+cmd)
-		}
-	}
+	commands := unstageCommands(err)
 	require.Len(t, commands, 1, "only the dirty copy is named: %s", err)
 	sh := exec.Command("sh", "-c", commands[0])
 	sh.Dir = f.root
@@ -86,12 +81,7 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
 
 			require.Error(t, err)
-			var commands []string
-			for _, line := range strings.Split(err.Error(), "\n") {
-				if cmd, ok := strings.CutPrefix(line, "  git "); ok {
-					commands = append(commands, "git "+cmd)
-				}
-			}
+			commands := unstageCommands(err)
 			require.Len(t, commands, 1, "%s", err)
 			sh := exec.Command("sh", "-c", commands[0])
 			sh.Dir = f.root

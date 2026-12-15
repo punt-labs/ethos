@@ -239,6 +239,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	sort.Strings(names)
 	var found []string
+	malformed := map[string]bool{}             // of found: the paths blocked for their name
 	nameOnly, changing, disagreeing := 0, 0, 0 // of found: blocked for their name; for content the guard would change; for a row the archive contradicts
 	if len(names) > 0 {
 		if err := ctx.Err(); err != nil {
@@ -340,6 +341,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 				// Its content was never scanned, so it is not "content the redaction
 				// would change": it blocks for its name.
 				found = append(found, name)
+				malformed[name] = true
 				nameOnly++
 			case dirty[verdict{staged[name].blob, ns}] || disagree[name]:
 				found = append(found, name)
@@ -382,10 +384,14 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// work-tree file was edited after staging, where `git rm --cached` refuses.
 		// It cannot resolve an unborn HEAD, so a repository with no commit gets
 		// the forced removal from the index, which has no such limit.
+		// The unstage runs only while the index still holds the blob that was
+		// scanned: a newer version staged since the diagnostic has not been saved,
+		// and unstaging by path would drop it.
+		guard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
-			fmt.Fprintf(&b, "\n  %sgit restore --staged -- %s", saves[f], shellWord(":(top,literal)"+f))
+			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s", saves[f], guard, shellWord(":(top,literal)"+f))
 		} else {
-			fmt.Fprintf(&b, "\n  %sgit rm --cached -f -- %s", saves[f], shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s", saves[f], guard, shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string
