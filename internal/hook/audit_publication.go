@@ -426,13 +426,20 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	// and a retry stages the same work-tree edit again. The entry came from the
 	// work-tree file, so the advice moves that file out of the audit tree and
 	// restores the tracked version.
-	tempIndex, err := usesTemporaryIndex(run, checkout)
+	target, err := indexTargetOf(run, checkout)
 	if err != nil {
 		return err
 	}
+	tempIndex := target.temporary
+	// The advice acts on the index that survives the commit, wherever the user
+	// pastes it: an index the user chose is named explicitly.
+	idx := ""
+	if target.survivor != "" {
+		idx = "GIT_INDEX_FILE=" + shellWord(target.survivor) + " "
+	}
 	var realBlobs map[string]string
 	if tempIndex {
-		if realBlobs, err = realIndexBlobs(checkout, found); err != nil {
+		if realBlobs, err = realIndexBlobs(checkout, found, target.survivor); err != nil {
 			return err
 		}
 	}
@@ -508,7 +515,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			// The real index is checked first, for the blob it held when the refusal
 			// was made, or for no entry at all: a version staged since has not been
 			// saved, and a later commit -a would overwrite it.
-			realGuard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), shellWord(realBlobs[f]))
+			realGuard := fmt.Sprintf(`test "$(%sgit rev-parse --verify -q %s)" = %s && `, idx, shellWord(":0:"+f), shellWord(realBlobs[f]))
 			fmt.Fprintf(&b, "\n  %s%s", realGuard+strings.TrimSuffix(saves[f]+restore, " && "), skippedNote(f))
 			continue
 		}
@@ -521,15 +528,15 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// The line starts with a check that the index still holds the blob that was
 		// scanned, before any file is saved or moved: a newer version staged since
 		// the diagnostic has not been saved, and unstaging by path would drop it.
-		guard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), staged[f].blob)
+		guard := fmt.Sprintf(`test "$(%sgit rev-parse --verify -q %s)" = %s && `, idx, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
 			again := ""
 			if clearTree[f] {
 				again = fmt.Sprintf(" && git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
 			}
-			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s%s", guard, saves[f], shellWord(":(top,literal)"+f), again, skippedNote(f))
+			fmt.Fprintf(&b, "\n  %s%s%sgit restore --staged -- %s%s%s", guard, saves[f], idx, shellWord(":(top,literal)"+f), again, skippedNote(f))
 		} else {
-			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s%s", guard, saves[f], shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %s%s%sgit rm --cached -f -- %s%s", guard, saves[f], idx, shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string
@@ -586,13 +593,18 @@ func skippedNote(path string) string {
 	return " || { echo " + audit.ShellQuote("skipped "+escapeControl(path)+": it changed since the check; run the commit again for new advice") + " >&2; false; }"
 }
 
-// realIndexBlobs returns the blob id the repository's own index (not the one
-// GIT_INDEX_FILE names) holds at each of names, stage 0; a name it does not hold
-// is absent. One git process answers for every name.
-func realIndexBlobs(checkout string, names []string) (map[string]string, error) {
-	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: gitenv.Parsed(), Args: append([]string{"--literal-pathspecs", "ls-files", "-s", "-z", "--"}, names...)})
+// realIndexBlobs returns the blob id the index that survives the commit holds at
+// each of names, stage 0; a name it does not hold is absent. That index is the
+// repository's own, or survivor when the user chose one. One git process
+// answers for every name.
+func realIndexBlobs(checkout string, names []string, survivor string) (map[string]string, error) {
+	env := gitenv.Parsed()
+	if survivor != "" {
+		env = gitenv.WithIndex(env, survivor)
+	}
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs", "ls-files", "-s", "-z", "--"}, names...)})
 	if err != nil {
-		return nil, listFailure("listing the real index", err)
+		return nil, listFailure("listing the surviving index", err)
 	}
 	blobs := map[string]string{}
 	for _, rec := range strings.Split(string(out), "\x00") {
@@ -614,36 +626,61 @@ func anyTrue(m map[string]bool) bool {
 	return false
 }
 
-// gitsIndexLock returns the base name of GIT_INDEX_FILE when it is one of the
-// files git itself creates in the repository's git directory to commit from:
-// index.lock (commit -a, --include) or next-index-*.lock (a path list). It
-// reports false for no GIT_INDEX_FILE, and for an index the user chose, wherever
-// it is and whatever it is called.
-func gitsIndexLock(run func(io.Reader, ...string) ([]byte, error), checkout string) (string, bool, error) {
+// indexTarget says what GIT_INDEX_FILE is for the commit that runs the hook.
+type indexTarget struct {
+	// temporary: git stages into this file and installs it only if the commit
+	// succeeds (commit -a, --include) or discards it (a path list).
+	temporary bool
+	// throwaway: git discards it after committing from it (a path list), so
+	// nothing staged there reaches any index.
+	throwaway bool
+	// survivor is the index that outlives the commit when it is not the
+	// repository's own: the user's persistent index, or the index a git lock
+	// beside it replaces. Empty means the repository's own index.
+	survivor string
+}
+
+// indexTargetOf classifies GIT_INDEX_FILE. Git's own files are index.lock and
+// next-index-*.lock in the git directory. Beside an index the user chose, git's
+// lock for -a and --include is "<index>.lock", recognised only when "<index>"
+// exists, so a persistent index merely named like a lock is never taken for one.
+// Everything else is a persistent index, whatever it is called.
+func indexTargetOf(run func(io.Reader, ...string) ([]byte, error), checkout string) (indexTarget, error) {
 	index, ok := os.LookupEnv("GIT_INDEX_FILE")
 	if !ok {
-		return "", false, nil
-	}
-	base := filepath.Base(index)
-	if base != "index.lock" && !(strings.HasPrefix(base, "next-index-") && strings.HasSuffix(base, ".lock")) {
-		return "", false, nil
-	}
-	out, err := run(nil, "rev-parse", "--absolute-git-dir")
-	if err != nil {
-		return "", false, fmt.Errorf("locating the repository directory: %w", err)
+		return indexTarget{}, nil
 	}
 	if !filepath.IsAbs(index) {
 		index = filepath.Join(checkout, index)
 	}
-	return base, canonicalFile(index) == canonicalFile(filepath.Join(strings.TrimSpace(string(out)), base)), nil
+	base := filepath.Base(index)
+	lockLike := strings.HasSuffix(base, ".lock")
+	if lockLike {
+		out, err := run(nil, "rev-parse", "--absolute-git-dir")
+		if err != nil {
+			return indexTarget{}, fmt.Errorf("locating the repository directory: %w", err)
+		}
+		gitDir := strings.TrimSpace(string(out))
+		inGitDir := canonicalFile(index) == canonicalFile(filepath.Join(gitDir, base))
+		switch {
+		case inGitDir && base == "index.lock":
+			return indexTarget{temporary: true}, nil
+		case inGitDir && strings.HasPrefix(base, "next-index-"):
+			return indexTarget{temporary: true, throwaway: true}, nil
+		}
+		if fi, err := os.Stat(strings.TrimSuffix(index, ".lock")); err == nil && fi.Mode().IsRegular() {
+			return indexTarget{temporary: true, survivor: strings.TrimSuffix(index, ".lock")}, nil
+		}
+	}
+	return indexTarget{survivor: index}, nil
 }
 
 // usesTemporaryIndex reports whether this commit's GIT_INDEX_FILE is a file git
 // stages into and drops if the hook refuses: commit -a, --include and a path
 // list.
 func usesTemporaryIndex(run func(io.Reader, ...string) ([]byte, error), checkout string) (bool, error) {
-	_, ok, err := gitsIndexLock(run, checkout)
-	return ok, err
+	t, err := indexTargetOf(run, checkout)
+	return t.temporary, err
 }
 
 // usesThrowawayIndex reports whether GIT_INDEX_FILE is the next-index file git
@@ -660,8 +697,8 @@ func usesThrowawayIndex(checkout string) (bool, error) {
 	run := func(stdin io.Reader, args ...string) ([]byte, error) {
 		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: args, Stdin: stdin})
 	}
-	base, ok, err := gitsIndexLock(run, checkout)
-	return ok && base != "index.lock", err
+	t, err := indexTargetOf(run, checkout)
+	return t.throwaway, err
 }
 
 // canonicalFile resolves the symlinks of the directory of path, which exists
