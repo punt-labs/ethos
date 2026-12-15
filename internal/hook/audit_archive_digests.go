@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -18,7 +19,7 @@ import (
 type rowDigests map[int64]map[string]bool
 
 // archiveDigests finds the stream a staged audit copy belongs to and reads the
-// rows its local archive and live log hold, once per stream.
+// rows its local archive, live log and HEAD hold, once per stream.
 type archiveDigests struct {
 	p       layout.Policy
 	root    string // the record root of the checkout, a slash path
@@ -80,7 +81,8 @@ func (a *archiveDigests) owns(s audit.Stream, parts []string) bool {
 }
 
 // readDigests reads the rows of the valid chunks of the stream's own session in
-// its local archive directories, and the complete rows of its live log. The
+// its local archive directories, the complete rows of its live log, and the rows
+// of its chunks that HEAD holds. The
 // tracked record tree is not evidence: a work-tree file there may hold edits no
 // commit takes, and what the commit does take is read from the index.
 func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
@@ -141,6 +143,23 @@ func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)
 		}
+	}
+	// A clone has HEAD's chunks but not the archive that sealed them. HEAD is
+	// shared history, so its rows count whatever the local archive holds.
+	head, err := committedRowKeys(context.Background(), p, s, nil, "", func(bool) bool { return true })
+	if err != nil {
+		return nil, fmt.Errorf("reading the committed rows of %s: %w", s.Key(), err)
+	}
+	for key := range head {
+		tsText, digest, _ := strings.Cut(key, "\x00")
+		ts, err := strconv.ParseInt(tsText, 10, 64)
+		if err != nil {
+			continue
+		}
+		if d[ts] == nil {
+			d[ts] = map[string]bool{}
+		}
+		d[ts][digest] = true
 	}
 	return d, nil
 }

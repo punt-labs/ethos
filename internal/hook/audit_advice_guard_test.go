@@ -153,3 +153,27 @@ func TestAdviceNamesAWorkTreeFileItCouldNotHash(t *testing.T) {
 	assert.Contains(t, err.Error(), "could not read the work-tree file "+rel+" (hash-object exploded)")
 	assert.Contains(t, err.Error(), "git cat-file blob", "the staged blob is saved before the unstage")
 }
+
+// TestStagedCopyContradictingHeadIsRefusedWhenTheArchiveLacksTheRow: a fresh
+// clone has HEAD's chunks but no local archive of them. A staged copy that holds
+// a row at a timestamp HEAD already has, with another payload, is a conflict every
+// reader rejects, so the scan reads HEAD's rows (never the work tree's) as well.
+func TestStagedCopyContradictingHeadIsRefusedWhenTheArchiveLacksTheRow(t *testing.T) {
+	f := newBlockFixture(t)
+	dir := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-03-s")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	committed := filepath.Join(dir, audit.SessionChunkFile(50, 50))
+	require.NoError(t, os.WriteFile(committed, []byte(toolRow(50, "Read")), 0o600))
+	gitOK(t, f.root, "add", "-f", "--", committed)
+	gitOK(t, f.root, "commit", "-q", "-m", "history")
+	staged := filepath.Join(dir, audit.SessionChunkFile(50, 51))
+	require.NoError(t, os.WriteFile(staged, []byte(toolRow(50, "Grep")+toolRow(51, "Read")), 0o600))
+	gitOK(t, f.root, "add", "-f", "--", staged)
+	// The work tree no longer holds the committed chunk: it is not evidence.
+	require.NoError(t, os.Remove(committed))
+
+	err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "disagree with the archive about a row")
+}

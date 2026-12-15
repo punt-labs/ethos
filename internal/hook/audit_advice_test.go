@@ -71,7 +71,7 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			}
 			if inHead {
 				write("a*", toolRow(10, "Read"))
-				write("ab", toolRow(10, "Read"))
+				write("ab", toolRow(10, "Write"))
 				gitOK(t, f.root, "commit", "-q", "-m", "earlier release")
 			}
 			dirty := write("a*", addressRow(10))
