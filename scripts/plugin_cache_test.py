@@ -10,10 +10,24 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def go_caches():
+    """The caller's Go build and module caches, which a fixture HOME would otherwise hide."""
+    out = subprocess.run(
+        ["go", "env", "GOCACHE", "GOMODCACHE"], cwd=ROOT, capture_output=True, text=True, check=True,
+        env={**os.environ, "GOTOOLCHAIN": "local"},
+    ).stdout.splitlines()
+    return {"GOCACHE": out[0], "GOMODCACHE": out[1]}
+
+
+# Read once, before any test patches the environment.
+GO_CACHES = go_caches()
+
+
 def run_make(home, target, *options):
     env = os.environ.copy()
     for name in ("MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS", "GNUMAKEFLAGS", "PLUGIN_CACHE", "TEST_TELEMETRY_DIR"):
         env.pop(name, None)
+    env.update(GO_CACHES)
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(Path(home) / ".config"))
     subprocess.run(["go", "telemetry", "off"], cwd=ROOT, env={**env, "GOTOOLCHAIN": "local"}, check=True)
     return subprocess.run(
@@ -51,6 +65,17 @@ class PluginCacheTests(unittest.TestCase):
             self.assertTrue(Path(directory).resolve().is_relative_to(Path(home).resolve()), directory)
             self.assertEqual(mode, "off")
             self.assertEqual(list(Path(outer).iterdir()), [])
+
+    def test_make_reuses_the_callers_go_caches(self):
+        # The fixture HOME is empty, so without this every `make dev` rebuilt
+        # ethos and downloaded its modules from scratch.
+        expected = [GO_CACHES["GOCACHE"], GO_CACHES["GOMODCACHE"]]
+        with tempfile.TemporaryDirectory() as home:
+            makefile = Path(home) / "Makefile"
+            makefile.write_text("caches:\n\t@go env GOCACHE GOMODCACHE\n", encoding="utf-8")
+            result = run_make(home, "caches", "-f", str(makefile))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), expected)
 
     def test_bad_registry_is_only_reported_by_cache_targets(self):
         with tempfile.TemporaryDirectory() as home:
