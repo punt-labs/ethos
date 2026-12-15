@@ -75,3 +75,23 @@ func TestAdviceForADirtyTrackedChunkAlsoClearsTheWorkTree(t *testing.T) {
 		})
 	}
 }
+
+// TestMalformedStagedChunkInTheWorkTreeGetsTheNameAdvice: stream discovery
+// rejects a malformed chunk name wherever the file sits, so with the file still
+// in the work tree the commit used to fail with the discovery error and never
+// reach the advice that moves it out. The staged-name check runs first.
+func TestMalformedStagedChunkInTheWorkTreeGetsTheNameAdvice(t *testing.T) {
+	p, root := stateRepo(t)
+	bad := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission, "log-garbage.jsonl")
+	writeFile(t, bad, missionRow(1000, "S1", "clean")+"\n")
+	rel := filepath.ToSlash(relTo(t, root, bad))
+	gitIn(t, root, "add", "-f", "--", rel)
+	writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
+	gitIn(t, root, "add", "--", "a.go")
+
+	out, failed := commitForm(t, root, "-m", "x")
+
+	require.True(t, failed, "the commit is blocked: %s", out)
+	assert.Contains(t, out, "named like an audit chunk", "the name advice is printed: %s", out)
+	assert.Contains(t, out, "git rm --cached -f -- ':(top,literal)"+rel, "with the command that unstages it (there is no commit yet)")
+}

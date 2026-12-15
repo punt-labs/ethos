@@ -63,7 +63,7 @@ func (e *PromptPublicationRetryError) Unwrap() error { return e.Err }
 // seal; captured full-consent prompt copies are retried in either mode, without
 // index access in blame. Local completion survives publication failure.
 func SealRepoWithPolicy(p layout.Policy, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	var res SealResult
 	if err == nil {
 		opts.checkpointHistory = true
@@ -81,8 +81,20 @@ func SealRepoWithPolicy(p layout.Policy, now time.Time, opts SealOptions) (SealR
 	return res, err
 }
 
+// listStreamsAfterStagedCheck is audit.ListStreams preceded by the staged-copy
+// scan. Discovery rejects a malformed chunk name wherever the file sits, so a
+// malformed name that is also staged would otherwise fail with the discovery
+// error, and never reach the refusal that says how to unstage and move it. A
+// malformed file that is not staged still fails discovery.
+func listStreamsAfterStagedCheck(p layout.Policy, opts SealOptions) ([]audit.Stream, error) {
+	if err := blockOnStagedCopy(context.Background(), p, opts); err != nil {
+		return nil, err
+	}
+	return audit.ListStreams(p)
+}
+
 func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	if err != nil {
 		return SealResult{}, err
 	}
@@ -97,11 +109,9 @@ func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opt
 
 func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions) (SealResult, error) {
 	ctx := context.Background()
-	// The staged-copy scan runs before the archival budget starts, so a slow
-	// scan that finds nothing leaves the archival its whole budget.
-	if err := blockOnStagedCopy(ctx, p, opts); err != nil {
-		return SealResult{}, err
-	}
+	// The callers have run the staged-copy scan (listStreamsAfterStagedCheck)
+	// before the archival budget starts, so a slow scan that finds nothing leaves
+	// the archival its whole budget.
 	bounded := opts.CommitBudget > 0 && !opts.DryRun
 	if bounded {
 		var cancel context.CancelFunc
@@ -963,7 +973,7 @@ func CollectAuditDiagnosticsWithPolicy(p layout.Policy) (AuditDiagnostics, error
 // mission namespaces, under p. It is SealRepoWithPolicy scoped to one session,
 // for the repair step that seals a dead session before purging its roster.
 func SealSessionWithPolicy(p layout.Policy, sessionID string, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	if err != nil {
 		return SealResult{}, err
 	}
