@@ -1,15 +1,8 @@
 package mission
 
 import (
-	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"os"
 	"path/filepath"
-	"sort"
-	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,7 +20,7 @@ import (
 //     (internal/hook, internal/audit);
 //   - repository ADRs (internal/adr) and selected publication records,
 //     summaries and manifests (internal/provenance);
-//   - `ethos mission export` output (cmd/ethos).
+//   - `ethos mission export` output, including --full (cmd/ethos).
 //
 // Out of scope, by operator ruling: the identity graph (identities,
 // personalities, writing styles, talents, roles, teams, agents),
@@ -35,47 +28,94 @@ import (
 // manifests. They carry identity data on purpose; an identity's email is
 // its beadle binding and must not be redacted. Those packages are listed
 // in outOfScopePackages with that reason, so a package that gains a
-// writer without being classified as in or out of scope still fails.
+// writer without being classified as in or out of scope still fails. Skipping
+// a package is not skipping its functions: a writer there that reaches a
+// function of a record package (recordPackages) or names a record path
+// (recordSegments) fails unless outOfScopeWriters exempts it with a reason
+// (checkOutOfScope).
 //
-// What the rule proves. A function in an in-scope package is a writer if
-// it calls an os file-creating primitive or a registered sink. An
-// unregistered writer must call a redaction choke point (RedactedYAML,
-// RedactRecord, redactYAMLDoc, redactJSONLines, redactToolInput, Prose,
-// Body, Content and the others in chokePoints), and the data argument of
-// each os.WriteFile call (argument 1) and each sink call (the index
-// recorded in the registry; a sink without one fails) must contain a
-// choke-point call, directly or through a local variable assigned from
-// one. A redacted path or file name in another argument does not count.
-// append(a, b...) counts only if every argument is redacted; the one
-// exception is the first argument of x = append(x, ...), the variable being
-// assigned to. A "var x T" variable counts as redacted only if every
-// assignment to it is; a choke point held in a variable (f := r.Content)
-// counts when f is called. A writer that is added later and calls no choke
-// point fails by default, and each registered redactor entry must still
-// call the redactor it names.
+// How it works. redact_scan_test.go type-checks every package of the module
+// (go/packages, once for each of linux, darwin and windows) and identifies a
+// function, method, variable or file by its go/types object, never by the
+// spelling of a name. A function is a writer if it refers to an os function or
+// *os.Root or *os.File method that creates or changes a file (called, or held
+// as a value and called later), writes through a value whose type is *os.File
+// or *bufio.Writer, uses io.Copy, io.CopyN, io.CopyBuffer, io.WriteString,
+// fmt.Fprint* or an io.WriterTo's WriteTo into one, writes through an encoder,
+// compressor, csv writer or logger built over one (json, yaml, xml, gob, gzip,
+// zlib, flate, tar, csv, log), passes one to a function that takes it as an
+// io.Writer (the call writes what its other arguments and receiver carry), or
+// calls a registered sink.
+// A function reached through a variable (wf := os.WriteFile; wf(...)) is the
+// function assigned to the variable. An unregistered writer must call a
+// redaction choke point, and the data of each write (os.WriteFile's second
+// argument, the argument of a file Write, the receiver of a WriteTo, the index
+// recorded for a sink) must be made only of choke-point output and literals.
+// A choke point is a types.Func named by package directory and receiver type
+// (chokePoints), so a method of the same name on another type or in another
+// package does not count.
 //
-// What the rule does not prove. It is intra-function and name-based: it
-// does not follow data across calls, and a helper that wraps a choke point
-// but returns raw bytes is accepted. It ignores statement order and
-// scope: x := Body(b); x = b, and a shadowing redeclaration of x, are not
-// caught, because any assignment from a choke point counts for a variable
-// not declared "var x T"; and acc = append(acc, Body(b)...); acc =
-// append(acc, b...) passes, because each assignment is judged alone and
-// their order is ignored. os.OpenFile,
-// Create and CreateTemp writers followed by f.Write keep only the weaker
-// presence rule (a choke-point call somewhere in the function). Functions
-// registered as sink, downstream or exempt skip the per-write check
-// entirely; their callers are checked instead. Whether the bytes on disk
-// are redacted is proved by the byte tests: store_redact_test.go,
-// migrate_redact_test.go, cmd/ethos/redact_test.go and
-// quarantine_test.go. This test makes "a new writer was added and nobody
-// routed it through the redactor" a build failure instead of a review
-// hope; it does not replace them.
+// Data flow joins as redacted, neutral (a literal) or raw: one raw operand of a
+// concatenation, a call (its arguments and its receiver), an append or a
+// composite makes the whole raw; a call of a function literal is as redacted as
+// every value the literal returns. A local variable is as redacted as its last
+// assignment in a block that encloses the read, joined with every later
+// assignment that does not, and with those that follow the read inside a loop;
+// an element store, a field store and a method call on a local value add to it
+// (x[i] = e, x.f = e, buf.Write(e)). A struct that carries file contents
+// (payloadStructs: mission.TrackedFile) is redacted by its content field alone,
+// and every construction of one must be fed by a choke point wherever it
+// happens. A function registered exempt or guardOnly that takes file contents
+// as a parameter must say, in its reason, "payload from" where they come from.
+//
+// What it does not prove, exactly:
+//
+//   - Reflection, unsafe, cgo and assembly: a write through reflect.Value
+//     calls, an unsafe.Pointer cast of a file, a cgo call or an assembly
+//     function is not seen. The scan loads with CGO_ENABLED=0.
+//   - Subprocesses: os/exec, a shell, git or an editor writing a file is not
+//     seen; neither is a plugin or a hook script (shell is not Go).
+//   - Writers that are not a file type: a write through an io.Writer whose
+//     dynamic type is a file, but which is only ever typed io.Writer or
+//     io.WriteCloser and never assigned a file visibly (a parameter, a field
+//     of interface type, a channel) and is not handed a file at a call site; a
+//     net or syscall write (syscall.Write, unix.Pwrite); mmap; a file reopened
+//     through /proc/self/fd.
+//   - Data that does not flow through a variable: bytes stored in a field of a
+//     struct other than a payload struct and read back through another path
+//     (s.buf = Prose(x) in one function, os.WriteFile(p, s.buf) in another is
+//     raw: it fails, it is not unsound); a channel; a closure called through a
+//     field or a parameter; bytes passed through a map or slice element read
+//     back by index; a package-level variable.
+//   - Aliasing: two names for one slice (b2 := b; b2[0] = x after the
+//     redaction) and a callee that mutates its argument in place.
+//   - Control flow: the last-assignment rule follows source order and block
+//     nesting, not feasibility; a goto, a labelled continue or a defer that
+//     reassigns after the write is judged by source order.
+//   - Function values from parameters, fields, maps or channels: a call
+//     through one is an unknown call, as redacted as its arguments and its
+//     receiver. It is not a write.
+//   - Functions registered sink, exempt, guardOnly or downstream are not
+//     required to build what they write from a choke point, but each of their
+//     writes must be redacted, a literal, or the declared data argument (or a
+//     file-contents parameter) passed through, or be declared in the entry with
+//     rawWrite(call name, count, why). A raw write the entry does not declare
+//     fails, and so does a declaration that no longer matches a write. A
+//     downstream or data-argument entry is checked at its call sites. A declared
+//     write is an assertion, and the byte tests are the proof: store_redact_test.go,
+//     migrate_redact_test.go, scrub_redact_test.go, correction_redact_test.go,
+//     cmd/ethos/redact_test.go, cmd/ethos/mission_export_full_redact_test.go and
+//     quarantine_test.go.
+//
+// This test makes "a new writer was added and nobody routed it through the
+// redactor" a build failure instead of a review hope; it does not replace them.
 
 type writerClass int
 
 const (
-	// classCheckpoint: the function must call every identifier in calls.
+	// classCheckpoint: the function must call every function in calls, each named
+	// by funcKey ("internal/redact.Prose"); a name with no dot is a call through a
+	// function value the scan cannot resolve (a parameter or field).
 	// It need not itself be a writer: it is a link in the chain from a
 	// choke point to the redactor, asserted so a choke point cannot be
 	// hollowed out while the writers that call it keep passing.
@@ -90,10 +130,12 @@ const (
 	// classExempt: writes nothing that reaches a tracked mission or
 	// audit record. reason says why.
 	classExempt
-	// classGuardOnly: hands bytes to a sink that guards them with guardWrite and
-	// applies no redactor of its own, because the bytes are an existing record
-	// re-encoded to its canonical form. The function must call every identifier
-	// in calls; reason says why no redactor is needed.
+	// classGuardOnly: hands bytes to a sink, and the scan does not prove they
+	// are redacted, because they are an existing record re-encoded, are guarded
+	// by a leak check, are local retention, or are redacted by a path the scan
+	// cannot follow (a field assignment, a callback). The function must call
+	// every identifier in calls; reason says why and names the byte test that
+	// proves it. These entries are the checker's declared blind spots.
 	classGuardOnly
 )
 
@@ -104,9 +146,13 @@ type writerEntry struct {
 	reason string
 	// Payload-sink identity is independent of implementation classification:
 	// checkpoints may also write a payload argument supplied by their callers.
-	// dataArg is that argument's index. A classSink without one fails.
+	// dataArg is that argument's index; a variadic parameter takes every
+	// argument from it on. A classSink without one fails.
 	dataArg    int
 	hasDataArg bool
+	// raws are the writes of this function whose data the scan cannot show is
+	// redacted, by the name of the call that writes it.
+	raws map[string]rawWrite
 }
 
 func checkpoint(calls ...string) writerEntry {
@@ -136,216 +182,242 @@ const (
 // writerRegistry is keyed "<dir>.<Func>" or "<dir>.<Type>.<Method>", dir
 // being slash-separated and relative to the repository root.
 var writerRegistry = map[string]writerEntry{
-	"internal/hook.copyGateInput":             exempt("copies declared input bytes to the sandbox's private tmpfs solely for verification and execution; never publishes a record"),
-	"internal/hook.materializeGateSymlink":    exempt("recreates declared symlinks inside the private sandbox snapshot; never publishes a record"),
-	"internal/hook.cloneDarwinGateInput":      exempt("copies declared inputs inside the private sandbox snapshot; never publishes a record"),
-	"internal/hook.pinHandoffStripe":          exempt("opens or creates an empty machine-local lock file for flock; writes no payload"),
-	"internal/hook.probeDarwinHandoff":        exempt("writes fixed self-test fixture bytes in a private temporary directory; no record content"),
-	"internal/hook.writeDarwinHandoffProfile": exempt("writes a private per-run sandbox policy consumed as executable configuration, not as a persisted record"),
-	"internal/hook.writeGateResult":           checkpoint("LeakRule"),
-	"internal/hook.handoffSystemMemo.save":    checkpoint("LeakRule"),
-	"internal/hook.handoffRenames":            exempt("copies Git index bytes to a private temporary candidate; no record payload is authored or published, and redacting binary index bytes would corrupt them"),
-	"internal/layout.CreateLocalTemp":         exempt("creates an empty 0600 staging file beneath the canonical local root; takes no payload and writes no content; record-writing callers retain their redaction and final-guard obligations"),
-	"internal/hook.openEnvFile":               exempt("opens Claude Code's session-local CLAUDE_ENV_FILE solely to append the static export GIT_OPTIONAL_LOCKS=0 line; never publishes a repository record"),
+	"internal/hook.copyGateInput":              exempt("copies declared input bytes to the sandbox's private tmpfs solely for verification and execution; never publishes a record"),
+	"internal/hook.materializeGateSymlink":     exempt("recreates declared symlinks inside the private sandbox snapshot; never publishes a record"),
+	"internal/hook.cloneDarwinGateInput":       exempt("copies declared inputs inside the private sandbox snapshot; never publishes a record"),
+	"internal/hook.pinHandoffStripe":           exempt("opens or creates an empty machine-local lock file for flock; writes no payload"),
+	"internal/hook.probeDarwinHandoff":         exempt("writes fixed self-test fixture bytes in a private temporary directory; no record content"),
+	"internal/hook.writeDarwinHandoffProfile":  exempt("writes a private per-run sandbox policy consumed as executable configuration, not as a persisted record").rawWrite("WriteFile", 1, "the private per-run sandbox policy, consumed as executable configuration"),
+	"internal/hook.writeGateResult":            guardOnly("writes the JSON handoff result to a local staging file after LeakRule rejects a Failure that holds a credential, a home path or an address; the record is machine-local and never tracked", "internal/redact.LeakRule").rawWrite("Write", 1, "the JSON handoff result, after LeakRule rejected a Failure that holds a credential, a home path or an address"),
+	"internal/hook.copyHandoffScratchSeed":     exempt("copies a declared seed tree through os.Root into the private sandbox scratch directory; no record is authored or published"),
+	"internal/hook.copyHandoffScratchSeedFile": exempt("copies one seed file through os.Root into the private sandbox scratch directory; the bytes are the user's checkout files, and redacting them would alter the sandbox inputs; no record is published").rawWrite("Copy", 1, "the user's checkout file, copied unchanged into the private sandbox scratch directory"),
+	"internal/hook.executeHandoffSnapshot":     exempt("materializes the verification snapshot inside the private sandbox; no record is authored or published").rawWrite("Write", 1, "the manifest of the verification snapshot, written to a pipe of the private sandbox; no record is authored"),
+	"internal/hook.extractHandoffRuntime":      exempt("extracts a digest-pinned runtime archive into a private staging tree; redacting it would alter the runtime"),
+	"internal/hook.writeRuntimeMember":         exempt("writes one member of a digest-pinned runtime archive into a private staging tree; payload from the archive stream the digest verified").rawWrite("Copy", 1, "one member of the digest-pinned runtime archive, copied from the verified stream"),
+	"internal/hook.writeHandoffDataFile":       exempt("writes one member of digest-checked public data into the private data mount; payload from the verified archive stream"),
+	"internal/hook.runHandoffSandbox":          exempt("writes status lines to the inherited status pipe, fd 3, which is not a file; the one line that carries error text passes it through redact.Prose").rawWrite("Fprintln", 1, "a status line to the inherited status pipe, fd 3, which is no file").rawWrite("Fprintf", 2, "status lines to the inherited status pipe, fd 3, which is no file; the line that carries error text passes it through redact.Prose").rawWrite("enterHandoffSandbox", 1, "hands the status pipe, fd 3, which is no file, to the sandbox entry point beside the sandbox's own paths, manifest and argv; the entry point writes only status lines to it"),
+	"internal/hook.appendEnvDefault":           exempt("appends one fixed export line to Claude Code's session-local environment file when it lacks that key; payload from the constant gitOptionalLocksExport its caller passes, and the file is never a repository record"),
+	"internal/hook.writeAgentFileWithRename":   exempt("stages a generated .claude/agents definition; payload from identity content, which is operator-authored and out of scope (identity graph)"),
+	"internal/hook.handoffSystemMemo.save":     guardOnly("saves a machine-local sandbox memo of file paths and stat identities, leak-checked with LeakRule; it is no record", "internal/redact.LeakRule").rawWrite("Write", 1, "the JSON memo of file paths and stat identities, leak-checked with LeakRule"),
+	"internal/hook.handoffRenames":             exempt("copies Git index bytes to a private temporary candidate; no record payload is authored or published, and redacting binary index bytes would corrupt them").rawWrite("WriteFile", 1, "Git index bytes copied to a private temporary candidate; binary, no record text"),
+	"internal/layout.CreateLocalTemp":          exempt("creates an empty 0600 staging file beneath the canonical local root; takes no payload and writes no content; record-writing callers retain their redaction and final-guard obligations"),
+	"internal/hook.openEnvFile":                exempt("opens Claude Code's session-local CLAUDE_ENV_FILE solely to append the static export GIT_OPTIONAL_LOCKS=0 line; never publishes a repository record"),
 	// This callback-based installer preserves a user-authored Git message, not
 	// a captured mission/audit record. Pin its local staging boundary; the real
 	// installed-hook tests cover the callback rename and message bytes.
-	"internal/hook.installCommitMessage":         checkpoint("CreateLocalTemp"),
-	"internal/hook.handoffGitView.materialize":   exempt("writes an exact Git view, including binary pack bytes, into private sandbox staging; it does not author a record"),
+	"internal/hook.installCommitMessage":         payloadCheckpoint(2, "internal/layout.CreateLocalTemp"),
+	"internal/hook.handoffGitView.materialize":   exempt("writes an exact Git view, including binary pack bytes, into private sandbox staging; it does not author a record").rawWrite("WriteFile", 1, "an exact Git object or pack bytes written into private sandbox staging"),
 	"internal/hook.handoffRuntime.extractLocked": exempt("extracts digest-pinned runtime bytes into a private sandbox tree; redacting them would alter the runtime"),
-	"internal/hook.handoffRuntime.fetch":         exempt("streams a published runtime archive to the digest-verified installer, not to a record"),
-	"internal/hook.InstallHandoffRuntimeFile":    exempt("streams a local runtime archive to the digest-verified installer, not to a record"),
 	"internal/hook.handoffRuntime.install":       exempt("installs the exact digest-pinned runtime archive in the machine-local store; it does not author a record"),
-	"internal/hook.handoffData.refresh":          exempt("streams public HTTPS data to the local data installer, not to a record"),
 	"internal/hook.handoffData.install":          exempt("installs exact public HTTPS data with freshness and digest metadata in local storage; redacting the payload would alter the mounted data"),
-	"internal/hook.liveApprovalPolicy.Approve":   exempt("stores a machine-local authorization with a Git directory identity, checkset slug, revision and grant ID; writes no policy content"),
+	"internal/hook.liveApprovalPolicy.Approve":   exempt("stores a machine-local authorization with a Git directory identity, checkset slug, revision and grant ID; writes no policy content").rawWrite("Encode", 1, "the authorization record: a Git directory identity, checkset slug, revision and grant ID, encoded into a private staging file; machine-local"),
 	"internal/hook.darwinLiveEvents.barrier":     exempt("writes an empty private FSEvents marker before removing its temporary directory; writes no record"),
 	"internal/hook.mountHandoffProcAndDev":       exempt("creates empty mount targets for device files inside the private sandbox"),
-	"internal/hook.mountHandoffSystem":           exempt("writes synthetic passwd and group files and creates empty bind targets inside the private sandbox; it does not write records"),
+	"internal/hook.mountHandoffSystem":           exempt("writes synthetic passwd and group files and creates empty bind targets inside the private sandbox; it does not write records").rawWrite("WriteFile", 2, "the synthetic passwd and group files of the private sandbox; constant account data"),
 	"internal/hook.writeHandoffLoopbackHosts":    exempt("writes constant resolver files inside the private sandbox; it does not write records"),
 	// internal/autorepair: the repair log (machine-local, global root).
-	"internal/autorepair.FileLog.Logf": checkpoint("Prose"),
+	"internal/autorepair.FileLog.Logf": checkpoint("internal/redact.Prose"),
 	// internal/mission: records.
 
 	"internal/mission.migrateOneMissionLockedQ": exempt(
 		"renames the staging directory whose files copyRedacted wrote through the redactor"),
 
-	"internal/mission.writeContractBytes":            payloadCheckpoint(1, "writeContractBytesWithOutcome"),
-	"internal/mission.writeContractFile":             checkpoint("guardWrite", "writeContractBytes"),
-	"internal/mission.writeContractBytesWithOutcome": sink(1, "installs payload argument 1; writeContractFile guards before its compatibility wrapper, and writeBytesWithOutcome guards forward writes or restores saved destination bytes"),
-	"internal/mission.restoreAtomicFile":             payloadCheckpoint(3, "installAtomicFile"),
-	"internal/mission.installAtomicFile":             sink(3, "installs payload argument 3 via localReplace argument 2 or the legacy staging writer; writeAtomicFileWithWarning guards forward bytes and restoreAtomicFile callers restore saved destination bytes"),
-	"internal/mission.writeAtomicFile":               checkpoint("writeAtomicFileWithOutcome"),
-	"internal/mission.writeAtomicFileWithOutcome":    checkpoint("writeAtomicFileWithWarning"),
-	"internal/mission.writeAtomicFileWithWarning":    checkpoint("guardWrite", "installAtomicFile"),
-	// These two callers use the unguarded restore entry point only for bytes
-	// read from the destination before a failed event. Pin both the guarded
-	// forward path and saved-byte restore; their rollback byte tests remain
-	// the dataflow evidence rather than treating restore as a redactor.
-	"internal/mission.Store.AppendReflection":                  checkpoint("writeReflectionsLockedNote", "restoreAtomicFile"),
-	"internal/mission.Store.DisclaimDelegation":                checkpoint("DisclaimDelegationRecord", "restoreAtomicFile"),
+	"internal/mission.writeContractBytes":            payloadCheckpoint(1, "internal/mission.writeContractBytesWithOutcome"),
+	"internal/mission.writeContractFile":             payloadCheckpoint(1, "internal/mission.guardWrite", "internal/mission.writeContractBytes"),
+	"internal/mission.writeContractBytesWithOutcome": sink(1, "installs payload argument 1; writeContractFile and writeBytesWithOutcome guard it first"),
+	"internal/mission.restoreAtomicFile":             payloadCheckpoint(3, "internal/mission.installAtomicFile"),
+	"internal/mission.installAtomicFile":             sink(3, "installs payload argument 3 via localReplace argument 2 or the legacy staging writer; writeAtomicFileWithWarning guards forward bytes and restoreAtomicFile restores saved destination bytes"),
+	"internal/mission.writeAtomicFile":               payloadCheckpoint(3, "internal/mission.writeAtomicFileWithOutcome"),
+	"internal/mission.writeAtomicFileWithOutcome":    payloadCheckpoint(3, "internal/mission.writeAtomicFileWithWarning"),
+	"internal/mission.writeAtomicFileWithWarning":    payloadCheckpoint(3, "internal/mission.guardWrite", "internal/mission.installAtomicFile"),
+	// Restoring saved bytes has its own entry point, installSavedBytes, which
+	// restoreBytes alone calls. The rollback byte tests remain the dataflow
+	// evidence; restore is not a redactor.
+	"internal/mission.Store.installSavedBytes":                 payloadCheckpoint(1, "internal/mission.Store.persistenceCheckpoint", "internal/mission.Store.installBytes"),
+	"internal/mission.Store.restoreBytes":                      guardOnly("payload from the destination's own previous content, read back before the failed write: "+reasonRollback, "internal/mission.Store.installSavedBytes"),
+	"internal/mission.Store.installBytes":                      sink(1, "stages and renames payload argument 1; writeBytesWithOutcome guards it, installSavedBytes restores saved bytes"),
+	"internal/mission.Store.AppendReflection":                  guardOnly(reasonRollback+": restoreAtomicFile gets the bytes read from the destination before the failed event; the forward write is writeReflectionsLockedNote's", "internal/mission.Store.writeReflectionsLockedNote", "internal/mission.restoreAtomicFile").rawWrite("restoreAtomicFile", 1, "the destination's own previous bytes put back unchanged after a failed event"),
+	"internal/mission.Store.DisclaimDelegation":                guardOnly(reasonRollback+": restoreAtomicFile gets the bytes read from the destination before the failed event; the forward write is DisclaimDelegationRecord's", "internal/mission.DisclaimDelegationRecord", "internal/mission.restoreAtomicFile").rawWrite("restoreAtomicFile", 1, "the destination's own previous bytes put back unchanged after a failed event"),
+	"internal/mission.Store.initializeCorrections":             guardOnly("writes a corrections document with no entries: a version, the mission ID and an empty list; it holds no free text").rawWrite("writeBytes", 1, "a corrections document with a version, the mission ID and an empty list; no free text"),
+	"internal/mission.scrubWrite":                              sink(3, "write step of scrubFile; installScrubbed passes it the bytes scrubContent returned"),
+	"internal/mission.installScrubbed":                         sink(2, "hands the scrubbed bytes to scrubWrite; scrubFileOutcome is its caller"),
+	"internal/mission.scrubFileOutcome":                        guardOnly("rewrites a record with scrubContent's output: the record redacted by r.Content and redactYAMLDoc, or with only the credential patched; guardWrite checks the result", "internal/mission.guardWrite", "internal/mission.scrubInstall", "internal/mission.installScrubbed").rawWrite("installScrubbed", 1, "scrubContent's output, guarded by guardWrite"),
+	"internal/mission.renameFile":                              exempt("function-valued os.Rename: moves an already staged file; adds no bytes"),
+	"internal/mission.scrubInstall":                            sink(2, "installs bytes the scrub has already patched and guarded; callers are the scrub rewrite steps"),
+	"internal/mission.finishTrackedTemp":                       exempt("payload from the TrackedFile its callers stage: writeTrackedFiles guards every Data with guardWrite before staging and restoreTrackedWith stages the destination's saved bytes; this writes it to a staging file"),
+	"internal/audit.installLocalFile":                          exempt("function-valued os.Link: links an already staged file into place; adds no bytes"),
+	"internal/audit.writeFile":                                 sink(1, "function-valued file write used by appendAtFloor and WriteLocalAtomic; its callers pass bytes they were handed, and those callers are checked"),
+	"internal/hook.applyCommitMessage":                         exempt("rewrites the commit message file the operator is writing; payload from that file's own text plus trailer IDs validated against commitMissionID and commitDelegationID; not a mission or audit record").rawWrite("installCommitMessage", 1, "the operator's own commit message plus trailer IDs validated against commitMissionID and commitDelegationID"),
+	"internal/hook.ApplyCommitMessage":                         exempt("passes os.Rename to the commit-message installer; the bytes are the operator's message plus trailer IDs validated against commitMissionID and commitDelegationID"),
+	"internal/hook.withheldCursor.save":                        exempt("writes only a JSON list of int64 timestamps of withheld rows to the machine-local cursors directory; no audit payload").rawWrite("ReplaceLocalFile", 1, "a JSON list of int64 timestamps in the machine-local cursors directory"),
+	"internal/hook.ensureNewlineBoundary":                      exempt("writes the single byte \\n to terminate a torn audit tail; no payload"),
+	"internal/hook.writeAgentFileWithPolicy":                   exempt("payload from the generated .claude/agents definition built from identity content, which is operator-authored and out of scope (identity graph)"),
 	"internal/mission.Store.appendTraceLine":                   sink(0, "appends the line prepareTraceSummary built; callers pass its output"),
 	"internal/mission.writeSyncedFile":                         sink(1, "fsynced file write; callers redact"),
 	"internal/mission.writeTrackedTemp":                        sink(0, "TrackedFile payload; writeTrackedFiles guards new bytes before invoking this staging callback; restoreTrackedWith stages only the saved destination bytes"),
 	"internal/mission.localReplace":                            sink(2, "policy-local staging then rename; data is argument 2, not the policy or destination; forward callers guard bytes, rollback callers restore saved destination bytes"),
 	"internal/mission.installPromptArtifact":                   sink(2, "immutable prompt/consent installation; retainDelegationPrompt receives the guarded prompt from WriteDelegationSkeletonWithPolicy and guards consent bytes; publishPromptLocked guards and compares the captured payload before installation"),
-	"internal/mission.retainDelegationPrompt":                  payloadCheckpoint(3, "guardWrite", "installPromptArtifact"),
-	"internal/mission.publishPromptLocked":                     checkpoint("guardWrite", "installPromptArtifact"),
-	"internal/mission.Store.writeBytes":                        checkpoint("writeBytesWithOutcome"),
-	"internal/mission.Store.writeBytesWithOutcome":             checkpoint("guardWrite", "localReplace", "writeContractBytesWithOutcome"),
-	"internal/mission.Store.writeContractNote":                 checkpoint("writeContractNoteWithOutcome"),
-	"internal/mission.Store.writeContractNoteWithOutcome":      checkpoint("writeContractNoteAt"),
-	"internal/mission.Store.writeContractNoteAt":               checkpoint("RedactedYAMLNotify", "writeBytesWithOutcome"),
-	"internal/mission.Store.writeResultsLockedNote":            checkpoint("writeResultsLockedNoteWithOutcome"),
-	"internal/mission.Store.writeResultsLockedNoteWithOutcome": checkpoint("RedactedYAMLNotify", "guardWrite", "writeBytesWithOutcome"),
-	"internal/mission.Store.persistIntent":                     checkpoint("guardWrite", "localReplace"),
-	"internal/mission.Store.persistCorrectionIntent":           checkpoint("guardWrite", "localReplace"),
-	"internal/mission.Store.ApplyReflection":                   checkpoint("RedactRecordNotify", "guardWrite", "localReplace"),
-	"internal/mission.Store.finishReflection":                  checkpoint("guardWrite", "localReplace"),
-	"internal/mission.Store.appendRepositoryEvent":             checkpoint("guardWrite", "AppendMonotonic"),
-	"internal/mission.Store.deliverOperation":                  checkpoint("guardWrite", "AppendMonotonic"),
-	"internal/mission.WriteTrackedFiles":                       checkpoint("writeTrackedFiles"),
-	"internal/mission.Store.WriteExportFiles":                  checkpoint("writeTrackedFiles", "finishTrackedTemp"),
-	"internal/mission.writeTrackedFiles":                       checkpoint("guardWrite", "stage", "restoreTrackedWith"),
+	"internal/mission.retainDelegationPrompt":                  payloadCheckpoint(3, "internal/mission.guardWrite", "internal/mission.installPromptArtifact").rawWrite("installPromptArtifact", 1, "the prompt its caller redacted in WriteDelegationSkeletonWithPolicy, guarded again by guardWrite"),
+	"internal/mission.publishPromptLocked":                     guardOnly("installs the captured prompt payload after guardWrite and a byte-equality check against the retained copy; the prompt reaches it from retainDelegationPrompt's caller", "internal/mission.guardWrite", "internal/mission.installPromptArtifact").rawWrite("installPromptArtifact", 1, "the captured prompt payload, after guardWrite and a byte-equality check against the retained copy"),
+	"internal/mission.Store.writeBytes":                        payloadCheckpoint(1, "internal/mission.Store.writeBytesWithOutcome"),
+	"internal/mission.Store.writeBytesWithOutcome":             payloadCheckpoint(1, "internal/mission.guardWrite", "internal/mission.Store.installBytes"),
+	"internal/mission.Store.writeContractNote":                 checkpoint("internal/mission.Store.writeContractNoteWithOutcome"),
+	"internal/mission.Store.writeContractNoteWithOutcome":      checkpoint("internal/mission.Store.writeContractNoteAt"),
+	"internal/mission.Store.writeContractNoteAt":               checkpoint("internal/mission.RedactedYAMLNotify", "internal/mission.Store.writeBytesWithOutcome"),
+	"internal/mission.Store.writeResultsLockedNote":            checkpoint("internal/mission.Store.writeResultsLockedNoteWithOutcome"),
+	"internal/mission.Store.writeResultsLockedNoteWithOutcome": checkpoint("internal/mission.RedactedYAMLNotify", "internal/mission.guardWrite", "internal/mission.Store.writeBytesWithOutcome"),
+	"internal/mission.Store.persistIntent":                     guardOnly("writes the local reflection-intent receipt; ApplyReflection redacts the reflection with RedactRecordNotify before building it, and guardWrite leak-checks the bytes; the receipt is in the untracked local zone", "internal/mission.guardWrite", "internal/mission.localReplace").rawWrite("localReplace", 1, "the local reflection-intent receipt of a reflection redacted with RedactRecordNotify, leak-checked by guardWrite"),
+	"internal/mission.Store.persistCorrectionIntent":           guardOnly("writes the local correction-intent receipt; guardWrite leak-checks the marshaled bytes; the receipt is in the untracked local zone", "internal/mission.guardWrite", "internal/mission.localReplace").rawWrite("localReplace", 1, "the local correction-intent receipt, leak-checked by guardWrite"),
+	"internal/mission.Store.ApplyReflection":                   checkpoint("internal/mission.RedactRecordNotify", "internal/mission.guardWrite", "internal/mission.localReplace"),
+	"internal/mission.Store.finishReflection":                  guardOnly("installs the local reflection envelope from the intent persistIntent wrote, whose reflection ApplyReflection redacted; guardWrite leak-checks the bytes; the envelope is in the untracked local zone", "internal/mission.guardWrite", "internal/mission.localReplace").rawWrite("localReplace", 2, "the local reflection envelope from the intent persistIntent wrote, whose reflection ApplyReflection redacted; guardWrite leak-checks the bytes"),
+	"internal/mission.Store.appendRepositoryEvent":             guardOnly("appends an event to the mission stream's local live file with guardWrite's leak check; the live file is untracked, and sealPolicyStream guards its lines again before a chunk is published", "internal/mission.guardWrite", "internal/audit.AppendMonotonic"),
+	"internal/mission.Store.deliverOperation":                  guardOnly("appends an event to the mission stream's local live file with guardWrite's leak check; the live file is untracked, and sealPolicyStream guards its lines again before a chunk is published", "internal/mission.guardWrite", "internal/audit.AppendMonotonic"),
+	"internal/mission.WriteTrackedFiles":                       payloadCheckpoint(0, "internal/mission.writeTrackedFiles"),
+	"internal/mission.Store.WriteExportFiles":                  payloadCheckpoint(0, "internal/mission.writeTrackedFiles", "internal/mission.finishTrackedTemp"),
+	"internal/mission.writeTrackedFiles":                       payloadCheckpoint(1, "internal/mission.guardWrite", "stage", "internal/mission.restoreTrackedWith"),
+	"internal/mission.restoreTrackedWith":                      guardOnly("payload from the destination's own previous content, which writeTrackedFiles read with os.ReadFile before the swap; it puts those bytes back unchanged through stage", "stage"),
+	"cmd/ethos.writeExport":                                    payloadCheckpoint(2, "write"),
 
-	"internal/mission.AcquireDelegationLock":            checkpoint("acquireDelegationLockPath"),
+	"internal/mission.AcquireDelegationLock":            checkpoint("internal/mission.acquireDelegationLockPath"),
 	"internal/mission.acquireDelegationLockPath":        exempt(reasonLock),
 	"internal/mission.AcquireDispatchPendingLock":       exempt(reasonLock),
 	"internal/mission.Store.withCreateLock":             exempt(reasonLock),
-	"internal/mission.Store.withLock":                   checkpoint("withMissionLock"),
-	"internal/mission.Store.withMissionLock":            checkpoint("withMissionLockWithOutcome"),
-	"internal/mission.Store.withLockWithOutcome":        checkpoint("withMissionLockWithOutcome"),
-	"internal/mission.Store.withMissionLockWithOutcome": checkpoint("withAuthorityLock"),
-	"internal/mission.Store.withAuthorityLock":          checkpoint("withStateFileLock"),
+	"internal/mission.Store.withLock":                   checkpoint("internal/mission.Store.withMissionLock"),
+	"internal/mission.Store.withMissionLock":            checkpoint("internal/mission.Store.withMissionLockWithOutcome"),
+	"internal/mission.Store.withLockWithOutcome":        checkpoint("internal/mission.Store.withMissionLockWithOutcome"),
+	"internal/mission.Store.withMissionLockWithOutcome": checkpoint("internal/mission.Store.withAuthorityLock"),
+	"internal/mission.Store.withAuthorityLock":          checkpoint("internal/mission.Store.withStateFileLock"),
 	"internal/mission.Store.withStateFileLock":          exempt(reasonLock),
 	"internal/mission.confirmStreamDurability":          exempt("opens existing stream files with O_RDWR solely to Sync and Close; does not create, truncate or write payload bytes"),
 	"internal/mission.withTraceLock":                    exempt(reasonLock),
 	"internal/mission.acquireMissionLock":               exempt(reasonLock),
 	"internal/mission.newReleaseFunc":                   exempt(reasonLock),
 	"internal/mission.withFileLockTry":                  exempt(reasonLock),
-	"internal/autorepair.runBeadAlias":                  guardOnly("re-encodes an existing contract with only the inputs.bead key renamed; ReplaceRecordFile guards the bytes with guardWrite, and no value is added that a redactor would need to see", "ReplaceRecordFile"),
+	"internal/autorepair.runBeadAlias":                  guardOnly("re-encodes an existing contract with only the inputs.bead key renamed; ReplaceRecordFile guards the bytes with guardWrite, and no value is added that a redactor would need to see", "internal/mission.ReplaceRecordFile").rawWrite("ReplaceRecordFile", 1, "the existing contract re-encoded with one key renamed; ReplaceRecordFile guards the bytes with guardWrite"),
 	"internal/mission.ReplaceRecordFile":                sink(1, "guards payload argument 1 with guardWrite, then installs it through localReplace; used by DES-084 repair steps that rewrite a contract's bytes"),
 	"internal/mission.allocateCounter":                  exempt(reasonCounter),
-	"internal/mission.writeCounterAtomic":               exempt(reasonCounter),
-	"internal/mission.writeSidecarFile":                 exempt("active-mission and delegation-binding sidecars: IDs, " + reasonGlobal),
+	"internal/mission.writeCounterAtomic":               exempt(reasonCounter).rawWrite("WriteFile", 1, "a decimal ID counter; a number, no free text"),
+	"internal/mission.writeSidecarFile":                 exempt("active-mission and delegation-binding sidecars; payload from validated mission, delegation and session IDs and a worker handle its callers format, in the " + reasonGlobal),
 
 	// internal/hook: audit lines.
 	// Choke points: each must still do what the writers that call it rely on.
-	"internal/mission.RedactedYAML":              checkpoint("RedactedYAMLNotify"),
-	"internal/mission.RedactedYAMLNotify":        checkpoint("RedactRecordNotify"),
-	"internal/mission.RedactRecord":              checkpoint("RedactRecordNotify"),
-	"internal/mission.RedactRecordNotify":        checkpoint("NewPathRedactor", "RecordPathsStatus"),
-	"internal/mission.Store.prepareTraceSummary": checkpoint("RedactRecordNotify"),
+	"internal/mission.RedactedYAML":              checkpoint("internal/mission.RedactedYAMLNotify"),
+	"internal/mission.RedactedYAMLNotify":        checkpoint("internal/mission.RedactRecordNotify"),
+	"internal/mission.RedactRecord":              checkpoint("internal/mission.RedactRecordNotify"),
+	"internal/mission.RedactRecordNotify":        checkpoint("internal/mission.NewPathRedactor", "internal/redact.RecordPathsStatus"),
+	"internal/mission.Store.prepareTraceSummary": checkpoint("internal/mission.RedactRecordNotify"),
 	"internal/mission.redactYAMLDoc":             checkpoint(),
-	"internal/mission.redactJSONLines":           checkpoint("redactOrdered"),
+	"internal/mission.redactJSONLines":           checkpoint("internal/mission.redactOrdered"),
 
-	"internal/hook.buildAuditEntry":                 checkpoint("buildAuditEntryNote"),
-	"internal/hook.buildAuditEntryNote":             checkpoint("redactToolInputQuiet"),
-	"internal/lineguard.RedactToolInput":            checkpoint("RedactToolInputQuiet"),
-	"internal/lineguard.RedactToolInputQuiet":       checkpoint("NewPathRedactor", "RedactToolInputWith"),
-	"internal/lineguard.RedactToolInputWith":        checkpoint("RedactSensitiveContent"),
-	"internal/lineguard.RedactSensitiveContent":     checkpoint("SweepSecrets"),
-	"internal/lineguard.SweepSecrets":               checkpoint("SecretsValue"),
-	"internal/hook.HandleAuditLog":                  checkpoint("HandleAuditLogWithContext"),
-	"internal/hook.HandleAuditLogWithContext":       checkpoint("HandleAuditLogWithPolicyContext", "handleAuditLog"),
-	"internal/hook.HandleAuditLogWithPolicy":        checkpoint("HandleAuditLogWithPolicyContext"),
-	"internal/hook.HandleAuditLogWithPolicyContext": checkpoint("handleAuditLog"),
-	"internal/hook.handleAuditLog":                  checkpoint("buildAuditEntryNote"),
-	"internal/hook.appendLiveAuditReport":           downstream("handleAuditLog", "appends the entry buildAuditEntryNote redacted; handleAuditLog is its only caller"),
+	"internal/hook.buildAuditEntry":                 checkpoint("internal/hook.buildAuditEntryNote"),
+	"internal/hook.buildAuditEntryNote":             checkpoint("internal/hook.redactToolInputQuiet"),
+	"internal/lineguard.RedactToolInput":            checkpoint("internal/lineguard.RedactToolInputQuiet"),
+	"internal/lineguard.RedactToolInputQuiet":       checkpoint("internal/mission.NewPathRedactor", "internal/lineguard.RedactToolInputWith"),
+	"internal/lineguard.RedactToolInputWith":        checkpoint("internal/lineguard.RedactSensitiveContent"),
+	"internal/lineguard.RedactSensitiveContent":     checkpoint("internal/lineguard.SweepSecrets"),
+	"internal/lineguard.SweepSecrets":               checkpoint("internal/redact.SecretsValue"),
+	"internal/hook.HandleAuditLog":                  checkpoint("internal/hook.HandleAuditLogWithContext"),
+	"internal/hook.HandleAuditLogWithContext":       checkpoint("internal/hook.HandleAuditLogWithPolicyContext", "internal/hook.handleAuditLog"),
+	"internal/hook.HandleAuditLogWithPolicy":        checkpoint("internal/hook.HandleAuditLogWithPolicyContext"),
+	"internal/hook.HandleAuditLogWithPolicyContext": checkpoint("internal/hook.handleAuditLog"),
+	"internal/hook.handleAuditLog":                  checkpoint("internal/hook.buildAuditEntryNote"),
+	"internal/hook.appendLiveAuditReport":           downstream("handleAuditLog", "appends the entry buildAuditEntryNote redacted; handleAuditLog is its only caller").data(3),
 	"internal/hook.writeAuditEntryReport": downstream("handleAuditLog",
-		"legacy path used only when there is no repo root; appends the entry buildAuditEntryNote redacted"),
-	"internal/hook.appendPolicyAudit":          checkpoint("guardAuditLineFull", "StampEligibility", "AppendSession"),
-	"internal/hook.sealPolicyStream":           checkpoint("LiveLineGuard", "RedactLive", "RedactLiveUntil", "guard", "payloadChanged", "writePendingPolicyChunk"),
-	"internal/hook.payloadChanged":             checkpoint("CanonicalPayload", "Equal"),
-	"internal/hook.prepareStreamPublication":   checkpoint("LiveLineGuard", "guard", "CanonicalPayload", "WriteLocalAtomic"),
-	"internal/hook.writePendingPolicyChunk":    downstream("sealPolicyStream", "writes only the pending prefix already verified by the namespace guard"),
-	"internal/hook.LiveLineGuard":              checkpoint("sessionLineGuard", "missionLineGuard"),
-	"internal/hook.QuarantineChunkWithPolicy":  checkpoint("NewPathRedactor", "quarantineReason", "sessionLineGuard", "missionLineGuard", "QuarantineLocal"),
-	"internal/hook.quarantineReason":           checkpoint("Content", "LeakRule", "Leaks"),
-	"internal/lineguard.SessionLineGuardFor":   checkpoint("CredentialPassLine", "RedactLegacyLine", "GuardAuditLineFull"),
-	"internal/lineguard.MissionLineGuardFor":   checkpoint("GuardMissionEvent", "CredentialPassLine", "GuardAuditLineFull"),
-	"internal/auditimport.migrateAuditSession": checkpoint("SessionLineGuardFor", "guard", "CanonicalPayload", "CheckLegacyIdentity", "ReplaceLocalFile"),
-	"internal/lineguard.GuardMissionEvent":     checkpoint("RedactRecord", "CheckBytes"),
+		"legacy path used only when there is no repo root; appends the entry buildAuditEntryNote redacted").data(1),
+	"internal/hook.appendPolicyAudit":          guardOnly("appends the entry handleAuditLog built through buildAuditEntryNote, which redacted the tool input, and guards the line again with guardAuditLineFull", "internal/hook.guardAuditLineFull", "internal/audit.StampEligibility", "internal/audit.AppendSession").data(1),
+	"internal/hook.sealPolicyStream":           guardOnly("seals the live file's lines, which every audit writer redacted; the namespace line guard from LiveLineGuard checks them again", "internal/hook.LiveLineGuard", "internal/audit.RedactLive", "internal/audit.RedactLiveUntil", "guard", "internal/hook.payloadChanged", "internal/hook.writePendingPolicyChunk").rawWrite("ReplaceLocalFile", 1, "the live file's remainder after the sealed prefix, lines already in the file, unchanged").rawWrite("writePendingPolicyChunk", 2, "the pending prefix of the live file, verified by the namespace line guard and re-checked by payloadChanged"),
+	"internal/hook.payloadChanged":             checkpoint("internal/audit.CanonicalPayload", "bytes.Equal"),
+	"internal/hook.prepareStreamPublication":   guardOnly("writes only the rows guardChanges kept, as new files at names no work-tree, index or HEAD entry holds, and never at a path HEAD holds even with the same bytes (headHolds); it never replaces or removes an existing copy", "internal/hook.LiveLineGuard", "internal/hook.guardChanges", "internal/audit.WriteLocalAtomic").rawWrite("WriteLocalAtomic", 1, "the rows guardChanges kept, as new files at names no tree, index or HEAD entry holds"),
+	"internal/hook.guardChanges":               checkpoint("internal/audit.CanonicalPayload", "guard", "bytes.Equal", "internal/hook.nonObjectToolInput"),
+	"internal/hook.emitAuditSentinel":          guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, inside an AppendMonotonic callback the scan cannot follow, then guardAuditLineNote checks it", "internal/hook.redactReason", "internal/hook.guardAuditLineNote", "internal/audit.AppendMonotonic"),
+	"internal/hook.emitLegacySentinel":         guardOnly("builds the sentinel line from the session ID, a timestamp and redactReason's output, then guardAuditLineNote checks it", "internal/hook.redactReason", "internal/hook.guardAuditLineNote").rawWrite("Write", 1, "the sentinel line, built from the session ID, a timestamp and redactReason's output and guarded by guardAuditLineNote"),
+	"internal/hook.writePendingPolicyChunk":    downstream("sealPolicyStream", "writes only the pending prefix already verified by the namespace guard").data(3).rawWrite("WriteLocalAtomic", 1, "the pending prefix the namespace line guard already verified"),
+	"internal/hook.LiveLineGuard":              checkpoint("internal/hook.sessionLineGuard", "internal/hook.missionLineGuard"),
+	"internal/hook.QuarantineChunkWithPolicy":  checkpoint("internal/mission.NewPathRedactor", "internal/hook.quarantineReason", "internal/hook.sessionLineGuard", "internal/hook.missionLineGuard", "internal/audit.QuarantineLocal"),
+	"internal/hook.quarantineReason":           checkpoint("internal/mission.PathRedactor.Content", "internal/mission.LeakRule", "internal/mission.PathRedactor.Leaks"),
+	"internal/lineguard.SessionLineGuardFor":   checkpoint("internal/lineguard.CredentialPassLine", "internal/lineguard.RedactLegacyLine", "internal/lineguard.GuardAuditLineFull"),
+	"internal/lineguard.MissionLineGuardFor":   checkpoint("internal/lineguard.GuardMissionEvent", "internal/lineguard.CredentialPassLine", "internal/lineguard.GuardAuditLineFull"),
+	"internal/auditimport.migrateAuditSession": guardOnly("replaces a session's local audit file with lines the session line guard redacted", "internal/lineguard.SessionLineGuardFor", "guard", "internal/audit.CanonicalPayload", "internal/audit.CheckLegacyIdentity", "internal/audit.ReplaceLocalFile").rawWrite("ReplaceLocalFile", 1, "the session's lines as the session line guard redacted them, joined by the guard callback the scan cannot name"),
+	"internal/lineguard.GuardMissionEvent":     checkpoint("internal/mission.RedactRecord", "internal/mission.CheckBytes"),
 	"internal/hook.appendRawAuditLines":        sink(1, "MigrateAudit's append; migrateOneSession redacts the lines first"),
-	"internal/hook.redactReason":               checkpoint("NewPathRedactor"),
-	"internal/auditimport.RedactLegacyLines":   checkpoint("NewPathRedactor", "RedactLegacyLine"),
-	"internal/lineguard.RedactLegacyLine":      checkpoint("RedactToolInputWith"),
+	"internal/hook.redactReason":               checkpoint("internal/mission.NewPathRedactor"),
+	"internal/auditimport.RedactLegacyLines":   checkpoint("internal/mission.NewPathRedactor", "internal/lineguard.RedactLegacyLine"),
+	"internal/lineguard.RedactLegacyLine":      checkpoint("internal/lineguard.RedactToolInputWith"),
 	// These identity writers now delegate installation rather than opening files.
-	"internal/hook.GenerateAgentFilesTo":    checkpoint("writeAgentFile"),
-	"internal/hook.InstallAgentDefinitions": checkpoint("writeAgentFile"),
+	"internal/hook.GenerateAgentFilesTo":    checkpoint("internal/hook.writeAgentFile"),
+	"internal/hook.InstallAgentDefinitions": checkpoint("internal/hook.writeAgentFile"),
 
 	// internal/audit: sealed chunks and markers.
-	"internal/audit.AppendMonotonic":   payloadCheckpoint(3, "openMonotonic", "recoverAndAppend"),
-	"internal/audit.AppendSession":     payloadCheckpoint(3, "appendFromFloor", "recoverAndAppend"),
+	"internal/audit.AppendMonotonic":   payloadCheckpoint(3, "internal/audit.openMonotonic", "internal/audit.recoverAndAppend"),
+	"internal/audit.AppendSession":     payloadCheckpoint(3, "internal/audit.appendFromFloor", "internal/audit.recoverAndAppend"),
 	"internal/audit.openMonotonic":     exempt("opens or creates an empty machine-local audit log without writing a payload"),
-	"internal/audit.recoverAndAppend":  payloadCheckpoint(3, "truncateTornTailAndRecover", "appendAtFloor"),
-	"internal/audit.appendFromFloor":   payloadCheckpoint(4, "checkAppendTail", "appendAtFloor"),
-	"internal/audit.appendAtFloor":     payloadCheckpoint(3, "line", "writeFile", "fsyncFile"),
+	"internal/audit.recoverAndAppend":  payloadCheckpoint(3, "internal/audit.truncateTornTailAndRecover", "internal/audit.appendAtFloor"),
+	"internal/audit.appendFromFloor":   payloadCheckpoint(4, "internal/audit.checkAppendTail", "internal/audit.appendAtFloor"),
+	"internal/audit.appendAtFloor":     payloadCheckpoint(3, "line", "internal/audit.writeFile", "internal/audit.fsyncFile"),
 	"internal/audit.WriteChunkAtomic":  sink(3, "seals lines already in the live file"),
-	"internal/audit.writeMarkerAtomic": sink(2, "quarantine marker"),
+	"internal/audit.writeMarkerAtomic": sink(2, "quarantine marker").rawWrite("Write", 1, "the marker document its caller marshaled from a stem, ts bounds, a digest and the caller's redacted reason"),
 	"internal/audit.WithLock":          exempt(reasonLock),
-	"internal/audit.Quarantine":        exempt("re-seals live-file lines through its guardLine argument; the marker reason goes through the redactReason its caller passes (see guardedSinks)"),
+	"internal/audit.Quarantine":        exempt("re-seals live-file lines through its guardLine argument; the marker reason goes through the redactReason its caller passes (see guardedSinks)").rawWrite("WriteChunkAtomic", 1, "the live-file lines re-sealed through the guardLine argument the caller passes").rawWrite("writeMarkerAtomic", 1, "the marker; its reason goes through the redactReason its caller passes"),
 	"internal/audit.AckTombstone":      exempt("renames an existing global tombstone: " + reasonGlobal),
 	"internal/audit.renameRetire":      exempt("renames an existing sealed chunk to .corrupt; no new content"),
-	"internal/audit.writeFileAtomic":   exempt("session tombstone: " + reasonGlobal),
-	"internal/audit.ReplaceLocalFile":  payloadCheckpoint(2, "EnsureLocalDir", "replaceAuditFile"),
+	"internal/audit.writeFileAtomic":   exempt("payload from the session tombstone the caller builds: " + reasonGlobal),
+	"internal/audit.ReplaceLocalFile":  payloadCheckpoint(2, "internal/layout.EnsureLocalDir", "internal/audit.replaceAuditFile"),
 	"internal/audit.replaceAuditFile":  sink(2, "local staging and atomic installation; callers validate destination class and guard payloads before passing data"),
 	// WriteLocalAtomic installs via a function-valued os.Link, invisible to the
 	// primitive matcher. Pin its implementation AND discover every payload caller.
-	"internal/audit.WriteLocalAtomic": payloadCheckpoint(2, "CreateLocalTemp", "writeFile", "installLocalFile"),
-	"internal/audit.QuarantineLocal":  checkpoint("recoverLines", "installRecovered", "writeMarker", "WriteLocalAtomic", "ReplaceLocalFile"),
+	"internal/audit.WriteLocalAtomic": payloadCheckpoint(2, "internal/layout.CreateLocalTemp", "internal/audit.writeFile", "internal/audit.installLocalFile"),
+	"internal/audit.QuarantineLocal":  guardOnly("re-seals the lines recoverLines returned, each guarded in decodeSalvageLine, and writes a marker whose reason the caller redacted", "internal/audit.recoverLines", "internal/audit.installRecovered", "internal/audit.writeMarker", "internal/audit.WriteLocalAtomic", "internal/audit.ReplaceLocalFile").rawWrite("installRecovered", 1, "the lines recoverLines returned, each guarded in decodeSalvageLine").rawWrite("ReplaceLocalFile", 1, "the retirement record JSON of the damaged chunk: digest, size and verified range; no payload").rawWrite("writeSharedMarker", 1, "a marker whose reason is the caller's redacted reason; no payload").rawWrite("WriteLocalAtomic", 2, "the damaged chunk original kept in the machine-local quarantine directory until recovery completes, and its retirement metadata beside it; never tracked"),
 	// The one recovery shared by QuarantineLocal and SalvageChunk: every line it
 	// returns went through the caller's guard inside decodeSalvageLine.
-	"internal/audit.recoverLines":                  checkpoint("decodeSalvageLine", "ReadLiveLines", "chunkEvidence", "CanonicalPayload"),
-	"internal/audit.decodeSalvageLine":             checkpoint("guard", "CanonicalPayload"),
-	"internal/audit.SalvageChunk":                  checkpoint("salvageBytes"),
-	"internal/audit.salvageBytes":                  checkpoint("recoverLines", "installRecovered", "writeMarker", "writeSharedMarker"),
-	"internal/audit.RecoverHeldQuarantine":         checkpoint("salvageBytes", "recoverUnnamedHeld"),
-	"internal/audit.recoverUnnamedHeld":            exempt("writes a held-loss record of the held bytes' digest and size only; none of their content, and the bytes are deleted"),
-	"internal/audit.writeMarker":                   sink(3, "the one marker writer: merges into the marker on disk; carries a stem, ts bounds, a digest and the caller's redacted reason, no payload"),
-	"internal/audit.installRecovered":              sink(4, "writes the lines recoverLines returned, each already guarded; reads the result back through ReadChunkVerified"),
-	"internal/audit.installEachLine":               sink(4, "writes the lines recoverLines returned, each already guarded, one chunk per line; reads each back through ReadChunkVerified"),
+	"internal/audit.recoverLines":                  checkpoint("internal/audit.decodeSalvageLine", "internal/audit.ReadLiveLines", "internal/audit.chunkEvidence", "internal/audit.CanonicalPayload"),
+	"internal/audit.decodeSalvageLine":             checkpoint("guard", "internal/audit.CanonicalPayload"),
+	"internal/audit.SalvageChunk":                  checkpoint("internal/audit.salvageBytes"),
+	"internal/audit.salvageBytes":                  guardOnly("installs the lines recoverLines returned, each guarded in decodeSalvageLine, and markers that carry the caller's redacted reason", "internal/audit.recoverLines", "internal/audit.installRecovered", "internal/audit.writeMarker", "internal/audit.writeSharedMarker").rawWrite("installRecovered", 1, "the lines recoverLines returned, each guarded in decodeSalvageLine").rawWrite("writeSharedMarker", 1, "a marker that carries the caller's redacted reason and no payload"),
+	"internal/audit.RecoverHeldQuarantine":         checkpoint("internal/audit.salvageBytes", "internal/audit.recoverUnnamedHeld"),
+	"internal/audit.recoverUnnamedHeld":            exempt("payload from the held bytes, of which it writes only the digest and size; none of their content, and the bytes are deleted").rawWrite("WriteLocalAtomic", 1, "a marker that holds only the digest and size of the held bytes, never their content"),
+	"internal/audit.writeMarker":                   sink(3, "the one marker writer: merges into the marker on disk; carries a stem, ts bounds, a digest and the caller's redacted reason, no payload").rawWrite("replaceAuditFile", 1, "the marker merged on disk: a stem, ts bounds, a digest and the caller's redacted reason"),
+	"internal/audit.installRecovered":              sink(4, "writes the lines recoverLines returned, each already guarded; reads the result back through ReadChunkVerified").rawWrite("ReplaceLocalFile", 1, "the lines recoverLines returned, each already guarded in decodeSalvageLine").rawWrite("WriteLocalAtomic", 1, "the lines recoverLines returned, each already guarded in decodeSalvageLine"),
+	"internal/audit.installEachLine":               sink(4, "writes the lines recoverLines returned, each already guarded, one chunk per line; reads each back through ReadChunkVerified").rawWrite("WriteLocalAtomic", 1, "one line recoverLines returned, already guarded in decodeSalvageLine, written as its own chunk"),
 	"internal/audit.writeSharedMarker":             sink(4, "availability marker beside a published chunk; its Reason is the caller's redacted reason and it carries no payload"),
-	"internal/audit.RedactLive":                    checkpoint("redactLive"),
-	"internal/audit.RedactLiveUntil":               checkpoint("redactLive"),
-	"internal/audit.redactLive":                    checkpoint("guard", "CanonicalPayload", "archivedPayloads", "ReplaceLocalFile", "writeLiveCursor"),
-	"internal/audit.LiveRepair.SaveLiveSealCursor": checkpoint("addArchiveStamp", "writeLiveCursor"),
-	"internal/audit.writeLiveCursor":               exempt("writes only the checked offset, timestamps and inventory/prefix stamps; no audit payload"),
-	"internal/audit.writeHistoryCheckpoint":        exempt("writes only checked chunk and canonical payload digests, timestamps and offsets"),
+	"internal/audit.RedactLive":                    checkpoint("internal/audit.redactLive"),
+	"internal/audit.RedactLiveUntil":               checkpoint("internal/audit.redactLive"),
+	"internal/audit.redactLive":                    guardOnly("rewrites the live file with lines the caller's guard returned", "guard", "internal/audit.CanonicalPayload", "internal/audit.archivedPayloads", "internal/audit.ReplaceLocalFile", "internal/audit.writeLiveCursor").rawWrite("ReplaceLocalFile", 1, "the live file rewritten with the lines the caller's guard function returned"),
+	"internal/audit.LiveRepair.SaveLiveSealCursor": checkpoint("internal/audit.addArchiveStamp", "internal/audit.writeLiveCursor"),
+	"internal/audit.writeLiveCursor":               exempt("writes only the checked offset, timestamps and inventory/prefix stamps; no audit payload").rawWrite("ReplaceLocalFile", 1, "the checked offset, timestamps and inventory and prefix stamps; no audit payload"),
+	"internal/audit.writeHistoryCheckpoint":        exempt("writes only checked chunk and canonical payload digests, timestamps and offsets").rawWrite("ReplaceLocalFile", 1, "checked chunk and canonical-payload digests, timestamps and offsets; no audit payload"),
 	"internal/audit.InvalidateAppendFloor":         exempt("replaces a machine-local append floor with a constant invalidation marker"),
-	"internal/audit.saveAppendFloor":               exempt("writes only a verified timestamp, an offset, a bounded digest and file and archive directory identity metadata"),
+	"internal/audit.saveAppendFloor":               exempt("writes only a verified timestamp, an offset, a bounded digest and file and archive directory identity metadata").rawWrite("ReplaceLocalFile", 1, "a verified timestamp, offset, bounded digest and directory identity; no audit payload"),
 	"internal/audit.ResetLiveSealCursor":           exempt("clears a local checkpoint by replacing it with a constant empty JSON object; no record payload"),
 	"internal/audit.TryLock":                       exempt(reasonLock),
-	"internal/autorepair.repairOrphan":             checkpoint("QuarantineLocal", "salvage"),
-	"internal/autorepair.recoverHeld":              checkpoint("RecoverHeldQuarantine"),
-	"internal/audit.StagePublication":              exempt("copies Git index bytes to a local candidate and installs that index; no record payload is written by this helper; sealPolicyStream checks the selected record files separately"),
+	"internal/autorepair.repairOrphan":             checkpoint("internal/audit.QuarantineLocal", "internal/autorepair.salvage"),
+	"internal/autorepair.recoverHeld":              checkpoint("internal/audit.RecoverHeldQuarantine"),
+	"internal/audit.IndexTx.start":                 exempt("copies Git index bytes to a local candidate; no record payload is written by this helper").rawWrite("Write", 1, "binary Git index bytes copied into a local candidate file; no record text"),
+	"internal/audit.IndexTx.Commit":                exempt("installs the candidate Git index over the actual index; no record payload is written by this helper; sealPolicyStream checks the selected record files separately"),
 
 	// Repository ADRs are in scope; standalone global ADRs share these helpers.
 	"internal/adr.Store.withLock":   exempt(reasonLock),
-	"internal/adr.Store.prepare":    checkpoint("Record", "Prose", "LeakRule"),
-	"internal/adr.Store.writeQuiet": checkpoint("prepare", "Marshal", "publish"),
+	"internal/adr.Store.prepare":    checkpoint("internal/redact.Record", "internal/redact.Prose", "internal/redact.LeakRule"),
+	"internal/adr.Store.writeQuiet": guardOnly("marshals only what Store.prepare returned; prepare redacts the ADR's text with Prose and Record and leak-checks it, but the scan does not follow its multiple return values", "internal/adr.Store.prepare", "gopkg.in/yaml.v3.Marshal", "internal/adr.Store.publish").rawWrite("publish", 1, "the ADR bytes Store.prepare returned after Prose, Record and LeakRule; the scan does not follow prepare's multiple return values"),
 	"internal/adr.Store.publish":    sink(1, "data is argument 1; Store.write marshals only Store.prepare output after shared redaction and leak checking"),
 
 	// Publication's selected records are guarded by RedactPublicationSnapshot.
 	// Do not classify publishLocked as downstream: it also merges existing
 	// summary bytes and constructs the manifest from Git evidence afterward.
-	"internal/provenance.Publisher.Publish":       checkpoint("RedactPublicationSnapshot", "publishLocked"),
-	"internal/provenance.Publisher.publishLocked": checkpoint("MergeSummary", "GuardPublicationSummary", "BuildSources", "Encode", "stageBytes", "installFile"),
-	// Generic publicationRedact[T] calls are not visible to the call matcher;
-	// assert its own implementation below without changing the scanner.
-	"internal/mission.RedactPublicationSnapshot":  checkpoint("ValidatePublicationSnapshot", "RedactRecord", "guardWrite"),
-	"internal/mission.publicationRedact":          checkpoint("RedactedYAML", "guardWrite"),
-	"internal/mission.GuardPublicationSummary":    checkpoint("InvalidText", "DuplicateJSONKey", "decodeJSONGeneric", "guardValue", "RedactRecord", "DeepEqual"),
-	"internal/provenance.Repository.BuildSources": checkpoint("validate"),
-	"internal/provenance.validate":                checkpoint("LeakRuleFor", "LeakRule", "InvalidText"),
-	"internal/provenance.Encode":                  checkpoint("Marshal", "Digest"),
-	// These helpers use function-valued rename and Git stdin respectively,
-	// neither of which the os primitive matcher discovers automatically. The
+	"internal/provenance.Publisher.Publish":       checkpoint("internal/mission.RedactPublicationSnapshot", "internal/provenance.Publisher.publishLocked"),
+	"internal/provenance.Publisher.publishLocked": guardOnly("writes the selected record snapshot, which Publish redacted with RedactPublicationSnapshot, and the summary union GuardPublicationSummary checked; TestPublicationRedactsSelectedRecords proves the files", "internal/provenance.MergeSummary", "internal/mission.GuardPublicationSummary", "internal/provenance.Repository.BuildSources", "internal/provenance.Encode", "internal/provenance.Repository.stageBytes", "internal/provenance.Publisher.installFile").rawWrite("installFile", 1, "the selected record snapshot, redacted by Publish with RedactPublicationSnapshot, and the summary union GuardPublicationSummary checked").rawWrite("stageBytes", 1, "the same snapshot bytes staged into the candidate Git index").rawWrite("Write", 1, "the candidate index bytes read back from the private index file, installed over the actual index lock").rawWrite("WriteFile", 2, "copies of the existing index and split-index bytes into the private staging directory"),
+	// Generic publicationRedact[T] is checked through its own entry below.
+	"internal/mission.RedactPublicationSnapshot":  checkpoint("internal/mission.ValidatePublicationSnapshot", "internal/mission.RedactRecord", "internal/mission.guardWrite"),
+	"internal/mission.publicationRedact":          checkpoint("internal/mission.RedactedYAML", "internal/mission.guardWrite"),
+	"internal/mission.GuardPublicationSummary":    checkpoint("internal/mission.InvalidText", "internal/redact.DuplicateJSONKey", "internal/mission.decodeJSONGeneric", "internal/mission.guardValue", "internal/mission.RedactRecord", "reflect.DeepEqual"),
+	"internal/provenance.Repository.BuildSources": checkpoint("internal/provenance.validate"),
+	"internal/provenance.validate":                checkpoint("internal/mission.LeakRuleFor", "internal/mission.LeakRule", "internal/mission.InvalidText"),
+	"internal/provenance.Encode":                  checkpoint("gopkg.in/yaml.v3.Marshal", "internal/provenance.Digest"),
+	// These helpers use function-valued rename and Git stdin respectively. The
 	// payload arguments are installFile(rel, data) index 1 and
 	// stageBytes(ctx, path, data) index 2. Checkpoints pin their implementations;
 	// publishLocked guards both summary unions with GuardPublicationSummary.
-	"internal/provenance.Publisher.installFile": payloadCheckpoint(1, "CreateLocalTemp", "Write", "rename"),
-	"internal/provenance.Repository.stageBytes": payloadCheckpoint(2, "Read", "git"),
+	"internal/provenance.Publisher.installFile": payloadCheckpoint(1, "internal/layout.CreateLocalTemp", "os.File.Write", "os.Rename"),
+	"internal/provenance.Repository.stageBytes": payloadCheckpoint(2, "internal/gitenv.Read", "internal/provenance.Repository.git"),
 
 	"internal/repair.Plan.Apply": exempt("opens existing lock files with O_RDWR to tryLock, then deletes explicitly selected obsolete files; writes no new record content"),
 
@@ -357,22 +429,22 @@ var writerRegistry = map[string]writerEntry{
 	"internal/autorepair.archiver.archiveAndDelete":   exempt("opens the mission-state or audit stream lock to TryLock, then deletes the inventoried original; the archive copy is written by archiver.install"),
 	"internal/autorepair.archiver.archiveReflections": exempt("opens the mission-state lock to TryLock, then deletes the legacy aggregate; the envelopes are written by archiver.install"),
 	"internal/autorepair.archiver.install":            sink(1, "installs payload argument 1 via ReplaceLocalFile after proving an existing destination is byte-equal; reflections, prompt, jsonl and diagnostic redact and leak-check the bytes first"),
-	"internal/autorepair.archiver.reflections":        checkpoint("RedactReflection", "LegacyReflectionEnvelope", "LeakRule", "install"),
-	"internal/autorepair.archiver.prompt":             checkpoint("Body", "LeakRule", "install"),
-	"internal/autorepair.archiver.jsonl":              checkpoint("guard", "install"),
-	"internal/autorepair.archiver.diagnostic":         checkpoint("Body", "LeakRule", "install"),
+	"internal/autorepair.archiver.reflections":        guardOnly("payload from the legacy aggregate its caller read and archiveReflections inventoried; builds each envelope from the contract's decision and a reflection RedactReflection redacted, then leak-checks the result; the decision is tracked authority already redacted at write", "internal/mission.RedactReflection", "internal/mission.LegacyReflectionEnvelope", "internal/mission.LeakRule", "internal/autorepair.archiver.install").rawWrite("install", 1, "an envelope built from a reflection RedactReflection redacted and the contract's decision, then leak-checked with LeakRule"),
+	"internal/autorepair.archiver.prompt":             guardOnly("payload from the tracked prompt.md its caller read; installs the Body-redacted prompt, and a consent record that holds only IDs, a digest and publish=false", "internal/mission.PathRedactor.Body", "internal/mission.LeakRule", "internal/autorepair.archiver.install").rawWrite("install", 1, "the Body-redacted prompt, and a consent record of IDs, a digest and publish=false"),
+	"internal/autorepair.archiver.jsonl":              guardOnly("payload from the tracked jsonl file its caller read; installs lines passed through the seal's line guard, a function value the scan cannot name", "guard", "internal/autorepair.archiver.install"),
+	"internal/autorepair.archiver.diagnostic":         checkpoint("internal/mission.PathRedactor.Body", "internal/mission.LeakRule", "internal/autorepair.archiver.install"),
 	// internal/autorepair: the step and repair locks, the stamp (the repair log
 	// rows are above).
 	"internal/autorepair.acquire":              exempt("creates and flocks an empty lock file; writes no content"),
-	"internal/autorepair.WriteStamp":           checkpoint("Prose"),
+	"internal/autorepair.WriteStamp":           guardOnly("redacts the free-text Residual fields with Prose by field assignment, which the scan does not follow, then marshals the stamp into the local zone", "internal/redact.Prose").rawWrite("Write", 1, "the layout stamp; its free-text Residual fields were redacted with Prose by field assignment, and the file is in the local zone"),
 	"internal/autorepair.runConfigFile":        exempt("rename and directory sync only; no content written"),
-	"internal/autorepair.deleteSessionsIgnore": exempt("rewrites the user's .gitignore with exact sessions-ignore lines removed; every remaining byte is the user's own, and no value is added that a redactor would need to see"),
+	"internal/autorepair.deleteSessionsIgnore": exempt("rewrites the user's .gitignore with exact sessions-ignore lines removed; every remaining byte is the user's own, and no value is added that a redactor would need to see").rawWrite("WriteString", 1, "the user's own .gitignore lines minus the sessions-ignore lines; nothing is added"),
 
 	// cmd/ethos.
-	"cmd/ethos.editContent":           exempt("identity graph: operator edits an attribute file by hand"),
-	"cmd/ethos.ensureLocalExtIgnored": checkpoint("EnsureLocalIgnored"),
-	"cmd/ethos.exportSoulSpec":        exempt("out of scope (identity graph): exports identity content to a directory the operator names"),
-	"cmd/ethos.writeConfigFile":       exempt("out of scope: .punt-labs/ethos.yaml repo config"),
+	"cmd/ethos.editContent":           exempt("identity graph: operator edits an attribute file by hand").rawWrite("WriteFile", 1, "the attribute file the operator just edited by hand in their editor; identity graph, out of scope"),
+	"cmd/ethos.ensureLocalExtIgnored": checkpoint("internal/enable.EnsureLocalIgnored"),
+	"cmd/ethos.exportSoulSpec":        exempt("out of scope (identity graph): exports identity content to a directory the operator names").rawWrite("WriteFile", 2, "the SoulSpec files of one identity, written to the directory the operator named; identity graph, out of scope"),
+	"cmd/ethos.writeConfigFile":       exempt("out of scope: .punt-labs/ethos.yaml repo config; payload from the key and value flags the operator typed, or the config file ethos setup built"),
 }
 
 // outOfScopePackages are packages whose writes are the identity graph,
@@ -396,646 +468,98 @@ var outOfScopePackages = map[string]string{
 	"internal/vendor":         "vendored team content",
 }
 
-// chokePoints are the functions that apply the shared redactor. A writer
-// in an in-scope package must call one of them.
+// chokePoints are the functions that apply the shared redactor, named by
+// package directory and receiver type. A writer in an in-scope package must call
+// one of them. A method of the same name on another type, or a function of the
+// same name in another package, does not count. The three snapshot functions
+// build the --full export's TrackedFile values, and every TrackedFile
+// construction in the module is itself checked, so their results are redacted.
 var chokePoints = map[string]bool{
-	"RedactedYAML":         true,
-	"RedactRecord":         true,
-	"RedactRecordNotify":   true,
-	"RedactedYAMLNotify":   true,
-	"prepareTraceSummary":  true,
-	"redactYAMLDoc":        true,
-	"redactJSONLines":      true,
-	"redactToolInput":      true,
-	"redactToolInputQuiet": true,
-	"redactReason":         true,
-	"redactLegacyLines":    true,
-	"RedactLegacyLines":    true,
-	"Prose":                true,
-	"Body":                 true,
-	"Content":              true,
+	"internal/mission.RedactedYAML":                true,
+	"internal/mission.RedactRecord":                true,
+	"internal/mission.RedactRecordNotify":          true,
+	"internal/mission.RedactedYAMLNotify":          true,
+	"internal/mission.Store.prepareTraceSummary":   true,
+	"internal/mission.redactYAMLDoc":               true,
+	"internal/mission.redactJSONLines":             true,
+	"internal/hook.redactToolInput":                true,
+	"internal/hook.buildAuditEntryNote":            true,
+	"internal/hook.redactToolInputQuiet":           true,
+	"internal/hook.redactReason":                   true,
+	"internal/hook.redactLegacyLines":              true,
+	"internal/auditimport.RedactLegacyLines":       true,
+	"internal/redact.Prose":                        true,
+	"internal/mission.PathRedactor.Body":           true,
+	"internal/mission.PathRedactor.Content":        true,
+	"internal/mission.Store.SnapshotFullTrace":     true,
+	"internal/mission.Store.snapshotExportPrompts": true,
+	"internal/mission.Store.snapshotExportEvents":  true,
 }
 
-// osWritePrims are the os calls that create or move a file.
-var osWritePrims = map[string]bool{
-	"WriteFile": true, "OpenFile": true, "Create": true, "CreateTemp": true,
-	"Rename": true, "Symlink": true, "Link": true, "Truncate": true,
-}
+// guardPassThrough names the leak guards that return their data argument,
+// by index. A guard is a check, not a redactor, so it neither makes raw
+// bytes redacted nor raw.
+var guardPassThrough = map[string]int{"internal/mission.guardWrite": 1}
 
-type callSite struct {
-	name string
-	os   bool // a call to os.<name>
-	args []ast.Expr
-}
+var (
+	realOnce  sync.Once
+	realFuncs map[string]*funcInfo
+)
 
-type funcInfo struct {
-	key     string
-	prims   bool                  // calls an os write primitive directly
-	callees map[string]bool       // bare names of every function it calls
-	calls   []callSite            // every call, with its arguments
-	assigns map[string][]ast.Expr // local name -> every expression assigned to it
-	zero    map[string]bool       // local names declared "var x T" with no value
-}
-
-// scanFuncs parses sources (path relative to the repo root -> content)
-// and returns every function keyed "<dir>.<Func>" or "<dir>.<Type>.<Method>".
-func scanFuncs(t *testing.T, sources map[string]string) map[string]*funcInfo {
+// scanReal scans the repository as it is checked in, once per test binary.
+func scanReal(t *testing.T) map[string]*funcInfo {
 	t.Helper()
-	out := map[string]*funcInfo{}
-	fset := token.NewFileSet()
-	for path, src := range sources {
-		f, err := parser.ParseFile(fset, path, src, 0)
-		require.NoError(t, err, path)
-		dir := filepath.ToSlash(filepath.Dir(path))
-		for _, d := range f.Decls {
-			fd, ok := d.(*ast.FuncDecl)
-			if !ok || fd.Body == nil {
-				continue
-			}
-			name := fd.Name.Name
-			if fd.Recv != nil && len(fd.Recv.List) > 0 {
-				name = recvName(fd.Recv.List[0].Type) + "." + name
-			}
-			fi := &funcInfo{key: dir + "." + name, callees: map[string]bool{}, assigns: map[string][]ast.Expr{}, zero: map[string]bool{}}
-			ast.Inspect(fd.Body, func(n ast.Node) bool {
-				switch n := n.(type) {
-				case *ast.AssignStmt:
-					noteAssign(fi, n.Lhs, n.Rhs)
-				case *ast.RangeStmt:
-					noteAssign(fi, []ast.Expr{n.Key, n.Value}, []ast.Expr{n.X})
-				case *ast.ValueSpec:
-					lhs := make([]ast.Expr, len(n.Names))
-					for i, id := range n.Names {
-						lhs[i] = id
-					}
-					noteAssign(fi, lhs, n.Values)
-					if len(n.Values) == 0 {
-						for _, id := range n.Names {
-							fi.zero[id.Name] = true
-						}
-					}
-				case *ast.CallExpr:
-					cs := callSite{args: n.Args}
-					switch fn := n.Fun.(type) {
-					case *ast.Ident:
-						cs.name = fn.Name
-					case *ast.SelectorExpr:
-						cs.name = fn.Sel.Name
-						if x, ok := fn.X.(*ast.Ident); ok && x.Name == "os" {
-							cs.os = true
-							fi.prims = fi.prims || osWritePrims[fn.Sel.Name]
-						}
-					}
-					if cs.name != "" {
-						fi.callees[cs.name] = true
-						fi.calls = append(fi.calls, cs)
-					}
-				}
-				return true
-			})
-			// Platform-split files define the same function twice; merge
-			// them so neither build's body is invisible.
-			if prev, ok := out[fi.key]; ok {
-				prev.prims = prev.prims || fi.prims
-				for c := range fi.callees {
-					prev.callees[c] = true
-				}
-				prev.calls = append(prev.calls, fi.calls...)
-				for k, v := range fi.assigns {
-					prev.assigns[k] = append(prev.assigns[k], v...)
-				}
-				for k := range fi.zero {
-					prev.zero[k] = true
-				}
-				continue
-			}
-			out[fi.key] = fi
-		}
-	}
-	return out
-}
-
-// noteAssign records, for each identifier on the left, the expression
-// assigned to it: its own right-hand side, or the sole call it unpacks.
-func noteAssign(fi *funcInfo, lhs, rhs []ast.Expr) {
-	for i, l := range lhs {
-		id, ok := l.(*ast.Ident)
-		if !ok {
-			continue
-		}
-		switch {
-		case len(rhs) == len(lhs):
-			fi.assigns[id.Name] = append(fi.assigns[id.Name], rhs[i])
-		case len(rhs) == 1:
-			fi.assigns[id.Name] = append(fi.assigns[id.Name], rhs[0])
-		}
-	}
-}
-
-// redacted reports whether e contains a call to a choke point, directly or
-// through a local variable assigned from one. An append call counts only
-// when every one of its arguments does. path holds the variables being
-// resolved now, to stop cycles; a name is not skipped for having been
-// visited elsewhere in the expression.
-func redacted(e ast.Expr, fi *funcInfo, choke map[string]bool, path map[string]bool) bool {
-	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.CallExpr:
-			switch fn := n.Fun.(type) {
-			case *ast.Ident:
-				if fn.Name == "append" && len(n.Args) > 0 {
-					found = found || allRedacted(n.Args, fi, choke, path)
-					return false
-				}
-				found = found || choke[fn.Name]
-			case *ast.SelectorExpr:
-				found = found || choke[fn.Sel.Name]
-			}
-		case *ast.Ident:
-			found = found || identRedacted(n.Name, fi, choke, path)
-		}
-		return !found
-	})
-	return found
-}
-
-// allRedacted reports whether every expression in es is redacted and es is
-// not empty.
-func allRedacted(es []ast.Expr, fi *funcInfo, choke map[string]bool, path map[string]bool) bool {
-	ok := len(es) > 0
-	for _, a := range es {
-		ok = ok && redacted(a, fi, choke, path)
-	}
-	return ok
-}
-
-// identRedacted reports whether the local variable name is fed by a choke
-// point. A variable declared "var x T" is redacted only if every later
-// assignment to it is; any other is redacted if some assignment is.
-func identRedacted(name string, fi *funcInfo, choke map[string]bool, path map[string]bool) bool {
-	if path[name] {
-		return false
-	}
-	path[name] = true
-	defer delete(path, name)
-
-	as := fi.assigns[name]
-	if fi.zero[name] {
-		ok := len(as) > 0
-		for _, a := range as {
-			ok = ok && assignRedacted(name, a, fi, choke, path)
-		}
-		return ok
-	}
-	for _, a := range as {
-		if assignRedacted(name, a, fi, choke, path) {
-			return true
-		}
-	}
-	return false
-}
-
-// assignRedacted reports whether the expression a, assigned to name, is
-// redacted. In name = append(name, ...) the first argument is name itself,
-// which adds no bytes; only the rest must be redacted.
-func assignRedacted(name string, a ast.Expr, fi *funcInfo, choke map[string]bool, path map[string]bool) bool {
-	// A choke point held as a function value (f := r.Content) is redacted
-	// when f is called.
-	if s, ok := a.(*ast.SelectorExpr); ok && choke[s.Sel.Name] {
-		return true
-	}
-	if c, ok := a.(*ast.CallExpr); ok {
-		if fn, ok := c.Fun.(*ast.Ident); ok && fn.Name == "append" && len(c.Args) > 0 {
-			if id, ok := c.Args[0].(*ast.Ident); ok && id.Name == name {
-				return allRedacted(c.Args[1:], fi, choke, path)
-			}
-		}
-	}
-	return redacted(a, fi, choke, path)
-}
-
-func recvName(e ast.Expr) string {
-	switch x := e.(type) {
-	case *ast.StarExpr:
-		return recvName(x.X)
-	case *ast.Ident:
-		return x.Name
-	case *ast.IndexExpr:
-		return recvName(x.X)
-	}
-	return "?"
-}
-
-func bareName(key string) string {
-	if i := strings.LastIndex(key, "."); i >= 0 {
-		return key[i+1:]
-	}
-	return key
-}
-
-func keyDir(key string) string {
-	// "<dir>.<Func>" or "<dir>.<Type>.<Method>": dir ends before the first
-	// '.' that follows the last '/'.
-	slash := strings.LastIndex(key, "/")
-	dot := strings.Index(key[slash+1:], ".")
-	return key[:slash+1+dot]
-}
-
-// dataArgIndex reports whether cs writes bytes to disk through os.WriteFile
-// or a registered sink, and which argument carries them.
-func dataArgIndex(cs callSite, sinks map[string]writerEntry) (int, bool) {
-	if cs.os && cs.name == "WriteFile" {
-		return 1, true
-	}
-	if e, ok := sinks[cs.name]; ok {
-		return e.dataArg, true
-	}
-	return 0, false
-}
-
-// checkWriters returns one message per violation of the coverage
-// invariant over funcs.
-func checkWriters(funcs map[string]*funcInfo, registry map[string]writerEntry, exemptPkgs map[string]string, choke map[string]bool) []string {
-	var bad []string
-
-	sinks := map[string]writerEntry{}
-	for k, e := range registry {
-		if e.class == classSink || e.hasDataArg {
-			sinks[bareName(k)] = e
-		}
-	}
-
-	writers := map[string]bool{}
-	for k, fi := range funcs {
-		if _, ok := exemptPkgs[keyDir(k)]; ok {
-			continue
-		}
-		if fi.prims {
-			writers[k] = true
-			continue
-		}
-		for c := range fi.callees {
-			if _, ok := sinks[c]; ok {
-				writers[k] = true
-			}
-		}
-	}
-
-	for k := range writers {
-		if _, ok := registry[k]; ok {
-			continue
-		}
-		calls := false
-		for c := range funcs[k].callees {
-			calls = calls || choke[c]
-		}
-		if !calls {
-			bad = append(bad, fmt.Sprintf(
-				"writer %s calls no redaction choke point: build its content with mission.RedactedYAML or mission.RedactRecord, or register it as a sink, downstream or exempt with a reason", k))
-			continue
-		}
-		// Presence is not enough: each write must itself be fed by a
-		// choke point, or one redacted file excuses an unredacted one.
-		for _, cs := range funcs[k].calls {
-			idx, isWrite := dataArgIndex(cs, sinks)
-			if !isWrite {
-				continue
-			}
-			if idx >= len(cs.args) || !redacted(cs.args[idx], funcs[k], choke, map[string]bool{}) {
-				bad = append(bad, fmt.Sprintf(
-					"writer %s: the %s call's data argument is not fed by a redaction choke point; redact the bytes it writes", k, cs.name))
-			}
-		}
-	}
-
-	for k, e := range registry {
-		fi, exists := funcs[k]
-		if !exists {
-			bad = append(bad, fmt.Sprintf("stale registry entry %s: no such function", k))
-			continue
-		}
-		if e.class != classCheckpoint && !writers[k] {
-			bad = append(bad, fmt.Sprintf("stale registry entry %s: no longer writes a file or calls a sink", k))
-		}
-		if e.class == classSink && !e.hasDataArg {
-			bad = append(bad, fmt.Sprintf("sink %s has no data-argument index; register it with sink(index, reason)", k))
-		}
-		if e.class != classCheckpoint && strings.TrimSpace(e.reason) == "" {
-			bad = append(bad, fmt.Sprintf("registry entry %s has no reason", k))
-		}
-		switch e.class {
-		case classCheckpoint, classGuardOnly:
-			for _, c := range e.calls {
-				if !fi.callees[c] {
-					bad = append(bad, fmt.Sprintf("%s is registered as redacting but does not call %s", k, c))
-				}
-			}
-		case classDownstream:
-			via := keyDir(k) + "." + e.via
-			vfi, vok := funcs[via]
-			vreg, vregOK := registry[via]
-			redactsHere := vok && (vregOK && vreg.class == classCheckpoint)
-			if vok {
-				for c := range vfi.callees {
-					redactsHere = redactsHere || choke[c]
-				}
-			}
-			if !redactsHere {
-				bad = append(bad, fmt.Sprintf("%s is downstream of %s, which neither calls a redaction choke point nor is a registered checkpoint", k, via))
-			}
-			var callers []string
-			for ck, cfi := range funcs {
-				if cfi.callees[bareName(k)] {
-					callers = append(callers, ck)
-				}
-			}
-			sort.Strings(callers)
-			if len(callers) != 1 || callers[0] != via {
-				bad = append(bad, fmt.Sprintf("%s must have %s as its only caller, has %v", k, via, callers))
-			}
-		}
-	}
-	sort.Strings(bad)
-	return bad
-}
-
-// loadSources reads every non-test .go file under the packages that can
-// write into a tracked tree.
-func loadSources(t *testing.T, root string) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	for _, top := range []string{"cmd", "internal", "plugin"} {
-		err := filepath.WalkDir(filepath.Join(root, top), func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-				return nil
-			}
-			b, rerr := os.ReadFile(p)
-			if rerr != nil {
-				return rerr
-			}
-			rel, rerr := filepath.Rel(root, p)
-			if rerr != nil {
-				return rerr
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
+	realOnce.Do(func() {
+		root, err := filepath.Abs(filepath.Join("..", ".."))
 		require.NoError(t, err)
-	}
-	return out
-}
-
-// badImports reports every import the writer scan cannot see through:
-// io/ioutil (a second spelling of the os write primitives) and an os
-// import under any other name (an alias, a dot or a blank import), which
-// hides os.WriteFile from the call matcher.
-func badImports(t *testing.T, sources map[string]string) []string {
-	t.Helper()
-	var bad []string
-	fset := token.NewFileSet()
-	for path, src := range sources {
-		f, err := parser.ParseFile(fset, path, src, parser.ImportsOnly)
-		require.NoError(t, err, path)
-		for _, imp := range f.Imports {
-			p := strings.Trim(imp.Path.Value, `"`)
-			switch {
-			case p == "io/ioutil":
-				bad = append(bad, path+": imports io/ioutil; use os")
-			case p == "os" && imp.Name != nil:
-				bad = append(bad, fmt.Sprintf("%s: imports os as %s; import it unaliased so the writer scan sees it", path, imp.Name.Name))
-			}
-		}
-	}
-	sort.Strings(bad)
-	return bad
-}
-
-func TestScannedSourcesImportOsPlainly(t *testing.T) {
-	assert.Empty(t, badImports(t, loadSources(t, filepath.Join("..", ".."))))
-}
-
-func TestBadImports_Mutants(t *testing.T) {
-	get := func(src string) []string {
-		return badImports(t, map[string]string{"internal/p/p.go": src})
-	}
-	assert.Empty(t, get("package p\nimport \"os\"\n"))
-	assert.Empty(t, get("package p\nimport (\n\t\"fmt\"\n\t\"os/exec\"\n)\n"))
-	require.Len(t, get("package p\nimport \"io/ioutil\"\n"), 1)
-	got := get("package p\nimport o \"os\"\n")
-	require.Len(t, got, 1)
-	assert.Contains(t, got[0], "imports os as o")
-	assert.Len(t, get("package p\nimport . \"os\"\n"), 1)
-	assert.Len(t, get("package p\nimport _ \"os\"\n"), 1)
+		realFuncs = scanAllUnits(unitsOf(t, allGOOS, basePackages(t, root)))
+	})
+	require.NotNil(t, realFuncs)
+	return realFuncs
 }
 
 // TestTrackedWritersAreRedacted replaces the claim that used to sit in
 // PathRedactor's doc comment ("every artifact ethos writes into a
 // git-tracked tree passes through one of these") with a check.
 func TestTrackedWritersAreRedacted(t *testing.T) {
-	funcs := scanFuncs(t, loadSources(t, filepath.Join("..", "..")))
-	require.Greater(t, len(funcs), 500, "scan found implausibly few functions; the walk is broken")
+	funcs := scanReal(t)
+	require.Greater(t, len(funcs), 500, "scan found implausibly few functions; the load is broken")
 
-	assert.Empty(t, checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints))
+	assert.Empty(t, checkAll(funcs))
 }
 
-// TestCheckWriters_Mutants proves the checker fails when it should: a
-// stray WriteFile, a stray caller of a sink, a redactor call removed
-// from a writer, a hollowed-out choke point, a stale entry, and a
-// downstream entry with a second caller.
-func TestCheckWriters_Mutants(t *testing.T) {
-	const base = `package p
-import "os"
-func RedactRecord(s string) string { return s }
-func Inner(b []byte) error { return os.WriteFile("x", b, 0o600) }
-func WriteRecord(s string) error { return Inner([]byte(RedactRecord(s))) }
-func Lock() error { _, err := os.OpenFile("l", 0, 0); return err }
-`
-	choke := map[string]bool{"RedactRecord": true}
-	registry := func() map[string]writerEntry {
-		return map[string]writerEntry{
-			"internal/p.Inner":        sink(0, "test sink"),
-			"internal/p.Lock":         exempt("lock"),
-			"internal/p.RedactRecord": checkpoint(),
-		}
-	}
-	run := func(src string, reg map[string]writerEntry) []string {
-		return checkWriters(scanFuncs(t, map[string]string{"internal/p/p.go": src}), reg, nil, choke)
-	}
-
-	t.Run("baseline passes", func(t *testing.T) {
-		assert.Empty(t, run(base, registry()))
-	})
-
-	t.Run("a stray WriteFile fails", func(t *testing.T) {
-		src := base + "\nfunc Stray(b []byte) error { return os.WriteFile(\"y\", b, 0o600) }\n"
-		got := run(src, registry())
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "writer internal/p.Stray calls no redaction choke point")
-	})
-
-	t.Run("a stray os.Create fails", func(t *testing.T) {
-		src := base + "\nfunc Stray() { os.Create(\"y\") }\n"
-		got := run(src, registry())
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Stray")
-	})
-
-	t.Run("a stray caller of a sink fails", func(t *testing.T) {
-		src := base + "\nfunc Stray(b []byte) error { return Inner(b) }\n"
-		got := run(src, registry())
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Stray")
-	})
-
-	t.Run("removing the redactor call from a writer fails", func(t *testing.T) {
-		src := strings.Replace(base, "Inner([]byte(RedactRecord(s)))", "Inner([]byte(s))", 1)
-		got := run(src, registry())
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.WriteRecord calls no redaction choke point")
-	})
-
-	t.Run("hollowing out a choke point fails", func(t *testing.T) {
-		reg := registry()
-		reg["internal/p.RedactRecord"] = checkpoint("NewPathRedactor")
-		got := run(base, reg)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "RedactRecord is registered as redacting but does not call NewPathRedactor")
-	})
-
-	t.Run("a stale entry fails", func(t *testing.T) {
-		reg := registry()
-		reg["internal/p.Gone"] = exempt("was a lock")
-		got := run(base, reg)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "stale registry entry internal/p.Gone")
-	})
-
-	t.Run("an exempt entry that no longer writes fails", func(t *testing.T) {
-		src := strings.Replace(base, `_, err := os.OpenFile("l", 0, 0); return err`, `return nil`, 1)
-		got := run(src, registry())
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "no longer writes")
-	})
-
-	t.Run("a reasonless exemption fails", func(t *testing.T) {
-		reg := registry()
-		reg["internal/p.Lock"] = exempt("")
-		got := run(base, reg)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "has no reason")
-	})
-
-	t.Run("downstream needs its single registered caller", func(t *testing.T) {
-		reg := registry()
-		reg["internal/p.Inner"] = downstream("WriteRecord", "only WriteRecord calls it")
-		reg["internal/p.WriteRecord"] = checkpoint("RedactRecord")
-		assert.Empty(t, run(base, reg))
-		src := base + "\nfunc Other(b []byte) { _ = Inner(b) }\n"
-		got := strings.Join(run(src, reg), "\n")
-		assert.Contains(t, got, "must have internal/p.WriteRecord as its only caller")
-	})
-
-	t.Run("a body-only writer passes only through Body or Content", func(t *testing.T) {
-		src := base + "\nfunc Prompt(b []byte) error { return Inner(Body(b)) }\nfunc Body(b []byte) []byte { return b }\n"
-		got := checkWriters(scanFuncs(t, map[string]string{"internal/p/p.go": src}), registry(), nil,
-			map[string]bool{"RedactRecord": true, "Body": true})
-		assert.Empty(t, got)
-		got = checkWriters(scanFuncs(t, map[string]string{"internal/p/p.go": src}), registry(), nil, choke)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Prompt")
-	})
-
-	t.Run("one redacted write does not excuse an unredacted one", func(t *testing.T) {
-		const skeleton = `
-func Body(b []byte) []byte { return b }
-func Skeleton(body []byte, y string) error {
-	if err := os.WriteFile("prompt.md", PROMPT, 0o600); err != nil {
-		return err
-	}
-	data := RedactRecord(y)
-	return Inner([]byte(data))
+// A rawWrite covers n writes, each made by a call written with name, whose
+// bytes the scan cannot show are redacted. why says, for those writes
+// specifically, why the bytes are no tracked mission or audit record.
+type rawWrite struct {
+	n   int
+	why string
 }
-`
-		chokeBody := map[string]bool{"RedactRecord": true, "Body": true}
-		runBody := func(src string) []string {
-			return checkWriters(scanFuncs(t, map[string]string{"internal/p/p.go": src}), registry(), nil, chokeBody)
-		}
-		got := runBody(base + strings.Replace(skeleton, "PROMPT", "body", 1))
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Skeleton: the WriteFile call's data argument is not fed by a redaction choke point")
-		assert.Empty(t, runBody(base+strings.Replace(skeleton, "PROMPT", "Body(body)", 1)))
-		viaVar := strings.Replace(skeleton, "if err := os.WriteFile", "pb := Body(body)\n\tif err := os.WriteFile", 1)
-		assert.Empty(t, runBody(base+strings.Replace(viaVar, "PROMPT", "pb", 1)))
-	})
 
-	t.Run("a redacted path does not excuse raw bytes", func(t *testing.T) {
-		stray := func(body string) []string {
-			return run(base+"\nfunc Stray(name string, dir string, b []byte) error {\n"+body+"\n}\n", registry())
-		}
-		got := stray(`return os.WriteFile(RedactRecord(name), b, 0o600)`)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Stray: the WriteFile call's data argument is not fed")
-		got = stray(`return Inner(append([]byte(RedactRecord(dir)), b...))`)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Stray: the Inner call's data argument is not fed")
-		assert.Empty(t, stray(`return os.WriteFile(name, []byte(RedactRecord(dir)), 0o600)`))
-		assert.Empty(t, stray(`return Inner(append([]byte(RedactRecord(dir)), RedactRecord(name)...))`))
-	})
+// rawWrite declares that the function makes n writes through calls named name
+// whose data is not fed by a choke point. A write the entry does not declare
+// fails the scan, so one more raw write cannot hide behind the reason of the
+// function's other writes.
+func (e writerEntry) rawWrite(name string, n int, why string) writerEntry {
+	raws := make(map[string]rawWrite, len(e.raws)+1)
+	for k, v := range e.raws {
+		raws[k] = v
+	}
+	raws[name] = rawWrite{n: n, why: why}
+	e.raws = raws
+	return e
+}
 
-	t.Run("an accumulator is as redacted as what is appended to it", func(t *testing.T) {
-		acc := func(elem string) []string {
-			return run(base+"\nfunc Stray(name string, b []byte) error {\n\tvar out []byte\n\tout = append(out, "+elem+"...)\n\treturn Inner(out)\n}\n", registry())
-		}
-		assert.Empty(t, acc(`[]byte(RedactRecord(name))`))
-		got := acc(`b`)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "internal/p.Stray calls no redaction choke point")
-	})
+// data records the index of the parameter that carries the payload a caller
+// hands the function, for an entry that is not a sink.
+func (e writerEntry) data(index int) writerEntry {
+	e.dataArg, e.hasDataArg = index, true
+	return e
+}
 
-	t.Run("append does not skip a name that is not its own accumulator", func(t *testing.T) {
-		const defs = "\nfunc Body(b []byte) []byte { return b }\nfunc fmtLine(a, b []byte) []byte { return a }\n"
-		chokeBody := map[string]bool{"RedactRecord": true, "Body": true}
-		stray := func(body string) []string {
-			src := base + defs + "\nfunc Stray(body []byte) error {\n" + body + "\n}\n"
-			return checkWriters(scanFuncs(t, map[string]string{"internal/p/p.go": src}), registry(), nil, chokeBody)
-		}
-		for name, body := range map[string]string{
-			"var name reassigned to raw": `_ = Body(body)
-	var raw []byte
-	raw = body
-	return os.WriteFile("p", append([]byte(RedactRecord("x")), raw...), 0o600)`,
-			"name visited earlier in the expression": `return os.WriteFile("p", append(fmtLine(body, Body(body)), body...), 0o600)`,
-			"name visited earlier through a variable": `h := fmtLine(body, Body(body))
-	return os.WriteFile("p", append(h, body...), 0o600)`,
-		} {
-			got := stray(body)
-			require.Len(t, got, 1, name)
-			assert.Contains(t, got[0], "the WriteFile call's data argument is not fed", name)
-		}
-		assert.Empty(t, stray(`var out []byte
-	out = append(out, Body(body)...)
-	return os.WriteFile("p", out, 0o600)`))
-		assert.Empty(t, stray(`var out []byte
-	out = Body(body)
-	return os.WriteFile("p", out, 0o600)`))
-	})
-
-	t.Run("a sink without a data-argument index fails", func(t *testing.T) {
-		reg := registry()
-		reg["internal/p.Inner"] = writerEntry{class: classSink, reason: "test sink"}
-		got := run(base, reg)
-		require.Len(t, got, 1)
-		assert.Contains(t, got[0], "sink internal/p.Inner has no data-argument index")
-	})
-
-	t.Run("an out-of-scope package is skipped", func(t *testing.T) {
-		got := checkWriters(
-			scanFuncs(t, map[string]string{"internal/q/q.go": "package q\nimport \"os\"\nfunc F() { os.WriteFile(\"x\", nil, 0) }\n"}),
-			nil, map[string]string{"internal/q": "identity graph"}, choke)
-		assert.Empty(t, got)
-	})
+// checkAll is the whole invariant over a scan: the writer check on the
+// registry, and the check that no out-of-scope package writes a record.
+func checkAll(funcs map[string]*funcInfo) []string {
+	bad := checkWriters(funcs, writerRegistry, outOfScopePackages, chokePoints)
+	return append(bad, checkOutOfScope(funcs, outOfScopePackages, outOfScopeWriters)...)
 }

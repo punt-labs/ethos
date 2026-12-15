@@ -19,8 +19,11 @@ const stepSessions = "sessions"
 // SealSession seals every stream of one session under the repository policy
 // and returns the lines sealed. internal/hook sets it at init: hook imports
 // this package, so the step cannot call the seal directly. startDate names a
-// new sealed directory by session start; "" lets the seal choose.
-var SealSession func(p layout.Policy, sessionID, startDate string, now time.Time) (int, error)
+// new sealed directory by session start; "" lets the seal choose. notes are
+// what the seal found that a person should see (rows it withheld); the step logs
+// them and the seal leaves them unacknowledged, because nobody reads a hook's
+// stderr and the next seal a user sees must still report them.
+var SealSession func(p layout.Policy, sessionID, startDate string, now time.Time) (sealed int, notes []string, err error)
 
 func init() { Register(Step{Name: stepSessions, Scope: ScopeBoth, Run: runSessions}) }
 
@@ -182,8 +185,11 @@ func sealRefused(ss *session.Store, env Env, repoRoot string, refused []string) 
 		if len(r.Started) >= 10 {
 			start = r.Started[:10]
 		}
-		n, err := SealSession(p, id, start, env.Now)
+		n, notes, err := SealSession(p, id, start, env.Now)
 		env.Log.Logf(stepSessions, "seal-session", []string{id}, err)
+		if len(notes) > 0 {
+			env.Log.Logf(stepSessions, "seal-session-notice", notes, nil)
+		}
 		total += n
 	}
 	return total

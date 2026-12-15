@@ -14177,6 +14177,362 @@ a quoted value ends at its own quote. An `Authorization` value is redacted whate
 its shape, bare or quoted, TOML, YAML or JSON. Pinned in
 `internal/redact/falsepos_test.go` and `internal/mission/scrub_ordinary_test.go`.
 
+### Verification record (Linear PL-7, 2026-12-14)
+
+PL-7 re-measured the Context above against main and found every listed
+writer redacting. Each row names the call that applies the redactor and the
+test that plants a home path, an address and a token and finds none in the
+bytes the writer left. The last column says what those bytes are: **tracked**
+is a file under the shared record tree that is intended for Git, **local** is
+retained history in the untracked local zone, which reaches Git only when it
+is sealed and published under `record: full`.
+
+| Writer | Redactor call | Test | Checks |
+|---|---|---|---|
+| `contract.yaml` (`Store.Create`, `Update`) | `RedactedYAMLNotify`, `internal/mission/store.go` | `TestStore_Create_RedactsContract`, `TestStore_Update_RedactsContract` | tracked |
+| `results.yaml` (`AppendResult`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendResult_RedactsResult` | tracked |
+| `reflections.yaml` (`AppendReflection`) | `RedactedYAMLNotify`, `store.go` | `TestStore_AppendReflection_RedactsReflection` | tracked |
+| `corrections.yaml` (`Store.Correct`) | `RedactRecordNotify` at `correct.go`, then `RedactedYAMLNotify` at `correction_authority.go` | `TestCorrect_RedactsTheSharedCorrectionsRecord` | tracked |
+| delegation record and prompt | `RedactedYAMLNotify`, `delegation.go`; `PathRedactor.Content` for the prompt | `TestDelegationWriters_Redact` | record tracked, prompt local |
+| event log | `RedactRecordNotify`, `log.go` | `TestStore_Abandon_RedactsEventLog` | local (the live stream) |
+| `missions.jsonl` | `RedactRecordNotify` in `prepareTraceSummary`, `trace.go` | `TestAppendTraceSummary_Redacts` | tracked |
+| `ethos mission export` | `RedactedYAMLNotify` for the contract and result, `cmd/ethos/mission.go`; `--full` adds the reflections (`RedactedYAML`), the prompts (`PathRedactor.Content`) and the event chunks (`RedactRecord`, then `guardWrite`), `internal/mission/export_trace.go` | `TestMissionExport_RedactsLegacyRecords`; `TestMissionExportFull_RedactsPlantedValues` for `--full`; `TestRealSourceMutants` removes each of the five redactors from the real source | tracked |
+| publication and provenance | `RedactPublicationSnapshot`, `internal/provenance/publish.go` | `TestPublicationRedactsSelectedRecords` (`internal/provenance`): checks the files written and the blobs staged in the index | tracked |
+| ADRs (`adr.Store.Create`, `Update`) | `Store.prepare` applies `redact.Record`, `redact.Prose` and `redact.LeakRule`, `internal/adr/repository.go` | `TestRepositoryStore_RedactsAllFreeTextAndPreservesSemantics` | tracked |
+| session audit line | `lineguard.RedactToolInputWith` (credential, path and per-tool address passes) | `TestAudit_NoToolPayloadLeaksToTheLiveFile`, `TestCLI_HookAuditLogRedactsThePayloadOnDisk` | local (the live file) |
+| audit sentinel (`emitAuditSentinel`, `emitLegacySentinel`) | `redactReason`, `internal/hook/audit_sentinel.go` | `TestEmitAuditSentinel_RedactsReason`, `TestEmitLegacySentinel_RedactsReason` | local |
+| legacy-audit migration (`MigrateAudit`, `appendRawAuditLines`) | `redactLegacyLines`, `internal/hook/audit_repository.go` | `TestMigrateAudit_RedactsLegacyLines` | local (the session archive) |
+| `ethos mission migrate` | `redactYAMLDoc` and `redactJSONLines`, `internal/mission/migrate.go` | `TestMigrateMission_RedactsLegacyRecords` | tracked |
+| `ethos mission scrub` (`ScrubFiles`) | `PathRedactor.Content` and `redactYAMLDoc`, `internal/mission/scrub.go` | `TestScrubFiles_RemovesAHomePathAnAddressAndCredentials` | tracked |
+
+The credential pass is `redact.SecretsString`. `TestCredentialPatterns` holds
+one hit and one near miss for every family it ships, and
+`TestCredentialTable_CoversEveryFamily` parses every non-test file of package
+`redact` and finds every reference to `regexp.Compile`, `MustCompile`,
+`CompilePOSIX` or `MustCompilePOSIX`, called or held, at any depth, under any
+import name (`TestRegexpSites_FindsEveryCompiler` pins the forms). It also
+type-checks the package and requires every package-level variable whose type
+holds a `*regexp.Regexp`, directly or in a slice, map, struct or function
+(`TestTypedRegexpVars_FindsPatternsTheSyntaxScanMisses`), to be classified, so
+a pattern reached through an alias of the compiler or filled by a loop is found
+by what it is. A new `tokenShapes` alternative or a new pattern without a row or
+a classification fails. The writers do not all use one redactor. The mission records, the
+publication snapshot, `ethos mission export`, the audit lines, the audit
+sentinels and the legacy-audit migration build their bytes with
+`NewPathRedactor` (through `RedactRecordNotify`, `PathRedactor.Content` and
+`Body`, `lineguard.RedactToolInputQuiet`, `redactReason` or
+`auditimport.RedactLegacyLines`), which fails closed when no home directory can
+be named. ADRs (`Store.prepare`), `autorepair.WriteStamp` and
+`autorepair.FileLog.Logf` use `redact.Record` or `redact.Prose` and take no home
+lookup: they strip credentials, addresses and the home path forms `Prose`
+knows, and they have no fail-closed branch for a missing home directory.
+
+`TestTrackedWritersAreRedacted` is the coverage invariant: a routing check,
+not a byte check. It type-checks every non-test package of `cmd`, `internal`
+and `plugin` with `go/packages`, once for each of `GOOS` linux, darwin and
+windows (with `CGO_ENABLED=0`), and fails when any package does not type-check.
+It identifies a function, a method, a variable and a file by its `go/types`
+object, so an alias, a shadowing local, a parenthesis or a method of the same
+name on another type changes nothing for a write primitive, a choke point or a
+payload struct. One check is by name: a registered checkpoint lists the bare
+names of the calls it must make, and a call counts when it reaches a function
+of that name, or a package-level function variable of that name, or is a call
+of a function-valued parameter or field written with that name; a local closure
+named like the redactor does not count
+(`TestCheckWriters_CheckpointCallIsTheDeclaredFunction`). That is a check that
+the checkpoint still calls what the registry says, not that the callee redacts;
+the behavior tests below prove the second.
+
+A function is a writer when it refers to a function that creates or changes a
+file, called or held as a value and called later: `os.WriteFile`, `OpenFile`,
+`Create`, `CreateTemp`, `Rename`, `Symlink`, `Link`, `Truncate`, `CopyFS`, the
+`*os.Root` methods `Create`, `OpenFile`, `WriteFile`, `Rename`, `Symlink`,
+`Link`, and a package-level `var x = os.Rename`. It is a writer when it calls
+`Write`, `WriteString`, `WriteAt` or `ReadFrom` on any expression whose type is
+`*os.File` (a field, a returned file, `os.NewFile`, an indexed element, a
+parenthesized value) or on a `*bufio.Writer` over one, or uses `io.Copy`,
+`io.CopyN`, `io.CopyBuffer`, `io.WriteString`, `fmt.Fprint*` or an
+`io.WriterTo`'s `WriteTo` into such a writer; or when it calls a registered
+sink. A file is also recognized through `io.Writer(f)`, a variable typed
+`io.Writer` that is assigned one, a struct that embeds `*os.File` or
+`*bufio.Writer`, and a `bufio.ReadWriter` built over one
+(`TestCheckWriters_RawSourceMutants`). `os.Stdout`, `os.Stderr` and `os.Stdin` are the terminal and not files. A
+call through a variable that holds a function (`wf := os.WriteFile`, a method
+expression `(*os.File).Write`) is a call of that function.
+
+An unregistered writer must call a redaction choke point, and the data of each
+write must flow from one. Data flow joins: a literal is neutral, a choke-point
+call is redacted, and anything else (a parameter, a field, a call of an
+unregistered function) is raw. A call into code outside the module is a source
+the scan cannot see into, so it is raw too (`os.Getenv`, `os.UserHomeDir`,
+`os.ReadFile`, `os.Hostname`) unless its package is one of the pure ones
+(`strings`, `bytes`, `strconv`, `fmt`, `path`, `path/filepath` except `Abs`,
+`EvalSymlinks`, `Glob`, `Walk`, `WalkDir`, `unicode`, `unicode/utf8`,
+`encoding/json`, `hex`, `base64`, `gopkg.in/yaml.v3`, `sort`, `slices`, `maps`,
+`errors`, `regexp`), whose result is as redacted as its arguments and receiver.
+An expression is as raw as its rawest operand,
+including a call's receiver and every argument, an `append`, a conversion and
+a composite literal. A call of a function literal is as redacted as the values
+the literal returns. A variable is as redacted as its last assignment in a
+block that encloses the read, joined with every later assignment in another
+block and with those that follow the read inside a loop, so reassigning raw
+bytes after a redaction makes them raw. A store into an element or a field, the
+builtin `copy(dst, src)` and a method call on a local value (`buf.Write(raw)`)
+add to the variable. A struct that carries file contents
+(`mission.TrackedFile`) is as redacted as its `Data` field, and every
+construction of one in the module, a composite literal or a store to its `Data`
+field (`var tf TrackedFile; tf.Data = raw`, `new`, `&T{}`, a slice element),
+must be fed by a choke point; that is what reaches the `--full` export's prompts, reflections and
+event chunks. Choke points are named by `types.Func`, with package directory
+and receiver type, so `internal/mission.PathRedactor.Content` is not a
+`Content` method of another type. A function that opens a file but writes
+through nothing the scan recognizes fails.
+
+A helper that passes a payload argument on is registered with that argument's
+index (a variadic parameter takes every argument from it on), and then each of
+its callers is checked instead; `cmd/ethos.writeExport` is registered this way
+because the export hands `Store.WriteExportFiles` to it as a value, and a
+function that holds a registered sink as a value is itself a writer that must
+be registered. Functions registered `exempt`, `guardOnly` or `downstream` carry
+a reason and are not checked for data flow, and an entry whose function takes
+file contents as a parameter must say, in a reason containing "payload from",
+where they come from. `guardOnly` entries are the places the scan cannot follow
+the bytes (a field assignment, a callback, a multiple return) and each names
+why. `TestCheckWriters_Mutants` and `TestCheckWriters_BypassMutants` fail for a
+stray write, a removed redactor call, a hollowed-out redaction function and each
+of 47 bypass shapes, among them the 26 variants of the invariant re-review;
+`TestOutcomeWriterCheckpointsDetectRemovedCalls`,
+`TestPublicationHelperCallersRequireGuardedPayload` and `TestRealSourceMutants`
+edit the real source (an `Overlay` of the real packages, which still has to
+type-check) to remove a call, add a raw caller of a registered helper, or
+replace each of the export's five redactors, and require the scan to report it.
+
+What the invariant does not prove, exactly:
+
+- That the bytes are redacted: the tests in the table do, and so does
+  `TestChokePointsHaveBehaviorProofs`: every choke point names a test that
+  plants a credential, an address and this machine's home path and asserts none
+  survives (`TestChokePoints_RemovePlantedValues` in `internal/mission`,
+  `internal/lineguard`, `internal/hook` and `internal/auditimport`, and the
+  export and trace tests for the store methods). A redactor hollowed out to
+  return its input passes the scan and fails these.
+- Writes made inside dependencies: the scan reads this module's source. A
+  library that opens its own file (the slog file handler of `punt-observe-go`
+  behind `internal/diagnostic`) is not seen, and its content is whatever the
+  library is given.- That a registered `exempt`, `guardOnly` or `downstream` reason is true. A
+  reason is an assertion, and the byte tests named in them are the proof.
+- Reflection, `unsafe`, cgo and assembly: a write through `reflect` calls, an
+  `unsafe.Pointer` cast of a file, a cgo call or an assembly routine. The load
+  uses `CGO_ENABLED=0`.
+- Subprocesses and other languages: `os/exec`, a shell redirection, `git`, an
+  editor, a hook script or any writer that is not Go.
+- A write whose destination is not a file type the scan can see: an
+  `io.Writer` or `io.WriteCloser` parameter, field, channel element or return
+  that holds a file but is never visibly assigned one; a `json.Encoder`,
+  `yaml.Encoder` or `csv.Writer` over a file; `syscall.Write`, `unix.Pwrite`,
+  mmap; a file reopened through `/proc/self/fd`.
+- Data that leaves a variable by a path the flow rules do not follow: a field of
+  a struct other than a payload struct (`s.buf = Prose(x)` in one function and
+  a write of `s.buf` in another is raw, so it fails and does not pass
+  silently); a channel; a package-level variable; a closure reached through a
+  field, a parameter or a map; an element read back by an index or a key that is
+  unrelated to the store.
+- Aliasing: two names for one slice (`b2 := b`, then a store through `b2` after
+  the redaction), and a callee that changes its argument in place.
+- Feasibility: the last-assignment rule follows source order and block nesting,
+  so a `goto`, a labelled `continue` or a `defer` that reassigns after the write
+  is judged by where it appears.
+- A call through a function value from a parameter, field, map or channel: it is
+  an unknown call, as raw as its arguments and receiver, and it is not a write.
+  A registered sink passed to such a function is caught only because the
+  function that holds the sink must itself be registered.
+- Platforms and build tags other than linux, darwin and windows without cgo, and
+  test files, which are not production writers.
+
+Audit addresses: `lineguard.RedactSensitiveContent` sweeps addresses from every
+string and every object key of every tool's input, at any depth and under any
+key, including a Grep pattern, the path keys (`file_path`, `path`,
+`notebook_path`) and the fields of an unknown MCP tool; enrolled mail tools
+still reduce to a keep-list. Object keys that collapse to one redacted key keep
+all their values (`[redacted-email]`, `[redacted-email]#2`, ...).
+`tool_input_hash` is computed over that swept form. Lines written before the
+change are not rewritten. Two addresses sweep to the same text, so the
+precondition evaluator never matches on the swept form: a recorded Read whose
+path holds the token (or an address an older line kept) is ambiguous and
+satisfies nothing, and a required path holding an address is unsatisfiable and
+is reported as such. An ordinary path matches as before. Home paths and
+credentials are removed from every string except the credential pass skips the
+string under a path key (`file_path`, `path`, `notebook_path`): a recorded Read
+of `cfg/token=abc` must match `require_read`, so the name is kept as read, and
+the same text under any other key is replaced
+(`TestSweepSecrets_PathKeysKeepCredentialShapedNames`). Home paths and addresses
+are removed from path keys too. `TestAudit_NoToolPayloadLeaksToTheLiveFile`
+covers nine tool shapes; `TestRedactSensitiveContent_SweepsEveryStringOfEveryTool`,
+`_SweepsPathKeys` and `_SweepsMapKeys` pin the sweep, and
+`TestEvaluatePreconditions_AddressPathsNeverMatch` pins the evaluator.
+
+Under `record: full`, a sealed row written by an earlier release can hold an
+address in a field that release did not sweep. Publication rechecks each
+eligible row with the current guard; a row the guard would change is withheld:
+it stays in the local archive, is never copied toward git, and does not block
+the commit. A row whose payload cannot be read, or whose `tool_input` is not an
+object, counts as a row the guard would change. A row sealed in any of a
+session's dated archive directories counts as sealed, not pending.
+
+Every seal returns what it did in `SealResult`: the withheld rows (stream and
+timestamp, with the reason when its name was taken) and the committed copies
+that hold such a row and stay in history. `Notice` renders
+them; `Acknowledge` saves the per-stream record under the local `cursors`
+directory that keeps later commands quiet about rows already reported. A caller
+acknowledges only after it has shown the notice, so a command that discards the
+result never marks a row as reported. Every sealing entry point shows it: the
+pre-commit seal and `audit seal` on stderr, `mission close`, `abandon`,
+`correct` and `export --full` as warnings (on stderr, and in the JSON warnings
+list), the MCP correction tool in its result's `warnings`, the dead-session
+repair on stderr.
+
+**The seal only adds.** In one index transaction it writes and stages new
+publication files at paths that are absent from both the index and HEAD. It
+never modifies, replaces or removes an existing index entry, and never deletes a
+work-tree file it did not just write. The local archive is the source of truth
+for what a stream has sealed; what is already staged or committed is read from
+the index (`git ls-files -s`) and HEAD (`git ls-tree -r`) by blob id, never from
+the work tree and never from git's rename detection. Four cases follow.
+
+1. A path the seal would publish that already holds a different entry (index or
+   HEAD, clean or dirty) is taken. So is a path with an entry at any ancestor
+   path (a file where its directory must be) or any descendant path (a directory
+   where the file must be), because `git add` would replace it
+   (`TestSealNeverTakesAPathHoldingAFileAtAnAncestorOrADescendant`). The ancestors
+   are read in one `git cat-file --batch-check`. The seal falls back to one row per file, each
+   named by its own timestamp; a row whose own name is also taken is withheld
+   with the reason "name taken by a different published copy" and reported.
+2. A staged copy at any audit path that the guard would change, of any session
+   or mission the index holds, whatever its name or depth under the sessions
+   and missions audit roots: a file ending `.jsonl` or holding `.jsonl.corrupt`
+   is scanned, the legacy `log.jsonl` and retired chunks included, and a staged
+   name with a chunk prefix that parses as no chunk blocks outright
+   (`TestStagedCopyScanCoversEveryAuditPath`); the agent-owned
+   `missions/<id>/artifacts/` is not an audit copy (an archive or a work-tree directory is not
+   needed: the scan is one `git ls-files -s` over the audit roots, one `git
+   ls-tree` of HEAD and one `git cat-file --batch` of the candidate blobs, the
+   same number of git processes for 3 sessions and 200,
+   `TestStagedCopyScanCostsTheSameForAnyNumberOfSessions`,
+   `TestSealBlocksAStagedAddressCopyOfAStreamOnlyTheIndexHolds`), including one
+   the user staged by hand, blocks the commit of the pre-commit seal only
+   (`SealOptions.BlockStaged`). The scan runs before the archival budget starts,
+   on git's own deadline, and a failure or timeout of it blocks the commit; it is
+   never read as "allow". Any other caller (mission close, abandon, correct,
+   export, SessionEnd) archives locally first, publishes nothing while such a
+   copy is staged and reports it as a warning
+   (`TestOnlyThePreCommitSealBlocksOnAStagedCopy`). The blobs are streamed from git and
+   judged one at a time, so memory holds one blob (`TestScanBlobsHoldsOneBlobAtATime`).
+   The commands print each path as one POSIX-quoted word after `--`, marked
+   `:(top,literal)` (from the checkout root, wherever the user runs it) so git does not read `*`, `?` or `[` as a pattern
+   (`TestStagedAdviceNamesOnlyTheLiteralPath`), with a
+   control character written as a `"$(printf '\033')"` word, so pasting them into
+   a shell unstages exactly that path and prints no terminal sequence
+   (`TestStagedAdviceIsSafeToPasteIntoAShell`). The seal
+   changes nothing and prints each path with `git restore --staged <path>`, which
+   also unstages a path HEAD lacks and a path edited after staging
+   (`TestBlockedCommitAdviceWorksForACopyEditedAfterStaging` runs the printed
+   command). Before the first commit git cannot resolve HEAD, so the command
+   is `git rm --cached -f <path>` there. The user's bytes stay where they
+   were in the work tree, the index and the archive
+   (`TestSealBlocksAStagedAddressCopyAndChangesNothing`,
+   `TestSealBlocksWhenArchiveWorkTreeIndexAndHeadEachHoldDifferentBytes`,
+   `TestFullPublicationBlocksCopiesInEveryArchiveDirectory`). The file that
+   stays in the work tree after the advice is untracked, so it is not published:
+   the next seal does not read its flagged rows as pending, does not refuse the
+   commit, and never stages it
+   (`TestCommitSucceedsAfterUnstagingAnUntrackedSessionCopy`,
+   `TestCommitSucceedsAfterUnstagingACopyAnEarlierReleasePublished`).
+3. A copy HEAD holds that the guard would change never blocks a commit; it is
+   reported once as published before the current guard.
+4. A path with unmerged stages is refused
+   (`TestSealRefusesAConflictedPublicationPath`).
+
+Publication collects the eligible rows of every archive directory of the stream, the set the
+seal reads, not the selected directory alone. A row held by two directories is
+published once, keyed by its timestamp and canonical payload, so chunks of
+different dated directories that share their first and last timestamps and
+differ inside, or in encoding, do not name one immutable file with different
+bytes (`TestFullPublicationOfChunksWithTheSameEndpointsInTwoDirectories`).
+A row HEAD already holds is history and is never pending: when the current guard
+would change a row read from a published copy that HEAD holds (a teammate's
+older release, pulled into a clone), the seal leaves it, does not refuse the
+commit, and reports it once as published before the current guard
+(`SealResult.PublishedBefore`,
+`TestFullPublicationDoesNotBlockOnARowCommittedBeforeTheGuard`). Rows HEAD holds
+in clean chunks of any of the stream's dated directories also count as
+published, so a later seal does not publish them again
+(`TestFullPublicationDoesNotPublishARowCommittedUnderAnotherDirectory`). The
+rows of a HEAD chunk are judged one by one: a clean row counts as published even
+when its chunk also holds a row the guard would change, so a chunk whose
+endpoints are clean and whose interior row an earlier release failed to redact
+is not published again under new names
+(`TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide`). A
+publication name never blocks a commit and is never overwritten
+(`TestFullPublicationNeverTakesACommittedChunksName`,
+`TestFullPublicationWithholdsARowWhoseOwnNameIsTaken`,
+`TestFullPublicationNeverReplacesACopyWhoseNameWouldCollide`,
+`TestFullPublicationNeverChangesWhatWasStagedByHand`,
+`TestSealDoesNotReplaceACommittedCopyThatHoldsACleanRowItLacks`).
+
+The index is changed in one transaction (`audit.IndexTx`), taken the way git
+takes it, in every commit form. The seal creates `<index>.lock` with `O_EXCL`
+and never waits for it, where `<index>` is the file `git rev-parse --git-path
+index` names (so GIT_INDEX_FILE and a linked worktree's own index are followed).
+It copies the index to a private candidate `<index>.ethos-candidate-*.ethos-tmp`, created
+beside it so the rename cannot cross devices. The check of what is staged and
+the adds run against the candidate; `Commit` gives the candidate the old index's
+permission bits (a 0600 index stays 0600) and renames it over the index while the
+lock is held. Every path removes the candidate and the lock, so a failed seal
+leaves the index as it was and nothing in the git directory
+(`TestSealLeavesTheIndexUnchangedWhenVerificationFails`,
+`TestPublicationKeepsThePermissionsOfThePrivateIndex`). No other git process can
+stage between the steps: its `git add` fails with "index.lock exists"
+(`TestPublicationCheckAndStageAreOneTransaction`). A held lock is not waited for:
+the seal fails at once, with the index unchanged and a message to run the command
+again (`TestPublicationDefersWhileTheIndexIsLocked`).
+
+A plain `git commit` releases `index.lock` before it runs `pre-commit`, so the
+seal takes it. `git commit -a`, `-i` and `<paths>` hold git's own lock and set
+GIT_INDEX_FILE to `.git/index.lock` or a `.git/next-index-*.lock`; the seal then
+locks `<that file>.lock`, a different name, which is harmless and correct
+(`TestPreCommitHookDoesNotHoldTheIndexLock`,
+`TestFullPublicationUnderEveryCommitForm`,
+`TestStandaloneSealTakesTheLockOfAnAlternateLockNamedIndex`). A run with nothing
+to check or add takes no lock. Before it stages a copy the seal reads the entry
+at that path in the candidate and in HEAD; any entry other than the exact bytes
+it is writing makes the name taken, and an entry that appears while the seal runs
+fails the commit with a request to commit again. An index git cannot read is
+reported by the staging that follows. The cases above run through the real hook
+and binary in `TestFullPublicationWithholdsSealedRowsTheGuardWouldChange`,
+`TestFullPublicationUpgradeFromThePreviousRelease` (the v4.22.1 corpus chunk),
+`TestFullPublicationNeverTouchesACommittedChunk`,
+`TestFullPublicationBlocksOnlyOnAuditCopiesAndKeepsTheWorkTree`,
+`TestFullPublicationBlocksAStagedChangeToACommittedChunkHoldingAnAddress`,
+`TestFullPublicationWithRowsInAnotherArchiveDirectory`,
+`TestFullPublicationBlocksADirtyCopyBesideADeletedSimilarChunk`,
+`TestFullPublicationBlocksAStagedEditOfACommittedChunk`,
+`TestFullPublicationBlocksACopyWhoseWorkTreeFileIsGone`,
+`TestFullPublicationBlocksAStagedCopyHoldingAnAddress`,
+`TestFullPublicationRerunLeavesTheIndexAlone`,
+`TestFullPublicationPublishesACleanRowOfAnotherArchiveDirectory` and
+`TestMissionCloseIsTheFirstToReportAWithheldRow`.
+
+The address pass does not treat an image scale name (`icon@2x.png`,
+`sprite@1.5x.webp`) as an address: a match is kept only when its domain, minus
+the final label, is only scale factors and the final label is an image or asset
+extension (png, jpg, jpeg, gif, webp, svg, avif, ico, bmp, tiff, pdf, in either
+case). `ops@2x.com`, `bob@3x.io`, `a@2x.co.uk` and `x@1.5x.net` are addresses.
+`TestEmailPattern_Corpus` pins both sides.
+
+No tracked file under `.punt-labs/ethos` holds a user home path;
+`checks/snapshots/go-default.yaml` matches `/home/` only as the sandbox path
+`{scratch}/home/go/pkg/mod`, so no scrub commit was needed.
+
 ---
 
 ## DES-081: Ethos 2.0 — a storage interface with an embedded local backend and an `ethosd` service (PROPOSED)

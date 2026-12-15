@@ -863,8 +863,19 @@ func (h *Handler) handleCorrectMission(req mcplib.CallToolRequest) (*mcplib.Call
 	// Parity with the CLI: seal the canonical store's mission-log tail so the
 	// correction is durable on disk even if no commit immediately
 	// follows. Best-effort — the correction is already recorded.
+	var sealed hook.SealResult
 	if p, ok := h.missionStore.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		res, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		sealed = res
+		// What the seal withheld or unstaged goes into the tool result, which is
+		// what this caller shows. The withheld rows are recorded as reported only
+		// once that result has been built, below.
+		if n := strings.TrimSuffix(res.Notice(), "\n"); n != "" {
+			for _, line := range strings.Split(n, "\n") {
+				outcome.Warnings = append(outcome.Warnings, strings.TrimPrefix(line, "ethos: "))
+			}
+		}
+		if sErr != nil {
 			outcome.Warnings = append(outcome.Warnings, fmt.Sprintf("sealing mission log: %v", sErr))
 		}
 	} else {
@@ -879,7 +890,15 @@ func (h *Handler) handleCorrectMission(req mcplib.CallToolRequest) (*mcplib.Call
 	if len(outcome.Warnings) > 0 {
 		payload["warnings"] = outcome.Warnings
 	}
-	return jsonResult(payload)
+	result, err := jsonResult(payload)
+	// A result that could not be built does not carry the notice, so the rows
+	// stay to be reported by the next seal.
+	if err == nil && !result.IsError {
+		if aErr := sealed.Acknowledge(); aErr != nil {
+			fmt.Fprintf(os.Stderr, "ethos: recording withheld audit rows as reported: %v\n", aErr)
+		}
+	}
+	return result, err
 }
 
 // handleLogMission returns the append-only mission event log for

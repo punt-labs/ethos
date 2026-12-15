@@ -12,6 +12,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -750,6 +751,132 @@ func TestEvaluatePreconditions_ReadOfCredentialShapedPathClears(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, deny, "the recorded Read must clear the precondition")
 	assert.Empty(t, reason)
+}
+
+// TestEvaluatePreconditions_AddressPathsNeverMatch: the audit line holds a path
+// with its address swept, and two different addresses sweep to the same text,
+// so no match through that form is evidence of a Read. A required path holding
+// an address is unsatisfiable and says why, a recorded one never satisfies
+// anything, and the stored line holds no address.
+func TestEvaluatePreconditions_AddressPathsNeverMatch(t *testing.T) {
+	const alice, bob = "notes/alice@a.example/f", "notes/bob@b.example/f"
+	t.Run("a Read of one address does not satisfy another", func(t *testing.T) {
+		repo, global := t.TempDir(), t.TempDir()
+		const sess = "sess-collide"
+		payload, err := json.Marshal(map[string]any{
+			"session_id": sess, "tool_name": "Read",
+			"tool_input": map[string]any{"file_path": alice},
+		})
+		require.NoError(t, err)
+		require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+		c := makeContractWithPreconditions([]mission.Precondition{{
+			Form: mission.PreconditionFormExplicit, RequireRead: []string{bob}, Message: "read first",
+		}}, mission.Inputs{}, nil)
+		_, deny, err := EvaluatePreconditions(c, "Write", map[string]any{"file_path": "x.go"}, sess, repo, repo)
+		require.NoError(t, err)
+		assert.True(t, deny, "alice's Read must not satisfy bob's path")
+	})
+	t.Run("an ordinary Read still satisfies its precondition", func(t *testing.T) {
+		repo, global := t.TempDir(), t.TempDir()
+		const sess = "sess-plain"
+		payload, err := json.Marshal(map[string]any{
+			"session_id": sess, "tool_name": "Read",
+			"tool_input": map[string]any{"file_path": "notes/plain/f"},
+		})
+		require.NoError(t, err)
+		require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+		c := makeContractWithPreconditions([]mission.Precondition{{
+			Form: mission.PreconditionFormExplicit, RequireRead: []string{"notes/plain/f"}, Message: "read first",
+		}}, mission.Inputs{}, nil)
+		reason, deny, err := EvaluatePreconditions(c, "Write", map[string]any{"file_path": "x.go"}, sess, repo, repo)
+		require.NoError(t, err)
+		assert.False(t, deny, reason)
+	})
+	t.Run("a required path holding an address is unsatisfiable", func(t *testing.T) {
+		repo, global := t.TempDir(), t.TempDir()
+		const sess = "sess-unsat"
+		payload, err := json.Marshal(map[string]any{
+			"session_id": sess, "tool_name": "Read",
+			"tool_input": map[string]any{"file_path": alice},
+		})
+		require.NoError(t, err)
+		require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+		c := makeContractWithPreconditions([]mission.Precondition{{
+			Form: mission.PreconditionFormExplicit, RequireRead: []string{alice}, Message: "read first",
+		}}, mission.Inputs{}, nil)
+		reason, deny, err := EvaluatePreconditions(c, "Write", map[string]any{"file_path": "x.go"}, sess, repo, repo)
+		require.NoError(t, err)
+		assert.True(t, deny)
+		assert.Contains(t, reason, "email address")
+		// The same holds for the contract form the store writes, with the token.
+		c = makeContractWithPreconditions([]mission.Precondition{{
+			Form: mission.PreconditionFormExplicit, RequireRead: []string{"notes/" + redact.EmailToken + "/f"}, Message: "read first",
+		}}, mission.Inputs{}, nil)
+		reason, deny, err = EvaluatePreconditions(c, "Write", map[string]any{"file_path": "x.go"}, sess, repo, repo)
+		require.NoError(t, err)
+		assert.True(t, deny)
+		assert.Contains(t, reason, "email address")
+	})
+}
+
+// TestEvaluatePreconditions_RetinaAssetNameIsNotAnAddress: icon@2x.png has the
+// shape of an address but is a file name; a Read of it satisfies the implicit
+// precondition for an Edit of it, as for any other file.
+func TestEvaluatePreconditions_RetinaAssetNameIsNotAnAddress(t *testing.T) {
+	repo, global := t.TempDir(), t.TempDir()
+	const sess, target = "sess-retina", "web/assets/icon@2x.png"
+	payload, err := json.Marshal(map[string]any{
+		"session_id": sess, "tool_name": "Read",
+		"tool_input": map[string]any{"file_path": target},
+	})
+	require.NoError(t, err)
+	require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+	c := makeContractWithPreconditions([]mission.Precondition{{
+		Form: mission.PreconditionFormImplicit, Message: "read first",
+	}}, mission.Inputs{}, nil)
+	reason, deny, err := EvaluatePreconditions(c, "Edit", map[string]any{"file_path": target}, sess, repo, repo)
+	require.NoError(t, err)
+	assert.False(t, deny, reason)
+}
+
+func TestEvaluatePreconditions_AddressPathLineHoldsNoAddress(t *testing.T) {
+	const addr = "alice@example.com"
+	path := "notes/" + addr + "/plan.md"
+	for _, form := range []string{"implicit", "explicit"} {
+		t.Run(form, func(t *testing.T) {
+			repo, global := t.TempDir(), t.TempDir()
+			sess := "sess-addr-" + form
+			pre := mission.Precondition{Form: mission.PreconditionFormImplicit, Message: "read first"}
+			if form == "explicit" {
+				pre = mission.Precondition{Form: mission.PreconditionFormExplicit, RequireRead: []string{path}, Message: "read first"}
+			}
+			c := makeContractWithPreconditions([]mission.Precondition{pre}, mission.Inputs{}, nil)
+			write := map[string]any{"file_path": path}
+
+			_, deny, err := EvaluatePreconditions(c, "Write", write, sess, repo, repo)
+			require.NoError(t, err)
+			require.True(t, deny, "no Read yet: blocked")
+
+			payload, err := json.Marshal(map[string]any{
+				"session_id": sess,
+				"tool_name":  "Read",
+				"tool_input": map[string]any{"file_path": path},
+			})
+			require.NoError(t, err)
+			require.NoError(t, HandleAuditLog(bytes.NewReader(payload), repo, global))
+
+			reason, deny, err := EvaluatePreconditions(c, "Write", write, sess, repo, repo)
+			require.NoError(t, err)
+			assert.True(t, deny, "a path holding an address cannot be verified: %s", reason)
+
+			policy, err := layout.NewRepository(repo, repo, layout.RecordBlame)
+			require.NoError(t, err)
+			entries, err := readSessionAuditWithPolicy(policy, sess)
+			require.NoError(t, err)
+			require.Len(t, entries, 1)
+			assert.Equal(t, "notes/"+redact.EmailToken+"/plan.md", entries[0].ToolInput["file_path"])
+		})
+	}
 }
 
 // TestEvaluatePreconditions_StoredRepoPlaceholderMatchesRelativeRead: the

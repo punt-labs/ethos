@@ -1447,8 +1447,12 @@ func runMissionClose(idOrPrefix, status string) error {
 	}
 	// Use the store's captured roots and consent: S owns retention, while C
 	// owns eligible publication. A seal failure cannot undo the accepted close.
+	var res hook.SealResult
 	if p, ok := ms.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		var sErr error
+		res, sErr = hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, res)
+		if sErr != nil {
 			addMissionSealWarning(&outcome, fmt.Sprintf("mission close: sealing mission log: %v", sErr))
 		}
 	} else {
@@ -1460,21 +1464,19 @@ func runMissionClose(idOrPrefix, status string) error {
 	// closed mission stays closed even if the session cannot be resolved
 	// or a sidecar cannot be removed.
 	clearClosedSessionBindings(id)
-	if jsonOutput {
-		printMissionMutationJSON(outcome, map[string]any{
-			"mission_id": id,
-			"round":      r.Round,
-			"verdict":    r.Verdict,
-			"status":     status,
-		})
-		return nil
-	}
-	printMissionMutationWarnings(outcome)
 	// Text mode echoes a one-line summary; round, verdict, and
 	// status mirror the close event-log summary in
 	// summarizeEventDetails so CLI echo and audit log read the same.
-	fmt.Printf("closed: %s round=%d verdict=%s status=%s\n",
-		id, r.Round, r.Verdict, status)
+	err = writeSealedMission(os.Stdout, os.Stderr, outcome, map[string]any{
+		"mission_id": id,
+		"round":      r.Round,
+		"verdict":    r.Verdict,
+		"status":     status,
+	}, fmt.Sprintf("closed: %s round=%d verdict=%s status=%s\n", id, r.Round, r.Verdict, status))
+	finishSealedMission("mission close", res, err)
+	if err != nil {
+		return fmt.Errorf("mission close: writing the response: %w", err)
+	}
 	return nil
 }
 
@@ -1530,8 +1532,12 @@ func runMissionAbandon(idOrPrefix, reason string, disclaim []string) error {
 	// Parity with close: seal the canonical store's mission-log tail so the
 	// abandon event is complete on disk even if no commit immediately
 	// follows. Non-fatal — the mission is already abandoned.
+	var res hook.SealResult
 	if p, ok := ms.RepositoryPolicy(); ok {
-		if _, sErr := hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{}); sErr != nil {
+		var sErr error
+		res, sErr = hook.SealMissionWithPolicy(p, id, time.Now().UTC(), hook.SealOptions{})
+		addSealNotice(&outcome, res)
+		if sErr != nil {
 			addMissionSealWarning(&outcome, fmt.Sprintf("mission abandon: sealing mission log: %v", sErr))
 		}
 	} else {
@@ -1542,19 +1548,19 @@ func runMissionAbandon(idOrPrefix, reason string, disclaim []string) error {
 	// commit-msg hook keeps tagging later missionless commits with the
 	// now-abandoned mission.
 	clearClosedSessionBindings(id)
-	if jsonOutput {
-		printMissionMutationJSON(outcome, map[string]any{
-			"mission_id": id,
-			"status":     c.Status,
-			"reason":     reason,
-			"disclaimed": disclaim,
-		})
-		return nil
-	}
-	printMissionMutationWarnings(outcome)
-	fmt.Printf("abandoned: %s reason=%q\n", id, reason)
+	text := fmt.Sprintf("abandoned: %s reason=%q\n", id, reason)
 	if len(disclaim) > 0 {
-		fmt.Printf("disclaimed: %s\n", strings.Join(disclaim, ", "))
+		text += fmt.Sprintf("disclaimed: %s\n", strings.Join(disclaim, ", "))
+	}
+	err = writeSealedMission(os.Stdout, os.Stderr, outcome, map[string]any{
+		"mission_id": id,
+		"status":     c.Status,
+		"reason":     reason,
+		"disclaimed": disclaim,
+	}, text)
+	finishSealedMission("mission abandon", res, err)
+	if err != nil {
+		return fmt.Errorf("mission abandon: writing the response: %w", err)
 	}
 	return nil
 }
@@ -1954,6 +1960,48 @@ func addMissionSealWarning(outcome *mission.MutationOutcome, warning string) {
 	}
 }
 
+// addSealNotice adds what a mission seal withheld, unstaged or replaced to the
+// outcome's warnings, which the command prints. The withheld rows are recorded
+// as reported by finishSealedMission, once the response has been written.
+func addSealNotice(outcome *mission.MutationOutcome, res hook.SealResult) {
+	if n := strings.TrimSuffix(res.Notice(), "\n"); n != "" {
+		for _, line := range strings.Split(n, "\n") {
+			addMissionSealWarning(outcome, strings.TrimPrefix(line, "ethos: "))
+		}
+	}
+}
+
+// writeSealedMission writes the response of a mission command that sealed the
+// mission log: the JSON payload on out, or the warnings on errOut and then text
+// on out.
+func writeSealedMission(out, errOut io.Writer, outcome mission.MutationOutcome, payload map[string]any, text string) error {
+	if jsonOutput {
+		if len(outcome.Warnings) > 0 {
+			payload["warnings"] = outcome.Warnings
+		}
+		return writeJSON(out, payload)
+	}
+	for _, warning := range outcome.Warnings {
+		if _, err := fmt.Fprintln(errOut, "ethos: "+warning); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprint(out, text)
+	return err
+}
+
+// finishSealedMission records the seal's withheld rows as reported, but only
+// when wrote, the result of writing the response that carried them, is nil. A
+// response that did not reach the user leaves the rows to the next seal.
+func finishSealedMission(op string, res hook.SealResult, wrote error) {
+	if wrote != nil {
+		return
+	}
+	if err := res.Acknowledge(); err != nil {
+		fmt.Fprintf(os.Stderr, "ethos: %s: %v\n", op, err)
+	}
+}
+
 func printMissionMutationWarnings(outcome mission.MutationOutcome) {
 	for _, warning := range outcome.Warnings {
 		fmt.Fprintln(os.Stderr, "ethos: "+warning)
@@ -2048,7 +2096,9 @@ func runMissionExport(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := hook.SealMissionWithPolicy(archivePolicy, id, time.Now(), hook.SealOptions{}); err != nil {
+		res, err := hook.SealMissionWithPolicy(archivePolicy, id, time.Now(), hook.SealOptions{})
+		reportSeal(os.Stderr, res)
+		if err != nil {
 			return fmt.Errorf("full export incomplete: sealing mission %s locally: %w", id, err)
 		}
 		trace, err := ms.SnapshotFullTrace(id)
@@ -2084,9 +2134,7 @@ func runMissionExport(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	err = writeExport(os.Stdout, id, files, func(fs ...mission.TrackedFile) error {
-		return ms.WriteExportFiles(fs...)
-	})
+	err = writeExport(os.Stdout, id, files, ms.WriteExportFiles)
 	// The files are in place unless the write itself failed; a failed
 	// directory sync is reported by err, and the notices still apply.
 	var nd *mission.NotDurableError

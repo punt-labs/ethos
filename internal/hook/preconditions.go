@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/lineguard"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/redact"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
@@ -118,6 +120,22 @@ func evaluatePreconditions(contract *mission.Contract, toolName string, toolInpu
 				fmt.Errorf("preconditions[%d]: reading session audit: %w", i, readErr)
 		}
 		for _, path := range paths {
+			// The log keeps a path under the checkout as <repo>/... and one under the
+			// home as ~/..., so an address in either directory's own name is not in
+			// what a Read recorded. Judge the path as the writer stores it.
+			judged := path
+			if filepath.IsAbs(path) {
+				r, rerr := mission.NewPathRedactor(repoRoot)
+				if rerr != nil {
+					return preconditionMessage(p, i), true, fmt.Errorf("preconditions[%d]: judging the required path: %w", i, rerr)
+				}
+				judged = r.Path(path)
+			}
+			if namesAddress(judged) {
+				return preconditionMessage(p, i) +
+						" (the required path contains an email address, which the audit log does not keep, so a Read of it cannot be verified)",
+					true, nil
+			}
 			other, otherErr := namesOtherUserHome(path, repoRoot)
 			if otherErr != nil {
 				return preconditionMessage(p, i), true, fmt.Errorf("preconditions[%d]: %w", i, otherErr)
@@ -355,6 +373,12 @@ func loadSessionReadsWithPolicy(repoRoot, sessionID string, p *layout.Policy) (r
 			ignored++
 			continue
 		}
+		// Two addresses sweep to the same text, so a recorded path that holds
+		// the token, or an address an older line kept, names no one file.
+		if namesAddress(fp) {
+			ambiguous++
+			continue
+		}
 		fp, err := mission.ExpandPath(fp, repoRoot)
 		if err != nil {
 			return map[string]struct{}{}, 0, 0, fmt.Errorf("reading session audit: %w", err)
@@ -362,6 +386,15 @@ func loadSessionReadsWithPolicy(repoRoot, sessionID string, p *layout.Policy) (r
 		reads[filepath.Clean(fp)] = struct{}{}
 	}
 	return reads, ignored, ambiguous, nil
+}
+
+// namesAddress reports whether p holds an email address or the token that
+// stands for one. The audit log keeps such a path with the address swept, and
+// different addresses sweep to the same text, so a match on it proves nothing:
+// a path that names an address can be neither recorded nor required.
+func namesAddress(p string) bool {
+	s, changed := lineguard.SweepString(p, lineguard.SweepPrompt)
+	return changed || strings.Contains(s, redact.EmailToken)
 }
 
 // readGlobalSessionAudit reads the legacy global audit log the audit-log

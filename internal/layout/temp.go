@@ -50,6 +50,14 @@ func SiblingTempPattern(base string) string { return base + ".*" + TmpMarker }
 // inside a working tree, where an unmarked name would be unclassified.
 func ScratchDirPattern(prefix string) string { return prefix + "-*" + TmpMarker }
 
+// IndexCandidateMarker is the infix of the audit publication candidate index,
+// which sits beside the index it will replace: "<index>.ethos-candidate-*.ethos-tmp".
+const IndexCandidateMarker = ".ethos-candidate-"
+
+// IndexCandidatePattern is the os.CreateTemp pattern for the candidate of the
+// git index file called base. It carries TmpMarker like every temporary name.
+func IndexCandidatePattern(base string) string { return base + IndexCandidateMarker + "*" + TmpMarker }
+
 // MigrateStagingPrefix is the os.MkdirTemp prefix of the directory
 // `ethos mission migrate` stages mission id in before renaming it into place.
 func MigrateStagingPrefix(id string) string { return "." + id + ".migrate" + TmpMarker + "-" }

@@ -52,7 +52,7 @@ func TestSealSessionHookIsRegistered(t *testing.T) {
 	p := hookPolicy(t, root, root, layout.RecordBlame)
 	appendSessionLine(t, p, "s-x")
 
-	got, err := autorepair.SealSession(p, "s-x", "", time.Now())
+	got, _, err := autorepair.SealSession(p, "s-x", "", time.Now())
 	require.NoError(t, err)
 	require.Equal(t, 1, got)
 	n, err := audit.UnarchivedCount(p, audit.Stream{Namespace: audit.SessionNS, Session: "s-x"})

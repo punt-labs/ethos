@@ -16,6 +16,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// reportSeal shows what a seal withheld, unstaged or replaced, and only then
+// records the withheld rows as reported. Every caller that seals prints it, so
+// a row is reported by the first command that meets it.
+func reportSeal(w io.Writer, res hook.SealResult) {
+	if err := res.Report(w); err != nil {
+		fmt.Fprintf(w, "ethos: audit seal: %v\n", err)
+	}
+}
+
 // --- audit (bare command) ---
 
 var auditCmd = &cobra.Command{
@@ -262,11 +271,26 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 	}
 	if f.commitContext {
 		opts.CommitBudget = 5 * time.Second
+		opts.BlockStaged = true // only the pre-commit seal blocks a commit on a staged copy
 	}
 	res, err := hook.SealRepoWithPolicy(p, time.Now().UTC(), opts)
+	// report shows what the seal found. A stream that sealed has notices of its
+	// own, so a failure of another stream must not lose them.
+	report := func() {
+		if err != nil && p.RecordMode() == layout.RecordFull {
+			// The failed seal blocks the commit: show what it withheld, but leave the
+			// rows unreported until a seal that succeeds shows them.
+			if rerr := res.ReportFailed(errOut); rerr != nil {
+				fmt.Fprintf(errOut, "ethos: audit seal: %v\n", rerr)
+			}
+		} else {
+			reportSeal(errOut, res)
+		}
+	}
 	if err != nil {
 		fmt.Fprintf(errOut, "ethos: audit seal: %v\n", err)
 		if !f.commitContext {
+			report()
 			return failClosed{}
 		}
 	}
@@ -284,6 +308,7 @@ func sealRepository(out, errOut io.Writer, f sealFlags) error {
 			fmt.Fprintf(errOut, "ethos: audit seal: skipping vacuum cross-check: cannot resolve home dir: %v\n", hErr)
 		}
 	}
+	report()
 	if err != nil {
 		// Captured full-consent publication is not an optional archival warning,
 		// even after switching to blame or when joined with an archive error.

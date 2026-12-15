@@ -3,6 +3,8 @@ package hook
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/autorepair"
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
@@ -94,6 +97,11 @@ func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opt
 
 func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions) (SealResult, error) {
 	ctx := context.Background()
+	// The staged-copy scan runs before the archival budget starts, so a slow
+	// scan that finds nothing leaves the archival its whole budget.
+	if err := blockOnStagedCopy(ctx, p, opts); err != nil {
+		return SealResult{}, err
+	}
 	bounded := opts.CommitBudget > 0 && !opts.DryRun
 	if bounded {
 		var cancel context.CancelFunc
@@ -103,12 +111,30 @@ func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, o
 	return sealPolicyStreamsContext(ctx, p, streams, now, opts, bounded)
 }
 
-func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions, bounded bool) (SealResult, error) {
-	var res SealResult
-	type streamArchive struct {
-		stream audit.Stream
-		dir    string
+// blockOnStagedCopy is the pre-commit seal's first step: it refuses a staged
+// copy the guard would change before anything else, so the user sees the
+// command that unstages it first. The scan is bounded by git's own deadline, and
+// its failure is never "allow". Only an index git cannot read is left to the
+// publication transaction, which reports it with the right words. Every other
+// caller archives first and finds the copy at publication.
+func blockOnStagedCopy(ctx context.Context, p layout.Policy, opts SealOptions) error {
+	if !opts.BlockStaged || opts.DryRun || p.RecordMode() != layout.RecordFull {
+		return nil
 	}
+	var unreadable *indexUnreadable
+	if err := refuseDirtyStaged(ctx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
+		return fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+	}
+	return nil
+}
+
+// streamArchive names a sealed stream and the archive directory holding it.
+type streamArchive struct {
+	stream audit.Stream
+	dir    string
+}
+
+func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions, bounded bool) (res SealResult, _ error) {
 	var archives []streamArchive
 	var archiveErrors []error
 	for _, s := range streams {
@@ -117,7 +143,43 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 			break
 		}
 		err := withSealStreamLock(p, s, bounded, func() error {
-			n, dir, err := sealPolicyStream(ctx, p, s, now, opts, bounded)
+			var before []int64
+			var kept []audit.Line
+			streamOpts := opts
+			streamOpts.predated = &before
+			streamOpts.unarchived = &kept
+			n, dir, err := sealPolicyStream(ctx, p, s, now, streamOpts, bounded)
+			fresh, cursor := pendingOrWarn(p, s, "predated", before, res.warn)
+			for _, ts := range fresh {
+				res.addPublishedBefore(WithheldRow{Stream: streamLabel(s), TS: ts})
+			}
+			if cursor != nil {
+				res.cursors = append(res.cursors, *cursor)
+			}
+			// A row kept only in a work-tree copy is in no archive: say so once. A
+			// legacy log can hold different rows at one timestamp, so a row is
+			// identified by its payload as well, not by its timestamp alone.
+			type keptRow struct {
+				ts     int64
+				source string
+			}
+			byID := map[int64]keptRow{}
+			var ids []int64
+			for _, l := range kept {
+				id := rowID(l)
+				if _, ok := byID[id]; !ok {
+					ids = append(ids, id)
+				}
+				byID[id] = keptRow{l.TS, l.Source}
+			}
+			freshKept, keptCursor := pendingOrWarn(p, s, "unarchived", ids, res.warn)
+			for _, id := range freshKept {
+				k := byID[id]
+				res.Unarchived = append(res.Unarchived, WithheldRow{Stream: streamLabel(s), TS: k.ts, Reason: escapeControl(k.source)})
+			}
+			if keptCursor != nil {
+				res.cursors = append(res.cursors, *keptCursor)
+			}
 			res.LinesSealed += n
 			if n > 0 {
 				res.SessionsSealed++
@@ -144,29 +206,119 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		opts.beforePublication()
 	}
 	publicationCtx := context.WithoutCancel(ctx)
+	// Local archival is done and never waits on this. A staged copy the guard
+	// would change is the user's: it blocks the commit for the pre-commit seal,
+	// and for any other caller it is a warning and nothing is published. The scan
+	// runs on git's own deadline, not the archival budget, and its failure is
+	// never "allow". Only an index git cannot read is left to the publication
+	// transaction, which reports it with the right words.
+	var unreadable *indexUnreadable
+	var scanUnreadable error
+	if err := refuseDirtyStaged(publicationCtx, p, gitenv.ActualIndexEnv); err != nil && !errors.As(err, &unreadable) {
+		var refusal *stagedRefusal
+		if !opts.BlockStaged && errors.As(err, &refusal) {
+			res.Warnings = append(res.Warnings, "publication skipped, local archive retained: "+refusal.skipped)
+			return res, nil
+		}
+		return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+	} else if err != nil {
+		scanUnreadable = err
+	}
 	var publish []audit.PublicationCandidate
+	var checks []stagedCheck
 	var publicationErrors []error
 	for _, entry := range archives {
 		err := withSealStreamLock(p, entry.stream, bounded, func() error {
-			paths, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
-			publish = append(publish, paths...)
+			pub, err := prepareStreamPublication(publicationCtx, p, entry.stream, entry.dir)
+			publish = append(publish, pub.candidates...)
+			checks = append(checks, pub.checks...)
+			res.WithheldRows = append(res.WithheldRows, pub.withheld...)
+			if pub.cursor != nil {
+				res.cursors = append(res.cursors, *pub.cursor)
+			}
+			res.addPublishedBefore(pub.predated...)
+			res.Warnings = append(res.Warnings, pub.warnings...)
+			if pub.predatedCursor != nil {
+				res.cursors = append(res.cursors, *pub.predatedCursor)
+			}
 			return err
 		})
 		if err != nil {
 			publicationErrors = append(publicationErrors, fmt.Errorf("preparing stream %s: %w", entry.stream.Key(), err))
 		}
 	}
+	res.Withheld = len(res.WithheldRows)
 	if len(publicationErrors) > 0 {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", errors.Join(publicationErrors...))
 	}
 	if opts.beforeStage != nil {
 		opts.beforeStage()
 	}
-	if err := audit.StagePublication(p, publish); err != nil {
+	// With nothing to stage there is no transaction: no lock, no candidate and no
+	// rename over the index, which would break git's racily-clean protection. The
+	// pre-pass has already judged what the index holds. The pre-commit seal still
+	// looks once more under the index lock, on a candidate it never installs: git
+	// does not hold the lock while the hook runs, so a copy staged after the
+	// unlocked scan must still block this commit.
+	if len(publish) == 0 {
+		if !opts.BlockStaged {
+			if scanUnreadable != nil {
+				res.warn("the staged audit copies could not be checked (" + scanUnreadable.Error() + "); nothing was published")
+			}
+			return res, nil
+		}
+		tx := audit.BeginIndexTx(p)
+		defer closeTx(&res, tx)
+		// An index git cannot read is a commit whose staged copies were not
+		// verified: the pre-commit seal does not report success for it.
+		if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
+			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
+		}
+		return res, nil
+	}
+	// One transaction on the index, and it only adds: the check of what is
+	// already staged, the refusal of a staged copy the guard would change, and
+	// the stage of new files are made against a candidate index while the
+	// index lock is held, and installed together, so no other git process can
+	// stage between any two of them. No existing entry is changed.
+	tx := audit.BeginIndexTx(p)
+	defer closeTx(&res, tx)
+	verify := func(env []string) error {
+		for _, c := range checks {
+			if err := refuseForeignStagingIn(env, tx.Checkout(), c.path, c.data); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := audit.StagePublicationIn(tx, publish, verify); err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	// A staged copy the guard would change is not the seal's to touch: for the
+	// pre-commit seal it blocks the commit, for any other it is a warning, as at
+	// the first scan. tx is closed without committing, so the index is unchanged.
+	if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
+		var refusal *stagedRefusal
+		if !opts.BlockStaged && errors.As(err, &refusal) {
+			res.warn("publication skipped, local archive retained: " + refusal.skipped)
+			return res, nil
+		}
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	if err := commitIndex(tx); err != nil {
 		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
 	}
 	res.ChunksStaged = len(publish)
 	return res, nil
+}
+
+// closeTx releases the index transaction and returns what it could not remove
+// in the result, where a caller with no terminal still sees it.
+func closeTx(res *SealResult, tx *audit.IndexTx) {
+	tx.Close()
+	for _, w := range tx.Warnings() {
+		res.warn(w)
+	}
 }
 
 func withSealStreamLock(p layout.Policy, s audit.Stream, bounded bool, run func() error) error {
@@ -178,6 +330,21 @@ func withSealStreamLock(p layout.Policy, s audit.Stream, bounded bool, run func(
 		return errors.New("stream lock busy")
 	}
 	return err
+}
+
+// sealDate is the date of the archive directory a stream with none yet gets.
+func sealDate(p layout.Policy, s audit.Stream, now time.Time, opts SealOptions) string {
+	date := ""
+	if s.Namespace == audit.SessionNS && opts.StartDate != nil {
+		date = opts.StartDate(s.Session)
+	}
+	if date == "" {
+		date = audit.LiveFirstLineDate(s.LivePath(p))
+	}
+	if date == "" {
+		date = now.UTC().Format(audit.SessionDateFormat)
+	}
+	return date
 }
 
 func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now time.Time, opts SealOptions, bounded bool) (_ int, _ string, sealErr error) {
@@ -212,17 +379,7 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	if err := ctx.Err(); err != nil {
 		return 0, "", err
 	}
-	date := ""
-	if s.Namespace == audit.SessionNS && opts.StartDate != nil {
-		date = opts.StartDate(s.Session)
-	}
-	if date == "" {
-		date = audit.LiveFirstLineDate(s.LivePath(p))
-	}
-	if date == "" {
-		date = now.UTC().Format(audit.SessionDateFormat)
-	}
-	dir, err := audit.ArchiveDir(p, s, date)
+	dir, err := audit.ArchiveDir(p, s, sealDate(p, s, now, opts))
 	if err != nil {
 		return 0, "", err
 	}
@@ -240,6 +397,18 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	if opts.DryRun {
 		reportf(opts, "would archive %d line(s) for stream %s\n", len(pending), s.Key())
 		return len(pending), "", nil
+	}
+	// A row HEAD already holds is history, whatever the guard now says about
+	// it: it is neither pending nor a reason to refuse the commit.
+	pending, before, workTreeOnly, err := withoutPublishedBeforeGuard(ctx, p, s, guard, dir, pending)
+	if err != nil {
+		return 0, "", err
+	}
+	if opts.predated != nil {
+		*opts.predated = append(*opts.predated, before...)
+	}
+	if opts.unarchived != nil {
+		*opts.unarchived = append(*opts.unarchived, workTreeOnly...)
 	}
 	// Any pending line a source other than the live file would still change
 	// (frozen legacy, a published copy) is not ours to rewrite; do not
@@ -273,6 +442,13 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 			return 0, "", errNeedsMigration(l.TS)
 		}
 	}
+	// A flagged frozen row in a work-tree copy of the publication tree is a file
+	// the user keeps (the blocked-commit advice leaves one there, and HEAD may
+	// hold one an earlier release wrote). It is not ours to rewrite and is not
+	// carried into the private archive; it never refuses the commit.
+	checkoutRoot := p.CheckoutRecordRoot() + string(filepath.Separator)
+	legacy := make([]audit.Line, 0, len(data.Legacy))
+	var headBySource map[string]map[string]bool
 	for _, l := range data.Legacy {
 		if err := ctx.Err(); err != nil {
 			return 0, "", err
@@ -283,9 +459,33 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 			return 0, "", err
 		}
 		if changed {
+			if strings.HasPrefix(l.Source, checkoutRoot) {
+				// A row a commit already holds is history, reported as such; any other
+				// exists in this copy alone.
+				if headBySource == nil {
+					headBySource = map[string]map[string]bool{}
+				}
+				keys, ok := headBySource[l.Source]
+				if !ok {
+					if keys, err = headRowKeysAt(ctx, p, l.Source); err != nil {
+						return 0, "", err
+					}
+					headBySource[l.Source] = keys
+				}
+				if k, ok := rowKey(l.Raw); ok && keys[k] {
+					if opts.predated != nil {
+						*opts.predated = append(*opts.predated, l.TS)
+					}
+				} else if opts.unarchived != nil {
+					*opts.unarchived = append(*opts.unarchived, l)
+				}
+				continue
+			}
 			return 0, "", errNeedsMigration(l.TS)
 		}
+		legacy = append(legacy, l)
 	}
+	data.Legacy = legacy
 	if err := ctx.Err(); err != nil {
 		return 0, "", err
 	}
@@ -314,55 +514,264 @@ func sealPolicyStream(ctx context.Context, p layout.Policy, s audit.Stream, now 
 	return len(pending), dir, nil
 }
 
-func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) ([]audit.PublicationCandidate, error) {
+// prepareStreamPublication writes the eligible copies of a stream's sealed
+// lines and returns them as staging candidates. A sealed line the guard would
+// now change (it was written before a redaction pass existed, so it holds
+// something that pass removes) is withheld: it stays in the local archive, is
+// never copied toward git, and does not fail the commit. The withheld rows
+// returned are those an earlier run had not already reported; the cursor that
+// records them is saved only when a caller has shown them.
+func prepareStreamPublication(ctx context.Context, p layout.Policy, s audit.Stream, dir string) (streamPublication, error) {
+	var pub streamPublication
 	guard := LiveLineGuard(p, s.Namespace)
 	chunks, err := audit.ReadStreamForPublication(ctx, p, s, dir)
 	if err != nil {
-		return nil, err
+		return pub, err
 	}
-	var candidates []audit.PublicationCandidate
+	// A stream with nothing eligible (a frozen legacy mirror, say) publishes
+	// nothing, so it never consults git.
+	anyEligible := false
 	for _, lines := range chunks {
-		var eligible []audit.Line
+		for _, l := range lines {
+			anyEligible = anyEligible || audit.Eligible(s, l)
+		}
+	}
+	if !anyEligible {
+		return pub, nil
+	}
+	var withheld []int64
+	rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
+	if err != nil {
+		return pub, err
+	}
+	// A row sealed in two archive directories is one row. A chunk is published
+	// as it is when a copy of exactly those bytes is already at its name (an
+	// earlier release's copy, or an earlier run's). Otherwise only the rows no
+	// earlier chunk of this run publishes are, named by their own endpoints: a
+	// copy is named by its first and last rows, so a name derived from a reduced
+	// row set never lands on another chunk's name with different bytes, because
+	// its endpoint rows are published by this chunk alone.
+	judged := map[string]bool{} // row key -> clean
+	// A row an earlier release committed, in any dated directory of the stream,
+	// is already published.
+	published, err := committedRowKeys(ctx, p, s, guard, dir, func(dirty bool) bool { return !dirty })
+	if err != nil {
+		return pub, err
+	}
+	// A row the guard would change that HEAD already holds, in a copy the guard
+	// would change, is history: it is reported as published before the guard, not
+	// as withheld. Read lazily, since most seals meet no such row.
+	var headDirty map[string]bool
+	var predated []int64
+	reasons := map[int64]string{} // why a withheld row is not the guard's: its name is taken, or its payload is unreadable
+	type row struct {
+		l   audit.Line
+		key string
+	}
+	// emit writes one copy and makes it a staging candidate.
+	emit := func(path string, data []byte) error {
+		if len(pub.candidates) == 0 {
+			if err := audit.InvalidateAppendFloor(p, s); err != nil {
+				return err
+			}
+		}
+		if err := audit.WriteLocalAtomic(p, path, data); err != nil {
+			return err
+		}
+		pub.candidates = append(pub.candidates, audit.NewPublicationCandidate(path, data))
+		pub.checks = append(pub.checks, stagedCheck{path: path, data: data})
+		return nil
+	}
+	for _, lines := range chunks {
+		var eligible []row
 		for _, l := range lines {
 			if !audit.Eligible(s, l) {
 				continue
 			}
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			out, _, _ := guard(l.Raw)
-			// A changed payload cannot keep evidence for its old digest. Do
-			// not silently publish or silently omit it; the operator must see it.
-			before, err := audit.CanonicalPayload(l.Raw)
+			canon, err := audit.CanonicalPayload(l.Raw)
 			if err != nil {
-				return nil, err
+				withheld = append(withheld, l.TS)
+				reasons[l.TS] = "payload unreadable: " + err.Error()
+				continue
 			}
-			after, err := audit.CanonicalPayload(out)
-			if err != nil || !bytes.Equal(before, after) {
-				return nil, fmt.Errorf("eligible audit payload at ts %d no longer passes redaction unchanged", l.TS)
+			key := fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(canon))
+			clean, seen := judged[key]
+			if !seen {
+				if err := ctx.Err(); err != nil {
+					return pub, err
+				}
+				// A changed payload cannot keep evidence for its old digest, so
+				// it is not published, and the archive keeps the original.
+				clean = !guardChanges(guard, l.Raw)
+				judged[key] = clean
+				if !clean {
+					if headDirty == nil {
+						if headDirty, err = committedRowKeys(ctx, p, s, guard, dir, func(dirty bool) bool { return dirty }); err != nil {
+							return pub, err
+						}
+					}
+					if headDirty[key] {
+						predated = append(predated, l.TS)
+					} else {
+						withheld = append(withheld, l.TS)
+					}
+				}
 			}
-			eligible = append(eligible, l)
+			if clean {
+				eligible = append(eligible, row{l, key})
+			}
 		}
 		if len(eligible) == 0 {
 			continue
 		}
-		if len(candidates) == 0 {
-			if err := audit.InvalidateAppendFloor(p, s); err != nil {
-				return nil, err
+		name := func(ls []audit.Line) string {
+			return filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, ls[0].TS, ls[len(ls)-1].TS))
+		}
+		// Only rows HEAD does not hold are candidates, under any name.
+		var fresh []row
+		for _, r := range eligible {
+			if !published[r.key] {
+				fresh = append(fresh, r)
 			}
 		}
-		rel, err := filepath.Rel(audit.ArchiveRoot(p), dir)
+		if len(fresh) == 0 {
+			continue
+		}
+		lines := make([]audit.Line, len(fresh))
+		for i, r := range fresh {
+			lines[i] = r.l
+		}
+		path, data := name(lines), auditLinesBytes(lines)
+		taken, err := nameTaken(p, path, data)
 		if err != nil {
-			return nil, err
+			return pub, err
 		}
-		path := filepath.Join(p.CheckoutRecordRoot(), rel, policyChunkName(s, eligible[0].TS, eligible[len(eligible)-1].TS))
-		data := auditLinesBytes(eligible)
-		if err := audit.WriteLocalAtomic(p, path, data); err != nil {
-			return nil, err
+		if !taken {
+			// A path HEAD holds is never staged again, even with these bytes: a
+			// user may have removed it from the index on purpose.
+			held, err := headHolds(p, path)
+			if err != nil {
+				return pub, err
+			}
+			if held {
+				for _, r := range fresh {
+					published[r.key] = true
+				}
+				continue
+			}
 		}
-		candidates = append(candidates, audit.NewPublicationCandidate(path, data))
+		if taken {
+			// A name never blocks a commit and never overwrites: the chunk's
+			// fresh rows go one per file, each named by its own timestamp, and a
+			// row whose own name is taken too stays in the local archive and is
+			// reported.
+			for _, r := range fresh {
+				one, oneData := name([]audit.Line{r.l}), auditLinesBytes([]audit.Line{r.l})
+				oneTaken, err := nameTaken(p, one, oneData)
+				if err != nil {
+					return pub, err
+				}
+				if oneTaken {
+					withheld = append(withheld, r.l.TS)
+					reasons[r.l.TS] = withheldNameTaken
+					continue
+				}
+				published[r.key] = true
+				held, err := headHolds(p, one)
+				if err != nil {
+					return pub, err
+				}
+				if held {
+					continue
+				}
+				if err := emit(one, oneData); err != nil {
+					return pub, err
+				}
+			}
+			continue
+		}
+		for _, r := range fresh {
+			published[r.key] = true
+		}
+		if err := emit(path, data); err != nil {
+			return pub, err
+		}
 	}
-	return candidates, nil
+	fresh, cursor := pendingOrWarn(p, s, "withheld", withheld, pub.warn)
+	for _, ts := range fresh {
+		w := WithheldRow{Stream: streamLabel(s), TS: ts}
+		w.Reason = reasons[ts]
+		pub.withheld = append(pub.withheld, w)
+	}
+	pub.cursor = cursor
+	before, beforeCursor := pendingOrWarn(p, s, "predated", predated, pub.warn)
+	for _, ts := range before {
+		pub.predated = append(pub.predated, WithheldRow{Stream: streamLabel(s), TS: ts})
+	}
+	pub.predatedCursor = beforeCursor
+	return pub, nil
+}
+
+// stagedCheck is what refuseForeignStagingIn needs to judge one candidate again
+// under the index lock.
+type stagedCheck struct {
+	path string
+	data []byte
+}
+
+// streamPublication is what one stream contributes to a full publication.
+type streamPublication struct {
+	candidates []audit.PublicationCandidate
+	checks     []stagedCheck
+	withheld   []WithheldRow
+	cursor     *withheldCursor
+	// predated are the rows HEAD holds in a copy the guard would change, with the
+	// cursor that records them once shown.
+	predated       []WithheldRow
+	predatedCursor *withheldCursor
+	// warnings are the seal's warnings for this stream, for SealResult.Warnings.
+	warnings []string
+}
+
+func (pub *streamPublication) warn(w string) { pub.warnings = append(pub.warnings, escapeControl(w)) }
+
+// streamLabel names a stream for a person.
+func streamLabel(s audit.Stream) string {
+	if s.Namespace == audit.MissionNS {
+		return "mission " + s.Mission + " session " + s.Session
+	}
+	return "session " + s.Session
+}
+
+// guardChanges reports whether the line guard would change raw's payload. A
+// payload that cannot be read, before or after the guard, counts as changed:
+// it cannot be published with evidence for its digest, so it is withheld. So
+// does a tool_input that is not an object, which has no hash or preview to
+// rebuild.
+func guardChanges(guard audit.LineGuard, raw []byte) bool {
+	before, err := audit.CanonicalPayload(raw)
+	if err != nil {
+		return true
+	}
+	if nonObjectToolInput(raw) {
+		return true
+	}
+	out, _, _ := guard(raw)
+	after, err := audit.CanonicalPayload(out)
+	if err != nil {
+		return true
+	}
+	return !bytes.Equal(before, after)
+}
+
+// nonObjectToolInput reports whether raw has a tool_input that is not an object.
+func nonObjectToolInput(raw []byte) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	v, ok := fields["tool_input"]
+	return ok && !bytes.HasPrefix(bytes.TrimSpace(v), []byte("{"))
 }
 
 func writePendingPolicyChunk(p layout.Policy, s audit.Stream, dir string, pending []audit.Line, opts SealOptions) (string, error) {
@@ -554,10 +963,30 @@ func SealSessionWithPolicy(p layout.Policy, sessionID string, now time.Time, opt
 }
 
 func init() {
-	autorepair.SealSession = func(p layout.Policy, sessionID, startDate string, now time.Time) (int, error) {
+	autorepair.SealSession = func(p layout.Policy, sessionID, startDate string, now time.Time) (int, []string, error) {
 		res, err := SealSessionWithPolicy(p, sessionID, now, SealOptions{
 			StartDate: func(string) string { return startDate },
 		})
-		return res.LinesSealed, err
+		// The repair log gets what the seal withheld. It is not acknowledged: no
+		// person has seen it, so the next seal a user runs reports it.
+		var notes []string
+		for _, l := range strings.Split(strings.TrimSpace(res.Notice()), "\n") {
+			if l != "" {
+				notes = append(notes, l)
+			}
+		}
+		return res.LinesSealed, notes, err
 	}
+}
+
+// rowID is a row's identity as a cursor key: its timestamp and payload digest,
+// folded to 64 bits. The cursor records int64 keys, and two rows of a frozen
+// legacy log can share a timestamp.
+func rowID(l audit.Line) int64 {
+	key, ok := rowKey(l.Raw)
+	if !ok {
+		key = fmt.Sprintf("%d\x00%x", l.TS, sha256.Sum256(l.Raw))
+	}
+	sum := sha256.Sum256([]byte(key))
+	return int64(binary.BigEndian.Uint64(sum[:8]))
 }

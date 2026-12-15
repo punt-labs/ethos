@@ -58,12 +58,17 @@ func readStreamForSeal(ctx context.Context, p layout.Policy, s Stream, dir strin
 		for i, l := range lines {
 			checkedBytes[sha256.Sum256(l.Raw)] = rows[i]
 		}
-		if filepath.Dir(path) == dir {
-			if publication != nil {
-				*publication = append(*publication, lines)
-			}
+		// The local archive is the source of truth: a row sealed in any of the
+		// stream's archive directories is sealed, not pending, and is a row to
+		// publish. A session that spans dated directories keeps its rows where
+		// they were written, so neither the pending-line guard nor publication
+		// may look at the selected directory alone.
+		if rel, err := filepath.Rel(ArchiveRoot(p), path); err == nil && filepath.IsLocal(rel) {
 			for _, l := range lines {
 				archived[l.TS] = true
+			}
+			if publication != nil {
+				*publication = append(*publication, lines)
 			}
 		}
 		return lines, nil

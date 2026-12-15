@@ -161,7 +161,7 @@ func (s *Store) initializeCorrections(id string) error {
 	if err != nil {
 		return err
 	}
-	return s.writeBytes(s.correctionsPath(id), b, true)
+	return s.writeBytes(s.correctionsPath(id), b)
 }
 
 func (s *Store) importLegacyCorrections(c *Contract) (*correctionsAuthority, error) {

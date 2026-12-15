@@ -567,7 +567,13 @@ func CredentialPassLine(line []byte, missionLine bool) (out []byte, changed bool
 			}
 		}
 	}
-	if ti, ok := m["tool_input"].(map[string]any); ok && !missionLine {
+	ti, isMap := m["tool_input"].(map[string]any)
+	// Without an object tool_input there is nothing to derive the preview from
+	// or to apply a per-tool policy to (the v3.11.0 line kept only a preview),
+	// so tool_input and tool_input_preview are swept as the plain strings they
+	// are. The hash is a digest and is never swept.
+	derived := isMap && !missionLine
+	if derived {
 		tool, _ := m["tool"].(string)
 		if red, c := RedactSensitiveContent(tool, ti); c {
 			m["tool_input"] = red
@@ -586,7 +592,8 @@ func CredentialPassLine(line []byte, missionLine bool) (out []byte, changed bool
 	for k, v := range m {
 		switch {
 		case k == "ts":
-		case !missionLine && (k == "tool_input" || k == "tool_input_hash" || k == "tool_input_preview"):
+		case !missionLine && k == "tool_input_hash":
+		case derived && (k == "tool_input" || k == "tool_input_preview"):
 		default:
 			rest[k] = v
 		}

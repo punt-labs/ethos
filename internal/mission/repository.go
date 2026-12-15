@@ -150,24 +150,39 @@ func (s *Store) removeBytes(dest string) error {
 	return syncOwnedAncestors(s.policy, dest)
 }
 
-func (s *Store) writeBytes(dest string, data []byte, guarded bool) error {
-	return s.writeBytesWithOutcome(dest, data, guarded, nil)
+func (s *Store) writeBytes(dest string, data []byte) error {
+	return s.writeBytesWithOutcome(dest, data, nil)
 }
 
-func (s *Store) writeBytesWithOutcome(dest string, data []byte, guarded bool, out *MutationOutcome) error {
-	owner, err := s.destinationOwner(dest)
-	if err != nil {
-		return err
-	}
+// writeBytesWithOutcome guards data against leaks and installs it at dest.
+// Every forward write takes this path; restoring saved bytes takes
+// installSavedBytes.
+func (s *Store) writeBytesWithOutcome(dest string, data []byte, out *MutationOutcome) error {
 	if err := s.persistenceCheckpoint("mission_write"); err != nil {
 		return err
 	}
-	if guarded {
-		var err error
-		data, err = guardWrite(dest, data)
-		if err != nil {
-			return err
-		}
+	data, err := guardWrite(dest, data)
+	if err != nil {
+		return err
+	}
+	return s.installBytes(dest, data, out)
+}
+
+// installSavedBytes installs bytes that were read back from dest itself, to
+// undo a failed transaction. They were guarded when first written, so this
+// path applies no guard; it must receive nothing but such bytes.
+func (s *Store) installSavedBytes(dest string, data []byte, out *MutationOutcome) error {
+	if err := s.persistenceCheckpoint("mission_write"); err != nil {
+		return err
+	}
+	return s.installBytes(dest, data, out)
+}
+
+// installBytes stages data beside dest and renames it into place.
+func (s *Store) installBytes(dest string, data []byte, out *MutationOutcome) error {
+	owner, err := s.destinationOwner(dest)
+	if err != nil {
+		return err
 	}
 	if owner == destinationGlobal {
 		return writeContractBytesWithOutcome(dest, data, out)
@@ -199,7 +214,7 @@ func (s *Store) globalMissionDestination(dest string) bool {
 // failure belongs in the returned rollback error, never in success diagnostics.
 func (s *Store) restoreBytes(dest string, data []byte) error {
 	var out MutationOutcome
-	if err := s.writeBytesWithOutcome(dest, data, false, &out); err != nil {
+	if err := s.installSavedBytes(dest, data, &out); err != nil {
 		return err
 	}
 	if len(out.Warnings) > 0 {

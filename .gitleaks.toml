@@ -9,6 +9,13 @@ paths = ['(?:^|/)internal/redact/round2_test\.go$']
 regexes = ['^(?:wJalrXUtnFEMI/K7MDENG|abcdef0123456789abcdef)$']
 
 [[allowlists]]
+description = "Synthetic header and query values in the credential-pattern table"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['(?:^|/)internal/redact/credential_patterns_test\.go$']
+regexes = ['^(?:dXNlcjpwYXNzd29yZA==|abc123def456ghi789|abcdef123456)$']
+
+[[allowlists]]
 description = "Synthetic token in the audit quarantine fixture"
 targetRules = ["generic-api-key"]
 condition = "AND"
