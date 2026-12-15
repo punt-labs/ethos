@@ -225,6 +225,11 @@ func RedactSensitiveContent(toolName string, input map[string]any) (map[string]a
 // not modified.
 func sweepEveryString(input map[string]any) (map[string]any, bool) {
 	return sweepKeys(input, func(k string, v any) (any, bool) {
+		// A path is a string directly under a top-level path key. The same key
+		// deeper down, or an array or object under it, is prose.
+		if str, ok := v.(string); ok && pathKeys[k] {
+			return SweepString(str, SweepPath)
+		}
 		return sweepPII(v, modeFor(SweepPrompt, k))
 	})
 }
@@ -322,8 +327,8 @@ const (
 	// sweepOff leaves a string verbatim, so a non-sensitive line keeps its
 	// bytes. A walk that starts at it (modeFor) reaches only the keys it
 	// names; sweepEveryString, which sealed audit lines use, starts at
-	// SweepPrompt, so there every string under every key, the path keys
-	// (file_path, path, notebook_path) included, gets the address sweep.
+	// SweepPrompt, so there every string under every key gets the address
+	// sweep, and a top-level path key's string the path variant of it.
 	sweepOff sweepMode = iota
 	// SweepPrompt is prose. Addresses inside it are replaced at the
 	// match; the surrounding sentence is what makes the line useful.
@@ -331,7 +336,8 @@ const (
 	// sweepAddress is a recipient field. A string holding an address is
 	// replaced whole — see recipientKeys.
 	sweepAddress
-	// SweepPath is a file path (pathKeys). It is SweepPrompt except that a
+	// SweepPath is a file path: a string directly under a top-level path key
+	// (pathKeys). It is SweepPrompt except that a
 	// scale-suffix file name such as icon@2x.png is kept, as
 	// redact.PathEmailPattern keeps it. Nothing but a path gets the exemption.
 	SweepPath
@@ -339,18 +345,15 @@ const (
 
 // modeFor returns the mode for a value reached under key k at the
 // current mode. A recipient key always wins, including inside a
-// prompt, because the widest reduction is the safe one. Otherwise a
+// prompt, because the widest reduction is the safe one. A path key is no
+// different from any other key here: sweepEveryString handles the top-level
+// ones, and nowhere else is a string a path. Otherwise a
 // mode already in force propagates down: prose stays prose however
 // deeply it is nested.
 func modeFor(mode sweepMode, k string) sweepMode {
 	switch {
 	case recipientKeys[k]:
 		return sweepAddress
-	case pathKeys[k] && mode == SweepPrompt:
-		return SweepPath
-	case mode == SweepPath:
-		// Below a path key that holds a structure, the strings are not paths.
-		return SweepPrompt
 	case mode != sweepOff:
 		return mode
 	case PromptBearingKeys[k]:

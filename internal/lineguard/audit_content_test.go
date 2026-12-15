@@ -3,6 +3,8 @@ package lineguard
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,6 +200,30 @@ func TestScaleNameIsExemptOnlyAsAPath(t *testing.T) {
 		out, changed := RedactSensitiveContent("Read", in)
 		assert.False(t, changed, k)
 		assert.Equal(t, in, out, k)
+	}
+	// Only a string directly under a top-level path key is a path. The same key
+	// deeper in the input, or an array or object under it, holds no file the tool
+	// acts on, so the name there is an address.
+	for _, k := range slices.Sorted(maps.Keys(pathKeys)) {
+		for shape, in := range map[string]map[string]any{
+			"nested under another key": {"query": map[string]any{k: name}},
+			"array under the key":      {k: []any{name}},
+			"object under the key":     {k: map[string]any{"x": name}},
+			"array of nested objects":  {"items": []any{map[string]any{k: name}}},
+		} {
+			t.Run(k+"/"+shape, func(t *testing.T) {
+				out, changed := RedactSensitiveContent("Read", in)
+				require.True(t, changed)
+				assert.NotContains(t, toJSON(t, out), name)
+
+				line := toJSON(t, map[string]any{
+					"ts": "2026-01-02T03:04:05Z", "session": "s1", "tool": "Read", "tool_input": in,
+				})
+				guarded, rule, _ := SessionLineGuardFor(t.TempDir())([]byte(line))
+				assert.NotEmpty(t, rule)
+				assert.NotContains(t, string(guarded), name)
+			})
+		}
 	}
 	out, changed := RedactSensitiveContent("Read", map[string]any{"file_path": "x/" + name + "@corp.com"})
 	require.True(t, changed)
