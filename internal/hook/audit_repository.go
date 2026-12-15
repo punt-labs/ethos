@@ -224,6 +224,20 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 	} else if err != nil {
 		scanUnreadable = err
 	}
+	// A path-list commit commits from a temporary index that git then discards,
+	// and updates the real index with the named paths only. A chunk staged there
+	// would be in HEAD and absent from the index, and the next commit would record
+	// it as deleted. The chunks stay in the local archive; the next commit that
+	// stages into the real index publishes them. This runs before anything is
+	// written to the checkout: an untracked copy there would read as a taken name.
+	throwaway, err := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
+	if err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	if throwaway && len(archives) > 0 {
+		res.warn("audit chunks were not published: a path-list commit uses a temporary index; the local archive is retained and the next commit without a path list publishes them")
+		return res, nil
+	}
 	var publish []audit.PublicationCandidate
 	var checks []stagedCheck
 	var publicationErrors []error
@@ -274,19 +288,6 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		if err := refuseDirtyStaged(publicationCtx, p, tx.Env); err != nil {
 			return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
 		}
-		return res, nil
-	}
-	// A path-list commit commits from a temporary index that git then discards,
-	// and updates the real index with the named paths only. A chunk staged there
-	// would be in HEAD and absent from the index, and the next commit would record
-	// it as deleted. The chunks stay in the local archive; the next commit that
-	// stages into the real index publishes them.
-	throwaway, err := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
-	if err != nil {
-		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
-	}
-	if throwaway {
-		res.warn(fmt.Sprintf("%d audit chunk(s) were not published: a path-list commit uses a temporary index; the local archive is retained and the next commit without a path list publishes them", len(publish)))
 		return res, nil
 	}
 	// One transaction on the index, and it only adds: the check of what is

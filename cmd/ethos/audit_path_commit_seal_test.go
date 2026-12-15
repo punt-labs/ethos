@@ -48,7 +48,7 @@ func TestPathCommitSealDoesNotPublishIntoGitsThrowawayIndex(t *testing.T) {
 	require.False(t, failed, "the path commit goes through: %s", out)
 	assert.False(t, headHas(t, root, rel), "a path commit does not publish into the throwaway index")
 	assert.Contains(t, out, "next commit", "the seal says the chunk waits")
-	assert.FileExists(t, abs, "the local copy stays")
+	assert.NoFileExists(t, abs, "the chunk stays in the local archive, not the checkout")
 
 	writeFile(t, filepath.Join(root, "a.go"), "package fixture // again\n")
 	gitIn(t, root, "add", "--", "a.go")
@@ -100,4 +100,23 @@ func assertNoDeletedPublication(t *testing.T, root, rel string) {
 	status := gitIn(t, root, "status", "--porcelain", "--", rel)
 	assert.NotContains(t, status, "D ", "status shows %s deleted: %q", rel, status)
 	assert.Empty(t, strings.TrimSpace(strings.ReplaceAll(status, "??", "")), "status: %q", status)
+}
+
+// TestPathCommitSealWritesNothingIntoTheCheckout: a path-list commit publishes
+// nothing, so the seal must not leave publication copies in the checkout's record
+// tree either. An untracked copy there reads as a taken name at the next seal.
+func TestPathCommitSealWritesNothingIntoTheCheckout(t *testing.T) {
+	root, rel, abs := pendingChunkRepo(t)
+
+	out, failed := commitForm(t, root, "-m", "path commit", "--", "a.go")
+	require.False(t, failed, "%s", out)
+
+	assert.NoFileExists(t, abs, "no publication copy is written to the checkout")
+	assert.NotContains(t, gitIn(t, root, "status", "--porcelain", "--untracked-files=all"), "?? "+rel, "no untracked copy in the record tree")
+
+	writeFile(t, filepath.Join(root, "b.go"), "package fixture\n")
+	gitIn(t, root, "add", "--", "b.go")
+	out, failed = commitForm(t, root, "-m", "ordinary")
+	require.False(t, failed, "%s", out)
+	assert.True(t, headHas(t, root, rel), "the next ordinary commit still publishes")
 }
