@@ -384,8 +384,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	saves := make(map[string]string, len(found))
 	for _, f := range found {
 		work, onDisk := workTreeBlob(run, checkout, f)
-		fromTree[f] = onDisk && tempIndex
-		move := onDisk && (malformed[f] || tempIndex)
+		// Only an entry the real index lacks came from the work tree. One it holds
+		// (staged earlier, not named on an --include command line) survives the
+		// discarded temporary index, so it is unstaged like any staged copy.
+		fromTree[f] = onDisk && tempIndex && !realIndexHolds(checkout, f, staged[f].blob)
+		move := onDisk && (malformed[f] || fromTree[f])
 		atRisk := !onDisk || work != staged[f].blob
 		if fromTree[f] {
 			atRisk = false // the work-tree file is moved, not dropped, so its bytes are kept
@@ -458,7 +461,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	if moved {
 		unstage = "Unstage them, and move each malformed-named work-tree file out of the audit tree, where the next commit would reject it (the commands keep every byte)"
 	}
-	if tempIndex {
+	if anyTrue(fromTree) {
 		unstage = "This commit stages from a temporary index (commit -a, --include or a path list), so unstaging changes nothing and a retry stages the same work-tree edit again. " +
 			"The work-tree file holds the refused content: move it out of the audit tree and restore the tracked version (the commands keep every byte), or stage the intended paths and commit without -a"
 	}
@@ -466,6 +469,24 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
 		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),
 	}
+}
+
+// realIndexHolds reports whether the repository's own index (not the one
+// GIT_INDEX_FILE names) holds blob at name, stage 0. A failure to ask counts as
+// "no": the work-tree advice is then printed, which keeps every byte.
+func realIndexHolds(checkout, name, blob string) bool {
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: gitenv.Parsed(), Args: []string{"--literal-pathspecs", "rev-parse", "--verify", "-q", ":0:" + name}})
+	return err == nil && strings.TrimSpace(string(out)) == blob
+}
+
+// anyTrue reports whether m has a true value.
+func anyTrue(m map[string]bool) bool {
+	for _, v := range m {
+		if v {
+			return true
+		}
+	}
+	return false
 }
 
 // usesTemporaryIndex reports whether this commit's GIT_INDEX_FILE is a file other
