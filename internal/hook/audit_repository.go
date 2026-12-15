@@ -276,6 +276,19 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		}
 		return res, nil
 	}
+	// A path-list commit commits from a temporary index that git then discards,
+	// and updates the real index with the named paths only. A chunk staged there
+	// would be in HEAD and absent from the index, and the next commit would record
+	// it as deleted. The chunks stay in the local archive; the next commit that
+	// stages into the real index publishes them.
+	throwaway, err := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
+	if err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	if throwaway {
+		res.warn(fmt.Sprintf("%d audit chunk(s) were not published: a path-list commit uses a temporary index; the local archive is retained and the next commit without a path list publishes them", len(publish)))
+		return res, nil
+	}
 	// One transaction on the index, and it only adds: the check of what is
 	// already staged, the refusal of a staged copy the guard would change, and
 	// the stage of new files are made against a candidate index while the

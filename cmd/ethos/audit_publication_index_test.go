@@ -422,7 +422,9 @@ func TestFullPublicationUnderEveryCommitForm(t *testing.T) {
 			out, failed := commitForm(t, root, args...)
 
 			assert.False(t, failed, "the commit must not be blocked: %s", out)
-			assert.True(t, headHas(t, root, rel), "the audit chunk is in HEAD")
+			// A path-list commit runs from a throwaway index, so it leaves the chunk
+			// for the next ordinary commit (audit_path_commit_seal_test.go).
+			assert.Equal(t, form == "-a", headHas(t, root, rel), "the audit chunk is in HEAD only for -a")
 			requireNoAddressInGit(t, root)
 		})
 	}

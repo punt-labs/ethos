@@ -486,6 +486,36 @@ func usesTemporaryIndex(run func(io.Reader, ...string) ([]byte, error), checkout
 	return canonicalFile(index) != canonicalFile(filepath.Join(strings.TrimSpace(string(out)), "index")), nil
 }
 
+// usesThrowawayIndex reports whether GIT_INDEX_FILE is the next-index file git
+// creates in its own directory for a path-list (--only) commit. Git commits from
+// that file and discards it, and installs the real index separately with only
+// the named paths, so an entry staged there is committed but never reaches the
+// index. A commit with -a or --include names index.lock, which becomes the real
+// index, and an index the user chose with GIT_INDEX_FILE is theirs to stage
+// into: neither is throwaway.
+func usesThrowawayIndex(checkout string) (bool, error) {
+	index, ok := os.LookupEnv("GIT_INDEX_FILE")
+	if !ok {
+		return false, nil
+	}
+	base := filepath.Base(index)
+	if !strings.HasPrefix(base, "next-index-") || !strings.HasSuffix(base, ".lock") {
+		return false, nil
+	}
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: []string{"rev-parse", "--absolute-git-dir"}})
+	if err != nil {
+		return false, fmt.Errorf("locating the repository directory: %w", err)
+	}
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(checkout, index)
+	}
+	return canonicalFile(index) == canonicalFile(filepath.Join(strings.TrimSpace(string(out)), base)), nil
+}
+
 // canonicalFile resolves the symlinks of the directory of path, which exists
 // even when the file does not.
 func canonicalFile(path string) string {
