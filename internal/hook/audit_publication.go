@@ -387,13 +387,20 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// Only an entry the real index lacks came from the work tree. One it holds
 		// (staged earlier, not named on an --include command line) survives the
 		// discarded temporary index, so it is unstaged like any staged copy.
-		fromTree[f] = onDisk && tempIndex && !realIndexHolds(checkout, f, staged[f].blob)
+		real := realIndexBlob(checkout, f)
+		fromTree[f] = onDisk && tempIndex && real != staged[f].blob
 		move := onDisk && (malformed[f] || fromTree[f])
 		atRisk := !onDisk || work != staged[f].blob
 		if fromTree[f] {
 			atRisk = false // the work-tree file is moved, not dropped, so its bytes are kept
 		}
-		if !move && !atRisk {
+		// The next commit -a replaces what the real index holds at f with the work
+		// tree's, so an earlier staged version that HEAD lacks is saved first.
+		earlier := ""
+		if fromTree[f] && real != "" && head[f].blob != real {
+			earlier = real
+		}
+		if !move && !atRisk && earlier == "" {
 			continue
 		}
 		if saveDir == "" {
@@ -401,6 +408,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			fmt.Fprintf(&b, "\n  mkdir -p %s", shellWord(saveDir))
 		}
 		var pre string
+		if earlier != "" {
+			pre += fmt.Sprintf("git cat-file blob %s > %s && ", earlier, shellWord(filepath.Join(saveDir, earlier+".jsonl")))
+		}
 		if atRisk {
 			// .jsonl: the workspace scrubber reads only known extensions, and audit
 			// chunks are JSON lines.
@@ -471,12 +481,15 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 }
 
-// realIndexHolds reports whether the repository's own index (not the one
-// GIT_INDEX_FILE names) holds blob at name, stage 0. A failure to ask counts as
-// "no": the work-tree advice is then printed, which keeps every byte.
-func realIndexHolds(checkout, name, blob string) bool {
+// realIndexBlob returns the blob id the repository's own index (not the one
+// GIT_INDEX_FILE names) holds at name, stage 0, or "" when it holds none or git
+// cannot say: the advice then keeps every byte it can.
+func realIndexBlob(checkout, name string) string {
 	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: gitenv.Parsed(), Args: []string{"--literal-pathspecs", "rev-parse", "--verify", "-q", ":0:" + name}})
-	return err == nil && strings.TrimSpace(string(out)) == blob
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // anyTrue reports whether m has a true value.

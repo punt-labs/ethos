@@ -56,3 +56,48 @@ func TestIncludeCommitAdviceUnstagesAnEntryTheRealIndexHolds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, dirty, string(kept))
 }
+
+// TestCommitAllAdviceKeepsTheEarlierStagedCopy: a chunk is staged (version 1),
+// then edited in the work tree (version 2), and `git commit -a` is refused for
+// version 2, which git took from the work tree. The advice moves that file and
+// restores HEAD's, and the next commit -a overwrites the real index entry, so
+// version 1 must be saved by the advice too.
+func TestCommitAllAdviceKeepsTheEarlierStagedCopy(t *testing.T) {
+	p, root := stateRepo(t)
+	missions := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission)
+	archive := filepath.Join(audit.ArchiveRoot(p), "missions", stateMission)
+	clean := missionRow(1000, "S1", "clean") + "\n"
+	v1 := missionRow(1000, "S1", "mail "+withheldAddr) + "\n"
+	v2 := missionRow(1000, "S1", "mail again "+withheldAddr) + "\n"
+	chunk := filepath.Join(missions, audit.MissionChunkFile("S1", 1000, 1000))
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(archive, audit.MissionChunkFile("S1", 1000, 1500)), []byte(clean+missionRow(1500, "S1", "more")+"\n")))
+	writeFile(t, chunk, clean)
+	writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
+	rel := filepath.ToSlash(relTo(t, root, chunk))
+	commitPlain(t, root, rel, "a.go")
+	writeFile(t, chunk, v1)
+	gitIn(t, root, "add", "--", rel)
+	writeFile(t, chunk, v2)
+	writeFile(t, filepath.Join(root, "a.go"), "package fixture // edited\n")
+	args := []string{"-a", "-m", "edit"}
+
+	out, failed := commitForm(t, root, args...)
+	require.True(t, failed, "the commit is blocked: %s", out)
+	run := exec.Command("sh", "-c", adviceCommand(t, out))
+	run.Dir = root
+	got, err := run.CombinedOutput()
+	require.NoError(t, err, "the advice must work verbatim: %s\n%s", out, got)
+	out, failed = commitForm(t, root, args...)
+
+	assert.False(t, failed, "the same commit goes through: %s", out)
+	requireNoAddressInGit(t, root)
+	var kept []string
+	saved, err := filepath.Glob(filepath.Join(p.LocalRoot(), "staged-copies", "*"))
+	require.NoError(t, err)
+	for _, f := range saved {
+		b, err := os.ReadFile(f)
+		require.NoError(t, err)
+		kept = append(kept, string(b))
+	}
+	assert.ElementsMatch(t, []string{v1, v2}, kept, "both versions are kept")
+}
