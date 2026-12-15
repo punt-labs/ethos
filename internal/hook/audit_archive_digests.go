@@ -79,16 +79,26 @@ func (a *archiveDigests) owns(s audit.Stream, parts []string) bool {
 	return false
 }
 
-// readDigests reads the rows of the valid chunks in the stream's local archive
-// directories and of its live log.
+// readDigests reads the rows of the valid chunks of the stream's own session in
+// its local archive directories, and the complete rows of its live log. The
+// tracked record tree is not evidence: a work-tree file there may hold edits no
+// commit takes, and what the commit does take is read from the index.
 func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 	d := rowDigests{}
-	files := []string{s.LivePath(p)}
+	type source struct {
+		path string
+		live bool
+	}
+	files := []source{{s.LivePath(p), true}}
 	dirs, err := audit.StreamDirs(p, s)
 	if err != nil {
 		return nil, fmt.Errorf("listing the archive directories of %s: %w", s.Key(), err)
 	}
+	archive := audit.ArchiveRoot(p) + string(filepath.Separator)
 	for _, dir := range dirs {
+		if !strings.HasPrefix(dir, archive) {
+			continue
+		}
 		entries, err := os.ReadDir(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -97,12 +107,16 @@ func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 			return nil, fmt.Errorf("reading the archive directory %s: %w", dir, err)
 		}
 		for _, e := range entries {
-			if _, kind := audit.Classify(e.Name(), s.Namespace); kind == audit.KindValid {
-				files = append(files, filepath.Join(dir, e.Name()))
+			cn, kind := audit.Classify(e.Name(), s.Namespace)
+			// A mission directory holds the chunks of every session of the mission.
+			if kind != audit.KindValid || s.Namespace == audit.MissionNS && cn.Session != s.Session {
+				continue
 			}
+			files = append(files, source{filepath.Join(dir, e.Name()), false})
 		}
 	}
-	for _, file := range files {
+	for _, src := range files {
+		file := src.path
 		f, err := os.Open(file)
 		if os.IsNotExist(err) {
 			continue
@@ -110,7 +124,11 @@ func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)
 		}
-		err = eachRow(f, func(raw []byte) (bool, error) {
+		each := eachRow
+		if src.live {
+			each = eachCompleteRow
+		}
+		err = each(f, func(raw []byte) (bool, error) {
 			if ts, digest, ok := rowTSDigest(raw); ok {
 				if d[ts] == nil {
 					d[ts] = map[string]bool{}

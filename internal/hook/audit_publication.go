@@ -564,6 +564,17 @@ func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body io
 // must not keep the slice. It stops when fn reports stop or fails. A short read
 // of r is an error.
 func eachRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
+	return eachRowMode(r, false, fn)
+}
+
+// eachCompleteRow is eachRow for a live log, whose last row has no newline while
+// its writer is still appending it: that row is dropped, as every reader leaves
+// it in place.
+func eachCompleteRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
+	return eachRowMode(r, true, fn)
+}
+
+func eachRowMode(r io.Reader, completeOnly bool, fn func(raw []byte) (stop bool, err error)) error {
 	br := bufio.NewReader(r)
 	var long []byte // a line longer than the reader's buffer, joined
 	for {
@@ -575,7 +586,8 @@ func eachRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
 		if long != nil {
 			line, long = append(long, line...), nil
 		}
-		if len(bytes.TrimSpace(line)) != 0 {
+		unterminated := err == io.EOF && !bytes.HasSuffix(line, []byte("\n"))
+		if len(bytes.TrimSpace(line)) != 0 && !(completeOnly && unterminated) {
 			if stop, ferr := fn(bytes.TrimSuffix(line, []byte("\n"))); stop || ferr != nil {
 				return ferr
 			}
