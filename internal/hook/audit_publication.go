@@ -453,7 +453,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			if _, tracked := head[f]; tracked {
 				restore = fmt.Sprintf("git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
 			}
-			fmt.Fprintf(&b, "\n  %s%s", strings.TrimSuffix(saves[f]+restore, " && "), skippedNote(f))
+			// The real index is checked first, for the blob it held when the refusal
+			// was made, or for no entry at all: a version staged since has not been
+			// saved, and a later commit -a would overwrite it.
+			realGuard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), shellWord(realBlobs[f]))
+			fmt.Fprintf(&b, "\n  %s%s", realGuard+strings.TrimSuffix(saves[f]+restore, " && "), skippedNote(f))
 			continue
 		}
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
@@ -462,18 +466,18 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// work-tree file was edited after staging, where `git rm --cached` refuses.
 		// It cannot resolve an unborn HEAD, so a repository with no commit gets
 		// the forced removal from the index, which has no such limit.
-		// The unstage runs only while the index still holds the blob that was
-		// scanned: a newer version staged since the diagnostic has not been saved,
-		// and unstaging by path would drop it.
+		// The line starts with a check that the index still holds the blob that was
+		// scanned, before any file is saved or moved: a newer version staged since
+		// the diagnostic has not been saved, and unstaging by path would drop it.
 		guard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
 			again := ""
 			if clearTree[f] {
 				again = fmt.Sprintf(" && git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
 			}
-			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s%s", saves[f], guard, shellWord(":(top,literal)"+f), again, skippedNote(f))
+			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s%s", guard, saves[f], shellWord(":(top,literal)"+f), again, skippedNote(f))
 		} else {
-			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s%s", saves[f], guard, shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s%s", guard, saves[f], shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string

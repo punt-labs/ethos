@@ -210,3 +210,86 @@ func TestStagedAdviceGuardHoldsWithAndWithoutACommit(t *testing.T) {
 		})
 	}
 }
+
+// TestAdviceMovesNothingWhenTheIndexChangedAfterTheCheck: every advice line
+// checks the index entry it was written for before it touches anything. If
+// another version is staged between the diagnostic and the paste, the work-tree
+// file must stay where it is, not be moved out with the unstage skipped.
+func TestAdviceMovesNothingWhenTheIndexChangedAfterTheCheck(t *testing.T) {
+	for _, form := range []string{"tracked chunk, ordinary index", "temporary index"} {
+		t.Run(form, func(t *testing.T) {
+			f := newBlockFixture(t)
+			file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-02-s", audit.SessionChunkFile(10, 10))
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte(toolRow(10, "Read")), 0o600))
+			rel, err := filepath.Rel(f.root, file)
+			require.NoError(t, err)
+			rel = filepath.ToSlash(rel)
+			gitOK(t, f.root, "add", "-f", "--", rel)
+			gitOK(t, f.root, "commit", "-q", "-m", "history")
+			dirty := addressRow(10)
+			require.NoError(t, os.WriteFile(file, []byte(dirty), 0o600))
+			if form == "temporary index" {
+				// a path-list commit: git stages the work-tree edit into a next-index file, which it
+				// discards. The real index still holds HEAD's blob.
+				lock := filepath.Join(f.root, ".git", "next-index-1.lock")
+				cmd := exec.Command("git", "add", "--", rel)
+				cmd.Dir = f.root
+				cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+lock)
+				require.NoError(t, exec.Command("cp", filepath.Join(f.root, ".git", "index"), lock).Run())
+				out, addErr := cmd.CombinedOutput()
+				require.NoError(t, addErr, "%s", out)
+				t.Setenv("GIT_INDEX_FILE", lock)
+			} else {
+				gitOK(t, f.root, "add", "--", rel)
+			}
+			refusal := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+			require.Error(t, refusal)
+			// Another version of the path reaches the real index before the paste,
+			// without touching the work-tree file.
+			blob := strings.TrimSpace(gitStdin(t, f.root, toolRow(10, "Write"), "hash-object", "-w", "--stdin"))
+			real := exec.Command("git", "update-index", "--add", "--cacheinfo", "100644,"+blob+","+rel)
+			real.Dir = f.root
+			real.Env = gitenv.Parsed()
+			out, updErr := real.CombinedOutput()
+			require.NoError(t, updErr, "%s", out)
+
+			adviceErr := runAdviceWithEnv(t, f.root, adviceLines(refusal), gitenv.Parsed()) // a user pastes into a shell with no GIT_INDEX_FILE
+
+			assert.Error(t, adviceErr, "the check stops the chain")
+			body, err := os.ReadFile(file)
+			require.NoError(t, err, "the work-tree file was not moved")
+			assert.Equal(t, dirty, string(body))
+			moved, globErr := filepath.Glob(filepath.Join(f.p.LocalRoot(), "staged-copies", "*.worktree.jsonl"))
+			require.NoError(t, globErr)
+			assert.Empty(t, moved, "nothing was moved into staged-copies")
+		})
+	}
+}
+
+// gitStdin runs git with input on stdin and returns its output.
+func gitStdin(t *testing.T, root, input string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
+	cmd.Env = gitenv.Parsed()
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	return string(out)
+}
+
+// runAdviceWithEnv is runAdvice with the shell's environment given.
+func runAdviceWithEnv(t *testing.T, root string, lines, env []string) error {
+	t.Helper()
+	for _, l := range lines {
+		sh := exec.Command("sh", "-c", l)
+		sh.Dir = root
+		sh.Env = env
+		if out, err := sh.CombinedOutput(); err != nil {
+			t.Logf("advice line failed: %s\n%s", l, out)
+			return err
+		}
+	}
+	return nil
+}
