@@ -49,7 +49,9 @@ jobs:
 
   test-suite:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.shard == 'remaining' && 12 || 8 }}
+    # storage holds internal/mission, whose writer-coverage scan type-checks
+    # the module under -race (about 7 minutes on a 4-core runner).
+    timeout-minutes: ${{ (matrix.shard == 'remaining' || matrix.shard == 'storage') && 12 || 8 }}
     strategy:
       fail-fast: false
       matrix:
