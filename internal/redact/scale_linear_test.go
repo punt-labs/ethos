@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -21,16 +22,28 @@ func TestScaleNamesAreScannedInLinearWork(t *testing.T) {
 		"a quote far ahead": func(n int) string { return strings.Repeat("icon@2x.png ", n) + `"` },
 		"a quote before":    func(n int) string { return `"` + strings.Repeat("icon@2x.png ", n) },
 	}
-	for name, build := range cases {
-		t.Run(name, func(t *testing.T) {
-			small, large := build(2000), build(8000)
-			spans, few := addressSpansCounted(small, true)
-			assert.Empty(t, spans, "ordinary asset names are kept")
-			spans, many := addressSpansCounted(large, true)
-			assert.Empty(t, spans, "ordinary asset names are kept")
-			assert.LessOrEqual(t, many, 5*few+len(large), "work for 4x the names: %d against %d", many, few)
-			assert.LessOrEqual(t, many, 4*len(large), "at most a few passes over the line: %d bytes of work for %d", many, len(large))
-		})
+	// A path keeps an asset name; EmailPattern (any other text) redacts it. Both
+	// run the same continuation and quote scans, so both must stay linear.
+	for _, paths := range []bool{true, false} {
+		for name, build := range cases {
+			t.Run(fmt.Sprintf("paths=%v/%s", paths, name), func(t *testing.T) {
+				small, large := build(2000), build(8000)
+				spans, few := addressSpansCounted(small, paths)
+				if paths {
+					assert.Empty(t, spans, "ordinary asset names are kept")
+				} else {
+					assert.Len(t, spans, 2000, "outside a path every name is an address")
+				}
+				spans, many := addressSpansCounted(large, paths)
+				if paths {
+					assert.Empty(t, spans, "ordinary asset names are kept")
+				} else {
+					assert.Len(t, spans, 8000, "outside a path every name is an address")
+				}
+				assert.LessOrEqual(t, many, 5*few+len(large), "work for 4x the names: %d against %d", many, few)
+				assert.LessOrEqual(t, many, 4*len(large), "at most a few passes over the line: %d bytes of work for %d", many, len(large))
+			})
+		}
 	}
 }
 
