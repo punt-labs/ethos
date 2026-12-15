@@ -391,40 +391,68 @@ func TestPreCommitHookDoesNotHoldTheIndexLock(t *testing.T) {
 // after the message, and returns the output.
 func commitForm(t *testing.T, root string, args ...string) (string, bool) {
 	t.Helper()
+	return commitFormEnv(t, root, nil, args...)
+}
+
+// commitFormEnv is commitForm with extra environment entries for git, such as a
+// GIT_INDEX_FILE the user chose.
+func commitFormEnv(t *testing.T, root string, env []string, args ...string) (string, bool) {
+	t.Helper()
 	bin, hookDir := t.TempDir(), t.TempDir()
 	require.NoError(t, os.Symlink(ethosBinary, filepath.Join(bin, "ethos")))
 	require.NoError(t, os.WriteFile(filepath.Join(hookDir, "pre-commit"), hooks.PreCommit, 0o700))
 	cmd := exec.Command("git", append([]string{"-c", "core.hooksPath=" + hookDir, "-c", "commit.gpgsign=false", "-c", "user.name=fixture", "commit"}, args...)...)
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	cmd.Env = append(append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH")), env...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err != nil
 }
 
-// TestFullPublicationUnderEveryCommitForm: git holds index.lock during the hook
-// for `commit -a` and `commit <paths>`, with GIT_INDEX_FILE naming it. The seal
-// must publish through those commits, not fail on the lock git holds.
+// TestFullPublicationUnderEveryCommitForm: each way git commits shows the hook a
+// different GIT_INDEX_FILE, and the seal must publish only where that file
+// becomes the real index. Plain commit: the real index. -a and -i: index.lock,
+// which git installs. A path list: a next-index file git discards, so nothing is
+// published and the next ordinary commit does it (audit_path_commit_seal_test.go).
+// An index the user chose: theirs, so the seal stages into it.
 func TestFullPublicationUnderEveryCommitForm(t *testing.T) {
-	for _, form := range []string{"-a", "paths"} {
-		t.Run(form, func(t *testing.T) {
+	forms := []struct {
+		name      string
+		args      []string
+		stageA    bool // git add a.go first, so the commit has something to take
+		ownIndex  bool // run with a GIT_INDEX_FILE the user chose
+		published bool
+	}{
+		{"plain", []string{"-m", "edit a.go"}, true, false, true},
+		{"-a", []string{"-a", "-m", "edit a.go"}, false, false, true},
+		{"-i", []string{"-i", "-m", "edit a.go", "--", "a.go"}, false, false, true},
+		{"paths", []string{"-m", "edit a.go", "--", "a.go"}, false, false, false},
+		{"user index", []string{"-m", "edit a.go"}, true, true, true},
+	}
+	for _, f := range forms {
+		t.Run(f.name, func(t *testing.T) {
 			root, rel := replacedChunkFixture(t, nil)
 			writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
 			gitIn(t, root, "add", "--", "a.go")
 			gitIn(t, root, "commit", "-q", "-m", "base", "--", "a.go") // not the staged audit copy
 			writeFile(t, filepath.Join(root, "a.go"), "package fixture // edited\n")
-			args := []string{"-m", "edit a.go"}
-			if form == "-a" {
-				args = append([]string{"-a"}, args...)
-			} else {
-				args = append(args, "--", "a.go")
+			var env []string
+			if f.ownIndex {
+				own := filepath.Join(t.TempDir(), "my-index")
+				gitIn(t, root, "read-tree", "--index-output="+own, "HEAD")
+				env = []string{"GIT_INDEX_FILE=" + own}
+				cmd := exec.Command("git", "add", "--", "a.go")
+				cmd.Dir = root
+				cmd.Env = append(os.Environ(), env...)
+				staged, err := cmd.CombinedOutput()
+				require.NoError(t, err, "%s", staged)
+			} else if f.stageA {
+				gitIn(t, root, "add", "--", "a.go")
 			}
 
-			out, failed := commitForm(t, root, args...)
+			out, failed := commitFormEnv(t, root, env, f.args...)
 
 			assert.False(t, failed, "the commit must not be blocked: %s", out)
-			// A path-list commit runs from a throwaway index, so it leaves the chunk
-			// for the next ordinary commit (audit_path_commit_seal_test.go).
-			assert.Equal(t, form == "-a", headHas(t, root, rel), "the audit chunk is in HEAD only for -a")
+			assert.Equal(t, f.published, headHas(t, root, rel), "the audit chunk is in HEAD: %v", f.published)
 			requireNoAddressInGit(t, root)
 		})
 	}
