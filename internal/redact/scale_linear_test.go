@@ -24,9 +24,9 @@ func TestScaleNamesAreScannedInLinearWork(t *testing.T) {
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
 			small, large := build(2000), build(8000)
-			spans, few := addressSpansCounted(small)
+			spans, few := addressSpansCounted(small, true)
 			assert.Empty(t, spans, "ordinary asset names are kept")
-			spans, many := addressSpansCounted(large)
+			spans, many := addressSpansCounted(large, true)
 			assert.Empty(t, spans, "ordinary asset names are kept")
 			assert.LessOrEqual(t, many, 5*few+len(large), "work for 4x the names: %d against %d", many, few)
 			assert.LessOrEqual(t, many, 4*len(large), "at most a few passes over the line: %d bytes of work for %d", many, len(large))
@@ -48,7 +48,7 @@ func TestScaleCountCoversEveryScan(t *testing.T) {
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, steps := addressSpansCounted(in)
+			_, steps := addressSpansCounted(in, true)
 			assert.GreaterOrEqual(t, steps, len(in), "every byte of the line is examined at least once")
 			assert.LessOrEqual(t, steps, 4*len(in), "and a few passes at most")
 		})

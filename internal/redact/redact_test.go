@@ -153,34 +153,46 @@ func TestEmailPattern_AddressShapedNonAddresses(t *testing.T) {
 		EmailPattern.ReplaceAllString("gopkg.in/yaml.v3@v3.0.1", EmailToken))
 }
 
-// TestEmailPattern_Corpus: file names and package versions that merely look
+// TestEmailPattern_ExemptsNothing: only a value known to be a file path may
+// keep a scale-suffix name. The general pass redacts logo@2x.png, because a
+// contact lookup's query or a search's sender can hold it as an address.
+func TestEmailPattern_ExemptsNothing(t *testing.T) {
+	for _, s := range []string{"logo@2x.png", "icon@3x.jpg", "a@2x.pdf", "sprite@1.5x.webp"} {
+		assert.True(t, EmailPattern.MatchString(s), s)
+		assert.Equal(t, EmailToken, EmailPattern.ReplaceAllString(s, EmailToken), s)
+		assert.Equal(t, EmailToken, Prose(s), s)
+		assert.False(t, PathEmailPattern.MatchString(s), s)
+	}
+}
+
+// TestPathEmailPattern_Corpus: file names and package versions that merely look
 // like an address are left alone, and real addresses (including ones whose
 // domain starts with a digit) are still redacted.
-func TestEmailPattern_Corpus(t *testing.T) {
+func TestPathEmailPattern_Corpus(t *testing.T) {
 	for _, s := range []string{
 		"icon@2x.png", "logo@3x.jpg", "sprite@1.5x.webp", "web/assets/icon@2x.png",
 		"ios/Images/logo@3x.jpg", "a@2x.3x.png", "a@2x.jpeg", "a@2x.gif", "a@2x.svg", "a@2x.avif",
 		"a@2x.ico", "a@2x.bmp", "a@2x.tiff", "a@2x.pdf", "ICON@2X.PNG",
 		"lodash@4.17.21", "mod@v0.14.0", "@scope/pkg@1.2.3", "user@host:path",
 	} {
-		assert.False(t, EmailPattern.MatchString(s), "%q is not an address", s)
-		assert.Equal(t, s, EmailPattern.ReplaceAllString(s, EmailToken), "%q is kept", s)
+		assert.False(t, PathEmailPattern.MatchString(s), "%q is not an address", s)
+		assert.Equal(t, s, PathEmailPattern.ReplaceAllString(s, EmailToken), "%q is kept", s)
 	}
 	for _, s := range []string{
 		"bob@example.com", "a.b+c@sub.example.co.uk", "x@y.io", "ops@2xcorp.com", "ops@2x.example.com",
 		// A scale-shaped label is exempt only before an image or asset extension.
 		"ops@2x.com", "bob@3x.io", "a@2x.co.uk", "x@1.5x.net", "ops@2x.org", "a@2x.tv",
 	} {
-		assert.True(t, EmailPattern.MatchString(s), "%q is an address", s)
-		assert.Equal(t, EmailToken, EmailPattern.ReplaceAllString(s, EmailToken))
+		assert.True(t, PathEmailPattern.MatchString(s), "%q is an address", s)
+		assert.Equal(t, EmailToken, PathEmailPattern.ReplaceAllString(s, EmailToken))
 	}
 	assert.Equal(t, "see icon@2x.png and "+EmailToken,
-		EmailPattern.ReplaceAllString("see icon@2x.png and bob@example.com", EmailToken))
+		PathEmailPattern.ReplaceAllString("see icon@2x.png and bob@example.com", EmailToken))
 }
 
-// TestEmailPattern_ExemptNameFollowedByAnAt: an exempt scale-suffix name that an
+// TestPathEmailPattern_ExemptNameFollowedByAnAt: an exempt scale-suffix name that an
 // @ continues is the local part of an address, so no part of it is let through.
-func TestEmailPattern_ExemptNameFollowedByAnAt(t *testing.T) {
+func TestPathEmailPattern_ExemptNameFollowedByAnAt(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"x@2x.png@corp.com", EmailToken},
 		{"mail x@2x.png@corp.com now", "mail " + EmailToken + " now"},
@@ -191,33 +203,33 @@ func TestEmailPattern_ExemptNameFollowedByAnAt(t *testing.T) {
 		{"icon@2x.png", "icon@2x.png"},
 		{"icon@2x.png.", "icon@2x.png."},
 	} {
-		assert.Equal(t, tc.want, EmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
-		assert.Equal(t, tc.want != tc.in, EmailPattern.MatchString(tc.in), tc.in)
+		assert.Equal(t, tc.want, PathEmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
+		assert.Equal(t, tc.want != tc.in, PathEmailPattern.MatchString(tc.in), tc.in)
 	}
 	assert.NotContains(t, Prose("x@2x.png@corp.com"), "corp.com")
 }
 
-// TestEmailPattern_AddressInsideAnExtension: an address that begins inside the
+// TestPathEmailPattern_AddressInsideAnExtension: an address that begins inside the
 // run an exempt name's @ extends is still found. After each span the search
 // restarts, so no @ with a domain after it survives.
-func TestEmailPattern_AddressInsideAnExtension(t *testing.T) {
+func TestPathEmailPattern_AddressInsideAnExtension(t *testing.T) {
 	domainAfterAt := regexp.MustCompile(`@[A-Za-z0-9\-]+\.[A-Za-z]`)
 	for _, in := range []string{
 		"icon@2x.png@corp.com+bob@evil.com",
 		"x@2x.png@a.com_jane@example.com",
 		"icon@2x.png@corp.com and bob@evil.com",
 	} {
-		out := EmailPattern.ReplaceAllString(in, EmailToken)
+		out := PathEmailPattern.ReplaceAllString(in, EmailToken)
 		assert.False(t, domainAfterAt.MatchString(out), "%q -> %q keeps an address", in, out)
-		assert.True(t, EmailPattern.MatchString(in), in)
+		assert.True(t, PathEmailPattern.MatchString(in), in)
 	}
-	assert.Equal(t, "icon@2x.png", EmailPattern.ReplaceAllString("icon@2x.png", EmailToken))
+	assert.Equal(t, "icon@2x.png", PathEmailPattern.ReplaceAllString("icon@2x.png", EmailToken))
 }
 
-// TestEmailPattern_ExemptNameInAQuotedLocalPart: "x@2x.png"@example.com is an
+// TestPathEmailPattern_ExemptNameInAQuotedLocalPart: "x@2x.png"@example.com is an
 // address whose quoted local part holds a scale-suffix name, so the exemption
 // does not apply, while the same name in quotes of its own stays.
-func TestEmailPattern_ExemptNameInAQuotedLocalPart(t *testing.T) {
+func TestPathEmailPattern_ExemptNameInAQuotedLocalPart(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{`"x@2x.png"@example.com`, `"` + EmailToken},
 		{`mail "x@2x.png"@example.com now`, `mail "` + EmailToken + ` now`},
@@ -227,7 +239,7 @@ func TestEmailPattern_ExemptNameInAQuotedLocalPart(t *testing.T) {
 		{`icon@2x.png`, `icon@2x.png`},
 		{"\"icon@2x.png\n\"@example.com", "\"icon@2x.png\n\"@example.com"},
 	} {
-		assert.Equal(t, tc.want, EmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
+		assert.Equal(t, tc.want, PathEmailPattern.ReplaceAllString(tc.in, EmailToken), tc.in)
 	}
 	assert.NotContains(t, Prose(`"x@2x.png"@example.com`), "example.com")
 }

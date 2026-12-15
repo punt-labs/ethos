@@ -331,6 +331,10 @@ const (
 	// sweepAddress is a recipient field. A string holding an address is
 	// replaced whole — see recipientKeys.
 	sweepAddress
+	// SweepPath is a file path (pathKeys). It is SweepPrompt except that a
+	// scale-suffix file name such as icon@2x.png is kept, as
+	// redact.PathEmailPattern keeps it. Nothing but a path gets the exemption.
+	SweepPath
 )
 
 // modeFor returns the mode for a value reached under key k at the
@@ -342,6 +346,11 @@ func modeFor(mode sweepMode, k string) sweepMode {
 	switch {
 	case recipientKeys[k]:
 		return sweepAddress
+	case pathKeys[k] && mode == SweepPrompt:
+		return SweepPath
+	case mode == SweepPath:
+		// Below a path key that holds a structure, the strings are not paths.
+		return SweepPrompt
 	case mode != sweepOff:
 		return mode
 	case PromptBearingKeys[k]:
@@ -447,6 +456,9 @@ func SweepString(s string, mode sweepMode) (string, bool) {
 	switch mode {
 	case SweepPrompt:
 		r := redact.EmailPattern.ReplaceAllString(s, redactedEmailToken)
+		return r, r != s
+	case SweepPath:
+		r := redact.PathEmailPattern.ReplaceAllString(s, redactedEmailToken)
 		return r, r != s
 	case sweepAddress:
 		if redact.EmailPattern.MatchString(s) {

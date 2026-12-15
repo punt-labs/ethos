@@ -393,7 +393,7 @@ func loadSessionReadsWithPolicy(repoRoot, sessionID string, p *layout.Policy) (r
 // different addresses sweep to the same text, so a match on it proves nothing:
 // a path that names an address can be neither recorded nor required.
 func namesAddress(p string) bool {
-	s, changed := lineguard.SweepString(p, lineguard.SweepPrompt)
+	s, changed := lineguard.SweepString(p, lineguard.SweepPath)
 	return changed || strings.Contains(s, redact.EmailToken)
 }
 

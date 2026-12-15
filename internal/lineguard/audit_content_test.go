@@ -169,3 +169,37 @@ func TestRedactSensitiveContent_KeepsPlainLines(t *testing.T) {
 	assert.False(t, changed)
 	assert.Equal(t, plain, out)
 }
+
+// TestScaleNameIsExemptOnlyAsAPath: logo@2x.png is a file under a path key and
+// an address anywhere else, among them beadle's contact query and sender filter,
+// by live redaction and by the seal guard.
+func TestScaleNameIsExemptOnlyAsAPath(t *testing.T) {
+	const name = "logo@2x.png"
+	for _, tc := range []struct{ tool, key string }{
+		{"mcp__plugin_beadle_email__find_contact", "query"},
+		{"mcp__plugin_beadle_email__search_messages", "from"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			out, changed := RedactSensitiveContent(tc.tool, map[string]any{tc.key: name})
+			require.True(t, changed)
+			assert.NotContains(t, toJSON(t, out), name)
+
+			line := toJSON(t, map[string]any{
+				"ts": "2026-01-02T03:04:05Z", "session": "s1", "tool": tc.tool,
+				"tool_input": map[string]any{tc.key: name},
+			})
+			guarded, rule, _ := SessionLineGuardFor(t.TempDir())([]byte(line))
+			assert.NotEmpty(t, rule)
+			assert.NotContains(t, string(guarded), name)
+		})
+	}
+	for _, k := range []string{"file_path", "path", "notebook_path"} {
+		in := map[string]any{k: "web/assets/" + name}
+		out, changed := RedactSensitiveContent("Read", in)
+		assert.False(t, changed, k)
+		assert.Equal(t, in, out, k)
+	}
+	out, changed := RedactSensitiveContent("Read", map[string]any{"file_path": "x/" + name + "@corp.com"})
+	require.True(t, changed)
+	assert.NotContains(t, toJSON(t, out), "corp.com")
+}
