@@ -160,7 +160,8 @@ jobs:
 
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    # About 5 minutes on a typical runner; a slow one passed 8 in the plugin-cache step.
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
