@@ -2,7 +2,10 @@ package hook
 
 import (
 	"context"
+	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,6 +67,48 @@ func TestStagedAdviceKeepsANewerVersionStaged(t *testing.T) {
 
 	assert.Error(t, adviceErr, "the guard stops the chain on a blob it did not scan")
 	assert.Equal(t, newer, gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+rel), "the newer entry stays staged")
+}
+
+// TestMalformedNameAdviceLeavesNothingForDiscoveryToReject: a staged path named
+// like a chunk but not one blocks the commit for its name. Unstaging it is not
+// enough while the work-tree file stays in the chunk namespace: discovery
+// rejects the name on the next commit. The advice moves the file out as well,
+// and following it verbatim lets the next commit through.
+func TestMalformedNameAdviceLeavesNothingForDiscoveryToReject(t *testing.T) {
+	for _, tc := range []struct{ name, rel string }{
+		{"session", "sessions/2026-11-02-s/audit-garbage.jsonl"},
+		{"mission", "missions/m-2026-11-02-001/log-garbage.jsonl"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newBlockFixture(t)
+			file := filepath.Join(f.p.CheckoutRecordRoot(), filepath.FromSlash(tc.rel))
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte(toolRow(10, "Read")), 0o600))
+			rel, err := filepath.Rel(f.root, file)
+			require.NoError(t, err)
+			rel = filepath.ToSlash(rel)
+			gitOK(t, f.root, "add", "-f", "--", rel)
+			_, discovery := SealRepoWithPolicy(f.p, f.now, SealOptions{StartDate: func(string) string { return "2026-11-04" }})
+			require.Error(t, discovery, "premise: the name in the work tree is rejected")
+			refusal := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+			require.Error(t, refusal)
+			require.Contains(t, refusal.Error(), "named like an audit chunk")
+
+			require.NoError(t, runAdvice(t, f.root, adviceLines(refusal)))
+
+			assert.Empty(t, gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+rel), "unstaged")
+			_, statErr := os.Stat(file)
+			assert.True(t, errors.Is(statErr, os.ErrNotExist), "the file left the chunk namespace")
+			moved, err := filepath.Glob(filepath.Join(f.p.LocalRoot(), "staged-copies", "*"))
+			require.NoError(t, err)
+			require.Len(t, moved, 1, "the bytes are kept")
+			kept, err := os.ReadFile(moved[0])
+			require.NoError(t, err)
+			assert.Equal(t, toolRow(10, "Read"), string(kept))
+			_, err = f.seal()
+			require.NoError(t, err, "the next commit goes through")
+		})
+	}
 }
 
 // TestStagedAdviceStillUnstagesTheScannedBlob: with nothing staged in between,

@@ -363,19 +363,38 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	// of the staged bytes, so the advice first writes it to a local file, and the
 	// unstage of that path is chained after the save with &&: if the save fails,
 	// pasting the block must not drop the only reference.
+	//
+	// A malformed name needs more: discovery rejects it wherever it sits in the
+	// audit tree, so a work-tree file that keeps it makes the next commit fail
+	// too. The advice moves that file into the same local directory, after
+	// checking that it still holds the bytes it was hashed with.
 	var saveDir string
+	moved := false
 	saves := make(map[string]string, len(found))
 	for _, f := range found {
-		if !stagedBytesAreAtRisk(run, checkout, f, staged[f].blob) {
+		work, onDisk := workTreeBlob(run, checkout, f)
+		move := malformed[f] && onDisk
+		atRisk := !onDisk || work != staged[f].blob
+		if !move && !atRisk {
 			continue
 		}
 		if saveDir == "" {
 			saveDir = filepath.Join(p.LocalRoot(), "staged-copies")
 			fmt.Fprintf(&b, "\n  mkdir -p %s", shellWord(saveDir))
 		}
-		// .jsonl: the workspace scrubber reads only known extensions, and audit
-		// chunks are JSON lines.
-		saves[f] = fmt.Sprintf("git cat-file blob %s > %s && ", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob+".jsonl")))
+		var pre string
+		if atRisk {
+			// .jsonl: the workspace scrubber reads only known extensions, and audit
+			// chunks are JSON lines.
+			pre += fmt.Sprintf("git cat-file blob %s > %s && ", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob+".jsonl")))
+		}
+		if move {
+			abs := shellWord(filepath.Join(checkout, filepath.FromSlash(f)))
+			pre += fmt.Sprintf(`test "$(git hash-object --no-filters -- %s)" = %s && mv -- %s %s && `,
+				abs, work, abs, shellWord(filepath.Join(saveDir, work+".worktree.jsonl")))
+			moved = true
+		}
+		saves[f] = pre
 	}
 	for _, f := range found {
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
@@ -411,22 +430,28 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// false for it: say what the first commands do instead.
 		unstage = "Unstage them (the first commands keep the staged bytes that no work-tree file holds)"
 	}
+	if moved {
+		unstage = "Unstage them, and move each malformed-named work-tree file out of the audit tree, where the next commit would reject it (the commands keep every byte)"
+	}
 	return &stagedRefusal{
 		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
 		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),
 	}
 }
 
-// stagedBytesAreAtRisk reports whether unstaging name would lose the staged
-// bytes: the work-tree file is missing, is not a plain file, or does not hash to
-// blob. A file that cannot be hashed counts as at risk.
-func stagedBytesAreAtRisk(run func(io.Reader, ...string) ([]byte, error), checkout, name, blob string) bool {
+// workTreeBlob returns the blob id of the work-tree file name and whether that
+// file is a plain file that could be hashed. Unstaging name loses the staged
+// bytes unless the work-tree file hashes to the staged blob.
+func workTreeBlob(run func(io.Reader, ...string) ([]byte, error), checkout, name string) (string, bool) {
 	fi, err := os.Lstat(filepath.Join(checkout, filepath.FromSlash(name)))
 	if err != nil || !fi.Mode().IsRegular() {
-		return true
+		return "", false
 	}
 	out, err := run(nil, "hash-object", "--no-filters", "--", name)
-	return err != nil || strings.TrimSpace(string(out)) != blob
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(out)), true
 }
 
 // listFailure wraps the failure of an index listing. Only a git that exits with
