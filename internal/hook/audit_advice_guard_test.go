@@ -6,12 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 )
 
@@ -122,4 +124,32 @@ func TestStagedAdviceStillUnstagesTheScannedBlob(t *testing.T) {
 	require.NoError(t, runAdvice(t, f.root, adviceLines(err)))
 
 	assert.Empty(t, gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+rel))
+}
+
+// TestAdviceNamesAWorkTreeFileItCouldNotHash: when git cannot hash the work-tree
+// copy of a refused path, the advice cannot know that unstaging keeps every byte.
+// It saves the staged blob first and says, for that path, why.
+func TestAdviceNamesAWorkTreeFileItCouldNotHash(t *testing.T) {
+	f := newBlockFixture(t)
+	file := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", "2026-11-02-s", audit.SessionChunkFile(10, 10))
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(addressRow(10)), 0o600))
+	rel, err := filepath.Rel(f.root, file)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	gitOK(t, f.root, "add", "-f", "--", rel)
+	orig := gitRun
+	gitRun = func(s gitenv.Spec) ([]byte, error) {
+		if slices.Contains(s.Args, "hash-object") {
+			return nil, errors.New("hash-object exploded")
+		}
+		return orig(s)
+	}
+	defer func() { gitRun = orig }()
+
+	err = refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "could not read the work-tree file "+rel+" (hash-object exploded)")
+	assert.Contains(t, err.Error(), "git cat-file blob", "the staged blob is saved before the unstage")
 }

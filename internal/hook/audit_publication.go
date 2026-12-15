@@ -378,16 +378,27 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	if err != nil {
 		return err
 	}
+	var realBlobs map[string]string
+	if tempIndex {
+		if realBlobs, err = realIndexBlobs(checkout, found); err != nil {
+			return err
+		}
+	}
 	var saveDir string
 	moved := false
 	fromTree := map[string]bool{} // of found: the paths the work-tree file is moved out for
 	saves := make(map[string]string, len(found))
+	unread := map[string]error{} // of found: the work-tree files that could not be read
 	for _, f := range found {
-		work, onDisk := workTreeBlob(run, checkout, f)
+		work, onDisk, werr := workTreeBlob(run, checkout, f)
+		if werr != nil {
+			// Unreadable, so treated as absent: the staged bytes are saved first.
+			unread[f] = werr
+		}
 		// Only an entry the real index lacks came from the work tree. One it holds
 		// (staged earlier, not named on an --include command line) survives the
 		// discarded temporary index, so it is unstaged like any staged copy.
-		real := realIndexBlob(checkout, f)
+		real := realBlobs[f]
 		fromTree[f] = onDisk && tempIndex && real != staged[f].blob
 		move := onDisk && (malformed[f] || fromTree[f])
 		atRisk := !onDisk || work != staged[f].blob
@@ -425,6 +436,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		saves[f] = pre
 	}
 	for _, f := range found {
+		if err, ok := unread[f]; ok {
+			fmt.Fprintf(&b, "\n  # could not read the work-tree file %s (%s); its bytes were not checked, so the staged blob is saved first", escapeControl(f), escapeControl(err.Error()))
+		}
 		if fromTree[f] {
 			// The entry is in git's temporary index, so only the work-tree file can
 			// be changed: put the tracked version back, if there is one.
@@ -432,7 +446,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			if _, tracked := head[f]; tracked {
 				restore = fmt.Sprintf("git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
 			}
-			fmt.Fprintf(&b, "\n  %s", strings.TrimSuffix(saves[f]+restore, " && "))
+			fmt.Fprintf(&b, "\n  %s%s", strings.TrimSuffix(saves[f]+restore, " && "), skippedNote(f))
 			continue
 		}
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
@@ -446,9 +460,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// and unstaging by path would drop it.
 		guard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
-			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s", saves[f], guard, shellWord(":(top,literal)"+f))
+			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s", saves[f], guard, shellWord(":(top,literal)"+f), skippedNote(f))
 		} else {
-			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s", saves[f], guard, shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s%s", saves[f], guard, shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string
@@ -481,15 +495,29 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 }
 
-// realIndexBlob returns the blob id the repository's own index (not the one
-// GIT_INDEX_FILE names) holds at name, stage 0, or "" when it holds none or git
-// cannot say: the advice then keeps every byte it can.
-func realIndexBlob(checkout, name string) string {
-	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: gitenv.Parsed(), Args: []string{"--literal-pathspecs", "rev-parse", "--verify", "-q", ":0:" + name}})
+// skippedNote ends an advice line whose commands are chained with &&, so that a
+// failed check says which path it left alone, and still fails, instead of
+// stopping silently.
+func skippedNote(path string) string {
+	return " || { echo " + audit.ShellQuote("skipped "+escapeControl(path)+": it changed since the check; run the commit again for new advice") + " >&2; false; }"
+}
+
+// realIndexBlobs returns the blob id the repository's own index (not the one
+// GIT_INDEX_FILE names) holds at each of names, stage 0; a name it does not hold
+// is absent. One git process answers for every name.
+func realIndexBlobs(checkout string, names []string) (map[string]string, error) {
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: gitenv.Parsed(), Args: append([]string{"--literal-pathspecs", "ls-files", "-s", "-z", "--"}, names...)})
 	if err != nil {
-		return ""
+		return nil, listFailure("listing the real index", err)
 	}
-	return strings.TrimSpace(string(out))
+	blobs := map[string]string{}
+	for _, rec := range strings.Split(string(out), "\x00") {
+		meta, name, ok := strings.Cut(rec, "\t")
+		if f := strings.Fields(meta); ok && len(f) == 3 && f[2] == "0" {
+			blobs[name] = f[1]
+		}
+	}
+	return blobs, nil
 }
 
 // anyTrue reports whether m has a true value.
@@ -564,17 +592,24 @@ func canonicalFile(path string) string {
 
 // workTreeBlob returns the blob id of the work-tree file name and whether that
 // file is a plain file that could be hashed. Unstaging name loses the staged
-// bytes unless the work-tree file hashes to the staged blob.
-func workTreeBlob(run func(io.Reader, ...string) ([]byte, error), checkout, name string) (string, bool) {
+// bytes unless the work-tree file hashes to the staged blob. A missing file or one
+// that is no plain file is not an error; a file that cannot be examined or hashed
+// is, and the caller says so.
+func workTreeBlob(run func(io.Reader, ...string) ([]byte, error), checkout, name string) (string, bool, error) {
 	fi, err := os.Lstat(filepath.Join(checkout, filepath.FromSlash(name)))
-	if err != nil || !fi.Mode().IsRegular() {
-		return "", false
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "", false, nil
+	case err != nil:
+		return "", false, err
+	case !fi.Mode().IsRegular():
+		return "", false, nil
 	}
 	out, err := run(nil, "hash-object", "--no-filters", "--", name)
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
-	return strings.TrimSpace(string(out)), true
+	return strings.TrimSpace(string(out)), true, nil
 }
 
 // listFailure wraps the failure of an index listing. Only a git that exits with
