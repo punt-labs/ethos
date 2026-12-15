@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -176,4 +177,36 @@ func TestStagedCopyContradictingHeadIsRefusedWhenTheArchiveLacksTheRow(t *testin
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "disagree with the archive about a row")
+}
+
+// TestStagedAdviceGuardHoldsWithAndWithoutACommit: the unstage line is
+// `git restore --staged` once HEAD exists and `git rm --cached -f` before the
+// first commit, and both are guarded by the blob that was scanned. A newer
+// version staged since the diagnostic must survive either line.
+func TestStagedAdviceGuardHoldsWithAndWithoutACommit(t *testing.T) {
+	for _, born := range []bool{false, true} {
+		t.Run(fmt.Sprintf("HEAD exists %v", born), func(t *testing.T) {
+			f := newBlockFixture(t)
+			if born {
+				gitOK(t, f.root, "commit", "-q", "--allow-empty", "-m", "first")
+			}
+			_, headErr := gitTry(f.root, "rev-parse", "--verify", "-q", "HEAD")
+			require.Equal(t, born, headErr == nil, "premise: the repository has a commit only when asked")
+			rel := f.stageIndexOnly(t, "elsewhere", addressRow(10))
+			refusal := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+			require.Error(t, refusal)
+			unstage := "git rm --cached -f"
+			if born {
+				unstage = "git restore --staged"
+			}
+			require.Contains(t, refusal.Error(), unstage)
+			f.stageIndexOnly(t, "elsewhere", toolRow(10, "Read")) // the newer version
+			newer := gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+rel)
+
+			adviceErr := runAdvice(t, f.root, adviceLines(refusal))
+
+			assert.Error(t, adviceErr, "the guard stops the chain on a blob it did not scan")
+			assert.Equal(t, newer, gitOK(t, f.root, "ls-files", "-s", "--", ":(top,literal)"+rel), "the newer entry stays staged")
+		})
+	}
 }
