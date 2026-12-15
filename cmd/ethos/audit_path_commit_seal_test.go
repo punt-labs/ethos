@@ -11,14 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 )
 
 // pendingChunkRepo returns a record: full repository whose archive holds one
 // clean session chunk that no commit has published, with a.go committed. It
 // returns the root, the chunk's path relative to the checkout, and its path.
-func pendingChunkRepo(t *testing.T) (root, rel, abs string) {
+func pendingChunkRepo(t *testing.T) (p layout.Policy, root, rel, abs string) {
 	t.Helper()
-	p, root := stateRepo(t)
+	p, root = stateRepo(t)
 	s := audit.Stream{Namespace: audit.SessionNS, Session: "fixture"}
 	dir, err := audit.ArchiveDir(p, s, "2026-11-04")
 	require.NoError(t, err)
@@ -32,7 +33,7 @@ func pendingChunkRepo(t *testing.T) (root, rel, abs string) {
 	writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
 	commitPlain(t, root, "a.go")
 	writeFile(t, filepath.Join(root, "a.go"), "package fixture // edited\n")
-	return root, filepath.ToSlash(rel), abs
+	return p, root, filepath.ToSlash(rel), abs
 }
 
 // TestPathCommitSealDoesNotPublishIntoGitsThrowawayIndex: `git commit -- <path>`
@@ -42,7 +43,7 @@ func pendingChunkRepo(t *testing.T) (root, rel, abs string) {
 // publishes nothing under that index; the next ordinary commit publishes the
 // chunk, and HEAD and the index agree after every commit.
 func TestPathCommitSealDoesNotPublishIntoGitsThrowawayIndex(t *testing.T) {
-	root, rel, abs := pendingChunkRepo(t)
+	_, root, rel, abs := pendingChunkRepo(t)
 
 	out, failed := commitForm(t, root, "-m", "path commit", "--", "a.go")
 	require.False(t, failed, "the path commit goes through: %s", out)
@@ -60,28 +61,45 @@ func TestPathCommitSealDoesNotPublishIntoGitsThrowawayIndex(t *testing.T) {
 	assertNoDeletedPublication(t, root, rel)
 }
 
-// TestPathCommitThenOrdinaryCommitNeverDeletesAPublication drives the two commits
-// in the order that lost history: the chunk is already published by an ordinary
-// commit, then a path commit and another ordinary commit follow.
+// TestPathCommitThenOrdinaryCommitNeverDeletesAPublication drives the sequence
+// that lost history: an ordinary commit publishes chunk 1; chunk 2 is sealed; a
+// path-list commit runs; an ordinary commit follows. Both chunks must be in HEAD
+// and the index, and neither may be recorded as deleted.
 func TestPathCommitThenOrdinaryCommitNeverDeletesAPublication(t *testing.T) {
-	root, rel, abs := pendingChunkRepo(t)
-
-	out, failed := commitForm(t, root, "-m", "path commit", "--", "a.go")
-	require.False(t, failed, "%s", out)
+	p, root, rel1, abs1 := pendingChunkRepo(t)
 	writeFile(t, filepath.Join(root, "b.go"), "package fixture\n")
 	gitIn(t, root, "add", "--", "b.go")
-	out, failed = commitForm(t, root, "-m", "ordinary")
+	out, failed := commitForm(t, root, "-m", "first ordinary commit")
+	require.False(t, failed, "%s", out)
+	require.True(t, headHas(t, root, rel1), "premise: the first ordinary commit publishes chunk 1")
+
+	s := audit.Stream{Namespace: audit.SessionNS, Session: "fixture"}
+	dir, err := audit.ArchiveDir(p, s, "2026-11-04")
+	require.NoError(t, err)
+	require.NoError(t, audit.WriteLocalAtomic(p, filepath.Join(dir, audit.SessionChunkFile(3000, 4000)), []byte(userRow(3000, "c.go", false)+"\n"+userRow(4000, "d.go", false)+"\n")))
+	rel2 := filepath.Join(filepath.Dir(rel1), audit.SessionChunkFile(3000, 4000))
+
+	out, failed = commitForm(t, root, "-m", "path commit", "--", "a.go")
+	require.False(t, failed, "%s", out)
+	assert.False(t, headHas(t, root, rel2), "the path commit does not publish chunk 2")
+	assert.True(t, headHas(t, root, rel1), "and does not lose chunk 1")
+
+	writeFile(t, filepath.Join(root, "b.go"), "package fixture // again\n")
+	gitIn(t, root, "add", "--", "b.go")
+	out, failed = commitForm(t, root, "-m", "second ordinary commit")
 	require.False(t, failed, "%s", out)
 
-	assert.True(t, headHas(t, root, rel))
-	assert.FileExists(t, abs)
-	assertNoDeletedPublication(t, root, rel)
+	for _, rel := range []string{rel1, filepath.ToSlash(rel2)} {
+		assert.True(t, headHas(t, root, rel), "%s is in HEAD", rel)
+		assertNoDeletedPublication(t, root, rel)
+	}
+	assert.FileExists(t, abs1)
 }
 
 // TestCommitAllStillPublishes: for commit -a, GIT_INDEX_FILE is index.lock, which
 // git installs as the real index, so staging there is correct.
 func TestCommitAllStillPublishes(t *testing.T) {
-	root, rel, _ := pendingChunkRepo(t)
+	_, root, rel, _ := pendingChunkRepo(t)
 
 	out, failed := commitForm(t, root, "-a", "-m", "commit all")
 	require.False(t, failed, "%s", out)
@@ -106,7 +124,7 @@ func assertNoDeletedPublication(t *testing.T, root, rel string) {
 // nothing, so the seal must not leave publication copies in the checkout's record
 // tree either. An untracked copy there reads as a taken name at the next seal.
 func TestPathCommitSealWritesNothingIntoTheCheckout(t *testing.T) {
-	root, rel, abs := pendingChunkRepo(t)
+	_, root, rel, abs := pendingChunkRepo(t)
 
 	out, failed := commitForm(t, root, "-m", "path commit", "--", "a.go")
 	require.False(t, failed, "%s", out)
