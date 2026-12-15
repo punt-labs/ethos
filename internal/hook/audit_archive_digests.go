@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -19,70 +18,92 @@ import (
 type rowDigests map[int64]map[string]bool
 
 // archiveDigests finds the stream a staged audit copy belongs to and reads the
-// rows its local archive, live log and HEAD hold, once per stream.
+// rows its local archive and live log hold, once per stream. HEAD's rows are
+// separate evidence (see headEvidence): a row that agrees with one source never
+// cancels a conflict with the other.
 type archiveDigests struct {
-	p       layout.Policy
-	root    string // the record root of the checkout, a slash path
-	streams []audit.Stream
-	listed  bool
-	cache   map[string]rowDigests
+	p     layout.Policy
+	root  string // the record root of the checkout, a slash path
+	cache map[string]rowDigests
 }
 
 func newArchiveDigests(p layout.Policy, root string) *archiveDigests {
 	return &archiveDigests{p: p, root: root, cache: map[string]rowDigests{}}
 }
 
-// forName returns the digests of the stream that owns the staged copy at name,
-// or nil when no stream the archive knows owns it.
-func (a *archiveDigests) forName(name string) (rowDigests, error) {
+// owner returns the stream that owns the staged copy at name, from the path
+// alone: a session directory names its session, and a mission chunk names the
+// mission and the session. Whether any listing finds the stream does not matter.
+func (a *archiveDigests) owner(name string) (audit.Stream, bool) {
 	rest, ok := strings.CutPrefix(name, a.root+"/")
 	if !ok {
-		return nil, nil
+		return audit.Stream{}, false
 	}
 	parts := strings.Split(rest, "/")
 	if len(parts) != 3 {
-		return nil, nil
+		return audit.Stream{}, false
 	}
-	if !a.listed {
-		streams, err := audit.ListStreamsByName(a.p)
-		if err != nil {
-			return nil, fmt.Errorf("listing the audit streams: %w", err)
+	var s audit.Stream
+	switch parts[0] {
+	case "sessions":
+		const prefix = len("2006-01-02-")
+		dir := parts[1]
+		if len(dir) <= prefix || !audit.SessionDirMatches(dir, dir[prefix:]) {
+			return audit.Stream{}, false
 		}
-		a.streams, a.listed = streams, true
+		s = audit.Stream{Namespace: audit.SessionNS, Session: dir[prefix:]}
+	case "missions":
+		cn, kind := audit.Classify(parts[2], audit.MissionNS)
+		if kind != audit.KindValid {
+			return audit.Stream{}, false
+		}
+		s = audit.Stream{Namespace: audit.MissionNS, Mission: parts[1], Session: cn.Session}
+	default:
+		return audit.Stream{}, false
 	}
-	for _, s := range a.streams {
-		if !a.owns(s, parts) {
-			continue
-		}
-		d, ok := a.cache[s.Key()]
-		if !ok {
-			var err error
-			if d, err = readDigests(a.p, s); err != nil {
-				return nil, err
-			}
-			a.cache[s.Key()] = d
-		}
-		return d, nil
+	if s.Validate() != nil {
+		return audit.Stream{}, false
 	}
-	return nil, nil
+	return s, true
 }
 
-// owns reports whether the staged path, split below the record root, is a copy
-// of stream s.
-func (a *archiveDigests) owns(s audit.Stream, parts []string) bool {
-	switch {
-	case s.Namespace == audit.SessionNS && parts[0] == "sessions":
-		return audit.SessionDirMatches(parts[1], s.Session)
-	case s.Namespace == audit.MissionNS && parts[0] == "missions" && parts[1] == s.Mission:
-		cn, kind := audit.Classify(parts[2], audit.MissionNS)
-		return kind == audit.KindValid && cn.Session == s.Session
+// local returns the digests of the rows s holds in its local archive and live
+// log.
+func (a *archiveDigests) local(s audit.Stream) (rowDigests, error) {
+	if d, ok := a.cache[s.Key()]; ok {
+		return d, nil
+	}
+	d, err := readDigests(a.p, s)
+	if err != nil {
+		return nil, err
+	}
+	a.cache[s.Key()] = d
+	return d, nil
+}
+
+// evidence is the rows a staged copy is judged against: each source on its own.
+type evidence []rowDigests
+
+// disagrees reports whether any source holds a row at ts with another payload.
+func (e evidence) disagrees(ts int64, digest string) bool {
+	for _, d := range e {
+		if d.disagrees(ts, digest) {
+			return true
+		}
 	}
 	return false
 }
 
+// add records a row in d.
+func (d rowDigests) add(ts int64, digest string) {
+	if d[ts] == nil {
+		d[ts] = map[string]bool{}
+	}
+	d[ts][digest] = true
+}
+
 // readDigests reads the rows of the valid chunks of the stream's own session in
-// its local archive directories, the complete rows of its live log, and the rows
-// of its chunks that HEAD holds. The
+// its local archive directories, and the complete rows of its live log. The
 // tracked record tree is not evidence: a work-tree file there may hold edits no
 // commit takes, and what the commit does take is read from the index.
 func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
@@ -132,10 +153,7 @@ func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 		}
 		err = each(f, func(raw []byte) (bool, error) {
 			if ts, digest, ok := rowTSDigest(raw); ok {
-				if d[ts] == nil {
-					d[ts] = map[string]bool{}
-				}
-				d[ts][digest] = true
+				d.add(ts, digest)
 			}
 			return false, nil
 		})
@@ -143,23 +161,6 @@ func readDigests(p layout.Policy, s audit.Stream) (rowDigests, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)
 		}
-	}
-	// A clone has HEAD's chunks but not the archive that sealed them. HEAD is
-	// shared history, so its rows count whatever the local archive holds.
-	head, err := committedRowKeys(context.Background(), p, s, nil, "", func(bool) bool { return true })
-	if err != nil {
-		return nil, fmt.Errorf("reading the committed rows of %s: %w", s.Key(), err)
-	}
-	for key := range head {
-		tsText, digest, _ := strings.Cut(key, "\x00")
-		ts, err := strconv.ParseInt(tsText, 10, 64)
-		if err != nil {
-			continue
-		}
-		if d[ts] == nil {
-			d[ts] = map[string]bool{}
-		}
-		d[ts][digest] = true
 	}
 	return d, nil
 }

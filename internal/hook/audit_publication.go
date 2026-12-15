@@ -259,10 +259,12 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// the copy disagree on that row and every reader rejects the stream.
 		archive := newArchiveDigests(p, root)
 		type nameCheck struct {
-			name    string
-			digests rowDigests
+			name   string
+			stream audit.Stream
+			local  rowDigests
 		}
 		checks := map[string][]nameCheck{}
+		wanted := map[string]bool{} // stream keys whose HEAD rows are evidence
 		for _, name := range names {
 			ns, kind := auditCopyKind(root, name)
 			if kind != scanContent {
@@ -275,12 +277,62 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			if !slices.Contains(need[b], ns) {
 				need[b] = append(need[b], ns)
 			}
-			d, err := archive.forName(name)
-			if err != nil {
-				return fmt.Errorf("reading the archive for %s: %w", escapeControl(name), err)
+			if st, ok := archive.owner(name); ok {
+				d, err := archive.local(st)
+				if err != nil {
+					return fmt.Errorf("reading the archive for %s: %w", escapeControl(name), err)
+				}
+				checks[b] = append(checks[b], nameCheck{name, st, d})
+				wanted[st.Key()] = true
 			}
-			if d != nil {
-				checks[b] = append(checks[b], nameCheck{name, d})
+		}
+		// HEAD's rows of each such stream, read in one pass over the blobs of its
+		// chunks that HEAD holds: the rows are shared history whether or not any
+		// listing or archive here knows the stream, and the work tree is no evidence.
+		headRows := map[string]rowDigests{}
+		if len(wanted) > 0 {
+			var headBlobs []string
+			owners := map[string][]string{} // blob -> stream keys
+			for name := range head {
+				if _, kind := auditCopyKind(root, name); kind != scanContent {
+					continue
+				}
+				st, ok := archive.owner(name)
+				if !ok || !wanted[st.Key()] {
+					continue
+				}
+				b := head[name].blob
+				if _, seen := owners[b]; !seen {
+					headBlobs = append(headBlobs, b)
+				}
+				if !slices.Contains(owners[b], st.Key()) {
+					owners[b] = append(owners[b], st.Key())
+				}
+			}
+			sort.Strings(headBlobs)
+			if len(headBlobs) > 0 {
+				err := scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+					_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
+					return err
+				}, headBlobs, func(blob string, body io.Reader) error {
+					if err := ctx.Err(); err != nil {
+						return err
+					}
+					return eachRow(body, func(raw []byte) (bool, error) {
+						if ts, digest, ok := rowTSDigest(raw); ok {
+							for _, key := range owners[blob] {
+								if headRows[key] == nil {
+									headRows[key] = rowDigests{}
+								}
+								headRows[key].add(ts, digest)
+							}
+						}
+						return false, nil
+					})
+				})
+				if err != nil {
+					return fmt.Errorf("reading the committed audit copies: %w", err)
+				}
 			}
 		}
 		guards := map[audit.Namespace]audit.LineGuard{}
@@ -321,7 +373,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 						if disagree[c.name] {
 							continue
 						}
-						if ts, digest, ok := rowTSDigest(raw); ok && c.digests.disagrees(ts, digest) {
+						if ts, digest, ok := rowTSDigest(raw); ok && (evidence{c.local, headRows[c.stream.Key()]}).disagrees(ts, digest) {
 							disagree[c.name] = true
 							continue
 						}

@@ -293,3 +293,64 @@ func runAdviceWithEnv(t *testing.T, root string, lines, env []string) error {
 	}
 	return nil
 }
+
+// commitHistorical commits a chunk of session at date into HEAD and removes it
+// and its directory from the work tree, as a clone of a repository whose old
+// sessions were never archived here would not have it either. It returns the
+// checkout-relative directory.
+func commitHistorical(t *testing.T, f blockFixture, date, session string, first, last int64, body string) string {
+	t.Helper()
+	dir := filepath.Join(f.p.CheckoutRecordRoot(), "sessions", date+"-"+session)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	file := filepath.Join(dir, audit.SessionChunkFile(first, last))
+	require.NoError(t, os.WriteFile(file, []byte(body), 0o600))
+	gitOK(t, f.root, "add", "-f", "--", file)
+	gitOK(t, f.root, "commit", "-q", "-m", "history")
+	require.NoError(t, os.Remove(file))
+	require.NoError(t, os.Remove(dir))
+	rel, err := filepath.Rel(f.root, dir)
+	require.NoError(t, err)
+	return filepath.ToSlash(rel)
+}
+
+// stageAtIndexOnly stages body at rel in the index only.
+func stageAtIndexOnly(t *testing.T, f blockFixture, rel, body string) {
+	t.Helper()
+	blob := strings.TrimSpace(gitStdin(t, f.root, body, "hash-object", "-w", "--stdin"))
+	cmd := exec.Command("git", "update-index", "--add", "--cacheinfo", "100644,"+blob+","+rel)
+	cmd.Dir = f.root
+	cmd.Env = gitenv.Parsed()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+}
+
+// TestStagedCopyIsJudgedAgainstHeadForAStreamNoDiscoveryFinds: the owner of a
+// staged chunk comes from its own path. A historical session with no work-tree
+// directory and no local archive is found by no listing, and its staged copy
+// must still be checked against the rows HEAD holds for it.
+func TestStagedCopyIsJudgedAgainstHeadForAStreamNoDiscoveryFinds(t *testing.T) {
+	f := newBlockFixture(t)
+	dir := commitHistorical(t, f, "2026-10-01", "old", 50, 50, toolRow(50, "Read"))
+	stageAtIndexOnly(t, f, dir+"/"+audit.SessionChunkFile(50, 51), toolRow(50, "Grep")+toolRow(51, "Read"))
+
+	err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "disagree with the archive about a row")
+}
+
+// TestStagedRowMatchingTheLocalArchiveStillConflictsWithHead: HEAD's rows and the
+// local archive's are separate evidence. A staged row equal to the archive's but
+// different from HEAD's, whose chunk is still in the index, is a conflict with
+// HEAD; one source must not cancel the other.
+func TestStagedRowMatchingTheLocalArchiveStillConflictsWithHead(t *testing.T) {
+	f := newBlockFixture(t)
+	require.NoError(t, audit.WriteLocalAtomic(f.p, filepath.Join(f.archiveDir, audit.SessionChunkFile(50, 51)), []byte(toolRow(50, "Grep")+toolRow(51, "Read"))))
+	dir := commitHistorical(t, f, "2026-11-04", "s", 50, 50, toolRow(50, "Read"))
+	stageAtIndexOnly(t, f, dir+"/"+audit.SessionChunkFile(50, 51), toolRow(50, "Grep")+toolRow(51, "Read"))
+
+	err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "disagree with the archive about a row")
+}
