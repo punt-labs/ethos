@@ -37,7 +37,7 @@ func adviceCommand(t *testing.T, out string) string {
 	var script []string
 	for _, l := range strings.Split(out, "\n") {
 		l = strings.TrimSpace(l)
-		if strings.HasPrefix(l, "mkdir -p ") || strings.HasPrefix(l, "git ") {
+		if strings.HasPrefix(l, "mkdir -p ") || strings.HasPrefix(l, "git ") || strings.HasPrefix(l, "test ") {
 			script = append(script, l)
 		}
 	}

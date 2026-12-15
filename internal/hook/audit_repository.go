@@ -63,7 +63,7 @@ func (e *PromptPublicationRetryError) Unwrap() error { return e.Err }
 // seal; captured full-consent prompt copies are retried in either mode, without
 // index access in blame. Local completion survives publication failure.
 func SealRepoWithPolicy(p layout.Policy, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	var res SealResult
 	if err == nil {
 		opts.checkpointHistory = true
@@ -73,16 +73,36 @@ func SealRepoWithPolicy(p layout.Policy, now time.Time, opts SealOptions) (SealR
 	// inferred from the current mode. Run once, outside every audit/prompt lock,
 	// even after archival failure; keep both failures and all completed archives.
 	// Mission-only seal/export deliberately does not retry unrelated prompts.
+	// Under a path-list commit the retry would write an untracked copy into the
+	// checkout (git commits from a throwaway index), so it waits for the next seal.
 	if !opts.DryRun {
-		if retryErr := mission.RetryPromptPublications(p); retryErr != nil {
-			err = errors.Join(err, &PromptPublicationRetryError{Err: retryErr})
+		throwaway, throwErr := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
+		switch {
+		case throwErr != nil:
+			err = errors.Join(err, &PromptPublicationRetryError{Err: throwErr})
+		case !throwaway:
+			if retryErr := mission.RetryPromptPublications(p); retryErr != nil {
+				err = errors.Join(err, &PromptPublicationRetryError{Err: retryErr})
+			}
 		}
 	}
 	return res, err
 }
 
+// listStreamsAfterStagedCheck is audit.ListStreams preceded by the staged-copy
+// scan. Discovery rejects a malformed chunk name wherever the file sits, so a
+// malformed name that is also staged would otherwise fail with the discovery
+// error, and never reach the refusal that says how to unstage and move it. A
+// malformed file that is not staged still fails discovery.
+func listStreamsAfterStagedCheck(p layout.Policy, opts SealOptions) ([]audit.Stream, error) {
+	if err := blockOnStagedCopy(context.Background(), p, opts); err != nil {
+		return nil, err
+	}
+	return audit.ListStreams(p)
+}
+
 func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	if err != nil {
 		return SealResult{}, err
 	}
@@ -97,11 +117,9 @@ func SealMissionWithPolicy(p layout.Policy, missionID string, now time.Time, opt
 
 func sealPolicyStreams(p layout.Policy, streams []audit.Stream, now time.Time, opts SealOptions) (SealResult, error) {
 	ctx := context.Background()
-	// The staged-copy scan runs before the archival budget starts, so a slow
-	// scan that finds nothing leaves the archival its whole budget.
-	if err := blockOnStagedCopy(ctx, p, opts); err != nil {
-		return SealResult{}, err
-	}
+	// The callers have run the staged-copy scan (listStreamsAfterStagedCheck)
+	// before the archival budget starts, so a slow scan that finds nothing leaves
+	// the archival its whole budget.
 	bounded := opts.CommitBudget > 0 && !opts.DryRun
 	if bounded {
 		var cancel context.CancelFunc
@@ -223,6 +241,20 @@ func sealPolicyStreamsContext(ctx context.Context, p layout.Policy, streams []au
 		return res, fmt.Errorf("full audit publication blocked; local archive retained: %w", err)
 	} else if err != nil {
 		scanUnreadable = err
+	}
+	// A path-list commit commits from a temporary index that git then discards,
+	// and updates the real index with the named paths only. A chunk staged there
+	// would be in HEAD and absent from the index, and the next commit would record
+	// it as deleted. The chunks stay in the local archive; the next commit that
+	// stages into the real index publishes them. This runs before anything is
+	// written to the checkout: an untracked copy there would read as a taken name.
+	throwaway, err := usesThrowawayIndex(filepath.Dir(filepath.Dir(p.CheckoutRecordRoot())))
+	if err != nil {
+		return res, fmt.Errorf("full audit publication incomplete; local archive retained: %w", err)
+	}
+	if throwaway && len(archives) > 0 {
+		res.warn("audit chunks were not published: a path-list commit uses a temporary index; the local archive is retained and the next commit without a path list publishes them")
+		return res, nil
 	}
 	var publish []audit.PublicationCandidate
 	var checks []stagedCheck
@@ -949,7 +981,7 @@ func CollectAuditDiagnosticsWithPolicy(p layout.Policy) (AuditDiagnostics, error
 // mission namespaces, under p. It is SealRepoWithPolicy scoped to one session,
 // for the repair step that seals a dead session before purging its roster.
 func SealSessionWithPolicy(p layout.Policy, sessionID string, now time.Time, opts SealOptions) (SealResult, error) {
-	streams, err := audit.ListStreams(p)
+	streams, err := listStreamsAfterStagedCheck(p, opts)
 	if err != nil {
 		return SealResult{}, err
 	}

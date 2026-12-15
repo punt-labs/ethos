@@ -239,6 +239,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	sort.Strings(names)
 	var found []string
+	malformed := map[string]bool{}             // of found: the paths blocked for their name
 	nameOnly, changing, disagreeing := 0, 0, 0 // of found: blocked for their name; for content the guard would change; for a row the archive contradicts
 	if len(names) > 0 {
 		if err := ctx.Err(); err != nil {
@@ -258,10 +259,12 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// the copy disagree on that row and every reader rejects the stream.
 		archive := newArchiveDigests(p, root)
 		type nameCheck struct {
-			name    string
-			digests rowDigests
+			name   string
+			stream audit.Stream
+			local  rowDigests
 		}
 		checks := map[string][]nameCheck{}
+		wanted := map[string]bool{} // stream keys whose HEAD rows are evidence
 		for _, name := range names {
 			ns, kind := auditCopyKind(root, name)
 			if kind != scanContent {
@@ -274,12 +277,62 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 			if !slices.Contains(need[b], ns) {
 				need[b] = append(need[b], ns)
 			}
-			d, err := archive.forName(name)
-			if err != nil {
-				return fmt.Errorf("reading the archive for %s: %w", escapeControl(name), err)
+			if st, ok := archive.owner(name); ok {
+				d, err := archive.local(st)
+				if err != nil {
+					return fmt.Errorf("reading the archive for %s: %w", escapeControl(name), err)
+				}
+				checks[b] = append(checks[b], nameCheck{name, st, d})
+				wanted[st.Key()] = true
 			}
-			if d != nil {
-				checks[b] = append(checks[b], nameCheck{name, d})
+		}
+		// HEAD's rows of each such stream, read in one pass over the blobs of its
+		// chunks that HEAD holds: the rows are shared history whether or not any
+		// listing or archive here knows the stream, and the work tree is no evidence.
+		headRows := map[string]rowDigests{}
+		if len(wanted) > 0 {
+			var headBlobs []string
+			owners := map[string][]string{} // blob -> stream keys
+			for name := range head {
+				if _, kind := auditCopyKind(root, name); kind != scanContent {
+					continue
+				}
+				st, ok := archive.owner(name)
+				if !ok || !wanted[st.Key()] {
+					continue
+				}
+				b := head[name].blob
+				if _, seen := owners[b]; !seen {
+					headBlobs = append(headBlobs, b)
+				}
+				if !slices.Contains(owners[b], st.Key()) {
+					owners[b] = append(owners[b], st.Key())
+				}
+			}
+			sort.Strings(headBlobs)
+			if len(headBlobs) > 0 {
+				err := scanBlobs(func(stdin io.Reader, stdout io.Writer, args ...string) error {
+					_, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs"}, args...), Stdin: stdin, Stdout: stdout})
+					return err
+				}, headBlobs, func(blob string, body io.Reader) error {
+					if err := ctx.Err(); err != nil {
+						return err
+					}
+					return eachRow(body, func(raw []byte) (bool, error) {
+						if ts, digest, ok := rowTSDigest(raw); ok {
+							for _, key := range owners[blob] {
+								if headRows[key] == nil {
+									headRows[key] = rowDigests{}
+								}
+								headRows[key].add(ts, digest)
+							}
+						}
+						return false, nil
+					})
+				})
+				if err != nil {
+					return fmt.Errorf("reading the committed audit copies: %w", err)
+				}
 			}
 		}
 		guards := map[audit.Namespace]audit.LineGuard{}
@@ -320,7 +373,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 						if disagree[c.name] {
 							continue
 						}
-						if ts, digest, ok := rowTSDigest(raw); ok && c.digests.disagrees(ts, digest) {
+						if ts, digest, ok := rowTSDigest(raw); ok && (evidence{c.local, headRows[c.stream.Key()]}).disagrees(ts, digest) {
 							disagree[c.name] = true
 							continue
 						}
@@ -340,6 +393,7 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 				// Its content was never scanned, so it is not "content the redaction
 				// would change": it blocks for its name.
 				found = append(found, name)
+				malformed[name] = true
 				nameOnly++
 			case dirty[verdict{staged[name].blob, ns}] || disagree[name]:
 				found = append(found, name)
@@ -361,31 +415,128 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	// of the staged bytes, so the advice first writes it to a local file, and the
 	// unstage of that path is chained after the save with &&: if the save fails,
 	// pasting the block must not drop the only reference.
+	//
+	// A malformed name needs more: discovery rejects it wherever it sits in the
+	// audit tree, so a work-tree file that keeps it makes the next commit fail
+	// too. The advice moves that file into the same local directory, after
+	// checking that it still holds the bytes it was hashed with.
+	//
+	// With `git commit -a`, --include or a path list, git stages into a temporary
+	// index and discards it when the hook refuses: unstaging there changes nothing,
+	// and a retry stages the same work-tree edit again. The entry came from the
+	// work-tree file, so the advice moves that file out of the audit tree and
+	// restores the tracked version.
+	target, err := indexTargetOf(run, checkout)
+	if err != nil {
+		return err
+	}
+	tempIndex := target.temporary
+	// The advice acts on the index that survives the commit, wherever the user
+	// pastes it: an index the user chose is named explicitly.
+	idx := ""
+	if target.survivor != "" {
+		idx = "GIT_INDEX_FILE=" + shellWord(target.survivor) + " "
+	}
+	var realBlobs map[string]string
+	if tempIndex {
+		if realBlobs, err = realIndexBlobs(checkout, found, target.survivor); err != nil {
+			return err
+		}
+	}
 	var saveDir string
+	moved := false
+	fromTree := map[string]bool{} // of found: the paths the work-tree file is moved out for
 	saves := make(map[string]string, len(found))
+	clearTree := map[string]bool{} // of found: tracked paths whose differing work-tree file is moved out
+	unread := map[string]error{}   // of found: the work-tree files that could not be read
 	for _, f := range found {
-		if !stagedBytesAreAtRisk(run, checkout, f, staged[f].blob) {
+		work, onDisk, werr := workTreeBlob(run, checkout, f)
+		if werr != nil {
+			// Unreadable, so treated as absent: the staged bytes are saved first.
+			unread[f] = werr
+		}
+		// Only an entry the real index lacks came from the work tree. One it holds
+		// (staged earlier, not named on an --include command line) survives the
+		// discarded temporary index, so it is unstaged like any staged copy.
+		real := realBlobs[f]
+		fromTree[f] = onDisk && tempIndex && real != staged[f].blob
+		// A tracked path whose work-tree file differs from HEAD's keeps that file in
+		// the record tree after the unstage, where the next seal finds it contradicting
+		// the archive. It is moved out and HEAD's version restored.
+		if he, tracked := head[f]; onDisk && !fromTree[f] && tracked && work != he.blob {
+			clearTree[f] = true
+		}
+		move := onDisk && (malformed[f] || fromTree[f] || clearTree[f])
+		atRisk := !onDisk || work != staged[f].blob
+		if fromTree[f] {
+			atRisk = false // the work-tree file is moved, not dropped, so its bytes are kept
+		}
+		// The next commit -a replaces what the real index holds at f with the work
+		// tree's, so an earlier staged version that HEAD lacks is saved first.
+		earlier := ""
+		if fromTree[f] && real != "" && head[f].blob != real {
+			earlier = real
+		}
+		if !move && !atRisk && earlier == "" {
 			continue
 		}
 		if saveDir == "" {
 			saveDir = filepath.Join(p.LocalRoot(), "staged-copies")
 			fmt.Fprintf(&b, "\n  mkdir -p %s", shellWord(saveDir))
 		}
-		// .jsonl: the workspace scrubber reads only known extensions, and audit
-		// chunks are JSON lines.
-		saves[f] = fmt.Sprintf("git cat-file blob %s > %s && ", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob+".jsonl")))
+		var pre string
+		if earlier != "" {
+			pre += fmt.Sprintf("git cat-file blob %s > %s && ", earlier, shellWord(filepath.Join(saveDir, earlier+".jsonl")))
+		}
+		if atRisk {
+			// .jsonl: the workspace scrubber reads only known extensions, and audit
+			// chunks are JSON lines.
+			pre += fmt.Sprintf("git cat-file blob %s > %s && ", staged[f].blob, shellWord(filepath.Join(saveDir, staged[f].blob+".jsonl")))
+		}
+		if move {
+			abs := shellWord(filepath.Join(checkout, filepath.FromSlash(f)))
+			pre += fmt.Sprintf(`test "$(git hash-object --no-filters -- %s)" = %s && mv -- %s %s && `,
+				abs, work, abs, shellWord(filepath.Join(saveDir, work+".worktree.jsonl")))
+			moved = true
+		}
+		saves[f] = pre
 	}
 	for _, f := range found {
+		if err, ok := unread[f]; ok {
+			fmt.Fprintf(&b, "\n  # could not read the work-tree file %s (%s); its bytes were not checked, so the staged blob is saved first", escapeControl(f), escapeControl(err.Error()))
+		}
+		if fromTree[f] {
+			// The entry is in git's temporary index, so only the work-tree file can
+			// be changed: put the tracked version back, if there is one.
+			restore := ""
+			if _, tracked := head[f]; tracked {
+				restore = fmt.Sprintf("git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
+			}
+			// The real index is checked first, for the blob it held when the refusal
+			// was made, or for no entry at all: a version staged since has not been
+			// saved, and a later commit -a would overwrite it.
+			realGuard := fmt.Sprintf(`test "$(%sgit rev-parse --verify -q %s)" = %s && `, idx, shellWord(":0:"+f), shellWord(realBlobs[f]))
+			fmt.Fprintf(&b, "\n  %s%s", realGuard+strings.TrimSuffix(saves[f]+restore, " && "), skippedNote(f))
+			continue
+		}
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
 		// :(top,literal) names exactly this one, from the checkout root, wherever the user runs it.
 		// restore --staged unstages a path HEAD lacks as well, and works when the
 		// work-tree file was edited after staging, where `git rm --cached` refuses.
 		// It cannot resolve an unborn HEAD, so a repository with no commit gets
 		// the forced removal from the index, which has no such limit.
+		// The line starts with a check that the index still holds the blob that was
+		// scanned, before any file is saved or moved: a newer version staged since
+		// the diagnostic has not been saved, and unstaging by path would drop it.
+		guard := fmt.Sprintf(`test "$(%sgit rev-parse --verify -q %s)" = %s && `, idx, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
-			fmt.Fprintf(&b, "\n  %sgit restore --staged -- %s", saves[f], shellWord(":(top,literal)"+f))
+			again := ""
+			if clearTree[f] {
+				again = fmt.Sprintf(" && git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
+			}
+			fmt.Fprintf(&b, "\n  %s%s%sgit restore --staged -- %s%s%s", guard, saves[f], idx, shellWord(":(top,literal)"+f), again, skippedNote(f))
 		} else {
-			fmt.Fprintf(&b, "\n  %sgit rm --cached -f -- %s", saves[f], shellWord(":(top,literal)"+f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
+			fmt.Fprintf(&b, "\n  %s%s%sgit rm --cached -f -- %s%s", guard, saves[f], idx, shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
 	}
 	var reasons []string
@@ -405,22 +556,181 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// false for it: say what the first commands do instead.
 		unstage = "Unstage them (the first commands keep the staged bytes that no work-tree file holds)"
 	}
+	if moved {
+		unstage = "Unstage them, and move each malformed-named work-tree file out of the audit tree, where the next commit would reject it (the commands keep every byte)"
+	}
+	if anyTrue(clearTree) {
+		unstage = "Unstage them, and move each work-tree copy of a tracked path that differs from HEAD out of the audit tree, restoring HEAD's version, where it would contradict the archive at the next commit (the commands keep every byte)"
+	}
+	if anyTrue(fromTree) {
+		unstage = "This commit stages from a temporary index (commit -a, --include or a path list), so unstaging changes nothing and a retry stages the same work-tree edit again. " +
+			"The work-tree file holds the refused content: move it out of the audit tree and restore the tracked version (the commands keep every byte), or stage the intended paths and commit without -a"
+	}
+	if tempIndex {
+		// A new path (HEAD lacks it) has one index entry, and unstaging it leaves
+		// git no way to name it: a path list that still names it is rejected.
+		var fresh []string
+		for _, f := range found {
+			if _, tracked := head[f]; !tracked && !fromTree[f] {
+				fresh = append(fresh, escapeControl(f))
+			}
+		}
+		if len(fresh) > 0 {
+			unstage += ". If the commit names paths (a path list or -i), drop " + strings.Join(fresh, ", ") +
+				" from that path list: once it is unstaged git no longer knows the path (its bytes stay in the work tree)"
+		}
+	}
 	return &stagedRefusal{
 		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
 		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),
 	}
 }
 
-// stagedBytesAreAtRisk reports whether unstaging name would lose the staged
-// bytes: the work-tree file is missing, is not a plain file, or does not hash to
-// blob. A file that cannot be hashed counts as at risk.
-func stagedBytesAreAtRisk(run func(io.Reader, ...string) ([]byte, error), checkout, name, blob string) bool {
+// skippedNote ends an advice line whose commands are chained with &&, so that a
+// failed check says which path it left alone, and still fails, instead of
+// stopping silently.
+func skippedNote(path string) string {
+	return " || { echo " + audit.ShellQuote("skipped "+escapeControl(path)+": it changed since the check; run the commit again for new advice") + " >&2; false; }"
+}
+
+// realIndexBlobs returns the blob id the index that survives the commit holds at
+// each of names, stage 0; a name it does not hold is absent. That index is the
+// repository's own, or survivor when the user chose one. One git process
+// answers for every name.
+func realIndexBlobs(checkout string, names []string, survivor string) (map[string]string, error) {
+	env := gitenv.Parsed()
+	if survivor != "" {
+		env = gitenv.WithIndex(env, survivor)
+	}
+	out, err := gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: append([]string{"--literal-pathspecs", "ls-files", "-s", "-z", "--"}, names...)})
+	if err != nil {
+		return nil, listFailure("listing the surviving index", err)
+	}
+	blobs := map[string]string{}
+	for _, rec := range strings.Split(string(out), "\x00") {
+		meta, name, ok := strings.Cut(rec, "\t")
+		if f := strings.Fields(meta); ok && len(f) == 3 && f[2] == "0" {
+			blobs[name] = f[1]
+		}
+	}
+	return blobs, nil
+}
+
+// anyTrue reports whether m has a true value.
+func anyTrue(m map[string]bool) bool {
+	for _, v := range m {
+		if v {
+			return true
+		}
+	}
+	return false
+}
+
+// indexTarget says what GIT_INDEX_FILE is for the commit that runs the hook.
+type indexTarget struct {
+	// temporary: git stages into this file and installs it only if the commit
+	// succeeds (commit -a, --include) or discards it (a path list).
+	temporary bool
+	// throwaway: git discards it after committing from it (a path list), so
+	// nothing staged there reaches any index.
+	throwaway bool
+	// survivor is the index that outlives the commit when it is not the
+	// repository's own: the user's persistent index, or the index a git lock
+	// beside it replaces. Empty means the repository's own index.
+	survivor string
+}
+
+// indexTargetOf classifies GIT_INDEX_FILE. Git's own files are index.lock and
+// next-index-*.lock in the git directory. Beside an index the user chose, git's
+// lock for -a and --include is "<index>.lock", recognised only when "<index>"
+// exists, so a persistent index merely named like a lock is never taken for one.
+// Everything else is a persistent index, whatever it is called.
+func indexTargetOf(run func(io.Reader, ...string) ([]byte, error), checkout string) (indexTarget, error) {
+	index, ok := os.LookupEnv("GIT_INDEX_FILE")
+	if !ok {
+		return indexTarget{}, nil
+	}
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(checkout, index)
+	}
+	base := filepath.Base(index)
+	lockLike := strings.HasSuffix(base, ".lock")
+	if lockLike {
+		out, err := run(nil, "rev-parse", "--absolute-git-dir")
+		if err != nil {
+			return indexTarget{}, fmt.Errorf("locating the repository directory: %w", err)
+		}
+		gitDir := strings.TrimSpace(string(out))
+		inGitDir := canonicalFile(index) == canonicalFile(filepath.Join(gitDir, base))
+		switch {
+		case inGitDir && base == "index.lock":
+			return indexTarget{temporary: true}, nil
+		case inGitDir && strings.HasPrefix(base, "next-index-"):
+			return indexTarget{temporary: true, throwaway: true}, nil
+		}
+		if fi, err := os.Stat(strings.TrimSuffix(index, ".lock")); err == nil && fi.Mode().IsRegular() {
+			return indexTarget{temporary: true, survivor: strings.TrimSuffix(index, ".lock")}, nil
+		}
+	}
+	return indexTarget{survivor: index}, nil
+}
+
+// usesTemporaryIndex reports whether this commit's GIT_INDEX_FILE is a file git
+// stages into and drops if the hook refuses: commit -a, --include and a path
+// list.
+func usesTemporaryIndex(run func(io.Reader, ...string) ([]byte, error), checkout string) (bool, error) {
+	t, err := indexTargetOf(run, checkout)
+	return t.temporary, err
+}
+
+// usesThrowawayIndex reports whether GIT_INDEX_FILE is the next-index file git
+// creates in its own directory for a path-list (--only) commit. Git commits from
+// that file and discards it, and installs the real index separately with only
+// the named paths, so an entry staged there is committed but never reaches the
+// index. A commit with -a or --include names index.lock, which becomes the real
+// index: neither is throwaway.
+func usesThrowawayIndex(checkout string) (bool, error) {
+	env, err := gitenv.ActualIndexEnv()
+	if err != nil {
+		return false, err
+	}
+	run := func(stdin io.Reader, args ...string) ([]byte, error) {
+		return gitRun(gitenv.Spec{Git: "git", Dir: checkout, Env: env, Args: args, Stdin: stdin})
+	}
+	t, err := indexTargetOf(run, checkout)
+	return t.throwaway, err
+}
+
+// canonicalFile resolves the symlinks of the directory of path, which exists
+// even when the file does not.
+func canonicalFile(path string) string {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return filepath.Join(dir, filepath.Base(path))
+}
+
+// workTreeBlob returns the blob id of the work-tree file name and whether that
+// file is a plain file that could be hashed. Unstaging name loses the staged
+// bytes unless the work-tree file hashes to the staged blob. A missing file or one
+// that is no plain file is not an error; a file that cannot be examined or hashed
+// is, and the caller says so.
+func workTreeBlob(run func(io.Reader, ...string) ([]byte, error), checkout, name string) (string, bool, error) {
 	fi, err := os.Lstat(filepath.Join(checkout, filepath.FromSlash(name)))
-	if err != nil || !fi.Mode().IsRegular() {
-		return true
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "", false, nil
+	case err != nil:
+		return "", false, err
+	case !fi.Mode().IsRegular():
+		return "", false, nil
 	}
 	out, err := run(nil, "hash-object", "--no-filters", "--", name)
-	return err != nil || strings.TrimSpace(string(out)) != blob
+	if err != nil {
+		return "", false, err
+	}
+	return strings.TrimSpace(string(out)), true, nil
 }
 
 // listFailure wraps the failure of an index listing. Only a git that exits with
@@ -564,6 +874,17 @@ func visitBatch(r *bufio.Reader, blobs []string, visit func(blob string, body io
 // must not keep the slice. It stops when fn reports stop or fails. A short read
 // of r is an error.
 func eachRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
+	return eachRowMode(r, false, fn)
+}
+
+// eachCompleteRow is eachRow for a live log, whose last row has no newline while
+// its writer is still appending it: that row is dropped, as every reader leaves
+// it in place.
+func eachCompleteRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
+	return eachRowMode(r, true, fn)
+}
+
+func eachRowMode(r io.Reader, completeOnly bool, fn func(raw []byte) (stop bool, err error)) error {
 	br := bufio.NewReader(r)
 	var long []byte // a line longer than the reader's buffer, joined
 	for {
@@ -575,7 +896,8 @@ func eachRow(r io.Reader, fn func(raw []byte) (stop bool, err error)) error {
 		if long != nil {
 			line, long = append(long, line...), nil
 		}
-		if len(bytes.TrimSpace(line)) != 0 {
+		unterminated := err == io.EOF && !bytes.HasSuffix(line, []byte("\n"))
+		if len(bytes.TrimSpace(line)) != 0 && !(completeOnly && unterminated) {
 			if stop, ferr := fn(bytes.TrimSuffix(line, []byte("\n"))); stop || ferr != nil {
 				return ferr
 			}

@@ -202,9 +202,9 @@ var rowlessRegexes = map[string]string{
 // credential pass, with what each is for. A regexp added to redact.go that is
 // in neither map fails the table check, so the author must decide.
 var otherRegexes = map[string]string{
-	"emailRE":          "address pass, tested with TestEmailPattern_Corpus",
-	"scaleDomain":      "address pass exemption for image scale names, TestEmailPattern_Corpus",
-	"continuation":     "address pass: an @ that continues an exempt scale name makes it an address, TestEmailPattern_ExemptNameFollowedByAnAt",
+	"emailRE":          "address pass, tested with TestPathEmailPattern_Corpus",
+	"scaleDomain":      "address pass exemption for image scale names, TestPathEmailPattern_Corpus",
+	"continuation":     "address pass: an @ that continues an exempt scale name makes it an address, TestPathEmailPattern_ExemptNameFollowedByAnAt",
 	"varRef":           "shell variable reference test for envAssign values",
 	"homePath":         "home path pass",
 	"homeSlug":         "home path pass for slugs",

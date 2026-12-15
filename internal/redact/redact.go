@@ -65,17 +65,24 @@ const (
 // an exemption that keeps a clone line legible also lets the same run
 // through a mail subject.
 //
-// One class of ordinary text is exempt: an image scale suffix. A name such
-// as icon@2x.png or sprite@1.5x.webp has the shape of an address, but its
-// domain, minus the final extension, is only scale factors (<digits>x), and the
-// extension is an image or asset one (png, jpg, pdf, ...). Redacting it would
-// rename the file in every record that names it. A real domain is still
-// matched: ops@2xcorp.com, ops@2x.com, bob@3x.io.
+// EmailPattern exempts nothing: a text that is not known to be a file path
+// may hold an address under any local part, such as the query of a contact
+// lookup, so logo@2x.png is an address there. PathEmailPattern is the same
+// pass for a value that is a file path.
 var EmailPattern addressPattern
 
-// addressPattern is the address pass: emailRE minus the scale-suffix names.
-// It has the two methods of *regexp.Regexp that callers use.
-type addressPattern struct{}
+// PathEmailPattern is EmailPattern for a value that is a file path, where one
+// class of name is exempt: an image scale suffix. A name such as icon@2x.png or
+// sprite@1.5x.webp has the shape of an address, but its domain, minus the final
+// extension, is only scale factors (<digits>x), and the extension is an image or
+// asset one (png, jpg, pdf, ...). Redacting it would rename the file in every
+// record that names it. A real domain is still matched: ops@2xcorp.com,
+// ops@2x.com, bob@3x.io.
+var PathEmailPattern = addressPattern{paths: true}
+
+// addressPattern is the address pass: emailRE, minus the scale-suffix names
+// when paths is set. It has the two methods of *regexp.Regexp that callers use.
+type addressPattern struct{ paths bool }
 
 var emailRE = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 
@@ -172,9 +179,10 @@ func stepsOf(loc []int) int {
 }
 
 // addressSpans returns the [start, end) of every address in s. A match that is
-// only a scale-suffix name is not one, unless an @ follows it and continues it.
-func addressSpans(s string) [][2]int {
-	spans, _ := addressSpansCounted(s)
+// only a scale-suffix name is not one when paths is set, unless an @ follows it
+// and continues it.
+func addressSpans(s string, paths bool) [][2]int {
+	spans, _ := addressSpansCounted(s, paths)
 	return spans
 }
 
@@ -182,7 +190,7 @@ func addressSpans(s string) [][2]int {
 // address search, the exemption test of each match, the continuation test and the
 // quote look-around. A test bounds the count, which does not depend on machine
 // speed.
-func addressSpansCounted(s string) ([][2]int, int) {
+func addressSpansCounted(s string, paths bool) ([][2]int, int) {
 	var spans [][2]int
 	q := &quoteScan{s: s}
 	// The search restarts after every span, so an address that begins inside an
@@ -197,12 +205,16 @@ func addressSpansCounted(s string) ([][2]int, int) {
 		a, b := pos+loc[0], pos+loc[1]
 		q.steps += b - a // isAddress reads the match again
 		if !isAddress(s[a:b]) {
+			// A scale-suffix name. A path keeps it; any other text redacts it,
+			// and both take in an @ and a domain that continue it.
 			end, ok := q.continues(a, b)
-			if !ok {
+			if !ok && paths {
 				pos = b
 				continue
 			}
-			b = end
+			if ok {
+				b = end
+			}
 		}
 		spans = append(spans, [2]int{a, b})
 		pos = b
@@ -211,14 +223,14 @@ func addressSpansCounted(s string) ([][2]int, int) {
 }
 
 // MatchString reports whether s holds an address.
-func (addressPattern) MatchString(s string) bool {
-	return len(addressSpans(s)) > 0
+func (p addressPattern) MatchString(s string) bool {
+	return len(addressSpans(s, p.paths)) > 0
 }
 
 // ReplaceAllString returns s with every address replaced by repl, which is
 // used literally.
-func (addressPattern) ReplaceAllString(s, repl string) string {
-	spans := addressSpans(s)
+func (p addressPattern) ReplaceAllString(s, repl string) string {
+	spans := addressSpans(s, p.paths)
 	if len(spans) == 0 {
 		return s
 	}

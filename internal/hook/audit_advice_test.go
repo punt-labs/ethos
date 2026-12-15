@@ -40,12 +40,7 @@ func TestStagedAdviceIsSafeToPasteIntoAShell(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "\x1b", "no terminal sequence is printed")
-	var commands []string
-	for _, line := range strings.Split(err.Error(), "\n") {
-		if cmd, ok := strings.CutPrefix(line, "  git "); ok {
-			commands = append(commands, "git "+cmd)
-		}
-	}
+	commands := unstageCommands(err)
 	require.Len(t, commands, 1, "only the dirty copy is named: %s", err)
 	sh := exec.Command("sh", "-c", commands[0])
 	sh.Dir = f.root
@@ -76,7 +71,7 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			}
 			if inHead {
 				write("a*", toolRow(10, "Read"))
-				write("ab", toolRow(10, "Read"))
+				write("ab", toolRow(10, "Write"))
 				gitOK(t, f.root, "commit", "-q", "-m", "earlier release")
 			}
 			dirty := write("a*", addressRow(10))
@@ -86,18 +81,16 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			err := refuseDirtyStaged(context.Background(), f.p, gitenv.ActualIndexEnv)
 
 			require.Error(t, err)
-			var commands []string
-			for _, line := range strings.Split(err.Error(), "\n") {
-				if cmd, ok := strings.CutPrefix(line, "  git "); ok {
-					commands = append(commands, "git "+cmd)
-				}
-			}
+			commands := unstageCommands(err)
 			require.Len(t, commands, 1, "%s", err)
-			sh := exec.Command("sh", "-c", commands[0])
-			sh.Dir = f.root
-			sh.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=0") // a user's default, whatever this process inherits
-			out, runErr := sh.CombinedOutput()
-			require.NoError(t, runErr, "%s\n%s", commands[0], out)
+			// Every printed line, the mkdir included, as a user pastes them.
+			for _, line := range adviceLines(err) {
+				sh := exec.Command("sh", "-c", line)
+				sh.Dir = f.root
+				sh.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=0") // a user's default, whatever this process inherits
+				out, runErr := sh.CombinedOutput()
+				require.NoError(t, runErr, "%s\n%s", line, out)
+			}
 			staged := gitOK(t, f.root, "ls-files", "-s")
 			if !inHead {
 				assert.NotContains(t, staged, dirty, "the named path is unstaged")

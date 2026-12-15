@@ -3,6 +3,8 @@ package lineguard
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -168,4 +170,62 @@ func TestRedactSensitiveContent_KeepsPlainLines(t *testing.T) {
 	out, changed := RedactSensitiveContent("Grep", plain)
 	assert.False(t, changed)
 	assert.Equal(t, plain, out)
+}
+
+// TestScaleNameIsExemptOnlyAsAPath: logo@2x.png is a file under a path key and
+// an address anywhere else, among them beadle's contact query and sender filter,
+// by live redaction and by the seal guard.
+func TestScaleNameIsExemptOnlyAsAPath(t *testing.T) {
+	const name = "logo@2x.png"
+	for _, tc := range []struct{ tool, key string }{
+		{"mcp__plugin_beadle_email__find_contact", "query"},
+		{"mcp__plugin_beadle_email__search_messages", "from"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			out, changed := RedactSensitiveContent(tc.tool, map[string]any{tc.key: name})
+			require.True(t, changed)
+			assert.NotContains(t, toJSON(t, out), name)
+
+			line := toJSON(t, map[string]any{
+				"ts": "2026-01-02T03:04:05Z", "session": "s1", "tool": tc.tool,
+				"tool_input": map[string]any{tc.key: name},
+			})
+			guarded, rule, _ := SessionLineGuardFor(t.TempDir())([]byte(line))
+			assert.NotEmpty(t, rule)
+			assert.NotContains(t, string(guarded), name)
+		})
+	}
+	for _, k := range []string{"file_path", "path", "notebook_path"} {
+		in := map[string]any{k: "web/assets/" + name}
+		out, changed := RedactSensitiveContent("Read", in)
+		assert.False(t, changed, k)
+		assert.Equal(t, in, out, k)
+	}
+	// Only a string directly under a top-level path key is a path. The same key
+	// deeper in the input, or an array or object under it, holds no file the tool
+	// acts on, so the name there is an address.
+	for _, k := range slices.Sorted(maps.Keys(pathKeys)) {
+		for shape, in := range map[string]map[string]any{
+			"nested under another key": {"query": map[string]any{k: name}},
+			"array under the key":      {k: []any{name}},
+			"object under the key":     {k: map[string]any{"x": name}},
+			"array of nested objects":  {"items": []any{map[string]any{k: name}}},
+		} {
+			t.Run(k+"/"+shape, func(t *testing.T) {
+				out, changed := RedactSensitiveContent("Read", in)
+				require.True(t, changed)
+				assert.NotContains(t, toJSON(t, out), name)
+
+				line := toJSON(t, map[string]any{
+					"ts": "2026-01-02T03:04:05Z", "session": "s1", "tool": "Read", "tool_input": in,
+				})
+				guarded, rule, _ := SessionLineGuardFor(t.TempDir())([]byte(line))
+				assert.NotEmpty(t, rule)
+				assert.NotContains(t, string(guarded), name)
+			})
+		}
+	}
+	out, changed := RedactSensitiveContent("Read", map[string]any{"file_path": "x/" + name + "@corp.com"})
+	require.True(t, changed)
+	assert.NotContains(t, toJSON(t, out), "corp.com")
 }

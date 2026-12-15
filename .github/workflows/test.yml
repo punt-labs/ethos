@@ -49,7 +49,9 @@ jobs:
 
   test-suite:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.shard == 'remaining' && 12 || 8 }}
+    # storage holds internal/mission, whose writer-coverage scan type-checks
+    # the module under -race (about 7 minutes on a 4-core runner).
+    timeout-minutes: ${{ (matrix.shard == 'remaining' || matrix.shard == 'storage') && 12 || 8 }}
     strategy:
       fail-fast: false
       matrix:
@@ -158,7 +160,8 @@ jobs:
 
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    # About 5 minutes on a typical runner; a slow one passed 8 in the plugin-cache step.
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:

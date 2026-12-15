@@ -39,7 +39,7 @@ func TestBlockedCommitAdviceKeepsStagedBytesNoWorkTreeFileHolds(t *testing.T) {
 
 			for _, l := range strings.Split(out, "\n") {
 				l = strings.TrimSpace(l)
-				if strings.HasPrefix(l, "mkdir -p ") || strings.HasPrefix(l, "git ") {
+				if strings.HasPrefix(l, "mkdir -p ") || strings.HasPrefix(l, "git ") || strings.HasPrefix(l, "test ") {
 					run := exec.Command("sh", "-c", l)
 					run.Dir = root
 					got, err := run.CombinedOutput()
@@ -86,7 +86,7 @@ func TestBlockedCommitAdviceWorksFromASubdirectory(t *testing.T) {
 
 			var command string
 			for _, l := range strings.Split(out, "\n") {
-				if strings.HasPrefix(strings.TrimSpace(l), tc.prefix) {
+				if strings.Contains(l, tc.prefix) {
 					command = strings.TrimSpace(l)
 				}
 			}
