@@ -368,13 +368,28 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	// audit tree, so a work-tree file that keeps it makes the next commit fail
 	// too. The advice moves that file into the same local directory, after
 	// checking that it still holds the bytes it was hashed with.
+	//
+	// With `git commit -a`, --include or a path list, git stages into a temporary
+	// index and discards it when the hook refuses: unstaging there changes nothing,
+	// and a retry stages the same work-tree edit again. The entry came from the
+	// work-tree file, so the advice moves that file out of the audit tree and
+	// restores the tracked version.
+	tempIndex, err := usesTemporaryIndex(run, checkout)
+	if err != nil {
+		return err
+	}
 	var saveDir string
 	moved := false
+	fromTree := map[string]bool{} // of found: the paths the work-tree file is moved out for
 	saves := make(map[string]string, len(found))
 	for _, f := range found {
 		work, onDisk := workTreeBlob(run, checkout, f)
-		move := malformed[f] && onDisk
+		fromTree[f] = onDisk && tempIndex
+		move := onDisk && (malformed[f] || tempIndex)
 		atRisk := !onDisk || work != staged[f].blob
+		if fromTree[f] {
+			atRisk = false // the work-tree file is moved, not dropped, so its bytes are kept
+		}
 		if !move && !atRisk {
 			continue
 		}
@@ -397,6 +412,16 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		saves[f] = pre
 	}
 	for _, f := range found {
+		if fromTree[f] {
+			// The entry is in git's temporary index, so only the work-tree file can
+			// be changed: put the tracked version back, if there is one.
+			restore := ""
+			if _, tracked := head[f]; tracked {
+				restore = fmt.Sprintf("git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
+			}
+			fmt.Fprintf(&b, "\n  %s", strings.TrimSuffix(saves[f]+restore, " && "))
+			continue
+		}
 		// git reads a path argument as a pathspec, where * ? [ match other paths;
 		// :(top,literal) names exactly this one, from the checkout root, wherever the user runs it.
 		// restore --staged unstages a path HEAD lacks as well, and works when the
@@ -433,10 +458,42 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	if moved {
 		unstage = "Unstage them, and move each malformed-named work-tree file out of the audit tree, where the next commit would reject it (the commands keep every byte)"
 	}
+	if tempIndex {
+		unstage = "This commit stages from a temporary index (commit -a, --include or a path list), so unstaging changes nothing and a retry stages the same work-tree edit again. " +
+			"The work-tree file holds the refused content: move it out of the audit tree and restore the tracked version (the commands keep every byte), or stage the intended paths and commit without -a"
+	}
 	return &stagedRefusal{
 		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
 		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),
 	}
+}
+
+// usesTemporaryIndex reports whether this commit's GIT_INDEX_FILE is a file other
+// than the repository's own index: commit -a, --include and a path list stage
+// into one and drop it if the hook refuses.
+func usesTemporaryIndex(run func(io.Reader, ...string) ([]byte, error), checkout string) (bool, error) {
+	index, ok := os.LookupEnv("GIT_INDEX_FILE")
+	if !ok {
+		return false, nil
+	}
+	out, err := run(nil, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return false, fmt.Errorf("locating the repository index: %w", err)
+	}
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(checkout, index)
+	}
+	return canonicalFile(index) != canonicalFile(filepath.Join(strings.TrimSpace(string(out)), "index")), nil
+}
+
+// canonicalFile resolves the symlinks of the directory of path, which exists
+// even when the file does not.
+func canonicalFile(path string) string {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return filepath.Join(dir, filepath.Base(path))
 }
 
 // workTreeBlob returns the blob id of the work-tree file name and whether that
