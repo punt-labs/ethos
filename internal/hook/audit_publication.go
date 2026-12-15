@@ -559,6 +559,20 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		unstage = "This commit stages from a temporary index (commit -a, --include or a path list), so unstaging changes nothing and a retry stages the same work-tree edit again. " +
 			"The work-tree file holds the refused content: move it out of the audit tree and restore the tracked version (the commands keep every byte), or stage the intended paths and commit without -a"
 	}
+	if tempIndex {
+		// A new path (HEAD lacks it) has one index entry, and unstaging it leaves
+		// git no way to name it: a path list that still names it is rejected.
+		var fresh []string
+		for _, f := range found {
+			if _, tracked := head[f]; !tracked && !fromTree[f] {
+				fresh = append(fresh, escapeControl(f))
+			}
+		}
+		if len(fresh) > 0 {
+			unstage += ". If the commit names paths (a path list or -i), drop " + strings.Join(fresh, ", ") +
+				" from that path list: once it is unstaged git no longer knows the path (its bytes stay in the work tree)"
+		}
+	}
 	return &stagedRefusal{
 		msg:     fmt.Sprintf("%s; the commit is blocked and the index was not changed. %s and commit again:%s", what, unstage, b.String()),
 		skipped: fmt.Sprintf("%s; nothing was published and the index was not changed. %s:%s", what, unstage, b.String()),

@@ -95,3 +95,38 @@ func TestMalformedStagedChunkInTheWorkTreeGetsTheNameAdvice(t *testing.T) {
 	assert.Contains(t, out, "named like an audit chunk", "the name advice is printed: %s", out)
 	assert.Contains(t, out, "git rm --cached -f -- ':(top,literal)"+rel, "with the command that unstages it (there is no commit yet)")
 }
+
+// TestPathListAdviceTellsToDropANewChunkFromThePathList: a refused chunk that is
+// new (HEAD lacks it) and named in a path-list commit has one index entry; the
+// advice unstages it, and git then rejects the same path list because the path
+// is no longer known to it. The advice must say to drop the path, and following
+// it, the commit without that path goes through with the bytes kept.
+func TestPathListAdviceTellsToDropANewChunkFromThePathList(t *testing.T) {
+	p, root := stateRepo(t)
+	chunk := filepath.Join(p.CheckoutRecordRoot(), "missions", stateMission, audit.MissionChunkFile("S1", 2000, 2000))
+	dirty := missionRow(2000, "S1", "mail "+withheldAddr) + "\n"
+	writeFile(t, chunk, dirty)
+	rel := filepath.ToSlash(relTo(t, root, chunk))
+	writeFile(t, filepath.Join(root, "a.go"), "package fixture\n")
+	commitPlain(t, root, "a.go")
+	gitIn(t, root, "add", "-f", "--", rel)
+	writeFile(t, filepath.Join(root, "a.go"), "package fixture // edited\n")
+
+	out, failed := commitForm(t, root, "-m", "edit", "--", rel, "a.go")
+	require.True(t, failed, "the commit is blocked: %s", out)
+	assert.Contains(t, out, "path list", "the advice speaks of the path list")
+	assert.Contains(t, out, "drop "+rel, "and names the path to drop")
+	run := exec.Command("sh", "-c", adviceCommand(t, out))
+	run.Dir = root
+	got, err := run.CombinedOutput()
+	require.NoError(t, err, "the advice must work verbatim: %s\n%s", out, got)
+
+	out, failed = commitForm(t, root, "-m", "edit", "--", "a.go")
+
+	assert.False(t, failed, "the commit without the dropped path goes through: %s", out)
+	requireNoAddressInGit(t, root)
+	_, statErr := os.Stat(chunk)
+	saved, globErr := filepath.Glob(filepath.Join(p.LocalRoot(), "staged-copies", "*"))
+	require.NoError(t, globErr)
+	assert.True(t, statErr == nil || len(saved) > 0, "the bytes are kept")
+}
