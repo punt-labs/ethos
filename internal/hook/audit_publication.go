@@ -388,7 +388,8 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	moved := false
 	fromTree := map[string]bool{} // of found: the paths the work-tree file is moved out for
 	saves := make(map[string]string, len(found))
-	unread := map[string]error{} // of found: the work-tree files that could not be read
+	clearTree := map[string]bool{} // of found: tracked paths whose differing work-tree file is moved out
+	unread := map[string]error{}   // of found: the work-tree files that could not be read
 	for _, f := range found {
 		work, onDisk, werr := workTreeBlob(run, checkout, f)
 		if werr != nil {
@@ -400,7 +401,13 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// discarded temporary index, so it is unstaged like any staged copy.
 		real := realBlobs[f]
 		fromTree[f] = onDisk && tempIndex && real != staged[f].blob
-		move := onDisk && (malformed[f] || fromTree[f])
+		// A tracked path whose work-tree file differs from HEAD's keeps that file in
+		// the record tree after the unstage, where the next seal finds it contradicting
+		// the archive. It is moved out and HEAD's version restored.
+		if he, tracked := head[f]; onDisk && !fromTree[f] && tracked && work != he.blob {
+			clearTree[f] = true
+		}
+		move := onDisk && (malformed[f] || fromTree[f] || clearTree[f])
 		atRisk := !onDisk || work != staged[f].blob
 		if fromTree[f] {
 			atRisk = false // the work-tree file is moved, not dropped, so its bytes are kept
@@ -460,7 +467,11 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 		// and unstaging by path would drop it.
 		guard := fmt.Sprintf(`test "$(git rev-parse --verify -q %s)" = %s && `, shellWord(":0:"+f), staged[f].blob)
 		if hasHead {
-			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s", saves[f], guard, shellWord(":(top,literal)"+f), skippedNote(f))
+			again := ""
+			if clearTree[f] {
+				again = fmt.Sprintf(" && git restore --source=HEAD --worktree -- %s", shellWord(":(top,literal)"+f))
+			}
+			fmt.Fprintf(&b, "\n  %s%sgit restore --staged -- %s%s%s", saves[f], guard, shellWord(":(top,literal)"+f), again, skippedNote(f))
 		} else {
 			fmt.Fprintf(&b, "\n  %s%sgit rm --cached -f -- %s%s", saves[f], guard, shellWord(":(top,literal)"+f), skippedNote(f)) // msgguard: allow a commit blocked on a user-staged copy the seal must not change; git restore cannot unstage before the first commit
 		}
@@ -484,6 +495,9 @@ func refuseDirtyStaged(ctx context.Context, p layout.Policy, indexEnv func() ([]
 	}
 	if moved {
 		unstage = "Unstage them, and move each malformed-named work-tree file out of the audit tree, where the next commit would reject it (the commands keep every byte)"
+	}
+	if anyTrue(clearTree) {
+		unstage = "Unstage them, and move each work-tree copy of a tracked path that differs from HEAD out of the audit tree, restoring HEAD's version, where it would contradict the archive at the next commit (the commands keep every byte)"
 	}
 	if anyTrue(fromTree) {
 		unstage = "This commit stages from a temporary index (commit -a, --include or a path list), so unstaging changes nothing and a retry stages the same work-tree edit again. " +

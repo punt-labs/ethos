@@ -83,11 +83,14 @@ func TestStagedAdviceNamesOnlyTheLiteralPath(t *testing.T) {
 			require.Error(t, err)
 			commands := unstageCommands(err)
 			require.Len(t, commands, 1, "%s", err)
-			sh := exec.Command("sh", "-c", commands[0])
-			sh.Dir = f.root
-			sh.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=0") // a user's default, whatever this process inherits
-			out, runErr := sh.CombinedOutput()
-			require.NoError(t, runErr, "%s\n%s", commands[0], out)
+			// Every printed line, the mkdir included, as a user pastes them.
+			for _, line := range adviceLines(err) {
+				sh := exec.Command("sh", "-c", line)
+				sh.Dir = f.root
+				sh.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=0") // a user's default, whatever this process inherits
+				out, runErr := sh.CombinedOutput()
+				require.NoError(t, runErr, "%s\n%s", line, out)
+			}
 			staged := gitOK(t, f.root, "ls-files", "-s")
 			if !inHead {
 				assert.NotContains(t, staged, dirty, "the named path is unstaged")
