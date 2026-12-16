@@ -50,7 +50,9 @@ var noEnsure = []string{"version", "completion", "help", "uninstall", "status",
 	cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}
 
 func exemptFromEnsure(cmd *cobra.Command) bool {
-	if cmd.CommandPath() == "ethos hook subagent-stop" {
+	// feature-use only counts a use; it runs where ethos is off too, and must
+	// not repair storage there.
+	if cmd.CommandPath() == "ethos hook subagent-stop" || cmd.CommandPath() == "ethos hook feature-use" {
 		return true
 	}
 	if isLiveApprovalCommand(cmd.CommandPath()) {
