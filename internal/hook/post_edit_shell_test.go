@@ -31,15 +31,20 @@ func postEditShellFixture(t *testing.T) (bin, scratch, processes string) {
 	t.Helper()
 	home, bin, scratch := t.TempDir(), t.TempDir(), t.TempDir()
 	processes = filepath.Join(home, "processes")
+	// Each stand-in runs its tool under the original PATH. The tool found on
+	// PATH may be a wrapper script that runs the next copy on PATH; under the
+	// fixture's PATH it would find only bin and fail or run itself again.
+	original := os.Getenv("PATH")
+	require.NotContains(t, original, "'", "PATH is quoted into a shell script")
 	for _, name := range []string{"mktemp", "rm", "cat"} {
 		path, err := exec.LookPath(name)
 		require.NoError(t, err)
+		run := "PATH='" + original + "' exec \"" + path + "\" \"$@\"\n"
 		if name == "cat" {
 			pids := `"$$"`
-			postEditTool(t, bin, name, "printf '%s\\n' "+pids+" >> \"$PROCESS_LOG\"\nexec \""+path+"\" \"$@\"\n")
-		} else {
-			require.NoError(t, os.Symlink(path, filepath.Join(bin, name)))
+			run = "printf '%s\\n' " + pids + " >> \"$PROCESS_LOG\"\n" + run
 		}
+		postEditTool(t, bin, name, run)
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", bin)
@@ -445,6 +450,12 @@ PATH='`+path+`' exec "`+rm+`" "$@"
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", postEditShellCommand("bwk"))
+	// Kill the whole process group at the deadline and stop waiting for the
+	// output pipe soon after, so a stuck child fails the test in about one
+	// second instead of holding it until the package timeout.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 200 * time.Millisecond
 	cmd.Stdin = strings.NewReader("{}")
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", out)
