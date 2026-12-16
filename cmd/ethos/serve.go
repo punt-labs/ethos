@@ -47,6 +47,7 @@ func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
 		return buildServeHandler(globalRoot, loc, metadata)
 	})
 	h.RegisterTools(s)
+	startUsageForServer(s)
 	stopLogging := beginServerLogging(processLogger)
 	defer func() { stopLogging(serveErr) }()
 

@@ -28,10 +28,17 @@ type ToolCall struct {
 	Duration time.Duration
 }
 
+// MCPTool names one registered MCP tool and the actions its schema allows.
+type MCPTool struct {
+	Name    string
+	Actions []string
+}
+
 // Usage is disabled on unsupported Windows hosts.
 type Usage struct{}
 
-func NewUsage(*slog.Logger, []Command) *Usage { return &Usage{} }
-func (*Usage) Invocation(string, Invocation)  {}
-func (*Usage) ToolCall(ToolCall)              {}
-func (*Usage) Close()                         {}
+func NewUsage(*slog.Logger, []Command, []MCPTool) *Usage { return &Usage{} }
+func (*Usage) Invocation(string, Invocation)             {}
+func (*Usage) ToolCall(ToolCall)                         {}
+func (*Usage) FeatureUse(string)                         {}
+func (*Usage) Close()                                    {}

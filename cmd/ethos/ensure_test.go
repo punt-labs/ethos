@@ -88,7 +88,7 @@ func TestEveryCommandPassesEnsure(t *testing.T) {
 			_ = establishRoots(c, nil)
 			called := *n > before
 			path := c.CommandPath()
-			if exempt[topLevel(c)] || path == "ethos hook post-edit" || path == "ethos hook stdin-watchdog" || path == "ethos hook subagent-stop" ||
+			if exempt[topLevel(c)] || path == "ethos hook post-edit" || path == "ethos hook stdin-watchdog" || path == "ethos hook feature-use" || path == "ethos hook subagent-stop" ||
 				path == "ethos handoff approve-live" || path == "ethos handoff revoke-live" {
 				assert.False(t, called, "%s must not pass Ensure", c.CommandPath())
 			} else {
@@ -190,7 +190,7 @@ func TestOnlyDoctorRepairsUnbounded(t *testing.T) {
 			cmdRoots.Store(nil)
 			path := c.CommandPath()
 			if c == enableCmd || c == disableCmd ||
-				path == "ethos hook post-edit" || path == "ethos hook stdin-watchdog" || path == "ethos hook subagent-stop" ||
+				path == "ethos hook post-edit" || path == "ethos hook stdin-watchdog" || path == "ethos hook feature-use" || path == "ethos hook subagent-stop" ||
 				path == "ethos handoff approve-live" || path == "ethos handoff revoke-live" {
 				assert.Equal(t, b0, *bounded, "%s must not run storage repair", path)
 				assert.Equal(t, u0, *unbounded, "%s must not run storage repair", path)

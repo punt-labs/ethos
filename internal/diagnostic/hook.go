@@ -5,9 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/plugincommand"
+	"github.com/punt-labs/ethos/v4/internal/pluginskill"
 	"github.com/punt-labs/ethos/v4/internal/redact"
 )
 
@@ -18,6 +21,7 @@ type HookInvocation struct {
 	mu                        sync.Mutex
 	project, checkout, tool   string
 	sessionID, agentID, agent string
+	feature                   string
 }
 
 func WithHookInvocation(ctx context.Context) (context.Context, *HookInvocation) {
@@ -66,6 +70,11 @@ func SetHookInput(ctx context.Context, input map[string]any) {
 			h.tool = tool
 			h.mu.Unlock()
 		}
+		if feature := featureUsed(input); feature != "" {
+			h.mu.Lock()
+			h.feature = feature
+			h.mu.Unlock()
+		}
 	}
 }
 
@@ -92,6 +101,77 @@ func SetHookIdentity(ctx context.Context, sessionID, agentID, agent string) {
 	}
 }
 
+// Feature names the ethos skill or slash command this hook saw used, as
+// "skill:<slug>" or "command:<name>", or "" when it saw none.
+func (h *HookInvocation) Feature() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.feature
+}
+
+// ethosFeature matches a skill or command name in either ethos plugin
+// namespace; group 1 is the namespace, group 2 the name.
+var ethosFeature = regexp.MustCompile(`^(ethos(?:-dev)?):([a-z0-9-]{1,64})$`)
+
+// featureUsed names the ethos skill or slash command a hook payload shows
+// being used, or "". It reads only the name, never arguments or prompt text,
+// and only names ethos ships, so the result is one of a closed set:
+//
+//   - PreToolUse of the Skill tool: the model invoked a skill or a plugin
+//     command. PostToolUse sees the same call again and is not counted.
+//   - UserPromptExpansion of a slash command: a person typed /ethos:<name>,
+//     which is a skill or a command. Typing it does not reach PreToolUse.
+//
+// The development plugin ships each command as <name>-dev.md, so in the
+// ethos-dev namespace a "-dev" suffix is dropped and the use counts under the
+// command's canonical name.
+func featureUsed(input map[string]any) string {
+	event, _ := input["hook_event_name"].(string)
+	var name string
+	switch event {
+	case "PreToolUse":
+		if tool, _ := input["tool_name"].(string); tool != "Skill" {
+			return ""
+		}
+		toolInput, _ := input["tool_input"].(map[string]any)
+		name, _ = toolInput["skill"].(string)
+	case "UserPromptExpansion":
+		if kind, _ := input["expansion_type"].(string); kind != "slash_command" {
+			return ""
+		}
+		name, _ = input["command_name"].(string)
+	default:
+		return ""
+	}
+	m := ethosFeature.FindStringSubmatch(name)
+	if m == nil {
+		return ""
+	}
+	namespace, slug := m[1], m[2]
+	if pluginskill.Is(slug) {
+		return "skill:" + slug
+	}
+	if namespace == "ethos-dev" {
+		slug = strings.TrimSuffix(slug, "-dev")
+	}
+	if plugincommand.Is(slug) {
+		return "command:" + slug
+	}
+	return ""
+}
+
+// FeatureNames is every value Feature can return, for a closed usage schema.
+func FeatureNames() []string {
+	var out []string
+	for _, slug := range pluginskill.Slugs() {
+		out = append(out, "skill:"+slug)
+	}
+	for _, name := range plugincommand.Names() {
+		out = append(out, "command:"+name)
+	}
+	return out
+}
+
 func (h *HookInvocation) Attrs() []any {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -101,6 +181,9 @@ func (h *HookInvocation) Attrs() []any {
 	}
 	if h.tool != "" {
 		attrs = append(attrs, "tool", h.tool)
+	}
+	if h.feature != "" {
+		attrs = append(attrs, "feature", h.feature)
 	}
 	if h.sessionID != "" {
 		attrs = append(attrs, "session_id", h.sessionID)

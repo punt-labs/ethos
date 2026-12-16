@@ -15,6 +15,9 @@ import (
 
 var processLogger = diagnostic.Discard()
 var processUsage *diagnostic.Usage
+
+// usageCommands is the binary's command tree, kept for the MCP server's capture.
+var usageCommands []diagnostic.Command
 var finishProcess = func(int, error) {}
 var serverLogMu sync.Mutex
 var stopServerOnSignal func()
@@ -58,7 +61,12 @@ func startLogging() {
 		}
 	}
 	collect(rootCmd)
-	processUsage = diagnostic.NewUsage(logger.With("component", "ethos.telemetry"), commands)
+	usageCommands = commands
+	// The MCP server builds its usage capture once its tools are registered
+	// (startUsageForServer): its tool and action enums come from them.
+	if role != "mcp" {
+		processUsage = diagnostic.NewUsage(logger.With("component", "ethos.telemetry"), commands, nil)
+	}
 	ctx := diagnostic.WithLogger(context.Background(), logger)
 	var hookInvocation *diagnostic.HookInvocation
 	if role == "hook" {
@@ -87,6 +95,11 @@ func startLogging() {
 			}
 			if role != "mcp" {
 				processUsage.Invocation(role, diagnostic.Invocation{Command: diagnostic.Command(path), ExitCode: code, Duration: time.Since(started)})
+			}
+			// Only feature-use counts a feature: pre-tool-use sees the same
+			// Skill call, and counting it there too would count one use twice.
+			if hookInvocation != nil && path == "hook feature-use" {
+				processUsage.FeatureUse(hookInvocation.Feature())
 			}
 			processUsage.Close()
 			closeLog()

@@ -19,7 +19,7 @@ func diagnose(t *testing.T) {
 	logger, closeLog, err := Open("cli")
 	require.NoError(t, err)
 	logger.Info("Invocation finished", "command", "version")
-	u := NewUsage(logger, []Command{"version"})
+	u := NewUsage(logger, []Command{"version"}, nil)
 	u.Invocation("cli", Invocation{Command: "version", Duration: time.Millisecond})
 	u.Close()
 	closeLog()
