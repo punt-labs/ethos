@@ -427,6 +427,11 @@ cat
 func TestGeneratedPostEditShellTermBeforeUnlink(t *testing.T) {
 	rm, err := exec.LookPath("rm")
 	require.NoError(t, err)
+	// The rm found on PATH may be a wrapper script that runs the next rm on
+	// PATH. Under the fixture's PATH that is this stand-in, so the two would
+	// exec each other forever; run the real rm under the original PATH.
+	path := os.Getenv("PATH")
+	require.NotContains(t, path, "'", "PATH is quoted into a shell script")
 	bin, scratch, processes := postEditShellFixture(t)
 	postEditShellEthos(t, bin, "exit 9\n")
 	require.NoError(t, os.Remove(filepath.Join(bin, "rm")))
@@ -435,7 +440,7 @@ func TestGeneratedPostEditShellTermBeforeUnlink(t *testing.T) {
 kill -TERM "$PPID"
 exit 1
 fi
-exec "`+rm+`" "$@"
+PATH='`+path+`' exec "`+rm+`" "$@"
 `)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

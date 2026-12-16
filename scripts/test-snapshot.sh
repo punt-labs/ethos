@@ -10,6 +10,9 @@ snapshot=$scratch/checkout
 git_env=$(git rev-parse --local-env-vars)
 added=
 cleanup() {
+  # Leave the snapshot before deleting it: a command started from a deleted
+  # working directory (an sh-based rm wrapper, for one) fails or warns.
+  cd "$root" || return
   if [[ -n "$added" ]]; then
     git -C "$root" worktree remove --force "$snapshot" || return
   fi
