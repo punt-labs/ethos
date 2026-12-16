@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Release builds no longer time out running the full test suite. The v5.4.0
+  tag was never published for that reason; 5.4.1 carries all of its changes.
+
 ## [5.4.0] - 2026-12-15
 
 ### Added
