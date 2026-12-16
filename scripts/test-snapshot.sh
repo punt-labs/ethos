@@ -10,10 +10,24 @@ snapshot=$scratch/checkout
 git_env=$(git rev-parse --local-env-vars)
 added=
 cleanup() {
+  local status=$? failed=
+  # Leave the snapshot before deleting it: a command started from a deleted
+  # working directory (an sh-based rm wrapper, for one) fails or warns.
+  cd / || failed=1
   if [[ -n "$added" ]]; then
-    git -C "$root" worktree remove --force "$snapshot" || return
+    git -C "$root" worktree remove --force "$snapshot" || failed=1
   fi
-  rm -rf "$scratch"
+  # Keep the scratch directory when the snapshot could not be removed, so
+  # the path reported below still exists.
+  if [[ -z "$failed" ]]; then
+    rm -rf "$scratch" || failed=1
+  fi
+  if [[ -n "$failed" ]]; then
+    printf 'test-snapshot: cleanup incomplete; check %s and git worktree list\n' "$scratch" >&2
+    if ((status == 0)); then
+      exit 1
+    fi
+  fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
