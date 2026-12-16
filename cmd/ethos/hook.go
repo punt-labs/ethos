@@ -118,6 +118,24 @@ var hookAuditLogCmd = &cobra.Command{
 	},
 }
 
+// hookFeatureUseCmd counts the ethos skills and slash commands in use. It runs
+// on UserPromptExpansion (a person typed /ethos:<name>) and on PreToolUse of the
+// Skill tool (the model invoked one). It only measures: it writes no output and
+// changes nothing, so it is never dormant: /ethos:enable is typed where ethos
+// is off.
+var hookFeatureUseCmd = &cobra.Command{
+	Use:   "feature-use",
+	Short: "Count ethos skill and slash-command use (UserPromptExpansion, Skill)",
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		if hook.Killed() {
+			return nil
+		}
+		hook.HandleFeatureUse(cmd.Context(), cmd.InOrStdin())
+		return nil
+	},
+}
+
 var hookCommitTrailersCmd = &cobra.Command{
 	Use:    "commit-trailers",
 	Hidden: true,
@@ -138,6 +156,7 @@ func init() {
 		hookPreToolUseCmd,
 		hookFormatOutputCmd,
 		hookAuditLogCmd,
+		hookFeatureUseCmd,
 		hookCommitTrailersCmd,
 	)
 	rootCmd.AddCommand(hookCmd)
@@ -145,7 +164,7 @@ func init() {
 
 func dormantHook(args []string) bool {
 	cmd, flags, err := rootCmd.Find(args)
-	if err != nil || cmd.Parent() != hookCmd || cmd.Name() == "stdin-watchdog" {
+	if err != nil || cmd.Parent() != hookCmd || cmd.Name() == "stdin-watchdog" || cmd.Name() == "feature-use" {
 		return false
 	}
 	if hook.Killed() && (cmd.Name() == "subagent-stop" || cmd.Name() == "post-edit") {

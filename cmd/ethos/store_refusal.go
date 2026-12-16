@@ -94,6 +94,8 @@ var storeUses = map[string]storeUse{
 	"ethos hook pre-commit": storeHandlesError, "ethos hook commit-msg": storeHandlesError,
 	"ethos hook post-edit":      storeHandlesError,
 	"ethos hook stdin-watchdog": storeGlobalOnly,
+	// The usage counter reads the payload and records a name; it opens no store.
+	"ethos hook feature-use": storeGlobalOnly,
 
 	"ethos adr create": storeRefuses, "ethos export": storeRefuses,
 	"ethos adr list": storeRefuses, "ethos adr show": storeRefuses,

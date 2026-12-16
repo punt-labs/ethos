@@ -60,6 +60,25 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use.sh"
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/feature-use.sh"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/feature-use.sh"
+          }
+        ]
       }
     ],
     "PostToolUse": [

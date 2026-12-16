@@ -5,6 +5,7 @@ package diagnostic
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,11 +56,34 @@ func commandMember(command Command) telemetry.EnumMember {
 	return telemetry.EnumMember(strings.ReplaceAll(string(command), " ", "-"))
 }
 
-// NewUsage compiles closed command enums from the binary's command tree. A test
-// run whose HOME is not a temporary directory gets no capture (a nil Usage,
-// whose methods do nothing), so tests never add rows to the developer's real
-// usage records.
-func NewUsage(logger *slog.Logger, commands []Command) *Usage {
+// MCPTool names one registered MCP tool and the actions its schema allows.
+type MCPTool struct {
+	Name    string
+	Actions []string
+}
+
+func enumOf(values []string) []telemetry.EnumMember {
+	seen := map[string]bool{}
+	var members []telemetry.EnumMember
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			members = append(members, telemetry.EnumMember(v))
+		}
+	}
+	return members
+}
+
+// NewUsage compiles closed enums from what the binary actually ships: the
+// command tree, the MCP tools the server registered (nil outside the server),
+// and the ethos skills and slash commands (FeatureNames). A value outside an
+// enum is dropped by the capture, so every enum comes from the live source,
+// never a hand-kept copy that would silently miss what was added later.
+//
+// A test run whose HOME is not a temporary directory gets no capture (a nil
+// Usage, whose methods do nothing), so tests never add rows to the
+// developer's real usage records.
+func NewUsage(logger *slog.Logger, commands []Command, tools []MCPTool) *Usage {
 	if !homeWritable() {
 		return nil
 	}
@@ -84,14 +108,28 @@ func NewUsage(logger *slog.Logger, commands []Command) *Usage {
 		fields["exit_code"] = telemetry.Field{Kind: telemetry.Integer, Required: true}
 		schemas = append(schemas, telemetry.Schema{Name: "ethos." + surface + ".invoke", Version: 1, Signal: telemetry.Event, Fields: fields})
 	}
+	toolNames := []string{"unknown"}
+	var actions []string
+	for _, tool := range tools {
+		toolNames = append(toolNames, tool.Name)
+		actions = append(actions, tool.Actions...)
+	}
 	fields := common()
-	fields["tool"] = telemetry.Field{Kind: telemetry.Enum, Required: true, Members: []telemetry.EnumMember{
-		"unknown", "identity", "talent", "personality", "writing_style", "role", "team", "adr", "ext", "session", "mission", "vendor", "doctor",
-	}}
-	fields["action"] = telemetry.Field{Kind: telemetry.Enum, Members: []telemetry.EnumMember{
-		"whoami", "get", "create", "list", "show", "delete", "add", "remove", "set", "del", "add_member", "remove_member", "add_collab", "for_repo", "roster", "join", "leave", "iam", "close", "abandon", "reflect", "reflections", "advance", "result", "results", "log", "correct",
-	}}
+	fields["tool"] = telemetry.Field{Kind: telemetry.Enum, Required: true, Members: enumOf(toolNames)}
+	if members := enumOf(actions); len(members) > 0 {
+		fields["action"] = telemetry.Field{Kind: telemetry.Enum, Members: members}
+	}
 	schemas = append(schemas, telemetry.Schema{Name: "ethos.mcp.call", Version: 1, Signal: telemetry.Event, Fields: fields})
+	// Enum members cannot hold ':', so "skill:<slug>" is stored as kind and name.
+	var names []string
+	for _, feature := range FeatureNames() {
+		_, name, _ := strings.Cut(feature, ":")
+		names = append(names, name)
+	}
+	schemas = append(schemas, telemetry.Schema{Name: "ethos.feature.use", Version: 1, Signal: telemetry.Event, Fields: map[string]telemetry.Field{
+		"kind": {Kind: telemetry.Enum, Members: []telemetry.EnumMember{"skill", "command"}, Required: true},
+		"name": {Kind: telemetry.Enum, Members: enumOf(names), Required: true},
+	}})
 	return &Usage{client: telemetry.New("ethos", telemetry.Config{Diagnostics: logger}, schemas...)}
 }
 
@@ -116,6 +154,19 @@ func (u *Usage) Invocation(surface string, call Invocation) {
 		telemetry.EnumValue("outcome", usageOutcome(call.ExitCode != 0)),
 		telemetry.Int("exit_code", int64(call.ExitCode)),
 		telemetry.Elapsed("duration_ms", call.Duration),
+	}})
+}
+
+// FeatureUse records that an ethos skill or slash command was used, by its
+// name from FeatureNames; any other value is dropped.
+func (u *Usage) FeatureUse(feature string) {
+	if u == nil || !slices.Contains(FeatureNames(), feature) {
+		return
+	}
+	kind, name, _ := strings.Cut(feature, ":")
+	u.client.Record(telemetry.Observation{Name: "ethos.feature.use", Version: 1, Attributes: []telemetry.Value{
+		telemetry.EnumValue("kind", telemetry.EnumMember(kind)),
+		telemetry.EnumValue("name", telemetry.EnumMember(name)),
 	}})
 }
 
