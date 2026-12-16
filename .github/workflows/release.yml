@@ -28,7 +28,9 @@ jobs:
   build:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.force-published-failure) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A tag push runs make lint test unsharded on one runner: 19 minutes for
+    # v5.3.2, and v5.4.0 passed 20. The Test workflow splits the same suite.
+    timeout-minutes: 40
     outputs:
       version: ${{ steps.dist.outputs.version }}
     steps:
