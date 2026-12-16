@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:6f4e590feb144e3d7dfcd98180cdfdb7ecb9c634f00e9882a582a11cfadb6785",
+  "claims": [
+    {
+      "id": "claim_ff3a19a61f104fa8b36c3b3a78b6c37c",
+      "statement": "write_set is enforced mechanically only for verifier spawns and only for Write and Edit; worker writes, Bash and MCP write methods are outside the mechanical gate.",
+      "evidence": [
+        {
+          "resource": "repo://docs/workflow.md#L115-L123",
+          "version": "repo-lines-v1:sha256:acaa6ef9c1e2b0686041f82afec1bd1c811267fddad509623621902d9121c50c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFlYmUwNGRiYTRiOTc2ZWU4YTE2N2VmYTBkMjhjZTBlMWU2MTQ0MTJkYWFlODBmMWRiMjViNzE4YjViNzRhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzVlZDM0Njg3NWRjODhmNGU0OTliZmE4MDUwODU0NzA0ODUwOGYzNTRhNDQwYWI1YjU2ZTRmMjY1ZTVkOWU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWVhN2NlN2RhNDJjMDFmYjcwMWE1MTNhY2U3ODEwODZlYTZjMDE5MWExMjFjMjUwODE5M2E4OTU4YTJjNjQ1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjk0Zjg0ZWFlYTJjNGNjMzM2NmVkNWU3NmQ5Y2E1ZGQxZDUzOWUzNmQ3MDdkOTE3MDRkZDk2NzExM2JmMDQzNiJ9"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L375-L394",
+          "version": "repo-lines-v1:sha256:a6c0a1886ed69ab2487cda27cb216eb0d1b6726919757b252e87c4285ceb6ab1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlYzNiMzNmYzI0YzNlNWM1NjdlYTQ5NzNhZWNjNDI5MGZmNGRiOTIxZWZmZmQ1ZmQ2ZDcxZDAyZjczYTZiODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1NzU2NzJiYjljOTQzZmI5OTNjMTk5ZTA5ZDQ3OWQ5MzI0ZTg2YTY3MjM3ZWE4ZTRjNzUwZTJiN2I3M2Q0ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0MWJiMjA4OGM3ZmY1NjAzOTRlY2QwMDY3NjcwYTcwNjk5YWIxOWViYjRlNmRkZTQ5ZTI1NzQwZWZjYzY3MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a54141648fd94350af52aa459a435edd",
+      "statement": "The PreToolUse hook can only deny or pass and never emits an allow decision, because allow would bypass the user's permission rules.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L34-L100",
+          "version": "repo-lines-v1:sha256:992a6305589211e3b655e6ae43950574e6c5668b0ac5082b92873eb1d769d471:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZjE4MTIwMmVjZDg0NjhmMGNiYmExOGM1NTg4NGI0NjExOWY2NDFhZTQ2NDI4OTk3NGRjN2JiNjkwN2M2MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkZTc2N2NkOWY3NmIyZDNiYmNiNGNmOGU4MjdhMTdhNGIzOGIyNTY2N2MwMTc2ZTk3MzdiNmUzMzIxZDkzN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxYjFjYWQ1MGJiZTcwYzVhZTBjMmJiY2ViODFlYzg1YWJlNjUxMWU2MWE2ZmU3Y2FkNzgzODJiZjQ0ODIyOGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f1632a9c89454e5180cc8cc38938df2e",
+      "statement": "PreToolUse routes Agent calls to dispatch, then evaluates contract preconditions, then applies the verifier allowlist only when ETHOS_VERIFIER_ALLOWLIST is set, denying in-repo MCP writes and Write/Edit outside the allowlist.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L171-L251",
+          "version": "repo-lines-v1:sha256:9803577e112cc494c9e47fa47959c8f075ea4bdbde857e978c5d474813b8449e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MDZhZjIzYzU2MTE5MTBmZmNmZWZjOWE2YjdjYWZiZTA3N2ZiM2RmYWE4MmM1MzM4ZDFmM2QwNWU0MWM1OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxNDdiOGM5Y2M0Y2ZlOTI3ZDM2YmI2MGRjZTFjMDQ0YzI0MDk3ZmRlZDZlNTE3MmE2NWY4ZWIzZmQyYmMzMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2NDNmNGM1Y2QxOWIyMDMxNTI5OGQwZTc5ZDk3MGIzMmJiMDBmMGY0MTlmOGRlMjZkZjg2YTE3YjUwNjA1ZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6bf360fea02e4dcb9dd70d6eedf02687",
+      "statement": "A path outside the allowlist is admitted only when it lies under an extract_into directory and does not exist; an ambiguous stat error denies, and an unlocatable checkout denies.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L205-L251",
+          "version": "repo-lines-v1:sha256:ae1c7187e68b8910eae4b9cabe9a7dfa1d074e97127a36921a17d9405e4b2561:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYzdlMDYzYzE0NjIzNDNiMWYxODkzN2JkNDljOTM1M2JiY2E2ZDIzYWVjNmJiMjVhMGQ0YWM2ZDQ2NThlZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0MTc0NGViYTVhYmVmN2RhMzUxODFjZGQyNGZmYzU3MzMyODlmOTZjNzMyYmVhMzJkZWIzOTYzZjMxODhlOTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2NDNmNGM1Y2QxOWIyMDMxNTI5OGQwZTc5ZDk3MGIzMmJiMDBmMGY0MTlmOGRlMjZkZjg2YTE3YjUwNjA1ZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d58f9927fee74d68a8d52973d758f8fd",
+      "statement": "Agent dispatch uses explicit MISSION_ID (Tier B), inheritance through ancestor delegation spawn patterns, or Tier A advice, and a MISSION_ID whose contract cannot load blocks the spawn.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go#L19-L80",
+          "version": "repo-lines-v1:sha256:7490fb0dc0b393dca522ffd5da66f738b9582a30a6aee222f201b9cc428938f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWRiY2VlZWZkMWYwOTBkNWI2YmIzYjU3Yjc0NWNkOGQxOWMxNTc5OWExZGI1M2JlMDg2MTg5OGY4MTMyYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMzlhOTdlZDNlZmI1ZTc3M2FhY2JiZjg2YWRmODcxNjliZDhjMTlkYTUxMzRlZmY0OWU3MDEyMzc5MjNjYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwNzI3ZWJmMjc4OWYzOTQ1MDNlNjMyMWM4NmUzMTM1N2JkM2NhOTE0YmM1N2E3NjRmYmYyMDY1ZTQ3ZjljMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4ODRmN2Y2NTRlZGNmMWRiZWEyNjQzODk3MTNlNGExZDQzNDFlODU3YmE1MmUxNDkyNGVlZWQ4M2Y2ZGFhZTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8abd43c3d85a4ee6bd2277d2c7870790",
+      "statement": "Delegation depth is enforced against max_delegation_depth (default 16), refusing on a configuration error, a broken ancestor chain, or excessive depth, and every refusal closes the delegation as aborted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go#L941-L992",
+          "version": "repo-lines-v1:sha256:d6638f0336dec41989a433097c66d79a6242c1bce73aeba2e40bfb022fe47cd6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjgxM2UwN2E3ZDdjMDI0MzVlNjFkMzc4NjE1MmFjY2RlNDI4M2U2MDZhOTkxZjQzNDA3MjEwNGMxMjJiZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwY2UzMWRhYjg3MWJhNTA0OGYyNDYyOWYwNDllZTIwNDJiOTYwOGI3ZmIwMDA2OTY0MWIzMWRlNjI2NWY5Y2QifQ"
+        },
+        {
+          "resource": "repo://internal/mission/delegation.go#L75-L75",
+          "version": "repo-lines-v1:sha256:1bd09f22500a26569e036750f9dea538da3ad1c91a6456f9f517e92a1bad04f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJkMDlmMjI1MDBhMjY1NjllMDM2NzUwZjlkZWE1MzhkYTNhZDFjOTFhNjQ1NmY5ZjUxN2U5MmExYmFkMDRmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJkMDlmMjI1MDBhMjY1NjllMDM2NzUwZjlkZWE1MzhkYTNhZDFjOTFhNjQ1NmY5ZjUxN2U5MmExYmFkMDRmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGM4ZDU0ODVmNDllZWIxYjc3ODgyZGFmODNhYWNiZWZmZGQ1Y2Y4MzViOGU1YmFmNDBhMTJhMGVmMzA1OWE4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJiMDUyZmUwZmFiYTBhMmZlYTAxODZjZTk1OWE1MzBkZjQwZDJlYzNiMTIyYTA3MjBiMjE4NjM2YTUzOGU4MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f19fd360c7e043b6b3b6f80854b70254",
+      "statement": "Unevaluable preconditions block by default and only warn when strict_preconditions is false, and a contract load failure under a set MISSION_ID always blocks.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L253-L307",
+          "version": "repo-lines-v1:sha256:c948ca9657bc3ff2d4cef4ed16ee6e1c5ed251574474ba307c090ec64ecc2c84:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3Zjk3MWZjM2M5OWZhYjFjNTBmMmU3YmU3OGY0MDJjYjBmMWI2Mjg0YzM2NmE4NWQwNDZiYzRiMzdiNzUzYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiZGZhOGRkZWFiMjI3YWZkZmIxMmY3NDJiNjQ1MjVjOGQwZTdjMjQ4YTdlODI4YjIyMzdlYmMxN2RjN2RjZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1OTEwNmViNjcyMzhkZjJhMjIyMzQ5MzhkNjVhZWUzYTk2NzhhZWZkNzFmNmMwNmIxZTljMjYxZDBhYjYwM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxNTMzOTJkOTk1ZTkyNzI0ODMwMWM0MGVhZmU1MmUyZWM1M2FhZTA4YzQxNjljMDE5MGJiYWU5YTE3ODIxMTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_da8748b7e2264134a3f555937310d745",
+      "statement": "The verifier allowlist is the mission's write-set entries plus the absolute contract path, and extract_into entries populate ETHOS_VERIFIER_EXTRACT_INTO.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/subagent_start.go#L506-L603",
+          "version": "repo-lines-v1:sha256:462f0bf9cab7427d4989de66152bf968daf3b2407d98ab9d08da6ba9a37d33be:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ODcxM2JhZjc0ZjVmYTM2NTZhMjhhYzNmMjBjMjFiODVkMzFhYWM4YzlmNzdiZDdlMmYyMWJjOWFkNTEwM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0OTAwZTNhN2I3NjRlZTNmYWFjYjI1M2JhZTAxNjIxODdiOTdiYTk1MTkxNWQ1OGJjM2MzMDliNDM0ODhiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmZWRiMmE5YmI5OWM5MDFkNzc2NzY0OTJiM2FjOTRmNzI2YmQzNDc5NGUxMjJiOTVmNjhhNGM5MTgzYjI0YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiNDkyNTdhZTA4MzUxOTIwNjdiMTlhNzg5ODcxODM1MjAzNGM2NmFiYTA4YzcxNzc3MDU0NTcxOWRhNWM5MzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_75ea38b244b848aca07a391f5a3ca0bb",
+      "statement": "mcpclass classifies plugin MCP tools as read-only, writes-outside-repo or writes-in-repo; DenyReason denies in-repo writers (identity only for create) and fails closed for unclassified mcp__ tools.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mcpclass/mcpclass.go#L1-L127",
+          "version": "repo-lines-v1:sha256:6c01d8a1cbd8460d6531154984c3d427991ac233ddf146f318dec2f48bac376f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwODNlYTNlZjM3M2ZiMDMwYmZjNDg1MzIxYTZiNmU1MGQ4YTBmMGQ5MTU0ZjIxN2UwMTNhMDJjNjFiYjk5ZjdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_c8f0c57af71541ba8648899894e60fec",
+      "statement": "validate-content fails the build when a role grants an mcp__ tool that is unclassified or unparseable, reading the same classification as the runtime deny.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/validate-content/mcp_classification.go#L10-L20",
+          "version": "repo-lines-v1:sha256:baf5b562771b97249502e407a4dc2e7f1e815d5ad8c15d9fc12b70fd33a8ea3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0NzUyY2RmNzg1NGIwZWJjYTZhZmE1YzY5ZWQyMDhjYzBmYjJiMWUxNzYxOTI4Mzg2YTQxNzNmMDVhMDk0OWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyMzE1MmJjYzlkYmE0NWUwNzgwNmE4NDJkNzA0ODA5OWJjOGQ5ZWQ5NjY3YTU1YTlhZWFmNzUwODY2OWZhYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlYTg3YzJkNWE0OTkxYzEwMjVmOTZkNmJhYWQxNzRmNmQzZWRlNTNhNTIzYmE0Yjk4NzI3NGI3YjNjZjM1OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4NzgwMWM3Y2UxZWRhN2IxNzhjYzFmNjVmY2Q5OTMwMjMyNjMwYTg3MWExOWY5NjUzYWMzZmYyNTZhOTE0OWIifQ"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L365-L373",
+          "version": "repo-lines-v1:sha256:cb94b1ee111d24c570170a6cc22ff9b5cff04d70ea9fae2bf1d57b883dfc35e6:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2OGVjZTc1OGEyMzUzMTY1MDFhZmJiODQ3MzgzNWYyMjJlNjBlNmNkZjlkOTVlMTI5Zjk2MDdhNDFhNDhmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAyNjgwZWQ0ODNiZGE2Y2QxNTZjYTFkY2MwYWY0NzYyNjYwYzdlMWE3YWRiODg3ZTI1YzRjM2EyMTFjMjBkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjc4YjRkMTVjOGQ0Mjk2NmQ5ODUxODY1OTc1NDUzYzU2NDhiYjVhYjI1YjA5YzY2OTEyYmU2ZTZmNGEwMGQwZiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

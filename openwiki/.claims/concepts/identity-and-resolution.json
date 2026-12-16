@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7028496fa6f5e374772f228cb894aa200eb5191d08404a1b92a6b09ab6adda74",
+  "claims": [
+    {
+      "id": "claim_1079bd5cd4b742609fdf2d61fee241c1",
+      "statement": "The identity record persists name, handle, kind, email, github, agent, checks, writing_style, personality, talents and skills; resolved attribute content, warnings, missing extensions and merged extension data are filled on Load and never persisted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/identity.go#L20-L60",
+          "version": "repo-lines-v1:sha256:eb14a2fbfc644c26cf827d6b3f5696c9743d29dcd4315f5175f618ab1e6dd472:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1NzQzZGE5NWE2MTVkNDAzNTE4Y2JiYzAxMmIyODVkMzU2MzlmYzFiYTc1ZjAzNmNhODhjYzY0MDA0OTJmOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNjNhYjBlMDZlZjcwNjc2OTVjNzE4YmZiYmFkZjZjNjZiZjJlNTE2NjRhNGM5ZTJjMTUyZTkwMzcwN2Q1YWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2Y2RkN2YzNGE0MWQ0MWEzMjY0MzlhZDNhMzZiZWM3ZmUwOGU0YWE5NmVlM2U4MDMzNTg5NmE1MGI2NDAzNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzOGIzODZlOGVjOGNkZWFiZDAyZGE0ZmFiNzdlM2RmM2JkY2IwYjAwMDgzZmUyYTY0NjQxYjMwODBiYjdlOTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8277068084644327ba32408270fc2f25",
+      "statement": "Extension namespaces must match ^[a-z][a-z0-9-]*$ up to 32 characters, keys ^[a-z][a-z0-9_]*$ up to 64, values up to 4096 bytes, with at most 64 keys per namespace and 32 namespaces per identity.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/ext.go#L16-L34",
+          "version": "repo-lines-v1:sha256:9c15dcf8533124d02801db3c133d2374bbac2d44a6aafbbd15f147178c778e68:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjODhkZGYxMzcxZTBkODlhY2I1NmZhYjdlN2MwODViZTI2MTA2ZTg4OTQzZjJlZDUzMjZkNTY2MmZjYzU2N2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NTA0ZDU0ZmQ1ZDBmODQ1ZTgxYzA4NjkxMzRiOTNjYWFlNjAzZTQxNmIxNTk5NGFkYWFjYmZlOTg4N2MwYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmMmIzNWE4OGM0ZmViYTdiN2ZmOTU4ZDRjZjg2M2Y3ZDIzMmRiMWQwYzVkOWIyNWNhMWE4NDY1Yjk5NGJkODcifQ"
+        },
+        {
+          "resource": "repo://internal/identity/ext.go#L544-L573",
+          "version": "repo-lines-v1:sha256:ba94079b70703e20b981b81e6e6024435053ea92be886065750e9cd72d86fd89:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMzk0MmExYWMxYzlmYmU3OWIzNDM2ZTczMmIzYTNmNDljZDFmODdjMTM3NTJmMGM1Y2Y0N2MyY2U5ZjY5MWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2NWVjMWRjMjEzMmUzY2ExMmY4YTk5MDlkOTM2OGNiMjkxZWE0Yzk3YzNhM2UzNDZhZjAzMTVlZTYwNTllMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0e1af04c5b174a20b25e1b19b0b56a5e",
+      "statement": "Extension reads merge the base namespace file with its .local.yaml overlay, overlay keys winning; writes touch exactly one file and never the merged view.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/ext.go#L173-L196",
+          "version": "repo-lines-v1:sha256:d2a1074bee080b7989e97c77ad8922614e7e21c7d58d0d304e38b20f3870a5b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlMGE3NmVmOTFkYTk0M2YxOTc5MWM4MzZjMDRmOGZhY2QzMTIwMWRjZDljMGE3ZDExNGE0YjQyYTQzMjVlZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZTJlNjc5OGMxNWI0OTFlOWIwMjhmNDM5MDFmMGI3NWU2MTYxYzlmN2I2YjVmNDcwNzg0Y2VjZDA3NjJkY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYjI2Y2JiM2M3MGMzOTlkZWE0N2JjZDIyYzkxMWQxZDBiOWIwNTc1MDNhZTMzOGJiMDE4MGQyOWNkOGJmZjQifQ"
+        },
+        {
+          "resource": "repo://internal/identity/ext.go#L264-L281",
+          "version": "repo-lines-v1:sha256:7aa3ea4f00fe958668237f9b632f8cc4030c02749114c5680ccd8646cb3e9c59:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhZGEwNjhiN2RhZGRmN2E3NzRkNmRjZTVlY2I4M2MxMDRmMmU3YWEwODQ4ZGMxOTdkZDUwZDQzOGNhNDM1MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYjhhZGMwZWUyMThlZmJiOTk5MWE4MzgyODg1NmViZjg0YTNkZGI5OTgxODkxN2QyNTI4YjRhODI1NjU0OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0NzUwMTcwNDIwYjY4MjMzZTA4OGY0NjMwM2EyYmJmMzJlMzk0N2Y5MzY3MmVhNjg3NTYxZWJjNmVkZWZmOWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a8578f3242834c298c98cf18a2fc8189",
+      "statement": "For a repository store, local extension overlays are written under the local zone at identities/<handle>.ext/<namespace>.local.yaml rather than beside the base file.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/ext.go#L50-L61",
+          "version": "repo-lines-v1:sha256:63357edfbb4c1a73f602767c8528d6c0f5d56299fd73f7d9ad073cd31b0f50c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxOWE0MGJmMGEyMzc4ZDZmNmQwNGExMjNiYzYxZGVhNjNhYmVkZjViYmY2ZTFiMmZhODFlZDUyNmYzOTRhM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxZmQyMzI0OGEzYzYwMmIxYzA3YWQ4NDc1YThkNDI1MDc5ZDNhNTYxYzA4NzMwNTE4ZDE1ZTFmMTBhMzE5M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhOGYxNzM1ZGM5MWZiYzViYWMxNjQ5NjBkN2ZjMzE2NDhmZDRkNDZlNWEyODY2YWM4MDFjZjAwMzE1YThiN2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c79ee87236a54ef280828c70cf0c4b70",
+      "statement": "LayeredStore.Load takes the identity record from repo, then bundle, then global, resolves attributes through the full chain regardless of source layer, records missing extensions without failing, and makes a missing referenced attribute a hard error only in repo-only mode.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/layered.go#L80-L128",
+          "version": "repo-lines-v1:sha256:04fc83050ced5fe035169756ead4b18ac0d5a254c7742a768f402c6a20701f3b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyY2NjZGFhNWJiMzNjYjM2MzkzNmNmZjcxNTQzOTYxNWY3Y2M3NzZiNTUyMGZiOTBkMTAwMjAzZGQ0OTlkYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkNjE0YzM4MmM3MmE3ZTYyZjhjYzc3ODlmZGNjZmJhNWE5MDFjMzRlMDhiMGYyNTVmYjFmY2QyNjMzMzNkZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYzU5M2M4YjBhNGQxMjIwZjBhODkwYThmN2U3YmNlYjczMWI5ZjY1YWYzNGEzOTU4YTliZWZlOTNmZmFhNWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b87072c4dde4a09a38d223c21a9a378",
+      "statement": "Resolve tries the session persona, then git user.name against github, then git user.email against email, then $USER against handle, and does not fall through to git or OS when an expected session is unreadable or its participant has no persona.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/resolve.go#L61-L144",
+          "version": "repo-lines-v1:sha256:9edb4908f503aa26a4d66ec8309ff0a8effa47c1944a30bad21204ba135dde90:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWNjNWMwOTExNmIxYzQ2MjJjZWUyZWU0Y2QwZTA5MmM3NDdhNjkzNzBhNjA2OTM4NDdhNDA5ZWZkZWRhOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4YWM5ODQ4YTZlODQ2Y2UzZjBhNGJhZWU0ZGI5MWE0Njc1OGE0MGI5MWFkNGRlMDliODk2YWVhZTM5YTJlNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NmJjZjc1M2RlMWM2ODZiMjFkNjk1YjU1YmQxY2RkYTdjYWFiOTI2NTUxNmY2YmUzZGMwOTA0YTA3ZjRlNDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_777fbb4e67f34f7fadec1b3d2954f6f0",
+      "statement": "In repo-only mode, ForCaller wraps the store so caller lookups search the repo and bundle layers and then the global store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/caller.go#L10-L40",
+          "version": "repo-lines-v1:sha256:5090f7e94cdb8673f06bf31d3c8e0aae7681170d6283a33dc02799e1331f889e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyZTNhYjYzYWFkNzE0NmFjZGMyN2U3M2EwMzU2NDI4NmJjODVkODIzOTg2MGNjMDdlM2QxOTQ5ZWRlMTNiNDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzNmU0OGVlMjZmYzA0OGY0ZDM2MTc5MDZhNjMzOTgwNzJkNThmMTg4MmYyYWZiNTc0N2NiZGI1N2Y2MjM2ZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNWRlNjczOTBjZTMyYmZmZWYwZGU5NjRjMWM3MjAwOTk1ZDY4Y2EzZWVjYWRlYjNkZDA5Yjg3MmE1NGViNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmMzVlNGVkOTFjMDk1NGMyMGQwMzRiOWE4OTUyM2FlNzBhMGMxMjMzMTI5ODkzM2I0MGQyNmZmMmFkNmUzNTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_70caf277b3f0453d822163819f44ee10",
+      "statement": "An old repository overlay beside the base file is moved into the local destination by ethos, and overlays are not a vault and may reach model context.",
+      "evidence": [
+        {
+          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L94-L101",
+          "version": "repo-lines-v1:sha256:8bddf995d7c6bdfe837481781bf1bb2082fff883f5aec545a224dbbcc16754ae:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2MjA1ZmNkNzU1YjhkNmMwODA5YzVmMDZjYTc4YjEzNzBmZGE0NTQ0NmUxYzg3MGNmNjA4MTIxZDljN2Y5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzdkOTZhMjkwMzQ4MzI2ZWU1MTc2MmFlYmQ3ZDZiNDc5MzA1ZDQ5YjkxZjQyYmQwMmYzYTAwNGFlYzAxNmNlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzE0YTZmMmFmYzQwNzE4MmQxZjQ0YTNlZWE0ZDcwNWU2Y2ExZmQ1NGIwNzVkZTYxMGRiZTcwMDFlYTJhMTc0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTkzYzNhMWRmYWMzMGM4Zjk5ZDAzOGZlZDk0OGFhOTYxODBmYTRkYzUzYTk3NWMyNjExMzMxNWJhN2I2NGU4NyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

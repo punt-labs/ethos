@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:6334746c74ad0972873941d32f20a51c72d5d87b91927d919f4a4b34c01aee40",
+  "claims": [
+    {
+      "id": "claim_b08a2ebbb3714298892cec29dfad9c9c",
+      "statement": "A roster records repo (a git-remote identity shared by all checkouts) and checkout (the single path whose live audit zone the session writes) as separate bindings, and records an unresolved repository identity separately from an empty repo.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/session.go#L20-L42",
+          "version": "repo-lines-v1:sha256:b53f20e072655a6d8b55dd715c64fdecaf4575dbfc9312f8ae4bc054ba0d3ca9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzNDEwNTQ1ZTc5ZTcxZWQzOTUzNjg3YTBhZDNiNTBjNWM2NzI3ZmI3ODdmODVmMjI1YjhjMTMwODIzNWYxNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxY2I1YTU4N2MyM2ExMjhmNjdjMzRlNGY5ZDdiMjZlNGZkMTJkOWQyNGMxNzk2MjEzNTFmYWI0MzlmOGQxYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkNTg4NmYzN2FlODQ3ODcxYzJlNjUyMTQyMDExMjViZWEwZjdkNTU0NjRjZGU5ZWVjZTgzNmM2Mzc0NmQzNTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7b31e8e2ebba44b5816f562865da391a",
+      "statement": "Session rosters are stored at ~/.punt-labs/ethos/sessions/<session-id>.yaml with a per-session lock file and PID-keyed pointer files under sessions/current/.",
+      "evidence": [
+        {
+          "resource": "repo://docs/development.md#L339-L339",
+          "version": "repo-lines-v1:sha256:411e29f6057ff88e411882363be6d712e34692ef0afa4f9052f8cdc8288906ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDExZTI5ZjYwNTdmZjg4ZTQxMTg4MjM2M2JlNmQ3MTJlMzQ2OTJlZjBhZmE0ZjkwNTJmOGNkYzgyODg5MDZlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDExZTI5ZjYwNTdmZjg4ZTQxMTg4MjM2M2JlNmQ3MTJlMzQ2OTJlZjBhZmE0ZjkwNTJmOGNkYzgyODg5MDZlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWM3NDEzOWJlNDUzMDBjZWE0MTA4OGE0ODUzNmI4OTVjNmYwMDI5ZDg0YjRmMTg2NmFlMzAzNGQ5NWVjZGJhYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjY0OTk0YjlmNmQyMzMyYzViNWU4NWIyN2EyMmE4YWM2MDMxMjhkN2VlZTRmYjRkMDQ4NTcwZDcxY2U0NDIzMyJ9"
+        },
+        {
+          "resource": "repo://internal/session/store.go#L55-L69",
+          "version": "repo-lines-v1:sha256:14a566ce928939e6cacd62dfafdceb08ea779d2fcf6a830062047ae74d9fc919:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3NGY5ZmFlZDRiYjUyZGU4ZTJjNzkxZjEyYmQwN2YzMjc0M2RiZjRlNjM0NmMxNzc2NDkwZDkyOWQ2ODBjNjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkZGU1MWZkYTNjYzA0NWIwODk5NjVjYjFmNWYxNzA4NDA3OWU5ZjMwYjU3NDM4ZDRjZGRiYWRhYWRkZGJhYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxYzI1ZTE3YWQ4ZGRlY2MwMDcyMDNmZmY4YWZiZTBmNzkyNTEyYmI3NjRmMjJkNTI0YjhiZDk4Mzk3NDkxYzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_82b5836f5a9942b3afb2078adf5f3e15",
+      "statement": "The per-session lock is not re-entrant and, when nested, is acquired last after the global and repository mission create locks, the per-mission lock and the per-delegation lock.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/store.go#L1100-L1120",
+          "version": "repo-lines-v1:sha256:d98bf4cf899ac10a340453c8cbb804ba6757ee4b1365a73da69327a9397db81d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhNDY0MzM2YzBiNDNmODI0OGUzMTc3YjU3M2YyZWI4ZTI0MjRhMzAwM2NjZWQ4MTlkMjFiYjc2NjUxY2Q5NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMzQxODM0OTM4NTk5NzU4ZTEyNTdlOTMzOGQ3NTY4M2Q1MjAyNDI1NzYwNDVjMjJlOGE2NjVjYWY1Y2ZkMWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlNzM4ZjBkYzgzNmYxZGYyZmNkYTZkZTBjOGMwNWZkNGQzYzc0NmI3Y2EzM2ZhNGI3MjQ4NGZjZWQ4ZTA4M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwMWQ4Y2FhODg2YzM1MjJmMDliODkxOTZlMTVlZmNmMmQxNTYzOWMzMGE1Y2VmN2U0ZDdjY2YxNDQ3M2NiMjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ddb7640f4b6a4444841e9dcb0e3e10e4",
+      "statement": "FindClaudePID is resolved on every call, prefers CLAUDE_PID only when it is corroborated as a live ancestor, and otherwise walks up to 10 process levels to the topmost process named claude.",
+      "evidence": [
+        {
+          "resource": "repo://internal/process/tree.go#L14-L86",
+          "version": "repo-lines-v1:sha256:a7174add65b2d172e79d85eca86921419d8e9cc0dd8590c6bfbbfb1eec077d66:eyJzZWxlY3RlZExpbmVDb3VudCI6NzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ZDNjMTVkZGE2ZTllNTI1Y2RkZDNjY2Q0NjJiZjAzZjY2NTRmOTg1NzA4N2RlZGQ2ZmI1M2U0ZTRkMGY2NzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNWRlNjczOTBjZTMyYmZmZWYwZGU5NjRjMWM3MjAwOTk1ZDY4Y2EzZWVjYWRlYjNkZDA5Yjg3MmE1NGViNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk1YjNlM2QwYmYzNWE0NjRmMjg3MjkyMTIzN2ZjODc4ZWMyYjYwOGQyZGM5OTA3YzBjNTI2ZTk3NDE4MTRhYjgifQ"
+        },
+        {
+          "resource": "repo://internal/process/tree.go#L163-L196",
+          "version": "repo-lines-v1:sha256:e84879b5fef488fe52ba77e56ff6bf3fe796ca75c830cb872db5072bcdcc0749:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4ZWRlYzI0YjEyMmY0YTA4YzU3MGJmZjQ2ZmFlNzNjZmE2MjQwMjViZWNjMWE0YzQwOWFkMDhlMTdlNjkwYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNjU5NzA4NjNkNTgxM2JmOTcwYjAyZTM0YjU1YTIxMDIyZmY5MWZiYjM3NjAwYmM5ZjZhNzY2NzkwZWVkMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0ZDVhZDkyOGY5MzIxZjUyZjZlMjZiNzY4ODcyNjI3MTQyZDMzMTM4MjZmNWY5ZWJlYTU0MjBiMzg1Y2EyNTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0ef39ed25f40411eaf52d1c39fa100f2",
+      "statement": "UnderClaudeCode distinguishes not running under Claude Code from an unresolvable expected session by checking CLAUDE_PID, CLAUDECODE and the process walk.",
+      "evidence": [
+        {
+          "resource": "repo://internal/process/tree.go#L198-L254",
+          "version": "repo-lines-v1:sha256:a860a17de8c0dae48f9c22e638f46cec8fff1a5f4fca5e0ee5e0dfabee44d803:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExYTNlZTVjOGRlMDU0ZDE2ODYzYWNlNzkyNTEyNjI4YTQ3MzNiMzMxZDJkNjg4MmM1MTc2NzliMDliNjRkNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlMDE3YjA4OWYxM2I2MzlkYjc2ZWY4ZjhmOGM4NTczODE0YzI0OTdiM2U1MTI0NTdlZjc0YzQ2ODYyMGFjY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRhZTE0ZjMyMjc3MTJlZDFmZmY2NzMyNDhjZGI2NzlmYjI2N2RhMGVhM2Y1MTFiZDMxMDE0MWQ1NDg5MDkzMDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7813959adf8a45adb022dc125ffba22c",
+      "statement": "The current-session pointer is written atomically through a temp file, fsync and rename, rejects blank inputs, and a blank pointer file reads as an error rather than as no session.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/store.go#L950-L1029",
+          "version": "repo-lines-v1:sha256:c8e56d19896a825a1a986f21deda9f9aea96841c0452a3f8dde5241e6f4ebd92:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxZWIxNjhhOGM3Y2I2ZDcyMmU3MWU2MDc5YTYxN2JmODY2ZjUxNDMwNjNhMDExNDhjZTIzYzk3NTdkYTJlYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExYzM5OGIzZDU4NDFjMDRlY2U4MmNjZGNkMzJmYjZjNDU2N2Q3MWEyYjhmMTlmMGQwYjZiY2EzNDNkNWU0YjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiNDI3NTk1YmI4NDA3MzkxNzQxMWZmOWYwYjk4OGM2MjY5ODUwMjA5ZGFlNWM5MWE4NGRlOTA2OWE2MmFmOTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_40302db1d5654ebca16c44995a62d17b",
+      "statement": "A roster is stale when it has no participants, when a solo or non-numeric primary roster is older than 24 hours, or when the numeric primary participant's process is not alive.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/store.go#L1122-L1156",
+          "version": "repo-lines-v1:sha256:ad5473dbcc0db804080b1b1aa8c81dee7c4e0c9a3064cc11381b9b5ead363416:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyZGJjNjE0NGExNThhN2M4ZDdlNGM4ZGEzMDVmNWJkNTJhMDgxZjhjMzMxOTdkZWViNGE2MjA0ZTdmNDYwMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxZDVhMDIxMDc5NDc0NGJhYmExYmYyODY5ZTI3MjU2YWZmODJiNzJjNmQ4N2ZhNTIxNmRiZWFkMWM0NmRmNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyMzZkZDQyOTgyMjk2NTJiYjc5Yjc2OTYzNDA5N2VmNGE1OWM5YzZhODQ1NDk0NDRkMTZhZDViNzZlYzkwODYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0a3057b9829c425cadf0cbfe6fe92999",
+      "statement": "PurgeTombstoned refuses to remove a stale session whose live audit file holds lines past the sealed watermark unless forced, leaves a flagged tombstone when forced, and leaves sessions bound to a different repository identity untouched.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/store.go#L498-L529",
+          "version": "repo-lines-v1:sha256:138f603bd3db6b012c24c32b8fc6aab46d7db96b8f962d2e59cb5531fa536d2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYTFhNTcxOWRhMWI1NDk1ODhmMjBmZjA0OTU2ZmQ0Zjk0NDM3OGNhZjUzYTFkYjQxYTBkOTg5NDQwOGQxM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlMTQ4MGM4MjY2YTdmYWZjZjE5NDRmYzkyYmRlOGM1N2JmM2MzNjI3NmFhMTcyZjJhYWZkODM3YzI2NmQ3MDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3ZTI4YjkyZTk3YmRiNzRjMDJkZTExNWZhODljYmY3ZWM5ZTU5M2NmZDFlZTA4YjFjZDkzYWJjNGFiNGM5NTgifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

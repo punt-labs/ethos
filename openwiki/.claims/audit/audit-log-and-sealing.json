@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:ba36228b8053ff5b2cbc794b734c150e1799c0032b52d8de4c2a5d82619d3957",
+  "claims": [
+    {
+      "id": "claim_1e09d6f563a54b74986024bda5f5866f",
+      "statement": "Audit logging never blocks the tool call; every lost entry is reported on stderr and returned as an error wrapping ErrAuditDropped.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/audit_log.go#L136-L147",
+          "version": "repo-lines-v1:sha256:3300ca81cefe55d36e440b7e6b02d1548f3dab0c3148dbc86a96325de7d635cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhOGIwNmY2ZTUzZmY2N2Q4NmYwMDVmNjQzMTg5ZGMxZTg2Yjg4YmEwNWQ1YTI5NDk1ZjA5MjA3NjU2MjA1NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiOTcwNGI2NTZjMTk2NTQ1YTc1YjZkYzc5N2NiYzljNDU4OTUxNjBmMTk3MWU4MzEwYzQyNWU3NDFmNjA0ZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzOWU3MzZhOGNlMDVkODc3M2I2MjA4MDc4M2JmOGFkNGM2MDBlNTQyOWExODI1NzIyZDU4ZGRiZmIxNzJmY2UifQ"
+        },
+        {
+          "resource": "repo://internal/hook/audit_log.go#L84-L111",
+          "version": "repo-lines-v1:sha256:e6bcd39d5ca0aef6afa5874fb4d58ea958e41d643770cb86e29599dc2c8c4035:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhNWVmNzU2NWRlZjEyN2QxMDk2NTE0NmRkMTU1ZDY1MDFlNTZlZjM0Mjk5YWE5MjZjMjZmODJiOGVmOTA5MjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0ZjViZDBmZjM2ODU3OTFhMGQ1OTEzMGQxZDc1MTc1NjYzMWQ0OWU3NDFmZTc1M2YwMjc4ZGU1OGVjOTY1ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0Mjk1ZTA4YWFkN2U2MjA3ZmY2ODQ4ZmM0ODE4N2ViZWNkNWI4OThlMTM0MGU0MWJkNjE1ZTY3MDUwMzdmMGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2125697ada504ab28fd6173974c6f284",
+      "statement": "Inside a repository, audit lines are appended to the machine-local live file .punt-labs/local/ethos/sessions/<session-id>.audit.jsonl; outside a repository they fall back to the legacy global sessions directory.",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/paths.go#L26-L51",
+          "version": "repo-lines-v1:sha256:8e88294d979b6d04376275be409480715cb9514182641576353e5752e4111e05:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZDM4Yjc4MDEwZjE3ZmIzOGVhNDE4YWJiNjdiYTQwNjI4NWRmMGQyOWNmOTU4M2U5YzY5NWQ3MzlhNDYyZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzMDg0Mzc1ZWYwODQyZjc4NzhiMWVmM2I3MDM2NmQzZDI5ODI2MDQwNjZiODkwNWM4MDNiYTIzNjI1OTcwZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNjZhOTEyY2E2YmU1M2Q1MmNjZDZhYjAwYTNlMzQzNzExMmNhOGJmNjVlZTk0ZmJmNTcyZmU2ZGFhNjk5NjgifQ"
+        },
+        {
+          "resource": "repo://internal/hook/audit_log.go#L163-L196",
+          "version": "repo-lines-v1:sha256:5065df5e458dd4d51959814718c286cb811636808a85d18e9759402a33519f6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZmU3MTg0YTcwMzk0Njg4ZDg1NWRjNWM3ZTBmMjk4ODkwNDVhZDk4YWRjNGExNWE3ZGRlOWVmY2FlZmY0ZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MzM2MDdmZGM0ZGJmOTNiY2NiYWIxZGI2NzlkMTg5N2NjNWY0NjRkN2UxYWUzNTVmNjkwNDcyMTRhMzY4MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NmVmYWQwYmE4OTgyMThjNmVlNDM0ZmY0NzI4NzcwYWNjMjdhZGY3ZGVjNzRlOTMzZmE4MDBkMzZjM2VmY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzODQxNmZjNDFjODgyNDc0ZTdkNzNiN2FlMGZlNTM4OGE4YzQ0ZTU2OTU2MjIwNTcyMDE5OTcwMzRjMTFhY2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_51e357dac4144be6bbac9c1c489f58f6",
+      "statement": "The audit entry hash is computed after path redaction and the per-tool content policy, so it is over the stored bytes and identical across machines for the same logical call.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/audit_log.go#L239-L257",
+          "version": "repo-lines-v1:sha256:38e8226c1e5a2a508e681f149eeb9d217f2d202dc398ec0a06195c02329c41e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwN2Q0YWM5NDkzNDBlZTAxNTQ1MjQ4MTVhMGYwNzQ1NmQ1OWNhNzM5ZDQ5YjhlMGRlZjMwNDUxYmQ5MzRkOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4ODkyYmZhZmEzNjM2OTA4NjIxNWM5ODA4YjZhN2M0NzkyYzE3ZTkyYjkyM2UwYjcwMjkxNWQ2NzM3MWExNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExOTFiYzQ2YzllNTFmM2VhN2RkNDgyMjI4ZjM3ZGJkMmZiMzEwZjcwNWIxNGM3OGY1MjMxNTI1NmM3MDFiZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0044b6f81dbd4e09817288cc4254ec88",
+      "statement": "AppendMonotonic allocates a strictly increasing per-file timestamp of max(now, floor+1ns) and rolls back a short write or a failed fsync by a durable truncate, so a failed append leaves no partial line.",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/seal.go#L27-L70",
+          "version": "repo-lines-v1:sha256:c1407cdc3110f43e7aa6a486fa258cdf5487bfa06b3681e654c738145073af43:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiMzdjYmE5MzFjZWFjYWIzYjEwMDM0YWQxZjAzNjg5MDUyMmVkMmEyOGRiMmJmZDA0OTczMDI2N2JmZTliMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzZDM0MDgxODRkMGRiOTM5ZWFiZWRiMTg5OWVjMjdkNjY2MmFmZWU4MWRiN2MyYzdjOWM0YjA5MzM2NjlmYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3ZTVhZmFmN2NiMWVkMTA0MmI5ZDFmYzFhMzJkMmQ3ZTE1ZDkzNGNmZDIwNDk4ZTU5NDc2ZWZmMjQ4NzZkN2YifQ"
+        },
+        {
+          "resource": "repo://internal/audit/seal.go#L96-L120",
+          "version": "repo-lines-v1:sha256:9a0cdea7926abd20f322f06cd7a7bf7d1d2d0d2af07d20182bb54468c624610b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NDY4ZjA0YWQ4ZmU1OWFmNWRjN2Q4NTZiODFiN2U3MWY2MmQyMjcxMzk1MWJjNzAyMTM2ZTkxMGExMzE4YTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyMjhhYWI1ODBiNzMzNmQzZjJiYmU2NmIzZGFkZmJkZGQ1Y2Q1ZGQ1MmUxNzE5MTY3MzVkNzAyZmQ1ODAzYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiMGUwMjIyMjZmNmUyZDg0ZGVhNThiNGUzNDhiYTlmOGY1MmJjNGM4N2YwNGEwNGE3NTAxY2Y5Y2EyMjQ0ZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyYTY1ZWYwMjBiNzNhMjUwODhlYTkzOWM2ZjdkNmM4YWY3NWQyN2M1NDU0NWZmNmRhZGZkYmIxMDQ4ZWYzNzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1c402c61af95469aa73f0db50f365937",
+      "statement": "Sealed chunk names encode first and last line timestamps as 19-digit Unix nanoseconds, with audit-<first>-<last>.jsonl for sessions and log-<session>-<first>-<last>.jsonl for missions, so the watermark is computable from names alone.",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/names.go#L21-L38",
+          "version": "repo-lines-v1:sha256:e704d1122b480d9e0f54f1000736e3b077006923f29dacd99bd26d6b70b30147:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZWQ2MzgwYTcxNzg1ZjJmMzc5ZGNkNjIxYzg0ZWRkNzA3ZjZmM2Q4MWYyZjEwMjIyNGM3YzFkYjU2NDNiYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1NGNkMDAwZmZmMGMxNDEyMmI2MTgwZWYwNmE4ZjI1NjU3MTRiMzY2N2I2MzkzN2U5ZWI4Yzc1ZGI5MDdlOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMGMzYmE4NDQ2MzczMzA1NTJmZjkzYWI5MWM0MjAxMGZhOTE3MWQ0MWMxYWNhYmE0MGIyMzRkYzViMTRkMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlZWI0Y2E4YmY3MzczNzczMTEzYjc2YjE4OTE4NzZkODFjYTVjMmYwNmVhYWY0YzMyODFlZGVjZmI5ZTBmNTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_532b81c209a7423ab0eaf08f216fe4be",
+      "statement": "A near-miss chunk name makes the seal fail loudly instead of skipping it, because skipping would drop its last timestamp from the watermark.",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/names.go#L40-L64",
+          "version": "repo-lines-v1:sha256:5f2544a46990f18e5267fd8962f48ec7052c1e00b44085e122172cfbec2b2540:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwMzJhYmJkYWY2NTIxNjY1MGQzMWVjOWU3YjI0NDQxZWFjNzM4YjI1NjM4Y2MxMzE3YTVhZTA1MTM1OTQxZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwNzQ4MWI3ZWQ5NGM2NGEwOTE3YWExODg4ODBmYzgxNTZkM2Y2ZWU4ZjM0MDg0YWM4NDAyYTJhODVmOTI0MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjMzE4ZWJmNTUyYTdmYTQ4MzQyYTBiNTM1MGQ2MTRjNjQzOGM0ZTkzMDMyODJiMTYzN2I2N2RlNjU5NGUyNGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0dc7e7b80ae9490d8703998185b7f706",
+      "statement": "Sealing copies the exact bytes of complete live lines past the watermark into a temp file, fsyncs and renames it, and refuses to overwrite an existing chunk.",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/seal.go#L244-L310",
+          "version": "repo-lines-v1:sha256:1c1f44fb3eb602612ecaef8e1898ea71c80fd1600bf4640b1167ef99f6a35aba:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxOTJhNWQ4ZDcwZDY1NjFkOWI1M2I4Y2NmMGM3MGNkNjk4YzhjOGQ0ZmE1ZmY0NzlmN2I0NWY5M2RhNTdiOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZTY2MmFjZTk5ZmNkZjdiMWFhZjdhNGExYTlkMDBkMzYxY2IzYTI5ZDQ1NTY2YmIzNDNjZjY1Yjg5YmExZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhNWEzNjRkZDliZDZiN2UyNjE5NTExOWM2YTg3MGRkNDMwMGY4NjAxYWNhZjExZDk1Nzg0ZjA5OGYzNzdmZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0YThlOGQ5NTNiZjEyNDU3MWFjODZhOTI3MjljYmRjMDI2OTk2M2IxMmYyNDc0NTM2YmQ4Mzg5Yjg3ZDQzMTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_891b05cefd8a448fae6f2cc4ad645546",
+      "statement": "The identity graph, generated agents, ethos.yaml and vendor manifests are not redacted because an identity's email is its beadle binding; mission records, audit lines, ADRs and publication records are redacted through one package.",
+      "evidence": [
+        {
+          "resource": "repo://internal/redact/redact.go#L1-L26",
+          "version": "repo-lines-v1:sha256:0a3e3bd21d49f9da79d8a8946621e098bde80fadae5756103d279e8e8e9c620d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YWRkODM0NmMzN2RkMjdmZGI5ODZiOWIxZDIwNmQyYmE2N2Y1Zjg2NTNmYzYwZWJlZTYyOGM2ZWE2M2Q1M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhNzUyY2NmMGI0YzU2NWU5YWE3YzVlYmU2OGU1MDBkN2E5MWY1MDkxNjBjMmQzYTkzZGI0Y2MxMWI4NDIyYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1NTgwZTkxNmUyOTc2ZjlkMWFhM2Q4NzUxZmViZDM5ZDBkNzA5MGJkYzliZjkxMTdmZGM0MTQxMTc0Y2JhYTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9469288a4a674cde96bf1e22f8703cbf",
+      "statement": "The pre-commit shim passes the host hook status through when ethos is opted out, disabled or dormant, refuses the commit for dangling or malformed ethos paths, and blocks with exit 2 when `ethos hook pre-commit` fails or prints on stdout.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/hooks/pre-commit.sh#L5-L37",
+          "version": "repo-lines-v1:sha256:3b814e4c1e0238d97fefec604d1e9051890b4c83b2f22b08b7e103e88d7e6d3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZWFhYTczYmVmNzViZmRjNWRmNzQzZmJiMGI4MGM0MjUxMmI1YmJmMmZjZDg3NGQ5ODI3NjcyNDhmNWJiMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NjlkMjM3Y2Q0MjBiOWQzOGI5ODFhMGE0ZjY3NzAxOTBhNGE4M2RjYTFmZTU2YzRmNWJhMWUyY2JjMGVmNzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2NDJmYTA1NmQxMmE3ZDE0YWRkMDYyYWMwNjEyZjc3Y2UxYTA3ZGMyZTVjOWFkMzEzOWU3MjQ2NjQwYzlmMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMzFhMDE2NzllYTZhN2NmMjE2ZWQ2MjIyZjhjYjFhMzg3MjNkMWQ0YjVkZDZiNDM4YTY2ZTY3MzJhMDMwMDAifQ"
+        },
+        {
+          "resource": "repo://plugin/hooks/pre-commit.sh#L60-L120",
+          "version": "repo-lines-v1:sha256:b07d7024121e5e2573ac25067f8c9448d31f06c2905d380ff438c13152c58952:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3Zjk5ZTU3ODkyNDA4YmUwY2E5MGNmNjhmYzEwNTJlNmM3YzViODIzN2NhZTUwODQ4YTZiZmQ2YWVjOTYzODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViN2ZlMGEzODQ4NWY3Mjc3NDQ1ODVjYzA2NjQ4MzAwMDMzMTRkOGJlYTYwNjAwZGRmY2M2OTkzMTczZDNmZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyNTQxNTRlM2ZlZjQ3ODc5Y2M4ZTUxYjI3YWI0ZmFmNzA1NDljYzA3NGJhMjZjZjMyYTgxMjVjNGVlMmVlNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_002298bbf7184e7ea5f2bcc8f8197ddd",
+      "statement": "Sealed mission and session chunks are retained locally under .punt-labs/local/ethos/trace/ in both record modes.",
+      "evidence": [
+        {
+          "resource": "repo://docs/development.md#L333-L334",
+          "version": "repo-lines-v1:sha256:1d2296931b465a126af2699b24021be0cbdbef8d1655c3bda599fbb0c16faa57:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJjMDQ4ZTNhMmM4ZjBkZmNmMTU0ZDdkZGIzOWIyNDgxNDg3ODQ2MjI4YWI4ZmM3MWE5Yjk1OTM1ZmUyNzUxNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlhNDRmYTEyZDczZDMzZTJhYmQ1YjUyMTEyYTczOTRmMmZhZTE5MzYwYjkzYjBkMjQ4MTc2ZjFmM2JlYjRhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFiNzRmYTI4N2NiMzg4ODI3MGRhNzg1ZDFkNzc2OWFhNDM0NWU0MGExMWMwODFhNzA3MmE1MDllYTFlZjIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGIxMzI3NGU3MWFlMTMwNjVkYmQzMjY0Mzc2ODc0Y2ZjMzlkZjU2YTIzM2M5ODU4YWUxZGJmODY0OTQ0NzNmNyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

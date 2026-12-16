@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:78780ac405200bb759f9d7ee4359ab4f5ffedfd84bc3c53c0dec8a5a8ca5b085",
+  "claims": [
+    {
+      "id": "claim_d002aa1953af4cae90ea5a8bd5703b0f",
+      "statement": "Provenance preserves recorded branch associations across squash merges without remote services; an association records a trailer claim, not authenticated authorship.",
+      "evidence": [
+        {
+          "resource": "repo://internal/provenance/provenance.go#L1-L34",
+          "version": "repo-lines-v1:sha256:6e6f693ae71f1ddd4eb11cc909e2977e1e1efbb846f6fc12bef850a9f17be9c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZGIxOTg5NjQxN2ZhZDJjMDA3M2E1YmM0Y2EwYTBkN2Y2YjcyZDJhZDlhOWY3ODE1NmUzYzk4ODZiOGZlZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiYjBjNjJhMzliMzE0ZjU5NDJjMDE5ODljMTcxNzIyYzA5NWMzZmE4ZmJlZTUzNzEyYmVmMTQ4NDMxZThhYmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a3a91b7eca8d42909c5fc6b2e4e5d12b",
+      "statement": "A provenance manifest under .punt-labs/ethos/provenance/ holds branch head, base, missions, associations, record and summary digests, and per-source line ranges with inlined evidence so verification does not require branch commits.",
+      "evidence": [
+        {
+          "resource": "repo://internal/provenance/provenance.go#L26-L80",
+          "version": "repo-lines-v1:sha256:fd244ce2950a1568fa88d8ddba80f91a4b3e22b9fe7af17fa3b406d5bc858c5f:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyOWRiY2M3NDVjZTRkZWNjMmY1ZTAxYWEwMjhlNTkyMmNiNDk0NTcwMWZlMDViMzMxOGEyZWEzN2QyOTEzNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNzNmZTI0NTllNjMyNjQ1MmI4MmFmNjM4NjE5YzEwZjdiMTY5YzNkZWZhYzk2MDg2NDViYjA5MDMyNzc2YWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1ZDE3YTMyMzI0ZDA5MGNlMmRkNTk3ZjQ3ZDM2YWNjYmFlZjVhODQyYWVkOGVhZGQwOGYwMzMzZWExMjEzNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwNTJlNGJhODQ3MGNiMTBmZmJlODIwYmRhM2U0ZmZjZmRkNTJiZDg1Y2ZmOWNmMTJhMjYwMjE2MjUxYTVjMzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6e23300fd18f4d6288867589838efa1d",
+      "statement": "mission publish snapshots contracts with round decisions, all results, delegations, corrections, linked or named ADRs and summary rows, excludes forensic trace, preserves unrelated staged work, refuses divergent targets, and never partly installs the index.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/mission_publish.go#L18-L79",
+          "version": "repo-lines-v1:sha256:df3b16e09d6d4b512f6559193c6e3686fa943667c63162a0031c5cf2aecb2883:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkM2VlNDkwZDAxZjdhMzkwMjQwYjU3NDNlYzEyMjE2NTU3YmM3ZDg5OWI4YWU2NTViM2U1ZThiYTY3NTBhOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYjRhYzY3ZjIyZTMyYmZlOGZjMDZhZWZmMGM4MGMyMjgwMDM4NWJlZWY0MDA2YzQ5MDA0ZjM1NTRlYWI2NzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkZmUzYzE0ZDIwOTg3NGM0NTQ3MmFlMzk1OTQ0MmNlODgyMzY1N2EyYzk0YWRiMTM3YWNjMzgxZTJlNGVhNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhYTE4YmNiNDE3ZTJkZTVmMTFmOTEzNGY5NGNiZjExZmQyNzI2MDYzOWQ0ZTg4NTZiZDc1NTY1OTg4NTZjYWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_03e28879920d444d82a7bad31671f8f4",
+      "statement": "provenance message refuses a ref that adds no publication manifest and makes no GitHub call; the body is passed to gh pr merge --squash --match-head-commit.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/provenance.go#L45-L70",
+          "version": "repo-lines-v1:sha256:605a54d045cbd466a553f21690abe229f4a0a3c3442dd1caa4f631e2eb2c18c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1MTA1ODRhZDVlZmM2NDUwNDdjNWE5NGQ5NGQ1MmI2Mzg1ODNjYjM1NTIyOTcyZTUwNTA1MTJkZGVhZDJiNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYWQ3Y2MyZGZhZmMyMTc1ZmEyZDk3MDRlMDIwMmY5NDA4M2E5ZGE2OWE1ODViMGIxOGM0OGJlYTIzNjI3NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5ZmFiMWUxMDk2NjA4ZWE3Yjc5Y2QyNTJiYjg4MWM2NWQ0Njg0OTFmYmMxMjhhNWNkMzk0ZjI0NDMxZTE4MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxNjEwMmRkYzgyZjYwZjIwZTBlNmE5MzY3ODM1NWY1ZjEyNzNlZjdkYmIxZTJlZDAyMGIzMDFjM2Q4OTcwZjYifQ"
+        },
+        {
+          "resource": "repo://internal/provenance/verify.go#L117-L129",
+          "version": "repo-lines-v1:sha256:f5c29f9d9b9ba4eb22a0ce76a2205d939cd753ef5108592d02267841c7fce358:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiYjhkM2M5ZWRjYmQzY2FhMjBjMDcyZDFlMGQwYjcxYTkyYzViNWY1ZjkwOGU0NjVmYzQ0YmNmMmYyYmEwZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMWYwMTllYTU4YzQ5OGQ2NWZlNGZmZjQxODU4MjQwMGI3OTU3NmFiOWE4MmZhMDgxNDY1ZTJmNTJlMTI2MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxZWVkMWE4NDlmMTA2NWIwMzA4MTk3ZTVhNTE0YjRmMDRjOWE0YzQwMzYzNDRlZDc4N2U3MWUxZmU3MTY2MGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_679fe1c204e74de9a769e2fa85b15acb",
+      "statement": "provenance verify reads Ethos-Provenance references from the real commit message, rejects a commit with none or with duplicates, and verifies each manifest's records and source blobs at that commit without reading the current store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/provenance/verify.go#L71-L104",
+          "version": "repo-lines-v1:sha256:1ce209475ef7d68f1acb2d7ec51ca8a2fe801c5b349288488b170751955a7e3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiMWRmNWU0NDgzNGIxZWExMTZmODIzMzk3OTQ5YzczY2M0NjFjY2IxYzJjMTkzMmUwODVlMGI0OTg3MDVkNjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3OTQ2MTFjNDNkZDQyZWFmYzM2NDBmNzc5OTgyMDA4NTQzOWM3N2E3ODkyNGVlOTExZmU2ZTM5M2EzYzgxMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzN2IzZjBhYzkxYjM1OTk4NjNiZGE3NmQzYWNmZmYxYzMxMDBhYTBjNDcwOWMzYTliMDM1NmEwZTMyMGE3NzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_333230c05f584ab5b8233c2906d9a528",
+      "statement": "verify-index checks manifests in the actual committing index; with --staged it checks only added or modified manifests versus HEAD, and an ordinary commit with none passes.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/provenance.go#L17-L44",
+          "version": "repo-lines-v1:sha256:08fd472d5a6f0fac9103382c3b93f7d78211a8cc2838f7ab864daa19f43a52b1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMTYyY2I4ZTkwMGQwMDAxNTkyZmVkNGYxMGM0NGFmYzlkODY4NTI0ZWRmNzQzYmJmY2Y1NTNhZDI0ZTJiMGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjZTkxNjdhZmRjOTVkZjYxNjE1ZGI5YTE0Zjg0N2M4OGFlYTU4MmY3YjE1ZjMzN2ViMjMxNzc1ZDBjNjU5MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkMjkwMTdmODBkZTMxMTM1Y2JlNDRhOGQxOTkxMzlhNjhjOGU1YmFiNDQ4YTY3N2FhYThlODNhN2RhZDNhMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzZjRmMmJmZDQzZTMzYmRmZDcxNzIxY2RkYzA1OWY0ZWQ3NzQ5Y2Q0MmM1YzIxNzAxYTBjY2RkOTQyZmRjNmQifQ"
+        },
+        {
+          "resource": "repo://internal/provenance/verify.go#L20-L57",
+          "version": "repo-lines-v1:sha256:afc1699cc37fc9eac372dc5cd514e411929a4e27cb4921a0d6682d8661fbb114:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiNTllYTQwZDdmMGFhMTEyYmQyNWNhMDcyNTNhYTYwYjExYjYwMDkyODg0NGFjNTM0OWIyYWJiOGVjY2FjOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNTI1NTJjYWMyNGYyOTNmYmExYzIwNTBmMDA5MWY3MjE3MzlhMDU5MWI1MWY2MTEwZDExYzBkZjNhYzRhNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ZmMxMjc5ZTQwNWRiNmU1Yzg0MTM1MmJiOTViNzZhYjBkMDc5NTFhY2FhZmFhNjFmMGZhYTAxYTgzZDJhOTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c944f90905864cbb8009c55ea8a9cdf9",
+      "statement": "mission export copies the contract and last result; --full seals the mission's unsealed tail and also exports retained prompts, reflection detail and event chunks regardless of recording mode, excluding session audits, scratch, artifacts and transcripts, and no export stages the index.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/mission.go#L828-L850",
+          "version": "repo-lines-v1:sha256:ac3185c61d8e557afaaa3a67f7f1f154c89017cfea0d643972f6b3aa502a9c6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMDkyMDdlYjY2ZjJmODQzMzVhNDIwZmY4ZGQzMTRlYjhkYzVmMzBmYzk3MWQxNjRmYzNlZDBlNjRlNTljODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjY2IxNzc2MDAzN2VhYzk3NGNkZmFjOTYzYTJkYmYxZjI1ODJkOTJhYWUwNWFlMTQ3NGQ5YTU5MDc0ZjU1OGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4YzQwNzVkMmU1OGIzYmEzNDM5MmJhY2JmYjgzYTJkYWJkZWI3M2NjYzVkZjJhYzc0MmVkNzU3ZmEyN2U3NTkifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/mission.go#L955-L958",
+          "version": "repo-lines-v1:sha256:2ed8693b081b9d530b69f79cee33fb3811dc7e0997bb04a0acee7b7dfd730b14:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI2OWQ5ZTUyZWZiMjU5OTUyMTQ2OGU1MjJhMWI2MDFlN2Y4NzI2YTM5ZGQ4YmJkOWJkMmM0OGFkMjk1ODg3ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmE2ZjRlZWIyNTUxNjgwYTczOTkyMGE2M2I1MjFmNmNlNzBmNDljNzZkZDVhNDFhZTAxNTZhZjE5ZDcyZWNiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWJhODljYWY2M2JjZGFlZGUzNDE4ZTUyMjdmNDQxMDBkNjA3ZjFlMTk2NGM2ZjMwM2VjNjIzZTlkOWI5Y2JiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDYzNmM5ZTVkYzFlMWM3MDIwODUxZWRjYTNkODVkYjcyNDM4NzkyZTRkYjc2ZTk5NjE2MWZhZDc1ODliMWJhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a1a1dadaa764d2188b4b783835da5e8",
+      "statement": "The commit-msg path obtains Mission and Delegation trailer values for the committing session through the hidden hook commit-trailers subcommand.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L121-L129",
+          "version": "repo-lines-v1:sha256:65309cf1c8b56df8051158181379c3b5eecd7f59373017b337a280dc4ebc9caf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQzZjQwNjA3OGIyYjJhMzM4NzU1MWUxNmMwN2YyOGE0YjBhODRhOTI4YjE2ZDg2YmFiYjM1Y2FlYTFlNDQ1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRlMDVkYjA5ZDBlZTc4MzA4NzU2ZDMzMGMwNGE5OTFjNDMzMDczMGQxY2JkNDcxMTU2OWQ0MDk4YmQ0MWRmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTYwNGNmODY5YWQxYTA4ZDQ5NmIzNjcxZTQzYWRmMTRiNWM1ZGE4OTM4MDdkZDhmODY5NzdiZjI2ZjllOGQ2NCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

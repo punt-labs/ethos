@@ -1,0 +1,6 @@
+// OpenWiki pages carry a required frontmatter `title:` and repeat it as the
+// page's `#` heading. Do not count the frontmatter title as a heading here.
+{
+  "extends": "../.markdownlint.jsonc",
+  "MD025": { "front_matter_title": "" }
+}

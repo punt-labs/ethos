@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:2a6323556e37252328dcd2d3c9e8a574384a67577b190e14bb2f4537194e803d",
+  "claims": [
+    {
+      "id": "claim_951b6c9493b34bb192fea7a1fb26ad1e",
+      "statement": "Mission status is one of open, closed, failed, escalated or abandoned, and abandoned marks a mission retired with no delegation or result rather than one with a verdict.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/mission.go#L9-L28",
+          "version": "repo-lines-v1:sha256:6688ca8febb301b7c2d555263ed6acb09075e30c3e50ed215f696deca4335ca9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5MTRmNmRmOGViMmE2NTRjZTcxYWI0MWJlY2M3YjNjMGY3YTAxZGE0NmEyZDkzOGQ4MGYyYWRkNWE4OGVhZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMmE5ODI1MGZkZDQxZGI1YjczYzU3ZTg5MzFkMjVkODAwZGM0NzM2OGJmMjAyNzQ4NGQzODBhYTY5YTI0YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1NmNlMTliNWFmNTRiZDI5NTA0ODBiNzFmYTZhMmNlYjk0MTM1ZDMyNjA2MWE3ZTAzMzUwZjAwODk0YTljNDUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_05cd34d9099b466296ab688515a19659",
+      "statement": "The contract pins leader, worker, evaluator with a content hash, inputs, write_set, extract_into, tools, success criteria, budget, current round and round decisions; depends_on is advisory and not enforced by the store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/mission.go#L216-L259",
+          "version": "repo-lines-v1:sha256:f1e3b117a9baa0f029289c1d0721da39d91217b0b7d0607e77a624c188f81c0d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMjhlZDU3NTdhMzQ3NDA3MjU4Njc1MmM3ZDNjNzM2NTA3NjQ3MmYwMzI4NzYyNGJmYTlmZDE0YTQ1MWJjNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZWEzZmQ2OGUzNTA0MjMyN2Y2YzhkZTE1MDkxMjg0MzIzNDNiMjljOTY4NWViMDBlYWE1Y2E3MGRmYjEyMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5N2RiN2E2Y2IzN2Y1YzlhODhkMjY3ODI5NmQ2ZWUyMGFhNjNiY2UzOTk0Nzk1NjBiNjEyMWFjMGQ2ODIyM2QifQ"
+        },
+        {
+          "resource": "repo://internal/mission/mission.go#L35-L127",
+          "version": "repo-lines-v1:sha256:bdfd9cded0e51b2079fe0a5d536a77170c3507ee0fd3ad370a367518c79d7ffc:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MGJhNzFhZWVlNzJlYTIzZjM3ZmVmMGJiZjU5YjRhMjQyZGQ3ZDFmMmZkMjkyMGI2ZmYxOTdlY2FiZjI2MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4Y2JhZDU4NDI2M2IxZDAxMTBhNTcyOWQ4NjE0ZTYyZmQ1NDljMTYzMDZjOTVlNjUzMjAxNTA5NGQxY2M3NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MjM2NDkxMWY3NjY3OWVlZDEwZjAwYmM3YThjODJmZTg5ZTVhYzRiYThjOGRlN2ViYmExYjNhMDRiYjlhOGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_63704991ad504174af5844550654b360",
+      "statement": "Preconditions block a non-Read tool call under a Tier B contract until required files were read in the session, and unevaluable predicates fail closed unless strict_preconditions is explicitly false.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/mission.go#L128-L214",
+          "version": "repo-lines-v1:sha256:c2e815ab84192b5d1a9365c42cd29e9a56ebece0eda9087e19c7d2fde0f65f48:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZDU4N2U0YjExZWQ5NzE4Yzk2NTI3MDcxMWViYTAzYjkzN2U1MzI1ZGQzZDQ1MzhkNGU1Yzg2OGIyOTZhNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxOTQwZDc5ODE4NTVhNmJkZjA5Njg0ZmQ2YWYxNDNhMzJjZGYwNjk2ZTlkOGM5YWYxY2FmN2JjMTkyOGYwNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3NWY4YWZiN2MzYjYzZDQ0NTZkZWJiMWQxZTczYjQ0NzU5NzVmZmJhNGE1OGFhOTMwNzZkZWFmYTUyNjliZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b7a321791ab4ae6bcae6b40d737780f",
+      "statement": "Contract validation applies 20 numbered rules on create, update and every read, including the ID pattern, status set, closed_at invariant, relative write_set entries without .. segments, budget rounds in 1 to 10, and current_round within the budget; it does not check that handles resolve.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/validate.go#L41-L104",
+          "version": "repo-lines-v1:sha256:24b89d463d637815b38a3739d5e90446ed8252b2c838ed3a7678d00b09af2e66:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3OWMzODVjMTliNGZhNDgwODlmZDQ5ZTkwMzQyMDg3NzAzOTg4NGYzYmE4OTBiZjVkZGZiNWJiM2E0YjUwYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3ZjhkYzE3NDdkOTEzMDdiOWEwMmZhYTdjMTZlNWNmOTA1MjMwZjk2ZTcyNzMyYjhlZDgzZWRmZjZkZWI4ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyOWY1MTk3ZDMwODYxNGFlMGMzOGQ2YTU5NzUwMTYyOGE0NzRkZTQ1ZTgzNzNjZjAxMWIxYzYwNGRhMzM1Y2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5a93f51b1b74f6abc3747dc59f4ef30",
+      "statement": "A repository mission is stored in its own directory with contract.yaml, log.jsonl, results.yaml and reflections.yaml, while the legacy global layout uses per-mission files in one missions directory.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/paths.go#L237-L268",
+          "version": "repo-lines-v1:sha256:26594b16abbca6b4432648a172cf2253c834ea0d7cb8b9376a206301d1489b9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ZTRhYWM5Mjg3Nzk0ZjA2ZGNlNzBmZTk2ZDU3NzQ0ZTJjZGRkMjJhNTVkNmMxMjk3MmM5ZmFjMjY0ODlmMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMWViMWUyMzkyNTQ5OTBiNTllYThlZTI1MjM3YjdlNWFkYmY2YzQ4OGMyZjczYjE4NTNkODVlY2E2YjQ1MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlODY5YzBlOGVkM2FkMGJjNDEzZDE3MDg2MTEzZGJhMjc0MjRkNTcyYzEwNjg3NzgzMDU3YTZlNmNjYzY0MjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4fbba3ee27084fa39fe928726c21ec47",
+      "statement": "A result carries a closed verdict enum, a confidence in [0,1], files_changed that must lie within the write set, and at least one evidence check.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/result.go#L34-L97",
+          "version": "repo-lines-v1:sha256:52d29c70974eb0be20894e8452509b6b76bdb73a38c72c8ffc0232027ccb15ca:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3M2YxZjY1ZmJkYTA3NTNjMWEwY2I5ZGJkOTEwMGM0ODk4ZjFjZDFmYTEyZmM5MThlNTkzZGU2MDZiYjJhYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1Y2QzZDcwNjdkMTFhY2I5ZGUwYzkwNzQ5NDE5ZGY4NWMwYWI5NGI3MTNkNzFlMGMzNmQ4ZDk2MDEwYmU4ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxMWQzODAzYzg3ZGQ5MmNmYWFhZDU1YzE4OGIxNzQ1ZWUxNjYwNDlkZTU1Mzc5NmEzODc5MGU0YTVmOTUwZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjMjM5YTU2N2YwNjZiYmZiOGE5MDY2YWViYThkM2I2Nzg0ZWNiYzFlODlmMzQwYTAzMDNjNmVkMzc3MmU4ZjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a0fc138d8cf74780bfd98906043ddd00",
+      "statement": "A reflection's recommendation continue, advance or pivot permits advancing, while stop or escalate refuses it and the refusal quotes the reason.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/reflection.go#L45-L89",
+          "version": "repo-lines-v1:sha256:f07f854ae2a8929a45d7d70bc21275b328f1db9da22e46551e783555e2fdc92b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZDk4NmIwZGY3ZTljNDdhYTc4MmIwNjYwOTQ2OWJjOGVlY2E0NzYxMmI4MzhjZjgyOWRkYTRiY2RkZDMzMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjNzQxNWRkZDIxNGE1ZTlhZjIyMGFmYzg2ODA3N2VhMWIyMjk3OWRhYTBiNjhjYzgxNWMwYTEwODJhMGU1MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmZjA4NjliNjBmOWFlMGFiMTNjNDBkYzUwNmU0OWRhYTE4M2FiMjA1NjY0ODQ4NmFmMDYxYWQwN2JhN2VkZTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_06d30ff624c94056859e92852d24ecd0",
+      "statement": "AdvanceRound refuses when the mission is not open, the current round has no reflection, the reflection recommended stop or escalate, or the advance would exceed the round budget.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/store.go#L3326-L3346",
+          "version": "repo-lines-v1:sha256:8dfc07b99755a0244112681673bb181dbe112e2ccadd8a0defef20915035bee7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYTAzMTJlNDczOThhMjFiYmFjYzQxMjY0YjhlZmI4Yjk5YmJhZTdjOWIxZjhjMmRiZjBjMjU3NGEwMzcwMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMzJkMDk2MTNlZjFlMzY4M2FhMTZkMGY1OTI2OTVhNGMzM2UxMzEzNDhlMjJjNTk1OWZmOGJiZTM1Y2ZkNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NzljY2ZjZjBhZGM5MTdhNjIwYjIwNjQ3ZDAxYWQ3YjE5M2U0NWQ2NDQ2ZjgyYTgxYTk0YTUwNTRjOWMwMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNjM5MzI5ZThlOTQ2ZDI0MWJlMDU3MGM0YTk5YzU3OWZjMzJkMGQwNDNlYWFiMmY2NDE0OTc1NjgzYjBkNTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b02c36779e024248bad57038bec816e2",
+      "statement": "Close requires a result for the current round, enforced at the store boundary with no override, and restores the original contract if the close event append fails.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/store.go#L1077-L1099",
+          "version": "repo-lines-v1:sha256:aedbd7f362d679abfa43b3cb82a4d928f8b203215bd3eb2a30de726e31c385f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4Y2M0Nzg0MDJlZTI1NmYxNTVlZjhlODRjOWIyM2NlM2JjODY0ZTA1YTkxNmU0ZWQxMzg5YjZmZjA1MGQyN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZTAzYmVkYTAzNWJhZDI4NGRjNTE1M2ExYjc0Y2QzNzQxMjFlZGFjZDcxMGQwYzcxMGMxZGFiZGRkM2IzMGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzYzhjODdlNTc4NGY3YmM2ZDRhNTJkNTQ5YTdkZjQ3MGY5MmExNGNiYTdkNzkxNWI5ZWFjZWM5M2Y2NjUxNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZGM5MTYzMzMwZWM5NWEwYmNkOTEwODIyM2YwY2M4ZDM0YTVlMDYwYmMyYjhlZDhiOTIzNWUwMTU2MjE5NjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7e2a1964816e4ef081d48ef296489c3b",
+      "statement": "Abandon refuses when any blocking delegation or any result exists; aborted delegations never block and disclaimed dispatch-sidecar delegations are excluded, and abandoning frees the write set because conflict checks consider only open missions.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/store.go#L1420-L1468",
+          "version": "repo-lines-v1:sha256:81c7bfc318936b3169a925744ab004177ebd702fc92f18d0ed40214b154acfdc:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NjYwNDNkYjE0YjM2MTNhZDJmMWZlNzU2OTgyNmZmMzQ1MDU5YWExZmI3ZThmZDdhM2QzYjQ4M2M4YzA2ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyOGZmZGVjM2E4NDNmNzEyMjQ1MzA3ODVkOGFhY2VjZmQzYzU4YjIwNDA1MTk3MjU4NGUxNzI0OWRhZDRmMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxNzZkOWM1MTkwNzEwZDBkNDVhYTk3Mjc3MDA3MDFlMDlmODNhYmVkZjcwMTM1NTNlNzRmOTFjZDU2YzIyOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOGZkODEzNjgwN2QyZmQ3ZTM5ZDYwOTI4ZDk3OWRmZmQ0ZjBiZDE3M2JjNjE1NTkwODIwMzYwNzgyN2Q5MTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_16256195e62e4adc952f09022d437c3b",
+      "statement": "Mutation warnings are advisory and never revoke accepted authority, while required-event failures remain errors.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/mutation_outcome.go#L8-L16",
+          "version": "repo-lines-v1:sha256:27580f6cae6bc40e424c8cb83a2f3722c8dda8f0fa0504ea607a90cfd1d17c5a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmMyODEzMmY5YzllZDkxZDY2NzNmNTkxNThiZGUyZDU3OWUyNzg1ZjEwNTAyZTVhMDk1ZWIyYTYwYTM5ZWFmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDAwMTg1OWMzOGZmMmM3MzYxYmYzYmI0ODg0M2IzOGNmNGYyMGI3ZTIyNjhjMDVhOGMwMTJhYzY2ZGNhNzQwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODEyYTUwYTMwOGJmMzZmNTE1M2M2MTM1MTU3MTY4MDUyNjhjY2ZjNDQzOGQxMjMzZmNjZTQwOWQ2YzUyYjc4ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_86dc5cbfdd6f46bf9734327919b32ec8",
+      "statement": "The Z specification models Delegate, DelegateAborted, DisclaimDelegation, SubmitResult, Reflect, AdvanceRound, Close, Abandon and Idle, decision acceptance, theorems, and the historical abandon fail-open regression.",
+      "evidence": [
+        {
+          "resource": "repo://docs/spec-mission-lifecycle.tex#L581-L1435",
+          "version": "repo-lines-v1:sha256:e53e23199c6ea9b48d07f72113166aac347b1a7d4d8b695e7f96f59506c2ddd4:eyJzZWxlY3RlZExpbmVDb3VudCI6ODU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMGIyYWYyNWMzNjA5YjYwNWNkODYyNTAyMTgxYjA3NWEwZjJjNWYyZWI5YzkwYzkxOWRhZWE2YjZiNWUzMTMzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDg1NDA0OTczMzRkODNkOWI5NmY4ZTdjYzA0M2I0ZmViNjMzMTQwMWFlYzgxZjE1N2IyYmM2ZGZjNjc4MDQzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhZjc1Y2IyZjQzOGU4NWUyNjc4MDA5ZGFjYTE3ZTYxOTAxNzU4OTcyNmJkMGJmNGM3NDZmY2Y1NDVhYTM4ZWVkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhMGMyYzI3NDM2NDI4MjhjMzZiMTI1MDMzMGQwMDUzNmRkNzk5MDhmOTRjNjAyZmMyMTFlZjg5YWJkNmFmZmRlIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf19b9d1a0e4439ea1c4e1f0b7863d94",
+      "statement": "Contract validation checks the inline round_decisions block before the 20 numbered rules, and that check is not counted in the code comment's total of 20.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/validate.go#L109-L115",
+          "version": "repo-lines-v1:sha256:3a63b0d85ff4bac23286c0d1384d953b839424e3fed48c11be5c3cf5c9ca57be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYwNDVlZmYyYTI0ODAwZTVmZjE4YWQxOGY3NDhjMGQ0NDNlM2E3YTdmZWViZTFmYTQ3NmIyYTI0M2FhNjFjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE5ZDgzOTk5ODYwN2M1ZjI1YzkwOTkxNWViNGYwNWJkMGQ3YjhhZjMzZTQxMjFlNTFlOGEzMjZiYmVjYzFiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVlMGY1YjYxZGJjYThjNjMwNWZjMThlYzQwOTM3ZTI1MjIwNmIyZmQxN2Q0ZGI4ZDMzY2Q5OTY2MDUwZDZlNCJ9"
+        },
+        {
+          "resource": "repo://internal/mission/validate.go#L45-L46",
+          "version": "repo-lines-v1:sha256:b54a027088612d4e5fa9af2c80645a589c6d195165267910e94d7cc86f24886e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ0NGIyY2QyYWZiYjFlYTQ3Yzg2YTFlMDU5ZmIzZTVhZmRhM2FlYjk1ODVmYzIzYTE0ZWNiY2E3NjliMzhmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA1Yzg5ZWUwMTQ0MmI2YTA2OWE0YTBkY2ExYmY1ZGU1ODZmNTlhNWY1ZTM0YzE3NTRlNmMxNjI1MGM2MzhiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdlODY1YjczNWZlYzljMjZmMjE1ZTI5MTEzMGNhZTc3NDdmNTk1NTY5ZDcxMGEyZTgxMTYyYjhhYzk3NDg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMxM2YzYTFmNTBjODgzNjViYTgzZTFlZGJjYzZmMDdlZmNmMGJjYmQzNjY2MmRjYzkxMzFjZGQ0ZTdhODYxOSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T14:07:37.229Z"
+  }
+}
