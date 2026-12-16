@@ -20,7 +20,28 @@ const UnderTestEnv = "ETHOS_UNDER_TEST"
 func init() {
 	if testing.Testing() {
 		_ = os.Setenv(UnderTestEnv, "1")
+		ceilTempDir()
 	}
+}
+
+// ceilTempDir makes the temp dir a GIT_CEILING_DIRECTORIES entry, so git and
+// ethos's own repository walk stop there. A test's temp dir is then never part
+// of an enclosing checkout, even when TMPDIR is inside one (the repo's .envrc
+// puts it in .tmp/), and a test that runs ethos in a temp dir cannot change the
+// real checkout (PL-2233). Entries already set are kept; a test that sets its
+// own ceiling overrides this one.
+func ceilTempDir() {
+	tmp := resolved(os.TempDir())
+	ceilings := os.Getenv("GIT_CEILING_DIRECTORIES")
+	for _, c := range filepath.SplitList(ceilings) {
+		if c != "" && resolved(c) == tmp {
+			return
+		}
+	}
+	if ceilings != "" {
+		tmp = ceilings + string(os.PathListSeparator) + tmp
+	}
+	_ = os.Setenv("GIT_CEILING_DIRECTORIES", tmp)
 }
 
 // underTest reports whether this process belongs to a test run.

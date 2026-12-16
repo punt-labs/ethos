@@ -472,7 +472,7 @@ jobs:
         run: bash scripts/check-home-untouched.sh
 
   test:
-    needs: [test-suite, quality, coverage, installed-smoke, legacy-corpus, darwin-handoff]
+    needs: [test-suite, quality, coverage, subprocess-coverage, installed-smoke, legacy-corpus, darwin-handoff]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

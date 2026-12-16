@@ -120,7 +120,8 @@ package_coverage = $(GO_COVERAGE_TEST) -coverprofile="$(1)" ./...
 # Everything a test target starts belongs to a test run. ETHOS_UNDER_TEST makes
 # ethos write no logs or usage records into a home outside the temporary
 # directory, so tests never add to the developer's real ~/.punt-labs/ethos
-# (PL-2221). Go test binaries set it on themselves; this covers the Python and
+# (PL-2221). Go test binaries that link internal/diagnostic set it on
+# themselves; this covers the other test binaries, the Python and
 # storage-acceptance runners and the binaries they start.
 TEST_TARGETS := check lint test test-changed test-push test-push-suite \
 	test-subprocess-fast test-unit test-subprocess test-performance \
@@ -128,6 +129,12 @@ TEST_TARGETS := check lint test test-changed test-push test-push-suite \
 	coverage-release-companion check-storage check-plugin-cache check-installed \
 	check-opencode test-e2e test-e2e-smoke test-release-candidate test-post-release
 $(TEST_TARGETS): export ETHOS_UNDER_TEST := 1
+# The temporary directory is a git ceiling, so a test's temp dir is never part
+# of an enclosing checkout even when TMPDIR is inside this one (.envrc puts it
+# in .tmp/): a test that runs ethos there cannot change the real checkout
+# (PL-2233). Go test binaries that link internal/diagnostic also set it.
+TEST_TMP_CEILING := $(realpath $(or $(TMPDIR),/tmp))
+$(TEST_TARGETS): export GIT_CEILING_DIRECTORIES := $(if $(GIT_CEILING_DIRECTORIES),$(GIT_CEILING_DIRECTORIES):)$(TEST_TMP_CEILING)
 
 test: ## Run tests with race detection and write coverage to coverage.out
 	$(GO_COVERAGE_TEST) -coverprofile=coverage.out $(TEST_PACKAGES)

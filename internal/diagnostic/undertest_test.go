@@ -4,6 +4,7 @@ package diagnostic
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -58,6 +59,15 @@ func TestTestRunWritesToAHomeInsideTemp(t *testing.T) {
 // same rule even though it is not a test binary.
 func TestTestRunMarksItsEnvironment(t *testing.T) {
 	require.Equal(t, "1", os.Getenv(UnderTestEnv))
+}
+
+// A test's temp dir is never part of an enclosing checkout, even when TMPDIR
+// is inside one (the repo's .envrc puts it in .tmp/): git, and every ethos a
+// test starts, stop looking for a repository at the temp dir (PL-2233).
+func TestTestRunStopsRepositoryDiscoveryAtTheTempDir(t *testing.T) {
+	dir := t.TempDir()
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").CombinedOutput()
+	require.Error(t, err, "a test temp dir resolved to the repository %s", out)
 }
 
 // A child that is not a test binary is marked only by ETHOS_UNDER_TEST=1; any
