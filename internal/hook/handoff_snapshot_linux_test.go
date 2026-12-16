@@ -617,7 +617,10 @@ test "$4" = --input=/checkout/project/input
 
 func TestHandoffWorktreeDeferralPrintsSplicedRootAfterInputSelection(t *testing.T) {
 	root, _ := postEditFixture(t)
-	t.Setenv("HOME", t.TempDir())
+	// The checkout sits under HOME, as a real one does. The printed command
+	// writes HOME as "$HOME"; a HOME elsewhere would leave the checkout's own
+	// home in the path, which feedback redaction turns into ~[redacted-user].
+	t.Setenv("HOME", filepath.Dir(root))
 	writeFile(t, filepath.Join(root, ".punt-labs/ethos.yaml"), "checks: project\n")
 	checkPolicy(t, root, "project", "  - name: late-deferral\n    stage: handoff\n    files: all\n    run: [/bin/sh, '{root}/gate.sh']\n")
 	writeFile(t, filepath.Join(root, "gate.sh"), "printf 'live gate\\n'\n")
@@ -884,9 +887,7 @@ func skipIfHandoffSandboxUnavailable(t *testing.T, err error) {
 		return
 	}
 	message := err.Error()
-	if strings.Contains(message, "isolation unavailable on this host") ||
-		strings.Contains(message, "make mount propagation private: permission denied") ||
-		strings.Contains(message, "make mount propagation private: operation not permitted") {
+	if handoffIsolationRefused(message) {
 		t.Skip(message)
 	}
 	if _, mount, ok := strings.Cut(message, handoffScratchOverlayPhase+": mount overlay for "); ok {
