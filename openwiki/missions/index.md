@@ -1,0 +1,5 @@
+# Files
+
+- [Mission contracts and lifecycle](contracts-and-lifecycle.md) - The mission contract that pins leader, worker, evaluator, write set, success criteria and round budget for one delegated unit of work; its 20 validation rules, storage layout, results, reflections and round decisions, and the guards on advance, close and abandon, with the Z specification that models them.
+- [Pipelines and archetypes](pipelines-and-archetypes.md) - How pipeline templates expand into one mission contract per stage, how template variables, worker and evaluator defaults and inputs_from dependencies resolve, what depends_on does and does not enforce, and how archetypes add per-type constraints and budget defaults on top of contract validation.
+- [Write-set and verifier enforcement](write-set-and-verifier-enforcement.md) - What the PreToolUse hook enforces for missions — Agent-spawn dispatch and delegation records, the delegation-depth limit, contract preconditions, and the verifier file allowlist built from the write set — and what it does not enforce, plus the MCP tool classification shared by the runtime deny and the build-time role-grant check (DES-069).

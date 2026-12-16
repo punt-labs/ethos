@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f5f2632c1273862533855e348721e0b8749aaecfd5ac0d61cb8839091904c380",
+  "claims": [
+    {
+      "id": "claim_28915099f54742e7b31907b93426dd06",
+      "statement": "make check depends on test-quarantine, lint, docs, coverage-check, validate-content, fuzz-check, check-opencode, check-storage and check-plugin-cache.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L186-L186",
+          "version": "repo-lines-v1:sha256:02d847f56ee426064f479bf1296d797856c11fc2a052301bb437e79e86196235:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJkODQ3ZjU2ZWU0MjYwNjRmNDc5YmYxMjk2ZDc5Nzg1NmMxMWZjMmEwNTIzMDFiYjQzN2U3OWU4NjE5NjIzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJkODQ3ZjU2ZWU0MjYwNjRmNDc5YmYxMjk2ZDc5Nzg1NmMxMWZjMmEwNTIzMDFiYjQzN2U3OWU4NjE5NjIzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZjMTliNWIyOWY1MDRhOTA5YmVhNTA2M2Q2YmI1NjFjMjUxZGZlYTAyMGExMjUyOGIwN2E4MTBhMTA1MmU3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAxZGE5N2FkMTU2NDVlYTMzNzUwZjNjMWE0NDBkYjgzNWI5ZmY5YzYzZGI0YTY5Zjk1MWJkNWFiNWJkY2JjNSJ9"
+        },
+        {
+          "resource": "repo://Makefile#L434-L434",
+          "version": "repo-lines-v1:sha256:8b6302844345475ac6eb03ee1abb323542f9a9861b3b09e9dcc012c6c286d456:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI2MzAyODQ0MzQ1NDc1YWM2ZWIwM2VlMWFiYjMyMzU0MmY5YTk4NjFiM2IwOWU5ZGNjMDEyYzZjMjg2ZDQ1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI2MzAyODQ0MzQ1NDc1YWM2ZWIwM2VlMWFiYjMyMzU0MmY5YTk4NjFiM2IwOWU5ZGNjMDEyYzZjMjg2ZDQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTc1ZTY2ZGJiMDQxMjYyNWVmMDM4M2Y2ZTg4YWQ1ZjMxNWQ0OGZiOTEwNmU0OTg4YzUyOWUwYmIzYjlkZWE1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlmNjEzOGMwNzM2YzgxOTBhZjM4OGZmNWU1YTZhMTIwMTVjZDZjY2EzZmNhNzQ1NTUwOTE3OTYyOTJlMmIyOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_57ffac29381a4274b9dfc28491d7e0b7",
+      "statement": "coverage-check measures head and a detached worktree at the merge base with COVERAGE_BASE using the same toolchain, then compares the profiles with cmd/coverage-check.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L188-L205",
+          "version": "repo-lines-v1:sha256:2250edabd29263901b4d4585621a28da570aa1b36c4b010c458b3955dc5ceafa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiODdmNTMwNzQ5NDQwMWQ2ZDkxMGY1NzgyY2Y2ZDI2OWE0ZjhjY2VjN2UxZmU5NTcwOGU0MGE5MTA5OGY0NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZDlmYzk5YTQ4ZjAyOGYwMDRmMjUzZTBmZTcxOThmMTcyM2Y5MDA1M2ViY2UzM2Q0NTMwMWJlMjcwZDFiMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzOGU4MzQyYTNlMGQ5ZTcyZjFkYzMxZjgxODRlZTA4NzY5MGY2Y2E0YmEyMzRkMDM0YjJmNDY5N2RhM2UwZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlODFjNGI5N2VmOTE2ZDY1MDk3NzgzODc0OGRlMDg4OTI5NWRlODAwZGQ0NzExYWNmZGIyMGUzMjlmNzkzMjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_485dc0dac8de43ae89509de26f8846cb",
+      "statement": "The coverage ratchet tolerates a 0.1 point package drop and enforces an independent 81.0% floor for internal/autorepair.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/coverage-check/main.go#L1-L20",
+          "version": "repo-lines-v1:sha256:cc01366675803fedee61b0a2a33030c0d8891c15d1f7ba89b5e0f186b1f15a89:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3MDNjYzhlZmQ2ODI0ZGFmMzdmNmRiNzA4MzgyY2U0YmI0YzM1MWM0YjMwZTc0ZDExYjNjNWVhOWFhZmIxNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNTUzZjZkOWQyYzE1MjI2OGI1NjU2MmIyMGE2Y2ZmMzdjM2ZkODg1MWZmZWQ4NTc3Zjk1MTZjMjJhOTM5ZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwN2FiN2EwMThkYWFmMmUwZGI1NGEwOTYzNTQ3NGNlZDI0YTczNTA0ZjQ4ZmU0ZmJjMWQ2NmU5YzI4ZWVkMmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_88cda4b3c3cb4f19849072d68262018e",
+      "statement": "validate-content runs existing package validators over repository content, reports all failures in one pass, checks README schema tables and embedded guide sync, and counts doctor WARN as pass.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/validate-content/main.go#L1-L100",
+          "version": "repo-lines-v1:sha256:e6014aef26e798d5ff7789faf3cc07edaebff7cb9c39f07d6fe208e2bc2464cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkMDk4MTgwZjYxNmYyMDFlMjZjY2JiYTIzYmNhMTRlNGE0YjA2ZWQxYWY3MDYxYjhhNGUxODA0MGZiYTUwNTI1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4N2ZjNGI4MDdjZDI0MjQ2YmI1OWIwNzZiZTRiNWZhNmViOTlhYmI2ZmVlMWI5YmJhZmUzYTUxZDJhOGZjNTM1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxZThjMGFhYjI1M2E5NzdjNDliYWE3M2EyMDM0MjBiMjQ5Y2FkN2EwY2JmNGUxNWU2YmRjYjUzN2E4OWI0NGJmIn0"
+        },
+        {
+          "resource": "repo://cmd/validate-content/main.go#L515-L526",
+          "version": "repo-lines-v1:sha256:36424f7528ff15bf4e90178cc2a24ebcfcd68f5c1523ae2072c6606c96b4db44:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllNjVmODJlOTkzMmNhZDc1YjRlMDhmZGRkMDQwNmQwNjM1ODAxODQ3YjAzOTI2NzRkMjNiNTVkNDc0MjE5ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNzE3Y2Q5ZWQ1Yzc3YzkxYzEzYTdlYjU1Y2UyNDAwYTZhNWFmMTI1MTA5YmI4ZmM1MDZhZWE4NTg5ZTM1ODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYzM3OGMxNTM3NDhiOGMwYmFkNDRjMjAwYjE3MmZiNzk5NjU2ZjE2M2E4NThhMjNjNDU0NTA3ZTU3ODA1OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_50ded8cde0aa4e878b7e85556801538a",
+      "statement": "fuzz-check detects Z specs by the fuzz package import under docs/, skips loudly when fuzz is absent locally, and fails in CI when fuzz is missing or no spec is detected.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L302-L326",
+          "version": "repo-lines-v1:sha256:b2ca3e323337596bbd9b038b9db05c65527bc22f2af34f30034a698eb01952aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyZDlkZGYyZTBhNDM5Y2YxZDNjMmVmZWI2MDVjNDYxZDliZjI1MDkyYTVmYjk5MjdkYzUxZmZkNjkxMDVjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZDVjMWI2MTgxZTFmOTI2MWMwMjk2NzRiZDU3MjExYzMyMzdkOGMxNzAyOGY0MjI5NjEzNmE5NzEwZjBlZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjMmEzNDA0MDMxYmYzNmYzN2NiZjIzNzMxNTEyNmNiNWQ3ZjQ2YWY3ZTNkZWIxNjllOTU5MzlmODU5YzIyMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MGQ1MWRlYjE3NmM5MzU5YzI0ZWI0MmQ5YjE2NTdkYjYxYTgwYTRkYzZiN2E5ZTIyNjMwODdjZTcyOGNmNGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a5492861558e413e82207ec519c253da",
+      "statement": "check-installed installs an instrumented binary through install.sh --no-plugin into an isolated HOME outside the checkout, verifies the bytes and seeded content, and runs storage acceptance against the installed executable.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L405-L432",
+          "version": "repo-lines-v1:sha256:7d622e980285037d568b9edf87ff998e3dd39f033ec45f983d890d3408b1461c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDNlMWE2OGUzZjcwNjY1ODIwYWM3NjFiNTc5ZjdjOGJlNGE3N2RjMDBiOWZhYjRjNTJmYjBmMGI3NDNkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MzFhNjllYTU0OGVlZDc1MmYyNTQ5ZTIyMmRkZTFiZGY1MTE1MDhmYjdlNWRjZjdjZWI1MmZhZWE4YTUyOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlMzc5MGU1MmMwOTMwNmY4NDgwZDE1OWRlMDExMTBhYTRlYjJjMjAxZmYwY2NlZGQ2ODYxM2JiYTdlNGZlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5MWRkMGEyMjUwNmRmYTVkNDcxZDA1ZDI2OWU0NjAwNGYwNDZkMDU1ODQzOGQ0N2Q5YjljYTljNmUzNzA5ZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7069b3544833466a97cf77bc1e666b85",
+      "statement": "test-behavioral requires ANTHROPIC_API_KEY and the claude CLI and runs the behavioral-tagged Go tests in tests/behavioral.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L331-L334",
+          "version": "repo-lines-v1:sha256:1e0cbea823fcc65cfa120fa86ae13d0a04cc43f6d761ab618ae33db985d9fcfd:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTVkMGIzYzNjZmMxYWE3ZjY4N2Y3OWViN2RiMTNkZDUyOTE5NmM4MzAwMDNhZWI3OGQ5YjVhYzhjOGU4MWEyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE3ODkwZTM3YTFkNTFmYzAyYjI3NzE3YzJiMGJjOWMxM2FiNjc3MWNmZDcxZTNmZmY3N2FhNTk3ZWU3MmQ5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTNjYmQ0YmUyNDFjZjQzYTE1ZGRjODFiNjk1NmZmYTQ5MTY2MjhmMzA0NGE2NDg2NzcyNTYyYTZlMzYyYjJiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM3NjVkMGM2YjMyMjEyNTVkOGU1ZTM5MTA3ZDU0MGFkZTMzYWNmNGFjNzljYTM5YzA1OGExMTRlYmQ3NTUyMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f1245b07afc4baf844c8d6804f61fec",
+      "statement": "The wire end-to-end targets build an instrumented ethos and run the pytest harness in tests/e2e, reporting ethos statement coverage separately.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L336-L357",
+          "version": "repo-lines-v1:sha256:993a9809933cf400e43e933e230032339182fb2441899c23586a30d23ffa3e07:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMGI2ZDkzYTZkMzAyMWMxNDk1NzEyOWY5NGZhMjliZDFkMzExOTk1NWE1ZDcwMzVhMDk4YzIwM2I2ZWI5MDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1M2IxZDE5MjA1ZmUyYzIyNTdjZjJkNWRiZWIwMjU5N2Q2OWUzZTBlYzIwNmQxYmY4ZGJlY2IzMjFiNWI5MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjNDQ1MDI1NzQzZmI1NzhlOWIxZWEwNGYyODM0NDAzNTgyNzVjMmJhOWExZWNmZGM0YzYzN2VhY2Y0Y2ZlNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZWIzYjA2OTZjMWU4NDI1MzQyNzEzNTc0MjQ1MTVmYjE4NTIxMGFiMjE5ZTljOGNmMTgxMWEyMjI1MzA3MTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_62d4781e57fb4356a013cf3acf07ed97",
+      "statement": "e2e-attribute reports byte-level size and attribution of one capture, and token fields are not implemented.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/e2e-attribute/main.go#L1-L9",
+          "version": "repo-lines-v1:sha256:9d2bc79e95f3625e939cd920246b6e9fe0930b9df4a65a9e81c517baba6e3d3a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNThkZTNjM2M5OWYwYTUwZmU2NDFmNjJiNTBlOTQ2MGEzNTI3OGM4MGM4ZjZiYzRmNTljN2RhODgwOTcxNDVkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYxZDAzNmNiYmYzZGY0NmUyMDQ1MDcxZTA4MjI0NWVjZTIwNGM3ZjUzZWNmMGE0ZTAyMmJmZjliYjIyOGY0NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNmMDEyMzk1YmVmZTkwODU0MjMwZTFhN2FjODRmZWQ2MjY0YzMwNmYyOWE5Mzc3ZTE0OTA2YjkwOTJmNzJiZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2cd13fdee66c4f7894ca4e45b33b61cc",
+      "statement": "OpenCode has an offline check target, a live doctor for discovery and six MCP connections, and a smoke target that spends model credits.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L374-L394",
+          "version": "repo-lines-v1:sha256:cffbf6509372dccc32db355cf60ce1b5e9224475a2f52b7716c75f218864569e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlM2E3MDJlYjVjODMyMGVlMzU2YWZkNTE0NTBkYjNjNjcxZTFjODBiZDAzYjQ0YTUwYTk1ZDBhYThlZDI1ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MDc5MGIyMjdlODA4MGVkYWY3MTdhMDc3NWEyNDRhODYyMDViZmRhYjYxYjcxNjEwMDI5ZDBkMWJlYTQ2NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5ZWI2M2Q4OWZjNDE0OTQzM2ZlZGY4Mzc1MjM0MWUyYWQ5MDQ3MzQ1ZjY4YWMyMTJkY2NkZjI2N2Y2ODc1M2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxM2VkZGU1N2RlMGIzNmM5YmYzMGFiNTk3ZTQzZWQ1YTQzMzRmZGQyMjE0YjhhOWExOWQ3N2QyYmI4MGMyMTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bfed8c7196fb4462b0daee0f828ac696",
+      "statement": "Test tiers run from pre-commit under 30 seconds and pre-push under 3 minutes to PR/main under 10 minutes, Nightly up to one hour, and release candidate and post-release smokes.",
+      "evidence": [
+        {
+          "resource": "repo://TESTING.md#L13-L23",
+          "version": "repo-lines-v1:sha256:4f78715597beff431ae118508ac6c652f361f5e885dc741dcbbd7c5f5e5f1819:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZWVjYzBhNzkwZmI2YTg5ZWMzYTM4MTJlYTg2MjllOGMwMjQ2YjUxYWUwZGU2ZTJiOWU1NjdhZWM0YzJiM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0YTUyYzhhNWE3N2Q0MDhmNDBhMTBhYzM0ZjgzMjM5YmJhYTM4YjM4OWVhMzlhMzMyOGFkNmQwMjM5NTM0ODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2NGMwMTE0NmQ1YjNiNTc1NTVjMzNjNjk0MTVlNGRiOGJlOWNhZWQ5NTk1ZThlZTUyOTk2MTNlNmZmMjNiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1M2YzMjhiOGVhOTNlMGU1YTk2ZmIxMjJkZjU0YzRjYjE1MGRmYzk4MjExYzA5MzZlYTUwYjg0ZjRlZGZkM2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_91af2d7d6e1d45b6877d8aa70285bbcf",
+      "statement": "make hooks chains development gates before existing hooks without changing core.hooksPath or commit-msg, preserving the audit seal and provenance trailer.",
+      "evidence": [
+        {
+          "resource": "repo://TESTING.md#L30-L47",
+          "version": "repo-lines-v1:sha256:5d60ee58b739bdf3e52ce00a3916a420688c028b2a3ef7df964dfe802b534d42:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NjFlMzdhYjIyYjZhNWNjMTZkZTJmY2UzNzQzMzJiM2M4MWI5Njg3NTA5N2NkODI3MzUxNTE3N2VjYTQ3OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5NTZiZTUyMTg4ZTJjZWQyNDMwMjIxZWI1OTRhZmQ2NjBkNDRkZGE5YjE3ZmM5NDJjZjIxMjliMjBiZTUxNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0ZjMzNzE5MjEwMWMwZGU3ODc2YTM1OTkxZGZmZjMzMjZlOTg4YjA4MWYyZWNkZDdjYTBkZTQyN2IzMDhiODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlODIxOTA5Y2RhZjJhNjVjNWJhNmViYzFiMjg5ODQ2NzE2MGE5OTgxOTcwMzFhM2JlMTI0MTA3NWI1YTYzYmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f90c803ade5546e58a4a6ba5e9ebff13",
+      "statement": "Quarantined tests sit behind a quarantine build tag with an inventory row naming issue, owner, expiry within 14 days and reason; validation rejects unlisted quarantined tests and listed tests still selected by default.",
+      "evidence": [
+        {
+          "resource": "repo://TESTING.md#L133-L149",
+          "version": "repo-lines-v1:sha256:f0cee0d48dbd0dc838466ea1dcd9cb6e0a9a4a7ba6d4444fa271b1d2c6283b45:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0YzA5NDU0MTkyZTZkNjQzMDRlOWE0MWM4M2ExMzMxYmViZjk4ZjVlMjAyY2NjNTNiMGE4M2U5ZmJmYmJlNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmY2QxNzI1YTc0ZDFhNDQyMmI5MTM1NWRhYWRjMmVkMGQyY2Y1ZWRlMDgyYTBmMDliNTEwNTBjNGM5MDIzMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NTQ4NzMwNDk0OGM1MWE1NDE1ZTJkYjQ1MmE3Y2YyODE5MDcwOWE2NTFlZGViYWE0MjhlNDhiMzc4NTY2ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjNGVlMzNlZTBkYmIyYWQ3ZTVhODFhODRjOGE1MmVlZTM1NTdhNGZhZDM1ZTFhMTk4YjM5NTYzMTUyMTYzYTQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

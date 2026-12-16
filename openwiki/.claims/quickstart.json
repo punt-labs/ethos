@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8cd3b3ddcee62253ccb488c90c367199eb4cd1acb672c554dbb8ee7354d4dcb8",
+  "claims": [
+    {
+      "id": "claim_4832e7df7b944d52a3e6fb0470996108",
+      "statement": "Ethos is a local single Go binary that is a CLI, an MCP server and a Claude Code plugin, giving agents identities and roles, running delegated work under mission contracts that limit changed files, and logging every tool call, with no server or cloud service.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L10-L19",
+          "version": "repo-lines-v1:sha256:df5d764c2894b680209c3352098a9247ceb31765f50ba029dcab04f72e15f3c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYWExMDM2ZGIyY2MyNGYxYjRhZDAwOWUwM2QwZDk3YjQzZDYzNmU4NTA2YTdmZmExYzE4YjllZDdjNjdhZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMDJhNGRkNWZlOTBkOWEzYWQ0ODgzZjQyNmM0ZTE5MGU5Y2NmY2ZiZTJiYTkwYTJhNzgwZDYzNTM1YzRlNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYTMxN2FmZWJkMGNkYzllOWNjNDAwNDk1MjIwYWYyMWIwYjQ5NTU5OGQ1NjQ3MzhkZWEzMzNlNjI2YmNjZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYjg4ZDlmNzA1ZTc3NjI1ZGY5NjhlMDRjOTg2MTQ4ZTkzNTVjZDZiODhjMjk4Mjk1NzFhOGZjNzNlZGY5ZGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_34cdf39d8ca347c6833c5aa2c751d818",
+      "statement": "Other tools integrate with ethos via its CLI, MCP, or its filesystem state, not as a Go library API.",
+      "evidence": [
+        {
+          "resource": "repo://docs/development.md#L328-L330",
+          "version": "repo-lines-v1:sha256:9b5409a5ae39aa1ee665bed9f940ba8a558c6013986871eeb0c8a3602ebb110e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNiYjRjN2ViZWMxYmNkM2IzNjIyNDg4MGJlNTE2MjdhYTY4Yjc0MGUzNGY1ZGE0ZWRiZmM1NTczNzU4ZGVkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjUwZDdiYTc5YzJmYzMyN2ViNWY5N2RkMGM2MzZjMGQyYWMyMmRjNDJiYTRlYTQxMTFlOTQzZTI0NTEyOGE2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNjNjMxMmVlNzZlOTk4OTk2ODliOWVhN2U4NTRhOWI0OWU2MzZjZDU3ZDhiZjRiZGM5ZTVmNjA5MzRiZmMwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGUzYzBmYTIxZjkyZTRkYjI0YzNiYjg1YmQ1NThmODM0MGMzMjM3NTMxMWI1ZWU3MzE0YjNjMDNiNzVmODBmYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8423dc22ddba4fd6a3d5dbe62a4e109c",
+      "statement": "The root command locates repository roots in PersistentPreRunE, offers a global --json flag, and groups commands as Identity, Attributes, Session, Mission and Admin.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/root.go#L10-L33",
+          "version": "repo-lines-v1:sha256:c33ef2d78d6f63fbfb2b6676316d8cdfa6061837b8fe75f17fca1ffaa9197b87:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MWY0N2EyNGUxYWQwN2M5NDNkOWEwYWQ1MjBmZTI4OGE1YzAxMTZkODM2YWE0MDJhYzI1NDY4NzMyMzY4ZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkOTViYjAxODk3ZmNkODEyNTFkN2E3ZjllOWVmNzJlNDZhZjdmNWY3ODU0MmQwODk2NWJlYWM0YTZjMTlmZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_03d872f5dd884253932c180fcade9ccd",
+      "statement": "Mission lifecycle state or guard changes must update docs/spec-mission-lifecycle.tex in the same PR, and intended git records belong in .punt-labs/ethos/ while ignored data belongs in .punt-labs/local/ethos/.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L23-L33",
+          "version": "repo-lines-v1:sha256:edc5216ee476db7b7ac663ceb51632dc265d7e17f407912c9b448e491ee4c19b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwYWZlMTM2NzY3MmNjNDhlYTYwYjk2NjM4YjYzMmU2NTRhNmJlMTNhZTRkZmEyZDQ5ZDk3OTk0Nzk3MmY2MTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzZTU5NDUwZjU3ZGYyYzY3NDU0YTkwNGM3MjFiY2M1ZjE3MGViMjRhZmNjMjk1ZmYxZTM2NjFkYTRlNjNlNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiNzVmMTg4ZTlkMGU1ZmVhYTQ3N2M1NTk5NTE1MTAwZjcyZDM3NjhiYzEyYzJlZTJiZmMyNzU3NmFhNDUwMjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3ea7ee91b6142f1abd04a7f01b2db29",
+      "statement": "--json is a root persistent flag every command accepts, but seed, serve and ui never read it and completion prints a shell script, while mission commands honour it.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/root.go#L21-L49",
+          "version": "repo-lines-v1:sha256:a6d8cb80ebeafbb9f6b2b9d22bbd39962688eed5b4c74958b9fc2a27bca1439c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNWYyZWM2ZjNmYjE5MGZmNTJiYzA1ZmQ0MDM1ODQ5MThkZjRmNjY3MmQ0OGI2Nzk1Mzk0ZmIxZWFhYjcyMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYzg5MzhkMzY5ZGU0ODFiNTUxNTg0MWU0ZGU1ZDgxZDY3NDk1MzIwYzQ5NWFjOGI3NWY2YWZiNTE1NjdhMjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllY2Q4ZTM2YjlkNzBjODM1Nzc0ZjFhNWQ1Mjg0MmQ2ZWM2ZDY0ZTQyMTA1MTlhNzRjNDZiM2RmNzJkYTdlMjQifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/seed.go#L133-L177",
+          "version": "repo-lines-v1:sha256:5bed4addded2462f5f97673eab0136c704b4c6a8a488ea30836be895b34eebd2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZTNmNzk0N2MxMDRkMWU1OWVlMTE4MGIwNTU1ODU0MmY3YTc3NDRjMDg0M2U1YmY5NjIyZTY5YWZkNmJiYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMGQwNzBhODBkN2UxMzVmYTEyOGYxYzZmNmFmODY4MDM2NTg4OTlhYmZjZTEzYWQxZDdkNGRlYjI1NzhkMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NzBmOTcwNjNhMjBkMGE4NmY4ZjdjZTExMDk2OGM4N2IwY2RkYTg3NzNiOTc2ODZmN2ZmOWU1ZTkxMDJlMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlMDNlODQzNDljMTZmNWRlZDAyNzk1OTNkYmY5YmM0Mjc0MTNmY2E0NTY1NWQ5ZDMxMjRmZTNjYTQxYWFiY2QifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T14:07:37.229Z"
+  }
+}
