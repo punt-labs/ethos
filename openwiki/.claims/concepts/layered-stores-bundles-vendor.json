@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:395b520a1be5d16919cf3ddf918846a1a7c1bb22b5cbc53bc336e3ab1203d689",
+  "claims": [
+    {
+      "id": "claim_59e895e005034478b269c38132f850ee",
+      "statement": "Repository configuration in .punt-labs/ethos.yaml carries agent, team, active_bundle, checks, resolution, record and max_delegation_depth; unset resolution means layered and unset record means blame.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/resolve.go#L38-L59",
+          "version": "repo-lines-v1:sha256:f9091a769c0e49789c21253f4b5ca894734bed7f192631d6cbaf4e3bdb025570:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjg5Mjk1ZWI4MDg1ZGMwNjdmODYyMDY2Y2QxZjlhNWQxODczOGNhMzY1NzhmY2I1MjlhYWEwMDk1OGU4YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWFmODk0OWJlOWRhMzUwMjE3YmY3YTE0ZDMxN2RkZjhlZDVkYjJmZTAxOThkYTBlYTdlYmJhNDgzMjhhNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxYzY2MGI5MDhmODY4M2U1YzNmYTQxMGExNmYzNjVlMDc4ZjMxZTJiYWMyM2UyODVkYWIyNzIxNDFiYzM3YzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f234a3a27c7a4c39a2a4eddd7abdc86a",
+      "statement": "Layered resolution keeps the global fallback, while repo-only drops it so a missing handle or attribute fails instead of resolving from the user's home store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/resolve.go#L27-L36",
+          "version": "repo-lines-v1:sha256:3ff60fa6cef0c4ad648ddc5ab14e77c3befe395cc494be7edf2d79a665cf06d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0YWYzZDZmMzY4ZmY3ZGJkYTA3MzJhOWI4NjViMGIzZGRhZWU0YjQyY2NjZDY0MjIwMWM1NzMwZDU0ODNlNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NTA0ZDU0ZmQ1ZDBmODQ1ZTgxYzA4NjkxMzRiOTNjYWFlNjAzZTQxNmIxNTk5NGFkYWFjYmZlOTg4N2MwYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4YTc3OTc1ZmIxNGM3ODkwYWVjMWMwOTY5Nzc2MzY3ZDc4YTkxZGY1NTlkNjI4MGVhZTFjODJmZGRiZDE2NTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c2971ac11294f1fbfa40ccdabee2611",
+      "statement": "An explicitly named active bundle resolves from the repository's .punt-labs/ethos-bundles/<name>/ before the global bundles/<name>/, and a name found in neither is an error rather than a silent fallback.",
+      "evidence": [
+        {
+          "resource": "repo://internal/bundle/resolve.go#L20-L80",
+          "version": "repo-lines-v1:sha256:6c7f5f001b0d080b90b04f178d4932b823557eb6a0f45a24bf329f33441f61bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2M2RhMzBlZTUxZmE5OGU5ODBjZTRmOTlkMWIwNjFkYWY5ODM3ZjFkMTM3NGYzZjM3ZWZkYjcyNzBkNTdlNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3NWI4ODRmMWY3MmYwYjE1NDE3NTQ3MzlmZTRlMzBiYzM4YjhiOTcwZDkzNmQ3NzVhNjc2YTQ1ZThjZDQ4YzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3ODNlODhjNjI1NzliODQ5MGQ0NzNkNzgxOWMxNDkxYjNlYTgxN2NkMTVjY2EwNmQ3YWE3N2M0ODkyZTJiNGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YWRhNTdiZTNkNTkyNDUxMzk1ZTJlOTNkNTk5ZGYxZTYwOTk0NGM4MzQ0MDA2MzRhMDllODcxZjUxYzU2YjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7f2703a5f48c4d25a6fb872307a469ad",
+      "statement": "Saving a team validates member identity and role existence first and creates the file exclusively, so saving over an existing team fails.",
+      "evidence": [
+        {
+          "resource": "repo://internal/team/store.go#L37-L69",
+          "version": "repo-lines-v1:sha256:3ef0c1d57bae3e8d148cd62e3632224708e550b95361a0f91799738a35d0f90a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMjc1ZjYxNDE4M2FkNGNjYjIwNGNjNmIxMDUyM2U5ZDc1MGEwYjRmZDEwNmZkMDdlYTkxNGE1N2FmODI3ZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZDYyMWFhYWRiMmUwZTUxN2Y5MzFkZTBkZTRlZTY2OTZmNTdlYTkxYzUwNzgyYzg5MGU0ZThjMWI5MzU0NTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzMzlhMjhiNDUzMTc3YjM3ZGY5N2VjYWNiYzUzMjA5OTUzNDdhNThmNWI2NjRhMDgwNDNiNDNiNDllZGZhZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4M2UyMTEzZmM5YzdlNzcxNGJmM2E3NWIwOTExZTAwMGE2MGU4NDhiNjUxZWYyYjVjNzg0NjU3OWU5NzBlMDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee538a09d9d5488292b91d184f431893",
+      "statement": "Team collaborations are typed reports_to, collaborates_with or delegates_to, and role model aliases are opus, sonnet, haiku, fable and inherit; the schema registry reads both slices.",
+      "evidence": [
+        {
+          "resource": "repo://internal/role/role.go#L28-L42",
+          "version": "repo-lines-v1:sha256:1cb5cab8ffc384b756ce1bde9d75b5549861cbeb967ed51793ad400957658eff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZDI3ZGM4YmM5YTVkYmM3N2U5ZjdmYTYwZDViNTIxYTZlODkyZDk0NDU0M2QwY2ZjZmQ5OTRjMzRhMjE0MzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzZmRhZTIxYmUzNDNlNTgzMjA4NmQ4Y2MyNTNmODY3NDBmNDEzZGY4ZmQzNGJiOWYyNjQzM2E4MTkxMmZhOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjNjJkYjMxOWVjYmEwY2NlZTQ1NWY5N2I4M2I1MmY0YTdjMTI1NDdkMjJkMzdhNDllMTQ1YmZjNGRkNWY5MDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0ZGNjMTgxYTIwYTM1ZDJiY2E2YTdiMzgzZDg5MzE5OTAwNWFhMGQyYTRmMjYwODk4NmIyZGEyYmZmODE4ZTMifQ"
+        },
+        {
+          "resource": "repo://internal/team/team.go#L21-L44",
+          "version": "repo-lines-v1:sha256:604eb213534035aed72732b420e0009265df0cc8b6acc89415c8cafee212aa0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNWZlMjA2Mjc1NTc2YjFmN2JlN2E3ZTMzZjE2OTExNGMwZGIzM2M2YjU2NzAxOTU1NjFhMjI1ZDFmYmFiYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjNDhjYzYwOWE0YWE1MmMyOWFjZmI3ZjgzY2IwOWI5YTQ4YWQ0MGFkODAxN2UwMzA4NjJmMzUxNTY4ODUyNDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMTFlNzIzMTcxNWZkZjNmNzZjZjJlY2I3NjA1M2VkNjU2YzQyNWU3ZjM0MTJjZTJmYTVlY2U3NzMzMDM2ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhOTBkMjlmYjk2NGQzYWEyYjM1NTAwZTRlMGI5YjBkNzRiYmUyMzZmZGEwNzMzOTZkYmI3NDQ2YjY5OGI5OTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_85a267426acf4e2490a9f36250d50628",
+      "statement": "The vendor closure follows identity to attributes, checks, extension files and containing teams, team to members and roles, and role to checks; the reverse identity-to-team edge keeps vendored teams valid and is why vendoring plans by default and writes only with --apply.",
+      "evidence": [
+        {
+          "resource": "repo://internal/vendor/closure.go#L55-L80",
+          "version": "repo-lines-v1:sha256:1d4732293f4232bfccab8bfe3f36f02fd2d7cf9bb12d3978e0dffb230b8b3728:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MzBiZWVmYzg4M2RhOGIwMGY5YjA3MDMyMjRhZDkyZmNiNmNiZjE1NmIxYjczOWI0M2YwN2QyOTQ0OThkZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNmU0N2U4YWJiYmQzY2MzMWJjZDNmOWYzZDM4NmUxNmFmMTY5MWM1NDNjMjRmYjUwZTViYWI1ZTMwNjA5ZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliMDgwNzFmYTRiZmQwOGQwODRlN2JhMzdmMTc5ZGQ1NDlhMmRjMThjMjY2YzgzYWM4NGY5ZTJlZGQ5YTM4NGYifQ"
+        },
+        {
+          "resource": "repo://internal/vendor/vendor.go#L1-L11",
+          "version": "repo-lines-v1:sha256:73eae50c841b02de5496c32ad082d540da750d193d493e7cf5a902e9f56fa963:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjZjMyM2UwOWI0ZTc3YjYyMzI2OGJhNzUxZDQxMTY0OWM5ODc3YzJlMGI3NzZjOTYzMzQ3NjkyMzlmNjhkN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YWY2M2U2MTkwNzVlNDZmYmM3NGZjYjUwYTQ0NDNkMWQ2YWFkYmU1YTcxOTI0OTA1M2QxNDZhYWFiMTg1OTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1NTgwZTkxNmUyOTc2ZjlkMWFhM2Q4NzUxZmViZDM5ZDBkNzA5MGJkYzliZjkxMTdmZGM0MTQxMTc0Y2JhYTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc520e59c2a64780b630667a5292f99f",
+      "statement": "Missing-reference types live in a dependency-free leaf package shared by the stores that produce misses and by vendor and doctor that verify completeness.",
+      "evidence": [
+        {
+          "resource": "repo://internal/repomiss/repomiss.go#L37-L62",
+          "version": "repo-lines-v1:sha256:46ae3263581389fee028ea90c092101d1893e355f85b2ac4e518c292e5e97adf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5Y2UwMDg3MzlmMmQ5YjIwYzE4NjUzZjFmOTk0Nzk1YjMzMzQyYjg2Y2M0NDBiNDhkMTMxMjFiNmQxYWI0MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiNDZmZDdkYWVjZWIzMTkwYmU0MThlM2ZhZTliYjJlOTMwMTIwYjNjNWYyMmNiZDNhMzFiNWEyNTNmN2RiZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxNmFhMTkzMDJjYzI3OGU4NmUxOGQzNTUyNzA0N2QwMTFlYzU5N2QyNTNjYjM5YzA2MWFjNDlmMjk0M2UyNGMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}

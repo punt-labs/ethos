@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:2815f14e17e834657e35ff116343679e4feee79325ceaf7649b7bf6b58f080f9",
+  "claims": [
+    {
+      "id": "claim_21b2e3155c0b4c75a95ce57af8aed547",
+      "statement": "Ensure runs from every entry point; a current layout stamp costs two stats, while an absent or older stamp runs every step in order under the repair lock.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L1-L9",
+          "version": "repo-lines-v1:sha256:8c42d01dc8e32d4e25d27dc8d1264f4dde42f26c8f961e7c86eeff24716715cc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhmODlhMjljZjdjOGQxNDhlNTg5ZWI3ZTFjNzVkMDgyNGM1Mzg2MzQ2YWM0ZDMzNjRiZTAxNWViNzQ3YTg0YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2IyOGQwZTQ4OTQ4ZmJjY2ZkYjJlOTA4YjA0ZDhjZjFhNmZlM2Q5N2I4ZTZjNmU4ODYxZmM4MDczODUzYmVlNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        },
+        {
+          "resource": "repo://internal/autorepair/engine.go#L254-L281",
+          "version": "repo-lines-v1:sha256:3be4d6dff48b3960cc1f8142332ba65507e5af1fb9f0083c8c5b28afaa302544:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MmE2MzllZTI5MWI4YjlkY2RiMzM3ODA5YzkwNjUwMTdlMGYwZDRmMDhhZWRmNmM3NTAwNWJhYThlODM2ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1MjdjZWUxNjNkYzhkYzY4NWVkN2QxMjAyMmM3YjkwZDNlNTIzMGYwODllZjMxMTY0NGRlZDNlNDFlNmI4YWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiMjVkMmJkYWZlNzNkNTU0NmUyYmRlMmU4YTYxYjYzMGVlZTBiYmY2OWM3NGEzYThhM2ZlMjQyOGNmNTliOGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cb939e4cff07450d97245f063abf575a",
+      "statement": "LayoutVersion is 6 and is independent of the release number, increasing when a step is renamed or split.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L24-L28",
+          "version": "repo-lines-v1:sha256:e8a774b8a81152b01334a7b6f5a9db343929b222c2e21b4cdb6ecfccd5f461f3:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjg5OThkYzg3YWMzN2RlYTk4YzUxOTRmZWUxYzk5MTkyNTNhMDgwMmQyMWJhMzI3YWRmZTFkMDk3ZmM1YWJhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDIyY2UzNDAxYjIxNTA5YWMzODI3YmViYjUzNDRhYzczOTNiMDE4MmZiZjcwMzhkYTQ4YmJhNzczNGQ2Mjg3MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2EyNDA0ZWY5ODc1YjdlNjIyZTg5OWFkNGI4MzVjYTI2NWUwZjQ3YjJkZWU2OWI4MWRlM2ZlMTYzMjBjMzQ4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjM4NDUxNzQ0OWE5YzkwZTViNDE3YmZlZTViZGQ1OTZiOTA2NDU5YTQzYTI2MjJmNWZhNDc5MDkwNTQwNzkzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_84d742816ccd4a0ca2b1bde98649a78b",
+      "statement": "The global stamp is layout.yaml in the global store and the repository stamp is S/.punt-labs/local/ethos/layout.yaml, with a separate personal stamp.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/stamp.go#L14-L49",
+          "version": "repo-lines-v1:sha256:c868efa363c7981804dc01ae0bb0c47bc20332dca713c2b9f96b2e253aa9f1ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMDZkZTM4YmUyZGM5MWYzOTE1ZTkxNmI3Y2YxYzA0ZDEzYzYwY2FmNzFlYjNlNTM0ZGI2NzZlZmIzODMwNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1ZDE3YTMyMzI0ZDA5MGNlMmRkNTk3ZjQ3ZDM2YWNjYmFlZjVhODQyYWVkOGVhZGQwOGYwMzMzZWExMjEzNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzZDcwODZjNDlkZjA4NWZkNjVjNjFiM2U4YTljYWJlY2M3MzEzMzg0ZWQ1MmJjMjA4MjMyMTYzNWM3OTQ4YmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0b9b518699f74f71aac5deacb6ddf379",
+      "statement": "StepOrder fixes 18 steps from global-missions to gitignore-rewrite, and a listed step with no registration counts as deferred so no stamp is written.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L236-L275",
+          "version": "repo-lines-v1:sha256:16f25ff7818ee564ca88fb696851b11758724726048fbc052f60f3633ac4ac25:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzNTExYzU4NDhlZTJkZWY4MDcxNWZmNTI4Yjk4OTMxYzBlYWU1OWM5MGI1ODRkNzYzNGY2YjQ5YWJlMTBhNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzYTNjOGVhNjk2OWEzOTJmY2U4YzA5NGEzMjg4YjQxZGNiY2IwNDNkZmUzOGU4MjczOTY4MDU1OTE2M2Q4YTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3MTY1NmRmNjg2OWJkZjQ1ZDFlM2E1M2VlNzRhMzdiZGIzZDEyMTQ0ZjdhYTg1NTAzOTdiOTkyNDU4ZjI1MzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2df5dd54561143a8b801616e42ad0033",
+      "statement": "Each step has a 5-second budget, the pass 30 seconds and lock waits 2 seconds; an abandoned step's result is discarded and the stamp withheld.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L206-L217",
+          "version": "repo-lines-v1:sha256:71f5ae440c9d88192fe6a5e4150cc65a23b9387fbafbe9248d6988cd0551c612:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyZTE4MDQ5YzljNjIzMzhhMGExYWVjNDM5ZjY3NmYxOGY1MTNhNDIxNjhhYTY2NDVmY2E2MWEwYTUxYjBjMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4ZTllNzdkY2UzZDVjNjZjODdlZmI2MmY3YzQ3NmVkM2Y3ODkyZTVkNzUwN2Y5ZjJmN2RiZTY5M2MzYjRlMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjYmY0NGY0MjRmOTZmOTMyZTM1ODA0MjUzNmI5NTE3ZmQzOWY4NTViOTYzMzFiOWU2NTEwYjcxNmQ1YzVjMTcifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L277-L282",
+          "version": "repo-lines-v1:sha256:012b90633a61574aefd5947b3a3c8254a94c27db807b75934d10a10ca62092c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDE5N2FiODFhNzYxNjFhMjYwODM4N2FmYTIxMTE3MmI0MjQ3MDI4M2ZmNDJjMTI5ZmMyNzkxOTZhMGY2ZWYzOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2FlY2U3ZGQ1MmU3NTRhYWIyMjgzMDM1MWUwM2RhMjkwZGUxZDhmZTQ3MmRhNGI0OThiMzY4ODIxODAzNTYwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b0b31a326c54dc8a713343929287ca4",
+      "statement": "Ensure never fails its caller, prints one upgraded-storage line naming the item count and log path, and doctor uses an unbounded variant that rechecks actionable residuals.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/ensure.go#L132-L175",
+          "version": "repo-lines-v1:sha256:83edc89106d8cff2d00257fda88e25dfd19a44adbc604ad4546588d948d44217:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMjE4YjQzMGMxZjA0MzE0ZTUxMGNjZWI4YzkwNTQ1N2IyYTkxOWQ5MGYxOTA1OWYxMDNiMGY4Mjc3OWVhNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0MWI1ZmRiMGE5NzM5OGE3MGI1YzI3MTIyOTU0OTIzMzY0ZTE0ZjdkN2NkMGZhNDI3MjlhZjQwOTYwZDM5NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmMDAxNGEyZGZhMTFjYzcwNjMzM2EzNTEzODQwODRlYzYzMzA0OGQxNzY1NTM3ODA0YThlMDI2OTAzYjYxMDgifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/engine.go#L27-L46",
+          "version": "repo-lines-v1:sha256:11729f7304d4ed1677fac641af1e6184022570e351d0cc9c835b40e24f3094f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNDNhNTM4ZDQzMDA1OTQ2ZmZkYmI1NmNiMWFkNzEwMDA1MmE0YmM1YTIxNjc2ZTI4ZjFiNzIyZDBhMWZmNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzMDU2MGZhM2U5ZWI0YjJjYTM4ZjlkNzRkODcyNzVjZmU5NTUxZmQwMDc1NDVkMWRkNDgzNTY0ZDMyZjMzZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1ZGNhMjBjYWIwZDg2NjI1MmVkZGJlMjliZTVjMzQ3YTc2NzcwYzkwNWY5OTc0NzMwNzdjNGJjMTA1ZjQ4ZmUifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/engine.go#L283-L305",
+          "version": "repo-lines-v1:sha256:93514f360d13a0aa63e3af1456c35f0c5092ee5907496b50f2f6db23a41aeebe:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmOGMzOGQyYTk4ODdjZmE2ZmM4NTVhOGJhNjQ0OTNiZGYzYmY1YjU3MTkwMDllZjZiYzVmNmFiNTE5ZTQwZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3MDJmOTdkOTU5Zjk4YTliNTJmZGQyOTY0YTczNDBhMDg5YzhkMjJiYmI2NzQ0MzFmMTE1YjQwM2MyZmVlMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyMmRjOTY1ZDNiNDMyOGM4NDk4YTI5ODRlNzRhZWMzMzUxMGQ3YzYzNWI2OTE2NTllYWM4YjM2MWM3ZGI4OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4YTMwYzllZDI4YjQ1ZDk0Y2EzNDZiOTExY2YxZjcyOWEzYmY0ZTBhNTM3ODI2NjA0MGM0ZjVhNmYxYTU5ZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_792e15702bcf4c26ad8a3ea7dce3e617",
+      "statement": "RepairModeFor gives full repair under the project marker or a legacy .gitignore block, personal repair under a personal marker, and no repository writes when off, opted out or unreadable; the MCP server skips repair entirely where ethos is off.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/ensure.go#L78-L122",
+          "version": "repo-lines-v1:sha256:5cdcf5c21a5ad624f905505c4c10d9f5f8ae2a8a7a77a452de8cb85ec67e1a69:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZjc4ZjVmNTEzYzk4ZWRkNjhmYTdmZTJmZGRiNDIxZTc4MzgzMTk3MDYzM2Y2MzAxYzg4MmMwM2ZmYzM3M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMzYwOWM0NTczMDJhNDk2YzVlNGNkMWE4NTNkZWYzYzZhNTA5ZWJmYzFjMjU3NzE0YTU5ZWMyOTg3YzhmODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3NTc3MDE1YTE4NGUyNjhiZDdhYjM3YWI3MzI2ZTc0ODExY2U4NzZhMWYzNjdkZmMyZmNmM2M1ZDlhOTczYzEifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/mode.go#L10-L51",
+          "version": "repo-lines-v1:sha256:25495ae4a1fa249a2368cf770d8a6312da1e7af0f1b6a93d189cc7154b77fd96:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlMzI5NjM4YzU4OGFmNTI2NmEzNjRiOTNkZGJjMWFjOTc3OWFjZmM5NGI5ZjA2OWRkODZjYTg5MjRjZjA1NWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMjQwNGVmOTg3NWI3ZTYyMmU4OTlhZDRiODM1Y2EyNjVlMGY0N2IyZGVlNjliODFkZTNmZTE2MzIwYzM0OGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a8ebc1b52174093a4ec873fe3d90d1d",
+      "statement": "Residuals are settled or actionable, actionable residuals must carry an action, and they are recorded in the stamp so doctor can show them.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/autorepair.go#L85-L204",
+          "version": "repo-lines-v1:sha256:cd83d2a33e73c4ae5ac709c199dfbcdcf2b70f3cc2d638fc94e651d07a14ea77:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5YjY5MTYzZTcxMjZjY2E1NzIyODdiMWJjYWExOWUzN2E5MWIzYWRhYjVkMDliZmUzZGM0MWFhOWJiZDk1YTZmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwM2I2YTQ2NjFmYTJmY2I1YzNkYWJmMjYyMzk3ODhiNTdkYWY0ODdlZTZlNjdiOWRmYjQ2M2NjYjcxYjYzZGQ5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlMzMzMjc4ZDY5NGY1MTlkYzE2M2ViZTZkMWMyZjE0M2EwZTMwYzBmYWE1MGY1ZTM0YzJkNGUwN2MyNjhhNGEwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_e421544973ac49a7bd8096038fe6edb7",
+      "statement": "The repair package deletes only a bounded set of obsolete trace files, comparing each file's digest under lock, and never migrates data, changes mission authority or writes the git index.",
+      "evidence": [
+        {
+          "resource": "repo://internal/repair/repair.go#L1-L40",
+          "version": "repo-lines-v1:sha256:3b3d3f4a981e467dc5428dbeb284d81e574ba5abcf11a853a72809a1866ee036:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMzA4NDYxYTA5YjExYzU4NmMwNWVmY2U2NzUxYTcwMTk5ZDA2MzZlMzdmYTc2Yzg5MTQyNzE5MWVkZDI2ZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1ZGQyOTU4MDg0NzYxZjEzZGI2MGNjMWE0MDQ2YzlmZDE5MzJhNTgxNjIwZmRlZWIxNzA0OWZkOGI1NzM1YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkZWFiZWFhZTlhNmVhNzNhN2IzOTQyMjBhY2M2NjBkYmJiMDRmYmNhOWMwZDUxOTA1NmZjMDE0MGJiYTc5ZWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1c2feabfadf24198befb85066220754f",
+      "statement": "Session start calls autorepair.SessionStart after taking the global repair lock without waiting, skipping on a busy lock, and runs the sessions step then corrupt-chunks when a repository is located.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L201-L227",
+          "version": "repo-lines-v1:sha256:0897145e8aa4a742a943944914fd0656bda5071c87ccce42448769d1f02b6c6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNjU0MjE5NDRhNWE3YTM1OTU2ZWNjZDAxZDE4YWYzOWMzOWYwNTVkOTAxYjU1NjEwMzA5NDAzMjBkZTY2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2N2RlMGFmYmU3ZWVkMWY0ZjdhZDE3MWM2ZmM3NzY0MzY2NTM1NzU2NGZjODlhYjExM2FhYWJlZmQxNTY5M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1Y2IwNDljY2U0Y2I3OTc3ODI5NGRhZGU2Y2QxMDMzZWIxZmI5MjM5MGFkZDQwN2M4OGM5MGVkMjkwNTM2YmIifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/step_sessions.go#L30-L54",
+          "version": "repo-lines-v1:sha256:003dd1abd888da8f38387511c502c77e98e416e9a62541d629a596bf1bf98ab8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlMzg1NjU1NGE1NDRkYTk0YmY4ZmZlZDIyYTg4NGI5OTc2M2JkZGY4NmUyYzY4ZTc0ODFjZmE0NzRmNDkyOGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlYzE3ZjJlYjU5NzE5MmQwYzljOTk3MDRhNmYwMWJlMDIxNDNhMTQ0N2ZlYWY0ZDk1MDU5OTI3YWJmZTExNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNTYzNGUzNDU4OTY3M2I0MWQxYWJkODViMGQyYTZlMDEyNGY2MWI5ZjA2NDFiM2VlN2M2YmJlNjllZGI1ZjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_999da3e78f7a4449811c9f9c1909805d",
+      "statement": "Pre-commit calls autorepair.PreCommit without a repair lock: it unstages every .punt-labs/local/ path from the committing index, runs live-tails and hook-sections, logs step failures, and returns an error only when unstaging fails, which blocks the commit.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook_precommit.go#L105-L114",
+          "version": "repo-lines-v1:sha256:3330b084947a6277d2a79bc2b205543878e6c7dabdd3d938dc7d2806cdd37d9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNjQxODBkMzhiY2NiZjUyMzJmMzA2YmQwZTlmZWY2MzEyMWQ4Y2E5NGRmY2Q2M2RhY2EwYzU1ZmExMzNiM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1ZmRkZjk3NDhhNGUwZmIwZWY3ZTkyYTVhOGQ1ZTAxMGQ3NTFiNjgyNGU5ODk5NmZhMDZkYjQ3ZGRhM2NmNDgifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/precommit.go#L12-L55",
+          "version": "repo-lines-v1:sha256:8034166b8624890da487c5f3eff17db0b55c9d72dafcd3fa52b61d18ecb5e508:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMzg3YTZiMTcxNTVkNjA4Mjg5NmU4MjZjYWU5OTMzMzU2NTMzMGJjNGUxMzY1MDRkNTgwOTcxNWMyZjVkMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMGMzYmE4NDQ2MzczMzA1NTJmZjkzYWI5MWM0MjAxMGZhOTE3MWQ0MWMxYWNhYmE0MGIyMzRkYzViMTRkMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MWI4ZjMyNzU4Zjg3MWVkY2E2NjllMzk3YTY4MzFkMTdhZTJjNDM2MGEzMzBkMmQ4ZjlkMTE3ZTlmMjU5MDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33b0ccf409c44e2c95a850cd8d520506",
+      "statement": "CheapPass has no production caller; its doc comment naming the hooks is stale.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L201-L227",
+          "version": "repo-lines-v1:sha256:0897145e8aa4a742a943944914fd0656bda5071c87ccce42448769d1f02b6c6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNjU0MjE5NDRhNWE3YTM1OTU2ZWNjZDAxZDE4YWYzOWMzOWYwNTVkOTAxYjU1NjEwMzA5NDAzMjBkZTY2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2N2RlMGFmYmU3ZWVkMWY0ZjdhZDE3MWM2ZmM3NzY0MzY2NTM1NzU2NGZjODlhYjExM2FhYWJlZmQxNTY5M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1Y2IwNDljY2U0Y2I3OTc3ODI5NGRhZGU2Y2QxMDMzZWIxZmI5MjM5MGFkZDQwN2M4OGM5MGVkMjkwNTM2YmIifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/engine.go#L307-L327",
+          "version": "repo-lines-v1:sha256:eebf784c85eadc1d36c92015775c437b95e61ac6ce33d09378964e96f1564542:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlYTcwY2VlMjQ4OGQwOGRmNWIzYWUwYzMxOWM2ZGIwZWNkZDNkZTFhZGM1ZTczN2M3ZjA4MzgyNTQyYTU0Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlNjAwZDcyNzc3MjAzNjhhZDdiZDVlN2M3NWNiZTIyYTNjYzA4MGVmZGY0NTQ0ZTRiNzQ5MzFiOGIxMWYwMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiZTAzNDVmOTExOTI3Yzc5NjUzNjcwMmQxMzNkNGEzZmZhODExZjNmZDdjMjRmN2IyNGRlYjhmNzZjNzhmYzYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T14:07:37.229Z"
+  }
+}

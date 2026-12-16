@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:28d2a8fb1bc31b00e774d27152cb0a348208a12cd09ca8ab1c42084a398a3be0",
+  "claims": [
+    {
+      "id": "claim_27ab4f2726f64f7c909c0ff0d564e306",
+      "statement": "Effective enablement is decided by the first present marker in the order project opt-out, local disabled, project enabled, local enabled; no marker means off.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/enablement.go#L8-L52",
+          "version": "repo-lines-v1:sha256:2bd3d563ffbbad0305f0395d4871e979f2673198ee35b59e762c59f3de011816:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZDk4NmIwZGY3ZTljNDdhYTc4MmIwNjYwOTQ2OWJjOGVlY2E0NzYxMmI4MzhjZjgyOWRkYTRiY2RkZDMzMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNWRlNjczOTBjZTMyYmZmZWYwZGU5NjRjMWM3MjAwOTk1ZDY4Y2EzZWVjYWRlYjNkZDA5Yjg3MmE1NGViNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxMzhhY2ViODVkZWNlNGJhZDg0YWJhNGM3MjQ0ZjVmYTRlYWQ4OTVmN2YyNDI3M2ViOWRhZmYxNjUyNjFiNTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c814a7ee519048d4a518118a1e23ed73",
+      "statement": "ethos enable defaults to local scope, which writes a gitignored guide, an import in CLAUDE.local.md and rules in .claude/settings.local.json; --scope project commits the integration and chains git hooks; --refresh and --agents-only are mutually exclusive.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/enable.go#L14-L78",
+          "version": "repo-lines-v1:sha256:5acb8ab5d2318b951d4349f1516e1a1f785cf7487de5f04f80cfcd6fd9537c8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2MWE2NWU5NjQxZDBhN2FkOTY3MWUwZDI1OGQzZmNmMmUyYzlmZmQ5N2EyZTA4ZTRiNmQ5ZTk4NjNhZTM4MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMWNlZTliZDJhY2ZlNGY3ZTc3ZmU3ZDU2NjIyZWI5ODUzOWI5YTUyNGY1OWIxNTk4MWIzMTdmYjI0ZGRlMDcifQ"
+        },
+        {
+          "resource": "repo://internal/enable/local.go#L20-L27",
+          "version": "repo-lines-v1:sha256:ed8d1596190ea08eb60cd06da9337e2bab60c964573697d7235643f69d2a6caa:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBkOTg2YjBkZjdlOWM0N2FhNzgyYjA2NjA5NDY5YmM4ZWVjYTQ3NjEyYjgzOGNmODI5ZGRhNGJjZGRkMzMyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjRkNDc5ODRhYjgzYzE3NDQ5ZjdhZDIxMDRiZGRmMWEwMzFiMmQ1NmZjMDE4MTczZjIxN2EyZWY2MGM0ODA0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2EyNDA0ZWY5ODc1YjdlNjIyZTg5OWFkNGI4MzVjYTI2NWUwZjQ3YjJkZWU2OWI4MWRlM2ZlMTYzMjBjMzQ4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGExZWExZTc3NGEyNjg5NmE2MWM0ZGQ2NWI1NWYxOTQyYjBlZjEwNWIxM2FkZWQ3MzhhZGRlN2YxZTllYTcyYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee8d73dfbff24ceea461cf13aa3d2c23",
+      "statement": "Project enable refuses before writing when the checkout has no hooks directory, .punt-labs/ethos is a gitlink, the project is opted out without clear-opt-out, the marker is not a regular file, CLAUDE.md ends in an unclosed fence, settings cannot accept the rules, or legacy ignore rules fail preflight.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L127-L188",
+          "version": "repo-lines-v1:sha256:7725223d19f6ee0b7799a6eeba4a2ed6fccac67d1245a8b3da37938511f1081f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNzkwMTY1MTFhNGMyMzk2MmYzNDE1YzVjYjE4ZTRiYTEwOTQ5MmEzZTUzMjM3ZDhhM2IyOTE0MGIxNzczNGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhNzM5OTFkZTg0YmQwNzk2NWRlY2Y5NzNiNzc5NmUxOWVkZTNhNmFmYzYwZGViMWE5Y2E2ODM2Yzc0NWY2ODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiZDJkZTkyMDFlNzA4ZDU2MmNiZTczYzY1ZjNmNTJlMWFhNmRkNGViNzBhM2Y5ZDgwZjQzM2EyY2QyZjNiZjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5a5fd2ce7744ae58be31f26b260e10e",
+      "statement": "Project enable deposits the guide, chains git hooks, protects and verifies the local zone in .gitignore in both checkout and store, adds the CLAUDE.md import and settings rules, and writes the enabled marker last inside a rollback transaction.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L190-L353",
+          "version": "repo-lines-v1:sha256:80fe62200255f8301571b340739ca2f0f0be56acc0a0302f54c29b836353d76a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiODhkYzMxNzMxY2ZhMTg3NGVjMGZhN2I4YzUyMzNlMGIxMzBmYzkyODNjNjc0OTcyOTg0ZThhYTUzOGNlZTk5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2N2NkYTgyZGE2MDYyMzhlMDVlNjIzOTk1NjljNWVlMDM5OTM0MTk2NDhhZTVkNDNhMmJmOGNkNjM0N2Y4MjYzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMmYyZmY1ZmVlYzYwZjU4N2M4ZmFlNGU4N2Y4MDlhNjYxY2ZmZWQ2YjQ3YWFlNWY2ZDZhMjY1M2FhODk1MmVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlOTZjNDI1YjY4N2YwYjA4OGMwMTMyYjIwMTE4ZDNmOWQ0ZjIzOTM5YmZjZmQyNzk5NTFjZjRlMDRjYWFiYmZmIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_0eaea812a7ca4ad9aa6361dc5fad7f86",
+      "statement": "The project permission rules are Bash(ethos:*), mcp__plugin_ethos_self__* and Skill(ethos:*), and the import line is @.punt-labs/ethos/CLAUDE.md.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L51-L53",
+          "version": "repo-lines-v1:sha256:cca12bfe7685baeae3a947dcd02489b8081f6cb6c21a6c30068bb582cb83c626:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzU2MGJkY2FjNjkyZTc1Yzc2NGI1MWNmNGJkMjkxNTEzZmZjZjdjNmRiYzkzOGY5MzI3ZWY1NTYwZDc0MTU5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRjZmIxNDRhNWIyNmNkYTg1YmE1NGEzMmM3NmVmYTJiMDFiYzljNDAwN2EwYzc1NjcyMDkzNWU4NzZlYTJkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGMyYmIzM2M4ODkzY2MwNjFiNWQyOWZiOTVjYzdlZWIzNTMzZWZjODBkN2E3YmMzNzZjYTYxOTkxOTBjN2ZjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIwNGQxNWNhODY5ZDBhZDI4NzkwZjg0Mjc4ZTNiYmEwY2FiMmNmOTQ2OWYwNDk0Yjc2ZDZjMDJiNjZhNWU1OCJ9"
+        },
+        {
+          "resource": "repo://internal/enable/permissions.go#L4-L10",
+          "version": "repo-lines-v1:sha256:45a0a8138b4455aa1b272d3cb6da8a735b0018442540c3853563fe0b0069eb99:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTllZTdjODM0MjZmMzcxODU4ZDEyMGE5MDU2ZmM2MDg3ZDE2ODVkNjRlY2Q5MzYzOWY0ZWVlMWQyMmIzYjQ1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTE4ZDA3YjVhOWVkYTk5OWYzMzUwYjNkNzdkNDQ5YzRkYTUyOTI2ZjJiMTg4MzRlNTBkNjQ0ZDlkYjZmZjU0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY5ODJkZDMyZTc0ZDc5Yzg1NDQ2YzMzZmY3ZTY3YjJiNzEwYTgzYTk0MzQ1NDQyZGVmMGJlMTM5YjcxZTBkYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bdf3d97749ea443aa1a3958c0d57dae0",
+      "statement": "Disable removes the import, marker and hook sections and the ethos permission rules and legacy env entries from .claude/settings.json, leaves the guide and data dormant, runs no final seal, and refuses while a sibling worktree is enabled unless forced.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L367-L399",
+          "version": "repo-lines-v1:sha256:f0d764d6a8c3af4abc860f3fed3976c535dd68c6dbc1642a6c6bf2e12e148795:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YzQ0YThkZGYxNWM1ODM4YmRmMmQ5MjFkOTczOTc3M2E1ZDEwYjI3M2QwYjM3MDE2YzYwNDJmZGI2MTc5NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWI0OWRjNzJmNjMyNjNkYzRmODFkZDIxZGYzZWRiZmU2NWU5NjVlN2FmMjhjNDM4OGFmMjc0NThlZTYwY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzMzdjZTNjODkxOTIxMDY1MzdiNjFhZTljNWNkNTU3ZDQxMWIwNDI2ZTgzYzk5MTUzZTRmYzM5NjQyZjFjZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ZDUwODhiYTZjNjQxY2Q2ZjhiZDE5Y2M1MGUxZDMxYTY5MzgyNGJkMzY5YjQ0M2I0MTYyZWQ4MzY1NjM5NjQifQ"
+        },
+        {
+          "resource": "repo://internal/enable/enable.go#L456-L471",
+          "version": "repo-lines-v1:sha256:e7b66eb82713dba7ed8d788edf13b22484f06c09db78bc11a3cbd8434be3f071:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NTA4NTk4ZWFkZWVlN2ViYmRlNzdiZmZlYWM3YmQ5NWEwODcwM2Y1OWNjNjdiNzgyZTU4MTI2MTFlMTMzNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiODk3ZGUwYzFhODU4NDIyNDIwNTNiOTZjMDBiMzlkMzdlMTNlOTFkNjkyYjkyNDBjZWYyOTkwOTIzYzFjNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzN2RiMmJiMWJiZDk3MWQ4NDAwMjkzZmI5YjFhZTg4Y2VjMzg4NjYzOWZmMTVlYmFlMDYzZDcxMWVkMThjNjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e045bb71f1a42b7be609f235767e28c",
+      "statement": "The CLAUDE.md writer holds an exclusive lock, writes atomically, preserves bytes and line endings, matches idempotently, excludes code blocks, resolves symlinks and preserves mode, without knowing the ethos import string.",
+      "evidence": [
+        {
+          "resource": "repo://internal/claudemd/claudemd.go#L1-L10",
+          "version": "repo-lines-v1:sha256:6485ae5114eb43d134be0175a73c6cfbcb538dea99425bc8db73f1da9688c895:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlNDQ0ZmQ2YTIzN2YzMDQ5NWEyMTkyMDIzOWUwYmUxNGM2MzAzMzRiYjVkMGIxMWZhZTAwMTgyZmNiNmRlNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhOTkyNTc5YjllN2E0MjExMmYzMWFhZTZmMzE1M2ZjMjU4YjgzYTdjNjZmM2FhYjgxNjE1YjYwOTM5ODk1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyYzk0ZDZlYzk0NjYxYzY2NjU2OWZiZjMyYzExN2JkMWVlMDY1NTE0YmY1MjdiZjRjNzlmZTljNjdiNjhkZjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_836ebf2188264243a73b62c74e52ef8a",
+      "statement": "The git hook chainer coexists with existing hook content using marker sections, skips non-shell hooks, ignores marker-shaped lines inside here-documents, and refuses to strip a section lacking the ethos fingerprint.",
+      "evidence": [
+        {
+          "resource": "repo://internal/githook/githook.go#L1-L15",
+          "version": "repo-lines-v1:sha256:fc194b1d5c77fbcd997c76a2a49e8dc4a420aa6f28a20038166fba3739ebf983:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNGRhY2NlZWEwOGIyZWI5YmJmODU2NWM0NTdiZDg3NGUzZGM4NmNiY2ZhYjNmMGM4MTk3MDk2YjViM2I1NzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMGQyZWYwYTBlYmZiMWUxNjk4NDgyMmNlOWY1NjQ0ZmZiZjYwZTdjYzNmN2E2ZGE2OWNhNDNlM2M3NGRlNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1NTgwZTkxNmUyOTc2ZjlkMWFhM2Q4NzUxZmViZDM5ZDBkNzA5MGJkYzliZjkxMTdmZGM0MTQxMTc0Y2JhYTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c7366f3c7a0498583273785950bbb01",
+      "statement": "Seed deploys embedded roles, talents, personalities, writing styles, archetypes, pipelines, READMEs and bundles to the destination root, review agents to the repository's .claude/agents when an agents root is given, and retires flat skill copies.",
+      "evidence": [
+        {
+          "resource": "repo://internal/seed/seed.go#L87-L200",
+          "version": "repo-lines-v1:sha256:31f5652c10383a8b8345922d4c1fbf7e1a860265bf641041433eeda7d22d890b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OTE4NjkyNTAwMWU2Nzc4MjIzZTE2MWIxOWQ1OGY0ZDNhZjg2YTk5ZTJmMTk2ZTU0NTAzN2JlMTMwYTlhZDIxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzYzliZmUyYWZmYTNiNzY0YzU0Mzg5ZTQ1YmFiZjMwZTJlYWEzZGNiY2I2YjlmMWJkNjNiZDcxYWNhNWUzYjkzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNjQzM2M5NjhiYzYyNWJlNzFkOGFjYWEzNWJmODYwZTAxYjEzNThiMjc5N2I5NTZmNGMzZWM5MGI4MzIyNTY0In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_140bce09af7043e0b1edbe0e5611bce3",
+      "statement": "Seed upgrades only manifest-tracked unchanged files, preserves user-edited and untracked files unless forced, limits additive key repair to archetypes, and stops before writing when the manifest is unreadable.",
+      "evidence": [
+        {
+          "resource": "repo://internal/seed/seed.go#L109-L162",
+          "version": "repo-lines-v1:sha256:fe7a2d5ea3c42f0ae52037bab7537ffe32beb10c912e7f97aa261a4f1ead1b9c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZmI3YTkwZWE0YzBmYjFkYWQzY2MyODFlZDRkM2VjMGMzZjEyNGVlZWVlZGQ1ZGFlNDRhZDA5Y2ZmMTYzYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliMTYzMTU0NDVjMzYyZWFhZWFlMmM0MTg2NjAxYmFlNjI0ZGI3NWM0ODkxNzllYTAxNGMxZmJlMGM0ODhhMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkNmQ2YzgwOWI2NzA3OTIyMTljZTg2N2JkN2M0MTg1NGY4MmI1MDE2NDY3MjM3M2IwNjE1ZTgzMjQ0YWRmNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyYWQ1ZGUxMDZiOTI0NjE2NTI0NTYxMmZlNDY3ZDA1YWM3OGE1NGM4OGNmMWNmZWFkODE3NzI3ODQxYjIwNmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d84d56c6df0e4bd69776a71420409b04",
+      "statement": "A new marker is written only after deposit and protection complete; a preexisting marker is not proof of protection and is not removed when re-enable fails.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L265-L270",
+          "version": "repo-lines-v1:sha256:fa1b5a79777a53be50dcce45c5aa2ce2940293ea766aa03508a7f48e0896643f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjNDVlZjgzMjM0ZjFiMmI1NzYzODViMjIxZDU3NGVlNTRmNGIxNDIxNDBmMjU0Nzc1NjU4YzEzOGRmZWU0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM5OWNkNTJkMDdiZmJlNmMwOWViNTU0MWRjYmMyNjkxYTE2YjNhMjNlNWZmZjIxOTYyZGE2ODQzYzgxMmFjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5NzMyNTExMGFkMWU1ODRhYWJkNTdlZTVlZTE4ZmI5YmU1MWU1YjRiYzEwYTdiNWRhMGI2ODk3OTc0Zjg3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmIyYzM3NTVkOGY5MTMzZTgzYTY4ZWJlZmJkNTViODJmNDJkYWZlZDIwODRlOTFmZTZlNjFjMDM4ZThiMDBlNyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T14:07:37.229Z"
+  }
+}

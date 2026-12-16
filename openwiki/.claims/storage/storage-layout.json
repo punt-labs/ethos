@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:205bfcfb39e7c9d37a07b766ffa5240c6acada2ce25c72746bc95eb5284dc24c",
+  "claims": [
+    {
+      "id": "claim_c2645e408c034703990f60f622fba9d7",
+      "statement": "S is the canonical store root resolved through git's common directory and C is the invoking or committing checkout; they differ in a linked worktree, where dispatched missions write records into S and reach C only through mission publish.",
+      "evidence": [
+        {
+          "resource": "repo://docs/storage-layout.md#L12-L40",
+          "version": "repo-lines-v1:sha256:0e1ccd7425d59d37f1053a90dbea4333fd2741de03109861b51e35fb860aa6e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3MWIxZTA1OWI0NDg1MDkzYzY5MjljNzJjMzc1MTFkNjdmNDExOTk4YmZjYzQ5YmI5MzM3NTgxMjJhNzZmOWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxY2ExMTZiZTkyOWE5MzY4ZjdhZTMwZDlkMWUyOTRiZTFmZDcxNTUwNGRiZWVlOWFjNzcwNTMxYWRiYzdiZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxMzljNDBiMGQ2MjIxOWZkMjlmNzVjZjE3ZTc1NWFlYWE1NjNjNTNkNjYxNDA1ZDQxYTdjMjc0Y2Q4MWM3MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4OTIyMTI3NzE3ZjhhZTFmY2EzZTlkNzMzY2U1ZjRkNjAwYmRkNTBhNTYxOWQ1MDczMWI1OGM1OTc4N2VkMmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b38f5fb28e3a4b51809857414372c5c3",
+      "statement": "The resolver locates the repository with git rev-parse --show-toplevel --absolute-git-dir --git-common-dir, falls back to hand rules when git does not answer with three paths, and refuses a damaged .git that git walked past.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/resolve.go#L1027-L1074",
+          "version": "repo-lines-v1:sha256:13d76ad34af190f9236aac7ec9dbbb7738979f90bc7e3b76b82c4c0921e03d7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1NzEwYmJjMjY5ZGRiMWYzZjNkOTQwNDM1YzNlNDYzNDZjMDVhNmVjOGVhOGQzNTVjM2VkNzExYzZjMmM0ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwOTAyM2NmYmMzMDRiOTk5MDFiNzZjMDhiOGNhYWM1NzI0YmMyZmE4YzQwYWM1NjE4MTk0NWViNWI5Y2RmYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllYWFjNjk5YmQ3NDZlOTk1ZjA5YTY0NGVkODQwYjI3YTgyMmU3MTZjODUxZTk4NGM2YTA1OTQ1N2FjYjE4MGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2bc2cc0016ce4fea8305447c4af56ee3",
+      "statement": "A CLI command locates the repository once in the root PersistentPreRunE; a failed lookup is an error in the located value, store commands are refused, and only global-only or failure-reporting command classes run on global stores.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/roots.go#L17-L51",
+          "version": "repo-lines-v1:sha256:8a746f3f6d71a9520493981a7f5d84907a8f3c023066c0c6d970a38eef2f1361:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjNzAxNmY1NGYwMjA5YjNmMjY1Y2M5Y2QwMDNhZDlhNTBhMDFjZjViZGU0MGIzYjdmOTM0ZGY2NGY2NTVmYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1ODgxNmM1MzM1MDY5YjJlMDg3N2UwYTZiODMzZjU4YzgwN2UwMGFmMzk5MDlkODk2NzVmN2Y2N2E3NWM0NDUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_aaae0dd6b6284d9f81b8ce02c776a7de",
+      "statement": "layout.Policy derives the record root S/.punt-labs/ethos, the local root S/.punt-labs/local/ethos, the trace archive and tmp directories under the local root, and the checkout record root C/.punt-labs/ethos used only for publication.",
+      "evidence": [
+        {
+          "resource": "repo://internal/layout/policy.go#L59-L102",
+          "version": "repo-lines-v1:sha256:5f9c606cc3018f2c5af587248121bd7b0f72be7d21b894c5a8f7d625017fd6f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxZTIxMzU1MTQ0ODUyMWNhNTljZTIyZTEwNmNmMGUxOTFjZDY3NzFiODJkNjIyZWZiYWUwZWZlNTAzZTc2OTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0MDgxZWY4M2I2MjViOTQ0ZjQ2Y2JjZTYzZDM1NDY2OTE1NTY4ODVjMzc0MTRiNzcyMmIyYWFjZDcyZWQwNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5MWZiOTgwY2UwN2U0ZDc2MDU5NDg3NjdjZTdjZjVjMWMzOTBiNTBiYzA2M2FmMmU3ZjJkNDMzMmI5YzdhMjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d69bb46fe8245178e390ea4810770c9",
+      "statement": "Recording mode is blame or full; a policy with any other mode is rejected at construction.",
+      "evidence": [
+        {
+          "resource": "repo://internal/layout/policy.go#L10-L57",
+          "version": "repo-lines-v1:sha256:0ed798ec1a24bc8865454ee6e3761304ccbd746270d8c64637dc86d622ac99ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZDIwMzhhOGUxZjkwMmQ2OWI1NjJjODg0NmQ2OTg5NjcwMzEyNGJhZDhkMmI2OGQyOThlYjdiMTY1ODJlMjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3Y2M2YzA1ZDdmNDkzYzhhZmM2YzVjNGE5NDFhYmFiMDc3ZjRiNWQ4NGYyYmJmMmY5MzUyZmUzYTJjN2YzY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNWRlNjczOTBjZTMyYmZmZWYwZGU5NjRjMWM3MjAwOTk1ZDY4Y2EzZWVjYWRlYjNkZDA5Yjg3MmE1NGViNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0NWM3MzQ3N2ZkOTAzZmIyODViNmRlMGU5Zjk0M2E3MzY1ZDE2ZTAyMzM1ZTBlYWMwYjVlZjJiYzNlYWYyMzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a82b5c31af64b8caac5f20ad9ca166f",
+      "statement": "Under blame trace stays local and sealing does not touch the index; full keeps the same local trace and adds eligible publication copies into C, with eligibility per immutable entry and mode switches affecting only future eligibility.",
+      "evidence": [
+        {
+          "resource": "repo://docs/storage-layout.md#L146-L170",
+          "version": "repo-lines-v1:sha256:e7297f0c974929222e87bf4bbb23d7710d7b631c98d4d4e3410a3ff08a6584ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3NWNjNmI5YTI0YmUzOWZjY2ExNTEwMDlhZDg5YWI5MWMwMjdhMDhiZGQ5NmM4MWY2MWNkZGJkMzc0OWEwZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllNjVhNGQ1NTM3ZWQ2MjM2OGQ4MzA1OWM3MTM2ZTM1NmY4NDVmNTliNzEyNTYwODQzNDJjNTIyZGI3YTMxNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3NjM1ZmQ4Nzc5NmVmOThhMWQ4MmE2YTYzZDNkMTFlZDM1MmJmOWQzZDc3ZDgyMzJkNDY1ZjRkZGNjNTE4YjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiMDE5YTI3NGYzMzFhNDUxZmJiYWFkY2M4OTc5ODIzMjVkYTRmMzhiZDVjMzg3MTdlNjkyMjg0MWYxMDA3OGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bceff260115046a9b96945cab4cebeb7",
+      "statement": "Lock paths are S/.punt-labs/local/ethos/locks/<domain>/<sha256 of key>.lock with a validated slug domain, independent of mode and checkout; shared host files use a .<name>.punt-import.lock beside the file.",
+      "evidence": [
+        {
+          "resource": "repo://internal/layout/policy.go#L104-L135",
+          "version": "repo-lines-v1:sha256:c40668fe0e453287d51774f6472554bc1b20546700ad83b712c5138e9ad5040b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2OGVmNjllZGZjNjA3NDk0NTI2ZDA3ZmU4ODcyNmMwZjc4MzEyZTkzM2IxYTUzNTA4NGYwMjM3MTEzZTQ1ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0Yjg1NTc3NTMzOTM0NDk2ZGI4YTM2MGRlY2Y3NzMyNWQwZDgzMDljZGU2ZTBkYTQ4NjI5OWY0ZjFkYjNmN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MDNkYzgzMTY0Zjc0N2NlZWY3NjFkNTRmZWVlY2M4YTlmODY1ZWNlNTU4YmYyNjc4NDAzNzJhYmU2NzI4ODQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a12e293a7a54147ae18e6793a1053c8",
+      "statement": "Cross-device rename refuses with the previous target intact and there is no adjacent-temporary or copy-over fallback.",
+      "evidence": [
+        {
+          "resource": "repo://docs/storage-layout.md#L42-L47",
+          "version": "repo-lines-v1:sha256:b3842d83c85eb38870222cb45f1c9eb436f9197f1ff032b01a7130e72e93e8d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDliMDE2YjdlMzI2YjNhZjc4YTQzMWYyYjM2Nzc0MDRmNmQ0NGI0YjE2ZTRlMjU4YmY1ZTdhZDdlNDJkOThlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg1NmU3ZTE0ZDgwOTI1ZDM4N2I5MGExYjY5NmE4YWQ3YjFiNjk5ZmVhMmJjMTI1MjMzMTA4YzNlNDQyYjVkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY3OTEwNGU2NDY2NTcyMzAyZjkzM2ZiM2UxNjgxYTYzZTg5YmQ4MGM4NTIxYWUzMzRhNjY2NjUxM2JmMTM4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGNkMTEzMWI2NmFiZDdmMWZmMDEwZDE1ODJlMWYyNmIyZDI2ZjY2M2EyNzFmZjE0ZGIwZTA2ZGNjNGE1MTg0OSJ9"
+        },
+        {
+          "resource": "repo://internal/layout/policy.go#L95-L102",
+          "version": "repo-lines-v1:sha256:c1002d5fa90f7e9d33472fadc0208077fd7da2d2f6b12d6acdc45981dceb5ca8:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWRiN2U5OWJkNzdhN2M4ZTc4MDFkYTdiY2VjOTRkMDU0ZjVmMWYzODE5ODYyNTRkMzUyNzI4Y2U3YmE3ZDQ2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTdlMWJmYmYyMTM3Y2EwZDA2N2M3ZjVkYTM0M2NjODZiYzc2M2FjZjZmYjExOGE1NmU0OGE1NDgxMjRiZTc0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTkxZmI5ODBjZTA3ZTRkNzYwNTk0ODc2N2NlN2NmNWMxYzM5MGI1MGJjMDYzYWYyZTdmMmQ0MzMyYjljN2EyMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_25f33d6c4e7e477ab165ecdebf96b058",
+      "statement": "gitenv bounds every git command at 10 seconds and reports a hung git as ErrTimeout.",
+      "evidence": [
+        {
+          "resource": "repo://internal/gitenv/gitenv.go#L24-L58",
+          "version": "repo-lines-v1:sha256:6979f5a09999b65929848189305f48b94f1ffb5892663fde503dab009a70a32b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0MTU3NzIxMzgwZmRmZDVlY2JiZTcyMzdkNjkxMTdkNjgyZjIyMzZkNDU1MGFiNTIxNTNlYWUzZTY3MDM2MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5NjRlMjYzZTgyN2VkODBmNWZmYTdkMjQ3NTY5ZjhlZGNkOTI2YmI4M2I4ZmY0NTc4OGRiOWU0MGI2ZmM2Y2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5ZWRkNzJiYTZiNDAwODNjZTk1MjY5ZmE1NmZjZjNhYzFiZDk4MjIxYWE2NjIxYTY4M2Y3ZDU2MzJiYjIxZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyMDUxMWNjNWE3YjgzZTc4NjRlZTQyYWQxNGFkN2YwMDg5MGRkOTA0ZjJlNTcyZDk2YTdlNTI0NmZjOWQ4YTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ab03f99d7d264770926fa7f7d7550200",
+      "statement": "Parsed removes repository-local git variables and trace variables and forces the C locale so git discovers the repository from its directory and its English messages match; Inherited keeps GIT_DIR and GIT_INDEX_FILE for the pre-commit seal.",
+      "evidence": [
+        {
+          "resource": "repo://internal/gitenv/gitenv.go#L258-L350",
+          "version": "repo-lines-v1:sha256:cb4fad2e017690b2f41b53cf464955a71333da3062cc56bf4693a7bfdc77989d:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNmEwZDI5YTlhOWE3OGY2MTI5OWUwNGM5ZmFjM2FlZTVkN2Q0MGFjZjQzNzFkN2RmODk1NmJhZWMwMDU4MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhNTFmYWYwMzFlOWQ4ZWM0MmRmZGQyMDFjZTM0MTU4YzM2ZGZmYmY5OTk2NmQ1NTY2MzFiYTc0ZGJmMjFmMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxNWI0NWUxOTNkMTcxOTFiNWIyMDQ3YTNlMGJhNjFiYzAyNjM4OGIyY2RiNTc3ZDMxNzJiNWQxN2MzOGYzYzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b7258c639334a21a897c775be142142",
+      "statement": "ActualIndexEnv keeps the caller's GIT_INDEX_FILE verbatim, rejecting an empty value, so publication targets the index actually being committed.",
+      "evidence": [
+        {
+          "resource": "repo://internal/gitenv/index.go#L28-L42",
+          "version": "repo-lines-v1:sha256:acb0059811a831ba22de472bca163a8c4901be71a64874cfba22a3138c24a885:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxOGFlYjFlOWZiMGMxZmJmODdhMGFiZGNhYzY3Yjk2YWYyYmFmNjRmM2MzY2UyYWFiZDI2NWMzNGUxYTdmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3YTRmMjY4MWZjZTQ2YzI3ZTA0YjVkZWYyNWFlNzY4ZGE3ZGFjYzE4YTc2M2FkYWYxZWU5ODFlNzgwMzYzYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkNTY1YjZjOGZiMTVhZmJmNDZjMDFhNTdlM2Y5YjYzZjkyODJkYTI1ZDgyYTJlYzIzNGZlMjljZTFhOGRlYWMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T13:32:04.349Z"
+  }
+}
