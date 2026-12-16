@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,7 +114,24 @@ func setupCLISubprocessEnv(t *testing.T) *cliSubprocessEnv {
 // conflict — no test here exercises the "under Claude Code via CLAUDE_PID/
 // CLAUDECODE, no explicit session" path through a spawned subprocess.
 func withForcedNotUnderClaudeCode(env []string) []string {
-	return testhelpers.CoverEnv(append(append([]string{}, env...), process.ForceNotUnderClaudeCodeEnv+"=1"))
+	out := append(append([]string{}, env...), process.ForceNotUnderClaudeCodeEnv+"=1")
+	return testhelpers.CoverEnv(withTempCeiling(out))
+}
+
+// withTempCeiling carries the test run's git ceiling into a child built from
+// a fresh environment, unless the caller set its own: a child whose cwd is a
+// temp dir under a TMPDIR inside a checkout must not take that checkout for
+// its own (PL-2233).
+func withTempCeiling(env []string) []string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "GIT_CEILING_DIRECTORIES=") {
+			return env
+		}
+	}
+	if ceiling := os.Getenv("GIT_CEILING_DIRECTORIES"); ceiling != "" {
+		return append(env, "GIT_CEILING_DIRECTORIES="+ceiling)
+	}
+	return env
 }
 
 // runCLI spawns ethosBinary with the given args, waits up to 5 seconds,
