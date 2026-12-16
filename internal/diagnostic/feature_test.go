@@ -26,6 +26,9 @@ func TestHookInputNamesTheEthosSkillTheModelInvokes(t *testing.T) {
 	}
 	require.Equal(t, "skill:optimize-team", featureOf(t, skill("PreToolUse", "ethos:optimize-team")))
 	require.Equal(t, "skill:mission", featureOf(t, skill("PreToolUse", "ethos-dev:mission")))
+	// The model can also invoke a plugin command through the Skill tool.
+	require.Equal(t, "command:team", featureOf(t, skill("PreToolUse", "ethos:team")))
+	require.Equal(t, "command:team", featureOf(t, skill("PreToolUse", "ethos-dev:team-dev")))
 	// Counted once, at PreToolUse: PostToolUse sees the same call again.
 	require.Empty(t, featureOf(t, skill("PostToolUse", "ethos:optimize-team")))
 	// Only skills ethos ships are counted; other plugins' and unknown names are not.
@@ -52,6 +55,10 @@ func TestHookInputNamesTheEthosCommandAPersonTypes(t *testing.T) {
 	}
 	require.Equal(t, "command:identity", featureOf(t, typed("ethos:identity")))
 	require.Equal(t, "command:writing-style", featureOf(t, typed("ethos-dev:writing-style")))
+	// The development plugin ships each command as <name>-dev.md; it counts
+	// under its canonical name, and only in the ethos-dev namespace.
+	require.Equal(t, "command:identity", featureOf(t, typed("ethos-dev:identity-dev")))
+	require.Empty(t, featureOf(t, typed("ethos:identity-dev")))
 	// A typed skill is a skill use, not a command.
 	require.Equal(t, "skill:optimize-team", featureOf(t, typed("ethos:optimize-team")))
 	require.Empty(t, featureOf(t, typed("vox:unmute")))

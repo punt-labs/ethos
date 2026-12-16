@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -108,17 +109,22 @@ func (h *HookInvocation) Feature() string {
 	return h.feature
 }
 
-// ethosFeature matches a skill or command name in either ethos plugin namespace.
-var ethosFeature = regexp.MustCompile(`^ethos(?:-dev)?:([a-z0-9-]{1,64})$`)
+// ethosFeature matches a skill or command name in either ethos plugin
+// namespace; group 1 is the namespace, group 2 the name.
+var ethosFeature = regexp.MustCompile(`^(ethos(?:-dev)?):([a-z0-9-]{1,64})$`)
 
 // featureUsed names the ethos skill or slash command a hook payload shows
 // being used, or "". It reads only the name, never arguments or prompt text,
 // and only names ethos ships, so the result is one of a closed set:
 //
-//   - PreToolUse of the Skill tool: the model invoked a skill. PostToolUse sees
-//     the same call again and is not counted.
+//   - PreToolUse of the Skill tool: the model invoked a skill or a plugin
+//     command. PostToolUse sees the same call again and is not counted.
 //   - UserPromptExpansion of a slash command: a person typed /ethos:<name>,
 //     which is a skill or a command. Typing it does not reach PreToolUse.
+//
+// The development plugin ships each command as <name>-dev.md, so in the
+// ethos-dev namespace a "-dev" suffix is dropped and the use counts under the
+// command's canonical name.
 func featureUsed(input map[string]any) string {
 	event, _ := input["hook_event_name"].(string)
 	var name string
@@ -141,11 +147,15 @@ func featureUsed(input map[string]any) string {
 	if m == nil {
 		return ""
 	}
-	switch {
-	case pluginskill.Is(m[1]):
-		return "skill:" + m[1]
-	case event == "UserPromptExpansion" && plugincommand.Is(m[1]):
-		return "command:" + m[1]
+	namespace, slug := m[1], m[2]
+	if pluginskill.Is(slug) {
+		return "skill:" + slug
+	}
+	if namespace == "ethos-dev" {
+		slug = strings.TrimSuffix(slug, "-dev")
+	}
+	if plugincommand.Is(slug) {
+		return "command:" + slug
 	}
 	return ""
 }
