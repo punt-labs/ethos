@@ -154,6 +154,9 @@ def clean_env(home: Path, tmp: Path, path: str) -> dict[str, str]:
         "GIT_COMMITTER_DATE": "2026-11-04T12:00:00Z",
         "GIT_ALLOW_PROTOCOL": "file", "GIT_TRACE": "0", "GIT_TRACE2": "0",
         "ETHOS_TEST_NOT_UNDER_CLAUDE_CODE": "1",
+        # main() runs the binary with the real home; the marker keeps it from
+        # writing logs or usage records there (PL-2221).
+        "ETHOS_UNDER_TEST": "1",
     }
 
 

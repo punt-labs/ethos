@@ -30,7 +30,9 @@ func loggingProcess(t *testing.T, home, cwd string, args ...string) *exec.Cmd {
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, ethosBinary, args...)
 	cmd.Dir = cwd
-	cmd.Env = withForcedNotUnderClaudeCode([]string{"HOME=" + home, "USER=logging-private-login", "PATH=" + os.Getenv("PATH"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null"})
+	// TMPDIR travels with HOME: a child in a test run records only into a home
+	// inside its temp dir, so it must see the temp dir that holds this home.
+	cmd.Env = withForcedNotUnderClaudeCode([]string{"HOME=" + home, "TMPDIR=" + os.TempDir(), "USER=logging-private-login", "PATH=" + os.Getenv("PATH"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null"})
 	return cmd
 }
 

@@ -150,6 +150,12 @@ jobs:
             fi
           fi
           go test -race -count=1 -timeout 30m -p 2 -coverprofile=coverage.out "${selected[@]}"
+      # The runner's home is a real home that no ethos session uses, so any
+      # ethos log or usage record in it was written by a test (PL-2221). The
+      # base snapshot predates the fix and is not held to it.
+      - name: Tests left the real home's ethos logs and usage records alone
+        if: ${{ !cancelled() && matrix.snapshot != 'base' }}
+        run: bash scripts/check-home-untouched.sh
       - name: Upload shard coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -184,7 +190,7 @@ jobs:
           version: v2.13.1
 
       - name: ShellCheck
-        run: shellcheck plugin/hooks/*.sh install.sh .githooks/* scripts/test-changed.sh scripts/test-push.sh scripts/test-shard.sh scripts/test-timed.sh scripts/test-snapshot.sh scripts/smoke-release.sh
+        run: shellcheck plugin/hooks/*.sh install.sh .githooks/* scripts/test-changed.sh scripts/test-push.sh scripts/test-shard.sh scripts/test-timed.sh scripts/test-snapshot.sh scripts/smoke-release.sh scripts/check-home-untouched.sh
 
       - name: Validate test quarantine inventory
         run: make test-quarantine
@@ -259,6 +265,10 @@ jobs:
       - name: Audit redaction race companion
         if: ${{ !cancelled() }}
         run: go test -race -count=1 -run '^TestRedactLiveLongSessionBudget$' ./internal/hook/
+
+      - name: Tests left the real home's ethos logs and usage records alone
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-home-untouched.sh
 
   coverage:
     needs: test-suite
@@ -394,6 +404,9 @@ jobs:
           fi
       - name: Report statement coverage of Go subprocess suites
         run: make coverage-subprocess
+      - name: Tests left the real home's ethos state alone
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-home-untouched.sh
       - name: Upload subprocess statement coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -424,6 +437,9 @@ jobs:
           enable-cache: false
       - name: Exercise ethos through the shipped installer
         run: make check-installed
+      - name: Tests left the real home's ethos state alone
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-home-untouched.sh
       - name: Upload installed binary statement coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -451,9 +467,12 @@ jobs:
           export TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)"
           go test -race -count=1 -v -run '^Test(Darwin|Handoff)' ./internal/hook
           go test -race -count=1 -v -run '^TestHandoff(AgentApprovalLeavesCheckoutUnchanged|ApprovalLeavesCheckoutUnchanged|SnapshotLaunchVerdicts)$' ./cmd/ethos
+      - name: Tests left the real home's ethos state alone
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-home-untouched.sh
 
   test:
-    needs: [test-suite, quality, coverage, installed-smoke, legacy-corpus, darwin-handoff]
+    needs: [test-suite, quality, coverage, subprocess-coverage, installed-smoke, legacy-corpus, darwin-handoff]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
