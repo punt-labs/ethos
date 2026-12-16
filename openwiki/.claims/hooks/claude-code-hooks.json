@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:031fed0a79ccccb7357717b68de9335ad84631160a7bd9d0e37d04dcac02b1b8",
+  "claims": [
+    {
+      "id": "claim_5c69936471f243e48d69766e8f453ee5",
+      "statement": "The hook command group has a RunE and accepts no arguments so that an unknown or missing hook subcommand exits non-zero instead of printing help and exiting 0.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L23-L44",
+          "version": "repo-lines-v1:sha256:93a06bb4d0f60b99199752e9f1fef84d49deed73aeff6e18f62220be6189b6ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZTE1MmM3ODAwNDk5YmQ0Zjk4NmQ4NDE3MGFjZDNjMGNiZWI1ZDMyNDkyMGVkZTJjODNjMDU0OTM4MjgxOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjZmMxZDcwMmEzNDFhNWJmZjM4M2I1MDFhZmIxMjczMTg1OGI0Njg1N2NjYzM1Zjg5YWM1YzZmMjk1NWRlMTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bde7818e357246aa8151eb337f6a3495",
+      "statement": "The binary registers hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log and the hidden commit-trailers.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L131-L144",
+          "version": "repo-lines-v1:sha256:7629d4a83ef8d1adcae693fea995c29ad5a4f5010bdf7818504de9d626b2ce8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e996ecfcdee2496ab77c65dce397a3b2",
+      "statement": "SessionStart treats an unreadable store, an unlocatable checkout or an unhonourable bundle or policy as a store failure, in which case no agent persona is loaded and none is taken from the global store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/session_start.go#L120-L152",
+          "version": "repo-lines-v1:sha256:4304cefd716e9d5ea5321faea75de38d6f0a3b3f0d36477d490aff8d68396d45:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0M2JhZmQxODQ2YjQ3M2ZkZGZiZTQ1M2JjN2IwZjYzYmVkN2QzNGY5MDFjNTlmNjNkMzI2NjkzOTYyMjQ3MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmZTRhZjRjYzU5ODM2MzczNmZhNjA5YjYxMzc2ZDAwODg5MWRjY2VhZmRiMzdiNTU1ZmU3NWYwYmQyMjcxMzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_da1cc8bfba4543339789c63a7daa0981",
+      "statement": "SessionStart folds automatic storage repair and stale git-hook refresh results into the session note, creates the session roster, and emits the agent persona named by the repository config or a human fallback when none is configured.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/session_start.go#L153-L221",
+          "version": "repo-lines-v1:sha256:1d82ea06ee491ec09e26aaef3759bff0fe5657a019897ff6cf5f8a3f61d4a35b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjMTgxM2EwODJmMGZlN2E2OGVkNTBhZmQ5YWRmYTkzMTQ5YzIyNGNmNmEzYjdkMmVkMTBlMzA1MjRjMmE0NWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmNmUyMjY3NDM1ODNhYjQ5ZjJkZjY0YThlNjc3MjM0ZGQ4MzM5ZjNiYWU5NWZhZDlhZDZkNDM0MTY3MWM1NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0MGE5ZWZiNjAwMDVhM2UwMWFkMWFjMWQ2MzY4ZTA2MjJlOGZiNWU1OTk5MTc0NGRhM2JhYTgxODVjYmIxMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmYTA3OTYxM2IzNGU1YmRiMTg1YTY3MjdkMzFmMDU0OTk3MDY2OTA5ZWY5Y2FmNzJhZDNjY2E2NzJlN2RhOWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c085d3b50e64250871c28af04b4deb6",
+      "statement": "PreCompact prints the primary agent's full persona block and team context so behavioral instructions survive compaction, and injects no persona when the repository cannot be answered for.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pre_compact.go#L18-L41",
+          "version": "repo-lines-v1:sha256:db3af690f6f83ded64f28db4c0d292f8eac8364d0e9f04a204790e5589a2e87e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmNGQyNzBjOTgwZWNmOThkMmUzODg2NjY1ZDg3YWRiMzA0YTJmOWJkYzI4NzQzOTAzYTFkZmIzMTVkMjg2MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4NTY0Nzg4NWUwNDE4MDFiMmIyZTA0YjBmNTcyYTY1MDIzNmYyOWZhMzZhNGViM2MyODI2ZjBlNmFlMjNiMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MTczMmVlNjNlYTg1YWJhMjY5YzVmMzIyMGUxOGYzYjZmZDEyMGY0NjEwMDAzZmM5YjNlZDllOTgzMDQ4YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyZTAwYTUwOTRjYjVhY2RiYmJjNDE5NzdmZTVlOTdhNDNhMTY2MWNlNmY2Nzg2ZTM4MWUwOTViODI2YzI2ZjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee321fc99ced4870a7ebdb04525ef4c1",
+      "statement": "SubagentStart enforces the frozen-evaluator hash gate only for a spawn whose declared MISSION_ID names an open mission with this subagent as evaluator, and refuses a mission-declaring spawn when the store cannot be located.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/subagent_start.go#L80-L142",
+          "version": "repo-lines-v1:sha256:b5c547df1151e5cbff7396bd9cad059b4c9232351e8036feb96be9bf61af50d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NjI3M2UxODI5MGRkYmU3MTQ1N2MxY2JmMzAyMmVlNDZhMzJmMWNkYzVjOGZlYTE5MjU0ZGNhNGIxMzA3ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MWRkNWY5MTNlNGYxM2Y0ZDI1NDE2NmEyZGRiYzA2ODNhOTlhNjE2ZmRjODlmY2EwNGNhOTllYWRhNGY5MzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4YjEyYWYwMGEwOTIxYTBiNTAwYzhkZjRjNmQyZDllOWY0MmEzN2UzZGQ2MzQ5ZGY5MWRjZDFmMWI2NTU2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NmNmNTgzOGIzMjVlYjVlYjc1MzYwNzg2YWViOWM0MDFkNDRlNmM1NzViODY5NzMzNzY2ZGM2ZDUwY2QzMTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1eeb1c515b724ae081e91ba915247328",
+      "statement": "SessionEnd clears all mission claims, delegation sidecars and pending dispatches for the session via session deletion, which leaves the roster in place if clearing fails so a later purge can retry.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/session_end.go#L21-L50",
+          "version": "repo-lines-v1:sha256:ce0e2e09b69533af6bca2b143b97089ea790ee2882410337c0c246b4a3aa301a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYjBiYmQ1YWRkOThjMjlhZjkzZjgyYjdiMWM2YWUzZGEyNGNjMzU4NmFjMmEyY2JlMTkwODJlNTkwNmI2OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNTE2MTQ0YzdmMTZhMTBhZTI4ZThhYjNmOWI0ZWVjODY5YmNiMTRiNDk2NGFmZjk0NzIzNWViZDJiOTU3OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0ODRkNTFiNWZhNTMwMmVkYmU3ZjEzZWZiOTA0NjM1ODgzMDY4Nzk0NjQ1ZDIxNjVkYWMyYWUzY2E2OTQ3YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2NTRhZDI3NDllMzVlMTJjZGMxZDQwNGJmZjE3ZjY1YzExNzc1ZjE4MDg2ZWNiMmI1NzVkMTVjNGUwNmUxZjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_56edfb1b77544a0bb5dbbd0ac1ab4f0b",
+      "statement": "Agent file generation skips the main agent and human identities, writes only when content differs, reads configuration from the shared store root and writes into the current checkout in a linked worktree.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/generate_agents.go#L22-L74",
+          "version": "repo-lines-v1:sha256:cd91c96f9ce2a049e9c8ddfc5d6b7edf3a1ddaf2c15a79568cdd32ef03d14bdd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5YTU4MzU0ZTJjMjc2ZTMyNmJhMmUzOTk1ZWYzNjcxOGUwOTI3ZDgxY2I4OTZhMDkyY2QwYTY1YmNlYjc2OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MTczMmVlNjNlYTg1YWJhMjY5YzVmMzIyMGUxOGYzYjZmZDEyMGY0NjEwMDAzZmM5YjNlZDllOTgzMDQ4YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhOTNmNTY4MGVmNDJiMmVlYTllYTA2NjRkMjQ5MGRkNWJmZDM4ZDIyNDQ2MzA1NmU0YWRmM2M5NGNlNmM4MDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_09820398c2bb4263bead8bb21048469f",
+      "statement": "Generated agent files carry a provenance marker as a YAML comment on the first frontmatter line, and content without frontmatter is left unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://internal/agentmark/agentmark.go#L7-L24",
+          "version": "repo-lines-v1:sha256:03af309c6d2673007e1eb3b6c189d1980e85ee95f5ef8fd295b69afe34e9b2f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiOGVlODNjMTQ2NTMyZDM0ZTY0ZTFmNDBkODljNzEyNWFlMzcxMmMwNjkzZWMzZWFjMmE4Nzg3MDUyZGFkNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0NWFmNzJkYmE2Yjc0Yjg3YWVjOWFkMGMyYWM0MTAzMGZmNDdkOTM2YjBmYjEyZGViODU4YTA3MDA4MmY2YjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1OWVjNmY2MmY0MDg1YTkzYTczMTFlMzg4Y2UwYjMwZjk4NzZkOTkzYWVlYTc0YTIzNzQzN2IwNTlmMjhkYjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_505d7903ed0c4837a8e58d2edaa070c4",
+      "statement": "Under the kill switch, hook pre-commit skips repair, sealing and verification, leaves the index unchanged, lists staged private local paths with a git rm --cached command, and blocks the commit while any such path is staged.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook_precommit.go#L105-L148",
+          "version": "repo-lines-v1:sha256:aa0c122144f13590d08d98dea28729d174e0c788985221794f6f5bdd06ebaafd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNjQxODBkMzhiY2NiZjUyMzJmMzA2YmQwZTlmZWY2MzEyMWQ4Y2E5NGRmY2Q2M2RhY2EwYzU1ZmExMzNiM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNmJlZWZiNzg3YzljMjQ1YmZiYTc0YzRhNmQwNWM1YWEzZjUwZTMwNDI3YzM1MmI3ZjlkNzA4ODFlNDJjZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T14:07:37.229Z"
+  }
+}
