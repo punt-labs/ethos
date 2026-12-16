@@ -55,8 +55,14 @@ func commandMember(command Command) telemetry.EnumMember {
 	return telemetry.EnumMember(strings.ReplaceAll(string(command), " ", "-"))
 }
 
-// NewUsage compiles closed command enums from the binary's command tree.
+// NewUsage compiles closed command enums from the binary's command tree. A test
+// run whose HOME is not a temporary directory gets no capture (a nil Usage,
+// whose methods do nothing), so tests never add rows to the developer's real
+// usage records.
 func NewUsage(logger *slog.Logger, commands []Command) *Usage {
+	if !homeWritable() {
+		return nil
+	}
 	members := make([]telemetry.EnumMember, 0, len(commands))
 	for _, command := range commands {
 		members = append(members, commandMember(command))
