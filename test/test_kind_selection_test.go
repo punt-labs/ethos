@@ -41,8 +41,11 @@ exec "$TEST_KIND_REAL_GO" "$@"
 			cmd.Dir = ".."
 			out, err := cmd.CombinedOutput()
 			require.NoError(t, err, "%s", out)
-			require.Contains(t, string(out), "\n=== RUN   "+tc.selected+"\n")
-			require.NotContains(t, string(out), "\n=== RUN   "+tc.excluded+"\n")
+			// The first line can be a selected test: a caller's make -s
+			// reaches this make through MAKEFLAGS and suppresses the echo.
+			lines := "\n" + string(out)
+			require.Contains(t, lines, "\n=== RUN   "+tc.selected+"\n")
+			require.NotContains(t, lines, "\n=== RUN   "+tc.excluded+"\n")
 		})
 	}
 }

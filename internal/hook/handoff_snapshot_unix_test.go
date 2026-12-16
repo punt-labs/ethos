@@ -98,13 +98,21 @@ func TestHandoffWorktreeSnapshotPreservesSymlinks(t *testing.T) {
 		cwd: gateRoot, timeout: 5 * time.Second, policy: &checkset.Check{WorktreeSnapshot: &checkset.WorktreeSnapshot{}},
 		argv: []string{"/bin/sh", "-ec", `test -L alias && test "$(cat alias)" = fixture && test -L dangling && ! test -e dangling`},
 	})
-	if runtime.GOOS == "linux" && err != nil && (strings.Contains(err.Error(), "isolation unavailable on this host") ||
-		strings.Contains(err.Error(), "make mount propagation private: permission denied") ||
-		strings.Contains(err.Error(), "make mount propagation private: operation not permitted")) {
+	if err != nil && handoffIsolationRefused(err.Error()) {
 		t.Skip(err.Error())
 	}
 	require.NoError(t, err)
 	require.Empty(t, failure)
+}
+
+// handoffIsolationRefused reports whether a handoff message says this Linux
+// host refused the snapshot sandbox: no isolation at all, or a kernel that
+// will not make a mount private. Such a host cannot run the snapshot tests;
+// one that permits it, as CI does, runs them.
+func handoffIsolationRefused(message string) bool {
+	return runtime.GOOS == "linux" && (strings.Contains(message, "isolation unavailable on this host") ||
+		strings.Contains(message, "make mount propagation private: permission denied") ||
+		strings.Contains(message, "make mount propagation private: operation not permitted"))
 }
 
 func TestHandoffLiveVerifiedDefersWithoutAdmission(t *testing.T) {
@@ -422,9 +430,7 @@ func TestHandoffSandboxReportsMissingSnapshotCwd(t *testing.T) {
 	_, err = executeHandoffSnapshot(context.Background(), scratch, live, proof, inputs, editCheck{
 		argv: []string{"/bin/sh", "-c", "exit 0"}, cwd: gateRoot + "/not-declared", timeout: 5 * time.Second,
 	})
-	if runtime.GOOS == "linux" && err != nil && (strings.Contains(err.Error(), "isolation unavailable on this host") ||
-		strings.Contains(err.Error(), "make mount propagation private: permission denied") ||
-		strings.Contains(err.Error(), "make mount propagation private: operation not permitted")) {
+	if err != nil && handoffIsolationRefused(err.Error()) {
 		t.Skip(err.Error())
 	}
 	require.ErrorContains(t, err, "check cwd missing from snapshot")
@@ -459,7 +465,7 @@ func TestHandoffSnapshotLeaseAndProof(t *testing.T) {
 		wg.Go(func() { results[i] = run() })
 	}
 	wg.Wait()
-	if runtime.GOOS == "linux" && strings.Contains(results[0].Blocking, "isolation unavailable on this host") {
+	if handoffIsolationRefused(results[0].Blocking) {
 		t.Skip(results[0].Blocking)
 	}
 	require.Equal(t, results[0], results[1])
@@ -572,7 +578,7 @@ func TestHandoffDoesNotReturnStaleSnapshotVerdict(t *testing.T) {
 	ctx := diagnostic.WithLogger(context.Background(), slog.New(slog.NewTextHandler(observer, nil)))
 	ctx, _ = diagnostic.WithHookInvocation(ctx)
 	got := RunStageChecks(ctx, root, "worker", "handoff")
-	if runtime.GOOS == "linux" && strings.Contains(got.Blocking, "isolation unavailable on this host") {
+	if handoffIsolationRefused(got.Blocking) {
 		t.Skip(got.Blocking)
 	}
 	require.NoError(t, mutationErr)

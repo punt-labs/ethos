@@ -391,7 +391,7 @@ func TestHandoffRootOperandIsNotLive(t *testing.T) {
 	checkPolicy(t, root, "project", "  - name: snapshot-probe\n    stage: handoff\n    files: all\n    run: [/bin/sh, -c, 'test \"$1\" = \"$PWD\" && printf \"%s\\n\" \"$1\"', probe, '{root}']\n    fail_on_output: true\n    snapshot: {profile: linux-shell-v1, inputs: [README], epoch: v1}\n")
 
 	feedback := RunStageChecks(context.Background(), root, "worker", "handoff")
-	if strings.Contains(feedback.Blocking, "isolation unavailable on this host") {
+	if strings.Contains(feedback.Blocking, "isolation unavailable on this host") || handoffIsolationRefused(feedback.Blocking) {
 		t.Skip(feedback.Blocking)
 	}
 	require.Contains(t, feedback.Blocking, "non-empty formatting output")
