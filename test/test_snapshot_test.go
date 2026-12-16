@@ -63,4 +63,11 @@ func TestSnapshotCleanupFailureIsReported(t *testing.T) {
 	})
 	require.Error(t, err, "a run whose cleanup failed must not exit 0: %s", out)
 	require.Contains(t, string(out), "test-snapshot: cleanup incomplete")
+	// The reported leftover must still exist, so the operator can inspect it.
+	entries, err := os.ReadDir(scratch)
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "the snapshot directory that could not be removed must be kept")
+	left := filepath.Join(scratch, entries[0].Name())
+	require.Contains(t, string(out), left)
+	require.DirExists(t, filepath.Join(left, "checkout"))
 }

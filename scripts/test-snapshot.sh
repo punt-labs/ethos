@@ -17,7 +17,11 @@ cleanup() {
   if [[ -n "$added" ]]; then
     git -C "$root" worktree remove --force "$snapshot" || failed=1
   fi
-  rm -rf "$scratch" || failed=1
+  # Keep the scratch directory when the snapshot could not be removed, so
+  # the path reported below still exists.
+  if [[ -z "$failed" ]]; then
+    rm -rf "$scratch" || failed=1
+  fi
   if [[ -n "$failed" ]]; then
     printf 'test-snapshot: cleanup incomplete; check %s and git worktree list\n' "$scratch" >&2
     if ((status == 0)); then
