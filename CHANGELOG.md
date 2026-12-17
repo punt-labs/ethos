@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Usage records now count each ethos skill and slash command used, by name
+  only (never arguments or prompt text): skills the model invokes, commands
+  typed or invoked through the Skill tool, and the development plugin's
+  `-dev` commands. A new `UserPromptExpansion` hook and a `Skill` match on
+  `PreToolUse` run `ethos hook feature-use`, which counts even where ethos is
+  off. (PL-2223)
+
+### Fixed
+
+- MCP calls to `status`, `enablement`, `enable` and `disable` were dropped
+  from usage records; the recorded tool and action names now come from the
+  tools the server registers. (PL-2223)
+- Tests no longer write logs or usage records into the developer's real
+  `~/.punt-labs/ethos`. A process in a test run (a Go test binary, or one with
+  `ETHOS_UNDER_TEST=1`) writes diagnostics only into a home inside the temp
+  directory, and CI fails any test job that leaves ethos state in the
+  runner's home. (PL-2221)
+- Tests can no longer reach the real checkout when TMPDIR is inside it: test
+  runs make the temp directory a git ceiling. A test run had written an
+  "ethos off" marker into a developer checkout this way. (PL-2233)
+
 ## [5.4.1] - 2026-12-15
 
 ### Fixed
