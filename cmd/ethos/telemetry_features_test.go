@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"database/sql"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -105,7 +106,21 @@ func TestUsageCountsEveryMCPTool(t *testing.T) {
 		{"enablement", `{"action":"disable"}`, "disable"},
 	} {
 		t.Run(call.tool, func(t *testing.T) {
-			home, cwd := t.TempDir(), t.TempDir()
+			home, outer := t.TempDir(), t.TempDir()
+			// An enabled checkout encloses the server's working directory, as
+			// this repository encloses .tmp/ when TMPDIR points there.
+			// enablement disable acts on whatever checkout the server resolves;
+			// with a bare working directory that was the enclosing one, and a
+			// run of this test switched off a real checkout on 2026-12-16.
+			require.NoError(t, exec.Command("git", "init", "-q", outer).Run())
+			enable := loggingProcess(t, home, outer, "enable")
+			out, err := enable.CombinedOutput()
+			require.NoError(t, err, "%s", out)
+			// The server works in a repository of its own, so what it changes
+			// is that repository.
+			cwd := filepath.Join(outer, "work")
+			require.NoError(t, os.Mkdir(cwd, 0o700))
+			require.NoError(t, exec.Command("git", "init", "-q", cwd).Run())
 			cmd := loggingProcess(t, home, cwd, "serve")
 			stdin, err := cmd.StdinPipe()
 			require.NoError(t, err)
@@ -115,6 +130,7 @@ func TestUsageCountsEveryMCPTool(t *testing.T) {
 			t.Cleanup(func() { _ = cmd.Process.Kill() })
 			scanner := bufio.NewScanner(stdout)
 			scanner.Buffer(make([]byte, 4096), 4<<20)
+			var reply string
 			for _, request := range []string{
 				`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"usage-test","version":"1"}}}`,
 				`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"` + call.tool + `","arguments":` + call.args + `}}`,
@@ -122,6 +138,7 @@ func TestUsageCountsEveryMCPTool(t *testing.T) {
 				_, err = stdin.Write([]byte(request + "\n"))
 				require.NoError(t, err)
 				require.True(t, scanner.Scan(), "server must answer each request: %v", scanner.Err())
+				reply = scanner.Text()
 			}
 			require.NoError(t, stdin.Close())
 			for scanner.Scan() {
@@ -133,6 +150,9 @@ func TestUsageCountsEveryMCPTool(t *testing.T) {
 			if call.action != "" {
 				require.Equal(t, call.action, rows["ethos.mcp.call"][0]["action"])
 			}
+			// The enclosing checkout is still on: the test never switches off
+			// a checkout it does not own.
+			require.NoFileExists(t, filepath.Join(outer, ".punt-labs", "local", "ethos", "disabled"), "server replied: %s", reply)
 		})
 	}
 }
