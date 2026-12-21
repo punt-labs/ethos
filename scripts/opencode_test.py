@@ -1169,24 +1169,73 @@ class LiveHelperTests(unittest.TestCase):
         with self.assertRaises(oc.CheckError):
             live.completed({"name": "shell", "state": dict(valid, input={"background": True})})
 
-    def test_failed_shell_check_names_command_and_output_tail(self):
-        early = "".join(f"early line {n}\n" for n in range(40))
-        output = early + "probcli: not found\nExited with code 1\n"
-        failures = [{"status": "completed", "input": {"command": "z-spec doctor"},
-                     "metadata": {"status": "completed", "exit": 1},
-                     "content": [{"type": "text", "text": output}]},
-                    {"status": "completed", "input": {"command": "z-spec doctor"},
-                     "metadata": {"status": "completed", "exit": 0},
-                     "content": [{"type": "text", "text": output}]}]
-        for state in failures:
-            with self.subTest(exit=state["metadata"]["exit"]), \
-                    self.assertRaises(oc.CheckError) as caught:
-                live.completed({"name": "shell", "state": state})
-            message = str(caught.exception)
-            self.assertIn("command 'z-spec doctor'", message)
-            self.assertIn("probcli: not found", message)
-            self.assertNotIn("early line 0\n", message)
-            self.assertLessEqual(len(message), 2600)
+    @staticmethod
+    def shell_state(output, exit_code=0, command="z-spec doctor", **changes):
+        state = {"status": "completed", "input": {"command": command},
+                 "metadata": {"status": "completed", "exit": exit_code},
+                 "content": [{"type": "text", "text": output}]}
+        state.update(changes)
+        return state
+
+    def shell_failure(self, state):
+        with self.assertRaises(oc.CheckError) as caught:
+            live.completed({"name": "shell", "state": state})
+        return str(caught.exception)
+
+    def test_every_failed_shell_check_names_command_and_output(self):
+        failures = {
+            "metadata exit": self.shell_state("probcli: not found\n", exit_code=1),
+            "exit in text": self.shell_state("probcli: not found\nExited with code 1\n"),
+            "error prefix": self.shell_state("Error: probcli: not found\n"),
+            "failure payload": self.shell_state('{"ok": false, "detail": "probcli: not found"}'),
+            "metadata error": self.shell_state("probcli: not found\n",
+                                               metadata={"status": "completed", "exit": 0, "isError": True}),
+            "not completed": self.shell_state("probcli: not found\n", status="running"),
+        }
+        for name, state in failures.items():
+            with self.subTest(path=name):
+                message = self.shell_failure(state)
+                self.assertIn("command 'z-spec doctor'", message)
+                self.assertIn("probcli: not found", message)
+
+    def test_shell_output_tail_is_bounded_and_marked(self):
+        lines = [f"line {n:02d}" for n in range(40)]
+        message = self.shell_failure(self.shell_state("\n".join(lines) + "\n", exit_code=1))
+        tail = message.split("output tail (earlier output omitted):\n", 1)[1]
+        self.assertEqual(tail.splitlines(), lines[-live.SHELL_TAIL_LINES:])
+        long_line = "x" * (live.SHELL_TAIL_CHARS * 3)
+        message = self.shell_failure(self.shell_state(long_line, exit_code=1))
+        tail = message.split("output tail (earlier output omitted):\n", 1)[1]
+        self.assertEqual(len(tail), live.SHELL_TAIL_CHARS)
+        message = self.shell_failure(self.shell_state("short\n", exit_code=1))
+        self.assertTrue(message.endswith("output tail:\nshort"), message)
+
+    def test_shell_output_parts_and_control_characters(self):
+        state = self.shell_state("first", exit_code=1,
+                                 content=[{"type": "text", "text": "first"},
+                                          {"type": "text", "text": "sec\x1bond"}])
+        self.assertTrue(self.shell_failure(state).endswith("output tail:\nfirst\nsec?ond"))
+        message = self.shell_failure(self.shell_state("", exit_code=1))
+        self.assertTrue(message.endswith("command 'z-spec doctor'; no text output"), message)
+
+    def test_shell_output_outside_discovery_commands_is_withheld(self):
+        long_command = "echo " + "\\\n" * 300
+        for command in ("printenv", long_command):
+            with self.subTest(command=command[:20]):
+                message = self.shell_failure(self.shell_state("SECRET=value\n", exit_code=1, command=command))
+                self.assertNotIn("SECRET", message)
+                self.assertIn("output withheld (not a discovery command)", message)
+                named = message.split("; command ", 1)[1].split("; output withheld", 1)[0]
+                self.assertLessEqual(len(named), live.SHELL_COMMAND_CHARS)
+
+    def test_malformed_shell_state_keeps_original_failure(self):
+        for changes in ({"content": None}, {"content": ["boom"]}, {"content": {"type": "text"}},
+                        {"input": None}, {"input": "z-spec doctor"}):
+            with self.subTest(changes=changes):
+                state = self.shell_state("", exit_code=1)
+                state.update(changes)
+                message = self.shell_failure(state)
+                self.assertIn("shell check: status completed, exit 1", message)
 
     def test_live_permission_exceptions_cannot_override_reviewed_policy(self):
         config = oc.check()
