@@ -1169,6 +1169,25 @@ class LiveHelperTests(unittest.TestCase):
         with self.assertRaises(oc.CheckError):
             live.completed({"name": "shell", "state": dict(valid, input={"background": True})})
 
+    def test_failed_shell_check_names_command_and_output_tail(self):
+        early = "".join(f"early line {n}\n" for n in range(40))
+        output = early + "probcli: not found\nExited with code 1\n"
+        failures = [{"status": "completed", "input": {"command": "z-spec doctor"},
+                     "metadata": {"status": "completed", "exit": 1},
+                     "content": [{"type": "text", "text": output}]},
+                    {"status": "completed", "input": {"command": "z-spec doctor"},
+                     "metadata": {"status": "completed", "exit": 0},
+                     "content": [{"type": "text", "text": output}]}]
+        for state in failures:
+            with self.subTest(exit=state["metadata"]["exit"]), \
+                    self.assertRaises(oc.CheckError) as caught:
+                live.completed({"name": "shell", "state": state})
+            message = str(caught.exception)
+            self.assertIn("command 'z-spec doctor'", message)
+            self.assertIn("probcli: not found", message)
+            self.assertNotIn("early line 0\n", message)
+            self.assertLessEqual(len(message), 2600)
+
     def test_live_permission_exceptions_cannot_override_reviewed_policy(self):
         config = oc.check()
         native = [{"action": "browser", "resource": "*", "effect": "deny"},

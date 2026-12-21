@@ -123,6 +123,28 @@ def tools(messages):
             for part in message.get("content", []) if part.get("type") == "tool"]
 
 
+SHELL_TAIL_LINES = 20
+SHELL_TAIL_CHARS = 2000
+
+
+def shell_context(state):
+    """Name a failed shell call's command and the tail of its output.
+
+    A failure message is the only evidence the nightly log keeps, so it must
+    say which command failed and what it printed. Control characters are
+    replaced and both parts are bounded so the log stays readable.
+    """
+    def printable(text):
+        return "".join(ch if ch in "\n\t" or ch.isprintable() else "?" for ch in text)
+
+    command = state.get("input", {}).get("command")
+    named = repr(printable(command)[:200]) if isinstance(command, str) else "missing"
+    text = "".join(part["text"] for part in state.get("content", [])
+                   if part.get("type") == "text" and isinstance(part.get("text"), str))
+    tail = printable("\n".join(text.rstrip("\n").splitlines()[-SHELL_TAIL_LINES:]))[-SHELL_TAIL_CHARS:]
+    return f"; command {named}; output tail:\n{tail}" if tail else f"; command {named}; no output"
+
+
 def completed(tool):
     require(tool.get("state", {}).get("status") == "completed", "smoke tool did not complete")
     state = tool["state"]
@@ -143,14 +165,16 @@ def completed(tool):
                 and not metadata.get("background") and not metadata.get("timeout")
                 and not state.get("input", {}).get("background"),
                 f"shell check: status {safe_status}, exit {safe_exit}{timeout_note}; "
-                "requires foreground zero exit without signal/background/timeout")
+                "requires foreground zero exit without signal/background/timeout"
+                + shell_context(state))
     for part in state.get("content", []):
         if part.get("type") == "text":
             require(not part["text"].lstrip().startswith(("Error:", "ERROR:", "✗")),
                     "health tool returned an error message")
             if tool.get("name") == "shell":
                 exits = re.findall(r"(?im)^Exited with code (\d+)\s*$", part["text"])
-                require(all(int(code) == 0 for code in exits), "shell check output reports failure")
+                require(all(int(code) == 0 for code in exits),
+                        "shell check output reports failure" + shell_context(state))
             try:
                 data = json.loads(part["text"])
             except ValueError:
