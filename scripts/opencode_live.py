@@ -119,8 +119,10 @@ class API:
 
 
 def tools(messages):
-    return [part for message in messages if message.get("type") == "assistant"
-            for part in message.get("content", []) if part.get("type") == "tool"]
+    """Every tool part of the assistant messages; other shapes hold no tool call."""
+    return [part for message in messages if isinstance(message, dict) and message.get("type") == "assistant"
+            and isinstance(message.get("content"), list)
+            for part in message["content"] if isinstance(part, dict) and part.get("type") == "tool"]
 
 
 SHELL_COMMAND_CHARS = 200
@@ -143,6 +145,7 @@ def shell_context(state):
     def printable(text, keep="\n\t"):
         return "".join(ch if ch in keep or ch.isprintable() else "?" for ch in text)
 
+    state = state if isinstance(state, dict) else {}
     command = tool_input(state).get("command")
     if not isinstance(command, str):
         return "; command missing"
@@ -175,8 +178,9 @@ def tool_input(state):
 
 def completed(tool):
     state = tool_state(tool)
-    # Every failure of a shell call names its command and output: the message
-    # is the only evidence the nightly log keeps.
+    # Every failure of a shell call carries its shell context: the message is
+    # the only evidence the nightly log keeps. That is the command and output
+    # of a discovery command, or the length of any other, withheld command.
     context = shell_context(state) if tool.get("name") == "shell" else ""
     require(state.get("status") == "completed", "smoke tool did not complete" + context)
     content = state.get("content", [])
@@ -274,7 +278,8 @@ def discovery_evidence(calls, root):
             for state in states:
                 require(any(part.get("type") == "text" and re.search(
                     r"(?m)^[ \t]*Usage:[ \t]+punt[ \t]+release[ \t]+run(?:[ \t]|\r?$)", part["text"])
-                    for part in state.get("content", [])), command + ": missing release run usage")
+                    for part in state.get("content", [])),
+                    command + ": missing release run usage" + shell_context(state))
     # Adapters may repeat per-kind discovery/help after the full sources check.
     # Those exact harmless calls are allowed; if attempted, they must also pass.
     for command in DISCOVERY_ADAPTER_COMMANDS:
@@ -283,8 +288,19 @@ def discovery_evidence(calls, root):
         for tool in matching:
             completed(tool)
     for source in sources(root, "release") + sources(root, "prfaq"):
-        required_read(calls, lambda args: (root / args.get("path", "")).resolve() == source,
+        required_read(calls, lambda args: input_path(root, args) == source,
                       source, "read maintained source " + source.name)
+
+
+def input_path(root, args):
+    """The resolved path a call names under root, or None when it names none.
+
+    The path is model-written: a non-string or a NUL byte names no file.
+    """
+    path = args.get("path", "")
+    if not isinstance(path, str) or "\0" in path:
+        return None
+    return (root / path).resolve()
 
 
 HEALTH_INPUTS = {
@@ -389,9 +405,10 @@ def health_response(name, value):
 def codemode_health(calls):
     require(len(calls) == 1 and calls[0].get("name") == "execute", "root health must use one native execute")
     state = completed(calls[0])
-    require(state.get("input", {}).get("code") == HEALTH_CODE, "root health altered the exact response-returning code")
+    require(tool_input(state).get("code") == HEALTH_CODE, "root health altered the exact response-returning code")
     nested = state.get("metadata", {}).get("toolCalls")
-    require(isinstance(nested, list) and len(nested) == len(HEALTH_INPUTS), "root health lacks six native nested calls")
+    require(isinstance(nested, list) and len(nested) == len(HEALTH_INPUTS)
+            and all(isinstance(call, dict) for call in nested), "root health lacks six native nested calls")
     require({call.get("tool") for call in nested} == set(HEALTH_INPUTS), "root health nested tools differ")
     for call in nested:
         require(call.get("status") == "completed" and call.get("input", {}) == HEALTH_INPUTS[call["tool"]],
@@ -599,14 +616,15 @@ def formatter_inputs(calls, fixture, samples):
     for tool in calls:
         require(tool.get("name") in {"read", "patch"}, "formatter fixture used an unreviewed tool")
         state = completed(tool)
-        args = state.get("input", {})
+        args = tool_input(state)
         if tool["name"] == "patch":
             require(args == {"patchText": formatter_patch(samples)},
                     "formatter tool requested more than the exact sentinel-only patch")
             patches += 1
         else:
-            path = (fixture / args.get("path", "")).resolve()
-            require(path.parent == fixture.resolve() and path.name in samples, "formatter tool path outside samples")
+            path = input_path(fixture, args)
+            require(path is not None and path.parent == fixture.resolve() and path.name in samples,
+                    "formatter tool path outside samples")
     require(patches == 1, "formatter must apply the sentinel-only patch exactly once")
 
 

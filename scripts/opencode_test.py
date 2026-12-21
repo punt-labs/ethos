@@ -1268,10 +1268,45 @@ class LiveHelperTests(unittest.TestCase):
 
     def test_malformed_calls_do_not_crash_call_matching(self):
         calls = [{"name": "shell", "state": None}, {"name": "shell", "state": {"input": None}},
-                 {"name": "shell", "state": [1]}]
+                 {"name": "shell", "state": [1]}, {"name": "read", "state": {"input": {"path": None}}},
+                 {"name": "read", "state": {"input": {"path": "a\0b"}}}, {"name": "read", "state": None}]
         with self.assertRaisesRegex(oc.CheckError, "smoke missing required operation: z-spec doctor"):
             live.required_calls(calls, "shell", lambda args: args.get("command") == "z-spec doctor",
                                 "z-spec doctor")
+        source = (oc.ROOT / "go.mod").resolve()
+        with self.assertRaisesRegex(oc.CheckError, "smoke missing required operation: read go.mod"):
+            live.required_read(calls, lambda args: live.input_path(oc.ROOT, args) == source,
+                               source, "read go.mod")
+        with patch.object(live, "DISCOVERY_SKILLS", ()), patch.object(live, "DISCOVERY_COMMANDS", ()), \
+                patch.object(live, "sources", return_value=[]):
+            live.discovery_evidence(calls, oc.ROOT)
+        messages = [None, {"type": "assistant", "content": None}, {"type": "assistant", "content": ["x", None]},
+                    {"type": "assistant", "content": [{"type": "tool", "name": "shell"}]}]
+        self.assertEqual(live.tools(messages), [{"type": "tool", "name": "shell"}])
+
+    def test_adapter_command_failure_prints_command_and_output(self):
+        for command in live.DISCOVERY_ADAPTER_COMMANDS:
+            with self.subTest(command=command):
+                message = self.shell_failure(self.shell_state("boom\n", exit_code=1, command=command))
+                self.assertTrue(message.endswith(f"; command '{command}'; output tail:\nboom"), message)
+
+    def test_malformed_input_with_zero_exit_does_not_crash(self):
+        for changes in ({"input": None}, {"input": "z-spec doctor"}):
+            with self.subTest(changes=changes):
+                state = self.shell_state("ok\n")
+                state.update(changes)
+                self.assertIs(live.completed({"name": "shell", "state": state}), state)
+
+    def test_missing_release_usage_names_command_and_output(self):
+        state = self.shell_state("no usage here\n", command=live.RELEASE_HELP_COMMAND)
+        calls = [{"name": "shell", "state": state}]
+        with patch.object(live, "DISCOVERY_SKILLS", ()), \
+                patch.object(live, "DISCOVERY_COMMANDS", (live.RELEASE_HELP_COMMAND,)), \
+                self.assertRaises(oc.CheckError) as caught:
+            live.discovery_evidence(calls, oc.ROOT)
+        self.assertTrue(str(caught.exception).endswith(
+            f": missing release run usage; command '{live.RELEASE_HELP_COMMAND}'; output tail:\nno usage here"),
+            str(caught.exception))
 
     def test_live_permission_exceptions_cannot_override_reviewed_policy(self):
         config = oc.check()
