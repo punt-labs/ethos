@@ -45,6 +45,13 @@ paths = ['(?:^|/)internal/hook/audit_fragments_test\.go$']
 regexes = ['^abcdefghijklmnopqrstuv$']
 
 [[allowlists]]
+description = "Synthetic Bearer header in the OpenCode smoke withheld-command test"
+targetRules = ["curl-auth-header"]
+condition = "AND"
+paths = ['(?:^|/)scripts/opencode_test\.py$']
+regexes = ['^sk-TOKEN$']
+
+[[allowlists]]
 description = "Idempotency UUID in the API design example"
 targetRules = ["generic-api-key"]
 condition = "AND"
