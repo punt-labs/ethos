@@ -5,12 +5,18 @@ description: How `ethos serve` runs an MCP server over stdio, which tools it reg
 tags: [mcp, serve, tools, store-guard, format-output]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-21T08:05:46.625Z
 sources:
   - id: openwiki-source-d29ef39421c19d71e186780f
     resource: repo://cmd/ethos/logging_mcp.go
+  - id: openwiki-source-de4c0a61c530bed2b1cac49f
+    resource: repo://cmd/ethos/logging.go
   - id: openwiki-source-f47a285494a2732f0960f8d8
     resource: repo://cmd/ethos/serve.go
+  - id: openwiki-source-c80ea3b0d722b7c9d4796ab3
+    resource: repo://internal/diagnostic/usage_test.go
+  - id: openwiki-source-c952640c2f068db4e2584437
+    resource: repo://internal/diagnostic/usage.go
   - id: openwiki-source-cf8d095cd0ae4d275b27a50d
     resource: repo://internal/hook/format_output.go
   - id: openwiki-source-f9b87c000cf5952305cabdb6
@@ -25,7 +31,7 @@ sources:
     resource: repo://internal/mcp/tools.go
   - id: openwiki-source-397e0f2a43dbd2bbd39358d0
     resource: repo://plugin/hooks/hooks.json
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-21T08:05:46.625Z" }
 ---
 
 # MCP server and tools
@@ -34,6 +40,25 @@ generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
 stdio, built on `mark3labs/mcp-go`. The Claude Code plugin starts it as the
 `self` server, so its tools appear as `mcp__plugin_ethos_self__<tool>`. The
 tools call the same internal packages as the CLI; neither one calls the other.
+
+## Startup
+
+`runServeImpl` builds the server in this order:
+
+1. Create the `ethos` MCP server with tool capabilities and the hooks from
+   `toolLoggingHooks`. The hooks look tools up on the server itself, so the
+   tool name and its declared actions come from what is registered.
+2. Resolve the machine root and locate the repository store once
+   (`locateServeStore`). A location error does not stop the server: it prints
+   a warning to stderr, and the guarded tools refuse writes (and, for
+   `identity`, ADRs, and a bundle or policy failure, reads) until it is
+   repaired.
+3. Build the handler with `buildServeHandler`, wire `RelocateStore` (below),
+   and register the tools.
+4. Start usage capture with `startUsageForServer`, now that the tools exist.
+5. Call `beginServerLogging`, which logs `Server started` and arranges one
+   `Server stopped` line (reason `completed`, `failed`, or `signal`), then
+   serve over stdio.
 
 ## Tools
 
@@ -115,13 +140,34 @@ user with a compact summary (`updatedMCPToolOutput`) and passes the full data
 to the model as `additionalContext`. A result with an `error` field is shown
 as that error.
 
-`toolLoggingHooks` (`cmd/ethos/logging_mcp.go`) logs one line per tool call
-with the tool name, the `method` or `action` when it is one of the declared
-values, the outcome (`completed` or `failed`), the duration in milliseconds,
-and an error type on failure. Argument values other than the method are not
-logged.
+`toolLoggingHooks` (`cmd/ethos/logging_mcp.go`) logs one `Tool call finished`
+line per tool call with the tool name (`unknown` when the name is not
+registered), the `method` or `action` argument only when its value is in that
+tool's schema enum, the outcome (`completed` or `failed`), the duration in
+milliseconds, and an error type on failure. Other argument values are not
+logged. A call counts as failed when the hook receives an error or the result
+has `IsError` set; the before-call hook stamps the start time, and the
+after-call and on-error hooks both finish the same way.
+
+### Usage counting
+
+Every finished tool call, including failed ones and calls to unregistered
+names, also goes to `processUsage.ToolCall` as an `ethos.mcp.call` event
+carrying only the tool, the optional action, the outcome and the duration;
+arguments and results are never recorded. In the MCP role `startLogging`
+(`cmd/ethos/logging.go`) skips the generic usage setup, and
+`startUsageForServer` builds it from the registered tools: each tool name and
+every `action` or `method` enum value become closed enum members, plus
+`unknown`. A tool or action added later is therefore counted without a list
+to update, and a value outside the enums is dropped. Capture is local only
+(`diagnostic.Usage` never configures a network exporter), and a test run
+whose `HOME` is not a temporary directory gets a nil `Usage` that does
+nothing. `TestUsageClosedSchemas` covers the dropping of unknown tools and
+actions. See
+[Doctor, UI and diagnostics](../operations/doctor-ui-and-diagnostics.md).
 
 ## Related pages
 
 - [Architecture overview](../architecture/overview.md)
+- [Doctor, UI and diagnostics](../operations/doctor-ui-and-diagnostics.md)
 - [Mission contracts and lifecycle](../missions/contracts-and-lifecycle.md)
