@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f5f2632c1273862533855e348721e0b8749aaecfd5ac0d61cb8839091904c380",
+  "pageVersion": "sha256:764f627ab4a909675e42c687189821fbb5e0ec934eebd13ff1c5e14a33bc0e1c",
   "claims": [
     {
       "id": "claim_28915099f54742e7b31907b93426dd06",
       "statement": "make check depends on test-quarantine, lint, docs, coverage-check, validate-content, fuzz-check, check-opencode, check-storage and check-plugin-cache.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L186-L186",
+          "resource": "repo://Makefile#L205-L205",
           "version": "repo-lines-v1:sha256:02d847f56ee426064f479bf1296d797856c11fc2a052301bb437e79e86196235:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJkODQ3ZjU2ZWU0MjYwNjRmNDc5YmYxMjk2ZDc5Nzg1NmMxMWZjMmEwNTIzMDFiYjQzN2U3OWU4NjE5NjIzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJkODQ3ZjU2ZWU0MjYwNjRmNDc5YmYxMjk2ZDc5Nzg1NmMxMWZjMmEwNTIzMDFiYjQzN2U3OWU4NjE5NjIzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZjMTliNWIyOWY1MDRhOTA5YmVhNTA2M2Q2YmI1NjFjMjUxZGZlYTAyMGExMjUyOGIwN2E4MTBhMTA1MmU3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAxZGE5N2FkMTU2NDVlYTMzNzUwZjNjMWE0NDBkYjgzNWI5ZmY5YzYzZGI0YTY5Zjk1MWJkNWFiNWJkY2JjNSJ9"
         },
         {
-          "resource": "repo://Makefile#L434-L434",
+          "resource": "repo://Makefile#L453-L453",
           "version": "repo-lines-v1:sha256:8b6302844345475ac6eb03ee1abb323542f9a9861b3b09e9dcc012c6c286d456:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI2MzAyODQ0MzQ1NDc1YWM2ZWIwM2VlMWFiYjMyMzU0MmY5YTk4NjFiM2IwOWU5ZGNjMDEyYzZjMjg2ZDQ1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI2MzAyODQ0MzQ1NDc1YWM2ZWIwM2VlMWFiYjMyMzU0MmY5YTk4NjFiM2IwOWU5ZGNjMDEyYzZjMjg2ZDQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTc1ZTY2ZGJiMDQxMjYyNWVmMDM4M2Y2ZTg4YWQ1ZjMxNWQ0OGZiOTEwNmU0OTg4YzUyOWUwYmIzYjlkZWE1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlmNjEzOGMwNzM2YzgxOTBhZjM4OGZmNWU1YTZhMTIwMTVjZDZjY2EzZmNhNzQ1NTUwOTE3OTYyOTJlMmIyOCJ9"
         }
       ]
@@ -21,7 +21,7 @@
       "statement": "coverage-check measures head and a detached worktree at the merge base with COVERAGE_BASE using the same toolchain, then compares the profiles with cmd/coverage-check.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L188-L205",
+          "resource": "repo://Makefile#L207-L224",
           "version": "repo-lines-v1:sha256:2250edabd29263901b4d4585621a28da570aa1b36c4b010c458b3955dc5ceafa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiODdmNTMwNzQ5NDQwMWQ2ZDkxMGY1NzgyY2Y2ZDI2OWE0ZjhjY2VjN2UxZmU5NTcwOGU0MGE5MTA5OGY0NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZDlmYzk5YTQ4ZjAyOGYwMDRmMjUzZTBmZTcxOThmMTcyM2Y5MDA1M2ViY2UzM2Q0NTMwMWJlMjcwZDFiMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzOGU4MzQyYTNlMGQ5ZTcyZjFkYzMxZjgxODRlZTA4NzY5MGY2Y2E0YmEyMzRkMDM0YjJmNDY5N2RhM2UwZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlODFjNGI5N2VmOTE2ZDY1MDk3NzgzODc0OGRlMDg4OTI5NWRlODAwZGQ0NzExYWNmZGIyMGUzMjlmNzkzMjUifQ"
         }
       ]
@@ -55,7 +55,7 @@
       "statement": "fuzz-check detects Z specs by the fuzz package import under docs/, skips loudly when fuzz is absent locally, and fails in CI when fuzz is missing or no spec is detected.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L302-L326",
+          "resource": "repo://Makefile#L321-L345",
           "version": "repo-lines-v1:sha256:b2ca3e323337596bbd9b038b9db05c65527bc22f2af34f30034a698eb01952aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyZDlkZGYyZTBhNDM5Y2YxZDNjMmVmZWI2MDVjNDYxZDliZjI1MDkyYTVmYjk5MjdkYzUxZmZkNjkxMDVjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZDVjMWI2MTgxZTFmOTI2MWMwMjk2NzRiZDU3MjExYzMyMzdkOGMxNzAyOGY0MjI5NjEzNmE5NzEwZjBlZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjMmEzNDA0MDMxYmYzNmYzN2NiZjIzNzMxNTEyNmNiNWQ3ZjQ2YWY3ZTNkZWIxNjllOTU5MzlmODU5YzIyMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MGQ1MWRlYjE3NmM5MzU5YzI0ZWI0MmQ5YjE2NTdkYjYxYTgwYTRkYzZiN2E5ZTIyNjMwODdjZTcyOGNmNGMifQ"
         }
       ]
@@ -65,7 +65,7 @@
       "statement": "check-installed installs an instrumented binary through install.sh --no-plugin into an isolated HOME outside the checkout, verifies the bytes and seeded content, and runs storage acceptance against the installed executable.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L405-L432",
+          "resource": "repo://Makefile#L424-L451",
           "version": "repo-lines-v1:sha256:7d622e980285037d568b9edf87ff998e3dd39f033ec45f983d890d3408b1461c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NDNlMWE2OGUzZjcwNjY1ODIwYWM3NjFiNTc5ZjdjOGJlNGE3N2RjMDBiOWZhYjRjNTJmYjBmMGI3NDNkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MzFhNjllYTU0OGVlZDc1MmYyNTQ5ZTIyMmRkZTFiZGY1MTE1MDhmYjdlNWRjZjdjZWI1MmZhZWE4YTUyOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlMzc5MGU1MmMwOTMwNmY4NDgwZDE1OWRlMDExMTBhYTRlYjJjMjAxZmYwY2NlZGQ2ODYxM2JiYTdlNGZlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5MWRkMGEyMjUwNmRmYTVkNDcxZDA1ZDI2OWU0NjAwNGYwNDZkMDU1ODQzOGQ0N2Q5YjljYTljNmUzNzA5ZGYifQ"
         }
       ]
@@ -75,7 +75,7 @@
       "statement": "test-behavioral requires ANTHROPIC_API_KEY and the claude CLI and runs the behavioral-tagged Go tests in tests/behavioral.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L331-L334",
+          "resource": "repo://Makefile#L350-L353",
           "version": "repo-lines-v1:sha256:1e0cbea823fcc65cfa120fa86ae13d0a04cc43f6d761ab618ae33db985d9fcfd:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTVkMGIzYzNjZmMxYWE3ZjY4N2Y3OWViN2RiMTNkZDUyOTE5NmM4MzAwMDNhZWI3OGQ5YjVhYzhjOGU4MWEyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE3ODkwZTM3YTFkNTFmYzAyYjI3NzE3YzJiMGJjOWMxM2FiNjc3MWNmZDcxZTNmZmY3N2FhNTk3ZWU3MmQ5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTNjYmQ0YmUyNDFjZjQzYTE1ZGRjODFiNjk1NmZmYTQ5MTY2MjhmMzA0NGE2NDg2NzcyNTYyYTZlMzYyYjJiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM3NjVkMGM2YjMyMjEyNTVkOGU1ZTM5MTA3ZDU0MGFkZTMzYWNmNGFjNzljYTM5YzA1OGExMTRlYmQ3NTUyMSJ9"
         }
       ]
@@ -85,7 +85,7 @@
       "statement": "The wire end-to-end targets build an instrumented ethos and run the pytest harness in tests/e2e, reporting ethos statement coverage separately.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L336-L357",
+          "resource": "repo://Makefile#L355-L376",
           "version": "repo-lines-v1:sha256:993a9809933cf400e43e933e230032339182fb2441899c23586a30d23ffa3e07:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMGI2ZDkzYTZkMzAyMWMxNDk1NzEyOWY5NGZhMjliZDFkMzExOTk1NWE1ZDcwMzVhMDk4YzIwM2I2ZWI5MDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1M2IxZDE5MjA1ZmUyYzIyNTdjZjJkNWRiZWIwMjU5N2Q2OWUzZTBlYzIwNmQxYmY4ZGJlY2IzMjFiNWI5MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjNDQ1MDI1NzQzZmI1NzhlOWIxZWEwNGYyODM0NDAzNTgyNzVjMmJhOWExZWNmZGM0YzYzN2VhY2Y0Y2ZlNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZWIzYjA2OTZjMWU4NDI1MzQyNzEzNTc0MjQ1MTVmYjE4NTIxMGFiMjE5ZTljOGNmMTgxMWEyMjI1MzA3MTQifQ"
         }
       ]
@@ -105,7 +105,7 @@
       "statement": "OpenCode has an offline check target, a live doctor for discovery and six MCP connections, and a smoke target that spends model credits.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L374-L394",
+          "resource": "repo://Makefile#L393-L413",
           "version": "repo-lines-v1:sha256:cffbf6509372dccc32db355cf60ce1b5e9224475a2f52b7716c75f218864569e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlM2E3MDJlYjVjODMyMGVlMzU2YWZkNTE0NTBkYjNjNjcxZTFjODBiZDAzYjQ0YTUwYTk1ZDBhYThlZDI1ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MDc5MGIyMjdlODA4MGVkYWY3MTdhMDc3NWEyNDRhODYyMDViZmRhYjYxYjcxNjEwMDI5ZDBkMWJlYTQ2NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5ZWI2M2Q4OWZjNDE0OTQzM2ZlZGY4Mzc1MjM0MWUyYWQ5MDQ3MzQ1ZjY4YWMyMTJkY2NkZjI2N2Y2ODc1M2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxM2VkZGU1N2RlMGIzNmM5YmYzMGFiNTk3ZTQzZWQ1YTQzMzRmZGQyMjE0YjhhOWExOWQ3N2QyYmI4MGMyMTUifQ"
         }
       ]
@@ -139,10 +139,176 @@
           "version": "repo-lines-v1:sha256:f0cee0d48dbd0dc838466ea1dcd9cb6e0a9a4a7ba6d4444fa271b1d2c6283b45:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0YzA5NDU0MTkyZTZkNjQzMDRlOWE0MWM4M2ExMzMxYmViZjk4ZjVlMjAyY2NjNTNiMGE4M2U5ZmJmYmJlNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmY2QxNzI1YTc0ZDFhNDQyMmI5MTM1NWRhYWRjMmVkMGQyY2Y1ZWRlMDgyYTBmMDliNTEwNTBjNGM5MDIzMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NTQ4NzMwNDk0OGM1MWE1NDE1ZTJkYjQ1MmE3Y2YyODE5MDcwOWE2NTFlZGViYWE0MjhlNDhiMzc4NTY2ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjNGVlMzNlZTBkYmIyYWQ3ZTVhODFhODRjOGE1MmVlZTM1NTdhNGZhZDM1ZTFhMTk4YjM5NTYzMTUyMTYzYTQifQ"
         }
       ]
+    },
+    {
+      "id": "claim_643ce80f9f384e95ab6a74f61746b3f9",
+      "statement": "ETHOS_UNDER_TEST marks test-run processes: Go test binaries linking internal/diagnostic set it on themselves, the Makefile exports it (and a git ceiling on the temp dir) for every test target, and only the exact value \"1\" counts as a marker.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile",
+          "version": "repo-file-v1:sha256:8d1cacd774a6d198aab2c697d0720d9327dbc06b1c6c147b65ea4218a9f45712"
+        },
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L11-L52",
+          "version": "repo-lines-v1:sha256:2f114573ae2af5a15c639d3208a0c2eb9c94af56a2687b44324af91974ca4382:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZmNiN2RhOWE4ODM0MmI1ZmI2YjY1ZGUyYTg5NmIyNmJhMGU1OGU3MWQ1MDJmMWZiOGJiZmEyYWVlZGZmMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2OWVlYjJkYzM2MDI3NDRkNWVmMTU2Yzg4YWQ1OWE4YjZlZjVkMDZiM2NiNDMxZjYxODMyZjM5NjU2YzJjOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4YWI4OTRhYzRhMGFlNmJhZGE1NzNkNjEzNTI4OWRiMzZkODc4ZTc0ZTliMzU3NjZkOTE1NWI4MDYxOTA4YmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_613c1b50b856482e920199fe8f41fc74",
+      "statement": "Under test, diagnostics may write logs and usage records under $HOME only when HOME lies inside the (symlink-resolved) temporary directory; an unresolvable home is treated as not writable, and outside tests writing is always allowed. The marker is a backstop because an older ethos binary on PATH ignores it, so tests must give every ethos process a temporary home.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L11-L16",
+          "version": "repo-lines-v1:sha256:c6ab738631f745b557fb6f2a48d63ed7f55419bb151d8351ccd7bede18621cf6:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODViNzdhODAyOTM1M2ZkZWQ4NDY3MzM1NjVhMGFmZTVmZjcxN2Y1MDAyZjUyNTVmMGU0Mzk2NjJkYzBhZGIzZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzY5ZWViMmRjMzYwMjc0NGQ1ZWYxNTZjODhhZDU5YThiNmVmNWQwNmIzY2I0MzFmNjE4MzJmMzk2NTZjMmM4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmIzZmEyNDc5MDQ5MjgxMzEzOTEzZDRkODg5YWFlNGI4YzljNjQxMWU0NTUwZWY4YWZiZWQyNWI2OGYyZjRlOCJ9"
+        },
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L54-L87",
+          "version": "repo-lines-v1:sha256:520a57c2a8fd7f12b4cc2b089fe95db1ec4ff8bd29a19f7f3b81060c64c06a8e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3Mjg5YWUwNTZhNjQ3ZGMwNDdjNjhmMzk5Y2I4ZDcxNjM5NzlmNjg0M2E0MGI4ZDA3OTZlOGM3NTM0M2M0ZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c6d71885aee5482ca351d8fc9a656fc3",
+      "statement": "scripts/check-home-untouched.sh fails when $HOME/.punt-labs/ethos exists in any form, and test.yml runs it after the test-suite (non-base snapshots), quality, subprocess-coverage, installed-smoke and darwin-handoff jobs.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml",
+          "version": "repo-file-v1:sha256:f664df84ee2ded97cc2d375ff78f524e5f9e0f199110b5cb21c340a9f36b91c4"
+        },
+        {
+          "resource": "repo://scripts/check-home-untouched.sh#L1-L18",
+          "version": "repo-lines-v1:sha256:26d5490e2ef52c6dd501446710266e56bb06552ffe347525709b8d315b4e4e51:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkODc0ZDRmNTMyNDdiMDkxMGQ5MjkyZjg5NTJhNzlhMmNmNTdjOTU2OTAzNDk0N2JhOThmMGNjODIxZWNjNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce8dfab7b1094dde8684c4e7ac6b79f3",
+      "statement": "The storage acceptance driver runs every fixture with a temporary HOME, a cleared environment and ETHOS_UNDER_TEST=1, and fails if product inputs, the binary or the shipped plugin wrappers change during the run.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/storage_acceptance.py#L1029-L1100",
+          "version": "repo-lines-v1:sha256:995d0fdc410f578498007f8a0c1207ec18a1b4f3cec8339ff21abb9c7ff8e290:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMzk3OTMzYTI0YTgwMWVlOTIzMzI3YmQ2OWEwMTA0OWMwNzc5MTUwMjFjZjJlYzM5ZGRhNGY4MWFhODM3ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1M2I1MmVjZjc4ZTZhYzM5NzBkOTcxMGZiZmVkYzVkZDM3ODgzM2NiOTc5ZWM3N2Q1ODBmNTkzOGRjNGZjMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0NTQwMDUwODU3ZDk1YjEzNjBhZTIyN2FjYzRhODY4MGZhZDU3YzM3MGRiOGVlMDY5NzY1NDI0YmVhZGI4NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5NzgzY2Y5MjMyMDFkMGRkNjAxYmYwMTc2YjdjOTc4MWU4YzA4MjllOWE3YWY0ZTFmOWM1NTQyZjFhMTc2NGUifQ"
+        },
+        {
+          "resource": "repo://scripts/storage_acceptance.py#L142-L160",
+          "version": "repo-lines-v1:sha256:53db8475381ee2540ea68b19f0508693f75d0b91e4c95c108d78c39ab0a3219e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMWQ0NTk1ZTVjZTg3MDY4OGFjMjAyYWIwODkxMWZhZWFiY2UwNzViZTk2NDBmMGUxNWJiZTYzMzAxNzg0N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5NDRiMzcwMGFlMGJkOWM2NGE2ZWY5YzVkN2RkZmM4YzVjNGZlYjIxYjJkYmRiZTgxZjE3NzRjNjJiY2ZmNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViZGU4NzUyYTJkNTNmMDE5NDM3MzlmMTk3NmM1NTllMTdkZDkxNTc1ZjZiODU3OTE3NDIyNjNhNzZiMDU3OTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf1ca0a147ef420e8cb3f85e40994fc9",
+      "statement": "In CI the test-suite matrix runs five shards per snapshot (candidate, head and base on PRs; candidate and base on main; candidate otherwise), and the coverage job combines exactly five profiles per snapshot before applying the ratchet and autorepair floor.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml",
+          "version": "repo-file-v1:sha256:f664df84ee2ded97cc2d375ff78f524e5f9e0f199110b5cb21c340a9f36b91c4"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d8ec0fa5a324f77b8747d0a6d450dbd",
+      "statement": "test-snapshot.sh runs a command in a detached worktree of either a synthesized commit of the staged index (exporting ETHOS_STAGED_PATHS) or a given commit, after unsetting git local environment variables, with hooks disabled and GOWORK=off.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/test-snapshot.sh#L1-L67",
+          "version": "repo-lines-v1:sha256:b3673e1cbe3e5fa2d3f586cbee414215cd4dc483d4fc387e8d60b6e5dc3a6d4c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZTNlODU5YjYwZWU5MjU2ZDE4ZTg5ODRlMGJmYWZmMGY1MmEyNjAyZDM0YzI0Y2RhMDMwOTVmOThmYWM4MDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5ca759a0e762456a906115549a34af5d",
+      "statement": "test-snapshot.sh cleanup removes the worktree and scratch directory, and if removal fails it keeps the scratch directory, prints a 'cleanup incomplete' message and converts a successful run into exit 1; test/test_snapshot_test.go verifies this with a locked worktree.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/test-snapshot.sh#L10-L35",
+          "version": "repo-lines-v1:sha256:5398a325947b97dd59c6c191490568b677afb9c52659fbe6b841d81d2a733a9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NmM2M2JlOTEwNjc1NDVkYjg4OTM4ZWNhMGZmZTdhYjEzMTJmZWVhOWQxODhlZjIyNTIyYWRiZjNjZjk5NDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0MGVmMjk3Y2YyMzI0MzQ2ZGZjNmJkMjUzNWMyOTM3MmIwMzRlMTQxODlkMWZiNGMwZTU3ODQxNjk2OTJmZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljNTUzZGU1ZGUxYjRmN2I3MDVkNDRlMTVkMDc0NDI1MjEyNjc0OGYwNmViZGE3MDZjNGJiMjk3OTU1NDAyMTYifQ"
+        },
+        {
+          "resource": "repo://test/test_snapshot_test.go#L15-L73",
+          "version": "repo-lines-v1:sha256:a4ead118faaf52f15e793f88a5c662754ee74af3edbe3ecca4e2ceadfd5e2666:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyZmZjNjFmOTg5NjJhYWY1NmVhYTBjZmI0ODc0NmE5ZTc5YjVlY2Y1YTk3MzQyOTVhMzY1MWRjNjdmMzBjOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0MTI0MWI5Y2RhMjBkMzkzMzgwNWEwMmM5NWYxMmE2Y2E4ZmE3NThkY2JiM2YyMDk5YTk4YTk5NDRlYmFkMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_845a99590a2448468cd19990375f9fb0",
+      "statement": "make test-changed runs scripts/test-changed.sh directly when ETHOS_STAGED_PATHS is set, otherwise wraps test-snapshot.sh staged in a 30-second pre-commit timing report; test-timed.sh reports within/over budget but returns the command's own exit status.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile",
+          "version": "repo-file-v1:sha256:8d1cacd774a6d198aab2c697d0720d9327dbc06b1c6c147b65ea4218a9f45712"
+        },
+        {
+          "resource": "repo://scripts/test-timed.sh#L1-L17",
+          "version": "repo-lines-v1:sha256:845cbb79ea44822766daad3e534824a88225feb5b4827415b8639eb8298dccdc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZDc4MTllYjQ2MjQ5OWQzZTJlZGQ1OGJlZGQzNjczZDkxNDc2OWIyODAyNTgzYjVlYmY1OTM4MmQ3MTA2MDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_87ab610e23324c0298d09c942c88d582",
+      "statement": "make check-opencode runs scripts/opencode.py check, which validates opencode.json, the pinned leader model, the formatter policy, the six-server MCP roster, each specialist's reviewed permissions, skills and commands, and scans OpenCode files for credentials and non-portable paths, without requiring OpenCode to be installed.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile",
+          "version": "repo-file-v1:sha256:8d1cacd774a6d198aab2c697d0720d9327dbc06b1c6c147b65ea4218a9f45712"
+        },
+        {
+          "resource": "repo://scripts/opencode.py#L174-L296",
+          "version": "repo-lines-v1:sha256:d2b58a6d9e829fa3484f1141576c7e3116f8f251ac4a245a5b28c2c134f619cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0ZDZiOGViNzBmMzY3M2U4YWM1NTQ5ZjRiNDg0OTI5NTdlMDIzMmIxMWU3MWQ0NjU2NjYxYjU4YTVmNWQ1MWU1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyNmQ2ODEyZDA4OWMwNmJmNjRjODc4ZjNmYjY0YjhlMDA5MDhlNmVkZmFjZDI2N2JlMzAyYmNkMGM0YjMyZjk2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlODU4YzQ5MDU1OGZkM2VlNTBlNjRjMjc3Yzg5NmQzZWVkMDM2YzYxNzQyMzU4MzgwZjVkMDMwNTJjNjFkNjY0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1Mjg3ZmFlMjQxZjNlNTU5N2Y3N2ZiMjJmMzg4NWVjMDg3OWI2NTM1YzA2MDRhZTVhNTdmZGU2NjYzYWJhNjExIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_de7ad74ea49b44af85a0a07acc270d65",
+      "statement": "opencode.py doctor requires OpenCode 2.2.5 and compares live agents, models, permissions, formatters, skills, commands and all six connected MCP servers to the reviewed policy; smoke has four selectable stages (children, discovery, health, formatter), snapshots the source tree to fail on changes outside scratch, and keeps a receipt.json.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/opencode.py#L399-L435",
+          "version": "repo-lines-v1:sha256:efceb7dbb7669e34ed01a10b58c06fbafdd4f92d32acef50c1c7424d8c4d4993:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZTMxMjU3ZGMwYWUxZDU5MzAzN2MyODBjOWFkNTA4MTliOGE2YzhjZjcyOGJlMDcxNmQwMGEzZWVjYzA0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwY2E2NTcyYjZiZGU3ZDZkNGZhMDZmZDU3ZWUyMGQ5N2Y0NGUwNjAzN2FiODM4Y2VmOGQ4ZDNmZDc1Yjk5MDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5MjNmYTY5MmJjYmNhY2ZjMGVkOTIyYWU4OTQ5ZGI1ZmFiYjkwZGZlNzdhMjJkYzI0YTkzZjBmYTM0MDllYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MzBhYjEyNjYwMDI5MDZhNTc1YTE5YzdhYzgwMDkwZDdiMDY2ODg3N2RhNzBkZjUwODZmMjY4YmUyNDZjNDkifQ"
+        },
+        {
+          "resource": "repo://scripts/opencode_live.py",
+          "version": "repo-file-v1:sha256:676a2365a0989720452390445756a96d3541e6b65986aef060531e7e7023f171"
+        }
+      ]
+    },
+    {
+      "id": "claim_802e46d9c3e44dd6a144d7ed940ecfcf",
+      "statement": "The Nightly opencode-live job runs scripts/ci-opencode.sh, which installs checksum-verified OpenCode 2.2.5 and pinned tools in an isolated home, starts local fixtures without the live API keys, runs prepare-nightly to switch pins to the direct OpenAI roster, then runs smoke --nightly; it requires OPENAI_API_KEY and CONTEXT7_API_KEY and failures trigger the Biff notification.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/behavioral.yml#L58-L147",
+          "version": "repo-lines-v1:sha256:bee0dd3793033cdaf2d46b773dbdea707e7dd4ddd53f1cd9f1515c14a912799d:eyJzZWxlY3RlZExpbmVDb3VudCI6OTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNzE5MzBhMGViMmFjYTZjZGQwNTRlOGZmODY5YTJiYjZlZjEwNWQzMzVlNDdhOThkMDhiOTgzYjg4ZmQ1YjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmNWYxYTE3ZDEwNWNmODI2MjY2NTEzODBmNDZjYjM1Nzc1ODZlY2RkMWFmNGVlMDgzZTc5MGEwZmIwYTA2ZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiMDYwZTgxNmQyOGY5NTA4MzA1YTNkMTFmMjNjYmRlNzQyY2UwNGRiMmIzMGFiZDg4OTUzOWMwNTYyYjIxMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://scripts/ci-opencode.sh#L1-L149",
+          "version": "repo-lines-v1:sha256:f6ac166f55f11f29987c4b95e5f37335fc0828f58b321a8f6328400dae445e24:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZDk1ZmMwNGE4MGM5NTJmNDljZTQxODg2MjdjNTNiMGZiZThjNDQwNDFiOTUyZDU5MmFjZDFkZTk5ODYxNDY2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNGEyYmVjZmY4YWZiMzRkYjI2MGRhYmM5NjkxNWZmZWNmZGU4NDg5Mjk1NDFjNjE5M2RlNmQxNjRjMjFlOGRhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_563e7568a6494dea8a14744977d001bd",
+      "statement": "The OpenWiki update workflow runs weekly on Monday 08:00 UTC and on manual dispatch, only in punt-labs/ethos, with full history, pinned openwiki@0.9.0 and the Anthropic provider; its run step continues on error so a single openwiki/update PR preserves completed pages, and the workflow fails afterwards if OpenWiki failed.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L1-L85",
+          "version": "repo-lines-v1:sha256:8a3ffb6ab958021b26d919d335c31c7086be0d5827cd589b8ddd1a244a108fe2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2MDI3ODdhZjZkY2MwODM0ZGUxMjFjYmIxY2I5NWY5NDU5YjcyMWVhYjAzNDlmMTA1MDFiOTk2YzFjNzdmZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2NzE4ZjA2N2I1ZTVjMWYwOTkxYTZlNzQ3MjZmZTJhMjNkMjY0MzQ1ZTA4ZTRlYWQwNGZhZjczYzI3ZWQ0NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f85f4f38abd493c96543e7b0ed257f5",
+      "statement": "The aggregate test job in test.yml requires test-suite, quality, coverage, subprocess-coverage, installed-smoke, legacy-corpus and darwin-handoff all to succeed.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml",
+          "version": "repo-file-v1:sha256:f664df84ee2ded97cc2d375ff78f524e5f9e0f199110b5cb21c340a9f36b91c4"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-21T08:05:46.625Z"
   }
 }

@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-16T14:08:37.365Z",
+  "updatedAt": "2026-12-21T08:12:15.910Z",
   "command": "update",
-  "gitHead": "5933c19ac0fe215c5cd7b2d63826a5d59891bac8",
-  "model": "host-agent/claude",
+  "gitHead": "529c494449a54754eddf31d0d471b3afc6083ea7",
+  "model": "claude-sonnet-5-5",
   "status": "complete",
   "language": "en"
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:031fed0a79ccccb7357717b68de9335ad84631160a7bd9d0e37d04dcac02b1b8",
+  "pageVersion": "sha256:5f9b25b816edab0330103b74be12c35f3393e33092e1dd01ee69b601319caf57",
   "claims": [
     {
       "id": "claim_5c69936471f243e48d69766e8f453ee5",
@@ -14,11 +14,15 @@
     },
     {
       "id": "claim_bde7818e357246aa8151eb337f6a3495",
-      "statement": "The binary registers hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log and the hidden commit-trailers.",
+      "statement": "The hook command group registers the subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log, feature-use and the hidden commit-trailers; stdin-watchdog is registered separately in its own file.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L131-L144",
-          "version": "repo-lines-v1:sha256:7629d4a83ef8d1adcae693fea995c29ad5a4f5010bdf7818504de9d626b2ce8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
+          "resource": "repo://cmd/ethos/hook.go#L120-L146",
+          "version": "repo-lines-v1:sha256:3b1158425efed292343505ba4e0344b2cf57658e1a97e7eb909cedb59ec2b343:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNTAzMjQ5NjI1NjU2ODVhNTljMzk3NWUxYTU0MjRhODE3NWJhNDBmN2RmYTNhMDk2NTc5MTliMjFjZDkyNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYzA3N2Q5MjUwYmMyOTRjMDYxZGE4N2YwZDk5MDI2MzgyZmQ1NTZhYjEzMWEwY2VlOWM4NzMwMjg3ZDFlNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmYTlkNmU4NmQwYjNlYWZhYjVjNjg2YjgzNzUwYWM5MWNkY2ZiNjY4ODg2MzczMDlkYTk3N2Q1ZGU4OWZlNjgifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_stdin_watchdog.go#L13-L46",
+          "version": "repo-lines-v1:sha256:07090060168c9e8cd31c548d8d8997b088152da37aa03990de3b2c4063c57ac1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiMDZkZjExMWVmMjhhNWMyMDE3ZmZiNzg3ODM0MzUwOGVmZDJiOGI5ZTU3YjUwZjgzMTU5NWNlZjAwNjdmY2YifQ"
         }
       ]
     },
@@ -101,10 +105,94 @@
           "version": "repo-lines-v1:sha256:aa0c122144f13590d08d98dea28729d174e0c788985221794f6f5bdd06ebaafd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNjQxODBkMzhiY2NiZjUyMzJmMzA2YmQwZTlmZWY2MzEyMWQ4Y2E5NGRmY2Q2M2RhY2EwYzU1ZmExMzNiM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNmJlZWZiNzg3YzljMjQ1YmZiYTc0YzRhNmQwNWM1YWEzZjUwZTMwNDI3YzM1MmI3ZjlkNzA4ODFlNDJjZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_d66cdb1a1c93454dbd576f0c4fd8c12b",
+      "statement": "ethos hook feature-use is wired in hooks.json through feature-use.sh for both UserPromptExpansion and PreToolUse with the Skill matcher, alongside the general PreToolUse hook.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/hooks/feature-use.sh#L1-L5",
+          "version": "repo-lines-v1:sha256:c3d7053e1f269403eda6ab7bc6410b023ddf84b8acb49b69e74c952c03b729f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ5NWZjMDRhODBjOTUyZjQ5Y2U0MTg4NjI3YzUzYjBmYmU4YzQ0MDQxYjk1MmQ1OTJhY2QxZGU5OTg2MTQ2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI5MDlkNDNkNTM2NmM1Y2E4OWQyNTkzZDJmNWM0ZWU0ZjExYTdlNTRhNzM2NDYwOTkxZmY0ODkwOGJlMzllMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdlNzI0MjdlZjdhZWVmY2MxYWU0OGRjMWMwNzk5YTM3MmM3ZDJiZTA5YzcyMmVjZjg2MmFlOWNlMDllZDRkMSJ9"
+        },
+        {
+          "resource": "repo://plugin/hooks/hooks.json#L53-L77",
+          "version": "repo-lines-v1:sha256:c7c47d5e1ce8cc178eb934777b81b0fb997b7ba9acedcecf435171c1c5cf0c31:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2M2Q1MzVjZTM4MDYzZDZiNGM1MWQ4YzM4NmE3ZjliM2U1ODBhMTRhMTBjMDdiMTk4ZGZhZjE5YzkzYTNiZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmOGExOGE4ZmJlMjIyMzdlMTg1OGRkZWNiODc3NzI2NWYwYTgwYzlhN2RiYTY4Y2Y5Y2Q1NjMwMjZkMGM2OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmMmRiNTgwOWM0YzhlMTAzNzJmZWI1NWJjZjJkNWQyMTQxZmMzYjg4NGQ3OThlNTI4ZDhlOTEzOTM4YzA2NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZTE0YzM4OTY4ZGIzOTUyMmRjNTgzNjdiMjVmMTdkNGYwOWUwZGI1Y2M0MmYyNjY2OTcwZDE5NmZjZTZhZjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6328469084bd4747b2f175c843573021",
+      "statement": "feature-use only records usage: HandleFeatureUse reads the payload and writes nothing, and at process finish only the hook feature-use path records one ethos.feature.use row with kind skill or command and a name from the closed set of shipped skills and commands, never arguments or prompt text; the general pre-tool-use hook does not count the same Skill call.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/logging.go#L92-L100",
+          "version": "repo-lines-v1:sha256:828badd8c199b1638b319bff36eaafef61e68f3562392f0bb3cf8961d9c3447c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjYzMjViMjYyOTVjNDQ2M2YyNzUxNGMxYjUwOGY4N2IzOTdlZmUwMGQ3NzA0MzYyNzE2NTgyNjg0MWIxYWE2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDk3MzA2ZWEwYmNkYzE5NmI0NTU2NWUyYmQyYmYxMzI2M2FmNmYwNGY1MDI0YWNkODgwMDRkZDQyNzQ1YjlhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWE1NzUwNTI5YjEwMDQ1OTNiMWFiMjE1MDdkYjQ3MmY4ZDU2MzJjYWM1NzBmYTk0N2Q5ZDI3NWNmZDAzYjBjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGNjYzQwMTA2YWJkN2Q2ZWViMjMzZDJjNmViMDg3ZmY4NTM3OWU4ZmE5M2I3NGU5OGFhYTVhODhjZWUzMzYzYiJ9"
+        },
+        {
+          "resource": "repo://cmd/ethos/telemetry_features_test.go#L55-L98",
+          "version": "repo-lines-v1:sha256:3d7351e34dd7ea1e0dc9fbf71e326e0a0cfc8bc162fd55ee909269bd587ead58:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmNGFkMTAyYzgwZjhlMTBhNjJlMTczMzFlMGI4YTYxMDE5ZDBiNTA2MGJmMWE4YmEwNmVkNDhhMzkzZWNhMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhYzE1OTNiNTI2ZWFiMTNmZjFhNDkzODliZGFjNmVhZmIxYWVmOWE5Y2UwODBmZDYyYzEzY2Y2Nzk0YTc1MjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkOWZiZGUwYmQxN2UxYmQ2MzgwY2I0YTQ1NGViYjVmZDRmMjM5OWZkOWNlYTdkNmMyOTA1MDNiMDBhY2YwZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjNjkwMDQ3YjVjYWViZWRiM2M2ZDk5ZGRkNDE2N2U2NmZlMjNiOGU5NDc0YTkyOGMzZGY4ZjA5OGZlZjJkZjMifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/hook.go#L109-L150",
+          "version": "repo-lines-v1:sha256:7323b08566857b84f572f8d37ae361b45ba8041a6bdfdb4d4f4d9c23e9d63863:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYjZhNDg2NDMzMmI4ZWZkYWMyYWViMGZjMDg5M2I3YjE3Nzc2YTk1YWQ2MDcwOWRjMTY5ZGUyZDlkMTI1ZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlYWQ3YTNhNzRhMGQ2YThiMzNkM2E3NzNiMTY2YjMwMjZlYTg0OWZmMDhjMTY4YzllNDZmYWQ2NDA1ODA4YjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0MDRmNWZlZDE4Mjc3MTgxNzM5MjllYmFkZDE5MTMzZjc1MGRhN2VlM2E1YzJlZmQzYmJkNzcyOWI4Y2YzNTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllNWMxMTM3NzQxM2I1ZjE5NDE3NDg4YjYwZjk0ZWJlYjVjYzE4ZTdiNWU3MzJlODAyOGViYTYzYTg0MjMxOTkifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L126-L175",
+          "version": "repo-lines-v1:sha256:161c87140f2b29da83c1eede8505a7692ee907378906920a8af4668593bdfaec:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMWNmYzI0NmMxODJmODhmNTY4YWFhZGVkNDZhYWI2NzU3ZTA0YjFlYjI2N2E2NzE0MzNjZDM0OTdlZWRhNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YTE2MzExYWU4ZWVhMTY5NmI5Mjk0ZjYxNDcxMTkxYTJlN2JkNjU5ZjkyY2FmMGUxMmRlMGU4NjY2Mjk3NzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZWMwODEyN2M3MGY1MGUxYzhjZDNiNGMxZDU5OTUwZTgwMzcyYjU5MTc1NTZiOTU0ODZmYWRlMDk2Mjc3YzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmNzY3ZDI5YTU1NWViMzAzMzliYTg2YTY5NGE5ODEzYTg3MTI2MDlmZTljZmQ4ZGUyM2Y4OWEyMzEyZGZkNTAifQ"
+        },
+        {
+          "resource": "repo://internal/hook/feature_use.go#L1-L13",
+          "version": "repo-lines-v1:sha256:54b5c4c94fdbc9cbf147274a5be132226806c1ca0f9a9727a15ec3e656fb9556:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZjE4MDE4N2UyMzBlNWUyMmE2ZTVjOGQwZjE5YjIwOTM5YTI4NmE0ZDdhMGE2YjlmYjM4ZDg2NjFiZTk4ZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_25e35e98b836477a94782b0eb6d213e4",
+      "statement": "feature-use runs even in checkouts where ethos is disabled, because dormantHook never treats it as dormant, and it is exempt from the storage-repair (ensure) gate; under the kill switch it returns without recording.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/ensure.go#L47-L59",
+          "version": "repo-lines-v1:sha256:9bc81b63df79c45c5d86efb4505c1c66c5a17f46729d12541b09ab58c7841e8e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyZTg5ZGNmYTE3NzNjZDYyMDkxZWIzNjg1ZjdhMTc1Y2ExYzIxMTNjN2Q2N2FkMTAyZGYwMzE3NTI1YzhhYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjhkM2FmMTlkOTlkOTljNjE4NjkxYWEyNWNhYmFjZGExZTdhMTE1MGM3YmEzODUyYTNlNjVkMzNmMjgxMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlMTA1MjdjNTc2ODk4ZmMyMzMzMTFmYTQ4NDY2NTk4NzgwMWNiZmM3NzgxZTFhNDNkNjYwNWZiNjM2NmQwZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5OTZjNjI4OGY5NzFkZTM4YjE3MTM2MTcxNTNjNGZiMWNmZjEwYzI4ZDZlNjA3ZmY3MmY1NDljMzc4OGYxNzQifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/ensure_test.go#L85-L98",
+          "version": "repo-lines-v1:sha256:d3e7ff692e430f83af0ddc6c08f75555582b06dc5f8d5329d541004832f9df53:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmM4ODAxNzhmYmY1YzE1Y2RmNTNjMmMwYTJiYjdmMDZlYzBjNTFkZDZjZGM0MDM3ZTAzYzNhMjNiOTY3ZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0Y2YzZTI2YjMyZjY2YjA5YzAwMTY2YWJiZGVjNWJlMzk4YzFhOGI3YTAzZTliMTNhZGVlNzE4MGZlOGVlMjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlYjlmMTVlNTQ3MjAwM2QwMmE5N2U5NGZhYjJjMTJkOGVmODhlOTJmMWIyMjY2MWUwZGRkNzRiZWJmMGU2NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzNTI0YjdiNjgzMzVhMDAxMzY1NzY0MDllMWE1NjUxODRjMTEyZTFiMzcwOGM0N2FmMDRmNjM3NmNjZDNhZTYifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook.go#L120-L136",
+          "version": "repo-lines-v1:sha256:0fcc2f303af77f345d790d71c9416f0ff95327468213085fbe3f6b6d6420a2b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNTAzMjQ5NjI1NjU2ODVhNTljMzk3NWUxYTU0MjRhODE3NWJhNDBmN2RmYTNhMDk2NTc5MTliMjFjZDkyNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYzA3N2Q5MjUwYmMyOTRjMDYxZGE4N2YwZDk5MDI2MzgyZmQ1NTZhYjEzMWEwY2VlOWM4NzMwMjg3ZDFlNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlMjUwMDI0OTRlZDBiZWM0ODhkY2I5YWM4MWViOTU5OWJhNzMwYWI5NzhlYTQxZjU1MzIwYmVhZTM3ZjgxMzkifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook.go#L164-L182",
+          "version": "repo-lines-v1:sha256:d5752b6a180724f239d7657c20611a7838787f2c8fa9655a197dfdcf45f8cf2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkZTI1ODE0NWU4YmNiZmFhYjI4ZDk0NTI2YzNiZWY2YWIzOTFiZWIwMjFiMjUzNmJkMmE2NWI3ODFhOTFhZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyNWQzN2QwNDBhOWVlMWJkMDE1MWQxMDMxMTM2YmI3MjMyZDcwZDVhMDQ4OWQwNmExMzNmOTAxNjc5ODI1YWMifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/telemetry_features_test.go#L77-L90",
+          "version": "repo-lines-v1:sha256:89f637029181ba74d95b352db5671b3b22c1f63500017cce5b62ca01a6d0a065:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MDAzODk5MjcwNDM1N2MzNDEzN2UxOTI5YzBjNmI5YjY3NTRkY2MwNzgzOWVmMDZhMjEzZGU5YWQ0YjYwNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxOGM4MThjMjkxMjBiZDI1ODVlMjg5YzM4MTljZTEwMTQ1MDVkMDY2NmM2ZDQzMjRiMjg5YTM5NTQ4YTdjYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2M2JmNDg1MDY5Yjc2OTBkZmNjZTZhNzc0ZGVlNjllZTNmMTE0NmIxNjc5MTcwMTY5NDUzZTQ2M2RjMjMzMjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_490f950740e34de2aabbe95941624318",
+      "statement": "The hidden stdin-watchdog hook subcommand stops a stdin-reading process after hook.InputTimeout, supports --probe and --probe --cancel capability checks, is never dormant-gated, and writes no diagnostics or usage.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L164-L182",
+          "version": "repo-lines-v1:sha256:d5752b6a180724f239d7657c20611a7838787f2c8fa9655a197dfdcf45f8cf2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkZTI1ODE0NWU4YmNiZmFhYjI4ZDk0NTI2YzNiZWY2YWIzOTFiZWIwMjFiMjUzNmJkMmE2NWI3ODFhOTFhZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyNWQzN2QwNDBhOWVlMWJkMDE1MWQxMDMxMTM2YmI3MjMyZDcwZDVhMDQ4OWQwNmExMzNmOTAxNjc5ODI1YWMifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_stdin_watchdog.go#L13-L51",
+          "version": "repo-lines-v1:sha256:161c2b9e9ae0db91fd8d0233ec0dee396722c274fcc6ec9aaca1e1c718c30feb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/logging.go#L28-L35",
+          "version": "repo-lines-v1:sha256:e73edfa3e282d0033ee73322ad756f243fe17c4f403b946fcd88cd7c6372ed01:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2JiMDhiOTY3YzU0MDc1NWVjYTBhNWRiZWVhMmFlN2Q4ZmNmYWY1MTM5MzlhNWU2NjI1OTUxZmQyY2IyYzI2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY2YTM0MjQxZGZkN2RlMjIzODY1NjdkMTVlZTE3ZGVlYjJmZjk0ZjRiMTEzNDAxZWE3NjUzMmQyYTBkOTU3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmVmZGJjMjg4NzQ5ZTJmNmI4YTE1ODkyMWMxODdhYzZkMjg4ZjY4YzYzYTM1MDY4ZDU2ZGE0NjhkZGQxYzVmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQ3MzlmNjE3MzRhYzExNjkxMDRlN2I3ZjE4ZWFmOTEyMzg4YmVkM2I1OGMxY2JiNDA3N2EyZTFkNTQ5MGM2OSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-21T08:05:46.625Z"
   }
 }

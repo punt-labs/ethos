@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:28d2a8fb1bc31b00e774d27152cb0a348208a12cd09ca8ab1c42084a398a3be0",
+  "pageVersion": "sha256:3e3e9835a31c424604dbce3a6545bfa05bcca3b40b9ba737e39c902eeea7cb28",
   "claims": [
     {
       "id": "claim_27ab4f2726f64f7c909c0ff0d564e306",
@@ -123,10 +123,124 @@
           "version": "repo-lines-v1:sha256:fa1b5a79777a53be50dcce45c5aa2ce2940293ea766aa03508a7f48e0896643f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjNDVlZjgzMjM0ZjFiMmI1NzYzODViMjIxZDU3NGVlNTRmNGIxNDIxNDBmMjU0Nzc1NjU4YzEzOGRmZWU0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM5OWNkNTJkMDdiZmJlNmMwOWViNTU0MWRjYmMyNjkxYTE2YjNhMjNlNWZmZjIxOTYyZGE2ODQzYzgxMmFjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5NzMyNTExMGFkMWU1ODRhYWJkNTdlZTVlZTE4ZmI5YmU1MWU1YjRiYzEwYTdiNWRhMGI2ODk3OTc0Zjg3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmIyYzM3NTVkOGY5MTMzZTgzYTY4ZWJlZmJkNTViODJmNDJkYWZlZDIwODRlOTFmZTZlNjFjMDM4ZThiMDBlNyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_58658aa0da954327bbb043cb486c2a22",
+      "statement": "The plugin manifest declares one stdio MCP server named self that runs `ethos serve`, and hooks.json registers SessionStart, SubagentStart, SubagentStop (1800 s timeout), SessionEnd, PreCompact, PreToolUse, UserPromptExpansion and PostToolUse shims under ${CLAUDE_PLUGIN_ROOT}/hooks/.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/.claude-plugin/plugin.json",
+          "version": "repo-file-v1:sha256:7355676a99e04a307b7cb6f73c2a04688ca56b5df5a14bb25a7323c1b538f3d7"
+        },
+        {
+          "resource": "repo://plugin/hooks/hooks.json",
+          "version": "repo-file-v1:sha256:fea61b99386eb2a85e359af11e88b77cc65b47a77f31372ad57b0d553fd101c1"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf648248ed4143bf9ba15096547f3e96",
+      "statement": "feature-use.sh is registered on PreToolUse (Skill matcher) and on UserPromptExpansion; it exits quietly if the kill file, ~/.punt-labs/ethos or the ethos binary is missing, reads stdin under a 10 second deadline, pipes the payload to `ethos hook feature-use`, and always succeeds.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/hooks/feature-use.sh",
+          "version": "repo-file-v1:sha256:be398abce0ff172b705c35dd49b917320329ef0975a344bf9516c9e6af6d5243"
+        },
+        {
+          "resource": "repo://plugin/hooks/hooks.json#L55-L80",
+          "version": "repo-lines-v1:sha256:d33c162159a692fb6acd975643b36d36af5ee1fc1f661aebb396f24c685adbdc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NWI4YzViZjg2Mzc0MzY3MWRlZjNmNjMwZWIyMzJkNTlhN2E2MzRhMDcwZmM0MzZlZWMzN2E4Njc0ZTZjMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MDA1ZDU3MTA2YTM2MmViMDAwZGFmM2RhNDY3NGM4MmI1MThmZjVhMmUyZjY3ZWU4ZTc1N2EzMzNjMmFmNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmZjUxOTEyM2RhZDY1MTllOWQ5NWRlNzJlNWU3OGJjZTE1ODcyZjg3ZjU1NjkyYWJjNzdhN2E0NTU3NzY5MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0N2ZlZTRhY2NhMzA5MDIxNzMwMTE1YzhhZmQwZDk4ZDBjNDEyOWQwNjc5Mzk4Zjk3ODVmYTNkN2MyZmM4NjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_57bc2d170bb1431ca97eb10c29e56648",
+      "statement": "`ethos hook feature-use` only counts usage and is never dormant: it is exempt from the dormant-hook check, from storage repair and from store refusal (storeGlobalOnly), because /ethos:enable is typed in checkouts where ethos is off.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/ensure.go#L51-L57",
+          "version": "repo-lines-v1:sha256:3fe09c5aae019a99836c174094b3dd705c52d2589e114e0f8cac4d42caedf9a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGFhMTk1YzlkMmY0NzE4Yzc1MGI4Njk2MGZlYTEzMDg5ZjRlNDI2Zjg0Y2NjNTFiZmM2NGQ4ZDE4NTAwZDU5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzcyZGY5MzYyMGFlMTA1Y2FlMGZiYjVkMzhhNWU5OGJhMjIwZGRkZmNjMmE0NjFlYjNlMTAzNTAzYmZmOTM0ZCJ9"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook.go#L120-L170",
+          "version": "repo-lines-v1:sha256:21a92cfe7991e5650654f246aff2be56df7794491b9233f567a3ecc337d2ad14:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZGUxM2I3NTIyMWQ0ZDY5ODIyZDE1ODA4Nzc1N2JiMjRlM2Y5NmQ5OTYwNmE4MjZhNjllYzQxYjBhYzc3MTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYzA3N2Q5MjUwYmMyOTRjMDYxZGE4N2YwZDk5MDI2MzgyZmQ1NTZhYjEzMWEwY2VlOWM4NzMwMjg3ZDFlNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjYzIwYWUzOTUwYjNhMjUxMTQ0MGIzMWQ5ZDdjZDc5YTUwYjQ3ZmM2NmQwNmFmZTkwZTMwYzAzMjQxNzI3Y2EifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/store_refusal.go#L95-L98",
+          "version": "repo-lines-v1:sha256:655ccb6ad17dcaee30022bc9bcd34e0a4aa532822c5788dda3077dbb3cbd0bf2:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmMzOTE3NGZiYjRhOWM1M2VlMWNmNjczNzYwZmJmMzllYjViYWQzOTRiM2YyMDAzM2EwYWM5MGI2NTkxMDdjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTRjMTYzYzhlZjNlMDVhMmUxNjY3MGFmN2M2ODAxOTI4OTQ3OTVmY2UxZTYzOWFjNjY0YzMwMmM1NzE5ZmZjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZmMTQ4YmI3ODE5ZTJlNjFiYWM3ZTBkZjAyNzA2NzZmOTNiNjc5MjU3N2NlMjg5ZjJmNDEwYTQ5MGMwZWRhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGE2Y2Q1YjBjNzgwMzJlMTEzYzZkMTM2NWUwOTE5MDcwYjcxNGYwMWJlNTE4YmIwYjQ0MDRlZDg2NjkwOWRiZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b791f7a2c42045e68d8adc70be8ec620",
+      "statement": "Feature naming counts only a Skill tool call on PreToolUse or a slash_command on UserPromptExpansion in the ethos/ethos-dev namespace; shipped skill slugs count as skill:<slug>, and command slugs (after dropping -dev in ethos-dev) in the plugincommand set count as command:<slug>; anything else is ignored.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/hook.go#L121-L178",
+          "version": "repo-lines-v1:sha256:911927a82551bd433e61d2c39ac4638af9c0ea57fa898475ff36b4a26bf79821:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMmY0OWJmNmI4N2Y0MDEyYTk3MTI0ZmRjNDdhYjE5OGFiZjM2ZWUzODc2OTI4NjcwMmI0YTAxZjFhMTA3ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjNzcwZDUzYmIwNDJhYTUxZDYzZDc5OWY0ZGI1YmM5YzM0MWFmNzFlOWFjNWM4Mzk4MzE3OTlmNjY2NTZjN2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwOTg3NzQ4YjdmNWNiNGNhY2U4NjVhNGM3Mzc0YmZlMGUzOTlhYjI1ZjA1ZmFlYzgzY2VmZjQyY2RlOTY3ZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3ZjQwNmY3YjM3MmY1YmU0ZWJjMzAzYzE5NmFmNzVkOTliYWJiYWZlYmYzZmZkNzZiMGQ3NzdiNTgzNzBmNTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d6d83d6ed63349df8e6d24588fdbcc6d",
+      "statement": "internal/plugincommand is a literal authoritative set of plugin slash command names (not read from plugin/commands at runtime, since an installed binary has no plugin dir), kept in sync with plugin/commands/*.md (excluding -dev copies) by TestCommandsMatchPluginDir.",
+      "evidence": [
+        {
+          "resource": "repo://internal/plugincommand/plugincommand.go",
+          "version": "repo-file-v1:sha256:5b5316241b675b37cd2b21908b7630684aa4075c4a93525c63677365ca33b089"
+        },
+        {
+          "resource": "repo://internal/plugincommand/plugincommand_test.go#L13-L32",
+          "version": "repo-lines-v1:sha256:65dcc23e89ccaa317ba114135d3551cea06d253d20e231dc981c6de603384af7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5NTMzMWViZTgxMmQ1MTg0NWJhMDc1ODI0OWQ5YTM3YWRjZjA2NzMzNjE1ZmMxODhkNGU0MDU3YTM1NDEzODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ODdlMjYxOWI4NWVhMTljNmQ0OTM0NjY2MDRjM2U4NWQ2ZmQyYWRjNzA1Njc1ZmQ0ZTMzNTA3NDM3Zjg0OTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6218c085a728430393377ef2b251e800",
+      "statement": "Every command is classified in store_refusal.go as storeRefuses (default zero value, exits rather than fall back to the global store), storeGlobalOnly or storeHandlesError; enable, disable, setup, seed, serve, doctor and hooks handle store errors themselves, and a test requires every command to be classified.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/store_refusal.go#L14-L100",
+          "version": "repo-lines-v1:sha256:09c17ba950f5b32405b5b84ec09978d1c1b9605345aaf0896f87c270ac18ea8b:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyN2YxZThmOGNlNmFhMTBjMTI1MjRkYTU1Y2E2NGJkZTA4YmY4MjlkYTI3ZDk4NTI0ZWUzMjYzNzYyYTdiZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNzhiN2VlMjFlOGIzMjJiNTY3MzJmZTM4MjYyYjFiZjg3ZWNkZTE2Y2MyNDJhOTJkNDJhZmU1NjhiMjRiMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MWYxMTZhMDUwNmJlYzJlNzY1OGY5OGM0NWMzM2EzZDQ5YzQ0ZTc4YzJmOWE3OGJlNGZmYThmNmU5MDllM2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b06eea1f3050492d96f044a1063b2181",
+      "statement": "In establishRoots, enable and disable resolve their scope first; enable in a located checkout is refused when a committed opt-out exists unless --clear-opt-out is given at project scope; storage repair is skipped for scoped enable/disable.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/store_refusal.go#L196-L230",
+          "version": "repo-lines-v1:sha256:503c2975b8548da542111b246db017ea0663e64fa9868af7290eafc866794c0b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYTI2ODJlNjY1Y2I4NjM2OTFmNWZhZjRjMGI4ZTA4MmYyODk4NWE1NWI5ZjQ5ZTk0Mzg5NjZiMzc4NjI5OTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YTA5YzQ4YzRmZTkxMDNkMjIzN2JkODIzMDVkNzgwMzAzMTI2ZjBmM2ZiYjQ5OTAyM2JmOWJhMzA5ZmJlMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MzcyMjVmZjIzOWYzZGE2MmM1ZjYyMGNhZjM4ZDdkODViOTM3MDUwMTRhYjMyZTQ5MzA2YWQwZGM2NWZhYTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b25ec2f855f04a00be9ee447a691a9cb",
+      "statement": "install.sh parses arguments first (unknown option exits 2; --no-plugin or ETHOS_NO_PLUGIN=1 skips the plugin; missing claude or git auto-skips it), installs the binary atomically from ETHOS_LOCAL_BINARY, a pre-built download or a source build fallback, and installs the plugin via the punt-labs marketplace with an HTTPS fallback.",
+      "evidence": [
+        {
+          "resource": "repo://install.sh#L110-L260",
+          "version": "repo-lines-v1:sha256:87000f3a23d47ec3f8ee1ae56c6ecd686c4fd59ceff72b00719076c26a4fc570:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3MDZkNTJiYjg3NGU2ZGViMjM4OTQ2ZjE5MzM4ZDFlYzJjZDMxOTZkZmI5MGJmM2VlM2QzNTlmM2Q4NjgyMGNkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5N2E1Y2Y3MDJiZDQ2NjkxMDAwNjRiZmRjZGVhNWE0ODdjZmY1MjBlYTMyOTRiZjgwOTdlZWIyZmNmYWU0MWYzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxMTY3ZGMzZmJjYjE2YzczYjg2YzMzMjM1MWI2NjkyMzMwODNlZTZhMzU0MDhmNDEyNzU5MzkxYWQ4MzNmYzZkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2MWFhMGEwZDg5ZTFhYjgzZDhlYTYyZDY3NGU0ODUyMzM5MGEyN2NmN2JlNjEyMDhiZTE2MDBkYWE2ZDVhMjBlIn0"
+        },
+        {
+          "resource": "repo://install.sh#L40-L110",
+          "version": "repo-lines-v1:sha256:df6ec5441544f37a41495d56b1bd27b36b5ee37097a83966e2da5c220b1510a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzOWNjYTJkZWViNGYyMDVmNTY3ZTI0MmUzZDU3NzVhOWNhZGZmNTUxMDRmNmIzZTI0MWRmNzJlMzkyMmQ2ZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNmQ1MmJiODc0ZTZkZWIyMzg5NDZmMTkzMzhkMWVjMmNkMzE5NmRmYjkwYmYzZWUzZDM1OWYzZDg2ODIwY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjNDY4NTY5MzFiYjBhOGQ3Y2Y5NTI1Y2QzZjhkM2I1ZmExN2JkNTNhNzZlOGNiY2FhYmYzMGQ4ZjcxMWM0N2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMTg5Y2NlYjA1Nzc0ZjFlMDFlZWZhOGVlOWM1NmFiZmZlZTgwZGRhMDkyMWUzYzQzNjNlOGZhYzRjNTJhMTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_21bca5f87b5d42eaa7f9aee3bbdcfe67",
+      "statement": "install.sh runs a plain manifest-aware `ethos seed` (no --force) and `ethos doctor` from / with ETHOS_REPO_ROOT unset, warns rather than fails on seed errors, and never runs `ethos enable`.",
+      "evidence": [
+        {
+          "resource": "repo://install.sh#L265-L300",
+          "version": "repo-lines-v1:sha256:c60ac776d255a05ddf9dce2808d60b0efa7c4a2878851b2392b166fabdf6521d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2NhNTBhZTIyZTkwM2Q0NjMzYjUzZjAwZWRjNGMxMjZiNjNjMTZjYjgzYmU0ZDAxYzNkNTVjNTc2ZGM5Y2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlMDM4YmE5MDY2NDMwYzQ2ZmRkOWU3NjcyM2IyYmIyNTFhM2ZlMzA2NWRkMjU4MDY0YmExNmYxOWZlNGRhOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlZmQ1MzY3ZjRiYWNlYTJiZWYxNTg3OTI2MTg4YWQ3YjJiNzQzZGE1ODhhYTMyOThjNDg1YzI1MjZmNzYwMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNzAwMmJkMzMyYmQ1ZWIxNjM0NWMwYzAzYzUyZDY4NjdjNDQ3ODI3MmYxYjUxYWY2OWYyNmRjZmIyNWVjYTYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-21T08:05:46.625Z"
   }
 }

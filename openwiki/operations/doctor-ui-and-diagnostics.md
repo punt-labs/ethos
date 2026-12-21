@@ -5,8 +5,12 @@ description: The `ethos doctor` health checks shared by the CLI and the MCP doct
 tags: [doctor, ui, adr, diagnostics, logging, operations]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-21T08:05:46.625Z
 sources:
+  - id: openwiki-source-f5f9e0f70b695c3010a39564
+    resource: repo://cmd/ethos/hook.go
+  - id: openwiki-source-d29ef39421c19d71e186780f
+    resource: repo://cmd/ethos/logging_mcp.go
   - id: openwiki-source-de4c0a61c530bed2b1cac49f
     resource: repo://cmd/ethos/logging.go
   - id: openwiki-source-343cc2df22ac721d66565cca
@@ -15,23 +19,33 @@ sources:
     resource: repo://internal/adr/adr.go
   - id: openwiki-source-8b4a856e2325c7594422f1b5
     resource: repo://internal/adr/repository.go
+  - id: openwiki-source-2b7fb7371dfd6c17d027d9fd
+    resource: repo://internal/diagnostic/backend_windows.go
   - id: openwiki-source-850cb6b0e27f0cd2b64f727c
     resource: repo://internal/diagnostic/diagnostic.go
   - id: openwiki-source-0844976ba77b323b69126cd3
     resource: repo://internal/diagnostic/hook.go
   - id: openwiki-source-78974bde6854cc652d8d6e81
     resource: repo://internal/diagnostic/open_unix.go
+  - id: openwiki-source-8f402c5130c2a5703fe786c5
+    resource: repo://internal/diagnostic/undertest.go
   - id: openwiki-source-c952640c2f068db4e2584437
     resource: repo://internal/diagnostic/usage.go
   - id: openwiki-source-0046c2566046ebeb37401edb
     resource: repo://internal/doctor/doctor.go
   - id: openwiki-source-1e9b5bcd9c7f578fff76bd57
     resource: repo://internal/doctor/storage.go
+  - id: openwiki-source-e1c824015d0a0e0e84f8a2cf
+    resource: repo://internal/hook/feature_use.go
   - id: openwiki-source-eb1de40d1b983b2c6878ef18
     resource: repo://internal/ui/browse.go
   - id: openwiki-source-f4584b15e803db7e19d9a7da
     resource: repo://internal/ui/server.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+  - id: openwiki-source-012f2c78e3b1446dfc35803f
+    resource: repo://Makefile
+  - id: openwiki-source-397e0f2a43dbd2bbd39358d0
+    resource: repo://plugin/hooks/hooks.json
+generated: { by: "openwiki/0.9.0", at: "2026-12-21T08:05:46.625Z" }
 ---
 
 # Doctor, traceability UI and diagnostics
@@ -130,22 +144,76 @@ a private structured log at start-up (`cmd/ethos/logging.go`), using the
 `punt-observe-go` logging library with a role of `cli`, `mcp`, `hook` or `ui`.
 If the log cannot be opened, ethos prints
 `ethos: private diagnostics unavailable` and continues with a discarding
-logger.
+logger. Windows always takes this path: `diagnostic.Open` there returns a
+discard logger and an error, and usage capture is a no-op.
 
 What is logged is restricted to metadata:
 
-- CLI and hook invocations: the command path, outcome, exit code, duration
-  and the innermost error's Go type, never the error message
-  (`diagnostic.ErrorType`).
-- Hook invocations add allowlisted identifiers (session, agent, project name),
-  never tool inputs, outputs or absolute checkout paths.
-- MCP servers log start and stop, and one line per tool call (see
+- CLI and hook invocations log one "Invocation finished" line: the command
+  path, outcome, exit code, duration and the innermost error's Go type, never
+  the error message (`diagnostic.ErrorType`). UI processes write usage
+  records but not this line.
+- Hook invocations add allowlisted identifiers (session, agent, tool name,
+  project name), never tool inputs, outputs or absolute checkout paths.
+  Project and checkout are recorded as base names passed through redaction;
+  identifiers that fail the session-ID, tool-name or agent-handle checks are
+  dropped. Each git-hook check also logs a "Check finished" line with its
+  stage, check name, outcome and duration, not its arguments or output.
+- MCP servers log start and stop, and one line per tool call with tool,
+  action, outcome and duration (see
   [MCP server and tools](../integrations/mcp-server.md)).
-- Usage counts accept only command and tool names from the compiled command
-  tree and tool schemas. Usage capture is local only and configures no
-  network exporter.
+
+### Usage records
+
+Alongside the log, each process captures local usage records through
+`punt-observe-go`'s telemetry client (`diagnostic.Usage`). Capture is local
+only and configures no network exporter. Every record validates against a
+closed schema built from what the binary actually ships, and a value outside
+the enum is dropped:
+
+- `ethos.cli.invoke`, `ethos.hook.invoke` and `ethos.ui.invoke`: command (or,
+  for hooks, event) from the compiled command tree, outcome, exit code and
+  duration.
+- `ethos.mcp.call`: one record for every tool call, with the tool name, an
+  action drawn from the tool's `action` or `method` enum, outcome and
+  duration; an unregistered tool is recorded as `unknown`. The MCP server
+  builds its capture in `startUsageForServer` after its tools are registered,
+  so a newly added tool or action is counted without a hand-kept list.
+- `ethos.feature.use`: which ethos skill (`skill:<slug>`) or typed slash
+  command (`command:<name>`) was used. Names come from
+  `pluginskill.Slugs` and `plugincommand.Names`.
+
+Feature use is measured by the `ethos hook feature-use` command, wired in
+`plugin/hooks/hooks.json` to `UserPromptExpansion` (a person typed
+`/ethos:<name>`) and to `PreToolUse` of the `Skill` tool (the model invoked
+one). It reads the payload only to extract the name, never arguments or prompt
+text, writes nothing and never fails the hook. Only `feature-use` counts a
+feature: the general `pre-tool-use` hook sees the same Skill call, and
+counting it there would count one use twice. In the `ethos-dev` plugin
+namespace a `-dev` suffix is dropped so a use counts under the canonical
+command name. The command is exempt from the dormant-hook check, so it
+counts uses even where ethos is not enabled.
+
+### Test runs
+
+A process counts as a test run when it is a Go test binary or when
+`ETHOS_UNDER_TEST` is exactly `"1"`; `ETHOS_UNDER_TEST=0` or any other value
+does not silence a real session. A Go test binary that links
+`internal/diagnostic` sets the variable on itself, and the Makefile exports it
+for the test targets, so child processes inherit it. In a test run, logs and
+usage records are written only when `HOME` is inside the system temp
+directory (symlinks resolved, so macOS `/var` matches `/private/var`);
+otherwise `Open` returns a discard logger and `NewUsage` returns nil, so tests
+never add to a developer's real logs or usage records. The marker is a
+backstop: tests should still give every ethos process a temporary `HOME`,
+because an older `ethos` binary found on `PATH` ignores the marker. A test
+binary also adds its temp directory to `GIT_CEILING_DIRECTORIES` so git and
+ethos's repository walk never escape into an enclosing checkout. See
+[Quality gates](../testing/quality-gates.md).
 
 ## Related pages
 
 - [MCP server and tools](../integrations/mcp-server.md)
+- [Claude Code hooks](../hooks/claude-code-hooks.md)
+- [Quality gates](../testing/quality-gates.md)
 - [Automatic storage repair](../storage/autorepair.md)

@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5f4585392728b09ce05839d379bb7ffbd9ce029dc60acb1c14b32976da5208c9",
+  "pageVersion": "sha256:1f12eb4dfcd9fc63f012b843cbb3473b55b3c97c39a85268d60346ae5a208aa5",
   "claims": [
     {
       "id": "claim_73a90f977694441aaa982d3aa47bcb32",
-      "statement": "ethos serve runs an mcp-go stdio server named ethos with tool-call logging hooks, and relocates the repository store on every tool call so repairs, repository changes and newly created stores take effect without a restart.",
+      "statement": "ethos serve builds an mcp-go stdio server named ethos with tool-call logging hooks, locates the repository store once at startup (a location error only prints a stderr warning and makes guarded tools refuse), wires RelocateStore so the store is re-located on every tool call (repairs, repository changes and newly created stores take effect without a restart), registers tools, starts usage capture from the registered tools, and logs server start and stop around ServeStdio.",
       "evidence": [
         {
+          "resource": "repo://cmd/ethos/logging.go#L117-L147",
+          "version": "repo-lines-v1:sha256:a58955589d5ad3af460a46b17e6d36fd10f3f0315a3ccfdc84494a9fb71069f3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2NTVhYmVkNmU1YzA1NzFiY2RiZGNlMWU1NjQzZGIyY2I3OWM5MzhkMTk0MmMxN2I2MTI0NWM3NmU4MzU4NjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYmQyM2ZjMjg3YjQyNmNmMTNmZWUxOTkzYzI2NDE2ZmVhNzdlMTAzNDQxZjY4ZmFiOTgyN2RlNTUwMmRhOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
           "resource": "repo://cmd/ethos/serve.go#L19-L57",
-          "version": "repo-lines-v1:sha256:0b07ef3e152982737464d8c34eaed1e79d164eeaf70a22b3adae680b8e4bd8ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MjYyNThlODU2Y2U2ZTY2YmMyMjExMTM3OGRmMzljODVlZGFmNGM3OGU5YjQyNmQ4ODY4MTg4YmQ2NWJjMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZGExOGI5YmM2NDYyMWU5NDRlOGIyYzc3YzliOWVhYmQ2NTdlMDBkMGY4NzdmNWEzNTA5YjNlMjJiMGViNjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyNjQ2NjI0MWVmODVkNTQzNTg3Mzg2ZDA3OTQ1NWFhYzgxMWUzNTljYTM3OWM3YjgyODcxNmY0MzQ4MjNlNGMifQ"
+          "version": "repo-lines-v1:sha256:36108e55bcdf6e93844242df6ea897fa5ada3fbad8a4abbd2d652a9d488a6572:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MjYyNThlODU2Y2U2ZTY2YmMyMjExMTM3OGRmMzljODVlZGFmNGM3OGU5YjQyNmQ4ODY4MTg4YmQ2NWJjMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZGExOGI5YmM2NDYyMWU5NDRlOGIyYzc3YzliOWVhYmQ2NTdlMDBkMGY4NzdmNWEzNTA5YjNlMjJiMGViNjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhMzdjZWVjOTY2MWExOWFmZjhlOTJmNGEwM2JhZjY1YzMwMWI2NjRlYjQ3MDI3NTQ4Yzg1ZWQ0NjVlN2Q1NmMifQ"
         },
         {
           "resource": "repo://internal/mcp/store_guard.go#L102-L140",
@@ -63,7 +67,7 @@
       "statement": "The mission store handed to MCP is the same create store the CLI uses so MCP mission create passes the same role-overlap gate; a store location error is passed to the handler as a store error.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/serve.go#L109-L150",
+          "resource": "repo://cmd/ethos/serve.go#L110-L151",
           "version": "repo-lines-v1:sha256:ceac8d9971c7bd29604251395173ff72f4c2c07c5f64dbe75df255ea1140a629:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0OWMwMmJkYWRmZWNkYmYyZjM5ZmE4NzI3OWI1ZTkzYTMyOTBlZGU3YTkyMWZkYTIxN2Q4NTgyMjEwMjAyMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1ZDI4NjNiOTJjZGZiZWIwNGM0ZjRmNGIyNjcxODFmNDE1Zjc3MWM0NTg5MWU1ODdhZTNhOGI5YjI3NjNiMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -87,24 +91,78 @@
           "version": "repo-lines-v1:sha256:43da6639c4d2f799165a34bcce9c2822adda7b86211bd3e50a9986f4cf31be80:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRjZGY0Y2M3YzZkMjNhNTZlZTE0NjM1NGMxMmMwZWVhMTViMWZmYjhlZTMwOTA5MzU1YTc5ZTI2ZTRkYzY4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM3NDY0ZWE5OTcxYTM3ZmYyMWM1YzRjNDdmOTNmY2VlMjYwZDkyMGViNDkxNzE1ZjExYTg3NzM5MzRhM2U2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTU4MWNjY2VmY2M1ODc2ODI3NmRjODNjN2FlMzNjNGYxY2M0MjYyYjMyODczY2VmMzkyMjU0NjdkYTg5MTNiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2NhZTEzNGIyODgwNTQ3OWQyNTVkNjZhMmUzNjRjZDZmMTk1NTI0NTZmZWYyZmQ1MmFiOTljYjcxN2FkZWRkNiJ9"
         },
         {
-          "resource": "repo://plugin/hooks/hooks.json#L76-L80",
+          "resource": "repo://plugin/hooks/hooks.json#L95-L99",
           "version": "repo-lines-v1:sha256:1e3da6d770870ad316a867c124de5cb322af38c9a3a0210240a1a81d4127b8e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjE4MjNhNjgxMjhhN2IzM2Q4ZDVmM2ZhM2I1YjE4Y2Y0ZTE0ZWJiOGFiNmY3YjVjNjM5ODlhNzZlZjE5NzQ1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM2Yzk4YjVmYmE1NGM3NzE4OGNiOTFlNTQwYzM0YjBmZWI2MjcxYzkyMWZmZGQ4NTAxYTY4NDBhNDI4OTEwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWNmYjhlMWUyM2NlMjI0MGQ0MzNkNWZlYjY2N2NlOTJjZmJlNjBlNjg1Yjk2ZjM4MWZmMDdhMTlmZDMyZmIwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGYyZGI1ODA5YzRjOGUxMDM3MmZlYjU1YmNmMmQ1ZDIxNDFmYzNiODg0ZDc5OGU1MjhkOGU5MTM5MzhjMDY1NSJ9"
         }
       ]
     },
     {
       "id": "claim_671a213460f143999130031bad13ae8d",
-      "statement": "Tool-call logging records the tool name, the declared method or action value, outcome, duration and error type, but not other argument values.",
+      "statement": "Tool-call logging writes one line per call with the tool name (unknown if unregistered), the method or action argument only when its value is in the tool schema's enum, outcome (failed on error or IsError result), duration and error type, and does not log other argument values.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/logging_mcp.go#L14-L50",
-          "version": "repo-lines-v1:sha256:cb247208626dc06cd63b78547f2d53fab72ce06fc8a6273e99df54907c73a4cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NTNkYWE1NDRkNjRiMzkyZmYwMmZmNjQxMjZiMjJkMDBmZDk1NzgwNmY2Yjg3OTU0MzAzNjYxNzlkNzdlMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYjU4NTRmNGM1ZDMxYWUxMWVmMTg3NDdjMjRhMGRhZjI3MWQ2ZDIzNWM4NGI2ZDg3Zjg4ZmI2OGJhZDRmMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOWE5YjlkOTVlNzM3NTI2MWJmMDYwNzkyMmUwMWMwMjlkYWY1ZTViOTQ0NWE5ZTQ3MmEzMjg2ZmI2Nzk3OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwZWQyNWFiOWRmN2FmM2VlY2YzNzJkNjNhZDgyNGQwNTg2ODFiYTEyODU3YWJlNzNhYWIxYjEwZWNiYWI4NjAifQ"
+          "resource": "repo://cmd/ethos/logging_mcp.go#L14-L85",
+          "version": "repo-lines-v1:sha256:c052d76f71dc2b8e74138562b218df61a1d1a6776f2bd9355a91b7daaffe8539:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiYmIxNmJjM2M0YTQ5ZDQ1YzNjNzljYWM3OTZkMzIwZTBiMjhlZWM0ZWQ5ZGRmYzBmODc3YzJkMGExYzBhOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOWE5YjlkOTVlNzM3NTI2MWJmMDYwNzkyMmUwMWMwMjlkYWY1ZTViOTQ0NWE5ZTQ3MmEzMjg2ZmI2Nzk3OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_87cfaa60a31e42dbb449316911010f98",
+      "statement": "Every finished MCP tool call, successful or failed, is counted through processUsage.ToolCall as an ethos.mcp.call event holding only tool, optional action, outcome and duration; never arguments or results.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/logging_mcp.go#L36-L85",
+          "version": "repo-lines-v1:sha256:8bf03a530c30d98676377644725b9d4ef2612d20857f8808a9bc6db1d7621d77:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhODVkY2M4NDYwZjFhNGMzMzU4OTFkMDlkZjEwNTE5ZWQ1NjRkNTQ0ODVjMTVkYzBjNWQwNTAwYmNmODg0N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwOWQ4OWRhNjk3MzY0NDJiMDlmNWUwNGVhNDkyZWJmM2QzZTM0NjY4NzI4MTk4NDVmZTg4MjU1NWQ3MzZkNGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L176-L187",
+          "version": "repo-lines-v1:sha256:98ff5a143cde3d488af1342422ffd5b2ac8e2cc54508404483b97b7087c62a40:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2NmEzNDI0MWRmZDdkZTIyMzg2NTY3ZDE1ZWUxN2RlZWIyZmY5NGY0YjExMzQwMWVhNzY1MzJkMmEwZDk1N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0MDU4ZGZhN2Y2NTY4Nzg4YTc5YzM0YWQ0NmU4NTliYzMxZDdkM2MwMTEyYTgxZWJlMWY3ZWYwZDU0YTc1NzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L24-L30",
+          "version": "repo-lines-v1:sha256:1e0d2130aa96fe26791a9e2595de84e02aecc2cb05d2c19132ef22efa348c147:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzVhN2NhYWZkNjdjZjUwYmE0ZDVlZTMzMDdmYmM3MzgyYWVhZTRlNzZlMjljYzEzMDc0OTkzMDIzZjZhN2Q5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAxZjM2NWFjYzYwNDc0YzZiMzE1YjNkODU4NGQ3ODc2ZGRmNWI0ZDE3ZDM0ZjU1YjhiMjBjYTNhNTZjMThiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY5NTgyMDU0ZDAxM2VmYTdmODIwMTY3OTM0ODEwNGFiMzNmYjM4NTU0ZjI4ZTEyZjJhYWU4ZmFjZmZhNmZlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjg2MzM1ZTdiOWYyNzE3OGJkMzk5YjE5MWIzMTk1ZjJiODA2Njg1ZWViYTZhMjAyYjVhNDJhMjM3ZWY4ZGQzOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_23dc686b11ac407f8330b1606c9c8db9",
+      "statement": "In the MCP server role the usage capture is built by startUsageForServer from the tools actually registered: tool names plus every action/method enum value become closed enum members (plus unknown), so new tools or actions are counted without updating a list and values outside the enums are dropped; startLogging skips the generic usage setup for the mcp role.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/logging.go#L55-L62",
+          "version": "repo-lines-v1:sha256:7de252b1a2e6e3585133ed9857378e0a73bc89b39ca16bceae737e7617041bc3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY4ZDcyYjU5NGRiOGY4OWU1YjkyZGRmMDljN2ZkMzljM2ZlYjAwYzdjY2Q0NDczNmQ2MjQxODBjMTFjNjVhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2JhMTRkMWUwZTEyODNhZTg1YTcyMjVlZGZjNGNlMjExMzBjZTE4ODg1ZGNhMDdjZjViZDE0ZDMwODgwNmJlNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjkzNWI0ZmYyZDc5ZWJkYzY3MzM3MzE0YzBjMDdlNGM3OTBiNzVmMmM5YThkZWQ3ZTcwYzZjYzg0Y2FlZTgyMyJ9"
+        },
+        {
+          "resource": "repo://cmd/ethos/logging_mcp.go#L14-L34",
+          "version": "repo-lines-v1:sha256:43c064ab443060228b8bae9ed3a5947d7da35bc99cda12cd38f831ca236a79d4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiYmIxNmJjM2M0YTQ5ZDQ1YzNjNzljYWM3OTZkMzIwZTBiMjhlZWM0ZWQ5ZGRmYzBmODc3YzJkMGExYzBhOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMzE2ZGRmMmQzZWNjZjJjZDhiNmFiYzA1N2Y5YmEzNzExODExOTcwMjBmNDg2YTlkMDA3ZjZjYzJmYjMzYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOWE5YjlkOTVlNzM3NTI2MWJmMDYwNzkyMmUwMWMwMjlkYWY1ZTViOTQ0NWE5ZTQ3MmEzMjg2ZmI2Nzk3OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmNjEwOWE0OTM0Yzk3OTdkN2QxOTIxYjk5MDg5MDdjNWY2NzA0MTUzMzk1NDBiMTk0MTY2ZmYwNWViYTNhMTgifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L83-L125",
+          "version": "repo-lines-v1:sha256:157c4573b9aa8ffc8a0d500fb717cf80faae3ea8070f6d0dc6089275dcc4a95a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZTFhNGJmZTAyNTNiMGI4ZjFjNmY5ZTg5YjEwM2Q5ODgyZDQ2NjZmMzAwZWU5ODY0ZWQ2YmRjZGRmYjRlMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0NmFmZTFjYWI4NDdlNjA0NTM4YzYxNmJhMzM5MjIyN2FjZTA3ODc5ZjA2Zjk4NjdlYjkzM2ZjMzA2OGVlZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyYzUyMDk1ZDEyMzNkYzRjYzY4Y2Y4MGNhOTI0NTM3YmQyZjQ1MTZiYzA4ZDBiNDYxYmJjMGRjMWVkMzc3ZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4MTljMTg2ZTlhMGI1ODcxYzhjMjE4YjEzY2UwMzZjYmZmMWUzOWUzMTE1ZGU4ZWU2YWQ3MDM4MTMyMmQxMzcifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage_test.go#L16-L50",
+          "version": "repo-lines-v1:sha256:5222caf90dc6ef19fa2f8f821169a0e2372aa5c35f986ee01668af369de2c541:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4OTM4OWU2ZjJjODg4MjVmZDIxMmU0Y2UwYTg4NWFiZDAzMzc4ZjUwNDliMzUxMTdlOTI3NTQ2MTI1MTJkMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiODlkZDlkODQzOGU2ZWU3OWU0YWVlNzU1YTEyZjU3ZGMzZjZkNmUyZGIxNDgxYzQ1MjFiMzFjNjA5MDI5YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlMzRiNmM3YzAyN2I4MjZjM2MzYjJhODI1NjMyYTU2Y2Y1ZDQ1ZjkwNzQyZWI0MzQ4ZTIyNTczMjI1YjRmYTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_77baa8ef879c4b8f9ceb53591ed04ad5",
+      "statement": "Usage capture is local only (never configures a network exporter), and a test run whose HOME is not a temporary directory gets a nil Usage whose methods do nothing.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L33-L45",
+          "version": "repo-lines-v1:sha256:0fe48ce283886a74e1ac1af91cc2a49597f816019d448f411070d36ff1e1e208:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMmQxYTYzYjEwNWFhYTA5M2NmNTRmMzk5ODVjMTIwYzZlM2Q2YmNjNmZiNzEwN2UwNThmYzdiN2E2NGMwOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlZGE2MmQzZWM0MTcwNjRhMzg3OWVkODE1YWZiMzkzZmU1N2RhZmUxYjM5ZGZhNTQ4ODI2Y2Y5NmQ4YWRkOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5ODZjMmJkZTMyODI0NzE1Y2M3ZThhZDE0YjI0NDU4MjY0MThmZTUyZTRiMjJmYWFlZDE5ZmY3ZjZhNzM2MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyNmEyY2ViZDhlYWYyYTA2MGUxOTQ1MTk2NWQ1NjFkOGQyM2I0YzUxYzU2NmIyOWQ0NDM2NmRmM2ViMDNkZDUifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L69-L82",
+          "version": "repo-lines-v1:sha256:f3791e8b87327225537c701bdab7a7652016e1e8f171dc5d987a254f0ed0dfb7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxZjVmMmQxN2E5YjI2MjZhYmJiZDg2NWI3Y2ViZDJlYzZlNjQwOTFlNjg4MjRlNTI0ODgyODcxN2Y3OWE3MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwMWVhZDkzNmEyMjgxZDUzZGNjMDY0YjdlMmEyYWIwZDUzYjkyZWYzZWY3YjM0YjY2ODY3MzAwNzg5NWM4NjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZWZkNTBiYTcxYWI3ZWE3NzQ3OTgzNWJlMzgxMjJkZDU4YjM1YmViYzcxOWVlNmQ5MTI3ZTNhZmJkMzE2MmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4NThlNjZmODJiN2U0MGI0N2JhYWI4NDNmZDY1OTE0MTYyNGYyNDQ1ZGVjM2ZjYjA4OTZjMDA5NDEwYzkzMDMifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-21T08:05:46.625Z"
   }
 }
