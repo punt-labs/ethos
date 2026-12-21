@@ -452,12 +452,11 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (CheckError, OSError, ValueError, KeyError, TypeError, AttributeError,
-            subprocess.SubprocessError) as error:
+    except (CheckError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         # Do not render subprocess stdout/stderr or arbitrary resolved values.
         # The one exception is a CheckError from a failed smoke shell check: it
-        # carries a bounded output tail, and only for the fixed discovery
-        # commands (opencode_live.shell_context).
+        # names the command and a bounded output tail, and only for the fixed
+        # discovery commands (opencode_live.shell_context).
         message = str(error) if isinstance(error, CheckError) else type(error).__name__
         print(f"OpenCode check failed: {message}", file=sys.stderr)
         sys.exit(1)

@@ -1215,27 +1215,63 @@ class LiveHelperTests(unittest.TestCase):
                                  content=[{"type": "text", "text": "first"},
                                           {"type": "text", "text": "sec\x1bond"}])
         self.assertTrue(self.shell_failure(state).endswith("output tail:\nfirst\nsec?ond"))
-        message = self.shell_failure(self.shell_state("", exit_code=1))
-        self.assertTrue(message.endswith("command 'z-spec doctor'; no text output"), message)
+        for empty in ("", "\n\n  \n"):
+            with self.subTest(output=empty):
+                message = self.shell_failure(self.shell_state(empty, exit_code=1))
+                self.assertTrue(message.endswith("command 'z-spec doctor'; no text output"), message)
 
-    def test_shell_output_outside_discovery_commands_is_withheld(self):
-        long_command = "echo " + "\\\n" * 300
-        for command in ("printenv", long_command):
-            with self.subTest(command=command[:20]):
+    def test_shell_command_and_output_outside_discovery_commands_are_withheld(self):
+        for command in ("curl -H 'Authorization: Bearer sk-TOKEN' https://example.invalid",
+                        "z-spec doctor; printenv TOKEN", "printenv TOKEN # z-spec doctor",
+                        " z-spec doctor", "z-spec doctor "):
+            with self.subTest(command=command):
                 message = self.shell_failure(self.shell_state("SECRET=value\n", exit_code=1, command=command))
+                self.assertNotIn("TOKEN", message)
                 self.assertNotIn("SECRET", message)
-                self.assertIn("output withheld (not a discovery command)", message)
-                named = message.split("; command ", 1)[1].split("; output withheld", 1)[0]
-                self.assertLessEqual(len(named), live.SHELL_COMMAND_CHARS)
+                self.assertTrue(message.endswith(
+                    f"; command withheld (not a discovery command, {len(command)} characters)"), message)
 
-    def test_malformed_shell_state_keeps_original_failure(self):
-        for changes in ({"content": None}, {"content": ["boom"]}, {"content": {"type": "text"}},
-                        {"input": None}, {"input": "z-spec doctor"}):
+    def test_output_omitted_marker_only_when_output_is_cut(self):
+        exact_lines = "\n".join(f"line {n:02d}" for n in range(live.SHELL_TAIL_LINES))
+        exact_chars = "x" * live.SHELL_TAIL_CHARS
+        for output in (exact_lines, exact_chars):
+            with self.subTest(size=len(output)):
+                message = self.shell_failure(self.shell_state(output, exit_code=1))
+                self.assertTrue(message.endswith("output tail:\n" + output), message[-80:])
+
+    def test_printed_discovery_command_is_bounded(self):
+        command = "z-spec doctor" + "\\\n" * 300
+        with patch.object(live, "DISCOVERY_COMMANDS", live.DISCOVERY_COMMANDS + (command,)):
+            message = self.shell_failure(self.shell_state("", exit_code=1, command=command))
+        named = message.split("; command ", 1)[1].split("; no text output", 1)[0]
+        self.assertEqual(len(named), live.SHELL_COMMAND_CHARS)
+        self.assertTrue(named.endswith("...'"), named)
+        self.assertNotIn("\n", named)
+        self.assertIn("\\?", named)
+
+    def test_malformed_shell_state_is_a_check_failure_naming_the_command(self):
+        malformed = ({"content": None}, {"content": ["boom"]}, {"content": {"type": "text"}},
+                     {"content": [{"type": "text", "text": 5}]}, {"metadata": None}, {"metadata": [1]})
+        for exit_code in (0, 1):
+            for changes in malformed:
+                with self.subTest(exit=exit_code, changes=changes):
+                    state = self.shell_state("", exit_code=exit_code)
+                    state.update(changes)
+                    message = self.shell_failure(state)
+                    self.assertIn("command 'z-spec doctor'", message)
+        for changes in ({"input": None}, {"input": "z-spec doctor"}):
             with self.subTest(changes=changes):
                 state = self.shell_state("", exit_code=1)
                 state.update(changes)
-                message = self.shell_failure(state)
-                self.assertIn("shell check: status completed, exit 1", message)
+                self.assertIn("shell check: status completed, exit 1; requires foreground zero exit "
+                              "without signal/background/timeout; command missing", self.shell_failure(state))
+
+    def test_malformed_calls_do_not_crash_call_matching(self):
+        calls = [{"name": "shell", "state": None}, {"name": "shell", "state": {"input": None}},
+                 {"name": "shell", "state": [1]}]
+        with self.assertRaisesRegex(oc.CheckError, "smoke missing required operation: z-spec doctor"):
+            live.required_calls(calls, "shell", lambda args: args.get("command") == "z-spec doctor",
+                                "z-spec doctor")
 
     def test_live_permission_exceptions_cannot_override_reviewed_policy(self):
         config = oc.check()

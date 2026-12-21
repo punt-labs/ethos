@@ -132,25 +132,25 @@ def shell_context(state):
     """Name a failed shell call's command and the tail of its output.
 
     A failure message is the only evidence the nightly log keeps, so it must
-    say which command failed and what it printed. Output is printed only for
-    the fixed discovery commands, whose output holds no credentials; any other
-    command's output is withheld. Control characters are replaced; the printed
-    command is at most SHELL_COMMAND_CHARS characters and the tail at most
-    SHELL_TAIL_LINES lines and SHELL_TAIL_CHARS characters. Any state shape is
-    accepted, so building this context never hides the failure it describes.
+    say which command failed and what it printed. The command and its output
+    are printed only for the fixed discovery commands, which hold no
+    credentials; any other command, possibly model-written, is withheld with
+    its length. Control characters are replaced; the printed command is at
+    most SHELL_COMMAND_CHARS characters and the tail at most SHELL_TAIL_LINES
+    lines and SHELL_TAIL_CHARS characters. Any state shape is accepted, so
+    building this context never raises.
     """
     def printable(text, keep="\n\t"):
         return "".join(ch if ch in keep or ch.isprintable() else "?" for ch in text)
 
-    args = state.get("input") if isinstance(state.get("input"), dict) else {}
-    command = args.get("command")
+    command = tool_input(state).get("command")
     if not isinstance(command, str):
         return "; command missing"
+    if command not in DISCOVERY_COMMANDS + DISCOVERY_ADAPTER_COMMANDS:
+        return f"; command withheld (not a discovery command, {len(command)} characters)"
     named = "'" + printable(command, keep="") + "'"
     if len(named) > SHELL_COMMAND_CHARS:
         named = named[:SHELL_COMMAND_CHARS - 4] + "...'"
-    if command not in DISCOVERY_COMMANDS + DISCOVERY_ADAPTER_COMMANDS:
-        return f"; command {named}; output withheld (not a discovery command)"
     content = state.get("content") if isinstance(state.get("content"), list) else []
     texts = [part["text"] for part in content if isinstance(part, dict)
              and part.get("type") == "text" and isinstance(part.get("text"), str)]
@@ -158,18 +158,32 @@ def shell_context(state):
     tail = printable("\n".join(lines[-SHELL_TAIL_LINES:]))
     cut = len(lines) > SHELL_TAIL_LINES or len(tail) > SHELL_TAIL_CHARS
     tail = tail[-SHELL_TAIL_CHARS:]
-    if not tail:
+    if not tail.strip():
         return f"; command {named}; no text output"
     return f"; command {named}; output tail{' (earlier output omitted)' if cut else ''}:\n{tail}"
 
 
+def tool_state(tool):
+    """A call's state, or {} when the transcript holds another shape."""
+    return tool.get("state") if isinstance(tool.get("state"), dict) else {}
+
+
+def tool_input(state):
+    """A state's input, or {} when the transcript holds another shape."""
+    return state.get("input") if isinstance(state.get("input"), dict) else {}
+
+
 def completed(tool):
-    raw_state = tool.get("state") if isinstance(tool.get("state"), dict) else {}
+    state = tool_state(tool)
     # Every failure of a shell call names its command and output: the message
     # is the only evidence the nightly log keeps.
-    context = shell_context(raw_state) if tool.get("name") == "shell" else ""
-    require(raw_state.get("status") == "completed", "smoke tool did not complete" + context)
-    state = tool["state"]
+    context = shell_context(state) if tool.get("name") == "shell" else ""
+    require(state.get("status") == "completed", "smoke tool did not complete" + context)
+    content = state.get("content", [])
+    require(isinstance(state.get("metadata", {}), dict) and isinstance(content, list)
+            and all(isinstance(part, dict) and (part.get("type") != "text" or isinstance(part.get("text"), str))
+                    for part in content),
+            "malformed tool state: metadata, content or text part has the wrong type" + context)
     require(not state.get("metadata", {}).get("isError") and not state.get("metadata", {}).get("error"),
             "native tool metadata reported an error" + context)
     if tool.get("name") == "shell":
@@ -180,7 +194,7 @@ def completed(tool):
         safe_status = shell_status if shell_status in {"completed", "running", "timeout", "killed"} else "missing/unknown"
         code = metadata.get("exit")
         safe_exit = str(code) if type(code) is int else "missing/invalid"
-        args = state.get("input") if isinstance(state.get("input"), dict) else {}
+        args = tool_input(state)
         budget = args.get("timeout")
         timeout_note = f", budget {budget}ms" if type(budget) is int else ""
         require(shell_status == "completed" and type(code) is int
@@ -215,7 +229,7 @@ def required_calls(calls, name, matches, description):
     failed/denied required call cannot be hidden by a later successful retry.
     """
     selected = [tool for tool in calls if tool.get("name") == name
-                and matches(tool.get("state", {}).get("input", {}))]
+                and matches(tool_input(tool_state(tool)))]
     require(selected, "smoke missing required operation: " + description)
     return [completed(tool) for tool in selected]
 
@@ -265,7 +279,7 @@ def discovery_evidence(calls, root):
     # Those exact harmless calls are allowed; if attempted, they must also pass.
     for command in DISCOVERY_ADAPTER_COMMANDS:
         matching = [tool for tool in calls if tool.get("name") == "shell"
-                    and tool.get("state", {}).get("input", {}).get("command") == command]
+                    and tool_input(tool_state(tool)).get("command") == command]
         for tool in matching:
             completed(tool)
     for source in sources(root, "release") + sources(root, "prfaq"):
@@ -771,8 +785,7 @@ def smoke(root, stages=None, *, nightly=False):
             receipt["completed_stages"].append("formatter")
         require(receipt["completed_stages"] == selected, "smoke did not finish every requested stage")
         receipt["status"] = "passed"
-    except (CheckError, OSError, ValueError, KeyError, TypeError, AttributeError,
-            subprocess.SubprocessError) as error:
+    except (CheckError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         receipt["status"] = "failed"
         receipt["error"] = str(error) if isinstance(error, CheckError) else type(error).__name__
         if baseline is not None:
