@@ -119,15 +119,77 @@ class API:
 
 
 def tools(messages):
-    return [part for message in messages if message.get("type") == "assistant"
-            for part in message.get("content", []) if part.get("type") == "tool"]
+    """Every tool part of the assistant messages; other shapes hold no tool call."""
+    return [part for message in messages if isinstance(message, dict) and message.get("type") == "assistant"
+            and isinstance(message.get("content"), list)
+            for part in message["content"] if isinstance(part, dict) and part.get("type") == "tool"]
+
+
+SHELL_COMMAND_CHARS = 200
+SHELL_TAIL_LINES = 20
+SHELL_TAIL_CHARS = 2000
+
+
+def shell_context(state):
+    """Name a failed shell call's command and the tail of its output.
+
+    A failure message is the only evidence the nightly log keeps, so it must
+    say which command failed and what it printed. The command and its output
+    are printed only for the fixed discovery commands, which hold no
+    credentials; any other command, possibly model-written, is withheld with
+    its length. Control characters are replaced; the printed command is at
+    most SHELL_COMMAND_CHARS characters and the tail at most SHELL_TAIL_LINES
+    lines and SHELL_TAIL_CHARS characters. Any state shape is accepted, so
+    building this context never raises.
+    """
+    def printable(text, keep="\n\t"):
+        return "".join(ch if ch in keep or ch.isprintable() else "?" for ch in text)
+
+    state = state if isinstance(state, dict) else {}
+    command = tool_input(state).get("command")
+    if not isinstance(command, str):
+        return "; command missing"
+    if command not in DISCOVERY_COMMANDS + DISCOVERY_ADAPTER_COMMANDS:
+        return f"; command withheld (not a discovery command, {len(command)} characters)"
+    named = "'" + printable(command, keep="") + "'"
+    if len(named) > SHELL_COMMAND_CHARS:
+        named = named[:SHELL_COMMAND_CHARS - 4] + "...'"
+    content = state.get("content") if isinstance(state.get("content"), list) else []
+    texts = [part["text"] for part in content if isinstance(part, dict)
+             and part.get("type") == "text" and isinstance(part.get("text"), str)]
+    lines = "\n".join(text.rstrip("\n") for text in texts).splitlines()
+    tail = printable("\n".join(lines[-SHELL_TAIL_LINES:]))
+    cut = len(lines) > SHELL_TAIL_LINES or len(tail) > SHELL_TAIL_CHARS
+    tail = tail[-SHELL_TAIL_CHARS:]
+    if not tail.strip():
+        return f"; command {named}; no text output"
+    return f"; command {named}; output tail{' (earlier output omitted)' if cut else ''}:\n{tail}"
+
+
+def tool_state(tool):
+    """A call's state, or {} when the transcript holds another shape."""
+    return tool.get("state") if isinstance(tool.get("state"), dict) else {}
+
+
+def tool_input(state):
+    """A state's input, or {} when the transcript holds another shape."""
+    return state.get("input") if isinstance(state.get("input"), dict) else {}
 
 
 def completed(tool):
-    require(tool.get("state", {}).get("status") == "completed", "smoke tool did not complete")
-    state = tool["state"]
+    state = tool_state(tool)
+    # Every failure of a shell call carries its shell context: the message is
+    # the only evidence the nightly log keeps. That is the command and output
+    # of a discovery command, or the length of any other, withheld command.
+    context = shell_context(state) if tool.get("name") == "shell" else ""
+    require(state.get("status") == "completed", "smoke tool did not complete" + context)
+    content = state.get("content", [])
+    require(isinstance(state.get("metadata", {}), dict) and isinstance(content, list)
+            and all(isinstance(part, dict) and (part.get("type") != "text" or isinstance(part.get("text"), str))
+                    for part in content),
+            "malformed tool state: metadata, content or text part has the wrong type" + context)
     require(not state.get("metadata", {}).get("isError") and not state.get("metadata", {}).get("error"),
-            "native tool metadata reported an error")
+            "native tool metadata reported an error" + context)
     if tool.get("name") == "shell":
         metadata = state.get("metadata", {})
         # Observed 2.2.5 foreground response: metadata {status: completed, exit: 0}.
@@ -136,21 +198,23 @@ def completed(tool):
         safe_status = shell_status if shell_status in {"completed", "running", "timeout", "killed"} else "missing/unknown"
         code = metadata.get("exit")
         safe_exit = str(code) if type(code) is int else "missing/invalid"
-        budget = state.get("input", {}).get("timeout")
+        args = tool_input(state)
+        budget = args.get("timeout")
         timeout_note = f", budget {budget}ms" if type(budget) is int else ""
         require(shell_status == "completed" and type(code) is int
                 and metadata["exit"] == 0 and not metadata.get("signal")
                 and not metadata.get("background") and not metadata.get("timeout")
-                and not state.get("input", {}).get("background"),
+                and not args.get("background"),
                 f"shell check: status {safe_status}, exit {safe_exit}{timeout_note}; "
-                "requires foreground zero exit without signal/background/timeout")
+                "requires foreground zero exit without signal/background/timeout" + context)
     for part in state.get("content", []):
         if part.get("type") == "text":
             require(not part["text"].lstrip().startswith(("Error:", "ERROR:", "✗")),
-                    "health tool returned an error message")
+                    "health tool returned an error message" + context)
             if tool.get("name") == "shell":
                 exits = re.findall(r"(?im)^Exited with code (\d+)\s*$", part["text"])
-                require(all(int(code) == 0 for code in exits), "shell check output reports failure")
+                require(all(int(code) == 0 for code in exits),
+                        "shell check output reports failure" + context)
             try:
                 data = json.loads(part["text"])
             except ValueError:
@@ -158,7 +222,7 @@ def completed(tool):
             if isinstance(data, dict):
                 require(not data.get("isError") and not data.get("error") and data.get("ok") is not False
                         and data.get("healthy") is not False,
-                        "health tool returned a failure payload")
+                        "health tool returned a failure payload" + context)
     return state
 
 
@@ -169,7 +233,7 @@ def required_calls(calls, name, matches, description):
     failed/denied required call cannot be hidden by a later successful retry.
     """
     selected = [tool for tool in calls if tool.get("name") == name
-                and matches(tool.get("state", {}).get("input", {}))]
+                and matches(tool_input(tool_state(tool)))]
     require(selected, "smoke missing required operation: " + description)
     return [completed(tool) for tool in selected]
 
@@ -214,17 +278,29 @@ def discovery_evidence(calls, root):
             for state in states:
                 require(any(part.get("type") == "text" and re.search(
                     r"(?m)^[ \t]*Usage:[ \t]+punt[ \t]+release[ \t]+run(?:[ \t]|\r?$)", part["text"])
-                    for part in state.get("content", [])), command + ": missing release run usage")
+                    for part in state.get("content", [])),
+                    command + ": missing release run usage" + shell_context(state))
     # Adapters may repeat per-kind discovery/help after the full sources check.
     # Those exact harmless calls are allowed; if attempted, they must also pass.
     for command in DISCOVERY_ADAPTER_COMMANDS:
         matching = [tool for tool in calls if tool.get("name") == "shell"
-                    and tool.get("state", {}).get("input", {}).get("command") == command]
+                    and tool_input(tool_state(tool)).get("command") == command]
         for tool in matching:
             completed(tool)
     for source in sources(root, "release") + sources(root, "prfaq"):
-        required_read(calls, lambda args: (root / args.get("path", "")).resolve() == source,
+        required_read(calls, lambda args: input_path(root, args) == source,
                       source, "read maintained source " + source.name)
+
+
+def input_path(root, args):
+    """The resolved path a call names under root, or None when it names none.
+
+    The path is model-written: a non-string or a NUL byte names no file.
+    """
+    path = args.get("path", "")
+    if not isinstance(path, str) or "\0" in path:
+        return None
+    return (root / path).resolve()
 
 
 HEALTH_INPUTS = {
@@ -329,9 +405,10 @@ def health_response(name, value):
 def codemode_health(calls):
     require(len(calls) == 1 and calls[0].get("name") == "execute", "root health must use one native execute")
     state = completed(calls[0])
-    require(state.get("input", {}).get("code") == HEALTH_CODE, "root health altered the exact response-returning code")
+    require(tool_input(state).get("code") == HEALTH_CODE, "root health altered the exact response-returning code")
     nested = state.get("metadata", {}).get("toolCalls")
-    require(isinstance(nested, list) and len(nested) == len(HEALTH_INPUTS), "root health lacks six native nested calls")
+    require(isinstance(nested, list) and len(nested) == len(HEALTH_INPUTS)
+            and all(isinstance(call, dict) for call in nested), "root health lacks six native nested calls")
     require({call.get("tool") for call in nested} == set(HEALTH_INPUTS), "root health nested tools differ")
     for call in nested:
         require(call.get("status") == "completed" and call.get("input", {}) == HEALTH_INPUTS[call["tool"]],
@@ -539,14 +616,15 @@ def formatter_inputs(calls, fixture, samples):
     for tool in calls:
         require(tool.get("name") in {"read", "patch"}, "formatter fixture used an unreviewed tool")
         state = completed(tool)
-        args = state.get("input", {})
+        args = tool_input(state)
         if tool["name"] == "patch":
             require(args == {"patchText": formatter_patch(samples)},
                     "formatter tool requested more than the exact sentinel-only patch")
             patches += 1
         else:
-            path = (fixture / args.get("path", "")).resolve()
-            require(path.parent == fixture.resolve() and path.name in samples, "formatter tool path outside samples")
+            path = input_path(fixture, args)
+            require(path is not None and path.parent == fixture.resolve() and path.name in samples,
+                    "formatter tool path outside samples")
     require(patches == 1, "formatter must apply the sentinel-only patch exactly once")
 
 
