@@ -129,10 +129,10 @@ func MigrateMission(globalRoot, repoRoot, checkoutRoot, missionID string, dryRun
 // does — see isContractFile.
 func enumerateMigrateCandidates(legacyDir, missionID string) ([]string, error) {
 	if missionID != "" {
-		// Defense in depth: a caller-supplied ID is reduced to its
-		// final path element so traversal-laced input cannot escape
-		// the missions directory.
-		return []string{filepath.Base(missionID)}, nil
+		if err := checkMissionID(missionID); err != nil {
+			return nil, err
+		}
+		return []string{missionID}, nil
 	}
 	entries, err := os.ReadDir(legacyDir)
 	if err != nil {
@@ -450,10 +450,12 @@ type underLock func(repoMissionDir string, fresh bool) error
 // notice, for the automatic import that logs instead, and after, when set,
 // runs under the locks with the repository copy.
 func migrateOneMissionQ(legacyDir, repoDir, repoRoot, missionID string, repoMissions map[string]struct{}, dryRun, quiet bool, after underLock) (string, error) {
-	id := filepath.Base(missionID)
-	if id == "" || id == "." || id == ".." {
-		return "", fmt.Errorf("invalid mission id %q", missionID)
+	// Checked before the dry-run branch so a dry run never reports a migration
+	// the real run would refuse.
+	if err := checkMissionID(missionID); err != nil {
+		return "", err
 	}
+	id := missionID
 	if dryRun {
 		// Informational only: preserve the existing no-write dry run, including
 		// no new lock files. A real move rechecks everything under both locks.

@@ -32,20 +32,14 @@ import (
 // sidecar for sessionID under globalRoot. Returns an empty string when
 // either argument is empty — callers treat that as "no path to act on".
 func ActiveMissionPath(globalRoot, sessionID string) string {
-	if globalRoot == "" || sessionID == "" {
-		return ""
-	}
-	return filepath.Join(globalRoot, "sessions", filepath.Base(sessionID), "active-mission")
+	return sessionSidecar(globalRoot, sessionID, "active-mission")
 }
 
 // ActiveMissionOriginPath returns the path to the bind-origin sidecar
 // that sits beside active-mission. Returns an empty string when either
 // argument is empty, matching ActiveMissionPath.
 func ActiveMissionOriginPath(globalRoot, sessionID string) string {
-	if globalRoot == "" || sessionID == "" {
-		return ""
-	}
-	return filepath.Join(globalRoot, "sessions", filepath.Base(sessionID), "active-mission-origin")
+	return sessionSidecar(globalRoot, sessionID, "active-mission-origin")
 }
 
 // Bind origins. The origin answers "how did this session come to be
@@ -252,6 +246,9 @@ func WriteActiveMissionOrigin(globalRoot, sessionID, missionID, origin string) e
 	if origin == "" {
 		origin = BindOriginClaim
 	}
+	if err := checkWriterSession("writing active-mission", sessionID); err != nil {
+		return err
+	}
 	path := ActiveMissionPath(globalRoot, sessionID)
 	if path == "" {
 		return fmt.Errorf("writing active-mission: globalRoot and sessionID are required")
@@ -340,16 +337,16 @@ type DelegationBinding struct {
 // DelegationBindingPath returns the path to the delegation-binding
 // sidecar for sessionID.
 func DelegationBindingPath(globalRoot, sessionID string) string {
-	if globalRoot == "" || sessionID == "" {
-		return ""
-	}
-	return filepath.Join(globalRoot, "sessions", filepath.Base(sessionID), "delegation-binding")
+	return sessionSidecar(globalRoot, sessionID, "delegation-binding")
 }
 
 // WriteDelegationBinding writes the binding info that the PostToolUse
 // audit writer reads. Called from the PreToolUse Tier B dispatch after
 // the delegation skeleton is written and the delegation_id is known.
 func WriteDelegationBinding(globalRoot, sessionID string, b DelegationBinding) error {
+	if err := checkWriterSession("writing delegation-binding", sessionID); err != nil {
+		return err
+	}
 	path := DelegationBindingPath(globalRoot, sessionID)
 	if path == "" {
 		return fmt.Errorf("writing delegation-binding: globalRoot and sessionID are required")
@@ -467,10 +464,7 @@ func ClearActiveMission(globalRoot, sessionID string) error {
 //     path, identically to an explicit MISSION_ID naming an unloadable
 //     contract.
 func dispatchPendingRoot(globalRoot, sessionID string) string {
-	if globalRoot == "" || sessionID == "" {
-		return ""
-	}
-	return filepath.Join(globalRoot, "sessions", filepath.Base(sessionID), "dispatch-pending")
+	return sessionSidecar(globalRoot, sessionID, "dispatch-pending")
 }
 
 // AcquireDispatchPendingLock opens (and creates if needed) an exclusive
@@ -521,6 +515,9 @@ func dispatchPendingRoot(globalRoot, sessionID string) string {
 // still-primary purpose; see WithDispatchPendingLock's own doc comment
 // for the full participant list and why each one needs it.
 func AcquireDispatchPendingLock(globalRoot, sessionID string) (func(), error) {
+	if err := checkWriterSession("dispatch-pending lock", sessionID); err != nil {
+		return nil, err
+	}
 	dir := dispatchPendingRoot(globalRoot, sessionID)
 	if dir == "" {
 		return nil, fmt.Errorf("globalRoot and sessionID are required for dispatch-pending lock")
@@ -647,6 +644,9 @@ func DispatchPendingPath(globalRoot, sessionID, missionID string) string {
 // declared Worker handle — recorded here so a later scan never needs
 // to re-Load the contract to discover it (see the C3 note above).
 func WriteDispatchPending(globalRoot, sessionID, missionID, worker string) error {
+	if err := checkWriterSession("writing dispatch-pending", sessionID); err != nil {
+		return err
+	}
 	if missionID != "" {
 		if err := checkMissionID(missionID); err != nil {
 			return fmt.Errorf("writing dispatch-pending: %w", err)
@@ -856,6 +856,9 @@ func ClassifyPendingDispatches(store *Store, globalRoot, sessionID, worker strin
 // telling the operator the remedy (`ethos mission release`) — see
 // consumeDispatchBinding in internal/hook/pretooluse_dispatch.go.
 func ConsumeDispatchPending(globalRoot, sessionID, missionID string) error {
+	if err := checkWriterSession("consuming dispatch-pending", sessionID); err != nil {
+		return err
+	}
 	if missionID != "" {
 		if err := checkMissionID(missionID); err != nil {
 			return fmt.Errorf("consuming dispatch-pending: %w", err)

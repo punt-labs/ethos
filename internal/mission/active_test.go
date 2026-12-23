@@ -29,7 +29,7 @@ func TestActiveMissionPath(t *testing.T) {
 			"basepath sanitization",
 			"/tmp/ethos",
 			"../escape",
-			"/tmp/ethos/sessions/escape/active-mission",
+			"", // refused, not reduced to its last element
 		},
 	}
 	for _, tt := range tests {

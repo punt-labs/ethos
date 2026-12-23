@@ -273,6 +273,46 @@ func missionSegment(id string) string {
 	return id
 }
 
+// sessionIDPattern is the allow-list for a session ID used as a path component:
+// the opaque file-name-safe token a harness reports (a UUID) or ETHOS_SESSION
+// supplies, the same class as redact.IsSessionID. It starts with a letter or
+// digit, so "." and ".." never match, and holds no separator or NUL.
+var sessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
+
+// checkSessionID refuses a session ID that is not a well-formed path component.
+func checkSessionID(id string) error {
+	if !sessionIDPattern.MatchString(id) {
+		return fmt.Errorf("invalid session id %q", id)
+	}
+	return nil
+}
+
+// CheckSessionID is checkSessionID for hooks and other packages that receive a
+// session ID from outside and build paths from it.
+func CheckSessionID(id string) error { return checkSessionID(id) }
+
+// sessionSidecar returns <globalRoot>/sessions/<sessionID>/<name>, or "" when
+// an argument is empty or the session ID is malformed. Callers treat "" as "no
+// path to act on"; the writers report a malformed ID explicitly first.
+func sessionSidecar(globalRoot, sessionID, name string) string {
+	if globalRoot == "" || checkSessionID(sessionID) != nil {
+		return ""
+	}
+	return filepath.Join(globalRoot, "sessions", sessionID, name)
+}
+
+// checkWriterSession reports a malformed, non-empty session ID. An empty one is
+// left to the caller's own "required" error.
+func checkWriterSession(op, sessionID string) error {
+	if sessionID == "" {
+		return nil
+	}
+	if err := checkSessionID(sessionID); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
 // CheckDelegationPathIDs refuses a mission or delegation ID that is not
 // well formed. Hooks call it on IDs taken from the environment or from a
 // record before using them in any path.
