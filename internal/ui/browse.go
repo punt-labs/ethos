@@ -50,33 +50,46 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		relPath = "."
 	}
 
-	absPath := filepath.Join(s.repoRoot, relPath)
-
-	// Safety: don't escape the repo root. Require exact prefix match
-	// with trailing separator so /code/ethos doesn't match
-	// /code/ethos-private. repoRoot is abs-normalized in NewServer.
-	abs, err := filepath.Abs(absPath)
-	if err != nil || (abs != s.repoRoot && !strings.HasPrefix(abs, s.repoRoot+string(filepath.Separator))) {
+	// The request value must name a path below the repo root: no "..", no
+	// absolute path. os.Root then refuses any symlink that leads out of the
+	// root, which a lexical check cannot see.
+	rel := filepath.Clean(filepath.FromSlash(relPath))
+	if !filepath.IsLocal(rel) {
 		http.Error(w, "path outside repo", http.StatusForbidden)
 		return
 	}
 
-	info, err := os.Stat(abs)
+	root, err := os.OpenRoot(s.repoRoot)
+	if err != nil {
+		http.Error(w, "opening repo root: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer root.Close()
+
+	info, err := root.Stat(rel)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 
 	if info.IsDir() {
-		s.renderDir(w, relPath, abs)
+		s.renderDir(w, root, relPath, rel)
 		return
 	}
 
-	s.renderFile(w, relPath, abs)
+	s.renderFile(w, root, relPath, rel)
 }
 
-func (s *Server) renderDir(w http.ResponseWriter, relPath, absPath string) {
-	entries, err := os.ReadDir(absPath)
+// renderDir lists the directory rel of root. relPath is the name shown on the
+// page.
+func (s *Server) renderDir(w http.ResponseWriter, root *os.Root, relPath, rel string) {
+	d, err := root.Open(rel)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	defer d.Close()
+	entries, err := d.ReadDir(-1)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -123,12 +136,14 @@ func (s *Server) renderDir(w http.ResponseWriter, relPath, absPath string) {
 	}
 }
 
-func (s *Server) renderFile(w http.ResponseWriter, relPath, absPath string) {
+// renderFile shows the file rel of root with blame attribution. relPath is the
+// name shown on the page and passed to git.
+func (s *Server) renderFile(w http.ResponseWriter, root *os.Root, relPath, rel string) {
 	blameData, notices := s.gitBlameWithTrailers(relPath)
 
 	// Fallback: if blame fails, just show the file contents.
 	if blameData == nil {
-		f, err := os.Open(absPath)
+		f, err := root.Open(rel)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
