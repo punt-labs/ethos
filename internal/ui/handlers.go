@@ -175,7 +175,7 @@ func (s *Server) missionStore() (*mission.Store, error) {
 
 func (s *Server) handleMission(w http.ResponseWriter, r *http.Request) {
 	id := filepath.Base(strings.TrimPrefix(r.URL.Path, "/missions/"))
-	if id == "" || id == "." || id == ".." {
+	if !mission.IsMissionID(id) {
 		http.NotFound(w, r)
 		return
 	}
@@ -249,6 +249,11 @@ func (s *Server) handleMission(w http.ResponseWriter, r *http.Request) {
 // notice for each thing it could not read: the directory (a mission with no
 // delegations yet is not one) and each record that would not load.
 func (s *Server) loadDelegations(missionID string) ([]*mission.Delegation, []string) {
+	// missionID reaches here from the URL. Only the m-YYYY-MM-DD-NNN form
+	// names a mission directory; anything else cannot select another path.
+	if !mission.IsMissionID(missionID) {
+		return nil, []string{fmt.Sprintf("%q is not a mission id; its delegations were not read", missionID)}
+	}
 	dir := mission.RepoStatePath(s.storeRoot, "missions", missionID, "delegations")
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -321,7 +326,7 @@ func (s *Server) handleDelegation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	missionID, delegationID := filepath.Base(parts[0]), filepath.Base(parts[1])
-	if missionID == "." || missionID == ".." || delegationID == "." || delegationID == ".." {
+	if !mission.IsMissionID(missionID) || delegationID == "." || delegationID == ".." {
 		http.NotFound(w, r)
 		return
 	}
