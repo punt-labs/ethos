@@ -2,7 +2,7 @@
 name = "e2e"
 version = "0.1.0"
 description = "Ethos L4 end-to-end test tier: claude --print against a mocked LiteLLM upstream."
-requires-python = ">=3.13,<3.14"  # uvloop 0.21 drops asyncio.BaseDefaultEventLoopPolicy on 3.14
+requires-python = ">=3.13,<3.14"  # capped when litellm[proxy]'s uvloop (0.21) used asyncio.BaseDefaultEventLoopPolicy, removed in 3.14; the lock now has uvloop 0.24, so re-test 3.14 before lifting
 dependencies = [
   "litellm[proxy]==1.101.6",
   "pytest>=9.0.3,<10",
