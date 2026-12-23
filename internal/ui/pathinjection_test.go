@@ -57,9 +57,31 @@ func TestBrowseRejectsPathEscape(t *testing.T) {
 			rec := serveBrowse(t, root, tt.path)
 			assert.NotContains(t, rec.Body.String(), outsideSecret)
 			assert.NotContains(t, rec.Body.String(), "secret.txt")
-			assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code)
+			// A refused escape is 403, lexical or through a symlink, never a
+			// bare 404 that reads as "missing".
+			assert.Equal(t, http.StatusForbidden, rec.Code)
 		})
 	}
+}
+
+// A path that exists but cannot be read is a server error, not "not found".
+func TestBrowseUnreadablePathIsServerError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads through mode 000")
+	}
+	root := t.TempDir()
+	locked := filepath.Join(root, "locked")
+	require.NoError(t, os.Mkdir(locked, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "f.txt"), []byte("x"), 0o600))
+	require.NoError(t, os.Chmod(locked, 0))
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+
+	rec := serveBrowse(t, root, "/browse/locked/f.txt")
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.Contains(t, rec.Body.String(), "permission denied")
+
+	rec = serveBrowse(t, root, "/browse/absent.txt")
+	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
 func TestBrowseServesInsideFile(t *testing.T) {
@@ -112,6 +134,8 @@ func TestLoadDelegationsRejectsTraversalID(t *testing.T) {
 	for _, id := range []string{"..", "../..", "a/b", ""} {
 		ds, notices := s.loadDelegations(id)
 		assert.Empty(t, ds, id)
-		assert.Empty(t, notices, id)
+		// An unusable id is reported, never shown as "no delegations".
+		require.Len(t, notices, 1, id)
+		assert.Contains(t, notices[0], "not a mission id", id)
 	}
 }

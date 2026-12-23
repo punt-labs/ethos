@@ -252,7 +252,7 @@ func (s *Server) loadDelegations(missionID string) ([]*mission.Delegation, []str
 	// missionID reaches here from the URL. Only the m-YYYY-MM-DD-NNN form
 	// names a mission directory; anything else cannot select another path.
 	if !mission.IsMissionID(missionID) {
-		return nil, nil
+		return nil, []string{fmt.Sprintf("%q is not a mission id; its delegations were not read", missionID)}
 	}
 	dir := mission.RepoStatePath(s.storeRoot, "missions", missionID, "delegations")
 	entries, err := os.ReadDir(dir)

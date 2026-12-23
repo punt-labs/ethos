@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -67,8 +68,16 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 
 	info, err := root.Stat(rel)
-	if err != nil {
+	switch {
+	case err == nil:
+	case errors.Is(err, fs.ErrNotExist):
 		http.NotFound(w, r)
+		return
+	case isRootEscape(err):
+		http.Error(w, "path outside repo", http.StatusForbidden)
+		return
+	default:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -78,6 +87,13 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.renderFile(w, root, relPath, rel)
+}
+
+// isRootEscape reports whether err is os.Root refusing a path that leads out
+// of the root, for example through a symlink. Go exports no sentinel for it,
+// so the refusal is recognised by its message.
+func isRootEscape(err error) bool {
+	return strings.Contains(err.Error(), "path escapes from parent")
 }
 
 // renderDir lists the directory rel of root. relPath is the name shown on the
