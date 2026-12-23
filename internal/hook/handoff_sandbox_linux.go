@@ -651,12 +651,13 @@ func enterHandoffSandbox(root, live, cwd, proof string, manifest []byte, argv []
 			return err
 		}
 		if plan.Worktree.Loopback {
-			phase = "write synthetic loopback resolver files"
-			if err := writeHandoffLoopbackHosts(root); err != nil {
+			phase = "enable IPv4 and IPv6 loopback"
+			ipv6, err := enableHandoffLoopback()
+			if err != nil {
 				return err
 			}
-			phase = "enable IPv4 and IPv6 loopback"
-			if err := enableHandoffLoopback(); err != nil {
+			phase = "write synthetic loopback resolver files"
+			if err := writeHandoffLoopbackHosts(root, ipv6); err != nil {
 				return err
 			}
 		}
@@ -763,39 +764,51 @@ func mountGateReadOnly(source, target string) error {
 	return bindHandoffReadOnly(source, target)
 }
 
-func writeHandoffLoopbackHosts(root string) error {
-	if err := os.WriteFile(filepath.Join(root, "etc/hosts"), []byte("127.0.0.1 localhost\n::1 localhost\n"), 0o444); err != nil {
+func writeHandoffLoopbackHosts(root string, ipv6 bool) error {
+	hosts := "127.0.0.1 localhost\n"
+	if ipv6 {
+		hosts += "::1 localhost\n"
+	}
+	if err := os.WriteFile(filepath.Join(root, "etc/hosts"), []byte(hosts), 0o444); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(root, "etc/host.conf"), []byte("multi on\n"), 0o444)
 }
 
-func enableHandoffLoopback() error {
+// enableHandoffLoopback brings up lo and reports whether it has IPv6. A kernel
+// without IPv6 leaves IPv4 loopback alone; any other IPv6 failure is an error.
+func enableHandoffLoopback() (bool, error) {
 	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unix.Close(fd)
 	req, err := unix.NewIfreq("lo")
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := unix.IoctlIfreq(fd, unix.SIOCGIFFLAGS, req); err != nil {
-		return err
+		return false, err
 	}
 	req.SetUint16(req.Uint16() | unix.IFF_UP)
 	if err := unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, req); err != nil {
-		return err
+		return false, err
 	}
 	if err := unix.Bind(fd, &unix.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}); err != nil {
-		return err
+		return false, err
 	}
 	fd6, err := unix.Socket(unix.AF_INET6, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if errors.Is(err, unix.EAFNOSUPPORT) {
+		return false, nil
+	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unix.Close(fd6)
-	return unix.Bind(fd6, &unix.SockaddrInet6{Addr: [16]byte{15: 1}})
+	if err := unix.Bind(fd6, &unix.SockaddrInet6{Addr: [16]byte{15: 1}}); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func bindHandoffReadOnly(source, target string) error {

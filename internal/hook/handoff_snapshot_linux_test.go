@@ -776,12 +776,20 @@ func TestHandoffWorktreeNetwork(t *testing.T) {
 	}
 	hostNetwork, err := os.Readlink("/proc/self/ns/net")
 	require.NoError(t, err)
+	ipv6 := "ipv6"
+	fd, err := unix.Socket(unix.AF_INET6, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if errors.Is(err, unix.EAFNOSUPPORT) {
+		ipv6 = "no-ipv6"
+	} else {
+		require.NoError(t, err)
+		require.NoError(t, unix.Close(fd))
+	}
 	for _, mode := range []string{"off", "loopback"} {
 		t.Run(mode, func(t *testing.T) {
 			root, _ := postEditFixture(t)
 			t.Setenv("HOME", t.TempDir())
 			writeFile(t, filepath.Join(root, ".punt-labs/ethos.yaml"), "checks: project\n")
-			checkPolicy(t, root, "project", fmt.Sprintf("  - name: network-probe\n    stage: handoff\n    files: all\n    fail_on_output: true\n    run: [python3, gate.py, %q, %q]\n", mode, hostNetwork))
+			checkPolicy(t, root, "project", fmt.Sprintf("  - name: network-probe\n    stage: handoff\n    files: all\n    fail_on_output: true\n    run: [python3, gate.py, %q, %q, %q]\n", mode, hostNetwork, ipv6))
 			sidecar := `checks:
   network-probe:
     profile: linux-worktree-v1
@@ -799,15 +807,16 @@ import socket
 import struct
 import sys
 
-mode, host_ns = sys.argv[1:]
+mode, host_ns, ipv6 = sys.argv[1:]
+has_ipv6 = ipv6 == "ipv6"
 assert os.readlink("/proc/self/ns/net") != host_ns
 assert [name for _, name in socket.if_nameindex()] == ["lo"]
 if mode == "loopback":
     with open("/etc/hosts") as hosts:
-        assert hosts.read() == "127.0.0.1 localhost\n::1 localhost\n"
+        assert hosts.read() == "127.0.0.1 localhost\n" + ("::1 localhost\n" if has_ipv6 else "")
     assert socket.gethostbyname("localhost") == "127.0.0.1"
     addresses = {entry[4][0] for entry in socket.getaddrinfo("localhost", 0, socket.AF_UNSPEC, socket.SOCK_STREAM)}
-    assert addresses == {"127.0.0.1", "::1"}, addresses
+    assert addresses == ({"127.0.0.1", "::1"} if has_ipv6 else {"127.0.0.1"}), addresses
     with open("/etc/host.conf") as host_conf:
         assert host_conf.read() == "multi on\n"
     assert os.stat("/etc/host.conf").st_mode & 0o777 == 0o444
@@ -821,10 +830,10 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
     flags = fcntl.ioctl(sock, 0x8913, struct.pack("16s24x", b"lo"))
     assert bool(struct.unpack_from("H", flags, 16)[0] & 1) == (mode == "loopback")
 
-for family, local, remote in [
-    (socket.AF_INET, "127.0.0.1", "192.0.2.1"),
-    (socket.AF_INET6, "::1", "2001:db8::1"),
-]:
+families = [(socket.AF_INET, "127.0.0.1", "192.0.2.1")]
+if has_ipv6:
+    families.append((socket.AF_INET6, "::1", "2001:db8::1"))
+for family, local, remote in families:
     with socket.socket(family, socket.SOCK_DGRAM) as sock:
         try:
             sock.connect((remote, 12345))
