@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 )
 
 // Symlink policy: every mission and delegation loader, lock acquirer,
@@ -218,20 +217,24 @@ type pathSet struct {
 	err         error  // set when the mission ID is malformed; the paths are then empty
 }
 
-// delegationIDPattern is the allow-list for a delegation ID used as a path
-// component: one plain name, no separators, dots or NUL.
+// delegationIDPattern is the allow-list for a delegation ID: one plain name
+// that starts with a letter or digit, so no separator, dot, NUL or the
+// invalidSegment placeholder can match.
 var delegationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 
 // checkMissionID refuses a mission ID that is not exactly m-YYYY-MM-DD-NNN.
 //
-// What holds: the store's path builders (pathSetFor, the corrections,
-// reflection-intent and archive builders) and the delegation path builders
-// (DelegationDir, DelegationArtifactsDir, delegationPromptPath,
-// DispatchPendingPath) never join a malformed ID into a path; they check it
-// here or with checkLeaf and substitute invalidSegment. The writers
-// (WriteDelegationSkeleton*, CloseDelegationSkeleton, DisclaimDelegationRecord,
-// Store.DisclaimDelegation, the mission locks) and the SubagentStart hook
-// refuse such an ID with an error. Per-delegation locks cannot escape: see
+// What holds: every path builder that takes a mission or delegation ID
+// (pathSetFor; the corrections, reflection-intent and archive builders;
+// DelegationDir, DelegationArtifactsDir, delegationPromptPath,
+// DispatchPendingPath) checks it against missionIDPattern or
+// delegationIDPattern and substitutes invalidSegment for a malformed one; no
+// valid ID equals invalidSegment. Every writer (WriteDelegationSkeleton*,
+// CloseDelegationSkeleton, DisclaimDelegationRecord, Store.DisclaimDelegation,
+// the mission locks, WriteDispatchPending, ConsumeDispatchPending) and the
+// SubagentStart and PreToolUse hooks refuse a malformed ID with an error
+// before touching the filesystem, so nothing is ever written under
+// invalidSegment. Per-delegation locks cannot escape: see
 // Store.DelegationLockPath.
 func checkMissionID(id string) error {
 	if !missionIDPattern.MatchString(id) {
@@ -254,19 +257,9 @@ func checkDelegationID(id string) error {
 // reads nothing real, and the writers refuse the ID before they get that far.
 const invalidSegment = "_invalid"
 
-// checkLeaf refuses an ID that is not exactly one plain path component: empty,
-// ".", "..", containing a separator or NUL. It is the check for writers whose
-// IDs predate the stricter mission and delegation ID patterns.
-func checkLeaf(kind, id string) error {
-	if id == "" || id == "." || id == ".." || strings.ContainsRune(id, 0) || filepath.Base(id) != id {
-		return fmt.Errorf("invalid %s %q", kind, id)
-	}
-	return nil
-}
-
-// leafSegment returns id when it is one plain path component, else invalidSegment.
-func leafSegment(id string) string {
-	if checkLeaf("id", id) != nil {
+// delegationSegment returns id when it is a well-formed delegation ID, else invalidSegment.
+func delegationSegment(id string) string {
+	if checkDelegationID(id) != nil {
 		return invalidSegment
 	}
 	return id
@@ -280,14 +273,14 @@ func missionSegment(id string) string {
 	return id
 }
 
-// CheckDelegationPathIDs refuses a mission or delegation ID that is not one
-// plain path component. Hooks call it on IDs taken from the environment before
-// using them in any record path.
+// CheckDelegationPathIDs refuses a mission or delegation ID that is not
+// well formed. Hooks call it on IDs taken from the environment or from a
+// record before using them in any path.
 func CheckDelegationPathIDs(missionID, delegationID string) error {
-	if err := checkLeaf("mission id", missionID); err != nil {
+	if err := checkMissionID(missionID); err != nil {
 		return err
 	}
-	return checkLeaf("delegation id", delegationID)
+	return checkDelegationID(delegationID)
 }
 
 // IsDelegationID reports whether id is safe to use as a delegation path

@@ -20,6 +20,13 @@ var writerIDPairs = [][2]string{
 	{"m-2026-01-01-001", "d-2026-01-01-001\x00"},
 	{".", "d-2026-01-01-001"},
 	{"..", "d-2026-01-01-001"},
+	// "_invalid" is where every malformed ID is redirected by the builders; a
+	// writer must not be able to create it either.
+	{"_invalid", "_invalid"},
+	{"m-2026-01-01-001", "_invalid"},
+	{"_invalid", "d-2026-01-01-001"},
+	{"M", "d-2026-01-01-001"},
+	{"m-2026-01-01-001", "d link"},
 }
 
 // recordsUnder lists every record.yaml below root.
@@ -119,6 +126,25 @@ func TestStateLockPathReportsInvalidIDInLegacyMode(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, path)
 	}
+}
+
+func TestDispatchPendingRefusesBadMissionIDs(t *testing.T) {
+	global := t.TempDir()
+	ids := append([]string{"_invalid", "/abs", "x/.."}, badIDs...)
+	for _, id := range ids {
+		err := WriteDispatchPending(global, "sess1", id, "bwk")
+		require.ErrorContains(t, err, "invalid mission id", "WriteDispatchPending %q", id)
+		err = ConsumeDispatchPending(global, "sess1", id)
+		require.ErrorContains(t, err, "invalid mission id", "ConsumeDispatchPending %q", id)
+	}
+	require.NoDirExists(t, filepath.Join(global, "sessions", "sess1", "dispatch-pending", "_invalid"))
+	// A real entry survives a Consume of a bad ID, and round-trips for a good one.
+	const good = "m-2026-01-01-001"
+	require.NoError(t, WriteDispatchPending(global, "sess1", good, "bwk"))
+	require.Error(t, ConsumeDispatchPending(global, "sess1", ".."))
+	require.FileExists(t, DispatchPendingPath(global, "sess1", good))
+	require.NoError(t, ConsumeDispatchPending(global, "sess1", good))
+	require.NoFileExists(t, DispatchPendingPath(global, "sess1", good))
 }
 
 func TestMissionLocksRefuseTraversalID(t *testing.T) {

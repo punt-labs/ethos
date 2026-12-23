@@ -639,7 +639,7 @@ func DispatchPendingPath(globalRoot, sessionID, missionID string) string {
 	if dir == "" || missionID == "" {
 		return ""
 	}
-	return filepath.Join(dir, leafSegment(missionID))
+	return filepath.Join(dir, missionSegment(missionID))
 }
 
 // WriteDispatchPending records that missionID has been dispatched and
@@ -647,6 +647,11 @@ func DispatchPendingPath(globalRoot, sessionID, missionID string) string {
 // declared Worker handle — recorded here so a later scan never needs
 // to re-Load the contract to discover it (see the C3 note above).
 func WriteDispatchPending(globalRoot, sessionID, missionID, worker string) error {
+	if missionID != "" {
+		if err := checkMissionID(missionID); err != nil {
+			return fmt.Errorf("writing dispatch-pending: %w", err)
+		}
+	}
 	path := DispatchPendingPath(globalRoot, sessionID, missionID)
 	if path == "" {
 		return fmt.Errorf("writing dispatch-pending: globalRoot, sessionID, and missionID are required")
@@ -851,6 +856,11 @@ func ClassifyPendingDispatches(store *Store, globalRoot, sessionID, worker strin
 // telling the operator the remedy (`ethos mission release`) — see
 // consumeDispatchBinding in internal/hook/pretooluse_dispatch.go.
 func ConsumeDispatchPending(globalRoot, sessionID, missionID string) error {
+	if missionID != "" {
+		if err := checkMissionID(missionID); err != nil {
+			return fmt.Errorf("consuming dispatch-pending: %w", err)
+		}
+	}
 	return removeSidecarFile(DispatchPendingPath(globalRoot, sessionID, missionID))
 }
 

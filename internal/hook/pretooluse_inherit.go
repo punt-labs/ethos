@@ -185,6 +185,12 @@ func matchAncestorContract(
 // migration." Follow-up hardening (scan all, fail-closed on multiplicity)
 // tracked as a separate bead.
 func findDelegationByID(repoRoot, delegationID string) (*mission.Delegation, string, error) {
+	// The ID comes from PARENT_DELEGATION_ID or a record's parent_delegation
+	// field; refuse one that is not a well-formed delegation ID rather than
+	// reducing it, so ".." never names a mission directory's own record.yaml.
+	if !mission.IsDelegationID(delegationID) {
+		return nil, "", fmt.Errorf("invalid parent delegation id %q", delegationID)
+	}
 	missionsDir := filepath.Join(repoRoot, ".punt-labs", "ethos", "missions")
 	entries, err := os.ReadDir(missionsDir)
 	if err != nil {
@@ -198,7 +204,7 @@ func findDelegationByID(repoRoot, delegationID string) (*mission.Delegation, str
 		}
 		return nil, "", fmt.Errorf("reading missions dir %q: %w", missionsDir, err)
 	}
-	target := filepath.Base(delegationID)
+	target := delegationID
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue

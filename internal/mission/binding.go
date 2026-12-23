@@ -30,8 +30,8 @@ func SessionBoundMissions(globalRoot, repoRoot, sessionID string) ([]string, err
 	seen := make(map[string]struct{})
 	var ids []string
 	add := func(id string) {
-		id = filepath.Base(strings.TrimSpace(id))
-		if id == "" || id == "." || id == string(filepath.Separator) {
+		id = strings.TrimSpace(id)
+		if checkMissionID(id) != nil {
 			return
 		}
 		if _, ok := seen[id]; ok {

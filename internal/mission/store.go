@@ -1257,7 +1257,7 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 			}
 		}
 		closedAt := time.Now().UTC().Format(time.RFC3339)
-		missionDir := RepoStatePath(s.repoRoot, "missions", filepath.Base(missionID))
+		missionDir := RepoStatePath(s.repoRoot, "missions", missionSegment(missionID))
 		_, statErr := os.Stat(missionDir)
 		switch {
 		case missingRepoTreeDir(statErr):
@@ -1386,7 +1386,7 @@ func closeDelegationSkeletons(repoRoot, missionID, verdict, closedAt string) {
 func closeDelegationSkeletonsWithOutcome(repoRoot, missionID, verdict, closedAt string, out *MutationOutcome) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		out.warn(fmt.Sprintf("mission %s: reading delegations dir: %v", missionID, err))
@@ -1722,7 +1722,7 @@ func (s *Store) DisclaimDelegation(missionID, delegationID, reason string) (*Del
 	if err := checkMissionID(missionID); err != nil {
 		return nil, fmt.Errorf("disclaim: %w", err)
 	}
-	if err := checkLeaf("delegation id", delegationID); err != nil {
+	if err := checkDelegationID(delegationID); err != nil {
 		return nil, fmt.Errorf("disclaim: %w", err)
 	}
 	// Built before the lock, mirroring Abandon's own construction order
@@ -2071,7 +2071,7 @@ func (s *Store) ForceReleaseWriteSet(missionID, reason string) (*Contract, error
 func countDelegations(repoRoot, missionID string) (int, error) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		return 0, err
@@ -2177,7 +2177,7 @@ func countDelegations(repoRoot, missionID string) (int, error) {
 func countBlockingDelegations(repoRoot, missionID string) (int, error) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		return 0, err
