@@ -40,7 +40,7 @@ func promptConsentPath(p layout.Policy, id, delegation string) string {
 // Prompt locks follow caller-held mission/delegation locks. Retry takes only
 // this lock and never acquires authority or stream locks inside it.
 func withPromptLock(p layout.Policy, id, delegation string, fn func() error) error {
-	if id == "" || id == "." || id == ".." || filepath.Base(id) != id || delegation == "" || delegation == "." || delegation == ".." || filepath.Base(delegation) != delegation {
+	if checkMissionID(id) != nil || checkDelegationID(delegation) != nil {
 		return fmt.Errorf("invalid prompt identity")
 	}
 	path, err := p.LockPath("delegation-prompt", id+"/"+delegation)
@@ -82,6 +82,9 @@ func readPromptArtifact(path string) ([]byte, error) {
 }
 
 func readPromptConsent(p layout.Policy, id, delegation string) (*promptConsent, error) {
+	if checkMissionID(id) != nil || checkDelegationID(delegation) != nil {
+		return nil, fmt.Errorf("invalid prompt identity")
+	}
 	data, err := readPromptArtifact(promptConsentPath(p, id, delegation))
 	if err != nil || data == nil {
 		return nil, err // Missing/legacy consent is private, not current-mode consent.
@@ -215,6 +218,9 @@ func retainDelegationPrompt(p layout.Policy, id, delegation string, body []byte)
 func publishPromptLocked(p layout.Policy, id, delegation string, consent *promptConsent) error {
 	if consent == nil || !consent.Publish {
 		return nil
+	}
+	if checkMissionID(id) != nil || checkDelegationID(delegation) != nil {
+		return fmt.Errorf("invalid prompt identity")
 	}
 	body, err := readPromptArtifact(delegationPromptPath(p, id, delegation))
 	if err != nil {

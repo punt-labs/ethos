@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 )
 
 // Symlink policy: every mission and delegation loader, lock acquirer,
@@ -213,7 +214,36 @@ type pathSet struct {
 	results     string
 	reflections string
 	lock        string // layer owner's state lock (selection also needs S's fence)
+	err         error  // set when the mission ID is malformed; the paths are then empty
 }
+
+// delegationIDPattern is the allow-list for a delegation ID used as a path
+// component: one plain name, no separators, dots or NUL.
+var delegationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
+
+// checkMissionID refuses a mission ID that is not exactly m-YYYY-MM-DD-NNN.
+// Every path built from a mission ID passes through it, so an ID from a CLI
+// argument, MCP argument, hook input or repository file cannot name a path
+// outside the mission store.
+func checkMissionID(id string) error {
+	if !missionIDPattern.MatchString(id) {
+		return fmt.Errorf("invalid mission id %q", id)
+	}
+	return nil
+}
+
+// checkDelegationID refuses a delegation ID that is not one plain path
+// component, for the same reason as checkMissionID.
+func checkDelegationID(id string) error {
+	if !delegationIDPattern.MatchString(id) {
+		return fmt.Errorf("invalid delegation id %q", id)
+	}
+	return nil
+}
+
+// IsDelegationID reports whether id is safe to use as a delegation path
+// component. Exported for entry points that receive the ID from outside.
+func IsDelegationID(id string) bool { return checkDelegationID(id) == nil }
 
 // repoMissionsDir returns the per-repo missions root —
 // <repoRoot>/.punt-labs/ethos/missions. Empty when the two-tree
@@ -238,8 +268,16 @@ func (s *Store) globalMissionsDir() string {
 // The layer argument is explicit so a locked caller that has
 // already decided where the mission lives does not pay a second
 // stat. Pass layerUnset to get the legacy single-root layout.
+//
+// A missionID that is not a well-formed mission ID yields a pathSet whose err
+// is set and whose paths are empty, so a stray use fails instead of touching a
+// file outside the store. resolveLayer reports err to every caller that
+// resolves a mission through it.
 func (s *Store) pathSetFor(missionID string, layer missionLayer) pathSet {
-	id := filepath.Base(missionID)
+	if err := checkMissionID(missionID); err != nil {
+		return pathSet{layer: layer, err: err}
+	}
+	id := missionID
 	switch layer {
 	case layerRepo:
 		dir := filepath.Join(s.repoMissionsDir(), id)
@@ -278,6 +316,9 @@ func (s *Store) resolveLayer(missionID string) (missionLayer, error) {
 	}
 	if s.twoTreeStorage && s.repoRoot != "" {
 		repoSet := s.pathSetFor(missionID, layerRepo)
+		if repoSet.err != nil {
+			return layerUnset, repoSet.err
+		}
 		if err := validateRepositoryRecordPath(s.repoRoot, repoSet.contract); err != nil {
 			return layerUnset, err
 		}
@@ -289,6 +330,9 @@ func (s *Store) resolveLayer(missionID string) (missionLayer, error) {
 		}
 	}
 	globalSet := s.pathSetFor(missionID, layerGlobal)
+	if globalSet.err != nil {
+		return layerUnset, globalSet.err
+	}
 	if err := rejectSymlink(globalSet.contract); err != nil {
 		return layerUnset, err
 	}

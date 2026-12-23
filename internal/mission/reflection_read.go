@@ -23,6 +23,9 @@ type ReflectionRead struct {
 // ReadReflections reports authority and detail availability for each round
 // through the mission's current round, without initializing legacy authority.
 func (s *Store) ReadReflections(id string) ([]ReflectionRead, error) {
+	if err := checkMissionID(id); err != nil {
+		return nil, err
+	}
 	c, err := s.Load(id)
 	if err != nil {
 		return nil, err
