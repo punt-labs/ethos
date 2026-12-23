@@ -995,6 +995,13 @@ func closeSkeletonOnHashRefusal(repoRoot string) {
 	if missionID == "" || delegationID == "" {
 		return
 	}
+	// The IDs come from the environment of the spawning process; refuse one
+	// that would name a path outside the delegation directory.
+	if err := mission.CheckDelegationPathIDs(missionID, delegationID); err != nil {
+		fmt.Fprintf(os.Stderr,
+			"ethos: subagent-start: hash refusal: %v; skipping skeleton close\n", err)
+		return
+	}
 	if repoRoot == "" {
 		fmt.Fprintln(os.Stderr,
 			"ethos: subagent-start: hash refusal: repoRoot empty; "+

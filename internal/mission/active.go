@@ -639,7 +639,7 @@ func DispatchPendingPath(globalRoot, sessionID, missionID string) string {
 	if dir == "" || missionID == "" {
 		return ""
 	}
-	return filepath.Join(dir, filepath.Base(missionID))
+	return filepath.Join(dir, leafSegment(missionID))
 }
 
 // WriteDispatchPending records that missionID has been dispatched and

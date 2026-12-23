@@ -69,7 +69,7 @@ func strictYAML(data []byte, out any) error {
 }
 
 func (s *Store) intentPath(id string, round int) string {
-	return filepath.Join(s.policy.LocalRoot(), "missions", id, "reflection-intents", fmt.Sprintf("%d.yaml", round))
+	return filepath.Join(s.policy.LocalRoot(), "missions", missionSegment(id), "reflection-intents", fmt.Sprintf("%d.yaml", round))
 }
 
 var (
@@ -89,7 +89,7 @@ func (s *Store) readRoundIntent(id string, round int) (*reflectionIntent, error)
 }
 
 func (s *Store) reflectionArchivePath(id string, round int) string {
-	return filepath.Join(s.policy.LocalRoot(), "trace", "missions", id, fmt.Sprintf("reflection-%d.yaml", round))
+	return filepath.Join(s.policy.LocalRoot(), "trace", "missions", missionSegment(id), fmt.Sprintf("reflection-%d.yaml", round))
 }
 
 func reflectionEvent(r Reflection, id, record string) Event {

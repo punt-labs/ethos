@@ -111,10 +111,10 @@ type correctionIntent struct {
 }
 
 func (s *Store) correctionsPath(id string) string {
-	return filepath.Join(s.policy.RecordRoot(), "missions", id, "corrections.yaml")
+	return filepath.Join(s.policy.RecordRoot(), "missions", missionSegment(id), "corrections.yaml")
 }
 func (s *Store) correctionIntentPath(id string) string {
-	return filepath.Join(s.policy.LocalRoot(), "missions", id, "correction-intent.yaml")
+	return filepath.Join(s.policy.LocalRoot(), "missions", missionSegment(id), "correction-intent.yaml")
 }
 
 func (s *Store) readCorrections(c *Contract) (*correctionsAuthority, error) {

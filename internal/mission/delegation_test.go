@@ -826,12 +826,13 @@ func TestDelegationDir_CrossDayUnique(t *testing.T) {
 	assert.NotEqual(t, day1, day2,
 		"per-mission delegation dirs must be unique across day boundaries")
 
-	// Defense in depth: a tainted ID with path separators still
-	// resolves under <missions>/<mission>/delegations/.
+	// Defense in depth: a tainted ID with path separators resolves to the
+	// reserved invalid leaf under <missions>/<mission>/delegations/, never to
+	// a real delegation's directory. Writers refuse such an ID outright.
 	tainted := DelegationDir(repoRoot, missionID, "../etc/d-2026-05-22-001")
 	wantBase := filepath.Join(repoRoot, ".punt-labs", "ethos", "missions", missionID, "delegations")
-	assert.Equal(t, filepath.Join(wantBase, "d-2026-05-22-001"), tainted,
-		"filepath.Base must strip path separators from a tainted delegation ID")
+	assert.Equal(t, filepath.Join(wantBase, invalidSegment), tainted,
+		"a tainted delegation ID must not resolve to a real delegation directory")
 }
 
 // TestDelegationDepth_ParameterizedBound pins MEDIUM-2: the cycle-

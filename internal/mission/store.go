@@ -469,9 +469,22 @@ func (s *Store) stateLockPath(missionID string) (string, error) {
 		}
 		return s.policy.LockPath("mission-state", missionID)
 	}
-	return s.globalLockPath(missionID), nil
+	return s.checkedGlobalLockPath(missionID)
 }
 
+// checkedGlobalLockPath is globalLockPath that reports a malformed mission ID
+// instead of returning an empty path, which a caller would open and fail on
+// with an unrelated ENOENT.
+func (s *Store) checkedGlobalLockPath(missionID string) (string, error) {
+	ps := s.pathSetFor(missionID, layerGlobal)
+	if ps.err != nil {
+		return "", ps.err
+	}
+	return ps.lock, nil
+}
+
+// globalLockPath is empty for a malformed mission ID; production callers use
+// checkedGlobalLockPath.
 func (s *Store) globalLockPath(missionID string) string {
 	return s.pathSetFor(missionID, layerGlobal).lock
 }
@@ -1706,6 +1719,12 @@ func (s *Store) DisclaimDelegation(missionID, delegationID, reason string) (*Del
 			"disclaim: no repo root in scope; run from inside the repo checkout",
 		)
 	}
+	if err := checkMissionID(missionID); err != nil {
+		return nil, fmt.Errorf("disclaim: %w", err)
+	}
+	if err := checkLeaf("delegation id", delegationID); err != nil {
+		return nil, fmt.Errorf("disclaim: %w", err)
+	}
 	// Built before the lock, mirroring Abandon's own construction order
 	// and rationale: NewPathRedactor depends only on s.repoRoot and the
 	// environment, so there is no reason to defer it, and validating it
@@ -2788,7 +2807,11 @@ func (s *Store) withAuthorityLock(missionID string, creating, allowPreparation b
 		if layer == layerRepo || (creating && layer == layerUnset) {
 			return run()
 		}
-		return s.withStateFileLock(s.globalLockPath(missionID), false, func() error {
+		globalLock, err := s.checkedGlobalLockPath(missionID)
+		if err != nil {
+			return err
+		}
+		return s.withStateFileLock(globalLock, false, func() error {
 			// A different repository can migrate/remove G while we wait. S
 			// protects our repo selection, G protects the fallback snapshot;
 			// resolve again under both before any recovery or caller reads.

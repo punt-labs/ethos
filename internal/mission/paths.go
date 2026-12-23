@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // Symlink policy: every mission and delegation loader, lock acquirer,
@@ -222,9 +223,16 @@ type pathSet struct {
 var delegationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 
 // checkMissionID refuses a mission ID that is not exactly m-YYYY-MM-DD-NNN.
-// Every path built from a mission ID passes through it, so an ID from a CLI
-// argument, MCP argument, hook input or repository file cannot name a path
-// outside the mission store.
+//
+// What holds: the store's path builders (pathSetFor, the corrections,
+// reflection-intent and archive builders) and the delegation path builders
+// (DelegationDir, DelegationArtifactsDir, delegationPromptPath,
+// DispatchPendingPath) never join a malformed ID into a path; they check it
+// here or with checkLeaf and substitute invalidSegment. The writers
+// (WriteDelegationSkeleton*, CloseDelegationSkeleton, DisclaimDelegationRecord,
+// Store.DisclaimDelegation, the mission locks) and the SubagentStart hook
+// refuse such an ID with an error. Per-delegation locks cannot escape: see
+// Store.DelegationLockPath.
 func checkMissionID(id string) error {
 	if !missionIDPattern.MatchString(id) {
 		return fmt.Errorf("invalid mission id %q", id)
@@ -239,6 +247,47 @@ func checkDelegationID(id string) error {
 		return fmt.Errorf("invalid delegation id %q", id)
 	}
 	return nil
+}
+
+// invalidSegment replaces a malformed ID in a path built by a function whose
+// signature cannot return an error. No valid ID can equal it, so a stray use
+// reads nothing real, and the writers refuse the ID before they get that far.
+const invalidSegment = "_invalid"
+
+// checkLeaf refuses an ID that is not exactly one plain path component: empty,
+// ".", "..", containing a separator or NUL. It is the check for writers whose
+// IDs predate the stricter mission and delegation ID patterns.
+func checkLeaf(kind, id string) error {
+	if id == "" || id == "." || id == ".." || strings.ContainsRune(id, 0) || filepath.Base(id) != id {
+		return fmt.Errorf("invalid %s %q", kind, id)
+	}
+	return nil
+}
+
+// leafSegment returns id when it is one plain path component, else invalidSegment.
+func leafSegment(id string) string {
+	if checkLeaf("id", id) != nil {
+		return invalidSegment
+	}
+	return id
+}
+
+// missionSegment returns id when it is a well-formed mission ID, else invalidSegment.
+func missionSegment(id string) string {
+	if checkMissionID(id) != nil {
+		return invalidSegment
+	}
+	return id
+}
+
+// CheckDelegationPathIDs refuses a mission or delegation ID that is not one
+// plain path component. Hooks call it on IDs taken from the environment before
+// using them in any record path.
+func CheckDelegationPathIDs(missionID, delegationID string) error {
+	if err := checkLeaf("mission id", missionID); err != nil {
+		return err
+	}
+	return checkLeaf("delegation id", delegationID)
 }
 
 // IsDelegationID reports whether id is safe to use as a delegation path

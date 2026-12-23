@@ -470,8 +470,12 @@ func migrateOneMissionQ(legacyDir, repoDir, repoRoot, missionID string, repoMiss
 			if err != nil {
 				return err
 			}
+			globalLock, err := s.checkedGlobalLockPath(id)
+			if err != nil {
+				return err
+			}
 			return s.withStateFileLock(path, true, func() error {
-				return s.withStateFileLock(s.globalLockPath(id), false, func() error {
+				return s.withStateFileLock(globalLock, false, func() error {
 					var err error
 					decision, err = migrateOneMissionLockedQ(legacyDir, repoDir, repoRoot, id, repoMissions, dryRun, quiet, after)
 					return err
