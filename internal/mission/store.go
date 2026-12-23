@@ -469,9 +469,22 @@ func (s *Store) stateLockPath(missionID string) (string, error) {
 		}
 		return s.policy.LockPath("mission-state", missionID)
 	}
-	return s.globalLockPath(missionID), nil
+	return s.checkedGlobalLockPath(missionID)
 }
 
+// checkedGlobalLockPath is globalLockPath that reports a malformed mission ID
+// instead of returning an empty path, which a caller would open and fail on
+// with an unrelated ENOENT.
+func (s *Store) checkedGlobalLockPath(missionID string) (string, error) {
+	ps := s.pathSetFor(missionID, layerGlobal)
+	if ps.err != nil {
+		return "", ps.err
+	}
+	return ps.lock, nil
+}
+
+// globalLockPath is empty for a malformed mission ID; production callers use
+// checkedGlobalLockPath.
 func (s *Store) globalLockPath(missionID string) string {
 	return s.pathSetFor(missionID, layerGlobal).lock
 }
@@ -1244,7 +1257,7 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 			}
 		}
 		closedAt := time.Now().UTC().Format(time.RFC3339)
-		missionDir := RepoStatePath(s.repoRoot, "missions", filepath.Base(missionID))
+		missionDir := RepoStatePath(s.repoRoot, "missions", missionSegment(missionID))
 		_, statErr := os.Stat(missionDir)
 		switch {
 		case missingRepoTreeDir(statErr):
@@ -1373,7 +1386,7 @@ func closeDelegationSkeletons(repoRoot, missionID, verdict, closedAt string) {
 func closeDelegationSkeletonsWithOutcome(repoRoot, missionID, verdict, closedAt string, out *MutationOutcome) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		out.warn(fmt.Sprintf("mission %s: reading delegations dir: %v", missionID, err))
@@ -1705,6 +1718,12 @@ func (s *Store) DisclaimDelegation(missionID, delegationID, reason string) (*Del
 		return nil, fmt.Errorf(
 			"disclaim: no repo root in scope; run from inside the repo checkout",
 		)
+	}
+	if err := checkMissionID(missionID); err != nil {
+		return nil, fmt.Errorf("disclaim: %w", err)
+	}
+	if err := checkDelegationID(delegationID); err != nil {
+		return nil, fmt.Errorf("disclaim: %w", err)
 	}
 	// Built before the lock, mirroring Abandon's own construction order
 	// and rationale: NewPathRedactor depends only on s.repoRoot and the
@@ -2052,7 +2071,7 @@ func (s *Store) ForceReleaseWriteSet(missionID, reason string) (*Contract, error
 func countDelegations(repoRoot, missionID string) (int, error) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		return 0, err
@@ -2158,7 +2177,7 @@ func countDelegations(repoRoot, missionID string) (int, error) {
 func countBlockingDelegations(repoRoot, missionID string) (int, error) {
 	delegationsDir := filepath.Join(
 		RepoStatePath(repoRoot, "missions"),
-		filepath.Base(missionID), "delegations",
+		missionSegment(missionID), "delegations",
 	)
 	if err := validatePhysicalPath(delegationsDir, true); err != nil {
 		return 0, err
@@ -2788,7 +2807,11 @@ func (s *Store) withAuthorityLock(missionID string, creating, allowPreparation b
 		if layer == layerRepo || (creating && layer == layerUnset) {
 			return run()
 		}
-		return s.withStateFileLock(s.globalLockPath(missionID), false, func() error {
+		globalLock, err := s.checkedGlobalLockPath(missionID)
+		if err != nil {
+			return err
+		}
+		return s.withStateFileLock(globalLock, false, func() error {
 			// A different repository can migrate/remove G while we wait. S
 			// protects our repo selection, G protects the fallback snapshot;
 			// resolve again under both before any recovery or caller reads.

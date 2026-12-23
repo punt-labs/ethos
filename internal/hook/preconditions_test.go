@@ -647,10 +647,10 @@ func TestEvaluatePreconditions_SessionIDLooksLikePath(t *testing.T) {
 		map[string]any{"file_path": "x.go"}, "../escape/sess", dir, dir)
 	require.ErrorContains(t, err, "invalid audit stream component")
 	assert.True(t, deny)
-	// Sanity: the session dir we resolved is under dir, not escaped.
-	resolved, _ := resolveRepoSessionDir(dir, "../escape/sess", time.Now().UTC())
-	assert.True(t, strings.HasPrefix(resolved, dir),
-		"session dir resolution must stay under repo root: %s", resolved)
+	// Sanity: resolution refuses the ID instead of reducing it to a path.
+	resolved, rerr := resolveRepoSessionDir(dir, "../escape/sess", time.Now().UTC())
+	require.ErrorContains(t, rerr, "invalid session id")
+	assert.Empty(t, resolved)
 }
 
 // TestEvaluatePreconditions_HandleAuditLogIntegration writes an

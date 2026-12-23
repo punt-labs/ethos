@@ -221,7 +221,7 @@ func TestWriteDelegationSkeleton_HappyPath(t *testing.T) {
 func TestWriteDelegationSkeleton_EmptyArgs(t *testing.T) {
 	repoRoot := t.TempDir()
 
-	_, err := WriteDelegationSkeleton("", "m-1", "d-1", DelegationSkeleton{Tier: TierB})
+	_, err := WriteDelegationSkeleton("", "m-2026-01-01-001", "d-1", DelegationSkeleton{Tier: TierB})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "repoRoot")
 
@@ -229,7 +229,7 @@ func TestWriteDelegationSkeleton_EmptyArgs(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missionID")
 
-	_, err = WriteDelegationSkeleton(repoRoot, "m-1", "", DelegationSkeleton{Tier: TierB})
+	_, err = WriteDelegationSkeleton(repoRoot, "m-2026-01-01-001", "", DelegationSkeleton{Tier: TierB})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "delegationID")
 }
@@ -399,7 +399,7 @@ func TestAcquireMissionLock_ExclusiveBlocks(t *testing.T) {
 // TestAcquireMissionLock_EmptyArgs surfaces missing arguments
 // rather than silently locking under an empty-named file.
 func TestAcquireMissionLock_EmptyArgs(t *testing.T) {
-	_, err := AcquireMissionLock("", "m-1")
+	_, err := AcquireMissionLock("", "m-2026-01-01-001")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "repoRoot")
 
@@ -520,7 +520,7 @@ func delegationMissionLockForTest(t *testing.T, root, id string) string {
 // TestAcquireMissionLock_EmptyArgs — the exclusive variant shares the
 // same argument validation.
 func TestAcquireMissionLockExclusive_EmptyArgs(t *testing.T) {
-	_, err := AcquireMissionLockExclusive("", "m-1")
+	_, err := AcquireMissionLockExclusive("", "m-2026-01-01-001")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "repoRoot")
 
@@ -826,12 +826,13 @@ func TestDelegationDir_CrossDayUnique(t *testing.T) {
 	assert.NotEqual(t, day1, day2,
 		"per-mission delegation dirs must be unique across day boundaries")
 
-	// Defense in depth: a tainted ID with path separators still
-	// resolves under <missions>/<mission>/delegations/.
+	// Defense in depth: a tainted ID with path separators resolves to the
+	// reserved invalid leaf under <missions>/<mission>/delegations/, never to
+	// a real delegation's directory. Writers refuse such an ID outright.
 	tainted := DelegationDir(repoRoot, missionID, "../etc/d-2026-05-22-001")
 	wantBase := filepath.Join(repoRoot, ".punt-labs", "ethos", "missions", missionID, "delegations")
-	assert.Equal(t, filepath.Join(wantBase, "d-2026-05-22-001"), tainted,
-		"filepath.Base must strip path separators from a tainted delegation ID")
+	assert.Equal(t, filepath.Join(wantBase, invalidSegment), tainted,
+		"a tainted delegation ID must not resolve to a real delegation directory")
 }
 
 // TestDelegationDepth_ParameterizedBound pins MEDIUM-2: the cycle-
@@ -1168,7 +1169,7 @@ func TestDisclaimDelegationRecord_RequiresReason(t *testing.T) {
 	repoRoot := t.TempDir()
 	redact, err := NewPathRedactor(repoRoot)
 	require.NoError(t, err)
-	_, _, err = DisclaimDelegationRecord(repoRoot, "m-x", "d-x", redact, "  ", "2026-09-08T12:05:00Z")
+	_, _, err = DisclaimDelegationRecord(repoRoot, "m-2026-01-01-002", "d-x", redact, "  ", "2026-09-08T12:05:00Z")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reason is required")
 }
@@ -1199,7 +1200,7 @@ func TestDisclaimDelegationRecord_EmptyArgs(t *testing.T) {
 	redact, err := NewPathRedactor(repoRoot)
 	require.NoError(t, err)
 
-	_, _, err = DisclaimDelegationRecord("", "m-1", "d-1", redact, "reason", "2026-09-08T12:05:00Z")
+	_, _, err = DisclaimDelegationRecord("", "m-2026-01-01-001", "d-1", redact, "reason", "2026-09-08T12:05:00Z")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "repoRoot")
 
@@ -1207,7 +1208,7 @@ func TestDisclaimDelegationRecord_EmptyArgs(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missionID")
 
-	_, _, err = DisclaimDelegationRecord(repoRoot, "m-1", "", redact, "reason", "2026-09-08T12:05:00Z")
+	_, _, err = DisclaimDelegationRecord(repoRoot, "m-2026-01-01-001", "", redact, "reason", "2026-09-08T12:05:00Z")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "delegationID")
 }

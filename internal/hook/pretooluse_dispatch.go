@@ -860,6 +860,11 @@ func dispatchTierB(w io.Writer, roots tierBRoots, sessionID, missionID string, t
 	if !repository {
 		return writeAgentBlock(w, "ethos pre-tool-use: Tier B skeleton requires a validated repository policy")
 	}
+	// Validate before the mkdir below: the IDs come from the environment, and a
+	// malformed one must not create any directory.
+	if err := mission.CheckDelegationPathIDs(missionID, delegationID); err != nil {
+		return writeAgentBlock(w, fmt.Sprintf("ethos pre-tool-use: %v", err))
+	}
 	artifacts := mission.DelegationArtifactsDir(repoRoot, missionID, delegationID)
 	if err := layout.EnsureLocalDir(policy, artifacts); err != nil {
 		return writeAgentBlock(w, fmt.Sprintf("ethos pre-tool-use: preparing artifacts: %v", err))

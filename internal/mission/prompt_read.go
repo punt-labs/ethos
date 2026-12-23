@@ -14,6 +14,12 @@ func (s *Store) LoadDelegationPrompt(id, delegation string) ([]byte, error) {
 	if s.policyErr != nil {
 		return nil, s.policyErr
 	}
+	if err := checkMissionID(id); err != nil {
+		return nil, err
+	}
+	if err := checkDelegationID(delegation); err != nil {
+		return nil, err
+	}
 	paths := []string{filepath.Join(DelegationDir(s.repoRoot, id, delegation), "prompt.md")}
 	if s.twoTreeStorage {
 		paths = append(paths, delegationPromptPath(s.policy, id, delegation), filepath.Join(s.policy.CheckoutRecordRoot(), "missions", filepath.Base(id), "delegations", filepath.Base(delegation), "prompt.md"))

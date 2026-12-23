@@ -326,7 +326,7 @@ func (s *Server) handleDelegation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	missionID, delegationID := filepath.Base(parts[0]), filepath.Base(parts[1])
-	if !mission.IsMissionID(missionID) || delegationID == "." || delegationID == ".." {
+	if !mission.IsMissionID(missionID) || !mission.IsDelegationID(delegationID) {
 		http.NotFound(w, r)
 		return
 	}

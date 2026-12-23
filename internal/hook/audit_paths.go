@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
+	"github.com/punt-labs/ethos/v4/internal/mission"
 )
 
 // sessionDateFormat is the YYYY-MM-DD prefix on a per-session
@@ -37,6 +38,9 @@ const sessionDateFormat = "2006-01-02"
 // Errors only on mkdir failure; missing directories are created
 // silently. Returns the resolved path on success.
 func resolveAuditWritePath(repoRoot, globalSessionsDir, sessionID string, now time.Time) (string, error) {
+	if err := mission.CheckSessionID(sessionID); err != nil {
+		return "", err
+	}
 	if repoRoot == "" {
 		if err := os.MkdirAll(globalSessionsDir, 0o700); err != nil {
 			return "", fmt.Errorf("creating %s: %w", globalSessionsDir, err)
@@ -55,8 +59,14 @@ func resolveAuditWritePath(repoRoot, globalSessionsDir, sessionID string, now ti
 
 // legacyAuditPath is the global audit log of sessionID outside a
 // repository: <globalSessionsDir>/<session-id>.audit.jsonl.
+//
+// A malformed session ID maps to the placeholder name "_invalid", which no
+// valid session ID matches; the writer refuses such an ID before it gets here.
 func legacyAuditPath(globalSessionsDir, sessionID string) string {
-	return filepath.Join(globalSessionsDir, filepath.Base(sessionID)+".audit.jsonl")
+	if mission.CheckSessionID(sessionID) != nil {
+		sessionID = "_invalid"
+	}
+	return filepath.Join(globalSessionsDir, sessionID+".audit.jsonl")
 }
 
 // resolveRepoSessionDir returns the per-session directory under the
@@ -66,6 +76,9 @@ func legacyAuditPath(globalSessionsDir, sessionID string) string {
 // directory resolution from the path build lets the reader walk the
 // same logic without an mkdir side effect.
 func resolveRepoSessionDir(repoRoot, sessionID string, now time.Time) (string, error) {
+	if err := mission.CheckSessionID(sessionID); err != nil {
+		return "", err
+	}
 	base := filepath.Join(repoRoot, ".punt-labs", "ethos", "sessions")
 	existing, err := findSessionDir(base, sessionID)
 	if err != nil {
@@ -75,7 +88,7 @@ func resolveRepoSessionDir(repoRoot, sessionID string, now time.Time) (string, e
 		return existing, nil
 	}
 	date := now.UTC().Format(sessionDateFormat)
-	return filepath.Join(base, date+"-"+filepath.Base(sessionID)), nil
+	return filepath.Join(base, date+"-"+sessionID), nil
 }
 
 // findSessionDir walks <repoRoot>/.punt-labs/ethos/sessions and returns the
@@ -91,10 +104,13 @@ func resolveRepoSessionDir(repoRoot, sessionID string, now time.Time) (string, e
 // resolver uses — so seal and read never resolve a colliding id (e.g. "abc"
 // vs "x-abc") to different directories.
 func findSessionDir(base, sessionID string) (string, error) {
-	id := filepath.Base(sessionID)
-	if id == "" {
+	if sessionID == "" {
 		return "", fmt.Errorf("empty session id")
 	}
+	if err := mission.CheckSessionID(sessionID); err != nil {
+		return "", err
+	}
+	id := sessionID
 	entries, err := os.ReadDir(base)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

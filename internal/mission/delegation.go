@@ -196,6 +196,10 @@ func MatchTemplate(templates []DelegationTemplate, agentType string) (*Delegatio
 // DelegationLockPath returns the canonical local per-delegation lock for
 // repository stores. Standalone stores keep the global lock. Linked checkouts
 // use the same canonical policy and therefore the same inode.
+//
+// The ID cannot make the path escape: filepath.Base leaves one component, and
+// either the policy hashes it into a fixed lock name or ".lock" is appended, so
+// ".." becomes the ordinary file "...lock" in the same directory.
 func (s *Store) DelegationLockPath(delegationID string) string {
 	if s.twoTreeStorage && s.policyErr == nil {
 		path, err := s.policy.LockPath("delegation", filepath.Base(delegationID))
@@ -321,11 +325,13 @@ type DelegationSkeleton struct {
 }
 
 // DelegationDir returns the on-disk per-delegation directory under a
-// mission. delegationID is run through filepath.Base for defense in
-// depth — a tainted ID with path separators can only ever resolve to
-// a leaf under <repo>/.punt-labs/ethos/missions/<mission-id>/delegations/.
+// mission. An ID that is not one plain path component (empty, ".", "..",
+// a separator or NUL) cannot name a directory, so it is replaced by
+// invalidSegment: the result always stays under
+// <repo>/.punt-labs/ethos/missions/<mission-id>/delegations/. The writers
+// refuse such an ID with an error before they call this.
 //
-// The full delegation ID (after filepath.Base) is the directory leaf.
+// The full delegation ID is the directory leaf.
 // The DES-054 v5 design diagram uses <NN> for compactness, but using
 // the trailing numeric segment alone collides across day boundaries:
 // a mission spanning two days would produce d-2026-05-22-001 AND
@@ -335,19 +341,19 @@ type DelegationSkeleton struct {
 func DelegationDir(repoRoot, missionID, delegationID string) string {
 	return RepoStatePath(
 		repoRoot, "missions",
-		filepath.Base(missionID), "delegations",
-		filepath.Base(delegationID),
+		missionSegment(missionID), "delegations",
+		delegationSegment(delegationID),
 	)
 }
 
 // DelegationArtifactsDir is deliberately outside the Git record tree. Workers
 // may write arbitrary artifacts here; Ethos never publishes them automatically.
 func DelegationArtifactsDir(repoRoot, missionID, delegationID string) string {
-	return filepath.Join(repoRoot, ".punt-labs", "local", "ethos", "artifacts", "missions", filepath.Base(missionID), "delegations", filepath.Base(delegationID))
+	return filepath.Join(repoRoot, ".punt-labs", "local", "ethos", "artifacts", "missions", missionSegment(missionID), "delegations", delegationSegment(delegationID))
 }
 
 func delegationPromptPath(p layout.Policy, missionID, delegationID string) string {
-	return filepath.Join(p.LocalRoot(), "trace", "missions", filepath.Base(missionID), "delegations", filepath.Base(delegationID), "prompt.md")
+	return filepath.Join(p.LocalRoot(), "trace", "missions", missionSegment(missionID), "delegations", delegationSegment(delegationID), "prompt.md")
 }
 
 // WriteDelegationSkeleton writes a freshly-constructed Delegation
@@ -422,6 +428,12 @@ func WriteDelegationSkeletonWithPolicy(p layout.Policy, missionID, delegationID 
 	}
 	if strings.TrimSpace(delegationID) == "" {
 		return "", fmt.Errorf("delegationID is required for delegation skeleton")
+	}
+	if err := checkMissionID(missionID); err != nil {
+		return "", fmt.Errorf("delegation skeleton: %w", err)
+	}
+	if err := checkDelegationID(delegationID); err != nil {
+		return "", fmt.Errorf("delegation skeleton: %w", err)
 	}
 	redact, err := NewPathRedactor(repoRoot)
 	if err != nil {
@@ -664,7 +676,10 @@ func acquireMissionLock(repoRoot, missionID string, mode int, label string) (fun
 	if err != nil {
 		return nil, err
 	}
-	lockPath, err := p.LockPath("mission-delegations", filepath.Base(missionID))
+	if err := checkMissionID(missionID); err != nil {
+		return nil, fmt.Errorf("mission lock: %w", err)
+	}
+	lockPath, err := p.LockPath("mission-delegations", missionID)
 	if err != nil {
 		return nil, err
 	}
@@ -846,6 +861,12 @@ func closeDelegationSkeletonWithOutcome(repoRoot, missionID, delegationID, verdi
 	if strings.TrimSpace(delegationID) == "" {
 		return fmt.Errorf("delegationID is required for close delegation skeleton")
 	}
+	if err := checkMissionID(missionID); err != nil {
+		return fmt.Errorf("close delegation skeleton: %w", err)
+	}
+	if err := checkDelegationID(delegationID); err != nil {
+		return fmt.Errorf("close delegation skeleton: %w", err)
+	}
 	switch verdict {
 	case DelegationVerdictPass,
 		DelegationVerdictFail,
@@ -926,6 +947,12 @@ func DisclaimDelegationRecord(repoRoot, missionID, delegationID string, redact P
 	}
 	if strings.TrimSpace(delegationID) == "" {
 		return nil, nil, fmt.Errorf("disclaim: delegationID is required")
+	}
+	if err := checkMissionID(missionID); err != nil {
+		return nil, nil, fmt.Errorf("disclaim: %w", err)
+	}
+	if err := checkDelegationID(delegationID); err != nil {
+		return nil, nil, fmt.Errorf("disclaim: %w", err)
 	}
 	if strings.TrimSpace(reason) == "" {
 		return nil, nil, fmt.Errorf("disclaim: reason is required")

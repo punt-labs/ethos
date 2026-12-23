@@ -135,14 +135,14 @@ func TestWriteDelegationSkeleton_NoHomeFailsClosed(t *testing.T) {
 			repoRoot := t.TempDir()
 			t.Setenv("HOME", home)
 
-			_, err := WriteDelegationSkeleton(repoRoot, "m-1", "d-1", DelegationSkeleton{
+			_, err := WriteDelegationSkeleton(repoRoot, "m-2026-01-01-001", "d-1", DelegationSkeleton{
 				Tier:   TierB,
 				Prompt: []byte("/Users/someone/secret.md"),
 			})
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "home directory")
 
-			dir := DelegationDir(repoRoot, "m-1", "d-1")
+			dir := DelegationDir(repoRoot, "m-2026-01-01-001", "d-1")
 			for _, name := range []string{"prompt.md", "record.yaml"} {
 				_, statErr := os.Stat(filepath.Join(dir, name))
 				assert.True(t, os.IsNotExist(statErr),
@@ -160,7 +160,7 @@ func TestCloseDelegation_RedactsReason(t *testing.T) {
 	t.Setenv("HOME", home)
 	repoRoot := t.TempDir()
 
-	recordPath, err := WriteDelegationSkeleton(repoRoot, "m-1", "d-1", DelegationSkeleton{Tier: TierB})
+	recordPath, err := WriteDelegationSkeleton(repoRoot, "m-2026-01-01-001", "d-1", DelegationSkeleton{Tier: TierB})
 	require.NoError(t, err)
 
 	reason := "worker refused: cannot read " + filepath.Join(home, "secrets.yaml")

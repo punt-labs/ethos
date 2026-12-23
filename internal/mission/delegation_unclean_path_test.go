@@ -27,7 +27,7 @@ func TestLoadDelegationUncleanRepositoryPath(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root, external := t.TempDir(), t.TempDir()
-			parent := filepath.Dir(DelegationDir(root, "M", "d-link"))
+			parent := filepath.Dir(DelegationDir(root, "m-2026-01-01-001", "d-link"))
 			require.NoError(t, os.MkdirAll(parent, 0o700))
 			child := external
 			for i := 0; i < tt.parents; i++ {
@@ -74,7 +74,7 @@ func TestLoadDelegationUncleanRepositoryPath(t *testing.T) {
 
 func TestLoadDelegationUncleanRepositorySpelling(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(DelegationDir(root, "M", "d-e"), "record.yaml")
+	path := filepath.Join(DelegationDir(root, "m-2026-01-01-001", "d-e"), "record.yaml")
 	sep := string(filepath.Separator)
 	for _, tt := range []struct{ name, path string }{
 		{"dot", filepath.Dir(path) + sep + "." + sep + "record.yaml"},
@@ -91,7 +91,7 @@ func TestLoadDelegationUncleanRepositorySpelling(t *testing.T) {
 func TestLoadDelegationUncleanPathControls(t *testing.T) {
 	const body = "id: d-control\nverdict: open\n"
 	root := filepath.Join(t.TempDir(), ".punt-labs", "ethos", "missions", "outer", "delegations", "inner", "repository")
-	path := filepath.Join(DelegationDir(root, "M", "d-e"), "record.yaml")
+	path := filepath.Join(DelegationDir(root, "m-2026-01-01-001", "d-e"), "record.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 	cwd, err := os.Getwd()
@@ -109,14 +109,14 @@ func TestLoadDelegationUncleanPathControls(t *testing.T) {
 		})
 	}
 	t.Run("missing repository record", func(t *testing.T) {
-		_, err := LoadDelegation(filepath.Join(DelegationDir(root, "M", "missing"), "record.yaml"))
+		_, err := LoadDelegation(filepath.Join(DelegationDir(root, "m-2026-01-01-001", "missing"), "record.yaml"))
 		assert.True(t, errors.Is(err, fs.ErrNotExist), "got %v", err)
 	})
 	for _, tt := range []struct{ name, path string }{
 		{"standalone", filepath.Join(t.TempDir(), "record.yaml")},
 		{"global delegation", filepath.Join(t.TempDir(), ".punt-labs", "ethos", "delegations", "d-e", "record.yaml")},
 		{"exported", filepath.Join(t.TempDir(), "exported-delegation.yaml")},
-		{"backslash component", filepath.Join(DelegationDir(root, "M", `d-link\..\d-e`), "record.yaml")},
+		{"backslash component", filepath.Join(filepath.Dir(DelegationDir(root, "m-2026-01-01-001", "d-e")), `d-link\..\d-e`, "record.yaml")},
 		{"backslash marker is a filename", filepath.Join(t.TempDir(), `.punt-labs\ethos\missions\M\delegations\d-link\..\d-e\record.yaml`)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,8 +168,8 @@ func TestLoadDelegationUncleanCWD(t *testing.T) {
 	require.NoError(t, os.MkdirAll(physical, 0o700))
 	require.NoError(t, os.Mkdir(a, 0o700))
 	require.NoError(t, os.Symlink(physical, logical))
-	aPath := filepath.Join(DelegationDir(a, "M", "d-e"), "record.yaml")
-	bPath := filepath.Join(DelegationDir(b, "M", "d-e"), "record.yaml")
+	aPath := filepath.Join(DelegationDir(a, "m-2026-01-01-001", "d-e"), "record.yaml")
+	bPath := filepath.Join(DelegationDir(b, "m-2026-01-01-001", "d-e"), "record.yaml")
 	paths := []string{aPath, bPath, filepath.Join(b, "standalone.yaml"), filepath.Join(b, "exported", "record.yaml")}
 	before := make([][]byte, len(paths))
 	infos := make([]fs.FileInfo, len(paths))
@@ -205,7 +205,7 @@ func TestLoadDelegationUncleanCWD(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, pwd, cwd, "Getwd must actually preserve the supplied alias")
 
-	relative := "../.punt-labs/ethos/missions/M/delegations/d-e/record.yaml"
+	relative := "../.punt-labs/ethos/missions/m-2026-01-01-001/delegations/d-e/record.yaml"
 	require.Equal(t, relative, filepath.Clean(relative))
 	physicalBytes, err := os.ReadFile(relative)
 	require.NoError(t, err)
