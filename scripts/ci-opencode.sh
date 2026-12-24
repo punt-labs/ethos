@@ -41,7 +41,10 @@ install_nightly() {
   uv tool install --no-build 'punt-kit==0.20.0' --with 'typer==0.29.4'
   uv tool install 'punt-vox==5.1.0'
   uv tool install 'punt-lux[display]==0.33.1'
-  uv tool install 'punt-quarry==3.9.1'
+  # tokenizers 1.0 removed Tokenizer.enable_padding, which quarry 3.9.1 calls
+  # at startup, so quarryd dies and quarry.status has no index/store rows.
+  # quarry's install.sh pins 0.23.3 too; no quarry release caps it yet.
+  uv tool install --no-build 'punt-quarry==3.9.1' --with 'tokenizers==0.23.3'
   sh "$workspace/z-spec/install.sh" --no-plugin
 
   GOBIN="$state/bin" go install golang.org/x/tools/gopls@v0.21.1
