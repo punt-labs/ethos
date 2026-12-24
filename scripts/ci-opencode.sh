@@ -33,6 +33,7 @@ install_nightly() {
   fetch_sibling z-spec dc3fec3d94ba7d6706b2626f38f447dcc6e7c5e7
   fetch_sibling punt-kit 0c901753e73eab5b340ea01d3b584adfe86988f6
   fetch_sibling beadle 02c64874215a1cbd9c091d38093e0478de237f6b
+  fetch_sibling quarry 6a4b2c1966267257565a56488f9cf88a5271f235 # v3.9.1
 
   uv python install "$UV_PYTHON"
   # punt-kit 0.20.0 builds typer's private TypeDescriptor, whose constructor
@@ -41,7 +42,14 @@ install_nightly() {
   uv tool install --no-build 'punt-kit==0.20.0' --with 'typer==0.29.4'
   uv tool install 'punt-vox==5.1.0'
   uv tool install 'punt-lux[display]==0.33.1'
-  uv tool install 'punt-quarry==3.9.1'
+  # Install quarry as its install.sh does: every dependency pinned by the
+  # release's install-constraints.txt, and the GUI opencv build overridden
+  # away so the headless one provides cv2. Unpinned, a fresh install takes
+  # tokenizers 1.0, which removed Tokenizer.enable_padding: quarryd then dies
+  # at startup and quarry.status has no index/store rows.
+  printf '%s\n' 'opencv-python ; sys_platform == "never"' >"$state/quarry-overrides.txt"
+  uv tool install --no-build --overrides "$state/quarry-overrides.txt" \
+    --constraints "$workspace/quarry/install-constraints.txt" 'punt-quarry==3.9.1'
   sh "$workspace/z-spec/install.sh" --no-plugin
 
   GOBIN="$state/bin" go install golang.org/x/tools/gopls@v0.21.1
@@ -85,9 +93,26 @@ port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 # await_port HOST PORT PID NAME LOG... waits up to 30 s; on timeout it prints
 # the daemon logs, then fails with an ::error:: line naming NAME.
 await_port() {
-  local host=$1 port=$2 pid=$3 name=$4 log
+  local host=$1 port=$2 pid=$3 name=$4
   shift 4
   await_ready "Timed out waiting for $name to listen on $host:$port" "$pid" "${AWAIT_PORT_ATTEMPTS:-300}" port_open "$host" "$port" && return 0
+  print_logs "$name" "$@"
+}
+
+# await_file FILE PID NAME LOG... waits up to 180 s for FILE to be non-empty;
+# on failure it prints the daemon logs, then fails with an ::error:: line.
+await_file() {
+  local file=$1 pid=$2 name=$3
+  shift 3
+  await_ready "$name did not become ready (no $file)" "$pid" 1800 address_ready "$file" && return 0
+  print_logs "$name" "$@"
+}
+
+# print_logs NAME LOG... prints each daemon log in a collapsed group and
+# returns 1, so a failed wait can end with it.
+print_logs() {
+  local name=$1 log
+  shift
   for log in "$@"; do
     echo "::group::$name log: $log" >&2
     cat "$log" >&2 || true
@@ -136,10 +161,14 @@ EOF
   export VOXD_PORT=18421
   "${local_env[@]}" voxd --port "$VOXD_PORT" >"$state/vox.log" 2>&1 &
   "${local_env[@]}" quarryd --port 0 >"$state/quarry.log" 2>&1 &
+  local quarry_pid=$!
   "${local_env[@]}" luxd-hub >"$state/lux.log" 2>&1 &
   local lux_pid=$!
   "${local_env[@]}" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a luxd-display >"$state/lux-display.log" 2>&1 &
   await_port 127.0.0.1 8430 "$lux_pid" lux "$state/lux.log" "$state/lux-display.log"
+  # quarryd writes its port file once the embedding model has loaded; a first
+  # run downloads the model, so allow up to 3 minutes.
+  await_file "$HOME/.punt-labs/quarry/data/default/serve.port" "$quarry_pid" quarryd "$state/quarry.log"
 
   opencode service start
   python3 -B scripts/opencode.py smoke --nightly
