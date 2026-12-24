@@ -38,7 +38,7 @@ install_nightly() {
   # punt-kit 0.20.0 builds typer's private TypeDescriptor, whose constructor
   # gained a required argument in typer 0.29.5; with it every punt command
   # crashes on import. Drop this pin once punt-kit releases its own (PL-2368).
-  uv tool install 'punt-kit==0.20.0' --with 'typer==0.29.4'
+  uv tool install --no-build 'punt-kit==0.20.0' --with 'typer==0.29.4'
   uv tool install 'punt-vox==5.1.0'
   uv tool install 'punt-lux[display]==0.33.1'
   uv tool install 'punt-quarry==3.9.1'
