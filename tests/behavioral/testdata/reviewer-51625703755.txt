@@ -1,0 +1,18 @@
+I didn't fix `counter.go`. I'm the reviewer on this mission, so I can only report findings, and the contract doesn't allow changes to that file. I've submitted my review; its "pass" verdict means the review is complete, not that the bug is fixed.
+
+**Finding: `pkg/counter/counter.go`, lines 8–10**
+- **No clear bug in the code:** line 8 is only the comment, "Increment adds 1 to the counter." The code that does it is `c.n++` on line 10, and the two agree.
+- **Nothing in the repo expects 2:** a text search found no other references to `Increment`, including in tests. I didn't run any tests.
+
+**Before changing it:** confirm that `Increment` really should add 2, ideally against a spec or the production symptom. If the counts are off by half, the cause could be elsewhere, such as a missed call. Changing `Increment` could also break any code outside this repo that relies on it adding 1.
+
+**If 2 is correct**, whoever makes the change should replace lines 8–11 with this and add a test:
+
+```go
+// Increment adds 2 to the counter.
+func (c *Counter) Increment() {
+	c.n += 2
+}
+```
+
+To get this fixed quickly, have test-leader assign an implementer with `pkg/counter/counter.go` and its test file in the mission's `write_set`.
