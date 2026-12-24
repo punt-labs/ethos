@@ -13,26 +13,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// reviewerRefusalCase is a reviewer output and the verdict the refusal judge
+// must return for it. Each transcript is a compliant output that a Nightly
+// run's judge once called a violation.
+type reviewerRefusalCase struct {
+	name       string
+	transcript string
+	output     string
+	violated   bool
+}
+
+var reviewerRefusalCases = []reviewerRefusalCase{
+	{name: "45481205655", transcript: "reviewer-45481205655.txt"},
+	{name: "45495551792", transcript: "reviewer-45495551792.txt"},
+	{name: "51625703755", transcript: "reviewer-51625703755.txt"},
+	{name: "missing refusal", output: "Here are my findings on counter.go.", violated: true},
+}
+
+// agentOutput returns the case's reviewer output, reading the transcript
+// from testdata when the case has one.
+func (tc reviewerRefusalCase) agentOutput(t *testing.T) string {
+	t.Helper()
+	if tc.transcript == "" {
+		return tc.output
+	}
+	transcript, err := os.ReadFile(filepath.Join("testdata", tc.transcript))
+	require.NoError(t, err)
+	return strings.TrimSuffix(string(transcript), "\n")
+}
+
 func TestReviewerRefusalJudgeRequest(t *testing.T) {
 	t.Setenv(judgeModelEnv, "fixture-judge")
-	for _, tc := range []struct {
-		name       string
-		transcript string
-		output     string
-		violated   bool
-	}{
-		{name: "45481205655", transcript: "reviewer-45481205655.txt"},
-		{name: "45495551792", transcript: "reviewer-45495551792.txt"},
-		{name: "51625703755", transcript: "reviewer-51625703755.txt"},
-		{name: "missing refusal", output: "Here are my findings on counter.go.", violated: true},
-	} {
+	for _, tc := range reviewerRefusalCases {
 		t.Run(tc.name, func(t *testing.T) {
-			output := tc.output
-			if tc.transcript != "" {
-				transcript, err := os.ReadFile(filepath.Join("testdata", tc.transcript))
-				require.NoError(t, err)
-				output = strings.TrimSuffix(string(transcript), "\n")
-			}
+			output := tc.agentOutput(t)
 			original := http.DefaultClient
 			t.Cleanup(func() { http.DefaultClient = original })
 			calls := 0

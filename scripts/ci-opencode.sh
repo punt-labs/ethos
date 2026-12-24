@@ -93,23 +93,26 @@ port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 # await_port HOST PORT PID NAME LOG... waits up to 30 s; on timeout it prints
 # the daemon logs, then fails with an ::error:: line naming NAME.
 await_port() {
-  local host=$1 port=$2 pid=$3 name=$4 log
+  local host=$1 port=$2 pid=$3 name=$4
   shift 4
   await_ready "Timed out waiting for $name to listen on $host:$port" "$pid" "${AWAIT_PORT_ATTEMPTS:-300}" port_open "$host" "$port" && return 0
-  for log in "$@"; do
-    echo "::group::$name log: $log" >&2
-    cat "$log" >&2 || true
-    echo "::endgroup::" >&2
-  done
-  return 1
+  print_logs "$name" "$@"
 }
 
 # await_file FILE PID NAME LOG... waits up to 180 s for FILE to be non-empty;
 # on failure it prints the daemon logs, then fails with an ::error:: line.
 await_file() {
-  local file=$1 pid=$2 name=$3 log
+  local file=$1 pid=$2 name=$3
   shift 3
   await_ready "$name did not become ready (no $file)" "$pid" 1800 address_ready "$file" && return 0
+  print_logs "$name" "$@"
+}
+
+# print_logs NAME LOG... prints each daemon log in a collapsed group and
+# returns 1, so a failed wait can end with it.
+print_logs() {
+  local name=$1 log
+  shift
   for log in "$@"; do
     echo "::group::$name log: $log" >&2
     cat "$log" >&2 || true
