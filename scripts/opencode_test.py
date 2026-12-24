@@ -1563,5 +1563,48 @@ class SourceTests(unittest.TestCase):
                     live.smoke(self.root, stages)
 
 
+CI_OPENCODE = oc.ROOT / "scripts/ci-opencode.sh"
+
+# Each fragment must appear in one `uv tool install` command of the Nightly
+# install. Without them a fresh install resolves upstream releases that crash
+# punt (typer 0.29.5) or quarryd (tokenizers 1.0), or builds from source.
+NIGHTLY_INSTALL_PINS = {
+    "punt-kit": ("--no-build", "'punt-kit==0.20.0'", "--with 'typer==0.29.4'"),
+    "punt-quarry": ("--no-build", "'punt-quarry==3.9.1'", "--overrides \"$state/quarry-overrides.txt\"",
+                    "--constraints \"$workspace/quarry/install-constraints.txt\""),
+}
+
+
+def nightly_install_problems(script):
+    """Return what the Nightly install is missing from NIGHTLY_INSTALL_PINS."""
+    commands = script.replace("\\\n", " ").splitlines()
+    installs = [line for line in commands if "uv tool install" in line]
+    problems = []
+    for package, fragments in NIGHTLY_INSTALL_PINS.items():
+        matches = [line for line in installs if f"'{package}==" in line]
+        if len(matches) != 1:
+            problems.append(f"{package}: {len(matches)} install commands")
+            continue
+        problems += [f"{package}: missing {fragment}" for fragment in fragments if fragment not in matches[0]]
+    if "fetch_sibling quarry " not in script:
+        problems.append("quarry checkout for install-constraints.txt is not fetched")
+    if "'opencv-python ; sys_platform == \"never\"'" not in script:
+        problems.append("quarry opencv override is not written")
+    return problems
+
+
+class NightlyInstallTests(unittest.TestCase):
+    def test_nightly_install_keeps_its_pins(self):
+        self.assertEqual(nightly_install_problems(CI_OPENCODE.read_text()), [])
+
+    def test_check_catches_a_dropped_pin(self):
+        script = CI_OPENCODE.read_text()
+        for removed in ("--constraints \"$workspace/quarry/install-constraints.txt\"",
+                        "--with 'typer==0.29.4'", "--overrides \"$state/quarry-overrides.txt\""):
+            with self.subTest(removed=removed):
+                self.assertIn(removed, script)
+                self.assertNotEqual(nightly_install_problems(script.replace(removed, "")), [])
+
+
 if __name__ == "__main__":
     unittest.main()
