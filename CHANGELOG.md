@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Handoff checks with `network: loopback` now run on a Linux kernel without
+  IPv6, using IPv4 loopback alone. They were deferred with "address family not
+  supported by protocol".
+
 ## [5.5.0] - 2026-12-17
 
 ### Added
