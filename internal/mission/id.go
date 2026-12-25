@@ -108,6 +108,26 @@ func CheckIDCapacityAt(counterRoot, namespace string, n int, now time.Time) erro
 	return nil
 }
 
+// PeekIDsAt returns the n IDs the namespace will issue next for the day of
+// now, in order, without taking the lock or advancing the counter. It refuses
+// when they do not fit in the day, as CheckIDCapacityAt does. Another process
+// may allocate in between, so the result is a prediction.
+func PeekIDsAt(counterRoot, namespace string, n int, now time.Time) ([]string, error) {
+	if err := CheckIDCapacityAt(counterRoot, namespace, n, now); err != nil {
+		return nil, err
+	}
+	day := now.UTC().Format(counterDateFormat)
+	current, err := readCounter(filepath.Join(counterRoot, "counters", namespace+"-"+day))
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, n)
+	for i := range ids {
+		ids[i] = formatID(namespace, day, current+i+1)
+	}
+	return ids, nil
+}
+
 // allocateCounter performs the locked read-modify-write of the
 // per-date counter file. Returns the newly-allocated number.
 func allocateCounter(counterPath, lockPath string) (int, error) {

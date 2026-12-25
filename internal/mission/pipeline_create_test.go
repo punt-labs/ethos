@@ -237,6 +237,30 @@ func TestCheckPipelineMissions_RefusesAnIDAStoredMissionCarries(t *testing.T) {
 	assert.Contains(t, err.Error(), `"rival-run" is already the pipeline of a stored mission`)
 }
 
+// A reset or restored counter can issue an ID a stored mission already has.
+// The check refuses the run before its first create instead of storing the
+// earlier stages and failing on the taken one.
+func TestCheckPipelineMissions_RefusesACounterThatWillIssueAStoredID(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	now := time.Now()
+	storeRival(t, s, contracts[1], []string{"elsewhere/"}) // takes ...-001 at time.Now
+	day := now.UTC().Format(counterDateFormat)
+	counter := filepath.Join(s.root, "counters", NamespaceMissions+"-"+day)
+	require.NoError(t, writeCounterAtomic(counter, 0), "reset the counter below the stored mission")
+
+	err := CheckPipelineMissions(s, sourcesFor("e"), p, contracts, now)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "m-"+day+"-001")
+	assert.Contains(t, err.Error(), "already stored")
+
+	err = CreatePipelineMissions(s, sourcesFor("e"), p, contracts, now)
+	require.Error(t, err)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "only the rival is stored; no stage of the run is")
+}
+
 // expandedRun expands the two-stage pipeline under the explicit run id.
 func expandedRun(t *testing.T, id string) (*Pipeline, []*Contract) {
 	t.Helper()

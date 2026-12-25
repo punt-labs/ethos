@@ -23,7 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (999 a day). A failure creates nothing and names every stage that fails,
   never a stand-in mission ID, on MCP and on
   `ethos mission pipeline instantiate`. An `id` that a stored mission already
-  carries is refused. `dry_run` and `--dry-run` run the same checks. After the
+  carries is refused, as is a run whose day counter will issue an ID that a
+  stored mission already has (a reset or restored counter). `dry_run` and
+  `--dry-run` run the same checks. The run's first stage is stored under the
+  create lock, which refuses an `id` another run took in the meantime, so two
+  runs with one explicit `id` cannot both claim the same files. After the
   checks pass, only a mission another process stores in the meantime, or an
   I/O failure, can leave earlier stages stored. (PL-2512)
 - `pipeline instantiate` sets one stage's worker or evaluator: MCP

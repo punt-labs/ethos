@@ -24,6 +24,26 @@ func TestNewID_FirstCounter(t *testing.T) {
 	assert.Equal(t, "m-2026-04-07-001", id)
 }
 
+func TestPeekIDsAt_PredictsWithoutAdvancing(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 4, 7, 12, 0, 0, 0, time.UTC)
+	_, release, err := NewIDAt(root, NamespaceMissions, now)
+	require.NoError(t, err)
+	release(true)
+
+	ids, err := PeekIDsAt(root, NamespaceMissions, 2, now)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"m-2026-04-07-002", "m-2026-04-07-003"}, ids)
+
+	next, release, err := NewIDAt(root, NamespaceMissions, now)
+	require.NoError(t, err)
+	release(true)
+	assert.Equal(t, ids[0], next, "peeking did not advance the counter")
+
+	_, err = PeekIDsAt(root, NamespaceMissions, maxDailyIDs, now)
+	require.Error(t, err, "more IDs than the day has left")
+}
+
 func TestNewID_DelegationNamespace(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 4, 7, 12, 0, 0, 0, time.UTC)

@@ -173,17 +173,24 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 	if err := sources.Validate(); err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
-	if err := CheckIDCapacityAt(ms.root, NamespaceMissions, len(contracts), now); err != nil {
+	issued, err := PeekIDsAt(ms.root, NamespaceMissions, len(contracts), now)
+	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %d stages need %d mission IDs: %w", len(contracts), len(contracts), err)
 	}
-	if len(contracts) > 0 && contracts[0].Pipeline != "" {
-		_, runs, err := ms.stored()
-		if err != nil {
-			return fmt.Errorf("pipeline instantiate: %w", err)
+	stored, runs, err := ms.stored()
+	if err != nil {
+		return fmt.Errorf("pipeline instantiate: %w", err)
+	}
+	// A reset or restored counter can issue an ID a stored mission has;
+	// Create would refuse that stage after the earlier ones were stored.
+	for _, id := range issued {
+		if stored[id] {
+			return fmt.Errorf("pipeline instantiate: the ID counter will issue %s, which is already stored; "+
+				"nothing created (the counter is behind the stored missions)", id)
 		}
-		if runs[contracts[0].Pipeline] {
-			return fmt.Errorf("pipeline instantiate: %w", runIDUsedError(contracts[0].Pipeline))
-		}
+	}
+	if len(contracts) > 0 && contracts[0].Pipeline != "" && runs[contracts[0].Pipeline] {
+		return fmt.Errorf("pipeline instantiate: %w", runIDUsedError(contracts[0].Pipeline))
 	}
 	// Stand-in IDs make each contract well-formed without drawing from the
 	// counter. They never reach the caller: stageRefusal names the stage.
