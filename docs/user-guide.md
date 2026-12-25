@@ -119,7 +119,7 @@ reflection that decides whether to run another round or close the mission.
 For a worker, the write set is not enforced: it is a promise that the
 evaluator checks in the diff. When the evaluator runs, Ethos blocks its
 `Write` and `Edit` calls outside the write set, and its MCP calls that write
-into the repository. `Bash` is never blocked. Separately, a contract's
+into the repository. The write set never blocks `Bash`. Separately, a contract's
 preconditions can block any agent's tool call until a required step, such as
 reading a file, has happened. See [Workflow](workflow.md) for what the write
 set does and does not enforce.
