@@ -2,7 +2,10 @@ package mcp
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mark3labs/mcp-go/client"
@@ -10,6 +13,8 @@ import (
 	mcpserver "github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
 // noticeClient connects an MCP client to a server registered for a fresh git
@@ -18,6 +23,12 @@ func noticeClient(t *testing.T) *client.Client {
 	t.Helper()
 	dir := t.TempDir()
 	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+	return noticeClientIn(t, dir)
+}
+
+// noticeClientIn is noticeClient for a checkout the caller has prepared.
+func noticeClientIn(t *testing.T, dir string) *client.Client {
+	t.Helper()
 	h := testHandler(t)
 	loc := StoreLocation{Root: dir, Checkout: dir}
 	h.RelocateStore(loc, func() StoreLocation { return loc }, func(StoreLocation) *Handler { return h })
@@ -94,4 +105,64 @@ func TestEnablementCallsNoticeAStateChange(t *testing.T) {
 
 	out = callAll(t, c, "status", nil)
 	assert.NotContains(t, out, noticeStaleIn, "status changes nothing")
+}
+
+// The notice follows the resolver's verdict, not the action's name: under an
+// opt-out or a personal disable, an enable that leaves the checkout off says
+// nothing, and a project-scope call that flips it says so.
+func TestEnablementNoticeFollowsEffectiveState(t *testing.T) {
+	tests := []struct {
+		name    string
+		markers []string
+		tool    string
+		args    map[string]any
+	}{
+		{"enable local under the committed opt-out", []string{resolve.ProjectOptOutFile}, "enablement", map[string]any{"action": "enable", "scope": "local"}},
+		{"enable project under a personal disable", []string{resolve.LocalDisabledFile}, "enablement", map[string]any{"action": "enable", "scope": "project"}},
+		{"enable project on a markerless checkout", nil, "enable", map[string]any{"scope": "project"}},
+		{"disable local over a project enable", []string{resolve.ProjectEnabledFile}, "disable", map[string]any{"scope": "local"}},
+		{"disable project over a project enable", []string{resolve.ProjectEnabledFile}, "enablement", map[string]any{"action": "disable", "scope": "project"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+			for _, m := range tt.markers {
+				path := filepath.Join(dir, m)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, nil, 0o644))
+			}
+			c := noticeClientIn(t, dir)
+			before, err := resolve.EffectiveEnablement(dir)
+			require.NoError(t, err)
+
+			req := mcplib.CallToolRequest{}
+			req.Params.Name = tt.tool
+			req.Params.Arguments = tt.args
+			res, err := c.CallTool(context.Background(), req)
+			require.NoError(t, err)
+			var out string
+			for _, block := range res.Content {
+				if tc, ok := block.(mcplib.TextContent); ok {
+					out += tc.Text + "\n"
+				}
+			}
+
+			after, err := resolve.EffectiveEnablement(dir)
+			require.NoError(t, err)
+			changed := before.Enabled != after.Enabled
+			assert.Equal(t, changed, strings.Contains(out, noticeStaleIn),
+				"notice iff the effective state changed (before %v, after %v): %s", before, after, out)
+			if changed && after.Enabled {
+				assert.Contains(t, out, noticeLive)
+			}
+			if changed && !after.Enabled {
+				assert.Contains(t, out, noticeSkip)
+			}
+			if !changed {
+				assert.NotContains(t, out, noticeLive)
+				assert.NotContains(t, out, noticeSkip)
+			}
+		})
+	}
 }
