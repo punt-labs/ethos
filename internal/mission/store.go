@@ -720,19 +720,26 @@ func (s *Store) Create(c *Contract) error {
 
 // CheckCreate runs every check Create runs before it writes -- contract
 // validation, archetype constraints, self-verification, the write-set
-// overlap scan against open missions, role overlap -- and writes nothing.
-// A pipeline calls it for every stage before creating the first, so a
-// stage the store would refuse never leaves earlier stages behind. Create
-// stays the last word: a mission stored between this check and Create can
-// still make Create refuse.
+// overlap scan against open missions, role overlap, redaction of the
+// record -- and writes nothing. A pipeline calls it for every stage before
+// creating the first, so a stage the store would refuse never leaves
+// earlier stages behind. Create stays the last word: a mission stored
+// between this check and Create can still make Create refuse.
 func (s *Store) CheckCreate(c *Contract) error {
 	staged, err := s.stageForCreate(c)
 	if err != nil {
 		return err
 	}
-	return s.withAdmissionLock("", func(scanIDs []string) error {
+	if err := s.withAdmissionLock("", func(scanIDs []string) error {
 		return s.checkAdmission(staged, scanIDs)
-	})
+	}); err != nil {
+		return err
+	}
+	// The redaction refusals Create meets when it writes the record.
+	if _, _, err := RedactedYAMLNotify(s.repoRoot, *staged, s.contractRedactionCheck(staged)); err != nil {
+		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
+	}
+	return nil
 }
 
 // stageForCreate returns the validated shallow copy of c that Create
@@ -2662,11 +2669,25 @@ func (s *Store) writeContractNoteWithOutcome(c *Contract, out *MutationOutcome) 
 }
 
 func (s *Store) writeContractNoteAt(c *Contract, dest string, out *MutationOutcome) (Announcement, error) {
+	data, say, err := RedactedYAMLNotify(s.repoRoot, *c, s.contractRedactionCheck(c))
+	if err != nil {
+		return nil, fmt.Errorf("writing contract %s: %w", c.MissionID, err)
+	}
+	if err := s.writeBytesWithOutcome(dest, data, out); err != nil {
+		return nil, err
+	}
+	return say, nil
+}
+
+// contractRedactionCheck is the check the contract writer runs on the
+// redacted record. CheckCreate runs the same one to learn the refusal
+// without writing.
+func (s *Store) contractRedactionCheck(c *Contract) func(red Contract) error {
 	// A contract that validates but whose redacted form does not would
 	// land on disk unloadable. Judge only a contract that was valid to
 	// begin with: an archetype may relax rules Validate applies without one.
 	valid := c.Validate() == nil
-	data, say, err := RedactedYAMLNotify(s.repoRoot, *c, func(red Contract) error {
+	return func(red Contract) error {
 		// Enforcement fields are checked for every contract: Validate
 		// cannot see a corrupted spawn_pattern or require_read.
 		if err := checkPathFields(s.repoRoot, *c, red); err != nil {
@@ -2676,14 +2697,7 @@ func (s *Store) writeContractNoteAt(c *Contract, dest string, out *MutationOutco
 			return nil
 		}
 		return checkRedactedContract(red)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("writing contract %s: %w", c.MissionID, err)
 	}
-	if err := s.writeBytesWithOutcome(dest, data, out); err != nil {
-		return nil, err
-	}
-	return say, nil
 }
 
 // checkRedactedContract refuses a redacted contract that fails

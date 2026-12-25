@@ -133,6 +133,48 @@ func TestDispatch_RefusesWriteSetOverlap(t *testing.T) {
 	assert.Equal(t, []string{first.MissionID}, ids, "the refused dispatch must leave no mission")
 }
 
+func TestDispatch_PipelineMustNameARun(t *testing.T) {
+	s := testStore(t)
+	spec := dispatchSpec()
+	spec.Pipeline = "no-such-run"
+	_, err := Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `pipeline "no-such-run"`)
+	assert.Contains(t, err.Error(), "no stored mission carries it")
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Empty(t, ids, "a refused dispatch stores nothing")
+
+	p, contracts := expandedTwoStage(t)
+	require.NoError(t, CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()))
+	spec.Pipeline = contracts[0].Pipeline
+	spec.WriteSet = []string{"x/a.go"}
+	_, err = Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.NoError(t, err, "a run that exists is joined, and its overlap is exempt")
+}
+
+func TestDispatch_DependsOnMustExist(t *testing.T) {
+	s := testStore(t)
+	first, err := Dispatch(s, sourcesFor("djb"), dispatchSpec(), time.Now())
+	require.NoError(t, err)
+
+	spec := dispatchSpec()
+	spec.WriteSet = []string{"b/"}
+	spec.DependsOn = []string{first.MissionID, "m-2026-01-01-999"}
+	_, err = Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `depends_on "m-2026-01-01-999"`)
+	assert.Contains(t, err.Error(), "no such mission")
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Equal(t, []string{first.MissionID}, ids)
+
+	spec.DependsOn = []string{first.MissionID}
+	got, err := Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, []string{first.MissionID}, got.DependsOn)
+}
+
 func TestQuoteEntries(t *testing.T) {
 	assert.Equal(t, `"zz", "space/dir.md"`, QuoteEntries([]string{"zz", "space/dir.md"}))
 	assert.Equal(t, "", QuoteEntries(nil))

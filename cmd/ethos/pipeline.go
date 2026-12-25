@@ -262,7 +262,7 @@ func runPipelineInstantiate(name string) error {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
 	if pipelineInstDryRun {
-		if err := mission.CheckPipelineMissions(ms, sources, p, contracts); err != nil {
+		if err := mission.CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 			return err
 		}
 		return printInstantiateResult(p.Stages, contracts, true)

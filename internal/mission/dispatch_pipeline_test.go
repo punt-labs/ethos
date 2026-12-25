@@ -14,11 +14,12 @@ import (
 func TestDispatch_PipelineIDExemptsOverlapWithThatRun(t *testing.T) {
 	s := testStore(t)
 	sources := sourcesFor("djb")
-	stage := dispatchSpec()
-	stage.Pipeline = "run-1"
-	first, err := Dispatch(s, sources, stage, time.Now())
-	require.NoError(t, err)
-	assert.Equal(t, "run-1", first.Pipeline)
+	// A run's stage, stored as instantiate stores it: a dispatch may only
+	// join a run that exists.
+	first := dispatchSpec().Contract()
+	first.Pipeline = "run-1"
+	require.NoError(t, s.ApplyServerFields(&first, time.Now(), sources))
+	require.NoError(t, s.Create(&first))
 
 	successor := dispatchSpec()
 	successor.Pipeline = "run-1"
@@ -32,6 +33,11 @@ func TestDispatch_PipelineIDExemptsOverlapWithThatRun(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "run-1", stored.Pipeline)
 	assert.Equal(t, []string{first.MissionID}, stored.DependsOn)
+
+	other := dispatchSpec().Contract()
+	other.Pipeline, other.WriteSet = "run-2", []string{"other/"}
+	require.NoError(t, s.ApplyServerFields(&other, time.Now(), sources))
+	require.NoError(t, s.Create(&other))
 
 	for name, pipeline := range map[string]string{"none": "", "other run": "run-2"} {
 		t.Run(name, func(t *testing.T) {

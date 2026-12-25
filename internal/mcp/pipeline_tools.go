@@ -254,7 +254,7 @@ func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	if dryRun {
-		err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts)
+		err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts, now)
 	} else {
 		err = mission.CreatePipelineMissions(h.missionStore, sources, p, contracts, now)
 	}

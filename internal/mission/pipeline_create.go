@@ -159,37 +159,109 @@ func unresolvedStages(p *Pipeline, params PipelineParams) error {
 
 // CheckPipelineMissions runs, for every stage, the checks Store.Create runs
 // before it writes: evaluator resolution, contract validation, archetype
-// constraints, self-verification, and the write-set overlap scan against the
-// missions already open. Nothing is stored and no mission ID is allocated. A
-// failure names the first stage that fails. Stages of one run never conflict
-// with each other, because they share the pipeline ID.
-func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract) error {
+// constraints, self-verification, the write-set overlap scan against the
+// missions already open, and the redaction of the record. It also checks
+// that the day's ID counter has an ID for every stage, and that no stored
+// mission already carries the run's pipeline ID. Nothing is stored and no
+// mission ID is allocated. Every stage that fails is reported, by name.
+// Stages of one run never conflict with each other, because they share the
+// pipeline ID.
+//
+// After it passes, only a mission another process stores in the meantime, or
+// an I/O failure, can make CreatePipelineMissions stop part way.
+func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, now time.Time) error {
 	if err := sources.Validate(); err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
+	if err := CheckIDCapacityAt(ms.root, NamespaceMissions, len(contracts), now); err != nil {
+		return fmt.Errorf("pipeline instantiate: %d stages need %d mission IDs: %w", len(contracts), len(contracts), err)
+	}
+	if len(contracts) > 0 && contracts[0].Pipeline != "" {
+		_, runs, err := ms.stored()
+		if err != nil {
+			return fmt.Errorf("pipeline instantiate: %w", err)
+		}
+		if runs[contracts[0].Pipeline] {
+			return fmt.Errorf("pipeline instantiate: id %q is already the pipeline of a stored mission; "+
+				"a second run with it would share the first run's write-set exemption", contracts[0].Pipeline)
+		}
+	}
 	// Stand-in IDs make each contract well-formed without drawing from the
-	// counter.
+	// counter. They never reach the caller: stageRefusal names the stage.
 	standIn := make([]string, len(contracts))
 	for i := range contracts {
 		standIn[i] = fmt.Sprintf("m-1970-01-01-%03d", i+1)
 	}
+	var refused []string
 	for i, c := range contracts {
-		staged := *c
-		staged.MissionID = standIn[i]
-		var err error
-		if staged.DependsOn, err = upstreamOf(p, i, standIn); err != nil {
-			return err
-		}
-		hash, err := pinEvaluator(staged.Evaluator.Handle, sources)
-		if err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
-		}
-		staged.Evaluator.Hash = hash
-		if err := ms.CheckCreate(&staged); err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
+		if err := checkStage(ms, sources, p, i, c, standIn); err != nil {
+			refused = append(refused, stageRefusal(p.Stages[i].Name, standIn[i], err))
 		}
 	}
-	return nil
+	switch len(refused) {
+	case 0:
+		return nil
+	case 1:
+		return fmt.Errorf("pipeline instantiate: %s", refused[0])
+	}
+	return fmt.Errorf("pipeline instantiate: %d of %d stages refused, nothing created:\n  - %s",
+		len(refused), len(contracts), strings.Join(refused, "\n  - "))
+}
+
+// stored returns the IDs of the stored missions and the pipeline IDs they
+// carry, whatever their status. A mission that cannot be loaded in full still
+// counts by what its file claims; one that cannot be read at all is skipped,
+// as the write-set scan skips it.
+func (s *Store) stored() (ids, pipelines map[string]bool, err error) {
+	all, err := s.List()
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing missions: %w", err)
+	}
+	ids = make(map[string]bool, len(all))
+	pipelines = make(map[string]bool)
+	for _, id := range all {
+		ids[id] = true
+		c, err := s.Load(id)
+		if err != nil {
+			if c, err = s.loadClaim(id); err != nil {
+				continue
+			}
+		}
+		if c.Pipeline != "" {
+			pipelines[c.Pipeline] = true
+		}
+	}
+	return ids, pipelines, nil
+}
+
+// checkStage runs the store's create checks on stage i's contract as it would
+// be stored, with the stand-in IDs.
+func checkStage(ms *Store, sources HashSources, p *Pipeline, i int, c *Contract, standIn []string) error {
+	staged := *c
+	staged.MissionID = standIn[i]
+	var err error
+	if staged.DependsOn, err = upstreamOf(p, i, standIn); err != nil {
+		return err
+	}
+	if staged.Evaluator.Hash, err = pinEvaluator(staged.Evaluator.Handle, sources); err != nil {
+		return err
+	}
+	return ms.CheckCreate(&staged)
+}
+
+// stageRefusal renders a refusal of stage name, with the stage's stand-in ID
+// replaced by words: the ID was never allocated and means nothing to the
+// caller.
+func stageRefusal(name, standIn string, err error) string {
+	msg := err.Error()
+	for _, r := range []struct{ from, to string }{
+		{fmt.Sprintf("mission %q", standIn), "the stage"},
+		{"writing contract " + standIn, "writing the contract"},
+		{standIn, "the stage"},
+	} {
+		msg = strings.ReplaceAll(msg, r.from, r.to)
+	}
+	return fmt.Sprintf("stage %q: %s", name, msg)
 }
 
 // CreatePipelineMissions stores the contracts ExpandPipeline returned, in
@@ -203,7 +275,7 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 // and has the last word; only a mission stored by someone else between the
 // two can make a later stage fail after earlier ones were stored.
 func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, now time.Time) error {
-	if err := CheckPipelineMissions(ms, sources, p, contracts); err != nil {
+	if err := CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return err
 	}
 	for i, c := range contracts {

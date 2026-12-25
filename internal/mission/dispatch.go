@@ -104,6 +104,9 @@ func (d DispatchSpec) Contract() Contract {
 // check and archetype validation. It returns the stored contract.
 func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) (*Contract, error) {
 	c := spec.Contract()
+	if err := checkJoins(ms, spec); err != nil {
+		return nil, err
+	}
 	if err := ms.ApplyServerFields(&c, now, sources); err != nil {
 		return nil, err
 	}
@@ -111,6 +114,29 @@ func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) 
 		return nil, err
 	}
 	return &c, nil
+}
+
+// checkJoins refuses a spec whose pipeline names no run and a spec whose
+// depends_on names a mission that does not exist. A pipeline ID carries an
+// overlap exemption, so a typo in it would take the exemption from a run
+// that is not there. Run before an ID is allocated, it burns none.
+func checkJoins(ms *Store, spec DispatchSpec) error {
+	if spec.Pipeline == "" && len(spec.DependsOn) == 0 {
+		return nil
+	}
+	ids, runs, err := ms.stored()
+	if err != nil {
+		return err
+	}
+	if spec.Pipeline != "" && !runs[spec.Pipeline] {
+		return fmt.Errorf("pipeline %q: no stored mission carries it, so there is no run to join", spec.Pipeline)
+	}
+	for _, id := range spec.DependsOn {
+		if !ids[id] {
+			return fmt.Errorf("depends_on %q: no such mission", id)
+		}
+	}
+	return nil
 }
 
 // SplitPaths splits each value with SplitPathList, the way the CLI splits a

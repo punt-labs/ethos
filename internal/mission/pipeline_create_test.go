@@ -186,10 +186,61 @@ func TestCreatePipelineMissions_WriteSetOverlapNamesStage(t *testing.T) {
 	assert.Len(t, ids, 1, "only the rival is stored; stage b is refused before stage a is")
 }
 
+func TestCheckPipelineMissions_ReportsEveryRefusedStage(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	storeRival(t, s, contracts[1], []string{"x/a.go", "x/b.go"})
+	err := CheckPipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "a"`)
+	assert.Contains(t, err.Error(), `stage "b"`)
+	assert.Contains(t, err.Error(), "2 of 2 stages refused")
+
+	err = CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "a"`)
+	assert.Contains(t, err.Error(), `stage "b"`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "only the rival is stored")
+}
+
+// A refusal names the stage. The stand-in ID the check gives the stage was
+// never allocated and must not appear.
+func TestCheckPipelineMissions_RefusalNamesStageNotStandInID(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	contracts[0].Worker = "e" // the evaluator: checkSelfVerification refuses
+	for name, run := range map[string]func() error{
+		"check":  func() error { return CheckPipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()) },
+		"create": func() error { return CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := run()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), `stage "a"`)
+			assert.Contains(t, err.Error(), "cannot also be evaluator")
+			assert.NotContains(t, err.Error(), "1970")
+		})
+	}
+}
+
+func TestCheckPipelineMissions_RefusesAnIDAStoredMissionCarries(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	storeRival(t, s, contracts[1], []string{"elsewhere/"})
+	for _, c := range contracts {
+		c.Pipeline = "rival-run"
+	}
+	err := CheckPipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"rival-run" is already the pipeline of a stored mission`)
+}
+
 func TestCheckPipelineMissions_StoresNothingAndBurnsNoID(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
-	require.NoError(t, CheckPipelineMissions(s, sourcesFor("e"), p, contracts))
+	require.NoError(t, CheckPipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()))
 	ids, err := s.List()
 	require.NoError(t, err)
 	assert.Empty(t, ids)
