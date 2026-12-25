@@ -35,7 +35,7 @@ var sessionStartPersona string
 var sessionStartCmd = &cobra.Command{
 	Use:   "start",
 	Short: "Start (or re-attach to) a harness-neutral session",
-	Long: `Start a session from any harness (Codex, a plain terminal, or Claude Code).
+	Long: `Start a session explicitly, for example from a plain terminal.
 
 Mints a session, creates the roster from your resolved identity, and prints
 an eval-able export line so the rest of ethos can find it:

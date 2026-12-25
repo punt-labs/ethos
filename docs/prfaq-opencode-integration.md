@@ -600,9 +600,9 @@ document does not make on its behalf.
 
 **This also matches the in-house precedent for "one control plane,
 many harnesses."** `model-provider`/Bifrost already routes model
-selection across four different coding-agent harnesses (Claude Code,
-OpenCode, codex, pi) by writing into *each harness's own native
-config surface* rather than requiring a shared binary all four run
+selection across coding-agent harnesses such as Claude Code and
+OpenCode by writing into *each harness's own native config surface*
+rather than requiring a shared binary they all run
 ("Model routing (Bifrost)," this org's own `CLAUDE.md`) -- the lesson
 transfers directly: meet each harness where its own extension point
 already is, rather than inventing a cross-harness daemon.
