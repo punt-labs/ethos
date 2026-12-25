@@ -39,6 +39,12 @@ const (
 		"Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
+	// The store guard refuses writes while the store cannot be used, and every
+	// guarded method for a bundle or policy it cannot honour.
+	serveInstructionsStoreProblem = "Ethos cannot use this repository's store, so its tools refuse repository writes, and reads may be refused or carry a note naming the problem. " +
+		"Call doctor to see why." +
+		serveInstructionsStale
+
 	serveInstructionsUnreadable = "Ethos cannot read its enablement state in this checkout, so its tools refuse repository work. " +
 		"Call doctor to see why." +
 		serveInstructionsStale
@@ -52,8 +58,18 @@ const (
 // resolve.EffectiveEnablement must say enabled. Either failing to read is a
 // refusal too. Outside a checkout the guard skips both and the tools run. The
 // instructions are fixed at initialize, so they reflect the state when the
-// server started.
-func serveInstructionsFor(checkout string) string {
+// server started. storeErr is the store location's error: when the checkout
+// would otherwise be on, a store that cannot be used makes writes refuse, so
+// the instructions say so instead.
+func serveInstructionsFor(checkout string, storeErr error) string {
+	text := enablementInstructions(checkout)
+	if text == serveInstructionsOn && storeErr != nil {
+		return serveInstructionsStoreProblem
+	}
+	return text
+}
+
+func enablementInstructions(checkout string) string {
 	if checkout == "" {
 		return serveInstructionsOn
 	}

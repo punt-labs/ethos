@@ -33,6 +33,8 @@ const (
 
 	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
 
+	wantStoreProblem = "Ethos cannot use this repository's store, so its tools refuse repository writes, and reads may be refused or carry a note naming the problem. Call doctor to see why." + stale
+
 	wantUnreadable = "Ethos cannot read its enablement state in this checkout, so its tools refuse repository work. Call doctor to see why." + stale
 )
 
@@ -159,6 +161,18 @@ func TestServeInitializeInstructionsOutsideCheckout(t *testing.T) {
 	s := startServe(t, t.TempDir(), t.TempDir())
 	require.Equal(t, wantOn, s.instructions)
 	require.True(t, s.call(t, "adr", map[string]any{"method": "list"}))
+}
+
+// An enabled checkout whose store cannot be used (here, an unparsable
+// .punt-labs/ethos.yaml) refuses writes, so the instructions must not say on.
+func TestServeInitializeInstructionsStoreProblem(t *testing.T) {
+	dir := checkout{files: []string{".punt-labs/ethos/enabled"}}.build(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".punt-labs", "ethos.yaml"), []byte("active_bundle: [\n"), 0o644))
+	s := startServe(t, t.TempDir(), dir)
+	require.Equal(t, wantStoreProblem, s.instructions)
+	require.False(t, s.call(t, "identity", map[string]any{"method": "create"}),
+		"a write refuses while the store cannot be used")
+	require.True(t, s.call(t, "doctor", nil), "doctor runs and reports the problem")
 }
 
 // Every tool the texts name is registered, and the methods the ON text

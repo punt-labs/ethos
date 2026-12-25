@@ -29,7 +29,7 @@ func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
 		resolveVersion(),
 		server.WithToolCapabilities(true),
 		server.WithHooks(hooks),
-		server.WithInstructions(serveInstructionsFor(loc.Checkout)),
+		server.WithInstructions(serveInstructionsFor(loc.Checkout, loc.Err)),
 	)
 
 	globalRoot, err := layout.MachineRoot()
