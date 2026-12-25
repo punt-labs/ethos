@@ -2,6 +2,7 @@ package hook
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,6 +103,21 @@ func TestFormatMissionDispatch(t *testing.T) {
 	out := r.HookSpecificOutput
 	assert.Contains(t, out.UpdatedMCPToolOutput, "Dispatched m-")
 	assert.Contains(t, out.AdditionalContext, "Mission:")
+}
+
+// TestFormatMission_ShowsBudgetMinutes: a contract with a time box shows it
+// on its own row, and one without shows no such row.
+func TestFormatMission_ShowsBudgetMinutes(t *testing.T) {
+	withMinutes := strings.Replace(missionContractJSON,
+		`"budget": {"rounds": 3,`, `"budget": {"rounds": 3, "minutes": 45,`, 1)
+	require.NotEqual(t, missionContractJSON, withMinutes, "the fixture must carry a budget to extend")
+	for _, method := range []string{"dispatch", "show", "create"} {
+		r := formatted(t, "mission", method, withMinutes)
+		assert.Regexp(t, `Minutes:\s+45`, r.HookSpecificOutput.AdditionalContext, method)
+
+		r = formatted(t, "mission", method, missionContractJSON)
+		assert.NotContains(t, r.HookSpecificOutput.AdditionalContext, "Minutes:", method)
+	}
 }
 
 func TestFormatMissionDispatch_WarningsSurface(t *testing.T) {

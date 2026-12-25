@@ -895,3 +895,27 @@ func TestRetireSkillBranches(t *testing.T) {
 		assert.Contains(t, s.mf.Entries, key, "manifest entry left intact on a read error")
 	})
 }
+
+// The coe pipeline reproduces the defect with a failing test before it
+// fixes it: each stage takes its input from the one before.
+func TestCoePipelineOrder(t *testing.T) {
+	data, err := Pipelines.ReadFile("sidecar/pipelines/coe.yaml")
+	require.NoError(t, err)
+	var p struct {
+		Stages []struct {
+			Name       string `yaml:"name"`
+			InputsFrom string `yaml:"inputs_from"`
+			DependsOn  string `yaml:"depends_on"`
+		} `yaml:"stages"`
+	}
+	require.NoError(t, yaml.Unmarshal(data, &p))
+	var names []string
+	for i, s := range p.Stages {
+		names = append(names, s.Name)
+		if i > 0 {
+			assert.Equal(t, p.Stages[i-1].Name, s.InputsFrom, "stage %s inputs_from", s.Name)
+			assert.Contains(t, []string{"", p.Stages[i-1].Name}, s.DependsOn, "stage %s depends_on", s.Name)
+		}
+	}
+	assert.Equal(t, []string{"investigate", "root-cause", "test", "fix", "document"}, names)
+}

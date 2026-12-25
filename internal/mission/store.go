@@ -370,20 +370,9 @@ func (s *Store) ApplyServerFields(c *Contract, now time.Time, sources HashSource
 	if strings.TrimSpace(c.Evaluator.Handle) == "" {
 		return fmt.Errorf("apply server fields: evaluator.handle is required before hashing")
 	}
-	hash, err := ComputeEvaluatorHash(c.Evaluator.Handle, sources)
+	hash, err := pinEvaluator(c.Evaluator.Handle, sources)
 	if err != nil {
-		// Detect the specific "identity YAML file does not exist" case
-		// and collapse the 6-level wrapped chain into a single clean
-		// operator message. All other hash errors (permission denied,
-		// partial talent content, role store corruption) keep their
-		// wrapped chain because the chain carries diagnostic value.
-		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf(
-				"apply server fields: %w %q (use `ethos identity list` to see available handles)",
-				ErrEvaluatorNotFound, c.Evaluator.Handle,
-			)
-		}
-		return fmt.Errorf("apply server fields: %w", err)
+		return err
 	}
 	// Allocate a fresh mission ID under the counters/ tree. The
 	// counter is committed unconditionally on the success path
@@ -408,6 +397,28 @@ func (s *Store) ApplyServerFields(c *Contract, now time.Time, sources HashSource
 	c.Evaluator.PinnedAt = created
 	c.Evaluator.Hash = hash
 	return nil
+}
+
+// pinEvaluator returns the content hash ApplyServerFields pins for handle.
+// A handle with no identity file is ErrEvaluatorNotFound, in one clean
+// message.
+func pinEvaluator(handle string, sources HashSources) (string, error) {
+	hash, err := ComputeEvaluatorHash(handle, sources)
+	if err != nil {
+		// Detect the specific "identity YAML file does not exist" case
+		// and collapse the 6-level wrapped chain into a single clean
+		// operator message. All other hash errors (permission denied,
+		// partial talent content, role store corruption) keep their
+		// wrapped chain because the chain carries diagnostic value.
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf(
+				"apply server fields: %w %q (use `ethos identity list` to see available handles)",
+				ErrEvaluatorNotFound, handle,
+			)
+		}
+		return "", fmt.Errorf("apply server fields: %w", err)
+	}
+	return hash, nil
 }
 
 // missionsDir returns the global tree's missions directory —
@@ -691,10 +702,77 @@ var createReadBackHook = func(contractPath string) {}
 // the caller's struct. On success, UpdatedAt is reflected back to
 // the caller.
 func (s *Store) Create(c *Contract) error {
-	if c == nil {
-		return fmt.Errorf("contract is nil")
+	return s.create(c, false)
+}
+
+// CreateFirstStage is Create for the first mission of a new pipeline run. The
+// write-set scan exempts missions of one run, so two runs sharing an ID would
+// claim the same files. Under the create lock it refuses c when any stored
+// mission already carries c's pipeline ID, which makes the run ID's first use
+// atomic with the mission that takes it.
+func (s *Store) CreateFirstStage(c *Contract) error {
+	return s.create(c, true)
+}
+
+func (s *Store) create(c *Contract, newRun bool) error {
+	staged, err := s.stageForCreate(c)
+	if err != nil {
+		return err
 	}
-	// staged is the shallow copy the doc comment above promises: the
+	if err := s.createStaged(staged, newRun); err != nil {
+		return err
+	}
+	// Success: reflect server-defaulted fields back to the caller.
+	// A failed Create leaves the caller's struct unchanged.
+	c.UpdatedAt = staged.UpdatedAt
+	c.CurrentRound = staged.CurrentRound
+	c.Type = staged.Type
+	c.RoundDecisions = staged.RoundDecisions
+	return nil
+}
+
+// CheckCreate runs every check Create runs before it writes -- contract
+// validation, archetype constraints, self-verification, the write-set
+// overlap scan against open missions, role overlap, redaction of the
+// record -- and writes nothing. A pipeline calls it for every stage before
+// creating the first, so a stage the store would refuse never leaves
+// earlier stages behind. Create stays the last word: a mission stored
+// between this check and Create can still make Create refuse.
+func (s *Store) CheckCreate(c *Contract) error {
+	staged, err := s.stageForCreate(c)
+	if err != nil {
+		return err
+	}
+	if err := s.withAdmissionLock("", func(scanIDs []string) error {
+		return s.checkAdmission(staged, scanIDs)
+	}); err != nil {
+		return err
+	}
+	// The redaction refusals Create meets when it writes the record.
+	data, _, err := RedactedYAMLNotify(s.repoRoot, *staged, s.contractRedactionCheck(staged))
+	if err != nil {
+		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
+	}
+	// The sink guard every mission-tree write passes (writeBytesWithOutcome),
+	// run on the same bytes at the same path, so its refusals are learned here
+	// too.
+	dest, err := s.contractPath(staged.MissionID)
+	if err != nil {
+		return err
+	}
+	if _, err := guardWrite(dest, data); err != nil {
+		return err
+	}
+	return nil
+}
+
+// stageForCreate returns the validated shallow copy of c that Create
+// persists, or the first validation error. It takes no lock.
+func (s *Store) stageForCreate(c *Contract) (*Contract, error) {
+	if c == nil {
+		return nil, fmt.Errorf("contract is nil")
+	}
+	// staged is the shallow copy Create's doc comment promises: the
 	// UpdatedAt default-fill below and Validate() both touch only this
 	// copy, never c.
 	staged := *c
@@ -716,14 +794,14 @@ func (s *Store) Create(c *Contract) error {
 	if s.archetypes != nil {
 		if !s.archetypes.Exists(staged.Type) {
 			available, _ := s.archetypes.List()
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"unknown mission type %q; available archetypes: %s",
 				staged.Type, strings.Join(available, ", "),
 			)
 		}
 		a, err := s.archetypes.Load(staged.Type)
 		if err != nil {
-			return fmt.Errorf("loading archetype %q: %w", staged.Type, err)
+			return nil, fmt.Errorf("loading archetype %q: %w", staged.Type, err)
 		}
 		arch = a
 	}
@@ -738,13 +816,13 @@ func (s *Store) Create(c *Contract) error {
 		staged.CurrentRound = 1
 	}
 	if err := staged.ValidateWithArchetype(arch); err != nil {
-		return fmt.Errorf("invalid contract: %w", err)
+		return nil, fmt.Errorf("invalid contract: %w", err)
 	}
 	// Enforce archetype constraints beyond base validation: write_set
 	// glob patterns and required fields.
 	if arch != nil {
 		if err := enforceArchetypeConstraints(&staged, arch); err != nil {
-			return fmt.Errorf("archetype %q constraint: %w", staged.Type, err)
+			return nil, fmt.Errorf("archetype %q constraint: %w", staged.Type, err)
 		}
 	}
 
@@ -757,10 +835,77 @@ func (s *Store) Create(c *Contract) error {
 	// runs inside the create lock so it sees the same store state
 	// as checkWriteSetConflicts.
 	if err := checkSelfVerification(&staged); err != nil {
+		return nil, err
+	}
+	return &staged, nil
+}
+
+// checkAdmission runs the checks that need the create lock: the cross-mission
+// write_set conflict scan and the role-overlap check, then the two path
+// refusals. The caller holds the lock and passes the scan IDs it took under
+// it.
+func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
+	// Cross-mission write_set conflict check (Phase 3.2). The
+	// directory-level create lock the caller holds ensures the scan and
+	// the subsequent writeContract are atomic with respect to
+	// other concurrent Creates: no other Create can pass its
+	// own scan after this Create writes its file but before
+	// the create lock is released.
+	if err := s.checkWriteSetConflicts(staged, scanIDs); err != nil {
 		return err
 	}
+	// Phase 3.5: role-overlap check. Runs only when a RoleLister
+	// is wired via WithRoleLister — tests that build a bare
+	// Store skip the check. CLI and MCP construction always
+	// wires the lister so production callers cannot opt out.
+	if s.roles != nil {
+		if err := checkRoleOverlap(s.roles, staged); err != nil {
+			return err
+		}
+	}
+	if err := refuseOwnDashHome(s.repoRoot, staged, nil); err != nil {
+		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
+	}
+	if err := refuseAmbiguousRequireRead(s.repoRoot, staged, nil); err != nil {
+		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
+	}
+	return nil
+}
 
-	err := s.withAdmissionLock("", func(scanIDs []string) error {
+// refuseUsedRunID returns the refusal for a new run whose pipeline ID some
+// mission in ids already carries. A mission that cannot be loaded in full
+// counts by what its file claims; one that cannot be read at all is skipped.
+func (s *Store) refuseUsedRunID(pipeline string, ids []string) error {
+	for _, id := range ids {
+		c, err := s.Load(id)
+		if err != nil {
+			if c, err = s.loadClaim(id); err != nil {
+				continue
+			}
+		}
+		if c.Pipeline == pipeline {
+			return runIDUsedError(pipeline)
+		}
+	}
+	return nil
+}
+
+// runIDUsedError is the refusal for a run ID a stored mission already carries.
+func runIDUsedError(pipeline string) error {
+	return fmt.Errorf("id %q is already the pipeline of a stored mission; "+
+		"a second run with it would share the first run's write-set exemption", pipeline)
+}
+
+// createStaged writes staged, which stageForCreate returned, under the
+// create lock, after the checks that need the lock. With newRun it first
+// refuses a pipeline ID that a stored mission already carries.
+func (s *Store) createStaged(staged *Contract, newRun bool) error {
+	return s.withAdmissionLock("", func(scanIDs []string) error {
+		if newRun && staged.Pipeline != "" {
+			if err := s.refuseUsedRunID(staged.Pipeline, scanIDs); err != nil {
+				return err
+			}
+		}
 		return s.withAuthorityLock(staged.MissionID, true, false, nil, func() error {
 			// New records always belong to the explicit write layer. Presence
 			// checks may inspect G, but must never choose the installation owner.
@@ -789,29 +934,8 @@ func (s *Store) Create(c *Contract) error {
 			} else if !os.IsNotExist(statErr) {
 				return fmt.Errorf("checking mission existence: %w", statErr)
 			}
-			// Cross-mission write_set conflict check (Phase 3.2). The
-			// directory-level create lock above ensures the scan and
-			// the subsequent writeContract are atomic with respect to
-			// other concurrent Creates: no other Create can pass its
-			// own scan after this Create writes its file but before
-			// the create lock is released.
-			if err := s.checkWriteSetConflicts(&staged, scanIDs); err != nil {
+			if err := s.checkAdmission(staged, scanIDs); err != nil {
 				return err
-			}
-			// Phase 3.5: role-overlap check. Runs only when a RoleLister
-			// is wired via WithRoleLister — tests that build a bare
-			// Store skip the check. CLI and MCP construction always
-			// wires the lister so production callers cannot opt out.
-			if s.roles != nil {
-				if err := checkRoleOverlap(s.roles, &staged); err != nil {
-					return err
-				}
-			}
-			if err := refuseOwnDashHome(s.repoRoot, &staged, nil); err != nil {
-				return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
-			}
-			if err := refuseAmbiguousRequireRead(s.repoRoot, &staged, nil); err != nil {
-				return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
 			}
 			if s.twoTreeStorage {
 				if err := s.initializeCorrections(staged.MissionID); err != nil {
@@ -821,7 +945,7 @@ func (s *Store) Create(c *Contract) error {
 			// Pin the destination checked above. A standalone Create can add a
 			// global mission with the same ID after our absence check; it must
 			// not redirect this new repository record into an unlocked G file.
-			sayContract, wErr := s.writeContractNoteAt(&staged, dest, nil)
+			sayContract, wErr := s.writeContractNoteAt(staged, dest, nil)
 			if wErr != nil {
 				return wErr
 			}
@@ -871,16 +995,6 @@ func (s *Store) Create(c *Contract) error {
 			return nil
 		})
 	})
-	if err != nil {
-		return err
-	}
-	// Success: reflect server-defaulted fields back to the caller.
-	// A failed Create leaves the caller's struct unchanged.
-	c.UpdatedAt = staged.UpdatedAt
-	c.CurrentRound = staged.CurrentRound
-	c.Type = staged.Type
-	c.RoundDecisions = staged.RoundDecisions
-	return nil
 }
 
 // Load reads a mission contract by ID.
@@ -2609,11 +2723,25 @@ func (s *Store) writeContractNoteWithOutcome(c *Contract, out *MutationOutcome) 
 }
 
 func (s *Store) writeContractNoteAt(c *Contract, dest string, out *MutationOutcome) (Announcement, error) {
+	data, say, err := RedactedYAMLNotify(s.repoRoot, *c, s.contractRedactionCheck(c))
+	if err != nil {
+		return nil, fmt.Errorf("writing contract %s: %w", c.MissionID, err)
+	}
+	if err := s.writeBytesWithOutcome(dest, data, out); err != nil {
+		return nil, err
+	}
+	return say, nil
+}
+
+// contractRedactionCheck is the check the contract writer runs on the
+// redacted record. CheckCreate runs the same one to learn the refusal
+// without writing.
+func (s *Store) contractRedactionCheck(c *Contract) func(red Contract) error {
 	// A contract that validates but whose redacted form does not would
 	// land on disk unloadable. Judge only a contract that was valid to
 	// begin with: an archetype may relax rules Validate applies without one.
 	valid := c.Validate() == nil
-	data, say, err := RedactedYAMLNotify(s.repoRoot, *c, func(red Contract) error {
+	return func(red Contract) error {
 		// Enforcement fields are checked for every contract: Validate
 		// cannot see a corrupted spawn_pattern or require_read.
 		if err := checkPathFields(s.repoRoot, *c, red); err != nil {
@@ -2623,14 +2751,7 @@ func (s *Store) writeContractNoteAt(c *Contract, dest string, out *MutationOutco
 			return nil
 		}
 		return checkRedactedContract(red)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("writing contract %s: %w", c.MissionID, err)
 	}
-	if err := s.writeBytesWithOutcome(dest, data, out); err != nil {
-		return nil, err
-	}
-	return say, nil
 }
 
 // checkRedactedContract refuses a redacted contract that fails

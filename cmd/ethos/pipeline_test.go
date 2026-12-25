@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
@@ -61,6 +63,16 @@ budget_default:
 	return home
 }
 
+// isolatedRepo is an empty git repository for a CLI subprocess to run in, so
+// it never resolves the repository the tests themselves run inside (whose
+// real mission store would otherwise decide what the command sees).
+func isolatedRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+	return dir
+}
+
 // pipelineInProcessEnv sets HOME to a temp directory seeded with the
 // djb evaluator, archetypes, and a git-initialized repo with
 // ethos.yaml. It resets all pipeline and mission flag state so tests
@@ -109,6 +121,11 @@ func resetPipelineFlags(t *testing.T) {
 	pipelineInstWorker = ""
 	pipelineInstID = ""
 	pipelineInstDryRun = false
+	pipelineInstStageWorkers = nil
+	pipelineInstStageEvaluators = nil
+	pipelineInstContext = ""
+	pipelineInstTicket = ""
+	pipelineInstBudgetMinutes = 0
 	missionListStatus = "open"
 	missionListPipeline = ""
 	missionCreateFile = ""
@@ -118,6 +135,11 @@ func resetPipelineFlags(t *testing.T) {
 	missionResultBase = "main"
 	missionExportDir = ""
 	t.Cleanup(func() {
+		pipelineInstStageWorkers = nil
+		pipelineInstStageEvaluators = nil
+		pipelineInstContext = ""
+		pipelineInstTicket = ""
+		pipelineInstBudgetMinutes = 0
 		jsonOutput = false
 		pipelineInstVars = nil
 		pipelineInstLeader = ""
@@ -369,8 +391,9 @@ func TestPipelineHandler_InstantiateMalformedVar(t *testing.T) {
 	}
 }
 
-// An open mission already claims the files, so the second instantiate stops
-// at the first stage and the error names the conflict.
+// An open mission already claims the files, so the second instantiate is
+// refused before it creates anything, and the error names every stage that
+// conflicts, never a stand-in mission ID.
 func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
@@ -385,7 +408,31 @@ func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 	_, _, err = execPipelineHandler(t, args...)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "write_set conflict")
-	assert.Contains(t, err.Error(), "pipeline instantiate: stage")
+	assert.Contains(t, err.Error(), `stage "implement"`)
+	assert.Contains(t, err.Error(), `stage "review"`)
+	assert.NotContains(t, err.Error(), "1970")
+}
+
+// A refusal that prints the contract's own ID would print the stand-in the
+// check gave it. Dry run and real instantiate name the stage instead.
+func TestPipelineHandler_InstantiateRefusalNamesStageNotStandInID(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	for _, dry := range []bool{true, false} {
+		args := []string{
+			"mission", "pipeline", "instantiate", "quick-test",
+			"--leader", "claude", "--worker", "djb", "--evaluator", "djb",
+			"--var", "target=internal/foo/",
+		}
+		if dry {
+			args = append(args, "--dry-run")
+		}
+		_, _, err := execPipelineHandler(t, args...)
+		require.Error(t, err, "dry run %v", dry)
+		assert.Contains(t, err.Error(), `stage "implement"`)
+		assert.Contains(t, err.Error(), "cannot also be evaluator")
+		assert.NotContains(t, err.Error(), "1970", "dry run %v", dry)
+	}
 }
 
 // --- mission list --pipeline (in-process) ---
@@ -605,7 +652,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
@@ -614,7 +661,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 		"--dry-run",
 	)
 
-	assert.Equal(t, 0, exitCode)
+	assert.Equal(t, 0, exitCode, stderr)
 	assert.Contains(t, stdout, "Dry run")
 	assert.Contains(t, stdout, "implement")
 	assert.Contains(t, stdout, "review")
@@ -643,7 +690,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
@@ -653,7 +700,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 		"--json",
 	)
 
-	assert.Equal(t, 0, exitCode)
+	assert.Equal(t, 0, exitCode, stderr)
 	var out struct {
 		Pipeline string `json:"pipeline"`
 		DryRun   bool   `json:"dry_run"`
@@ -920,4 +967,158 @@ func TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `--id "Bad"`)
 	assert.NotContains(t, err.Error(), "invalid --var")
+}
+
+// seedSecondEvaluator adds an evaluator identity "ev2" next to djb, so a test
+// can tell a stage's evaluator from the default.
+func seedSecondEvaluator(t *testing.T, home string) {
+	t.Helper()
+	root := filepath.Join(home, ".punt-labs", "ethos")
+	require.NoError(t, identity.NewStore(root).Save(&identity.Identity{
+		Name: "Second Evaluator", Handle: "ev2", Kind: "agent",
+		Personality: "bernstein", WritingStyle: "bernstein-prose", Talents: []string{"security"},
+	}))
+}
+
+// instantiatedContracts runs `instantiate --json` with args and returns the
+// stored contracts by stage name.
+func instantiatedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
+	t.Helper()
+	base := []string{
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--json",
+	}
+	stdout, _, err := execPipelineHandler(t, append(base, args...)...)
+	require.NoError(t, err)
+	var out struct {
+		Missions []struct{ Stage, ID string } `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &out))
+	got := map[string]*mission.Contract{}
+	for _, m := range out.Missions {
+		c, lerr := missionStore().Load(m.ID)
+		require.NoError(t, lerr)
+		got[m.Stage] = c
+	}
+	return got
+}
+
+func TestPipelineHandler_InstantiateStageOverrides(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	seedSecondEvaluator(t, home)
+
+	got := instantiatedContracts(t,
+		"--stage-worker", "review=mdm",
+		"--stage-evaluator", "review=ev2",
+		"--context", "the widget must ship",
+		"--ticket", "PL-9",
+		"--budget-minutes", "30",
+	)
+	require.Len(t, got, 2)
+	assert.Equal(t, "bwk", got["implement"].Worker)
+	assert.Equal(t, "djb", got["implement"].Evaluator.Handle)
+	assert.Equal(t, "mdm", got["review"].Worker)
+	assert.Equal(t, "ev2", got["review"].Evaluator.Handle)
+	for stage, c := range got {
+		assert.Equal(t, "PL-9", c.Inputs.Ticket, stage)
+		assert.Equal(t, 30, c.Budget.Minutes, stage)
+		assert.Contains(t, c.Context, "the widget must ship", stage)
+	}
+	assert.Equal(t, "Implement in internal/foo/\n\nthe widget must ship", got["implement"].Context,
+		"the stage's own context stays first")
+	assert.Equal(t, 2, got["implement"].Budget.Rounds)
+	assert.Equal(t, 1, got["review"].Budget.Rounds)
+}
+
+// Without the new flags the contracts carry no ticket and no time box, and
+// each stage's context is its own.
+func TestPipelineHandler_InstantiateWithoutNewFlagsIsUnchanged(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	got := instantiatedContracts(t)
+	for stage, c := range got {
+		assert.Empty(t, c.Inputs.Ticket, stage)
+		assert.Zero(t, c.Budget.Minutes, stage)
+	}
+	assert.Equal(t, "Implement in internal/foo/", got["implement"].Context)
+}
+
+func TestPipelineHandler_InstantiateRefusesBadOverrides(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args []string
+		want string
+	}{
+		"unknown worker stage":    {[]string{"--stage-worker", "deploy=bwk"}, `--stage-worker: unknown stage "deploy"`},
+		"unknown evaluator stage": {[]string{"--stage-evaluator", "deploy=djb"}, `--stage-evaluator: unknown stage "deploy"`},
+		"same handle on a stage":  {[]string{"--stage-worker", "review=djb"}, `stage "review"`},
+		"no equals":               {[]string{"--stage-worker", "review"}, `invalid --stage-worker "review"`},
+		"empty stage":             {[]string{"--stage-evaluator", "=djb"}, `invalid --stage-evaluator "=djb"`},
+		"stage given twice":       {[]string{"--stage-worker", "review=a", "--stage-worker", "review=b"}, `--stage-worker "review" given twice`},
+		"negative minutes":        {[]string{"--budget-minutes", "-4"}, "--budget-minutes"},
+	} {
+		for _, dry := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				home := pipelineInProcessEnv(t)
+				seedPipelineYAML(t, home, "quick-test", quickPipeline)
+				args := append([]string{
+					"mission", "pipeline", "instantiate", "quick-test",
+					"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+					"--var", "target=internal/foo/",
+				}, tc.args...)
+				if dry {
+					args = append(args, "--dry-run")
+				}
+				_, _, err := execPipelineHandler(t, args...)
+				require.Error(t, err, "dry-run=%v", dry)
+				assert.Contains(t, err.Error(), tc.want)
+				assert.Empty(t, contractDirs(t), "a refused instantiate must create nothing")
+			})
+		}
+	}
+}
+
+// contractDirs lists the mission directories under the test repo.
+func contractDirs(t *testing.T) []string {
+	t.Helper()
+	repo, err := os.Getwd()
+	require.NoError(t, err)
+	entries, err := os.ReadDir(filepath.Join(repo, ".punt-labs", "ethos", "missions"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	require.NoError(t, err)
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() {
+			dirs = append(dirs, e.Name())
+		}
+	}
+	return dirs
+}
+
+// An open mission from another run claims the review stage's file. The first
+// stage is fine, but the refusal must come before it is stored, and --dry-run
+// must refuse too.
+func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	base := []string{
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+	}
+	_, _, err := execPipelineHandler(t, append(base, "--var", "target=internal/foo/")...)
+	require.NoError(t, err)
+	before := contractDirs(t)
+	require.Len(t, before, 2)
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		args := append(append([]string{}, base...), "--var", "target=internal/bar/")
+		_, _, err = execPipelineHandler(t, append(args, extra...)...)
+		require.Error(t, err, "%v", extra)
+		assert.Contains(t, err.Error(), `stage "review"`, "%v", extra)
+		assert.Contains(t, err.Error(), "write_set conflict", "%v", extra)
+		assert.Equal(t, before, contractDirs(t), "%v: a refused run must add no mission", extra)
+	}
 }

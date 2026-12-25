@@ -28,8 +28,8 @@ follow the pattern `mcp__plugin_ethos_self__<tool>`.
 | `ext` | get, set, del, list | Tool-scoped extensions |
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | Team management |
 | `role` | list, show, create, delete | Role management |
-| `mission` | create, dispatch, show, list, close, abandon, result, results, reflect, reflections, advance, log, correct | Mission lifecycle; `dispatch` builds a contract from `worker`, `evaluator`, `write_set`, `criteria` (optional `extract_into`, `context`, `ticket`, `type`, `budget`) |
-| `pipeline` | list, show, instantiate | Multi-stage work: one linked mission per stage; `instantiate` takes `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run` |
+| `mission` | create, dispatch, show, list, close, abandon, result, results, reflect, reflections, advance, log, correct | Mission lifecycle; `dispatch` builds a contract from `worker`, `evaluator`, `write_set`, `criteria` (optional `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on`) |
+| `pipeline` | list, show, instantiate | Multi-stage work: one linked mission per stage; `instantiate` takes `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`, and optionally `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
 | `adr` | create, list, show | Architecture Decision Records |
 | `doctor` | *(standalone)* | Installation health |
 
@@ -101,12 +101,33 @@ Call mcp__plugin_ethos_self__pipeline with:
   worker: "bwk"
   evaluator: "djb"
   vars: {"target": "internal/widget"}
+  stage_evaluators: {"review": "rsc"}
+  ticket: "PL-123"
+  budget_minutes: 60
   dry_run: true
 ```
 
 `write_set` and `extract_into` elements are split on commas and whitespace; a
-split is named in the result's `warnings`. `dry_run` must be a boolean. A
-failure at a later pipeline stage leaves the earlier stages stored.
+split is named in the result's `warnings`. `dry_run` must be a boolean.
+
+`pipeline instantiate` checks every stage before it creates any mission:
+the id, the vars, a worker and an evaluator, contract validation, evaluator
+resolution, write_set overlap with the missions already open, the redaction
+of each record, and an ID for every stage from the day's counter. A failure
+creates nothing and names every stage that fails; `dry_run` runs the same
+checks. An `id` that a stored mission already carries is refused.
+`stage_workers` and `stage_evaluators` map a stage name to a handle and win
+over the stage's own handle and the defaults; a name that is not a stage is
+refused, and a stage's worker and evaluator must differ. `context` is added
+after each stage's own context; `ticket` and `budget_minutes` are set on every
+stage. After the checks pass, only a mission another process stores in the
+meantime, or an I/O failure, can leave earlier stages stored.
+
+`mission dispatch` also takes `budget_minutes` (recorded as `budget.minutes`,
+not enforced), `pipeline` (a run's pipeline ID: no write_set conflict with
+that run's open missions, so a failed stage can get a successor; a pipeline no
+stored mission carries is refused) and `depends_on` (full mission IDs of stored
+missions).
 
 ## Example: Create an ADR
 

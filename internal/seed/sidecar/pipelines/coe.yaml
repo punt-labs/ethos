@@ -20,30 +20,31 @@ stages:
     success_criteria:
       - "root cause identified with facts"
       - "regression-test plan outlined"
-  - name: fix
-    archetype: implement
-    description: "Write the fix and regression test"
+  - name: test
+    archetype: test
+    description: "Reproduce the defect with a failing regression test, before the fix"
     inputs_from: root-cause
     write_set:
       - "{target}"
-    context: "Write the fix for {feature} in {target} and a regression test"
+    context: "Write a regression test for {feature} in {target} that fails on the current code for the root cause; check for siblings"
     success_criteria:
-      - "make check passes"
-      - "regression test fails without fix, passes with it"
-  - name: test
-    archetype: test
-    description: "Verify fix, check for siblings across codebase"
-    inputs_from: fix
+      - "regression test fails on the unfixed code, failing output recorded"
+      - "siblings of the bug grepped and listed"
+  - name: fix
+    archetype: implement
+    description: "Write the fix; the failing test now passes"
+    inputs_from: test
     write_set:
       - "{target}"
-    context: "Verify the fix for {feature}; check for siblings"
+    context: "Write the fix for {feature} in {target} so the failing regression test passes"
     success_criteria:
-      - "regression test covers original failure"
-      - "siblings of the bug grepped and fixed"
+      - "make check passes"
+      - "regression test passes with the fix, passing output recorded"
+      - "siblings of the bug fixed"
   - name: document
     archetype: design
     description: "Write COE document — timeline, root cause, fix, prevention"
-    inputs_from: test
+    inputs_from: fix
     write_set:
       - "docs/coe-{feature}.md"
     context: "COE document for {feature} — timeline, root cause, fix, prevention"
