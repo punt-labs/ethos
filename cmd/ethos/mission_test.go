@@ -4542,11 +4542,31 @@ func TestMissionDispatch_JoinsPipelineRun(t *testing.T) {
 	dispatchWriteSet = "internal/alpha/store.go"
 	dispatchCriteria = []string{"make check passes"}
 	dispatchPipeline = "run-1"
-	captureStdoutE(t, func() error { return runMissionDispatch() })
-	ids, err := missionStore().List()
+
+	// No run carries the ID yet: the dispatch is refused and stores nothing.
+	err := runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `pipeline "run-1"`)
+	assert.Contains(t, err.Error(), "no stored mission carries it")
+
+	// A stage of run-1, stored as instantiate stores it.
+	is := identityStore()
+	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	require.NoError(t, err)
-	require.Len(t, ids, 1)
-	first := ids[0]
+	stage := mission.DispatchSpec{
+		Leader: "claude", Worker: "bwk", Evaluator: "djb",
+		WriteSet: []string{"internal/alpha/store.go"}, Criteria: []string{"make check passes"},
+		Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget, Pipeline: "run-1",
+	}.Contract()
+	ms := missionStoreForCreate()
+	require.NoError(t, ms.ApplyServerFields(&stage, time.Now(), sources))
+	require.NoError(t, ms.Create(&stage))
+	first := stage.MissionID
+
+	dispatchDependsOn = []string{"m-2026-01-01-999"}
+	err = runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `depends_on "m-2026-01-01-999": no such mission`)
 
 	dispatchDependsOn = []string{first}
 	jsonOutput = true

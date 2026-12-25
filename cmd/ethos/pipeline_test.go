@@ -380,8 +380,9 @@ func TestPipelineHandler_InstantiateMalformedVar(t *testing.T) {
 	}
 }
 
-// An open mission already claims the files, so the second instantiate stops
-// at the first stage and the error names the conflict.
+// An open mission already claims the files, so the second instantiate is
+// refused before it creates anything, and the error names every stage that
+// conflicts, never a stand-in mission ID.
 func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
@@ -396,7 +397,31 @@ func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 	_, _, err = execPipelineHandler(t, args...)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "write_set conflict")
-	assert.Contains(t, err.Error(), "pipeline instantiate: stage")
+	assert.Contains(t, err.Error(), `stage "implement"`)
+	assert.Contains(t, err.Error(), `stage "review"`)
+	assert.NotContains(t, err.Error(), "1970")
+}
+
+// A refusal that prints the contract's own ID would print the stand-in the
+// check gave it. Dry run and real instantiate name the stage instead.
+func TestPipelineHandler_InstantiateRefusalNamesStageNotStandInID(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	for _, dry := range []bool{true, false} {
+		args := []string{
+			"mission", "pipeline", "instantiate", "quick-test",
+			"--leader", "claude", "--worker", "djb", "--evaluator", "djb",
+			"--var", "target=internal/foo/",
+		}
+		if dry {
+			args = append(args, "--dry-run")
+		}
+		_, _, err := execPipelineHandler(t, args...)
+		require.Error(t, err, "dry run %v", dry)
+		assert.Contains(t, err.Error(), `stage "implement"`)
+		assert.Contains(t, err.Error(), "cannot also be evaluator")
+		assert.NotContains(t, err.Error(), "1970", "dry run %v", dry)
+	}
 }
 
 // --- mission list --pipeline (in-process) ---

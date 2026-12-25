@@ -252,9 +252,75 @@ func TestPipelineTool_LaterStageInvalidCreatesNothing(t *testing.T) {
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 		assert.Contains(t, text, `"verify"`, "dry_run=%v", dry)
+		assert.NotContains(t, text, "1970", "dry_run=%v: a refusal names the stage, not a stand-in ID", dry)
 		ids, err := h.missionStore.List()
 		require.NoError(t, err)
 		assert.Empty(t, ids, "dry_run=%v: refusing stage two must leave stage one unstored", dry)
+	}
+}
+
+// TestPipelineTool_ReportsEveryRefusedStage: both stages overlap open
+// missions. dry_run and instantiate name both, and create nothing.
+func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
+	for _, dry := range []bool{false, true} {
+		h, c := pipelineFixture(t)
+		for _, f := range []string{"pkg/widget/build.go", "pkg/widget/verify.go"} {
+			_, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"write_set": []any{f}}))
+			require.False(t, isErr)
+		}
+		before, err := h.missionStore.List()
+		require.NoError(t, err)
+
+		text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": dry}))
+		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
+		assert.Contains(t, text, `stage "build"`, "dry_run=%v", dry)
+		assert.Contains(t, text, `stage "verify"`, "dry_run=%v", dry)
+		assert.NotContains(t, text, "1970", "dry_run=%v", dry)
+		after, err := h.missionStore.List()
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "dry_run=%v", dry)
+	}
+}
+
+// TestPipelineTool_ExplicitIDOfAStoredRunIsRefused: a second run that takes
+// the first run's id would share its write-set exemption.
+func TestPipelineTool_ExplicitIDOfAStoredRunIsRefused(t *testing.T) {
+	for _, dry := range []bool{false, true} {
+		h, c := pipelineFixture(t)
+		text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1"}))
+		require.False(t, isErr, text)
+		before, err := h.missionStore.List()
+		require.NoError(t, err)
+
+		text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1", "dry_run": dry}))
+		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
+		assert.Contains(t, text, `"run-1" is already the pipeline of a stored mission`)
+		after, err := h.missionStore.List()
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+	}
+}
+
+// TestMissionTool_DispatchRefusesUnknownPipelineAndDependsOn: a pipeline ID
+// carries an overlap exemption, so it must name a run that exists; a
+// depends_on must name a mission that exists.
+func TestMissionTool_DispatchRefusesUnknownPipelineAndDependsOn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		extra map[string]any
+		want  string
+	}{
+		"pipeline":   {map[string]any{"pipeline": "no-such-run"}, `pipeline "no-such-run"`},
+		"depends_on": {map[string]any{"depends_on": []any{"m-2026-01-01-999"}}, `depends_on "m-2026-01-01-999": no such mission`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "mission", dispatchArgs(tc.extra))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, tc.want)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids)
+		})
 	}
 }
 
