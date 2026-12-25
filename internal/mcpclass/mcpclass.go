@@ -66,7 +66,6 @@ var WritesOutsideRepo = map[string]string{
 	"self__session":      "internal/session/store.go:27-33 — sessionsDir() is root/sessions, and callers pass the global ~/.punt-labs/ethos root, never the repo root",
 	"tty__plan":          "biff (external repo) — writes a biff-side status string, not a repo artifact",
 	"tty__read_messages": "biff (external repo) — marks inbox read-state biff-side, not a repo artifact",
-	"self__doctor":       "internal/mcp/store_guard.go:36 — runsWhileOff skips the storage-repair gate for doctor; internal/doctor/storage.go:35-79 only reads layout stamps; internal/doctor/sandbox.go:152 — the one write is os.MkdirTemp scratch for the hook probe, removed after, never a repo artifact",
 }
 
 // WritesInRepo names tools whose write method targets a path inside
@@ -75,6 +74,7 @@ var WritesOutsideRepo = map[string]string{
 // both the runtime deny and the build-time grant check (R2) read.
 var WritesInRepo = map[string]string{
 	"self__identity":     "internal/identity/layered.go:358-394 — Save() prefers the repo layer and writes .punt-labs/ethos/identities/<handle>.yaml, git-tracked",
+	"self__doctor":       "internal/doctor/sandbox.go:282,341 — doctor's hook probe execs the checkout's installed git hooks (exec.CommandContext(hookPath)), and hooks are repo code, so a verifier holding doctor would execute it; it also writes sandbox scratch (sandbox.go:152)",
 	"self__mission":      "internal/mission/store.go:686 — Store.Create (create, dispatch) and the result/reflect/close/correct methods write .punt-labs/ethos/missions/<id>/, git-tracked; read methods share the tool name, so the whole tool is denied",
 	"self__pipeline":     "internal/mission/pipeline_create.go CreatePipelineMissions — instantiate calls Store.Create per stage, writing .punt-labs/ethos/missions/<id>/, git-tracked; list and show only read, but the whole tool is denied like self__mission",
 	"zspec__check":       "punt_zspec/commands/check.py:10,45 + punt_zspec/report.py:44-51,77-79 — save_fuzz writes <spec>.fuzz.json beside the .tex, overwriting",
