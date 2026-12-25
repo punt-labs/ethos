@@ -200,7 +200,7 @@ total. Pick based on the nature of the work, not just its size:
 | `product` | prfaq → design → implement → test → review → document | New user-facing feature (PR/FAQ first) |
 | `formal` | spec → design → implement → test → coverage → review → document | Stateful system, protocol, data model |
 | `docs` | design → review | Documentation-only change |
-| `coe` | investigate → root-cause → fix → test → document | Cause-of-error investigation |
+| `coe` | investigate → root-cause → test → fix → document | Cause-of-error investigation |
 | `coverage` | measure → test → verify | Targeted test coverage improvement |
 
 Inspect one:
