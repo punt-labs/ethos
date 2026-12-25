@@ -736,8 +736,19 @@ func (s *Store) CheckCreate(c *Contract) error {
 		return err
 	}
 	// The redaction refusals Create meets when it writes the record.
-	if _, _, err := RedactedYAMLNotify(s.repoRoot, *staged, s.contractRedactionCheck(staged)); err != nil {
+	data, _, err := RedactedYAMLNotify(s.repoRoot, *staged, s.contractRedactionCheck(staged))
+	if err != nil {
 		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
+	}
+	// The sink guard every mission-tree write passes (writeBytesWithOutcome),
+	// run on the same bytes at the same path, so its refusals are learned here
+	// too.
+	dest, err := s.contractPath(staged.MissionID)
+	if err != nil {
+		return err
+	}
+	if _, err := guardWrite(dest, data); err != nil {
+		return err
 	}
 	return nil
 }
