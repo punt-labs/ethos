@@ -70,14 +70,17 @@ func TestPipelineTool_NoHomeDirectory(t *testing.T) {
 	}
 }
 
-// TestPipelineTool_DescriptionStatesPartialCreate: the overlap check runs
-// per stage inside Store.Create, so a later stage can fail after earlier
-// ones are stored. The description must say so and must not promise
-// all-or-nothing.
-func TestPipelineTool_DescriptionStatesPartialCreate(t *testing.T) {
+// TestPipelineTool_DescriptionStatesChecks: every stage is checked before
+// any is created, dry_run included, but Store.Create checks again and a
+// race can still leave earlier stages stored. The description says both and
+// does not promise all-or-nothing.
+func TestPipelineTool_DescriptionStatesChecks(t *testing.T) {
 	desc := (&Handler{}).pipelineTool().Description
 	assert.NotContains(t, desc, "no mission is created")
-	assert.Contains(t, desc, "a later stage can fail after earlier stages were stored")
+	assert.NotContains(t, desc, "checks only")
+	assert.Contains(t, desc, "every stage is checked")
+	assert.Contains(t, desc, "dry_run runs the same checks")
+	assert.Contains(t, desc, "can still make a later stage fail after earlier stages were stored")
 }
 
 // wireDispatch is the wire shape of mission dispatch: the contract plus the

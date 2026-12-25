@@ -213,16 +213,18 @@ func runPipelineInstantiate(name string) error {
 	}
 	warnWriteSetExpanded(p.Stages, contracts)
 
-	if pipelineInstDryRun {
-		return printInstantiateResult(p.Stages, contracts, true)
-	}
-
-	// Save each contract via the create-path store.
+	// Check, and save, each contract via the create-path store.
 	ms := missionStoreForCreate()
 	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
+	}
+	if pipelineInstDryRun {
+		if err := mission.CheckPipelineMissions(ms, sources, p, contracts); err != nil {
+			return err
+		}
+		return printInstantiateResult(p.Stages, contracts, true)
 	}
 	if err := mission.CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return err

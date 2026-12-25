@@ -921,3 +921,47 @@ func TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar(t *testing.T) {
 	assert.Contains(t, err.Error(), `--id "Bad"`)
 	assert.NotContains(t, err.Error(), "invalid --var")
 }
+
+// contractDirs lists the mission directories under the test repo.
+func contractDirs(t *testing.T) []string {
+	t.Helper()
+	repo, err := os.Getwd()
+	require.NoError(t, err)
+	entries, err := os.ReadDir(filepath.Join(repo, ".punt-labs", "ethos", "missions"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	require.NoError(t, err)
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() {
+			dirs = append(dirs, e.Name())
+		}
+	}
+	return dirs
+}
+
+// An open mission from another run claims the review stage's file. The first
+// stage is fine, but the refusal must come before it is stored, and --dry-run
+// must refuse too.
+func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	base := []string{
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+	}
+	_, _, err := execPipelineHandler(t, append(base, "--var", "target=internal/foo/")...)
+	require.NoError(t, err)
+	before := contractDirs(t)
+	require.Len(t, before, 2)
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		args := append(append([]string{}, base...), "--var", "target=internal/bar/")
+		_, _, err = execPipelineHandler(t, append(args, extra...)...)
+		require.Error(t, err, "%v", extra)
+		assert.Contains(t, err.Error(), `stage "review"`, "%v", extra)
+		assert.Contains(t, err.Error(), "write_set conflict", "%v", extra)
+		assert.Equal(t, before, contractDirs(t), "%v: a refused run must add no mission", extra)
+	}
+}

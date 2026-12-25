@@ -94,7 +94,7 @@ func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
 	assert.Contains(t, err.Error(), `stage "b" references unknown upstream stage "nope"`)
 	ids, lerr := s.List()
 	require.NoError(t, lerr)
-	assert.Len(t, ids, 1, "only the stage before the failing one is stored")
+	assert.Empty(t, ids, "the bad inputs_from is found before stage a is stored")
 }
 
 func TestCreatePipelineMissions_UnresolvableEvaluatorNamesStage(t *testing.T) {
@@ -108,19 +108,40 @@ func TestCreatePipelineMissions_UnresolvableEvaluatorNamesStage(t *testing.T) {
 	assert.Empty(t, ids)
 }
 
-func TestCreatePipelineMissions_WriteSetOverlapNamesStageAndMission(t *testing.T) {
+// storeRival stores an open mission of another run that claims rival's
+// write_set.
+func storeRival(t *testing.T, s *Store, from *Contract, writeSet []string) {
+	t.Helper()
+	rival := *from
+	rival.Pipeline = "rival-run"
+	rival.DependsOn = nil
+	rival.WriteSet = writeSet
+	require.NoError(t, s.ApplyServerFields(&rival, time.Now(), sourcesFor("e")))
+	require.NoError(t, s.Create(&rival))
+}
+
+func TestCreatePipelineMissions_WriteSetOverlapNamesStage(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
-	// Stages of one pipeline may share files; a stage from another may not.
-	contracts[1].Pipeline = "another-run"
-	contracts[1].WriteSet = []string{"x/a.go"}
+	storeRival(t, s, contracts[1], []string{"x/b.go"})
 	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `stage "b" (mission m-`)
+	assert.Contains(t, err.Error(), `stage "b"`)
 	assert.Contains(t, err.Error(), "write_set conflict")
 	ids, lerr := s.List()
 	require.NoError(t, lerr)
-	assert.Len(t, ids, 1, "stage a stays stored, as documented")
+	assert.Len(t, ids, 1, "only the rival is stored; stage b is refused before stage a is")
+}
+
+func TestCheckPipelineMissions_StoresNothingAndBurnsNoID(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	require.NoError(t, CheckPipelineMissions(s, sourcesFor("e"), p, contracts))
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+	assert.Equal(t, "m-placeholder-001", contracts[0].MissionID, "the caller's contracts are not modified")
+	assert.Equal(t, []string{"m-placeholder-001"}, contracts[1].DependsOn)
 }
 
 func TestWriteSetNotes(t *testing.T) {

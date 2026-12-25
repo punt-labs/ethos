@@ -18,7 +18,7 @@ import (
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Before any mission is created it checks only the id, that every stage has a worker and an evaluator, and the vars; a failure there creates nothing. Contract validation, write_set overlap and evaluator pinning run per stage as each is stored, so a later stage can fail after earlier stages were stored; list those missions and abandon them before retrying. Use dry_run to preview without creating: it runs only the first group of checks, so it can succeed where instantiate then fails."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, and write_set overlap with the missions already open. A failure creates nothing and names the stage. dry_run runs the same checks without creating. The store checks each stage again as it stores it, so a mission another process stores in between can still make a later stage fail after earlier stages were stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum("list", "show", "instantiate"),
 			mcplib.Description("Operation to perform."),
@@ -214,14 +214,17 @@ func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	if !dryRun {
-		sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
-		if err != nil {
-			return mcplib.NewToolResultError(err.Error()), nil
-		}
-		if err := mission.CreatePipelineMissions(h.missionStore, sources, p, contracts, now); err != nil {
-			return mcplib.NewToolResultError(err.Error()), nil
-		}
+	sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
+	}
+	if dryRun {
+		err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts)
+	} else {
+		err = mission.CreatePipelineMissions(h.missionStore, sources, p, contracts, now)
+	}
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	return jsonResult(instantiated(p, contracts, dryRun))
 }

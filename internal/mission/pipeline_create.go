@@ -72,14 +72,55 @@ func unresolvedStages(p *Pipeline, params PipelineParams) error {
 	return nil
 }
 
+// CheckPipelineMissions runs, for every stage, the checks Store.Create runs
+// before it writes: evaluator resolution, contract validation, archetype
+// constraints, self-verification, and the write-set overlap scan against the
+// missions already open. Nothing is stored and no mission ID is allocated. A
+// failure names the first stage that fails. Stages of one run never conflict
+// with each other, because they share the pipeline ID.
+func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract) error {
+	if err := sources.Validate(); err != nil {
+		return fmt.Errorf("pipeline instantiate: %w", err)
+	}
+	// Stand-in IDs make each contract well-formed without drawing from the
+	// counter.
+	standIn := make([]string, len(contracts))
+	for i := range contracts {
+		standIn[i] = fmt.Sprintf("m-1970-01-01-%03d", i+1)
+	}
+	for i, c := range contracts {
+		staged := *c
+		staged.MissionID = standIn[i]
+		var err error
+		if staged.DependsOn, err = upstreamOf(p, i, standIn); err != nil {
+			return err
+		}
+		hash, err := pinEvaluator(staged.Evaluator.Handle, sources)
+		if err != nil {
+			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
+		}
+		staged.Evaluator.Hash = hash
+		if err := ms.CheckCreate(&staged); err != nil {
+			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
+		}
+	}
+	return nil
+}
+
 // CreatePipelineMissions stores the contracts ExpandPipeline returned, in
 // stage order, through the same create path as `mission create`: evaluator
 // pinning, write-set overlap and archetype checks run per stage. Each
 // stage's DependsOn is re-derived from InputsFrom once the upstream
-// mission has its server-assigned ID. A failing stage leaves the earlier
-// stages stored; Store.Create is the only gate that can fail after the
-// expansion succeeded.
+// mission has its server-assigned ID.
+//
+// CheckPipelineMissions runs first, for every stage, so a stage the store
+// would refuse leaves nothing behind. Store.Create still runs its own checks
+// and has the last word; only a mission stored by someone else between the
+// two can make a later stage fail after earlier ones were stored.
 func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, now time.Time) error {
+	if err := CheckPipelineMissions(ms, sources, p, contracts); err != nil {
+		return err
+	}
 	for i, c := range contracts {
 		// ApplyServerFields overwrites MissionID, timestamps and hash, and
 		// does not set Pipeline, so carry it across.
@@ -89,20 +130,13 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 		}
 		c.Pipeline = pipeline
 
-		c.DependsOn = nil
-		if from := p.Stages[i].InputsFrom; from != "" {
-			found := false
-			for j := 0; j < i; j++ {
-				if p.Stages[j].Name == from {
-					c.DependsOn = []string{contracts[j].MissionID}
-					found = true
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("pipeline instantiate: stage %q references unknown upstream stage %q via inputs_from",
-					p.Stages[i].Name, from)
-			}
+		ids := make([]string, i)
+		for j := range ids {
+			ids[j] = contracts[j].MissionID
+		}
+		var err error
+		if c.DependsOn, err = upstreamOf(p, i, ids); err != nil {
+			return err
 		}
 
 		if err := ms.Create(c); err != nil {
@@ -111,6 +145,23 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 		}
 	}
 	return nil
+}
+
+// upstreamOf returns the mission ID stage i waits on: the ID in ids of the
+// earlier stage its inputs_from names. ids holds the IDs of stages 0..i-1. A
+// stage with no inputs_from waits on nothing.
+func upstreamOf(p *Pipeline, i int, ids []string) ([]string, error) {
+	from := p.Stages[i].InputsFrom
+	if from == "" {
+		return nil, nil
+	}
+	for j := 0; j < i; j++ {
+		if p.Stages[j].Name == from {
+			return []string{ids[j]}, nil
+		}
+	}
+	return nil, fmt.Errorf("pipeline instantiate: stage %q references unknown upstream stage %q via inputs_from",
+		p.Stages[i].Name, from)
 }
 
 // WriteSetNotes names every stage whose write_set grew during template
