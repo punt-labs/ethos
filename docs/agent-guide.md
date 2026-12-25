@@ -331,7 +331,7 @@ machine-readable form.
 
 ### MCP Tools
 
-When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 15 tools (two are deprecated aliases). Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enable` and `disable` are deprecated aliases of `enablement`, kept for older plugins; `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
+When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 17 tools (two are deprecated aliases). Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enable` and `disable` are deprecated aliases of `enablement`, kept for older plugins; `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
 
 **All tools use a consolidated `method` parameter:**
 
@@ -345,7 +345,8 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `ext` | get, set, del, list | `handle`, `namespace`, `key`, `value` |
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
-| `mission` | create, show, list, close, reflect, reflections, advance, result, results, log | `mission_id`, `contract`, `reflection`, `result`, `status` |
+| `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget` |
+| `pipeline` | list, show, instantiate | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
 | `doctor` | *(none — standalone)* | *(none)* |
@@ -357,6 +358,24 @@ Call mcp__plugin_ethos_self__identity with method="get", handle="mal"
 ```
 
 Returns JSON with all core fields, resolved attribute content (`writing_style_content`, `personality_content`, `talent_contents`), and the `ext` map. Pass `reference: true` for slugs only.
+
+**Example — dispatch one mission without writing YAML:**
+
+```text
+Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
+  evaluator="djb", write_set=["internal/widget/"], criteria=["make check passes"]
+```
+
+`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`) and `budget` (default 2) are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
+
+**Example — instantiate a pipeline:**
+
+```text
+Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard",
+  leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
+```
+
+`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage; `dry_run=true` returns the plan and creates nothing. Before any mission is created it checks only `id`, that each stage has a worker and an evaluator, and `vars`. Contract validation, write-set overlap and evaluator pinning run per stage as each is stored, so a failure at a later stage leaves the earlier stages stored; abandon them before retrying. `dry_run` runs only the first group of checks, so it can succeed where `instantiate` then fails. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator` and `id` must be strings.
 
 ## Session Roster
 

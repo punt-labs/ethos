@@ -964,8 +964,8 @@ func init() {
 	missionDispatchCmd.Flags().StringArrayVar(&dispatchCriteria, "criteria", nil, "Success criterion (repeatable; pass once per criterion, commas preserved) (required)")
 	missionDispatchCmd.Flags().StringVar(&dispatchContext, "context", "", "Free-text context")
 	missionDispatchCmd.Flags().StringVar(&dispatchTicket, "ticket", "", "Ticket/bead ID")
-	missionDispatchCmd.Flags().StringVar(&dispatchType, "type", "implement", "Archetype type")
-	missionDispatchCmd.Flags().IntVar(&dispatchBudget, "budget", 2, "Round budget")
+	missionDispatchCmd.Flags().StringVar(&dispatchType, "type", mission.DefaultDispatchType, "Archetype type")
+	missionDispatchCmd.Flags().IntVar(&dispatchBudget, "budget", mission.DefaultDispatchBudget, "Round budget")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -2215,17 +2215,17 @@ func runMissionDispatch() error {
 	if err != nil {
 		return fmt.Errorf("mission dispatch: %w", err)
 	}
-	c := mission.Contract{
-		Leader:          leader,
-		Worker:          dispatchWorker,
-		Evaluator:       mission.Evaluator{Handle: dispatchEvaluator},
-		WriteSet:        splitPathFlag("write-set", dispatchWriteSet),
-		ExtractInto:     splitPathFlag("extract-into", dispatchExtractInto),
-		SuccessCriteria: append([]string{}, dispatchCriteria...),
-		Context:         dispatchContext,
-		Type:            dispatchType,
-		Inputs:          mission.Inputs{Ticket: dispatchTicket},
-		Budget:          mission.Budget{Rounds: dispatchBudget, ReflectionAfterEach: true},
+	spec := mission.DispatchSpec{
+		Leader:      leader,
+		Worker:      dispatchWorker,
+		Evaluator:   dispatchEvaluator,
+		WriteSet:    splitPathFlag("write-set", dispatchWriteSet),
+		ExtractInto: splitPathFlag("extract-into", dispatchExtractInto),
+		Criteria:    dispatchCriteria,
+		Context:     dispatchContext,
+		Type:        dispatchType,
+		Ticket:      dispatchTicket,
+		Budget:      dispatchBudget,
 	}
 
 	ms := missionStoreForCreate()
@@ -2234,12 +2234,11 @@ func runMissionDispatch() error {
 	if err != nil {
 		return fmt.Errorf("mission dispatch: %w", err)
 	}
-	if err := ms.ApplyServerFields(&c, time.Now(), sources); err != nil {
+	created, err := mission.Dispatch(ms, sources, spec, time.Now())
+	if err != nil {
 		return fmt.Errorf("mission dispatch: %w", err)
 	}
-	if err := ms.Create(&c); err != nil {
-		return fmt.Errorf("mission dispatch: %w", err)
-	}
+	c := *created
 	bindDispatchedMission("dispatch", c.MissionID, c.Worker)
 
 	if jsonOutput {
@@ -2523,24 +2522,14 @@ func resolveLeader() (string, error) {
 // understood. The value is still accepted — a false alarm costs a
 // glance, a silent extra claim costs another mission its write_set.
 func splitPathFlag(flag, value string) []string {
-	entries := mission.SplitPathList(value)
-	if len(entries) > 1 {
-		fmt.Fprintf(os.Stderr, "ethos: mission dispatch: --%s split into %d entries: %s\n",
-			flag, len(entries), quoteEntries(entries))
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	entries, notes := mission.SplitPaths("--"+flag, []string{value})
+	for _, n := range notes {
+		fmt.Fprintf(os.Stderr, "ethos: mission dispatch: %s\n", n)
 	}
 	return entries
-}
-
-// quoteEntries renders a path list so the split is visible. Joining on
-// a space reproduced the operator's input verbatim — `--write-set "zz
-// space/dir.md"` reported `zz space/dir.md`, which reads as the single
-// path they meant rather than the two they got (rsc on PR #415).
-func quoteEntries(entries []string) string {
-	quoted := make([]string, len(entries))
-	for i, e := range entries {
-		quoted[i] = strconv.Quote(e)
-	}
-	return strings.Join(quoted, ", ")
 }
 
 // runMissionLint handles `ethos mission lint <contract.yaml>`.

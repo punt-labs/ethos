@@ -103,7 +103,7 @@ number of review rounds allowed.
 | Symlink rejection | Mission files and lock paths that are symbolic links are refused |
 | Depth limits | `max_delegation_depth` limits how deeply delegations can nest |
 | Mission queries | `ethos find missions` filters closed missions by date, worker and status |
-| Integration | CLI, MCP server (15 tools), and plain files that other tools read; biff, vox, beadle and quarry use ethos identities when it is installed |
+| Integration | CLI, MCP server (17 tools), and plain files that other tools read; biff, vox, beadle and quarry use ethos identities when it is installed |
 | Automatic storage upgrade | Converts older store layouts the first time any command, hook or MCP call runs; `ethos doctor` reports the result in its `Storage` row. See [Storage Layout](docs/storage-layout.md). |
 
 ## What It Looks Like

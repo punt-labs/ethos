@@ -1554,3 +1554,73 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 		}
 	})
 }
+
+const underscoredPipelineYAML = `name: %s
+description: "File name is not the slug"
+stages:
+  - name: s1
+    archetype: implement
+`
+
+// A file name only has to be safe to join onto the directory. Files that
+// loaded before the name check existed, such as quick_fix.yaml, must load.
+func TestPipelineStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
+	global := t.TempDir()
+	writePipelineFile(t, global, "quick_fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
+	writePipelineFile(t, global, "my_pipe", fmt.Sprintf(underscoredPipelineYAML, "my-pipe"))
+	s := NewPipelineStore("", global)
+
+	for _, file := range []string{"quick_fix", "my_pipe"} {
+		p, err := s.Load(file)
+		if err != nil {
+			t.Fatalf("Load(%q): %v", file, err)
+		}
+		if p.Name == "" {
+			t.Errorf("Load(%q): empty pipeline name", file)
+		}
+		if !s.Exists(file) {
+			t.Errorf("Exists(%q) = false for a file that loads", file)
+		}
+	}
+}
+
+// A refused name is its own error: reporting "not found" for a file that
+// exists, or could, sends the caller looking in the wrong place.
+func TestPipelineStore_RefusedNameIsNotReportedNotFound(t *testing.T) {
+	s := NewPipelineStore("", t.TempDir())
+	for _, name := range []string{"", ".", "..", ".hidden", "a/b", `a\b`, "../x", "a\x00b"} {
+		_, err := s.Load(name)
+		if err == nil {
+			t.Errorf("Load(%q): want an error", name)
+			continue
+		}
+		if !errors.Is(err, ErrInvalidName) {
+			t.Errorf("Load(%q) = %v, want ErrInvalidName", name, err)
+		}
+		if errors.Is(err, ErrPipelineNotFound) {
+			t.Errorf("Load(%q) = %v, must not wrap ErrPipelineNotFound", name, err)
+		}
+	}
+}
+
+// Whatever List prints, Load must be able to show.
+func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
+	global := t.TempDir()
+	writePipelineFile(t, global, "quick_fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
+	writePipelineFile(t, global, ".hidden", fmt.Sprintf(underscoredPipelineYAML, "hidden"))
+	writePipelineFile(t, global, "plain", fmt.Sprintf(underscoredPipelineYAML, "plain"))
+	s := NewPipelineStore("", global)
+
+	names, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 {
+		t.Fatalf("List() = %v, want quick_fix and plain only", names)
+	}
+	for _, n := range names {
+		if _, err := s.Load(n); err != nil {
+			t.Errorf("listed %q does not load: %v", n, err)
+		}
+	}
+}

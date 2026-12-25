@@ -159,6 +159,9 @@ func (h *Handler) RegisterTools(s *mcpserver.MCPServer) {
 	// Mission tool (if store configured)
 	if h.missionStore != nil {
 		h.addTool(s, h.missionTool(), (*Handler).handleMission)
+		// Pipeline tool: same store, named so a deferred-tool listing says
+		// what it is for.
+		h.addTool(s, h.pipelineTool(), (*Handler).handlePipeline)
 	}
 	// ADR tool (if store configured)
 	if h.adrStore != nil {
@@ -748,6 +751,22 @@ func stringArgStrict(req mcplib.CallToolRequest, key string) (string, error) {
 		return "", fmt.Errorf("%s must be a string, got %T", key, v)
 	}
 	return s, nil
+}
+
+// boolArgStrict reads a boolean argument, erroring when the key is present
+// but is not a JSON boolean. boolArg also accepts "true" and "1"; a flag
+// that gates a write must not guess, so "yes" or 1 is refused rather than
+// read as false.
+func boolArgStrict(req mcplib.CallToolRequest, key string) (bool, error) {
+	v, ok := req.GetArguments()[key]
+	if !ok {
+		return false, nil
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be a boolean, got %T", key, v)
+	}
+	return b, nil
 }
 
 // stringListArg reads a list-of-string argument, erroring when the key is

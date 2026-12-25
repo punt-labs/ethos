@@ -77,6 +77,9 @@ func (s *ArchetypeStore) Load(name string) (*Archetype, error) {
 // require_delegated_worker check, ethos-e05k) needs this; Load alone only
 // says what resolved, not from where.
 func (s *ArchetypeStore) LoadLayer(name string) (*Archetype, string, error) {
+	if err := checkFileName("archetype", name); err != nil {
+		return nil, "", err
+	}
 	if s.repo != "" {
 		a, err := loadArchetype(s.repo, name)
 		if err == nil {
@@ -170,6 +173,9 @@ func (s *ArchetypeStore) List() ([]string, error) {
 // Exists reports whether an archetype with the given name exists in
 // either layer.
 func (s *ArchetypeStore) Exists(name string) bool {
+	if !ArchetypeNameValid(name) {
+		return false
+	}
 	if s.repo != "" {
 		p := filepath.Join(s.repo, name+".yaml")
 		if _, err := os.Stat(p); err == nil {
@@ -222,7 +228,13 @@ func listDir(dir string) ([]string, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
 			continue
 		}
-		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+		// Load refuses a name that could leave the directory, so a listed
+		// name that Load refuses would be one nobody can show.
+		name := strings.TrimSuffix(e.Name(), ".yaml")
+		if !ArchetypeNameValid(name) {
+			continue
+		}
+		names = append(names, name)
 	}
 	return names, nil
 }

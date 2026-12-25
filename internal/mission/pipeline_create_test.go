@@ -1,0 +1,176 @@
+package mission
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func twoStagePipeline() *Pipeline {
+	return &Pipeline{
+		Name: "p",
+		Stages: []Stage{
+			{Name: "a", Archetype: "implement", WriteSet: []string{"x/a.go"}, SuccessCriteria: []string{"ok"}},
+			{Name: "b", Archetype: "implement", InputsFrom: "a", WriteSet: []string{"x/b.go"}, SuccessCriteria: []string{"ok"}},
+		},
+	}
+}
+
+func TestExpandPipeline_RejectsBadID(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(),
+		PipelineParams{Leader: "claude", Worker: "w", Evaluator: "e", ID: "Bad ID", ArgPrefix: "--"},
+		nil, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `--id "Bad ID"`)
+}
+
+func TestExpandPipeline_MissingWorkerAndEvaluatorNamedTogether(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{Leader: "claude", ArgPrefix: ""}, nil, time.Now())
+	require.Error(t, err)
+	msg := err.Error()
+	assert.Contains(t, msg, `stage "a" has no worker (set stage.worker or pass worker)`)
+	assert.Contains(t, msg, `stage "b" has no evaluator (set stage.evaluator or pass evaluator)`)
+}
+
+func TestExpandPipeline_ArgPrefixShapesText(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{Leader: "claude", ArgPrefix: "--"}, nil, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "pass --worker")
+}
+
+func TestExpandPipeline_StageOverrideSatisfiesDefault(t *testing.T) {
+	p := twoStagePipeline()
+	for i := range p.Stages {
+		p.Stages[i].Worker = "w"
+		p.Stages[i].Evaluator = "e"
+	}
+	got, err := ExpandPipeline(p, PipelineParams{Leader: "claude"}, nil, time.Now())
+	require.NoError(t, err)
+	assert.Len(t, got, 2)
+}
+
+func TestExpandPipeline_InstantiateFailureNamesPipeline(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{Worker: "w", Evaluator: "e"}, nil, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "pipeline instantiate:")
+	assert.Contains(t, err.Error(), "leader is required")
+}
+
+func expandedTwoStage(t *testing.T) (*Pipeline, []*Contract) {
+	t.Helper()
+	p := twoStagePipeline()
+	for i := range p.Stages {
+		p.Stages[i].Budget = &Budget{Rounds: 2, ReflectionAfterEach: true}
+	}
+	contracts, err := ExpandPipeline(p, PipelineParams{Leader: "claude", Worker: "w", Evaluator: "e"}, nil, time.Now())
+	require.NoError(t, err)
+	return p, contracts
+}
+
+func TestCreatePipelineMissions_StoresStagesInOrderWithDependencies(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	require.NoError(t, CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()))
+
+	a, err := s.Load(contracts[0].MissionID)
+	require.NoError(t, err)
+	b, err := s.Load(contracts[1].MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, contracts[0].Pipeline, b.Pipeline, "the pipeline ID survives ApplyServerFields")
+	assert.Empty(t, a.DependsOn)
+	assert.Equal(t, []string{a.MissionID}, b.DependsOn, "b depends on a's server-assigned ID")
+}
+
+func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	p.Stages[1].InputsFrom = "nope"
+	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "b" references unknown upstream stage "nope"`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "only the stage before the failing one is stored")
+}
+
+func TestCreatePipelineMissions_UnresolvableEvaluatorNamesStage(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	err := CreatePipelineMissions(s, sourcesFor("someone-else"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "a"`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Empty(t, ids)
+}
+
+func TestCreatePipelineMissions_WriteSetOverlapNamesStageAndMission(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	// Stages of one pipeline may share files; a stage from another may not.
+	contracts[1].Pipeline = "another-run"
+	contracts[1].WriteSet = []string{"x/a.go"}
+	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "b" (mission m-`)
+	assert.Contains(t, err.Error(), "write_set conflict")
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "stage a stays stored, as documented")
+}
+
+func TestWriteSetNotes(t *testing.T) {
+	stages := []Stage{{Name: "s", WriteSet: []string{"{t}"}}}
+	grew := []*Contract{{WriteSet: []string{"a", "b"}}}
+	notes := WriteSetNotes(stages, grew)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0], `stage "s" write_set expanded to 2 entries: "a", "b"`)
+
+	shrank := []*Contract{{WriteSet: nil}}
+	notes = WriteSetNotes(stages, shrank)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0], "SHRANK from 1 to 0")
+
+	assert.Empty(t, WriteSetNotes(stages, []*Contract{{WriteSet: []string{"a"}}}))
+
+	assert.Empty(t, WriteSetNotes(stages, []*Contract{nil}), "a nil contract is skipped")
+	assert.Empty(t, WriteSetNotes(nil, grew), "a contract with no stage is skipped")
+}
+
+// A name that is not a slug must be refused before any path is built: the
+// canary file sits where "../x" would resolve from the store dir.
+func TestStores_RefuseTraversalNames(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "pipelines"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "archetypes"), 0o755))
+	canary := "name: canary\ndescription: outside the store\nstages:\n  - name: s\n    archetype: implement\n"
+	require.NoError(t, os.WriteFile(filepath.Join(root, "canary.yaml"), []byte(canary), 0o644))
+
+	ps := NewPipelineStore(root, "")
+	as := NewArchetypeStore(root, "")
+	for _, name := range []string{"../canary", "../../" + filepath.Base(root) + "/canary", "a/b", `a\b`, "", "Upper", ".hidden"} {
+		_, err := ps.Load(name)
+		require.Error(t, err, "pipeline Load(%q)", name)
+		assert.False(t, ps.Exists(name), "pipeline Exists(%q)", name)
+		_, err = as.Load(name)
+		require.Error(t, err, "archetype Load(%q)", name)
+		_, _, err = as.LoadLayer(name)
+		require.Error(t, err, "archetype LoadLayer(%q)", name)
+		assert.False(t, as.Exists(name), "archetype Exists(%q)", name)
+	}
+}
+
+func TestDispatchSpec_ValidateRejectsTraversalType(t *testing.T) {
+	d := DispatchSpec{Worker: "w", Evaluator: "e", WriteSet: []string{"a/"}, Criteria: []string{"c"}, Type: "../../tmp/x"}
+	err := d.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "type")
+	d.Type = "implement"
+	require.NoError(t, d.Validate())
+	d.Type = ""
+	require.NoError(t, d.Validate(), "an empty type means the default")
+}

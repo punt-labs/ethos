@@ -1,0 +1,626 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/punt-labs/ethos/v4/internal/hook"
+	"github.com/punt-labs/ethos/v4/internal/mission"
+
+	"github.com/mark3labs/mcp-go/client"
+	mcplib "github.com/mark3labs/mcp-go/mcp"
+	mcpserver "github.com/mark3labs/mcp-go/server"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// testPipelineYAML is a two-stage pipeline: verify depends on build, and
+// the two write_sets are disjoint so the stages never conflict with each
+// other.
+const testPipelineYAML = `name: ship
+description: Build then verify, for the MCP tool tests
+stages:
+  - name: build
+    archetype: implement
+    budget:
+      rounds: 2
+      reflection_after_each: true
+    write_set:
+      - "{target}/build.go"
+    success_criteria:
+      - builds
+  - name: verify
+    archetype: implement
+    budget:
+      rounds: 2
+      reflection_after_each: true
+    inputs_from: build
+    write_set:
+      - "{target}/verify.go"
+    success_criteria:
+      - verified
+`
+
+// pipelineClient registers h's tools on a server and returns a client
+// connected to it, so tests go through the wire protocol the agent uses
+// and not through handler methods.
+func pipelineClient(t *testing.T, h *Handler) *client.Client {
+	t.Helper()
+	srv := mcpserver.NewMCPServer("test", "0.0.0", mcpserver.WithToolCapabilities(true))
+	h.RegisterTools(srv)
+	c, err := client.NewInProcessClient(srv)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = c.Close() })
+	ctx := context.Background()
+	require.NoError(t, c.Start(ctx))
+	init := mcplib.InitializeRequest{}
+	init.Params.ProtocolVersion = mcplib.LATEST_PROTOCOL_VERSION
+	init.Params.ClientInfo = mcplib.Implementation{Name: "test", Version: "0.0.0"}
+	_, err = c.Initialize(ctx, init)
+	require.NoError(t, err)
+	return c
+}
+
+// callVia calls tool through c and returns the result text and IsError.
+func callVia(t *testing.T, c *client.Client, tool string, args map[string]any) (string, bool) {
+	t.Helper()
+	req := mcplib.CallToolRequest{}
+	req.Params.Name = tool
+	req.Params.Arguments = args
+	res, err := c.CallTool(context.Background(), req)
+	if err != nil {
+		// An unknown tool surfaces as a protocol error; report it as a failure
+		// result so tests can assert on the message.
+		return err.Error(), true
+	}
+	require.NotEmpty(t, res.Content)
+	tc, ok := res.Content[0].(mcplib.TextContent)
+	require.True(t, ok, "expected TextContent, got %T", res.Content[0])
+	return tc.Text, res.IsError
+}
+
+// pipelineFixture is a handler whose HOME holds the test pipeline in the
+// global layer (the layer `ethos mission pipeline` reads outside a repo).
+func pipelineFixture(t *testing.T) (*Handler, *client.Client) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ship.yaml"), []byte(testPipelineYAML), 0o644))
+	h := testHandlerWithMissions(t)
+	return h, pipelineClient(t, h)
+}
+
+func TestPipelineTool_Registered(t *testing.T) {
+	_, c := pipelineFixture(t)
+	tools, err := c.ListTools(context.Background(), mcplib.ListToolsRequest{})
+	require.NoError(t, err)
+	var names []string
+	for _, tool := range tools.Tools {
+		names = append(names, tool.Name)
+	}
+	assert.Contains(t, names, "pipeline")
+}
+
+func TestPipelineTool_List(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	var got struct {
+		Pipelines []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Stages      int    `json:"stages"`
+		} `json:"pipelines"`
+		Warnings []string `json:"warnings"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Pipelines, 1)
+	assert.Equal(t, "ship", got.Pipelines[0].Name)
+	assert.Equal(t, 2, got.Pipelines[0].Stages)
+	assert.Contains(t, got.Pipelines[0].Description, "Build then verify")
+	assert.Empty(t, got.Warnings)
+}
+
+func TestPipelineTool_ListReportsBrokenPipeline(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ship.yaml"), []byte(testPipelineYAML), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "broken.yaml"), []byte("name: [unclosed\n"), 0o644))
+	c := pipelineClient(t, testHandlerWithMissions(t))
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	var got struct {
+		Pipelines []struct{ Name string } `json:"pipelines"`
+		Warnings  []string                `json:"warnings"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Pipelines, 1, "the good pipeline still lists")
+	require.Len(t, got.Warnings, 1, "the broken one is named, not dropped silently")
+	assert.Contains(t, got.Warnings[0], "broken")
+}
+
+func TestPipelineTool_Show(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	require.False(t, isErr, text)
+	var p mission.Pipeline
+	require.NoError(t, json.Unmarshal([]byte(text), &p))
+	assert.Equal(t, "ship", p.Name)
+	require.Len(t, p.Stages, 2)
+	assert.Equal(t, "verify", p.Stages[1].Name)
+	assert.Equal(t, "build", p.Stages[1].InputsFrom)
+}
+
+func TestPipelineTool_ShowUnknown(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "nope"})
+	assert.True(t, isErr)
+	assert.Contains(t, text, "nope")
+}
+
+func TestPipelineTool_ShowRequiresName(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show"})
+	assert.True(t, isErr)
+	assert.Contains(t, text, "name")
+}
+
+func TestPipelineTool_UnknownMethod(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "frobnicate"})
+	assert.True(t, isErr)
+	assert.Contains(t, text, "frobnicate")
+}
+
+// wireInstantiate is the wire shape of pipeline instantiate.
+type wireInstantiate struct {
+	Pipeline string `json:"pipeline"`
+	DryRun   bool   `json:"dry_run"`
+	Missions []struct {
+		Stage     string   `json:"stage"`
+		ID        string   `json:"id"`
+		Type      string   `json:"type"`
+		DependsOn []string `json:"depends_on"`
+	} `json:"missions"`
+	Warnings []string `json:"warnings"`
+}
+
+func instantiateArgs(extra map[string]any) map[string]any {
+	args := map[string]any{
+		"method":    "instantiate",
+		"name":      "ship",
+		"leader":    "claude",
+		"worker":    "bwk",
+		"evaluator": "djb",
+		"vars":      map[string]any{"target": "pkg/widget"},
+	}
+	for k, v := range extra {
+		args[k] = v
+	}
+	return args
+}
+
+func TestPipelineTool_InstantiateCreatesMissions(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "ship-test-1"}))
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "ship-test-1", got.Pipeline)
+	assert.False(t, got.DryRun)
+	require.Len(t, got.Missions, 2)
+	assert.Equal(t, "build", got.Missions[0].Stage)
+	assert.Equal(t, "verify", got.Missions[1].Stage)
+	assert.Equal(t, []string{got.Missions[0].ID}, got.Missions[1].DependsOn,
+		"verify must depend on build's server-assigned mission ID")
+
+	for _, m := range got.Missions {
+		c, err := h.missionStore.Load(m.ID)
+		require.NoError(t, err, "mission %s must be stored", m.ID)
+		assert.Equal(t, "ship-test-1", c.Pipeline)
+		assert.Equal(t, "bwk", c.Worker)
+		assert.Equal(t, "claude", c.Leader)
+		assert.NotEmpty(t, c.Evaluator.Hash, "evaluator must be pinned")
+	}
+	first, err := h.missionStore.Load(got.Missions[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pkg/widget/build.go"}, first.WriteSet)
+}
+
+func TestPipelineTool_InstantiateDryRunCreatesNothing(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.True(t, got.DryRun)
+	require.Len(t, got.Missions, 2)
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids, "dry_run must not create missions")
+}
+
+func TestPipelineTool_InstantiateMissingWorkerCreatesNothing(t *testing.T) {
+	h, c := pipelineFixture(t)
+	args := instantiateArgs(nil)
+	delete(args, "worker")
+	text, isErr := callVia(t, c, "pipeline", args)
+	assert.True(t, isErr)
+	assert.Contains(t, text, "no worker")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestPipelineTool_InstantiateRequiresLeader(t *testing.T) {
+	_, c := pipelineFixture(t)
+	args := instantiateArgs(nil)
+	delete(args, "leader")
+	text, isErr := callVia(t, c, "pipeline", args)
+	assert.True(t, isErr)
+	assert.Contains(t, text, "leader")
+}
+
+func TestPipelineTool_InstantiateRejectsBadID(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "Bad ID!"}))
+	assert.True(t, isErr)
+	assert.Contains(t, text, "id")
+}
+
+func TestPipelineTool_InstantiateRefusesWriteSetOverlap(t *testing.T) {
+	h, c := pipelineFixture(t)
+	// An existing open mission already claims the first stage's file.
+	_, isErr := callVia(t, c, "mission", map[string]any{
+		"method":    "dispatch",
+		"worker":    "bwk",
+		"evaluator": "djb",
+		"write_set": []any{"pkg/widget/build.go"},
+		"criteria":  []any{"holds the claim"},
+	})
+	require.False(t, isErr)
+	before, err := h.missionStore.List()
+	require.NoError(t, err)
+
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(nil))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "build.go")
+	after, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "an overlapping first stage must leave no new mission")
+}
+
+// dispatchArgs is a minimal valid mission dispatch.
+func dispatchArgs(extra map[string]any) map[string]any {
+	args := map[string]any{
+		"method":    "dispatch",
+		"worker":    "bwk",
+		"evaluator": "djb",
+		"write_set": []any{"internal/widget/"},
+		"criteria":  []any{"make check passes", "the widget works"},
+	}
+	for k, v := range extra {
+		args[k] = v
+	}
+	return args
+}
+
+func TestMissionTool_DispatchCreatesMission(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{
+		"context": "why this exists",
+		"ticket":  "PL-1",
+		"budget":  3,
+	}))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.NotEmpty(t, got.MissionID)
+	assert.Equal(t, "bwk", got.Worker)
+	assert.Equal(t, "djb", got.Evaluator.Handle)
+	assert.NotEmpty(t, got.Evaluator.Hash, "evaluator must be pinned")
+	assert.Equal(t, []string{"internal/widget/"}, got.WriteSet)
+	assert.Equal(t, []string{"make check passes", "the widget works"}, got.SuccessCriteria)
+	assert.Equal(t, "why this exists", got.Context)
+	assert.Equal(t, "PL-1", got.Inputs.Ticket)
+	assert.Equal(t, 3, got.Budget.Rounds)
+	assert.True(t, got.Budget.ReflectionAfterEach)
+	assert.Equal(t, "implement", got.Type, "type defaults to implement as in the CLI")
+
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, got.MissionID, stored.MissionID)
+}
+
+func TestMissionTool_DispatchDefaultsBudget(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, 2, got.Budget.Rounds, "budget defaults to 2 rounds as in the CLI")
+}
+
+func TestMissionTool_DispatchRequiredFields(t *testing.T) {
+	for _, missing := range []string{"worker", "evaluator", "write_set", "criteria"} {
+		t.Run(missing, func(t *testing.T) {
+			_, c := pipelineFixture(t)
+			args := dispatchArgs(nil)
+			delete(args, missing)
+			text, isErr := callVia(t, c, "mission", args)
+			assert.True(t, isErr)
+			assert.Contains(t, text, missing)
+		})
+	}
+}
+
+// TestMissionTool_DispatchRejectsWrongTypes: a present argument of the
+// wrong type is an error naming it, never a silent default.
+func TestMissionTool_DispatchRejectsWrongTypes(t *testing.T) {
+	tests := []struct {
+		name string
+		arg  string
+		val  any
+		want string
+	}{
+		{"worker", "worker", 7, "worker"},
+		{"type", "type", true, "type"},
+		{"write_set", "write_set", "internal/widget/", "write_set"},
+		{"criteria", "criteria", map[string]any{"a": "b"}, "criteria"},
+		{"budget string", "budget", "3", "budget must be a whole number"},
+		{"budget fraction", "budget", 2.5, "budget must be a whole number"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{tt.arg: tt.val}))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, tt.want)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids, "a refused dispatch must create nothing")
+		})
+	}
+}
+
+func TestMissionTool_DispatchUnknownEvaluatorCreatesNothing(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"evaluator": "no-such-handle"}))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "no-such-handle")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestMissionTool_DispatchWithoutRoleStore(t *testing.T) {
+	h := testHandlerWithMissions(t)
+	h.roles = nil
+	c := pipelineClient(t, h)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	assert.True(t, isErr, text)
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestMissionTool_DispatchLeaderFromRepoConfig(t *testing.T) {
+	h, c, _ := repoPipelineFixture(t, "agent: jim\n")
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "jim", got.Leader, "the leader is the repo's configured agent, as in the CLI")
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, "jim", stored.Leader)
+}
+
+func TestMissionTool_DispatchUnreadableRepoConfig(t *testing.T) {
+	h, c, _ := repoPipelineFixture(t, "agent: [unclosed\n")
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "resolving the leader from the repo config")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestMissionTool_DispatchBindsNextSpawn(t *testing.T) {
+	const sess = "sess-mcp-dispatch-bind"
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ETHOS_SESSION", sess)
+	h := testHandlerWithSessions(t)
+	seedSessionRoster(t, h.sessionStore, sess)
+	c := pipelineClient(t, h)
+
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+
+	pending, _, err := mission.ReadDispatchPending(filepath.Join(home, ".punt-labs", "ethos"), sess)
+	require.NoError(t, err)
+	require.Len(t, pending, 1, "dispatch must stage a pending entry for the worker's spawn")
+	assert.Equal(t, got.MissionID, pending[0].MissionID)
+	assert.Equal(t, "bwk", pending[0].Worker)
+}
+
+// formatWire runs a real tool result through the PostToolUse formatter, so
+// the formatter is tested against the shape the handler actually emits.
+func formatWire(t *testing.T, tool, method, result string) (summary, ctx string) {
+	t.Helper()
+	payload, err := json.Marshal(map[string]any{
+		"tool_name":     "mcp__plugin_ethos_self__" + tool,
+		"tool_input":    map[string]any{"method": method},
+		"tool_response": []any{map[string]any{"text": result}},
+	})
+	require.NoError(t, err)
+	var buf bytes.Buffer
+	require.NoError(t, hook.HandleFormatOutput(bytes.NewReader(payload), &buf))
+	var out struct {
+		HookSpecificOutput struct {
+			UpdatedMCPToolOutput string `json:"updatedMCPToolOutput"`
+			AdditionalContext    string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &out))
+	return out.HookSpecificOutput.UpdatedMCPToolOutput, out.HookSpecificOutput.AdditionalContext
+}
+
+func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
+	_, c := pipelineFixture(t)
+
+	list, _ := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	summary, ctx := formatWire(t, "pipeline", "list", list)
+	assert.Equal(t, "1 pipeline", summary)
+	assert.Contains(t, ctx, "ship")
+
+	show, _ := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	summary, ctx = formatWire(t, "pipeline", "show", show)
+	assert.Equal(t, "Pipeline ship (2 stages)", summary)
+	assert.Contains(t, ctx, "inputs_from: build")
+
+	plan, _ := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	summary, ctx = formatWire(t, "pipeline", "instantiate", plan)
+	assert.Contains(t, summary, "Dry run pipeline")
+	assert.Contains(t, ctx, "verify")
+
+	disp, _ := callVia(t, c, "mission", dispatchArgs(nil))
+	summary, ctx = formatWire(t, "mission", "dispatch", disp)
+	assert.Contains(t, summary, "Dispatched m-")
+	assert.Contains(t, ctx, "bwk")
+}
+
+// TestPipelineTool_NotRegisteredWithoutMissionStore: handlePipeline reads
+// h.missionStore unguarded because RegisterTools offers the tool only when
+// the store exists.
+func TestPipelineTool_NotRegisteredWithoutMissionStore(t *testing.T) {
+	c := pipelineClient(t, testHandler(t))
+	tools, err := c.ListTools(context.Background(), mcplib.ListToolsRequest{})
+	require.NoError(t, err)
+	for _, tool := range tools.Tools {
+		assert.NotEqual(t, "pipeline", tool.Name)
+	}
+}
+
+func TestPipelineTool_InstantiateRejectsMalformedVars(t *testing.T) {
+	tests := []struct {
+		name string
+		vars any
+		want string
+	}{
+		{"not an object", "target=pkg/widget", "vars must be an object"},
+		{"non-string value", map[string]any{"target": 7}, `vars["target"] must be a string`},
+		{"empty key", map[string]any{"": "x"}, "empty key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"vars": tt.vars}))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, tt.want)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids, "a malformed var must create nothing")
+		})
+	}
+}
+
+// repoPipelineFixture is a handler whose mission store is bound to a
+// repository whose .punt-labs/ethos.yaml holds config (omitted when empty)
+// and whose repo layer carries the test pipeline.
+func repoPipelineFixture(t *testing.T, config string) (*Handler, *client.Client, string) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	repo := testRepoRoot(t)
+	dir := filepath.Join(repo, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ship.yaml"), []byte(testPipelineYAML), 0o644))
+	if config != "" {
+		require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"), []byte(config), 0o644))
+	}
+	h := testHandlerWithMissions(t)
+	h.missionStore = h.missionStore.WithRepoRoot(repo)
+	t.Cleanup(func() { h.missionStore = h.missionStore.WithRepoRoot("") })
+	return h, pipelineClient(t, h), repo
+}
+
+func TestPipelineTool_ReadsTheRepoLayer(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "")
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"ship"`, "a pipeline in the repo's .punt-labs/ethos/pipelines must list")
+
+	text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Len(t, got.Missions, 2)
+}
+
+// TestPipelineTool_UnreadableRepoConfig: every method names the repository
+// problem rather than falling back to the global layer, which would show a
+// different set of pipelines than the CLI does in the same repo.
+func TestPipelineTool_UnreadableRepoConfig(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "agent: [unclosed\n")
+	for name, args := range map[string]map[string]any{
+		"list":        {"method": "list"},
+		"show":        {"method": "show", "name": "ship"},
+		"instantiate": instantiateArgs(nil),
+	} {
+		text, isErr := callVia(t, c, "pipeline", args)
+		assert.True(t, isErr, "%s: %s", name, text)
+		assert.Contains(t, text, "reading repository config", name)
+	}
+}
+
+func TestPipelineTool_UnresolvableBundle(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "active_bundle: no-such-bundle\n")
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "bundle resolution failed")
+}
+
+func TestPipelineTool_EthosDirNotADirectory(t *testing.T) {
+	h, c, repo := repoPipelineFixture(t, "")
+	require.NoError(t, os.RemoveAll(filepath.Join(repo, ".punt-labs", "ethos")))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", "ethos"), []byte("x"), 0o644))
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "locating .punt-labs/ethos")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestPipelineTool_RefusesTraversalNames(t *testing.T) {
+	h, c := pipelineFixture(t)
+	// A readable pipeline above the store dir: the global pipelines dir is
+	// <home>/.punt-labs/ethos/pipelines, so ../canary resolves beside it.
+	home := os.Getenv("HOME")
+	canary := filepath.Join(home, ".punt-labs", "ethos", "canary.yaml")
+	require.NoError(t, os.WriteFile(canary, []byte(testPipelineYAML), 0o644))
+
+	for _, bad := range []string{"../canary", "../../../../../../../../tmp/x"} {
+		text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": bad})
+		assert.True(t, isErr, "show %q: %s", bad, text)
+		text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"name": bad}))
+		assert.True(t, isErr, "instantiate %q: %s", bad, text)
+		text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{"type": bad}))
+		assert.True(t, isErr, "dispatch type %q: %s", bad, text)
+	}
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids, "a refused name must create nothing")
+}

@@ -70,6 +70,9 @@ func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Pipeli
 
 // Load reads a pipeline by name. Checks repo, then bundle, then global.
 func (s *PipelineStore) Load(name string) (*Pipeline, error) {
+	if err := checkFileName("pipeline", name); err != nil {
+		return nil, err
+	}
 	for _, dir := range []string{s.repo, s.bundle, s.global} {
 		if dir == "" {
 			continue
@@ -107,6 +110,9 @@ func (s *PipelineStore) List() ([]string, error) {
 
 // Exists reports whether a pipeline with the given name exists in any layer.
 func (s *PipelineStore) Exists(name string) bool {
+	if checkFileName("pipeline", name) != nil {
+		return false
+	}
 	for _, dir := range []string{s.repo, s.bundle, s.global} {
 		if dir == "" {
 			continue
@@ -179,7 +185,13 @@ func listPipelineDir(dir string) ([]string, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
 			continue
 		}
-		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+		// Load refuses a name that could leave the directory, so a listed
+		// name that Load refuses would be one nobody can show.
+		name := strings.TrimSuffix(e.Name(), ".yaml")
+		if checkFileName("pipeline", name) != nil {
+			continue
+		}
+		names = append(names, name)
 	}
 	return names, nil
 }
