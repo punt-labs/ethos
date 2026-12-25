@@ -72,14 +72,28 @@ func dispatchSpec() DispatchSpec {
 	}
 }
 
-func TestDispatch_DefaultsTypeAndBudget(t *testing.T) {
+func TestDispatch_DefaultsType(t *testing.T) {
 	s := testStore(t)
 	spec := dispatchSpec()
-	spec.Type, spec.Budget = "", 0
+	spec.Type = ""
 	got, err := Dispatch(s, sourcesFor("djb"), spec, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, DefaultDispatchType, got.Type)
-	assert.Equal(t, DefaultDispatchBudget, got.Budget.Rounds)
+}
+
+// A zero budget is a value, not an omission: the CLI flag and the MCP
+// argument apply the default when the caller leaves it out, so a zero that
+// reaches Dispatch was asked for and must fail the one-round minimum.
+func TestDispatch_ZeroBudgetIsRefused(t *testing.T) {
+	s := testStore(t)
+	spec := dispatchSpec()
+	spec.Budget = 0
+	_, err := Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "budget.rounds")
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids, "a refused dispatch stores nothing")
 }
 
 func TestDispatch_StoresPinnedContract(t *testing.T) {

@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   validation, write_set overlap and evaluator pinning run per stage as each is
   stored, so a later stage can fail after earlier ones were stored. `dry_run`
   runs only the first group. (PL-2511)
+- `ethos serve` sends MCP server instructions in its initialize response, so
+  a client that lists tools by name only still tells the agent to use the
+  Ethos tools and to start delegated work from a pipeline. The text is chosen
+  once at startup: on when a repository tool would run, otherwise one text
+  per reason Ethos is off (no enablement marker, a personal disable, the
+  committed opt-out, or an enablement state it cannot read). The opt-out text
+  tells the agent not to lift the opt-out. (PL-2511)
 
 ### Changed
 

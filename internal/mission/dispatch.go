@@ -54,12 +54,12 @@ func (d DispatchSpec) Validate() error {
 
 // Contract is the unsaved contract the spec describes. Server-controlled
 // fields (ID, status, timestamps, evaluator pin) are left for Dispatch.
+// An empty type means none was given. The budget is taken as given: the
+// CLI flag and the MCP argument default it to DefaultDispatchBudget when
+// it is left out, so a zero here was asked for and validation refuses it.
 func (d DispatchSpec) Contract() Contract {
 	if d.Type == "" {
 		d.Type = DefaultDispatchType
-	}
-	if d.Budget == 0 {
-		d.Budget = DefaultDispatchBudget
 	}
 	return Contract{
 		Leader:          d.Leader,
