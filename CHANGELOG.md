@@ -47,9 +47,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once at startup: on when a repository tool would run, otherwise one text
   per reason Ethos is off (no enablement marker, a personal disable, the
   committed opt-out, or an enablement state it cannot read). The opt-out text
-  tells the agent not to lift the opt-out. (PL-2511)
+  tells the agent not to lift the opt-out. When the store cannot be used, it
+  says so and points to doctor instead. (PL-2511)
+- The `enablement`, `enable` and `disable` MCP tools say when a call changed
+  the checkout's state: the repository tools are now live, or now skip their
+  work, and the server instructions sent at startup no longer describe this
+  checkout. They add nothing when the state did not change. (PL-2512)
+- The server instructions name every registered tool, and a test fails when a
+  registered tool is named neither there nor in the guide, or a named tool is
+  not registered. (PL-2512)
 
 ### Changed
+
+- The seeded `coe` pipeline runs investigate, root-cause, test, fix,
+  document: the test stage writes the failing regression test before the fix
+  stage makes it pass. (PL-2512)
 
 - Every tool the server registers is now classified for verifier spawns
   (DES-069): `adr`, `talent`, `personality`, `writing_style`, `role`, `team`,
