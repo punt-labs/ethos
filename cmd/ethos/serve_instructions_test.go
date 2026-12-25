@@ -171,7 +171,7 @@ func TestServeInstructionsNameRegisteredTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		tools[tool.Name] = tool
 	}
-	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement", "enable"} {
+	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement", "enable", "disable"} {
 		require.Contains(t, tools, name)
 	}
 
