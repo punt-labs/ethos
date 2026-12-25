@@ -158,3 +158,28 @@ func TestDenyReason(t *testing.T) {
 		})
 	}
 }
+
+// TestEthosToolClassification pins the classification of the ethos tools
+// that write missions or run health checks. mission and pipeline create
+// contracts under .punt-labs/ethos/missions/, so every method is denied in a
+// verifier spawn; doctor writes only throwaway scratch outside the repo, so
+// it is allowed. The test fails if any lands in the wrong map.
+func TestEthosToolClassification(t *testing.T) {
+	for _, tool := range []string{"self__mission", "self__pipeline"} {
+		if _, ok := WritesInRepo[tool]; !ok {
+			t.Errorf("%s is not in WritesInRepo", tool)
+		}
+		for _, method := range []string{"list", "show", "instantiate", "dispatch", "create"} {
+			name := "mcp__plugin_ethos_" + tool
+			if _, deny := DenyReason(name, map[string]any{"method": method}); !deny {
+				t.Errorf("DenyReason(%q, method=%q) allowed; want denial", name, method)
+			}
+		}
+	}
+	if _, ok := WritesOutsideRepo["self__doctor"]; !ok {
+		t.Error("self__doctor is not in WritesOutsideRepo")
+	}
+	if reason, deny := DenyReason("mcp__plugin_ethos_self__doctor", map[string]any{}); deny {
+		t.Errorf("doctor denied for verifiers: %s", reason)
+	}
+}
