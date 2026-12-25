@@ -888,7 +888,7 @@ stages:
   - name: document
     archetype: design
     write_set:
-      - "docs/coe/{feature}.md"
+      - "docs/coe-{feature}.md"
     worker: mdm
     inputs_from: fix
     success_criteria:
@@ -980,7 +980,7 @@ budget:
    Worker mdm writes COE document.
 
 6. All stages closed. Pipeline complete.
-   COE document at docs/coe/stale-cache.md.
+   COE document at docs/coe-stale-cache.md.
 ```
 
 ## Design Invariants
