@@ -23,8 +23,9 @@ compaction. After a team change, run `ethos enable --agents-only` to regenerate
 ## Use the MCP tools first
 
 The ethos plugin runs an MCP server named `self`. In Claude Code its tools
-are named `mcp__plugin_ethos_self__<tool>`, and Claude Code loads them on
-demand: search for `ethos` to load the one you need. Prefer them to the
+are named `mcp__plugin_ethos_self__<tool>` (`mcp__plugin_ethos-dev_self__<tool>`
+under the development plugin), and Claude Code loads them on demand: search
+for `ethos` to load the one you need. Prefer them to the
 command line. The command line is the fallback for a harness without the
 plugin, and both write the same records.
 
@@ -45,19 +46,45 @@ stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
 nature of the change, not its size:
 
-- `quick` — implement, review: a bug fix or well-understood change.
-- `standard` — design, implement, test, review, document: default feature work.
-- `product` — prfaq first: a new user-facing feature with product uncertainty.
-- `formal` — spec first: state machines, protocols, anything model-checked.
-- `coe` — investigate, root-cause, fix, test, document: a recurring bug.
+- `quick` — implement, review: a bug fix, or a change whose design is
+  already settled (an accepted ADR).
+- `standard` — design, implement, test, review, document: feature work whose
+  design is still open.
+- `product` — prfaq, design, implement, test, review, document: a new
+  user-facing feature with product uncertainty.
+- `formal` — spec, design, implement, test, coverage, review, document:
+  state machines, protocols, anything model-checked.
+- `coe` — investigate, root-cause, test, fix, document: a recurring bug; the
+  failing test comes before the fix.
 - `docs` — design, review: documentation only.
 - `coverage` — measure, test, verify: a targeted test gap.
-- `full` — every stage: an epic.
+- `full` — prfaq, spec, design, implement, test, coverage, review, document,
+  retro: an epic.
 
-`ethos mission lint` suggests one. Instantiate with `dry_run` first to read
-the contracts. Then spawn each stage's worker once the stages it depends on
-have passed; stages that wait on nothing still open run at once. Dispatch a
-single mission only for work that is one step.
+Every worker writes its failing test first; a `test` stage after
+`implement` adds coverage beyond that. `ethos mission lint <contract.yaml>`
+suggests a template for a drafted contract.
+
+To start a run:
+
+1. Instantiate with `dry_run` and read the contracts. The dry run also
+   reports write-set overlaps with open missions; a real instantiate creates
+   no mission at all if any stage would overlap.
+2. Set what the template cannot know: a worker and evaluator per stage
+   (`stage_workers`, `stage_evaluators`), the shared `context` (files to read
+   first, rules), the `ticket`, and the time box (`budget_minutes`).
+3. Spawn a stage's worker when every stage it depends on has passed (closed
+   with a pass) and that work is merged into the unit's branch.
+
+The seeded templates are straight chains, so a run's stages go one after
+another; parallel work comes from running several units at once. Two runs
+whose `document` stages both claim `CHANGELOG.md` overlap, and the second is
+refused: give each run's document stage its own files, or run them in turn.
+
+To change one stage's contract before its worker starts, abandon that
+stage's mission and dispatch a replacement with the run's `pipeline` id and
+the same `depends_on`. Dispatch a mission outside a pipeline only for
+one-step work.
 
 ## Delegation (missions)
 
@@ -80,8 +107,9 @@ single mission only for work that is one step.
 - `pipeline` (MCP), or `ethos mission pipeline list|show|instantiate <name>`
   — start multi-stage work from a template; see above.
 
-Commit one logical step at a time; the write-set is enforced at runtime, so
-an edit outside it fails the mission.
+Commit one logical step at a time. The write set is a contract term: Ethos
+blocks `Write` and `Edit` outside it only for verifier spawns (DES-069), and
+the evaluator checks the diff against it for workers.
 
 ## Audit
 

@@ -31,11 +31,12 @@ product review, `qa` for executable acceptance, and `researcher` for bounded
 read-only research. The three additional review perspectives are
 `code-reviewer`, `silent-failure-hunter`, and `invariant-completeness-reviewer`.
 
-Each specialist's final answer begins with this exact header (substitute values):
+Each specialist's final answer begins with this exact header (substitute values;
+`task` is the mission ID):
 
 ```text
 --- task-result ---
-task: ethos-t1uy
+task: m-2026-12-25-002
 round: 1
 author: bwk
 --- end-task-result ---
@@ -75,8 +76,9 @@ and release playbook using `ethos-punt-release` or `/punt:auto release`.
 
 Native `ethos-*` skills adapt maintained PR/FAQ, Z-spec, Quarry, collaboration,
 release and setup procedures. Load only for the relevant task. Reuse user
-decisions already given; ask only for missing inputs. MCPs are optional helpers,
-not product prerequisites. Use installed CLI `--help` for fallback contracts;
+decisions already given; ask only for missing inputs. The other MCP servers
+(vox, beadle, quarry, z-spec, lux, context7) are optional helpers, not product
+prerequisites; the Ethos MCP tools are how missions run. Use installed CLI `--help` for fallback contracts;
 report a missing prerequisite rather than inventing an API or silently skipping.
 See [setup and verification](opencode-setup.md).
 
