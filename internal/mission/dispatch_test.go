@@ -52,6 +52,19 @@ func TestDispatchSpec_Contract(t *testing.T) {
 	assert.Equal(t, "one", crit[0], "the contract must not alias the caller's criteria")
 }
 
+// sourcesFor resolves each handle to the canonical test identity. It is
+// defined here rather than reusing store_test.go's fake, which is not built
+// on Windows, so these files compile there too.
+func sourcesFor(handles ...string) HashSources {
+	ids := make(map[string]*EvaluatorIdentity, len(handles))
+	for _, h := range handles {
+		id := seedDjb()
+		id.Handle = h
+		ids[h] = id
+	}
+	return newTestSources(ids, nil)
+}
+
 func dispatchSpec() DispatchSpec {
 	return DispatchSpec{
 		Leader: "claude", Worker: "bwk", Evaluator: "djb",
@@ -61,7 +74,7 @@ func dispatchSpec() DispatchSpec {
 
 func TestDispatch_StoresPinnedContract(t *testing.T) {
 	s := testStore(t)
-	got, err := Dispatch(s, fakeHashSources("djb"), dispatchSpec(), time.Now())
+	got, err := Dispatch(s, sourcesFor("djb"), dispatchSpec(), time.Now())
 	require.NoError(t, err)
 	assert.NotEmpty(t, got.MissionID)
 	assert.Len(t, got.Evaluator.Hash, 64, "the evaluator must be pinned")
@@ -74,7 +87,7 @@ func TestDispatch_StoresPinnedContract(t *testing.T) {
 
 func TestDispatch_UnknownEvaluatorStoresNothing(t *testing.T) {
 	s := testStore(t)
-	_, err := Dispatch(s, fakeHashSources("someone-else"), dispatchSpec(), time.Now())
+	_, err := Dispatch(s, sourcesFor("someone-else"), dispatchSpec(), time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "djb")
 	ids, err := s.List()
@@ -84,7 +97,7 @@ func TestDispatch_UnknownEvaluatorStoresNothing(t *testing.T) {
 
 func TestDispatch_RefusesWriteSetOverlap(t *testing.T) {
 	s := testStore(t)
-	sources := fakeHashSources("djb")
+	sources := sourcesFor("djb")
 	first, err := Dispatch(s, sources, dispatchSpec(), time.Now())
 	require.NoError(t, err)
 

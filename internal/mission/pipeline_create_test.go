@@ -74,7 +74,7 @@ func expandedTwoStage(t *testing.T) (*Pipeline, []*Contract) {
 func TestCreatePipelineMissions_StoresStagesInOrderWithDependencies(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
-	require.NoError(t, CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now()))
+	require.NoError(t, CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()))
 
 	a, err := s.Load(contracts[0].MissionID)
 	require.NoError(t, err)
@@ -89,7 +89,7 @@ func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
 	p.Stages[1].InputsFrom = "nope"
-	err := CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now())
+	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `stage "b" references unknown upstream stage "nope"`)
 	ids, lerr := s.List()
@@ -100,7 +100,7 @@ func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
 func TestCreatePipelineMissions_UnresolvableEvaluatorNamesStage(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
-	err := CreatePipelineMissions(s, fakeHashSources("someone-else"), p, contracts, time.Now())
+	err := CreatePipelineMissions(s, sourcesFor("someone-else"), p, contracts, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `stage "a"`)
 	ids, lerr := s.List()
@@ -114,7 +114,7 @@ func TestCreatePipelineMissions_WriteSetOverlapNamesStageAndMission(t *testing.T
 	// Stages of one pipeline may share files; a stage from another may not.
 	contracts[1].Pipeline = "another-run"
 	contracts[1].WriteSet = []string{"x/a.go"}
-	err := CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now())
+	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `stage "b" (mission m-`)
 	assert.Contains(t, err.Error(), "write_set conflict")
