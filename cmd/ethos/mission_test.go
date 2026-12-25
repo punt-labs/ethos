@@ -204,6 +204,8 @@ func resetDispatchFlags() {
 	dispatchType = "implement"
 	dispatchBudget = 2
 	dispatchBudgetMinutes = 0
+	dispatchPipeline = ""
+	dispatchDependsOn = nil
 }
 
 // seedEvaluator drops a minimal djb identity (the canonical evaluator
@@ -4528,6 +4530,59 @@ func TestMissionDispatch_BudgetMinutes(t *testing.T) {
 	assert.Regexp(t, `Minutes:\s+45`, shown)
 	shown = captureStdoutE(t, func() error { return runMissionShow(without) })
 	assert.NotContains(t, shown, "Minutes:")
+}
+
+// TestMissionDispatch_JoinsPipelineRun: --pipeline and --depends-on make a
+// successor that may claim the failed stage's files; without them the same
+// claim is refused.
+func TestMissionDispatch_JoinsPipelineRun(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+	dispatchPipeline = "run-1"
+	captureStdoutE(t, func() error { return runMissionDispatch() })
+	ids, err := missionStore().List()
+	require.NoError(t, err)
+	require.Len(t, ids, 1)
+	first := ids[0]
+
+	dispatchDependsOn = []string{first}
+	jsonOutput = true
+	var got mission.Contract
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "run-1", got.Pipeline)
+	assert.Equal(t, []string{first}, got.DependsOn)
+
+	dispatchPipeline = ""
+	dispatchDependsOn = nil
+	err = runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "write_set conflict")
+}
+
+func TestMissionDispatch_RejectsBadPipelineAndDependsOn(t *testing.T) {
+	for name, set := range map[string]func(){
+		"--pipeline":   func() { dispatchPipeline = "Not A Slug" },
+		"--depends-on": func() { dispatchDependsOn = []string{"bogus"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			missionTestEnv(t)
+			dispatchWorker = "bwk"
+			dispatchEvaluator = "djb"
+			dispatchWriteSet = "internal/alpha/store.go"
+			dispatchCriteria = []string{"make check passes"}
+			set()
+			err := runMissionDispatch()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), name)
+			ids, lerr := missionStore().List()
+			require.NoError(t, lerr)
+			assert.Empty(t, ids)
+		})
+	}
 }
 
 func TestMissionDispatch_RejectsNegativeBudgetMinutes(t *testing.T) {

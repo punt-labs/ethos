@@ -90,6 +90,60 @@ func TestMissionTool_DispatchRejectsBadBudgetMinutes(t *testing.T) {
 	}
 }
 
+// TestMissionTool_DispatchJoinsPipelineRun: after a stage fails, its
+// successor is dispatched with the run's pipeline ID and depends_on. It may
+// claim the failed stage's file, which an unrelated dispatch may not.
+func TestMissionTool_DispatchJoinsPipelineRun(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	var run wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &run))
+	require.Len(t, run.Missions, 2)
+	build := run.Missions[0].ID
+
+	successor := dispatchArgs(map[string]any{
+		"write_set":  []any{"pkg/widget/build.go"},
+		"pipeline":   "run-1",
+		"depends_on": []any{build},
+	})
+	text, isErr = callVia(t, c, "mission", successor)
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "run-1", got.Pipeline)
+	assert.Equal(t, []string{build}, got.DependsOn)
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, "run-1", stored.Pipeline)
+	assert.Equal(t, []string{build}, stored.DependsOn)
+
+	delete(successor, "pipeline")
+	delete(successor, "depends_on")
+	text, isErr = callVia(t, c, "mission", successor)
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "write_set conflict")
+}
+
+func TestMissionTool_DispatchRejectsBadPipelineAndDependsOn(t *testing.T) {
+	for name, extra := range map[string]map[string]any{
+		"pipeline type":     {"pipeline": 7},
+		"pipeline slug":     {"pipeline": "Not A Slug"},
+		"depends_on type":   {"depends_on": "m-2026-12-25-001"},
+		"depends_on entry":  {"depends_on": []any{"bogus"}},
+		"depends_on number": {"depends_on": []any{3}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "mission", dispatchArgs(extra))
+			assert.True(t, isErr, text)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids)
+		})
+	}
+}
+
 // TestPipelineTool_LaterStageInvalidCreatesNothing: a contract the store
 // would refuse at stage two must be refused before stage one is stored, by
 // instantiate and by dry_run alike, and the error names the stage.

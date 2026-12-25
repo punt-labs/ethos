@@ -32,6 +32,14 @@ type DispatchSpec struct {
 
 	// BudgetMinutes is the optional time box; zero leaves it unset.
 	BudgetMinutes int
+
+	// Pipeline is the ID of a pipeline run this mission joins, such as a
+	// successor to a failed stage. A mission with a run's ID does not
+	// conflict with that run's open missions, as its own stages do not.
+	Pipeline string
+
+	// DependsOn lists the IDs of missions this one waits on.
+	DependsOn []string
 }
 
 // Validate reports the first required field the spec lacks. The CLI checks
@@ -49,6 +57,14 @@ func (d DispatchSpec) Validate() error {
 	}
 	if d.BudgetMinutes < 0 {
 		return fmt.Errorf("budget_minutes %d must be positive", d.BudgetMinutes)
+	}
+	if d.Pipeline != "" && !PipelineIDValid(d.Pipeline) {
+		return fmt.Errorf("pipeline %q: must match ^[a-z0-9][a-z0-9-]*$ (max %d chars)", d.Pipeline, maxPipelineIDLen)
+	}
+	for _, id := range d.DependsOn {
+		if !IsMissionID(id) {
+			return fmt.Errorf("depends_on %q: must be a mission ID like m-YYYY-MM-DD-NNN", id)
+		}
 	}
 	if d.Type != "" {
 		if err := checkFileName("type", d.Type); err != nil {
@@ -78,6 +94,8 @@ func (d DispatchSpec) Contract() Contract {
 		Type:            d.Type,
 		Inputs:          Inputs{Ticket: d.Ticket},
 		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true, Minutes: d.BudgetMinutes},
+		Pipeline:        d.Pipeline,
+		DependsOn:       append([]string(nil), d.DependsOn...),
 	}
 }
 

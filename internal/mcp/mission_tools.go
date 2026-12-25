@@ -57,6 +57,13 @@ func (h *Handler) missionTool() mcplib.Tool {
 		mcplib.WithNumber("budget",
 			mcplib.Description("Round budget for dispatch; default 2."),
 		),
+		mcplib.WithString("pipeline",
+			mcplib.Description("Pipeline ID, as printed by the pipeline tool's instantiate, for dispatch. The mission joins that run: it does not conflict with the run's open missions on write_set. Use it to give a failed stage a successor. Optional."),
+		),
+		mcplib.WithArray("depends_on",
+			mcplib.Description("Mission IDs, full IDs like m-2026-01-02-003, that this mission waits on, for dispatch. Recorded in the contract; not enforced. Optional."),
+			mcplib.Items(map[string]any{"type": "string"}),
+		),
 		mcplib.WithNumber("budget_minutes",
 			mcplib.Description("Time box in minutes for dispatch, a positive whole number. Recorded in the contract as budget.minutes and shown by show; nothing enforces it. Optional."),
 		),
@@ -308,6 +315,12 @@ func dispatchSpecFromRequest(req mcplib.CallToolRequest) (mission.DispatchSpec, 
 		spec.Budget = int(n)
 	}
 	if spec.BudgetMinutes, err = wholeNumberArg(req, "budget_minutes"); err != nil {
+		return spec, err
+	}
+	if spec.Pipeline, err = stringArgStrict(req, "pipeline"); err != nil {
+		return spec, err
+	}
+	if spec.DependsOn, err = stringListArg(req, "depends_on"); err != nil {
 		return spec, err
 	}
 	return spec, nil

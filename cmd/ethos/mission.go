@@ -668,6 +668,8 @@ var (
 	dispatchBudget      int
 
 	dispatchBudgetMinutes int
+	dispatchPipeline      string
+	dispatchDependsOn     []string
 )
 
 var missionDispatchCmd = &cobra.Command{
@@ -681,7 +683,13 @@ to "claude" when not in a repo or when no agent is configured.
 
 Required: --worker, --evaluator, --write-set, --criteria.
 Optional: --extract-into, --context, --ticket,
---type (default "implement"), --budget (default 2).
+--type (default "implement"), --budget (default 2), --budget-minutes,
+--pipeline, --depends-on.
+
+--pipeline joins a pipeline run (the ID that "mission pipeline
+instantiate" printed): the mission may claim files that run's open
+missions claim, which is how a failed stage gets a successor.
+--depends-on is repeatable and takes full mission IDs.
 
 --write-set authorizes modification of existing files at the listed
 paths (and creation of files within listed directories). --extract-into
@@ -969,6 +977,8 @@ func init() {
 	missionDispatchCmd.Flags().StringVar(&dispatchType, "type", mission.DefaultDispatchType, "Archetype type")
 	missionDispatchCmd.Flags().IntVar(&dispatchBudget, "budget", mission.DefaultDispatchBudget, "Round budget")
 	missionDispatchCmd.Flags().IntVar(&dispatchBudgetMinutes, "budget-minutes", 0, "Time box in minutes (positive; recorded and shown, not enforced)")
+	missionDispatchCmd.Flags().StringVar(&dispatchPipeline, "pipeline", "", "Pipeline ID of a run to join; no write_set conflict with that run's open missions")
+	missionDispatchCmd.Flags().StringArrayVar(&dispatchDependsOn, "depends-on", nil, "Mission ID this mission waits on (repeatable)")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -2216,6 +2226,14 @@ func runMissionDispatch() error {
 	if dispatchBudgetMinutes < 0 {
 		return fmt.Errorf("mission dispatch: --budget-minutes %d must be positive", dispatchBudgetMinutes)
 	}
+	if dispatchPipeline != "" && !mission.PipelineIDValid(dispatchPipeline) {
+		return fmt.Errorf("mission dispatch: --pipeline %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", dispatchPipeline)
+	}
+	for _, id := range dispatchDependsOn {
+		if !mission.IsMissionID(id) {
+			return fmt.Errorf("mission dispatch: --depends-on %q: must be a mission ID like m-YYYY-MM-DD-NNN", id)
+		}
+	}
 
 	leader, err := resolveLeader()
 	if err != nil {
@@ -2234,6 +2252,8 @@ func runMissionDispatch() error {
 		Budget:      dispatchBudget,
 
 		BudgetMinutes: dispatchBudgetMinutes,
+		Pipeline:      dispatchPipeline,
+		DependsOn:     dispatchDependsOn,
 	}
 
 	ms := missionStoreForCreate()
