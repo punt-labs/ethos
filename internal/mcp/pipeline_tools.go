@@ -17,7 +17,7 @@ import (
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing several mission contracts by hand. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions exactly as mission create does: evaluator pinned, write_set overlap refused, and if any stage fails validation no mission is created. Use dry_run to preview without creating."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions exactly as mission create does: evaluator pinned, write_set overlap refused, and if any stage fails validation no mission is created. Use dry_run to preview without creating."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum("list", "show", "instantiate"),
 			mcplib.Description("Operation to perform."),
