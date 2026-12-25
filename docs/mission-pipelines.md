@@ -160,7 +160,7 @@ wins. Size-based fallback fires only when no nature rule matches.
 | product | prfaq, design, implement, test, review, document (6) | New user-facing features |
 | formal | spec, design, implement, test, coverage, review, document (7) | Stateful systems, protocols |
 | docs | design, review (2) | Docs-only changes |
-| coe | investigate, root-cause, fix, test, document (5) | Recurring bugs, incidents |
+| coe | investigate, root-cause, test, fix, document (5) | Recurring bugs, incidents |
 | coverage | measure, test, verify (3) | Targeted coverage improvement |
 
 ## How Stages Connect
@@ -864,33 +864,33 @@ stages:
       - "Root cause identified with evidence, not theory"
       - "Equivalence class enumerated — all siblings found"
 
-  - name: fix
-    archetype: implement
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: root-cause
-    success_criteria:
-      - "Fix addresses root cause, not symptom"
-      - "Regression test reproduces original failure"
-      - "All siblings in equivalence class fixed"
-
   - name: test
     archetype: test
     write_set:
       - "internal/{feature}/"
     worker: bwk
-    inputs_from: fix
+    inputs_from: root-cause
     success_criteria:
-      - "Regression test fails without fix, passes with fix"
-      - "No sibling regressions"
+      - "Regression test fails on the unfixed code, failing output recorded"
+      - "Siblings in the equivalence class listed"
+
+  - name: fix
+    archetype: implement
+    write_set:
+      - "internal/{feature}/"
+    worker: bwk
+    inputs_from: test
+    success_criteria:
+      - "Fix addresses root cause, not symptom"
+      - "Regression test passes with the fix, passing output recorded"
+      - "All siblings in equivalence class fixed"
 
   - name: document
     archetype: design
     write_set:
-      - "docs/coe/{feature}.md"
+      - "docs/coe-{feature}.md"
     worker: mdm
-    inputs_from: test
+    inputs_from: fix
     success_criteria:
       - "COE doc has: timeline, root cause, fix, prevention"
       - "Linked to the PR that ships the fix"
@@ -907,8 +907,8 @@ $ ethos mission pipeline instantiate coe \
 Created pipeline coe-stale-cache-2026-04-12:
   investigate  m-2026-04-12-060  open  (no dependencies)
   root-cause   m-2026-04-12-061  open  depends_on: [m-2026-04-12-060]
-  fix          m-2026-04-12-062  open  depends_on: [m-2026-04-12-061]
-  test         m-2026-04-12-063  open  depends_on: [m-2026-04-12-062]
+  test         m-2026-04-12-062  open  depends_on: [m-2026-04-12-061]
+  fix          m-2026-04-12-063  open  depends_on: [m-2026-04-12-062]
   document     m-2026-04-12-064  open  depends_on: [m-2026-04-12-063]
 ```
 
@@ -970,15 +970,17 @@ budget:
    Result: { verdict: pass, evidence: [{name: "root-cause-proof", status: "pass"},
              {name: "sibling-scan", status: "pass"}] }
 
-4. Leader reads root-cause result, populates fix inputs.
-   Worker bwk writes the fix and regression test.
-   Result: { verdict: pass, files_changed: [internal/stale-cache/cache.go,
-             internal/stale-cache/cache_test.go] }
+4. Leader reads root-cause result, populates test inputs.
+   Worker bwk writes a regression test that fails on the current code.
+   Result: { verdict: pass, files_changed: [internal/stale-cache/cache_test.go],
+             evidence: [{name: "fails-before-fix", status: "pass"}] }
 
-5. Worker bwk verifies fix. Worker mdm writes COE document.
+5. Worker bwk writes the fix; the regression test now passes.
+   Result: { verdict: pass, files_changed: [internal/stale-cache/cache.go] }
+   Worker mdm writes COE document.
 
 6. All stages closed. Pipeline complete.
-   COE document at docs/coe/stale-cache.md.
+   COE document at docs/coe-stale-cache.md.
 ```
 
 ## Design Invariants

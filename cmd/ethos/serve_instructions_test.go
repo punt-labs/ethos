@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ import (
 const (
 	stale = " This reflects the state when the server started; call status for the current state."
 
-	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." + stale
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout, and enable and disable are its older names." + stale
 
 	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
@@ -139,6 +140,7 @@ func TestServeInitializeInstructions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := startServe(t, t.TempDir(), tt.co.build(t))
 			require.Equal(t, tt.want, s.instructions)
+			require.Contains(t, serveInstructionTexts(), s.instructions, "every text sent comes from serveInstructionTexts")
 
 			guardedRuns := s.call(t, "adr", map[string]any{"method": "list"})
 			require.Equal(t, tt.want == wantOn, guardedRuns,
@@ -236,4 +238,56 @@ func TestServeInstructionsTemplateListMatchesSeed(t *testing.T) {
 	sort.Strings(named)
 	require.Equal(t, names, named)
 	require.Contains(t, serveInstructionsOn, list)
+}
+
+// word reports whether text names tool as a whole word, not as part of a
+// longer word, path or flag.
+func word(text, tool string) bool {
+	return regexp.MustCompile(`(^|[^\w./'-])` + regexp.QuoteMeta(tool) + `([^\w./'-]|$)`).MatchString(text)
+}
+
+// The tools the instructions cover are the tools the server registers, and the
+// ON text names each of them.
+func TestServeInstructionsCoverRegisteredTools(t *testing.T) {
+	s := startServe(t, t.TempDir(), t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := s.c.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	var registered []string
+	for _, tool := range res.Tools {
+		registered = append(registered, tool.Name)
+	}
+	require.NotEmpty(t, registered)
+	listed := append([]string(nil), serveInstructionsTools...)
+	sort.Strings(registered)
+	sort.Strings(listed)
+	require.Equal(t, registered, listed, "serveInstructionsTools must equal the registered tools")
+
+	var unnamed []string
+	for _, name := range serveInstructionsTools {
+		if !word(serveInstructionsOn, name) {
+			unnamed = append(unnamed, name)
+		}
+	}
+	require.Empty(t, unnamed, "tools the ON text does not name")
+}
+
+// Every text the pin tests expect, and every text a server sends, is one of
+// serveInstructionTexts, so a new text cannot escape the coverage test.
+func TestServeInstructionTextsAreComplete(t *testing.T) {
+	all := serveInstructionTexts()
+	for _, want := range []string{wantOn, wantOff, wantOffDisabled, wantOptOut, wantStoreProblem, wantUnreadable} {
+		require.Contains(t, all, want)
+	}
+	require.Len(t, all, 6)
+}
+
+// The word matcher does not take a name inside prose-like neighbours.
+func TestWordMatchesWholeWords(t *testing.T) {
+	require.True(t, word("a team, a role", "team"))
+	require.False(t, word("the teams", "team"))
+	require.False(t, word("ethos-team", "team"))
+	require.False(t, word("a/team", "team"))
+	require.False(t, word("a team's content", "team"))
 }

@@ -203,6 +203,9 @@ func resetDispatchFlags() {
 	dispatchTicket = ""
 	dispatchType = "implement"
 	dispatchBudget = 2
+	dispatchBudgetMinutes = 0
+	dispatchPipeline = ""
+	dispatchDependsOn = nil
 }
 
 // seedEvaluator drops a minimal djb identity (the canonical evaluator
@@ -4486,6 +4489,136 @@ func TestMissionDispatch_JSON(t *testing.T) {
 	assert.Equal(t, got.MissionID, stored.MissionID)
 	assert.Equal(t, "bwk", got.Worker)
 	assert.NotEmpty(t, got.Evaluator.Hash)
+}
+
+// TestMissionDispatch_BudgetMinutes: --budget-minutes sets budget.minutes,
+// the dispatch summary names it, and `mission show` prints it. Without the
+// flag, neither prints a minutes line.
+func TestMissionDispatch_BudgetMinutes(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+
+	plain := captureStdoutE(t, func() error { return runMissionDispatch() })
+	assert.NotContains(t, plain, "minutes")
+
+	dispatchWriteSet = "internal/beta/store.go"
+	dispatchBudgetMinutes = 45
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	assert.Contains(t, out, "minutes=45")
+
+	ids, err := missionStore().List()
+	require.NoError(t, err)
+	require.Len(t, ids, 2)
+	var withMinutes, without string
+	for _, id := range ids {
+		c, lerr := missionStore().Load(id)
+		require.NoError(t, lerr)
+		if c.Budget.Minutes == 45 {
+			withMinutes = id
+		} else {
+			without = id
+			assert.Zero(t, c.Budget.Minutes)
+		}
+	}
+	require.NotEmpty(t, withMinutes)
+	require.NotEmpty(t, without)
+
+	shown := captureStdoutE(t, func() error { return runMissionShow(withMinutes) })
+	assert.Regexp(t, `Minutes:\s+45`, shown)
+	shown = captureStdoutE(t, func() error { return runMissionShow(without) })
+	assert.NotContains(t, shown, "Minutes:")
+}
+
+// TestMissionDispatch_JoinsPipelineRun: --pipeline and --depends-on make a
+// successor that may claim the failed stage's files; without them the same
+// claim is refused.
+func TestMissionDispatch_JoinsPipelineRun(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+	dispatchPipeline = "run-1"
+
+	// No run carries the ID yet: the dispatch is refused and stores nothing.
+	err := runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `pipeline "run-1"`)
+	assert.Contains(t, err.Error(), "no stored mission carries it")
+
+	// A stage of run-1, stored as instantiate stores it.
+	is := identityStore()
+	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
+	require.NoError(t, err)
+	stage := mission.DispatchSpec{
+		Leader: "claude", Worker: "bwk", Evaluator: "djb",
+		WriteSet: []string{"internal/alpha/store.go"}, Criteria: []string{"make check passes"},
+		Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget, Pipeline: "run-1",
+	}.Contract()
+	ms := missionStoreForCreate()
+	require.NoError(t, ms.ApplyServerFields(&stage, time.Now(), sources))
+	require.NoError(t, ms.Create(&stage))
+	first := stage.MissionID
+
+	dispatchDependsOn = []string{"m-2026-01-01-999"}
+	err = runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `depends_on "m-2026-01-01-999": no such mission`)
+
+	dispatchDependsOn = []string{first}
+	jsonOutput = true
+	var got mission.Contract
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "run-1", got.Pipeline)
+	assert.Equal(t, []string{first}, got.DependsOn)
+
+	dispatchPipeline = ""
+	dispatchDependsOn = nil
+	err = runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "write_set conflict")
+}
+
+func TestMissionDispatch_RejectsBadPipelineAndDependsOn(t *testing.T) {
+	for name, set := range map[string]func(){
+		"--pipeline":   func() { dispatchPipeline = "Not A Slug" },
+		"--depends-on": func() { dispatchDependsOn = []string{"bogus"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			missionTestEnv(t)
+			dispatchWorker = "bwk"
+			dispatchEvaluator = "djb"
+			dispatchWriteSet = "internal/alpha/store.go"
+			dispatchCriteria = []string{"make check passes"}
+			set()
+			err := runMissionDispatch()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), name)
+			ids, lerr := missionStore().List()
+			require.NoError(t, lerr)
+			assert.Empty(t, ids)
+		})
+	}
+}
+
+func TestMissionDispatch_RejectsNegativeBudgetMinutes(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+	dispatchBudgetMinutes = -3
+
+	err := runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--budget-minutes")
+	ids, lerr := missionStore().List()
+	require.NoError(t, lerr)
+	assert.Empty(t, ids)
 }
 
 // --- Phase 4: active-mission sidecar (ethos-620t) ---

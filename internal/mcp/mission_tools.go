@@ -57,6 +57,16 @@ func (h *Handler) missionTool() mcplib.Tool {
 		mcplib.WithNumber("budget",
 			mcplib.Description("Round budget for dispatch; default 2."),
 		),
+		mcplib.WithString("pipeline",
+			mcplib.Description("Pipeline ID, as printed by the pipeline tool's instantiate, for dispatch. The mission joins that run: it does not conflict with the run's open missions on write_set. Use it to give a failed stage a successor. A pipeline that no stored mission carries is refused. Optional."),
+		),
+		mcplib.WithArray("depends_on",
+			mcplib.Description("Mission IDs, full IDs like m-2026-01-02-003, that this mission waits on, for dispatch. Recorded in the contract; not enforced. Optional."),
+			mcplib.Items(map[string]any{"type": "string"}),
+		),
+		mcplib.WithNumber("budget_minutes",
+			mcplib.Description("Time box in minutes for dispatch, a positive whole number. Recorded in the contract as budget.minutes and shown by show; nothing enforces it. Optional."),
+		),
 		mcplib.WithString("mission_id",
 			mcplib.Description("Mission ID or unique prefix. Required for show, close, abandon, reflect, reflections, advance, result, results, log, and correct."),
 		),
@@ -304,7 +314,30 @@ func dispatchSpecFromRequest(req mcplib.CallToolRequest) (mission.DispatchSpec, 
 		}
 		spec.Budget = int(n)
 	}
+	if spec.BudgetMinutes, err = wholeNumberArg(req, "budget_minutes"); err != nil {
+		return spec, err
+	}
+	if spec.Pipeline, err = stringArgStrict(req, "pipeline"); err != nil {
+		return spec, err
+	}
+	if spec.DependsOn, err = stringListArg(req, "depends_on"); err != nil {
+		return spec, err
+	}
 	return spec, nil
+}
+
+// wholeNumberArg reads an optional whole-number argument. An absent key is
+// zero; a present one of another type, or with a fraction, is an error.
+func wholeNumberArg(req mcplib.CallToolRequest, key string) (int, error) {
+	raw, ok := req.GetArguments()[key]
+	if !ok {
+		return 0, nil
+	}
+	n, ok := raw.(float64)
+	if !ok || n != float64(int(n)) {
+		return 0, fmt.Errorf("%s must be a whole number, got %v", key, raw)
+	}
+	return int(n), nil
 }
 
 // createMissionResponse is the wire shape for handleCreateMission's

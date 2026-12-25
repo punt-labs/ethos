@@ -38,8 +38,8 @@ func TestRealSourceMutants_WriterFamilies(t *testing.T) {
 		{
 			"the contract is marshalled without the redactor",
 			"internal/mission/store.go",
-			"data, say, err := RedactedYAMLNotify(s.repoRoot, *c, func(red Contract) error {",
-			"data, say, err := rawYAMLNotify(s.repoRoot, *c, func(red Contract) error {",
+			"data, say, err := RedactedYAMLNotify(s.repoRoot, *c, s.contractRedactionCheck(c))",
+			"data, say, err := rawYAMLNotify(s.repoRoot, *c, s.contractRedactionCheck(c))",
 			[]string{"internal/mission.Store.writeContractNoteAt is registered as redacting but does not call internal/mission.RedactedYAMLNotify"},
 		},
 		{

@@ -666,6 +666,10 @@ var (
 	dispatchTicket      string
 	dispatchType        string
 	dispatchBudget      int
+
+	dispatchBudgetMinutes int
+	dispatchPipeline      string
+	dispatchDependsOn     []string
 )
 
 var missionDispatchCmd = &cobra.Command{
@@ -679,7 +683,13 @@ to "claude" when not in a repo or when no agent is configured.
 
 Required: --worker, --evaluator, --write-set, --criteria.
 Optional: --extract-into, --context, --ticket,
---type (default "implement"), --budget (default 2).
+--type (default "implement"), --budget (default 2), --budget-minutes,
+--pipeline, --depends-on.
+
+--pipeline joins a pipeline run (the ID that "mission pipeline
+instantiate" printed): the mission may claim files that run's open
+missions claim, which is how a failed stage gets a successor.
+--depends-on is repeatable and takes full mission IDs.
 
 --write-set authorizes modification of existing files at the listed
 paths (and creation of files within listed directories). --extract-into
@@ -966,6 +976,9 @@ func init() {
 	missionDispatchCmd.Flags().StringVar(&dispatchTicket, "ticket", "", "Ticket/bead ID")
 	missionDispatchCmd.Flags().StringVar(&dispatchType, "type", mission.DefaultDispatchType, "Archetype type")
 	missionDispatchCmd.Flags().IntVar(&dispatchBudget, "budget", mission.DefaultDispatchBudget, "Round budget")
+	missionDispatchCmd.Flags().IntVar(&dispatchBudgetMinutes, "budget-minutes", 0, "Time box in minutes (positive; recorded and shown, not enforced)")
+	missionDispatchCmd.Flags().StringVar(&dispatchPipeline, "pipeline", "", "Pipeline ID of a run to join; no write_set conflict with that run's open missions")
+	missionDispatchCmd.Flags().StringArrayVar(&dispatchDependsOn, "depends-on", nil, "Mission ID this mission waits on (repeatable)")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -2210,6 +2223,17 @@ func runMissionDispatch() error {
 	if len(dispatchCriteria) == 0 {
 		return fmt.Errorf("mission dispatch: --criteria is required")
 	}
+	if dispatchBudgetMinutes < 0 {
+		return fmt.Errorf("mission dispatch: --budget-minutes %d must be positive", dispatchBudgetMinutes)
+	}
+	if dispatchPipeline != "" && !mission.PipelineIDValid(dispatchPipeline) {
+		return fmt.Errorf("mission dispatch: --pipeline %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", dispatchPipeline)
+	}
+	for _, id := range dispatchDependsOn {
+		if !mission.IsMissionID(id) {
+			return fmt.Errorf("mission dispatch: --depends-on %q: must be a mission ID like m-YYYY-MM-DD-NNN", id)
+		}
+	}
 
 	leader, err := resolveLeader()
 	if err != nil {
@@ -2226,6 +2250,10 @@ func runMissionDispatch() error {
 		Type:        dispatchType,
 		Ticket:      dispatchTicket,
 		Budget:      dispatchBudget,
+
+		BudgetMinutes: dispatchBudgetMinutes,
+		Pipeline:      dispatchPipeline,
+		DependsOn:     dispatchDependsOn,
 	}
 
 	ms := missionStoreForCreate()
@@ -2245,9 +2273,13 @@ func runMissionDispatch() error {
 		printJSON(&c)
 		return nil
 	}
-	fmt.Printf("dispatched: %s worker=%s evaluator=%s write_set=%d criteria=%d budget=%d\n",
+	fmt.Printf("dispatched: %s worker=%s evaluator=%s write_set=%d criteria=%d budget=%d",
 		c.MissionID, c.Worker, c.Evaluator.Handle,
 		len(c.WriteSet), len(c.SuccessCriteria), c.Budget.Rounds)
+	if c.Budget.Minutes > 0 {
+		fmt.Printf(" minutes=%d", c.Budget.Minutes)
+	}
+	fmt.Println()
 	return nil
 }
 
@@ -2623,6 +2655,9 @@ func printContract(c *mission.Contract) {
 	}
 	fmt.Fprintf(tw, "Budget:\t%d round(s), reflection_after_each=%t\n",
 		c.Budget.Rounds, c.Budget.ReflectionAfterEach)
+	if c.Budget.Minutes > 0 {
+		fmt.Fprintf(tw, "Minutes:\t%d\n", c.Budget.Minutes)
+	}
 	fmt.Fprintf(tw, "Round:\t%d of %d\n", c.CurrentRound, c.Budget.Rounds)
 	if err := tw.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission show: %v\n", err)

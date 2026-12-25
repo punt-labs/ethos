@@ -15,20 +15,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `write_set`, `criteria` and optional `extract_into`, `context`, `ticket`,
   `type` and `budget`, as `ethos mission dispatch` does. A `write_set` or
   `extract_into` element is split on commas and whitespace on both surfaces,
-  and a split is reported. `pipeline instantiate` checks only the id, a worker
-  and an evaluator per stage, and the vars before it creates anything; contract
-  validation, write_set overlap and evaluator pinning run per stage as each is
-  stored, so a later stage can fail after earlier ones were stored. `dry_run`
-  runs only the first group. (PL-2511)
+  and a split is reported. (PL-2511)
+- `pipeline instantiate` checks every stage before it creates any mission: the
+  id, the vars, a worker and an evaluator per stage, contract validation,
+  evaluator resolution, write_set overlap with the missions already open, the
+  redaction of each record, and an ID for every stage from the day's counter
+  (999 a day). A failure creates nothing and names every stage that fails,
+  never a stand-in mission ID, on MCP and on
+  `ethos mission pipeline instantiate`. An `id` that a stored mission already
+  carries is refused, as is a run whose day counter will issue an ID that a
+  stored mission already has (a reset or restored counter). `dry_run` and
+  `--dry-run` run the same checks. The run's first stage is stored under the
+  create lock, which refuses an `id` another run took in the meantime, so two
+  runs with one explicit `id` cannot both claim the same files. After the
+  checks pass, only a mission another process stores in the meantime, or an
+  I/O failure, can leave earlier stages stored. (PL-2512)
+- `pipeline instantiate` sets one stage's worker or evaluator: MCP
+  `stage_workers` and `stage_evaluators` (stage name to handle), CLI repeatable
+  `--stage-worker stage=handle` and `--stage-evaluator stage=handle`. An
+  override wins over the stage's own handle and the default; a stage name the
+  pipeline does not have is refused; a stage's worker and evaluator must still
+  differ. `context` (added after the stage's own context), `ticket` and
+  `budget_minutes` (CLI `--context`, `--ticket`, `--budget-minutes`) apply to
+  every stage. (PL-2512)
+- A contract's budget gains `minutes`, a positive time box shown by
+  `mission show` and set by `mission dispatch` (MCP `budget_minutes`, CLI
+  `--budget-minutes`). Nothing enforces it. Contracts decode strictly, so a
+  binary built before this change cannot read a contract that sets
+  `budget.minutes`: every reader must run this version or later before any
+  contract sets it. (PL-2512)
+- `mission dispatch` takes a pipeline ID (MCP `pipeline`, CLI `--pipeline`) and
+  `depends_on` (MCP `depends_on`, CLI repeatable `--depends-on`). A mission
+  dispatched with a run's pipeline ID does not conflict on write_set with that
+  run's open missions, as the run's own stages do not, so a failed stage can
+  get a successor. A pipeline ID that no stored mission carries and a
+  `depends_on` that names no stored mission are refused. A hand-written
+  `pipeline:` in a contract given to `mission create --file` is not checked and
+  gets the same exemption. (PL-2512)
 - `ethos serve` sends MCP server instructions in its initialize response, so
   a client that lists tools by name only still tells the agent to use the
   Ethos tools and to start delegated work from a pipeline. The text is chosen
   once at startup: on when a repository tool would run, otherwise one text
   per reason Ethos is off (no enablement marker, a personal disable, the
   committed opt-out, or an enablement state it cannot read). The opt-out text
-  tells the agent not to lift the opt-out. (PL-2511)
+  tells the agent not to lift the opt-out. When the store cannot be used, it
+  says so and points to doctor instead. (PL-2511)
+- The `enablement`, `enable` and `disable` MCP tools say when a call changed
+  the checkout's state: the repository tools are now live, or now skip their
+  work, and the server instructions sent at startup no longer describe this
+  checkout. They add nothing when the state did not change. (PL-2512)
+- The server instructions name every registered tool, and a test fails when a
+  registered tool is named neither there nor in the guide, or a named tool is
+  not registered. (PL-2512)
 
 ### Changed
+
+- The seeded `coe` pipeline runs investigate, root-cause, test, fix,
+  document: the test stage writes the failing regression test before the fix
+  stage makes it pass. (PL-2512)
 
 - Every tool the server registers is now classified for verifier spawns
   (DES-069): `adr`, `talent`, `personality`, `writing_style`, `role`, `team`,

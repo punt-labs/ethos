@@ -29,6 +29,17 @@ type DispatchSpec struct {
 	Type        string
 	Ticket      string
 	Budget      int
+
+	// BudgetMinutes is the optional time box; zero leaves it unset.
+	BudgetMinutes int
+
+	// Pipeline is the ID of a pipeline run this mission joins, such as a
+	// successor to a failed stage. A mission with a run's ID does not
+	// conflict with that run's open missions, as its own stages do not.
+	Pipeline string
+
+	// DependsOn lists the IDs of missions this one waits on.
+	DependsOn []string
 }
 
 // Validate reports the first required field the spec lacks. The CLI checks
@@ -43,6 +54,17 @@ func (d DispatchSpec) Validate() error {
 		return fmt.Errorf("write_set is required")
 	case len(d.Criteria) == 0:
 		return fmt.Errorf("criteria is required")
+	}
+	if d.BudgetMinutes < 0 {
+		return fmt.Errorf("budget_minutes %d must be positive", d.BudgetMinutes)
+	}
+	if d.Pipeline != "" && !PipelineIDValid(d.Pipeline) {
+		return fmt.Errorf("pipeline %q: must match ^[a-z0-9][a-z0-9-]*$ (max %d chars)", d.Pipeline, maxPipelineIDLen)
+	}
+	for _, id := range d.DependsOn {
+		if !IsMissionID(id) {
+			return fmt.Errorf("depends_on %q: must be a mission ID like m-YYYY-MM-DD-NNN", id)
+		}
 	}
 	if d.Type != "" {
 		if err := checkFileName("type", d.Type); err != nil {
@@ -71,7 +93,9 @@ func (d DispatchSpec) Contract() Contract {
 		Context:         d.Context,
 		Type:            d.Type,
 		Inputs:          Inputs{Ticket: d.Ticket},
-		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true},
+		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true, Minutes: d.BudgetMinutes},
+		Pipeline:        d.Pipeline,
+		DependsOn:       append([]string(nil), d.DependsOn...),
 	}
 }
 
@@ -80,6 +104,9 @@ func (d DispatchSpec) Contract() Contract {
 // check and archetype validation. It returns the stored contract.
 func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) (*Contract, error) {
 	c := spec.Contract()
+	if err := checkJoins(ms, spec); err != nil {
+		return nil, err
+	}
 	if err := ms.ApplyServerFields(&c, now, sources); err != nil {
 		return nil, err
 	}
@@ -87,6 +114,29 @@ func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) 
 		return nil, err
 	}
 	return &c, nil
+}
+
+// checkJoins refuses a spec whose pipeline names no run and a spec whose
+// depends_on names a mission that does not exist. A pipeline ID carries an
+// overlap exemption, so a typo in it would take the exemption from a run
+// that is not there. Run before an ID is allocated, it burns none.
+func checkJoins(ms *Store, spec DispatchSpec) error {
+	if spec.Pipeline == "" && len(spec.DependsOn) == 0 {
+		return nil
+	}
+	ids, runs, err := ms.stored()
+	if err != nil {
+		return err
+	}
+	if spec.Pipeline != "" && !runs[spec.Pipeline] {
+		return fmt.Errorf("pipeline %q: no stored mission carries it, so there is no run to join", spec.Pipeline)
+	}
+	for _, id := range spec.DependsOn {
+		if !ids[id] {
+			return fmt.Errorf("depends_on %q: no such mission", id)
+		}
+	}
+	return nil
 }
 
 // SplitPaths splits each value with SplitPathList, the way the CLI splits a

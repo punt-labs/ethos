@@ -83,6 +83,51 @@ func NewIDAt(counterRoot, namespace string, now time.Time) (string, func(commit 
 	return id, rel, nil
 }
 
+// maxDailyIDs is the most IDs a namespace issues in one UTC day: the sequence
+// has three digits.
+const maxDailyIDs = 999
+
+// CheckIDCapacityAt reports whether n more IDs can be issued for the
+// namespace and day of now. It reads the counter without taking the lock and
+// allocates nothing, so a caller that needs n IDs can refuse up front
+// instead of after the first has been used.
+func CheckIDCapacityAt(counterRoot, namespace string, n int, now time.Time) error {
+	if err := validateNamespace(namespace); err != nil {
+		return err
+	}
+	day := now.UTC().Format(counterDateFormat)
+	counterPath := filepath.Join(counterRoot, "counters", namespace+"-"+day)
+	current, err := readCounter(counterPath)
+	if err != nil {
+		return err
+	}
+	if current+n > maxDailyIDs {
+		return fmt.Errorf("%d of the %d %s IDs for %s are used; %d more do not fit",
+			current, maxDailyIDs, namespace, day, n)
+	}
+	return nil
+}
+
+// PeekIDsAt returns the n IDs the namespace will issue next for the day of
+// now, in order, without taking the lock or advancing the counter. It refuses
+// when they do not fit in the day, as CheckIDCapacityAt does. Another process
+// may allocate in between, so the result is a prediction.
+func PeekIDsAt(counterRoot, namespace string, n int, now time.Time) ([]string, error) {
+	if err := CheckIDCapacityAt(counterRoot, namespace, n, now); err != nil {
+		return nil, err
+	}
+	day := now.UTC().Format(counterDateFormat)
+	current, err := readCounter(filepath.Join(counterRoot, "counters", namespace+"-"+day))
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, n)
+	for i := range ids {
+		ids[i] = formatID(namespace, day, current+i+1)
+	}
+	return ids, nil
+}
+
 // allocateCounter performs the locked read-modify-write of the
 // per-date counter file. Returns the newly-allocated number.
 func allocateCounter(counterPath, lockPath string) (int, error) {
@@ -102,10 +147,10 @@ func allocateCounter(counterPath, lockPath string) (int, error) {
 		return 0, err
 	}
 	next := current + 1
-	if next < 1 || next > 999 {
+	if next < 1 || next > maxDailyIDs {
 		return 0, fmt.Errorf(
-			"id counter at %q is %d, outside valid range [1, 999]",
-			counterPath, next,
+			"id counter at %q is %d, outside valid range [1, %d]",
+			counterPath, next, maxDailyIDs,
 		)
 	}
 	if err := writeCounterAtomic(counterPath, next); err != nil {
