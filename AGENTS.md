@@ -6,10 +6,10 @@ and code provenance. OpenCode V2 is the primary harness for this work.
 ## Authority and context
 
 This file governs the development workflow. OpenCode also loads
-`docs/opencode-workflow.md` through `opencode.json`. For this authorized repair,
-the optional-orchestration policy below takes precedence over legacy mandatory
-Ethos pipeline and Claude-specific dispatch instructions in imported guides.
-The applicable engineering standards and independent review requirements remain.
+`docs/opencode-workflow.md` through `opencode.json`. Delegated work runs as
+Ethos missions started from a pipeline (see "Working method" below), through
+the Ethos MCP tools first and the `ethos` command line as the fallback. The
+applicable engineering standards and independent review requirements apply.
 Read the relevant sections of `prfaq.tex`, `DESIGN.md`, and the affected
 specification before proposing or implementing a change. Verify design claims
 against code: an ADR's settled status does not prove implementation is complete.
@@ -69,9 +69,13 @@ Proof, delivery order and parallelism rules (operator ruling 2026-11-09):
 - Task write-sets name Go files. Shell only for test tooling that never ships,
   and only when the task says so.
 
-Track substantive work in Linear (team `PL`, label `repo:ethos`). For the authorized storage
-repair, Ethos missions are optional: the product under repair must not prevent
-its own repair. Native OpenCode agents do not imply Claude hook parity or the
+Track substantive work in Linear (team `PL`, label `repo:ethos`). Start each
+unit's missions from a pipeline: the `pipeline` MCP tool, or
+`ethos mission pipeline instantiate`, makes one mission per stage, and stages
+that do not wait on each other run at once. Dispatch a single mission
+(`mission` dispatch, or `ethos mission dispatch`) only for one-step work.
+Before editing shared files, list the open missions and the files their write
+sets claim. Native OpenCode agents do not imply Claude hook parity or the
 proposed DES-078 adapter. Circuit is not a prerequisite.
 
 Preserve unrelated changes and active worktrees. Never stage `.envrc`, local

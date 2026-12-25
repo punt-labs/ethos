@@ -20,10 +20,50 @@ Session hooks inject your persona into context at start and after
 compaction. After a team change, run `ethos enable --agents-only` to regenerate
 `.claude/agents/<handle>.md`, then restart Claude Code to load the definitions.
 
+## Use the MCP tools first
+
+The ethos plugin runs an MCP server named `self`. In Claude Code its tools
+are named `mcp__plugin_ethos_self__<tool>`, and Claude Code loads them on
+demand: search for `ethos` to load the one you need. Prefer them to the
+command line. The command line is the fallback for a harness without the
+plugin, and both write the same records.
+
+| Need | MCP tool and method | Command-line fallback |
+|------|---------------------|-----------------------|
+| Start multi-stage work | `pipeline` list, show, instantiate | `ethos mission pipeline list\|show\|instantiate` |
+| One delegated task | `mission` dispatch | `ethos mission dispatch` |
+| Run a mission | `mission` show, list, result, reflect, advance, close, log | `ethos mission <verb>` |
+| See what others hold | `mission` list, then show for write sets | `ethos mission list`, `show` |
+| Who is working, in which role | `identity`, `session`, `team`, `role` | `ethos whoami`, `ethos session` |
+| Architecture decisions | `adr` | `ethos adr` |
+| Health | `doctor`, `status` | `ethos doctor` |
+
+## Start work from a pipeline
+
+A pipeline is a template of stages. Instantiating it makes one mission per
+stage; every mission carries the run's id in `pipeline` and its
+`depends_on` from the stage it takes input from. Pick the template by the
+nature of the change, not its size:
+
+- `quick` — implement, review: a bug fix or well-understood change.
+- `standard` — design, implement, test, review, document: default feature work.
+- `product` — prfaq first: a new user-facing feature with product uncertainty.
+- `formal` — spec first: state machines, protocols, anything model-checked.
+- `coe` — investigate, root-cause, fix, test, document: a recurring bug.
+- `docs` — design, review: documentation only.
+- `coverage` — measure, test, verify: a targeted test gap.
+- `full` — every stage: an epic.
+
+`ethos mission lint` suggests one. Instantiate with `dry_run` first to read
+the contracts. Then spawn each stage's worker once the stages it depends on
+have passed; stages that wait on nothing still open run at once. Dispatch a
+single mission only for work that is one step.
+
 ## Delegation (missions)
 
-- `ethos mission dispatch --worker <h> --evaluator <h> --write-set <paths> --criteria <text>`
-  — write a mission contract. Dispatch writes the contract; a separate
+- `mission` dispatch (MCP), or
+  `ethos mission dispatch --worker <h> --evaluator <h> --write-set <paths> --criteria <text>`
+  — write one mission contract. Dispatch writes the contract; a separate
   agent spawn does the work.
 - `ethos mission show|log|results <id>` — inspect a mission.
 - `ethos mission close <id>` — close a passing mission (requires a
@@ -37,8 +77,8 @@ compaction. After a team change, run `ethos enable --agents-only` to regenerate
   `--disclaim <delegation-id>` to unblock just that one. Neither is a
   bypass of `close`'s result gate, which has no override; see
   `docs/mission-abandon.md`.
-- `ethos mission pipeline list|show|instantiate <name>` — drive multi-stage
-  work from a template.
+- `pipeline` (MCP), or `ethos mission pipeline list|show|instantiate <name>`
+  — start multi-stage work from a template; see above.
 
 Commit one logical step at a time; the write-set is enforced at runtime, so
 an edit outside it fails the mission.

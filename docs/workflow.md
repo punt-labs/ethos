@@ -83,33 +83,41 @@ via git submodule in each project.
 
 ## The Delegation Loop
 
-Every implementation task follows this loop:
+Every delegated task is an Ethos mission, and a unit with more than one
+step starts from a pipeline:
 
 ```text
 0. Standards → COO consults punt-kit/standards/* for the work type
-1. Spec    → COO writes detailed spec with acceptance criteria
-3. Implement → Agent writes tests first, then code, runs make check
-4. Review   → COO launches code-reviewer agent on the output
-5. Fix      → If findings: COO writes fix spec, delegates back to agent
-6. Repeat   → Steps 4-5 until reviewer reports clean
-7. Commit   → COO verifies make check, commits, closes bead
+1. Pipeline  → `pipeline` MCP tool (or `ethos mission pipeline`): pick the
+               template, instantiate with dry_run, then for real; one
+               mission per stage. One-step work: `mission` dispatch.
+2. Spawn     → each stage's worker starts once the stages it depends on
+               have passed; independent stages run at once, each in its
+               own worktree
+3. Implement → worker writes tests first, then code, runs make check,
+               commits per step, submits a `mission` result
+4. Evaluate  → the mission's evaluator reviews; the COO reflects and
+               advances the round, or closes
+5. Verify    → COO re-runs the proof and the real entry point, runs the
+               local review agents on the diff
+6. Close     → `mission` close; the next ready stage starts
 ```
 
 ### Spec Quality
 
-The spec is the most important artifact. A good spec eliminates
-review-fix cycles. A bad spec causes 3+ rounds of fixes.
+The contract is the most important artifact. A good contract eliminates
+review-fix cycles. A bad contract causes 3+ rounds of fixes.
 
-Before writing any spec, the COO must consult the relevant
+Before writing any contract, the COO must consult the relevant
 punt-kit/standards/* documents. Standards violations that reach
 review are a COO failure, not a reviewer catch.
 
-A spec must include:
+A contract must include:
 
 - **Files to read first** — the agent must understand context before writing
-- **Files to modify** — explicit scope, nothing outside it
+- **Files to modify** — the write set, nothing outside it
 - **Tests to write** — described before the implementation
-- **Acceptance criteria** — measurable conditions for "done"
+- **Success criteria** — measurable conditions for "done"
 - **Rules** — constraints (no cd, one command per Bash call, etc.)
 
 ### What `write_set` does and does not enforce (DES-069)

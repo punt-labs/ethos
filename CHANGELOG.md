@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `evaluator` and `id` strictly: a value of the wrong type is an error, not a
   default. With no home directory it says so instead of reporting "pipeline not
   found". (PL-2511)
+- The guide `ethos enable` deposits teaches the Ethos MCP tools first and
+  pipelines as the normal way to start delegated work, with the template to
+  pick for each kind of change. The `/mission` skill starts multi-step work
+  from a pipeline. Existing repos get the new guide with
+  `ethos enable --scope project --refresh`. (PL-2511)
 
 ### Fixed
 

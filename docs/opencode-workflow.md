@@ -7,13 +7,12 @@ Read relevant portions of `prfaq.tex`, `DESIGN.md` (ADRs), and `docs/spec-*.tex`
 before changing their contract. The consumer guide at `docs/agent-guide.md`
 is reference material, not a development workflow.
 
-For the explicitly authorized storage-boundary repair and bootstrap
-(`ethos-t1uy`, DES-079 execution plan), native OpenCode task delegation replaces
-the mandatory Ethos pipeline/mission choreography in the development guide.
-Do not create missions merely to repair Ethos. This exception does not waive
-review, product promises, acceptance evidence, or release standards. Elsewhere,
-follow the task's authorization; do not infer permission to publish or install.
-This is harness configuration, not DES-078 lifecycle/audit-hook parity.
+Delegated work runs as Ethos missions started from a pipeline, as in the
+[development guide](development.md). Use the Ethos MCP tools (`pipeline`,
+`mission`) first and the `ethos` command line as the fallback; native
+OpenCode task delegation spawns the worker for each mission. Follow the task's
+authorization; do not infer permission to publish or install. This is harness
+configuration, not DES-078 lifecycle/audit-hook parity.
 
 ## Bounded work and independent review
 

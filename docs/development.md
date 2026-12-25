@@ -58,6 +58,14 @@ quality and PR review standards still apply.
 This project uses its own pipeline and mission system for ALL work —
 design, implementation, review, documentation. Not just code.
 
+Drive it through the Ethos MCP tools first: `pipeline` (list, show,
+instantiate) starts a unit's missions, and `mission` (dispatch, show, list,
+result, reflect, advance, close) runs them. The command lines below are the
+fallback and write the same records. Spawn a stage's workers as soon as the
+stages they depend on have passed; stages that do not wait on each other run
+at once, each in its own worktree. Before editing shared files, list the open
+missions and the files their write sets claim.
+
 **Product design work** uses the `product` pipeline:
 
 ```bash
@@ -294,7 +302,7 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
 | `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
-| `internal/mcp/` | MCP tool definitions and handlers (17 tools, two of them deprecated aliases) |
+| `internal/mcp/` | MCP tool definitions and handlers (17 tools, including `pipeline`; two of them are deprecated aliases) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 
 ### Storage Layout

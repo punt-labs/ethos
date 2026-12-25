@@ -1,6 +1,6 @@
 ---
 name: mission
-description: Scaffold a Phase 3 mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into a typed, enforced mission — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
+description: Start delegated work from an ethos pipeline (one mission per stage), or scaffold a single mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into typed, enforced missions — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
 ---
 
 # Mission
@@ -39,6 +39,30 @@ description, a rough list of files the worker will touch, at least
 one verifiable success criterion, and a worker handle (or a
 willingness to pick one). If anything is missing, ask the leader.
 Do not invent.
+
+## Step 0 — Start from a pipeline when the work has stages
+
+Most work has more than one step: design then implement, implement
+then review. Start it from a pipeline, not from hand-written missions.
+The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
+
+1. `pipeline` list, then show, to pick the template by the nature of
+   the change: `quick` (implement, review) for a bug fix or a
+   well-understood change, `standard` for feature work, `product` for a
+   new user-facing feature, `formal` for anything model-checked, `coe`
+   for a recurring bug, `docs`, `coverage`, `full`.
+   `ethos mission lint` suggests one.
+2. `pipeline` instantiate with `dry_run` set, and read the contracts.
+   Pass the leader, the default worker and evaluator, and the template
+   variables (`feature`, `target`).
+3. Instantiate for real. Every mission carries the run's id in
+   `pipeline` and `depends_on` from the stage it takes input from.
+4. Spawn each stage's worker (Step 5) once the stages it depends on
+   have passed. Stages that do not wait on each other run at once, each
+   in its own worktree.
+
+Use Steps 1–4 below for one-step work, or to adjust a stage's contract
+before its worker starts.
 
 ## Step 1 — Resolve the worker
 
@@ -113,7 +137,13 @@ Confirm the evaluator with the leader before moving on.
 
 ## Step 4 — Create the mission
 
-Write the confirmed YAML to a scratch file and run:
+Prefer the `mission` MCP tool. Its `dispatch` method takes the
+worker, evaluator, write set, criteria, context, ticket, type and
+budget as fields; its `create` method takes the full YAML body as a
+`contract` string. Both return the mission ID.
+
+The command line is the fallback and enforces the same trust
+boundary. Write the confirmed YAML to a scratch file and run:
 
 ```bash
 ethos mission create --file .tmp/missions/contract.yaml
@@ -122,10 +152,6 @@ ethos mission create --file .tmp/missions/contract.yaml
 The command is silent on success in human mode. Capture the
 returned mission ID (e.g. `m-2026-04-09-001`) — use `--json` on
 create, or read it from `ethos mission list --json`.
-
-The ethos MCP server exposes a `mission` tool with a `create`
-method that takes the YAML body as a `contract` string argument.
-Either path enforces the same trust boundary.
 
 Common create failures — read the error, fix the contract, retry:
 
