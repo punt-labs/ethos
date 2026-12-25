@@ -22,7 +22,7 @@ const (
 		"Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. " +
 		"Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. " +
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
-		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." +
+		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health." +
 		serveInstructionsStale
 
 	// Each off text names what turned ethos off (punt-kit TED-41).

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ import (
 const (
 	stale = " This reflects the state when the server started; call status for the current state."
 
-	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." + stale
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health." + stale
 
 	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
@@ -225,4 +226,95 @@ func TestServeInstructionsTemplateListMatchesSeed(t *testing.T) {
 	sort.Strings(named)
 	require.Equal(t, names, named)
 	require.Contains(t, serveInstructionsOn, list)
+}
+
+// serveTexts are every instruction text a client can receive.
+var serveTexts = []string{wantOn, wantOff, wantOffDisabled, wantOptOut, wantUnreadable}
+
+// claimedTools returns the tool names the texts use: a name before "tool", a
+// list before "say", "holds", "report" or "run", and "mission" before a method.
+func claimedTools(texts []string) map[string]bool {
+	patterns := []*regexp.Regexp{
+		regexp.MustCompile(`(\w+) tool\b`),
+		regexp.MustCompile(`(\w+) or (\w+) tool\b`),
+		regexp.MustCompile(`(\w+(?:, \w+)*(?: and \w+)?) (?:say|holds|report|edit|copies)\b`),
+		regexp.MustCompile(`only (\w+(?:, \w+)*(?: and \w+)?) run\b`),
+		regexp.MustCompile(`\b(mission) (?:dispatch|show|list|result|reflect|advance|close)\b`),
+	}
+	claimed := map[string]bool{}
+	for _, text := range texts {
+		for _, p := range patterns {
+			for _, m := range p.FindAllStringSubmatch(text, -1) {
+				for _, group := range m[1:] {
+					for _, name := range regexp.MustCompile(`\w+`).FindAllString(group, -1) {
+						if name != "and" && name != "or" {
+							claimed[name] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	return claimed
+}
+
+// namedIn reports whether text names tool as a word. In the guide a bare
+// word proves nothing (it says "personality" of identities), so there a tool
+// is named only as `ethos <tool>` or in backticks.
+func namedIn(text, tool string, guide bool) bool {
+	q := regexp.QuoteMeta(tool)
+	if guide {
+		return regexp.MustCompile("(`|ethos )" + q + `\b`).MatchString(text)
+	}
+	return regexp.MustCompile(`(^|[^\w./-])` + q + `([^\w./-]|$)`).MatchString(text)
+}
+
+// Every registered tool is named in the instructions or the deposited guide,
+// and every tool the instructions use is registered.
+func TestServeInstructionsCoverRegisteredTools(t *testing.T) {
+	s := startServe(t, t.TempDir(), t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := s.c.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	registered := map[string]bool{}
+	for _, tool := range res.Tools {
+		registered[tool.Name] = true
+	}
+	require.NotEmpty(t, registered)
+
+	guide, err := os.ReadFile(filepath.Join("..", "..", "internal", "enable", "guide", "CLAUDE.md"))
+	require.NoError(t, err)
+
+	var unnamed []string
+	for name := range registered {
+		named := namedIn(string(guide), name, true)
+		for _, text := range serveTexts {
+			named = named || namedIn(text, name, false)
+		}
+		if !named {
+			unnamed = append(unnamed, name)
+		}
+	}
+	sort.Strings(unnamed)
+	require.Empty(t, unnamed, "registered tools named in neither the server instructions nor the guide")
+
+	var unregistered []string
+	for name := range claimedTools(serveTexts) {
+		if !registered[name] {
+			unregistered = append(unregistered, name)
+		}
+	}
+	sort.Strings(unregistered)
+	require.Empty(t, unregistered, "tools the instructions use but the server does not register")
+}
+
+// The claim extractor finds the names the texts use, so the registered-tools
+// test cannot pass by finding nothing.
+func TestClaimedToolsFindsTheNamesTheTextsUse(t *testing.T) {
+	got := claimedTools(serveTexts)
+	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement", "enable", "disable", "talent", "personality", "writing_style", "ext", "vendor"} {
+		require.True(t, got[name], name)
+	}
+	require.True(t, claimedTools([]string{"the bogus tool runs"})["bogus"])
 }
