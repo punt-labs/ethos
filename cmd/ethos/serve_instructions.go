@@ -18,7 +18,7 @@ const (
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
 		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health."
 
-	serveInstructionsOff = "Ethos is off in this checkout, so its tools skip repository work. " + // msgguard: allow the instructions address the agent, which can run it // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOff = "Ethos is off in this checkout, so its tools skip repository work. " + // msgguard: allow the instructions address the agent, which can run it
 		"Run ethos enable, or call the enablement tool, to turn it on." // msgguard: allow the instructions address the agent, which can run it
 
 	// A committed opt-out makes ethos enable refuse, so the agent must not try it.
@@ -32,19 +32,20 @@ const (
 // says off, which counts a markerless checkout with a legacy .gitignore block
 // as on), once, because instructions are fixed at initialize. A marker that
 // cannot be read is reported and treated as on: the tools then name the real
-// error.
+// error. The instructions reflect the state when the server started.
 func serveInstructionsFor(checkout string) string {
 	if checkout == "" {
 		return serveInstructionsOn
 	}
 	mode, err := autorepair.RepairModeFor(checkout)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ethos serve: reading enablement for instructions: %v\n", err)
+		fmt.Fprintf(os.Stderr, "ethos serve: reading enablement of %s for instructions: %v\n", checkout, err)
 		return serveInstructionsOn
 	}
 	if mode != autorepair.RepairOff {
 		return serveInstructionsOn
 	}
+	// RepairModeFor just read this state, so the error cannot differ here.
 	state, err := resolve.EffectiveEnablement(checkout)
 	if err == nil && state.DecidingFile == resolve.ProjectOptOutFile {
 		return serveInstructionsOptOut // msgguard: allow the instructions address the agent, which can run it

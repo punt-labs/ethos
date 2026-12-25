@@ -95,3 +95,10 @@ func TestServeInitializeInstructions(t *testing.T) {
 		})
 	}
 }
+
+// Outside any git checkout the tools run (the guard only refuses inside a
+// checkout), so the instructions are ON.
+func TestServeInitializeInstructionsOutsideCheckout(t *testing.T) {
+	got := initializeInstructions(t, t.TempDir(), t.TempDir())
+	require.Equal(t, wantOn, got)
+}
