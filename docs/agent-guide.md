@@ -345,8 +345,8 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `ext` | get, set, del, list | `handle`, `namespace`, `key`, `value` |
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
-| `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget` |
-| `pipeline` | list, show, instantiate | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run` |
+| `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on` |
+| `pipeline` | list, show, instantiate | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for instantiate: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
 | `doctor` | *(none — standalone)* | *(none)* |
@@ -366,7 +366,9 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
   evaluator="djb", write_set=["internal/widget/"], criteria=["make check passes"]
 ```
 
-`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`) and `budget` (default 2) are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
+`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline` and `depends_on` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
+
+`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `depends_on` set to the stage it follows.
 
 **Example — instantiate a pipeline:**
 
@@ -375,7 +377,9 @@ Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard"
   leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage; `dry_run=true` returns the plan and creates nothing. Before any mission is created it checks only `id`, that each stage has a worker and an evaluator, and `vars`. Contract validation, write-set overlap and evaluator pinning run per stage as each is stored, so a failure at a later stage leaves the earlier stages stored; abandon them before retrying. `dry_run` runs only the first group of checks, so it can succeed where `instantiate` then fails. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator` and `id` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, and write-set overlap with the missions already open. A failure creates nothing and names the stage. `dry_run=true` runs the same checks and returns the plan without creating missions. The store checks each stage again as it stores it, so a mission another process stores in between can still make a later stage fail after earlier stages were stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+
+To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
 ## Session Roster
 
@@ -836,7 +840,10 @@ Required flags: `--worker`, `--evaluator`, `--write-set`, `--criteria`.
 `--criteria` is **repeatable** — pass it once per success criterion (commas
 are preserved within a criterion, not treated as separators).
 Optional: `--extract-into`, `--context`, `--ticket`, `--type`
-(default: implement), `--budget` (default: 2). Leader is resolved from
+(default: implement), `--budget` (default: 2), `--budget-minutes` (a
+positive time box, shown by `mission show`, not enforced), `--pipeline`
+(join a pipeline run: no write-set conflict with that run's open
+missions) and `--depends-on` (repeatable, full mission IDs). Leader is resolved from
 the repo's configured `agent:` value; if unset or outside a repo,
 falls back to `"claude"`.
 
@@ -1232,12 +1239,20 @@ ethos mission pipeline instantiate gstack-debug \
 ```
 
 Creates one mission per stage with `depends_on` references linking
-them in order. Use `--dry-run` to preview the contracts without
-creating them.
+them in order. Every stage is checked before any mission is created:
+contract validation, evaluator resolution, and write-set overlap with
+the missions already open. A failure creates nothing and names the
+stage. `--dry-run` runs the same checks and previews the contracts
+without creating them.
 
 Full flag list: `--var key=value` (repeatable), `--leader`, `--worker`,
 `--evaluator`, `--id` (override auto-generated pipeline ID),
-`--dry-run`.
+`--dry-run`, `--stage-worker stage=handle` and
+`--stage-evaluator stage=handle` (repeatable; the override wins over the
+stage's own handle and the default, an unknown stage name is refused, and
+a stage's worker and evaluator must differ), `--context` (added after
+each stage's own context), `--ticket` and `--budget-minutes` (set on
+every stage).
 
 ### Available Templates
 
