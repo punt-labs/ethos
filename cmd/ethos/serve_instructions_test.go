@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,20 +16,33 @@ import (
 	"github.com/mark3labs/mcp-go/client/transport"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
 // The texts are repeated here on purpose: the test pins the wording clients
 // see, so a change to serve_instructions.go must be a deliberate change here.
 const (
-	wantOn     = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health."
-	wantOff    = "Ethos is off in this checkout, so its tools skip repository work. Run ethos enable, or call the enablement tool, to turn it on."
-	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools skip repository work. Only a person lifts the opt-out; do not run ethos enable."
+	stale = " This reflects the state when the server started; call status for the current state."
+
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." + stale
+
+	wantOff = "Ethos is off in this checkout, so its tools refuse repository work; only doctor, status and enablement run. Run ethos enable, or call the enablement tool, to turn it on." + stale
+
+	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only doctor, status and enablement run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
+
+	wantUnreadable = "Ethos cannot read its enablement state in this checkout, so its tools refuse repository work. Call doctor to see why." + stale
 )
 
-// initializeInstructions starts the built binary as `ethos serve` in cwd,
-// performs an MCP initialize through a real client, and returns the
-// instructions the server sent.
-func initializeInstructions(t *testing.T, home, cwd string) string {
+// serveSession is a running `ethos serve` and what initialize returned.
+type serveSession struct {
+	c            *client.Client
+	instructions string
+}
+
+// startServe starts the built binary as `ethos serve` in cwd and performs an
+// MCP initialize through a real client.
+func startServe(t *testing.T, home, cwd string) serveSession {
 	t.Helper()
 	require.NotEmpty(t, ethosBinary, "the real CLI must build")
 	env := withForcedNotUnderClaudeCode([]string{
@@ -54,19 +69,42 @@ func initializeInstructions(t *testing.T, home, cwd string) string {
 	req.Params.ClientInfo = mcp.Implementation{Name: "test", Version: "1"}
 	res, err := c.Initialize(ctx, req)
 	require.NoError(t, err)
-	return res.Instructions
+	return serveSession{c: c, instructions: res.Instructions}
 }
 
-func gitCheckout(t *testing.T, marker string, legacy bool) string {
+// call runs one tool and reports whether it succeeded.
+func (s serveSession) call(t *testing.T, tool string, args map[string]any) bool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	req := mcp.CallToolRequest{}
+	req.Params.Name = tool
+	req.Params.Arguments = args
+	res, err := s.c.CallTool(ctx, req)
+	require.NoError(t, err)
+	return !res.IsError
+}
+
+// checkout describes what a test git checkout holds.
+type checkout struct {
+	files  []string // empty marker files
+	dirs   []string // directories standing where a marker file should be
+	legacy bool     // the legacy DES-058 .gitignore block
+}
+
+func (c checkout) build(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
-	if marker != "" {
-		path := filepath.Join(dir, marker)
+	for _, f := range c.files {
+		path := filepath.Join(dir, f)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 		require.NoError(t, os.WriteFile(path, nil, 0o644))
 	}
-	if legacy {
+	for _, d := range c.dirs {
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, d), 0o755))
+	}
+	if c.legacy {
 		// The block that tells a markerless checkout it still needs repair.
 		body := "# ethos runtime (never track) — DES-058 live zone + mission locks\n.punt-labs/ethos/missions/*/log.jsonl\n"
 		require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(body), 0o644))
@@ -74,24 +112,41 @@ func gitCheckout(t *testing.T, marker string, legacy bool) string {
 	return dir
 }
 
+// TestServeInitializeInstructions pins the text per state and ties it to the
+// tool guard: the ON text is sent if and only if a guarded tool runs, and the
+// tools the other texts say still run do run.
 func TestServeInitializeInstructions(t *testing.T) {
 	tests := []struct {
-		name   string
-		marker string
-		legacy bool
-		want   string
+		name string
+		co   checkout
+		want string
 	}{
-		{"enabled", ".punt-labs/ethos/enabled", false, wantOn},
-		{"local enable", ".punt-labs/local/ethos/enabled", false, wantOn},
-		{"no marker", "", false, wantOff},
-		{"opted out", ".punt-labs/ethos/opt-out", false, wantOptOut},
-		{"legacy gitignore block", "", true, wantOn},
-		{"locally disabled", ".punt-labs/local/ethos/disabled", false, wantOff},
+		{"enabled", checkout{files: []string{".punt-labs/ethos/enabled"}}, wantOn},
+		{"local enable", checkout{files: []string{".punt-labs/local/ethos/enabled"}}, wantOn},
+		{"no marker", checkout{}, wantOff},
+		{"opted out", checkout{files: []string{".punt-labs/ethos/opt-out"}}, wantOptOut},
+		{"opt-out beside enabled marker", checkout{files: []string{".punt-labs/ethos/opt-out", ".punt-labs/ethos/enabled"}}, wantOptOut},
+		{"legacy gitignore block", checkout{legacy: true}, wantOff},
+		{"locally disabled", checkout{files: []string{".punt-labs/local/ethos/disabled"}}, wantOff},
+		{"locally disabled beside project enabled", checkout{files: []string{".punt-labs/local/ethos/disabled", ".punt-labs/ethos/enabled"}}, wantOff},
+		{"unreadable marker", checkout{dirs: []string{".punt-labs/ethos/enabled"}}, wantUnreadable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := initializeInstructions(t, t.TempDir(), gitCheckout(t, tt.marker, tt.legacy))
-			require.Equal(t, tt.want, got)
+			s := startServe(t, t.TempDir(), tt.co.build(t))
+			require.Equal(t, tt.want, s.instructions)
+
+			guardedRuns := s.call(t, "adr", map[string]any{"method": "list"})
+			require.Equal(t, tt.want == wantOn, guardedRuns,
+				"ON text if and only if a guarded tool runs")
+			if tt.want != wantOn && tt.want != wantUnreadable {
+				require.True(t, s.call(t, "status", nil), "status runs while off")
+				require.True(t, s.call(t, "doctor", nil), "doctor runs while off")
+			}
+			if tt.want != wantOn {
+				require.False(t, s.call(t, "session", map[string]any{"method": "roster"}),
+					"session is not in the list of tools that run while off")
+			}
 		})
 	}
 }
@@ -99,6 +154,59 @@ func TestServeInitializeInstructions(t *testing.T) {
 // Outside any git checkout the tools run (the guard only refuses inside a
 // checkout), so the instructions are ON.
 func TestServeInitializeInstructionsOutsideCheckout(t *testing.T) {
-	got := initializeInstructions(t, t.TempDir(), t.TempDir())
-	require.Equal(t, wantOn, got)
+	s := startServe(t, t.TempDir(), t.TempDir())
+	require.Equal(t, wantOn, s.instructions)
+	require.True(t, s.call(t, "adr", map[string]any{"method": "list"}))
+}
+
+// Every tool the texts name is registered, and the methods the ON text
+// promises exist.
+func TestServeInstructionsNameRegisteredTools(t *testing.T) {
+	s := startServe(t, t.TempDir(), t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := s.c.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	tools := map[string]mcp.Tool{}
+	for _, tool := range res.Tools {
+		tools[tool.Name] = tool
+	}
+	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement", "enable"} {
+		require.Contains(t, tools, name)
+	}
+
+	methods := func(tool string) []string {
+		prop, ok := tools[tool].InputSchema.Properties["method"].(map[string]any)
+		require.True(t, ok, "%s has a method property", tool)
+		raw, ok := prop["enum"].([]any)
+		require.True(t, ok, "%s method has an enum", tool)
+		var out []string
+		for _, m := range raw {
+			out = append(out, m.(string))
+		}
+		return out
+	}
+	require.Subset(t, methods("pipeline"), []string{"list", "show", "instantiate"})
+	require.Subset(t, methods("mission"), []string{"dispatch", "show", "list", "result", "reflect", "advance", "close"})
+}
+
+// The templates the ON text names are the pipelines ethos seeds.
+func TestServeInstructionsTemplateListMatchesSeed(t *testing.T) {
+	entries, err := seed.Pipelines.ReadDir("sidecar/pipelines")
+	require.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+	}
+	sort.Strings(names)
+
+	const open = "lists templates ("
+	i := strings.Index(wantOn, open)
+	require.GreaterOrEqual(t, i, 0)
+	rest := wantOn[i+len(open):]
+	list := rest[:strings.Index(rest, ")")]
+	named := strings.Split(list, ", ")
+	sort.Strings(named)
+	require.Equal(t, names, named)
+	require.Contains(t, serveInstructionsOn, list)
 }

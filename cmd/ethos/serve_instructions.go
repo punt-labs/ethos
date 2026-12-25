@@ -10,45 +10,66 @@ import (
 
 // Clients such as Claude Code defer MCP tools to their names, so the server
 // instructions are the only place an agent learns why to use these tools.
+//
+// While the checkout is off only doctor, status and enablement run: they are
+// the tools store_guard.go's runsWhileOff exempts. session is unguarded
+// against the store but still refuses while off.
 const (
+	serveInstructionsStale = " This reflects the state when the server started; call status for the current state."
+
 	serveInstructionsOn = "Ethos records who did the work, under which mission, and why. " +
 		"Use these tools instead of running the ethos command line. " +
 		"Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. " +
 		"Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. " +
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
-		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health."
+		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." +
+		serveInstructionsStale
 
-	serveInstructionsOff = "Ethos is off in this checkout, so its tools skip repository work. " + // msgguard: allow the instructions address the agent, which can run it
-		"Run ethos enable, or call the enablement tool, to turn it on." // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOff = "Ethos is off in this checkout, so its tools refuse repository work; only doctor, status and enablement run. " + // msgguard: allow the instructions address the agent, which can run it
+		"Run ethos enable, or call the enablement tool, to turn it on." + // msgguard: allow the instructions address the agent, which can run it
+		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
 	// A committed opt-out makes ethos enable refuse, so the agent must not try it.
-	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools skip repository work. " + // msgguard: allow the instructions address the agent, which can run it
-		"Only a person lifts the opt-out; do not run ethos enable." // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools refuse repository work; only doctor, status and enablement run. " + // msgguard: allow the instructions address the agent, which can run it
+		"Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + // msgguard: allow the instructions address the agent, which can run it
+		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
+
+	serveInstructionsUnreadable = "Ethos cannot read its enablement state in this checkout, so its tools refuse repository work. " +
+		"Call doctor to see why." +
+		serveInstructionsStale
 )
 
 // serveInstructionsFor returns the instructions for a server started in
-// checkout. It asks the question the tool guard asks per call (outside a
-// checkout the tools run; inside one they run unless autorepair.RepairModeFor
-// says off, which counts a markerless checkout with a legacy .gitignore block
-// as on), once, because instructions are fixed at initialize. A marker that
-// cannot be read is reported and treated as on: the tools then name the real
-// error. The instructions reflect the state when the server started.
+// checkout. They are the ON text exactly when the tool guard
+// (internal/mcp/store_guard.go) would let a guarded tool run, which takes two
+// checks: autorepair.RepairModeFor must not say off (it counts a markerless
+// checkout with a legacy .gitignore block as on), and
+// resolve.EffectiveEnablement must say enabled. Either failing to read is a
+// refusal too. Outside a checkout the guard skips both and the tools run. The
+// instructions are fixed at initialize, so they reflect the state when the
+// server started.
 func serveInstructionsFor(checkout string) string {
 	if checkout == "" {
 		return serveInstructionsOn
 	}
 	mode, err := autorepair.RepairModeFor(checkout)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ethos serve: reading enablement of %s for instructions: %v\n", checkout, err)
-		return serveInstructionsOn
+		return unreadableInstructions(checkout, err)
 	}
-	if mode != autorepair.RepairOff {
-		return serveInstructionsOn
-	}
-	// RepairModeFor just read this state, so the error cannot differ here.
 	state, err := resolve.EffectiveEnablement(checkout)
-	if err == nil && state.DecidingFile == resolve.ProjectOptOutFile {
-		return serveInstructionsOptOut // msgguard: allow the instructions address the agent, which can run it
+	if err != nil {
+		return unreadableInstructions(checkout, err)
 	}
-	return serveInstructionsOff // msgguard: allow the instructions address the agent, which can run it
+	switch {
+	case state.DecidingFile == resolve.ProjectOptOutFile && !state.Enabled:
+		return serveInstructionsOptOut // msgguard: allow the instructions address the agent, which can run it
+	case mode == autorepair.RepairOff || !state.Enabled:
+		return serveInstructionsOff // msgguard: allow the instructions address the agent, which can run it
+	}
+	return serveInstructionsOn
+}
+
+func unreadableInstructions(checkout string, err error) string {
+	fmt.Fprintf(os.Stderr, "ethos serve: reading enablement of %s for instructions: %v\n", checkout, err)
+	return serveInstructionsUnreadable
 }
