@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A `pipeline` MCP tool (`list`, `show`, `instantiate`) creates one linked
+  mission per stage, as `ethos mission pipeline` does, and `mission` gains a
+  `dispatch` method that builds a contract from `worker`, `evaluator`,
+  `write_set`, `criteria` and optional `extract_into`, `context`, `ticket`,
+  `type` and `budget`, as `ethos mission dispatch` does. A `write_set` or
+  `extract_into` element is split on commas and whitespace on both surfaces,
+  and a split is reported. (PL-2511)
+
+### Changed
+
+- Every tool the server registers is now classified for verifier spawns
+  (DES-069): `adr`, `talent`, `personality`, `writing_style`, `role`, `team`,
+  `ext`, `vendor`, `enablement`, `enable` and `disable` write inside the repo
+  and are denied there; `status` only reads. They were denied as unclassified.
+  A test fails when a registered tool has no classification. (PL-2511)
+- `pipeline` and archetype file names are refused only when they could leave
+  their directory (empty, a path separator, `.`, `..`, a leading dot, NUL), and
+  the refusal is its own error, not "not found". `quick_fix.yaml` and
+  `Report.yaml` load again. `list` no longer shows a name `show` would refuse.
+  (PL-2511)
+- A mission whose archetype file exists but cannot be parsed now fails to load
+  with that error instead of being validated against the embedded archetype of
+  the same name. Its write_set still counts when another mission is created.
+  (PL-2511)
+- The `pipeline` MCP tool reads `dry_run`, `name`, `leader`, `worker`,
+  `evaluator` and `id` strictly: a value of the wrong type is an error, not a
+  default. With no home directory it says so instead of reporting "pipeline not
+  found". (PL-2511)
+
 ### Fixed
 
 - Handoff checks with `network: loopback` now run on a Linux kernel without

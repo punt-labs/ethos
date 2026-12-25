@@ -28,7 +28,8 @@ follow the pattern `mcp__plugin_ethos_self__<tool>`.
 | `ext` | get, set, del, list | Tool-scoped extensions |
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | Team management |
 | `role` | list, show, create, delete | Role management |
-| `mission` | create, show, list, close, result, results, reflect, reflections, advance, log | Mission lifecycle |
+| `mission` | create, dispatch, show, list, close, abandon, result, results, reflect, reflections, advance, log, correct | Mission lifecycle; `dispatch` builds a contract from `worker`, `evaluator`, `write_set`, `criteria` (optional `extract_into`, `context`, `ticket`, `type`, `budget`) |
+| `pipeline` | list, show, instantiate | Multi-stage work: one linked mission per stage; `instantiate` takes `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run` |
 | `adr` | create, list, show | Architecture Decision Records |
 | `doctor` | *(standalone)* | Installation health |
 
@@ -82,6 +83,30 @@ Call mcp__plugin_ethos_self__mission with:
       rounds: 2
       reflection_after_each: true
 ```
+
+## Example: Dispatch a Mission and Instantiate a Pipeline
+
+```text
+Call mcp__plugin_ethos_self__mission with:
+  method: "dispatch"
+  worker: "bwk"
+  evaluator: "djb"
+  write_set: ["internal/widget/"]
+  criteria: ["make check passes"]
+
+Call mcp__plugin_ethos_self__pipeline with:
+  method: "instantiate"
+  name: "standard"
+  leader: "claude"
+  worker: "bwk"
+  evaluator: "djb"
+  vars: {"target": "internal/widget"}
+  dry_run: true
+```
+
+`write_set` and `extract_into` elements are split on commas and whitespace; a
+split is named in the result's `warnings`. `dry_run` must be a boolean. A
+failure at a later pipeline stage leaves the earlier stages stored.
 
 ## Example: Create an ADR
 
