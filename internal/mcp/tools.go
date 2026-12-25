@@ -159,6 +159,9 @@ func (h *Handler) RegisterTools(s *mcpserver.MCPServer) {
 	// Mission tool (if store configured)
 	if h.missionStore != nil {
 		h.addTool(s, h.missionTool(), (*Handler).handleMission)
+		// Pipeline tool: same store, named so a deferred-tool listing says
+		// what it is for.
+		h.addTool(s, h.pipelineTool(), (*Handler).handlePipeline)
 	}
 	// ADR tool (if store configured)
 	if h.adrStore != nil {

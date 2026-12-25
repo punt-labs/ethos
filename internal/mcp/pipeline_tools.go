@@ -1,0 +1,248 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/punt-labs/ethos/v4/internal/bundle"
+	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
+
+	mcplib "github.com/mark3labs/mcp-go/mcp"
+)
+
+// pipelineTool defines the `pipeline` MCP tool. It is a tool of its own,
+// not a method of `mission`, because Claude Code lists deferred MCP tools
+// by name only: the name has to say what the tool is for.
+func (h *Handler) pipelineTool() mcplib.Tool {
+	return mcplib.NewTool("pipeline",
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing several mission contracts by hand. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions exactly as mission create does: evaluator pinned, write_set overlap refused, and if any stage fails validation no mission is created. Use dry_run to preview without creating."),
+		mcplib.WithString("method", mcplib.Required(),
+			mcplib.Enum("list", "show", "instantiate"),
+			mcplib.Description("Operation to perform."),
+		),
+		mcplib.WithString("name",
+			mcplib.Description("Pipeline name, as printed by list. Required for show and instantiate."),
+		),
+		mcplib.WithString("leader",
+			mcplib.Description("Leader handle for every stage. Required for instantiate."),
+		),
+		mcplib.WithString("worker",
+			mcplib.Description("Default worker handle; a stage's own worker overrides it. Required for instantiate unless every stage names a worker."),
+		),
+		mcplib.WithString("evaluator",
+			mcplib.Description("Default evaluator handle; a stage's own evaluator overrides it. Required for instantiate unless every stage names an evaluator."),
+		),
+		mcplib.WithObject("vars",
+			mcplib.Description("Template variables as key to string value, filling {key} in each stage's write_set, context and success_criteria. Run show to see which keys a pipeline uses."),
+			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
+		),
+		mcplib.WithString("id",
+			mcplib.Description("Pipeline ID for instantiate: lowercase letters, digits and hyphens. Generated when omitted."),
+		),
+		mcplib.WithBoolean("dry_run",
+			mcplib.Description("For instantiate: return the plan without creating missions. Mission IDs in the plan are placeholders."),
+		),
+		callerOption(),
+	)
+}
+
+// handlePipeline dispatches on the method argument. An unknown method is a
+// tool error result so the client sees a structured failure.
+func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+	if h.missionStore == nil {
+		return mcplib.NewToolResultError("mission store not configured"), nil
+	}
+	method := stringArg(req, "method", "")
+	switch method {
+	case "list":
+		return h.handleListPipelines()
+	case "show":
+		return h.handleShowPipeline(req)
+	case "instantiate":
+		return h.handleInstantiatePipeline(req)
+	default:
+		return mcplib.NewToolResultError(fmt.Sprintf("unknown method %q", method)), nil
+	}
+}
+
+// pipelineStores builds the pipeline and archetype stores the way the CLI
+// does: repo layer, then the active bundle, then global. The repo root is
+// the mission store's own, so the pipeline tool reads the repository the
+// mission tool writes to.
+func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, error) {
+	global := h.globalRoot()
+	var repoEthos, bundleRoot string
+	if repo := h.missionStore.RepoRoot(); repo != "" {
+		var err error
+		if repoEthos, err = resolve.EthosDirOf(repo); err != nil {
+			return nil, nil, fmt.Errorf("locating .punt-labs/ethos: %w", err)
+		}
+		cfg, err := resolve.ConfigOf(repo)
+		if err != nil {
+			return nil, nil, fmt.Errorf("reading repository config: %w", err)
+		}
+		if bundleRoot, _, err = bundle.ResolveRootFromConfig(repo, global, cfg); err != nil {
+			return nil, nil, fmt.Errorf("bundle resolution failed: %w", err)
+		}
+	}
+	return mission.NewPipelineStoreWithBundle(repoEthos, bundleRoot, global),
+		mission.NewArchetypeStore(repoEthos, global), nil
+}
+
+// pipelineListEntry is one row of list.
+type pipelineListEntry struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Stages      int    `json:"stages"`
+}
+
+// pipelineListResponse carries the load failures with the pipelines that
+// did load: MCP has no stderr, and a pipeline missing from the list
+// without a word reads as "not installed".
+type pipelineListResponse struct {
+	Pipelines []pipelineListEntry `json:"pipelines"`
+	Warnings  []string            `json:"warnings,omitempty"`
+}
+
+func (h *Handler) handleListPipelines() (*mcplib.CallToolResult, error) {
+	ps, _, err := h.pipelineStores()
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", err)), nil
+	}
+	names, err := ps.List()
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", err)), nil
+	}
+	out := pipelineListResponse{Pipelines: []pipelineListEntry{}}
+	for _, name := range names {
+		p, loadErr := ps.Load(name)
+		if loadErr != nil {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%s: %v", name, loadErr))
+			continue
+		}
+		out.Pipelines = append(out.Pipelines, pipelineListEntry{Name: p.Name, Description: p.Description, Stages: len(p.Stages)})
+	}
+	return jsonResult(out)
+}
+
+func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+	name := stringArg(req, "name", "")
+	if name == "" {
+		return mcplib.NewToolResultError("name is required for show"), nil
+	}
+	ps, _, err := h.pipelineStores()
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline show: %v", err)), nil
+	}
+	p, err := ps.Load(name)
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline show: %v", err)), nil
+	}
+	return jsonResult(p)
+}
+
+// instantiatedMission is one stage's row in the instantiate result.
+type instantiatedMission struct {
+	Stage     string   `json:"stage"`
+	ID        string   `json:"id"`
+	Type      string   `json:"type"`
+	DependsOn []string `json:"depends_on"`
+}
+
+// instantiateResponse mirrors `ethos mission pipeline instantiate --json`,
+// plus the notes the CLI prints on stderr.
+type instantiateResponse struct {
+	Pipeline string                `json:"pipeline"`
+	DryRun   bool                  `json:"dry_run,omitempty"`
+	Missions []instantiatedMission `json:"missions"`
+	Warnings []string              `json:"warnings,omitempty"`
+}
+
+func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+	name := stringArg(req, "name", "")
+	if name == "" {
+		return mcplib.NewToolResultError("name is required for instantiate"), nil
+	}
+	vars, err := stringMapArg(req, "vars")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	ps, as, err := h.pipelineStores()
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	p, err := ps.Load(name)
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	dryRun := boolArg(req, "dry_run", false)
+	now := time.Now()
+	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
+		Leader:    stringArg(req, "leader", ""),
+		Worker:    stringArg(req, "worker", ""),
+		Evaluator: stringArg(req, "evaluator", ""),
+		ID:        stringArg(req, "id", ""),
+		Vars:      vars,
+	}, as, now)
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
+	}
+	if !dryRun {
+		sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+		if err := mission.CreatePipelineMissions(h.missionStore, sources, p, contracts, now); err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+	}
+	return jsonResult(instantiated(p, contracts, dryRun))
+}
+
+func instantiated(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) instantiateResponse {
+	out := instantiateResponse{
+		DryRun:   dryRun,
+		Missions: make([]instantiatedMission, len(contracts)),
+		Warnings: mission.WriteSetNotes(p.Stages, contracts),
+	}
+	for i, c := range contracts {
+		if i == 0 {
+			out.Pipeline = c.Pipeline
+		}
+		dep := c.DependsOn
+		if dep == nil {
+			dep = []string{}
+		}
+		out.Missions[i] = instantiatedMission{Stage: p.Stages[i].Name, ID: c.MissionID, Type: c.Type, DependsOn: dep}
+	}
+	return out
+}
+
+// stringMapArg reads an object-of-strings argument, erroring when the key
+// is present but is not an object or holds a non-string value, so a
+// malformed var never reaches the template as if omitted (the silent-drop
+// class DES-066 closes). An absent key returns nil.
+func stringMapArg(req mcplib.CallToolRequest, key string) (map[string]string, error) {
+	rawVal, ok := req.GetArguments()[key]
+	if !ok {
+		return nil, nil
+	}
+	raw, ok := rawVal.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s must be an object, got %T", key, rawVal)
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		s, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s[%q] must be a string, got %T", key, k, v)
+		}
+		if k == "" {
+			return nil, fmt.Errorf("%s has an empty key", key)
+		}
+		out[k] = s
+	}
+	return out, nil
+}

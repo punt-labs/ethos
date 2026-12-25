@@ -22,10 +22,36 @@ import (
 // tools are exposed.
 func (h *Handler) missionTool() mcplib.Tool {
 	return mcplib.NewTool("mission",
-		mcplib.WithDescription("Manage mission contracts (typed delegation artifacts). Methods: create, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct. Create resolves the evaluator handle and pins a content hash; verifier spawns are refused if the content has drifted. Reflect submits a structured reflection for the current round, advance bumps to the next round, and reflections fetches the round-by-round log. Result submits the typed worker handoff for the current round; close refuses the terminal transition until a valid result exists. Abandon retires a mission that was created but never had a worker actually spawned — it refuses if any BLOCKING delegation record or any result artifact exists, at any round; use close (after a result is submitted) for missions with real work. A delegation with verdict \"aborted\" (refused before its worker ever ran) is excluded automatically, no disclaim needed. disclaim (DES-076) names specific OTHER delegation IDs proven to be dispatch-sidecar captures, not real work — mechanically checked, never a blanket bypass; result artifacts still block regardless. Log returns the append-only event audit trail for post-mortem analysis; filters by event type and RFC3339 timestamp. Correct files an additive-only annotation against a CLOSED mission — a fact discovered afterward, an integrity finding, or a leader's post-escalation decision — as a new event on the log; it never rewrites the contract, results, or reflections and is refused on an open mission."),
+		mcplib.WithDescription("Manage mission contracts (typed delegation artifacts). Methods: create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct. Dispatch is create without the YAML: pass worker, evaluator, write_set and criteria and the contract is built for you; use it for a single mission, and the pipeline tool for multi-stage work. Create resolves the evaluator handle and pins a content hash; verifier spawns are refused if the content has drifted. Reflect submits a structured reflection for the current round, advance bumps to the next round, and reflections fetches the round-by-round log. Result submits the typed worker handoff for the current round; close refuses the terminal transition until a valid result exists. Abandon retires a mission that was created but never had a worker actually spawned — it refuses if any BLOCKING delegation record or any result artifact exists, at any round; use close (after a result is submitted) for missions with real work. A delegation with verdict \"aborted\" (refused before its worker ever ran) is excluded automatically, no disclaim needed. disclaim (DES-076) names specific OTHER delegation IDs proven to be dispatch-sidecar captures, not real work — mechanically checked, never a blanket bypass; result artifacts still block regardless. Log returns the append-only event audit trail for post-mortem analysis; filters by event type and RFC3339 timestamp. Correct files an additive-only annotation against a CLOSED mission — a fact discovered afterward, an integrity finding, or a leader's post-escalation decision — as a new event on the log; it never rewrites the contract, results, or reflections and is refused on an open mission."),
 		mcplib.WithString("method", mcplib.Required(),
-			mcplib.Enum("create", "show", "list", "close", "abandon", "reflect", "reflections", "advance", "result", "results", "log", "correct"),
+			mcplib.Enum("create", "dispatch", "show", "list", "close", "abandon", "reflect", "reflections", "advance", "result", "results", "log", "correct"),
 			mcplib.Description("Operation to perform."),
+		),
+		mcplib.WithString("worker",
+			mcplib.Description("Worker handle. Required for dispatch."),
+		),
+		mcplib.WithString("evaluator",
+			mcplib.Description("Evaluator handle, pinned at create time. Required for dispatch."),
+		),
+		mcplib.WithArray("write_set",
+			mcplib.Description("File or directory paths the worker may modify or create. Required for dispatch."),
+			mcplib.Items(map[string]any{"type": "string"}),
+		),
+		mcplib.WithArray("criteria",
+			mcplib.Description("Success criteria the evaluator checks. Required for dispatch."),
+			mcplib.Items(map[string]any{"type": "string"}),
+		),
+		mcplib.WithString("context",
+			mcplib.Description("Why the mission exists. Optional for dispatch."),
+		),
+		mcplib.WithString("ticket",
+			mcplib.Description("Ticket the mission serves, e.g. PL-123. Optional for dispatch."),
+		),
+		mcplib.WithString("type",
+			mcplib.Description("Archetype for dispatch; default implement."),
+		),
+		mcplib.WithNumber("budget",
+			mcplib.Description("Round budget for dispatch; default 2."),
 		),
 		mcplib.WithString("mission_id",
 			mcplib.Description("Mission ID or unique prefix. Required for show, close, abandon, reflect, reflections, advance, result, results, log, and correct."),
@@ -83,6 +109,8 @@ func (h *Handler) handleMission(_ context.Context, req mcplib.CallToolRequest) (
 	switch method {
 	case "create":
 		return h.handleCreateMission(req)
+	case "dispatch":
+		return h.handleDispatchMission(req)
 	case "show":
 		return h.handleShowMission(req)
 	case "list":
@@ -176,10 +204,96 @@ func (h *Handler) handleCreateMission(req mcplib.CallToolRequest) (*mcplib.CallT
 	// DES-076 round 3 keys this per mission (review finding C1,
 	// m-2026-09-08-004 round 2) — it no longer overwrites a DIFFERENT
 	// mission's own pending dispatch the way the old single slot did.
+	return h.boundMissionResult(req, &c)
+}
+
+// boundMissionResult stages the pending-dispatch entry for a freshly created
+// mission and returns the contract, with the binding's warnings when it has
+// any. create and dispatch share it so both mint the same result.
+func (h *Handler) boundMissionResult(req mcplib.CallToolRequest, c *mission.Contract) (*mcplib.CallToolResult, error) {
 	if warnings := h.bindDispatchedMission(req, c.MissionID, c.Worker); len(warnings) > 0 {
-		return jsonResult(createMissionResponse{Contract: &c, Warnings: warnings})
+		return jsonResult(createMissionResponse{Contract: c, Warnings: warnings})
 	}
-	return jsonResult(&c)
+	return jsonResult(c)
+}
+
+// handleDispatchMission builds a contract from flag-sized arguments and
+// creates it through mission.Dispatch, the code `ethos mission dispatch`
+// runs: evaluator pinning, write_set overlap check and archetype
+// validation fire identically. The leader is the repo's configured agent,
+// as in the CLI. Like create, it stages the pending dispatch for the
+// worker's next Agent() spawn.
+func (h *Handler) handleDispatchMission(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+	spec, err := dispatchSpecFromRequest(req)
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
+	}
+	if err := spec.Validate(); err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
+	}
+	spec.Leader, err = h.dispatchLeader()
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
+	}
+	sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
+	}
+	c, err := mission.Dispatch(h.missionStore, sources, spec, time.Now())
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
+	}
+	return h.boundMissionResult(req, c)
+}
+
+// dispatchLeader is the repo's configured agent, or "claude" when none is
+// configured -- the CLI's resolveLeader.
+func (h *Handler) dispatchLeader() (string, error) {
+	agent, err := resolve.ResolveAgent(h.missionStore.RepoRoot())
+	if err != nil {
+		return "", fmt.Errorf("resolving the leader from the repo config: %w", err)
+	}
+	if agent != "" {
+		return agent, nil
+	}
+	return "claude", nil
+}
+
+// dispatchSpecFromRequest reads dispatch's arguments strictly: a present
+// argument of the wrong type is an error, never a silent default.
+func dispatchSpecFromRequest(req mcplib.CallToolRequest) (mission.DispatchSpec, error) {
+	spec := mission.DispatchSpec{Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget}
+	for key, dst := range map[string]*string{
+		"worker": &spec.Worker, "evaluator": &spec.Evaluator,
+		"context": &spec.Context, "ticket": &spec.Ticket,
+	} {
+		s, err := stringArgStrict(req, key)
+		if err != nil {
+			return spec, err
+		}
+		*dst = s
+	}
+	typ, err := stringArgStrict(req, "type")
+	if err != nil {
+		return spec, err
+	}
+	if typ != "" {
+		spec.Type = typ
+	}
+	if spec.WriteSet, err = stringListArg(req, "write_set"); err != nil {
+		return spec, err
+	}
+	if spec.Criteria, err = stringListArg(req, "criteria"); err != nil {
+		return spec, err
+	}
+	if raw, ok := req.GetArguments()["budget"]; ok {
+		n, ok := raw.(float64)
+		if !ok || n != float64(int(n)) {
+			return spec, fmt.Errorf("budget must be a whole number, got %v", raw)
+		}
+		spec.Budget = int(n)
+	}
+	return spec, nil
 }
 
 // createMissionResponse is the wire shape for handleCreateMission's

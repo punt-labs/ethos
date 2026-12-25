@@ -52,6 +52,7 @@ var storeReads = map[string][]string{
 	"role":          {"list", "show"},
 	"team":          {"list", "show", "for_repo"},
 	"mission":       {"show", "list", "reflections", "results", "log"},
+	"pipeline":      {"list", "show"},
 	"adr":           {"list", "show"},
 }
 
@@ -67,7 +68,8 @@ var storeWrites = map[string][]string{
 	"writing_style": {"create", "delete", "set"},
 	"role":          {"create", "delete"},
 	"team":          {"create", "delete", "add_member", "remove_member", "add_collab"},
-	"mission":       {"create", "close", "abandon", "reflect", "advance", "result", "correct"},
+	"mission":       {"create", "dispatch", "close", "abandon", "reflect", "advance", "result", "correct"},
+	"pipeline":      {"instantiate"},
 	"adr":           {"create"},
 	"vendor":        {""},
 }

@@ -65,7 +65,7 @@ func formatRegisteredMutation(t *testing.T, tool, method string, r *mcplib.CallT
 func TestRegisteredMissionFormatWarnings(t *testing.T) {
 	// The mission schema's seven mutations all emit []string warnings. Read
 	// methods show/results/log also emit them; reflections uses diagnostics.
-	methods := []string{"create", "result", "advance", "close", "abandon", "reflect", "correct"}
+	methods := []string{"create", "dispatch", "result", "advance", "close", "abandon", "reflect", "correct"}
 	require.ElementsMatch(t, methods, storeWrites["mission"], "new mutation methods need an accepted-warning fixture")
 	for _, method := range methods {
 		t.Run(method, func(t *testing.T) {
@@ -83,6 +83,13 @@ func TestRegisteredMissionFormatWarnings(t *testing.T) {
 			case "create":
 				// The evaluator must genuinely resolve before creation accepts.
 				args["contract"] = strings.ReplaceAll(strings.ReplaceAll(validContractYAML, "djb", "author"), "bead:", "ticket:")
+			case "dispatch":
+				// Dispatch shares create's binding warnings; the evaluator
+				// must resolve here too.
+				args["worker"] = "bwk"
+				args["evaluator"] = "author"
+				args["write_set"] = []interface{}{"internal/dispatch-warning/"}
+				args["criteria"] = []interface{}{"it works"}
 			case "reflect", "correct":
 				req := recoveryWarningRequest(t, s, p, id, method, true, false)
 				args = req.GetArguments()
@@ -135,7 +142,7 @@ func TestRegisteredMissionFormatWarnings(t *testing.T) {
 				assert.Equal(t, payload.Outcome.Trace, rendered.Trace)
 				assert.Empty(t, rendered.Diagnostics, "overlaps belong only in the common warning section")
 			}
-			if method != "create" {
+			if method != "create" && method != "dispatch" {
 				assert.Contains(t, strings.Join(payload.Warnings, "\n"), "accepted; optional reflection trace pending")
 			}
 			if receipt != "" {

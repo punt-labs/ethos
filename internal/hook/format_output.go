@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -93,6 +94,8 @@ func formatTool(w io.Writer, toolName, method, result string) error {
 		return formatRole(w, method, result)
 	case "mission":
 		return formatMission(w, method, result)
+	case "pipeline":
+		return formatPipeline(w, method, result)
 	case "adr":
 		return formatADR(w, method, result)
 	case "vendor":
@@ -813,7 +816,8 @@ func formatMission(w io.Writer, method, result string) error {
 // mission method has a distinct result shape:
 //
 //	create        → a single Contract object
-//	show          → a single Contract object
+//	dispatch      → a single Contract object, same shape as create
+//	show         → a single Contract object
 //	list          → an array of {mission_id, status, leader, ...} summaries
 //	close         → {mission_id, status}
 //	abandon       → {mission_id, status, reason}
@@ -827,6 +831,8 @@ func formatMissionMethod(w io.Writer, method, result string) error {
 	switch method {
 	case "create":
 		return formatMissionCreate(w, result)
+	case "dispatch":
+		return formatMissionDispatch(w, result)
 	case "show":
 		return formatMissionShow(w, result)
 	case "list":
@@ -1937,4 +1943,164 @@ func truncate(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen] + "..."
+}
+
+// --- Pipeline tool formatters ---
+
+// formatPipeline dispatches on method for the pipeline MCP tool:
+//
+//	list        → {pipelines: [{name, description, stages}], warnings}
+//	show        → a Pipeline object {name, description, stages: [...]}
+//	instantiate → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
+func formatPipeline(w io.Writer, method, result string) error {
+	switch method {
+	case "list":
+		return formatPipelineList(w, result)
+	case "show":
+		return formatPipelineShow(w, result)
+	case "instantiate":
+		return formatPipelineInstantiate(w, result)
+	default:
+		return emitSimple(w, truncate(result, 200))
+	}
+}
+
+// formatPipelineList renders one row per pipeline. Load failures ride in
+// the Warnings section so a broken pipeline is not mistaken for a missing one.
+func formatPipelineList(w io.Writer, result string) error {
+	var payload struct {
+		Pipelines []map[string]any `json:"pipelines"`
+		Warnings  []any            `json:"warnings"`
+	}
+	if err := json.Unmarshal([]byte(result), &payload); err != nil {
+		return emitSimple(w, truncate(result, 200))
+	}
+	n := len(payload.Pipelines)
+	noun := "pipelines"
+	if n == 1 {
+		noun = "pipeline"
+	}
+	summary := fmt.Sprintf("%d %s", n, noun)
+
+	var ctx strings.Builder
+	if n == 0 {
+		ctx.WriteString("(none)")
+	} else {
+		rows := make([][]string, n)
+		for i, p := range payload.Pipelines {
+			name, _ := p["name"].(string)
+			desc, _ := p["description"].(string)
+			stages, _ := p["stages"].(float64)
+			rows[i] = []string{name, strconv.Itoa(int(stages)), desc}
+		}
+		ctx.WriteString(FormatTable([]string{"NAME", "STAGES", "DESCRIPTION"}, rows))
+	}
+	writeMissionWarnings(&ctx, payload.Warnings, "pipeline.list")
+	return emit(w, summary, ctx.String())
+}
+
+// formatPipelineShow renders a pipeline's header and one numbered block
+// per stage, matching `ethos mission pipeline show`.
+func formatPipelineShow(w io.Writer, result string) error {
+	var p map[string]any
+	if err := json.Unmarshal([]byte(result), &p); err != nil {
+		return emitSimple(w, truncate(result, 200))
+	}
+	name, _ := p["name"].(string)
+	if name == "" {
+		return emit(w, "Pipeline (malformed)", "(malformed pipeline — missing name)")
+	}
+	stages, _ := p["stages"].([]any)
+	summary := fmt.Sprintf("Pipeline %s (%d stages)", name, len(stages))
+	if len(stages) == 1 {
+		summary = fmt.Sprintf("Pipeline %s (1 stage)", name)
+	}
+
+	var ctx strings.Builder
+	if desc, _ := p["description"].(string); desc != "" {
+		ctx.WriteString(desc)
+	}
+	for i, raw := range stages {
+		s, _ := raw.(map[string]any)
+		sname, _ := s["name"].(string)
+		fmt.Fprintf(&ctx, "\n%d. %s", i+1, sname)
+		if arch, _ := s["archetype"].(string); arch != "" {
+			fmt.Fprintf(&ctx, " (%s)", arch)
+		}
+		for _, f := range []struct{ key, label string }{
+			{"description", ""}, {"worker", "worker: "}, {"evaluator", "evaluator: "}, {"inputs_from", "inputs_from: "},
+		} {
+			if v, _ := s[f.key].(string); v != "" {
+				fmt.Fprintf(&ctx, "\n   %s%s", f.label, v)
+			}
+		}
+		if ws := jsonNestedStrings(s["write_set"]); len(ws) > 0 {
+			fmt.Fprintf(&ctx, "\n   write_set: %s", strings.Join(ws, " "))
+		}
+	}
+	return emit(w, summary, strings.TrimPrefix(ctx.String(), "\n"))
+}
+
+// jsonNestedStrings returns the string elements of a decoded JSON array.
+func jsonNestedStrings(raw any) []string {
+	arr, _ := raw.([]any)
+	var out []string
+	for _, v := range arr {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// formatPipelineInstantiate renders the created (or planned) missions as
+// one row per stage, with write_set notes under Warnings.
+func formatPipelineInstantiate(w io.Writer, result string) error {
+	var payload struct {
+		Pipeline string           `json:"pipeline"`
+		DryRun   bool             `json:"dry_run"`
+		Missions []map[string]any `json:"missions"`
+		Warnings []any            `json:"warnings"`
+	}
+	if err := json.Unmarshal([]byte(result), &payload); err != nil {
+		return emitSimple(w, truncate(result, 200))
+	}
+	if len(payload.Missions) == 0 {
+		return emitSimple(w, "No stages in pipeline.")
+	}
+	summary := fmt.Sprintf("Created pipeline %s (%d missions)", payload.Pipeline, len(payload.Missions))
+	if payload.DryRun {
+		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
+	}
+	rows := make([][]string, len(payload.Missions))
+	for i, m := range payload.Missions {
+		stage, _ := m["stage"].(string)
+		id, _ := m["id"].(string)
+		typ, _ := m["type"].(string)
+		dep := "(none)"
+		if deps := jsonNestedStrings(m["depends_on"]); len(deps) > 0 {
+			dep = strings.Join(deps, ", ")
+		}
+		rows[i] = []string{stage, id, typ, dep}
+	}
+	var ctx strings.Builder
+	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
+	writeMissionWarnings(&ctx, payload.Warnings, "pipeline.instantiate")
+	return emit(w, summary, ctx.String())
+}
+
+// formatMissionDispatch reuses the create layout under a "Dispatched <id>"
+// summary: dispatch returns the same persisted contract create does.
+func formatMissionDispatch(w io.Writer, result string) error {
+	var c map[string]any
+	if err := json.Unmarshal([]byte(result), &c); err != nil {
+		return emitSimple(w, truncate(result, 200))
+	}
+	missionID, _ := c["mission_id"].(string)
+	if missionID == "" {
+		return emit(w, "Dispatched (malformed contract)", "(malformed contract — missing mission_id)")
+	}
+	var ctx strings.Builder
+	writeMissionFields(&ctx, c)
+	return emit(w, "Dispatched "+missionID, ctx.String())
 }

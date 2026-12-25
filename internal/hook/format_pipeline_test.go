@@ -1,0 +1,115 @@
+package hook
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func formatted(t *testing.T, tool, method, result string) formatResult {
+	t.Helper()
+	return parseFormatResult(t, runFormat(t, makeToolPayload(tool, method, result)))
+}
+
+func TestFormatPipelineList(t *testing.T) {
+	r := formatted(t, "pipeline", "list", `{"pipelines":[
+		{"name":"standard","description":"Design, build, review","stages":3},
+		{"name":"quick","description":"Build only","stages":1}]}`)
+	out := r.HookSpecificOutput
+	assert.Equal(t, "2 pipelines", out.UpdatedMCPToolOutput)
+	assert.Contains(t, out.AdditionalContext, "NAME")
+	assert.Contains(t, out.AdditionalContext, "standard")
+	assert.Contains(t, out.AdditionalContext, "Design, build, review")
+	assert.NotContains(t, out.AdditionalContext, `"pipelines"`, "raw JSON must not reach the context")
+}
+
+func TestFormatPipelineList_SingularAndEmpty(t *testing.T) {
+	one := formatted(t, "pipeline", "list", `{"pipelines":[{"name":"q","description":"d","stages":1}]}`)
+	assert.Equal(t, "1 pipeline", one.HookSpecificOutput.UpdatedMCPToolOutput)
+
+	none := formatted(t, "pipeline", "list", `{"pipelines":[]}`)
+	assert.Equal(t, "0 pipelines", none.HookSpecificOutput.UpdatedMCPToolOutput)
+	assert.Equal(t, "(none)", none.HookSpecificOutput.AdditionalContext)
+}
+
+func TestFormatPipelineList_WarningsSurface(t *testing.T) {
+	r := formatted(t, "pipeline", "list", `{"pipelines":[],"warnings":["broken: yaml: line 1"]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "Warnings:")
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "broken: yaml: line 1")
+}
+
+func TestFormatPipelineShow(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"name":"ship","description":"Build then verify","stages":[
+		{"name":"build","archetype":"implement","write_set":["a/","b/"]},
+		{"name":"verify","archetype":"review","worker":"mdm","inputs_from":"build"}]}`)
+	out := r.HookSpecificOutput
+	assert.Equal(t, "Pipeline ship (2 stages)", out.UpdatedMCPToolOutput)
+	ctx := out.AdditionalContext
+	assert.Contains(t, ctx, "Build then verify")
+	assert.Contains(t, ctx, "1. build (implement)")
+	assert.Contains(t, ctx, "write_set: a/ b/")
+	assert.Contains(t, ctx, "2. verify (review)")
+	assert.Contains(t, ctx, "worker: mdm")
+	assert.Contains(t, ctx, "inputs_from: build")
+}
+
+func TestFormatPipelineShow_Malformed(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"stages":[]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "malformed")
+}
+
+func TestFormatPipelineInstantiate(t *testing.T) {
+	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"ship-1","missions":[
+		{"stage":"build","id":"m-1","type":"implement","depends_on":[]},
+		{"stage":"verify","id":"m-2","type":"review","depends_on":["m-1"]}],
+		"warnings":["pipeline instantiate: stage \"build\" write_set expanded to 2 entries"]}`)
+	out := r.HookSpecificOutput
+	assert.Equal(t, "Created pipeline ship-1 (2 missions)", out.UpdatedMCPToolOutput)
+	ctx := out.AdditionalContext
+	assert.Contains(t, ctx, "STAGE")
+	assert.Contains(t, ctx, "(none)")
+	assert.Contains(t, ctx, "m-1")
+	assert.Contains(t, ctx, "Warnings:")
+	assert.Contains(t, ctx, "write_set expanded")
+}
+
+func TestFormatPipelineInstantiate_DryRun(t *testing.T) {
+	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"ship-1","dry_run":true,"missions":[
+		{"stage":"build","id":"m-1","type":"implement","depends_on":[]}]}`)
+	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "Dry run pipeline ship-1")
+	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "placeholders")
+}
+
+func TestFormatPipelineInstantiate_NoStages(t *testing.T) {
+	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"","missions":[]}`)
+	assert.Equal(t, "No stages in pipeline.", r.HookSpecificOutput.UpdatedMCPToolOutput)
+}
+
+func TestFormatPipeline_ErrorResultShownAsError(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"error":"pipeline show: pipeline not found"}`)
+	assert.Equal(t, "error: pipeline show: pipeline not found", r.HookSpecificOutput.UpdatedMCPToolOutput)
+}
+
+func TestFormatPipeline_UnknownMethodFallsBack(t *testing.T) {
+	r := formatted(t, "pipeline", "frobnicate", `{"x":1}`)
+	require.NotEmpty(t, r.HookSpecificOutput.UpdatedMCPToolOutput)
+}
+
+func TestFormatMissionDispatch(t *testing.T) {
+	r := formatted(t, "mission", "dispatch", missionContractJSON)
+	out := r.HookSpecificOutput
+	assert.Contains(t, out.UpdatedMCPToolOutput, "Dispatched m-")
+	assert.Contains(t, out.AdditionalContext, "Mission:")
+}
+
+func TestFormatMissionDispatch_WarningsSurface(t *testing.T) {
+	r := formatted(t, "mission", "dispatch",
+		`{"mission_id":"m-2026-01-01-001","status":"open","warnings":["binding mission: no session in context"]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "binding mission: no session in context")
+}
+
+func TestFormatMissionDispatch_Malformed(t *testing.T) {
+	r := formatted(t, "mission", "dispatch", `{"status":"open"}`)
+	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "malformed")
+}
