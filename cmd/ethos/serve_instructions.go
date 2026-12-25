@@ -25,8 +25,13 @@ const (
 		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." +
 		serveInstructionsStale
 
-	serveInstructionsOff = "Ethos is off in this checkout, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
+	// Each off text names what turned ethos off (punt-kit TED-41).
+	serveInstructionsOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
 		"Run ethos enable, or call the enablement tool, to turn it on." + // msgguard: allow the instructions address the agent, which can run it
+		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
+
+	serveInstructionsOffDisabled = "Ethos is off in this checkout by a personal disable (" + resolve.LocalDisabledFile + "), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
+		"Run ethos enable, or call the enablement tool, to turn it back on." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
 	// A committed opt-out makes ethos enable refuse, so the agent must not try it.
@@ -63,6 +68,8 @@ func serveInstructionsFor(checkout string) string {
 	switch {
 	case state.DecidingFile == resolve.ProjectOptOutFile && !state.Enabled:
 		return serveInstructionsOptOut // msgguard: allow the instructions address the agent, which can run it
+	case state.DecidingFile == resolve.LocalDisabledFile && !state.Enabled:
+		return serveInstructionsOffDisabled // msgguard: allow the instructions address the agent, which can run it
 	case mode == autorepair.RepairOff || !state.Enabled:
 		return serveInstructionsOff // msgguard: allow the instructions address the agent, which can run it
 	}

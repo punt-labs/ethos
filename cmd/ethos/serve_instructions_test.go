@@ -27,7 +27,9 @@ const (
 
 	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." + stale
 
-	wantOff = "Ethos is off in this checkout, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
+	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
+
+	wantOffDisabled = "Ethos is off in this checkout by a personal disable (.punt-labs/local/ethos/disabled), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it back on." + stale
 
 	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
 
@@ -127,8 +129,8 @@ func TestServeInitializeInstructions(t *testing.T) {
 		{"opted out", checkout{files: []string{".punt-labs/ethos/opt-out"}}, wantOptOut},
 		{"opt-out beside enabled marker", checkout{files: []string{".punt-labs/ethos/opt-out", ".punt-labs/ethos/enabled"}}, wantOptOut},
 		{"legacy gitignore block", checkout{legacy: true}, wantOff},
-		{"locally disabled", checkout{files: []string{".punt-labs/local/ethos/disabled"}}, wantOff},
-		{"locally disabled beside project enabled", checkout{files: []string{".punt-labs/local/ethos/disabled", ".punt-labs/ethos/enabled"}}, wantOff},
+		{"locally disabled", checkout{files: []string{".punt-labs/local/ethos/disabled"}}, wantOffDisabled},
+		{"locally disabled beside project enabled", checkout{files: []string{".punt-labs/local/ethos/disabled", ".punt-labs/ethos/enabled"}}, wantOffDisabled},
 		{"unreadable marker", checkout{dirs: []string{".punt-labs/ethos/enabled"}}, wantUnreadable},
 	}
 	for _, tt := range tests {
