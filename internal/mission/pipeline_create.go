@@ -273,7 +273,8 @@ func stageRefusal(name, standIn string, err error) string {
 // CheckPipelineMissions runs first, for every stage, so a stage the store
 // would refuse leaves nothing behind. Store.Create still runs its own checks
 // and has the last word; only a mission stored by someone else between the
-// two can make a later stage fail after earlier ones were stored.
+// two, or an I/O failure, can make a later stage fail after earlier ones were
+// stored.
 func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, now time.Time) error {
 	if err := CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return err

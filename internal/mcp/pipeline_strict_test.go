@@ -71,9 +71,9 @@ func TestPipelineTool_NoHomeDirectory(t *testing.T) {
 }
 
 // TestPipelineTool_DescriptionStatesChecks: every stage is checked before
-// any is created, dry_run included, but Store.Create checks again and a
-// race can still leave earlier stages stored. The description says both and
-// does not promise all-or-nothing.
+// any is created, dry_run included, but a concurrent create or an I/O
+// failure can still leave earlier stages stored. The description says both
+// and does not promise all-or-nothing.
 func TestPipelineTool_DescriptionStatesChecks(t *testing.T) {
 	desc := (&Handler{}).pipelineTool().Description
 	assert.NotContains(t, desc, "no mission is created")
@@ -83,7 +83,8 @@ func TestPipelineTool_DescriptionStatesChecks(t *testing.T) {
 	}
 	assert.Contains(t, desc, "every stage is checked")
 	assert.Contains(t, desc, "dry_run runs the same checks")
-	assert.Contains(t, desc, "can still make a later stage fail after earlier stages were stored")
+	assert.Contains(t, desc, "only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored")
+	assert.Contains(t, desc, "names every stage that fails")
 }
 
 // wireDispatch is the wire shape of mission dispatch: the contract plus the

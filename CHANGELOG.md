@@ -18,13 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and a split is reported. (PL-2511)
 - `pipeline instantiate` checks every stage before it creates any mission: the
   id, the vars, a worker and an evaluator per stage, contract validation,
-  evaluator resolution, and write_set overlap with the missions already open.
-  A failure creates nothing and names the stage, on MCP and on
-  `ethos mission pipeline instantiate`. `dry_run` and `--dry-run` run the same
-  checks, so a plan that passes is one `instantiate` accepts unless another
-  process stores a conflicting mission in between; `Store.Create` still checks
-  each stage as it stores it, and a failure there after earlier stages were
-  stored is possible only in that case. (PL-2512)
+  evaluator resolution, write_set overlap with the missions already open, the
+  redaction of each record, and an ID for every stage from the day's counter
+  (999 a day). A failure creates nothing and names every stage that fails,
+  never a stand-in mission ID, on MCP and on
+  `ethos mission pipeline instantiate`. An `id` that a stored mission already
+  carries is refused. `dry_run` and `--dry-run` run the same checks. After the
+  checks pass, only a mission another process stores in the meantime, or an
+  I/O failure, can leave earlier stages stored. (PL-2512)
 - `pipeline instantiate` sets one stage's worker or evaluator: MCP
   `stage_workers` and `stage_evaluators` (stage name to handle), CLI repeatable
   `--stage-worker stage=handle` and `--stage-evaluator stage=handle`. An
@@ -35,12 +36,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every stage. (PL-2512)
 - A contract's budget gains `minutes`, a positive time box shown by
   `mission show` and set by `mission dispatch` (MCP `budget_minutes`, CLI
-  `--budget-minutes`). Nothing enforces it. (PL-2512)
+  `--budget-minutes`). Nothing enforces it. Contracts decode strictly, so a
+  binary built before this change cannot read a contract that sets
+  `budget.minutes`: every reader must run this version or later before any
+  contract sets it. (PL-2512)
 - `mission dispatch` takes a pipeline ID (MCP `pipeline`, CLI `--pipeline`) and
   `depends_on` (MCP `depends_on`, CLI repeatable `--depends-on`). A mission
   dispatched with a run's pipeline ID does not conflict on write_set with that
   run's open missions, as the run's own stages do not, so a failed stage can
-  get a successor. (PL-2512)
+  get a successor. A pipeline ID that no stored mission carries and a
+  `depends_on` that names no stored mission are refused. A hand-written
+  `pipeline:` in a contract given to `mission create --file` is not checked and
+  gets the same exemption. (PL-2512)
 - `ethos serve` sends MCP server instructions in its initialize response, so
   a client that lists tools by name only still tells the agent to use the
   Ethos tools and to start delegated work from a pipeline. The text is chosen

@@ -112,20 +112,22 @@ split is named in the result's `warnings`. `dry_run` must be a boolean.
 
 `pipeline instantiate` checks every stage before it creates any mission:
 the id, the vars, a worker and an evaluator, contract validation, evaluator
-resolution, and write_set overlap with the missions already open. A failure
-creates nothing and names the stage; `dry_run` runs the same checks.
+resolution, write_set overlap with the missions already open, the redaction
+of each record, and an ID for every stage from the day's counter. A failure
+creates nothing and names every stage that fails; `dry_run` runs the same
+checks. An `id` that a stored mission already carries is refused.
 `stage_workers` and `stage_evaluators` map a stage name to a handle and win
 over the stage's own handle and the defaults; a name that is not a stage is
 refused, and a stage's worker and evaluator must differ. `context` is added
 after each stage's own context; `ticket` and `budget_minutes` are set on every
-stage. The store checks each stage again as it stores it, so a mission another
-process stores in between can still make a later stage fail after earlier ones
-were stored.
+stage. After the checks pass, only a mission another process stores in the
+meantime, or an I/O failure, can leave earlier stages stored.
 
 `mission dispatch` also takes `budget_minutes` (recorded as `budget.minutes`,
 not enforced), `pipeline` (a run's pipeline ID: no write_set conflict with
-that run's open missions, so a failed stage can get a successor) and
-`depends_on` (full mission IDs).
+that run's open missions, so a failed stage can get a successor; a pipeline no
+stored mission carries is refused) and `depends_on` (full mission IDs of stored
+missions).
 
 ## Example: Create an ADR
 

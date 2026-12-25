@@ -58,7 +58,7 @@ func (h *Handler) missionTool() mcplib.Tool {
 			mcplib.Description("Round budget for dispatch; default 2."),
 		),
 		mcplib.WithString("pipeline",
-			mcplib.Description("Pipeline ID, as printed by the pipeline tool's instantiate, for dispatch. The mission joins that run: it does not conflict with the run's open missions on write_set. Use it to give a failed stage a successor. Optional."),
+			mcplib.Description("Pipeline ID, as printed by the pipeline tool's instantiate, for dispatch. The mission joins that run: it does not conflict with the run's open missions on write_set. Use it to give a failed stage a successor. A pipeline that no stored mission carries is refused. Optional."),
 		),
 		mcplib.WithArray("depends_on",
 			mcplib.Description("Mission IDs, full IDs like m-2026-01-02-003, that this mission waits on, for dispatch. Recorded in the contract; not enforced. Optional."),

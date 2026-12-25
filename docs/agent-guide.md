@@ -368,7 +368,7 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
 
 `worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline` and `depends_on` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
 
-`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `depends_on` set to the stage it follows.
+`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `depends_on` set to the stage it follows. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
 
 **Example — instantiate a pipeline:**
 
@@ -377,7 +377,7 @@ Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard"
   leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, and write-set overlap with the missions already open. A failure creates nothing and names the stage. `dry_run=true` runs the same checks and returns the plan without creating missions. The store checks each stage again as it stores it, so a mission another process stores in between can still make a later stage fail after earlier stages were stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
@@ -1241,9 +1241,14 @@ ethos mission pipeline instantiate gstack-debug \
 Creates one mission per stage with `depends_on` references linking
 them in order. Every stage is checked before any mission is created:
 contract validation, evaluator resolution, and write-set overlap with
-the missions already open. A failure creates nothing and names the
-stage. `--dry-run` runs the same checks and previews the contracts
-without creating them.
+the missions already open, the redaction of each record, and an ID for
+every stage from the day's counter (999 a day). A failure creates nothing
+and names every stage that fails, never a stand-in mission ID. An `--id`
+that a stored mission already carries is refused, so a second run cannot
+take the first run's write-set exemption. `--dry-run` runs the same checks
+and previews the contracts without creating them. After the checks pass,
+only a mission another process stores in the meantime, or an I/O failure,
+can leave earlier stages stored; abandon those before retrying.
 
 Full flag list: `--var key=value` (repeatable), `--leader`, `--worker`,
 `--evaluator`, `--id` (override auto-generated pipeline ID),
@@ -1261,10 +1266,10 @@ every stage).
 | `quick` | 2 | Minimal implement + review |
 | `standard` | 5 | Implement, test, review, document, coverage |
 | `full` | 9 | PR/FAQ through coverage |
-| `product` | 3 | PR/FAQ before engineering |
-| `formal` | 4 | Z-Spec before implementation |
-| `docs` | 3 | Documentation-only |
-| `coe` | 3 | Cause of error investigation |
+| `product` | 6 | PR/FAQ before engineering |
+| `formal` | 7 | Z-Spec before implementation |
+| `docs` | 2 | Documentation-only |
+| `coe` | 5 | Cause of error investigation |
 | `coverage` | 3 | Targeted test improvement |
 | `gstack-plan` | 4 | Idea validation to architecture lock |
 | `gstack-ship` | 5 | Code review to released and documented |
