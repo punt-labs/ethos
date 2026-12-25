@@ -1,0 +1,42 @@
+mission_id: m-2026-12-25-002
+status: closed
+type: implement
+created_at: "2026-12-25T02:18:04Z"
+updated_at: "2026-12-25T09:09:13Z"
+closed_at: "2026-12-25T09:09:13Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-25T02:18:04Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2511
+write_set:
+    - cmd/ethos/serve.go
+    - cmd/ethos/serve_instructions.go
+    - cmd/ethos/serve_instructions_test.go
+success_criteria:
+    - A test written first fails on origin/main because the initialize response from ethos serve carries no instructions, and passes after the change; record both outputs in the result
+    - The initialize result carries the ON text given in the context when Ethos is enabled in the checkout, and the OFF text when the checkout is off
+    - The test drives the real server through an MCP client initialize call, not by calling a helper directly
+    - make check passes in the worktree; every commit passes make check
+    - Running the built binary as ethos serve and sending an initialize request over stdio shows the instructions in the response; paste that output in the result
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: e3db430c1cb7fb6c9eb7a1a73b69a2e4
+          round: 1
+          created_at: "2026-12-25T02:42:29Z"
+          author: claude
+          recommendation: continue
+        - id: a5edc60c3bf7d17fc7665e12c157d0de
+          round: 2
+          created_at: "2026-12-25T05:11:09Z"
+          author: claude
+          recommendation: continue
+context: 'Worktree: <repo>/.claude/worktrees/mcp-instructions, branch feat/mcp-server-instructions. Work only there. Problem: cmd/ethos/serve.go creates the MCP server with no server instructions, so clients (Claude Code defers MCP tools to names only) give agents no reason to use Ethos tools; biff, quarry, vox and lux all send instructions. Add server.WithInstructions(text) (mark3labs/mcp-go). Decide ON or OFF once at startup from the same effective-enablement check the runtime tools use to skip repo work when the checkout is off. ON text, verbatim: ''Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health.'' OFF text, verbatim: ''Ethos is off in this checkout, so its tools skip repository work. Run ethos enable, or call the enablement tool, to turn it on.'' Put the two strings and the choice in serve_instructions.go. Commit with a conventional message referencing PL-2511. Do not push.'

@@ -1,0 +1,130 @@
+results:
+    - mission: m-2026-12-25-005
+      round: 1
+      created_at: "2026-12-25T02:42:36Z"
+      author: adb
+      verdict: escalate
+      confidence: 0.8
+      files_changed:
+        - path: .opencode/agents/code-reviewer.md
+          added: 110
+          removed: 2
+        - path: .opencode/agents/djb.md
+          added: 86
+          removed: 2
+        - path: .opencode/agents/ghr.md
+          added: 38
+          removed: 0
+        - path: .opencode/agents/invariant-completeness-reviewer.md
+          added: 56
+          removed: 2
+        - path: .opencode/agents/jms.md
+          added: 48
+          removed: 1
+        - path: .opencode/agents/jra.md
+          added: 25
+          removed: 5
+        - path: .opencode/agents/qa.md
+          added: 264
+          removed: 2
+        - path: .opencode/agents/researcher.md
+          added: 26
+          removed: 0
+        - path: .opencode/agents/rsc.md
+          added: 111
+          removed: 2
+        - path: .opencode/agents/silent-failure-hunter.md
+          added: 56
+          removed: 2
+        - path: Makefile
+          added: 1
+          removed: 1
+        - path: docs/opencode-setup.md
+          added: 79
+          removed: 14
+        - path: scripts/opencode.py
+          added: 40
+          removed: 14
+        - path: scripts/opencode_live.py
+          added: 15
+          removed: 2
+        - path: scripts/opencode_test.py
+          added: 108
+          removed: 11
+      evidence:
+        - name: 'commit ab52b53e: git write primitive denies, table test over roster (failed on bd1e9ade with every write form allowed, passes after)'
+          status: pass
+        - name: 'commit 2b7bcbdd: ethos_doctor and jra zspec tools removed; metacharacter, quote, backslash denies on every wildcard shell grant; go test/vet write flags; tests over every wildcard grant'
+          status: pass
+        - name: 'commit 509b5665: live pin 2.6.6, repeated-rules tolerance, Makefile says seven MCP connections'
+          status: pass
+        - name: python3 -B scripts/opencode.py check and python3 -B scripts/opencode_test.py (105 tests) after each commit
+          status: pass
+        - name: 'make doctor-opencode (run as python3 -B scripts/opencode.py doctor): fails, live MCP roster differs; 5 of 7 servers failed on ''direnv: .envrc is blocked'' and the host config adds inherited servers openwiki and qodo'
+          status: fail
+        - name: live proof that a denied ethos tool stays denied from execute; live proof of how OpenCode matches quotes and redirects
+          status: fail
+      open_questions:
+        - 'make doctor-opencode cannot pass here: the worktree .envrc needs ''direnv allow'', which this worker is denied, and the live roster check rejects the inherited openwiki and qodo servers from the host config. Jim must run direnv allow in the worktree and decide whether to strip or whitelist those two servers.'
+        - OpenCode 2.6.6 matching of quoted and redirected shell text is read from the binary, not observed. The deny rules are written to hold if the matcher sees raw text or unquoted words, but a live session or a wrapper is needed to prove it.
+        - go test and go vet keep wildcard grants with a flag denylist; flags beyond the listed ones are residual risk. A fixed-form grant or wrapper closes it.
+      prose: |
+        Mission outcome: the offline items are done and committed; the live doctor
+        could not pass on this host, so the verdict is escalate.
+
+        1. Git write primitive. Every non-bwk role that holds git diff, show or log
+        now denies --output (--o for diff, --ou for show and log, so --oneline stays
+        allowed), and each wildcard shell grant of every non-bwk role is followed by
+        denies for > < | ; & $( backtick newline CR, quote, apostrophe and
+        backslash. go test and go vet also deny -o, -c, profile and trace flags,
+        -outputdir, -overlay, -fuzz, -exec, -toolexec, -vettool. Evidence on matching,
+        from the installed 2.6.6 binary: the shell scanner returns one resource per
+        command segment, scans command substitutions as their own commands, and
+        returns "opaque" for heredoc, compound command, dynamic execution, invalid
+        redirect and unterminated quote; with any shell deny configured an opaque
+        command is refused ("Portable shell scanner cannot analyze command"). The
+        source does not show whether a segment resource keeps redirect text or quotes
+        (raw slice versus unquoted words), so option (a) was chosen: denies that hold
+        under either reading (a quoted spelling is denied by its quote, the unquoted
+        spelling by the option marker). Option (b) would still need (a) for the other
+        wildcards and the matcher was not provable either way. I did not run a live
+        session, so the raw-text assumption is evidenced by reading, not execution.
+        Git abbreviations were checked: only exact --output writes in this git;
+        --o and --ou are ambiguous or unrecognized.
+
+        2. DES-069 classification. internal/mcpclass lists zspec__check and
+        zspec__model_check as WritesInRepo; zspec__doctor and self__doctor are
+        unclassified, which DenyReason denies for verifiers. jra is the evaluator, so
+        it now holds no zspec tool and no execute. jms is a worker, not a verifier,
+        so it keeps zspec_check, zspec_model_check and zspec_doctor. ethos_doctor is
+        removed from every verifier (rsc, djb, qa, jra, code-reviewer,
+        silent-failure-hunter, invariant-completeness-reviewer) and from jms. Reviewers
+        then held execute with no MCP tool, which serves nothing, so execute is dropped
+        from them too; jms and researcher keep it. Tests: role-wide denial of
+        ethos_doctor and execute, and a test that reads mcpclass.go and asserts no
+        non-bwk, non-jms role is allowed a WritesInRepo tool. The live ethos.doctor
+        health probe is unchanged (root session).
+
+        3. Version pin. OPENCODE_VERSION = "2.6.6". Compared by running the doctor:
+        /api/info, /api/agent (model shape) and /api/mcp unchanged; the native browser
+        denial pair unchanged; changed behavior is that an agent's permission list is
+        applied twice (visible for bwk, which has no reset), now tolerated only as the
+        exact reviewed rules repeated. Not verified against 2.6.6: built-in formatter
+        roster, shell metadata, read-page numbering and stdout drain, because the
+        doctor stopped earlier.
+
+        4. make doctor-opencode. The harness resets the shell directory between calls
+        and denies make -C, so I ran the same recipe, python3 -B
+        scripts/opencode.py doctor, by absolute path. Full output of the final run:
+        "OpenCode check failed: live MCP roster differs (including inherited
+        servers)". The live /api/mcp showed beadle, ethos, qodo, quarry, vox and zspec
+        failed with "direnv: error .../opencode-ethos-mcp/.envrc is blocked. Run
+        `direnv allow`", context7, lux and openwiki connected. Earlier runs failed at
+        rsc "live model/variant differs" (server had not reloaded) and bwk permission
+        differences (fixed). No ethos.doctor probe ran and no execute check ran.
+
+        5. Makefile help text now says seven MCP connections. make check-opencode
+        (two commands, run directly) passed after each commit: 105 tests OK.
+        The test for the ethos_doctor removal was updated with the code, not written
+        to fail first; the git write test and wildcard test were written failing first
+        (the git test failed on bd1e9ade with every write form allowed).

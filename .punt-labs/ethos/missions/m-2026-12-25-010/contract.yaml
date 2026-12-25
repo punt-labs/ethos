@@ -1,0 +1,36 @@
+mission_id: m-2026-12-25-010
+status: closed
+type: implement
+created_at: "2026-12-25T12:54:30Z"
+updated_at: "2026-12-25T13:25:55Z"
+closed_at: "2026-12-25T13:25:55Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-25T12:54:30Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2512
+write_set:
+    - internal/mission/store.go
+    - internal/mission/store_test.go
+    - internal/mission/pipeline_create.go
+    - internal/mission/pipeline_create_test.go
+    - internal/mission/id.go
+    - internal/mission/id_test.go
+    - internal/mission/check_create_parity_test.go
+    - CHANGELOG.md
+success_criteria:
+    - 'Two concurrent pipeline instantiations with the same explicit run id cannot both create stages: the check that the run id is unused happens under the same create lock that admits the run''s first mission, and the second instantiation is refused before it stores any stage; dispatch can still join an existing run'
+    - The pre-create check compares the IDs the counter will issue for every stage against stored missions and refuses the run before its first create if any is taken; the create-time existence check stays
+    - Each fix starts with a test that fails on 65c4b398 (the concurrency case as a deterministic test, for example two goroutines with a barrier or a hook between check and create); failing and passing output recorded
+    - go test ./internal/mission/ ./internal/mcp/ ./cmd/ethos/ passes; commits by explicit path referencing PL-2512; not pushed
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree <repo>/.claude/worktrees/pl2512-args, branch feat/pipelines-default, head 65c4b398 (PR #777). Findings from Qodo''s PR review. Time box 60 minutes, first commit within 30. The leader runs make check.'

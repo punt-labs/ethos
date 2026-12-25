@@ -1,0 +1,37 @@
+mission_id: m-2026-12-25-005
+status: escalated
+type: implement
+created_at: "2026-12-25T02:30:01Z"
+updated_at: "2026-12-25T02:43:10Z"
+closed_at: "2026-12-25T02:43:10Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: kth
+    pinned_at: "2026-12-25T02:30:01Z"
+    hash: a9aaec59016f51add2cc894b68a5bd68d2048fa66bc9f8b62f291ee36fa1f4a6
+inputs:
+    ticket: PL-2511
+write_set:
+    - scripts/opencode.py
+    - scripts/opencode_live.py
+    - scripts/opencode_test.py
+    - .opencode/agents/
+    - docs/opencode-setup.md
+    - Makefile
+success_criteria:
+    - 'Every role except bwk and the leader that holds git diff, git show or git log can no longer write a file through them: --output in any accepted spelling, shell redirection (>, >>), pipes into a writing command, command substitution and command chaining are all denied; ordinary read forms (git diff, --staged, --stat, origin/main...HEAD, git show <sha>, git log --oneline) stay allowed. Determine from OpenCode''s documentation or source whether shell permission patterns match the whole command string or each segment, and choose deny rules or exact allowed forms accordingly; record the evidence'
+    - A table-driven test over every role in the roster, written first and failing on bd1e9ade, asserts each write form denied and each read form allowed
+    - jra and jms hold no MCP tool classified WritesInRepo in internal/mcpclass/mcpclass.go unless DES-069 permits it for their mission role; resolve zspec_check and zspec_model_check for the evaluator jra with the evidence, and test it
+    - The live helper's pinned OpenCode version matches the installed 2.6.6 after reviewing what the pin guards (API and built-ins) against the 2.6.6 release notes or source; record what changed and why the gate still holds
+    - make doctor-opencode passes on this host and its full output is in the result, including the live ethos.doctor probe; it also shows whether a denied ethos_* tool stays denied when called from execute (Code Mode)
+    - The Makefile's doctor-opencode help text says seven MCP connections
+    - make check-opencode passes; commit per step by explicit path referencing PL-2511
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Successor to m-2026-12-25-004 (closed, accepted by kth). Same worktree and branch: <repo>/.claude/worktrees/opencode-ethos-mcp, feat/opencode-ethos-mcp, head bd1e9ade. A security review found that the git diff *--o* deny for jms and qa is a denylist over raw shell text, bypassable by redirection, and that every role holding git diff/show/log has the same file-write primitive while also running go test and make check-opencode. kth recommended applying the fix to all such roles in role_permissions. make doctor-opencode fails today with ''live helper targets OpenCode 2.2.5; review API/built-ins before upgrading gate'' while 2.6.6 is installed. Do not push.'

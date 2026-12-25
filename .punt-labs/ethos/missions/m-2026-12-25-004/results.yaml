@@ -1,0 +1,172 @@
+results:
+    - mission: m-2026-12-25-004
+      round: 1
+      created_at: "2026-12-25T02:23:03Z"
+      author: adb
+      verdict: escalate
+      confidence: 0.8
+      files_changed:
+        - path: .opencode/agents/code-reviewer.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/djb.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/invariant-completeness-reviewer.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/jms.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/jra.md
+          added: 2
+          removed: 0
+        - path: .opencode/agents/qa.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/rsc.md
+          added: 3
+          removed: 0
+        - path: .opencode/agents/silent-failure-hunter.md
+          added: 3
+          removed: 0
+        - path: docs/opencode-mcp-identity.md
+          added: 6
+          removed: 0
+        - path: docs/opencode-setup.md
+          added: 19
+          removed: 5
+        - path: opencode.json
+          added: 5
+          removed: 0
+        - path: scripts/opencode.py
+          added: 15
+          removed: 4
+        - path: scripts/opencode_live.py
+          added: 11
+          removed: 2
+        - path: scripts/opencode_test.py
+          added: 63
+          removed: 2
+      evidence:
+        - name: 'unittest discover opencode_test.py on unmodified code: Ran 100, FAILED (failures=4, errors=6); ethos not in oc.SERVERS, reviewers lack ethos_doctor/execute, ethos.doctor unreviewed health tool, KeyError ''ethos'''
+          status: pass
+        - name: 'unittest discover opencode_test.py after change: Ran 100 tests, OK'
+          status: pass
+        - name: 'python3 -B scripts/opencode.py check (make check-opencode recipe, run by absolute path): offline configuration and Python syntax/whitespace checks passed'
+          status: pass
+        - name: 'python3 -B scripts/opencode.py doctor (make doctor-opencode recipe): fails with ''live helper targets OpenCode 2.2.5; review API/built-ins before upgrading gate''; installed opencode is v2.6.6, so the gate stops before any ethos probe'
+          status: fail
+        - name: 'make check: not run (shell cannot cd into the worktree and make -C/--directory is denied)'
+          status: fail
+      open_questions:
+        - 'make doctor-opencode cannot pass on this host: the live helper pins OpenCode 2.2.5 and v2.6.6 is installed. Needs a gate upgrade or an older opencode; not in this write-set.'
+        - make check must be run by the leader from the worktree; I ran only the check-opencode recipe.
+        - Makefile:397 still says 'six MCP connections' in the doctor-opencode help text; Makefile is outside the write-set.
+        - Contract asked for read methods for reviewers and the leader asked for the pipeline tool. MCP grants are per tool (DES-068); mission, pipeline, identity, adr, team, role all have in-repo write methods, so DES-069 forbids them for verifiers. Reviewers got ethos_doctor and ethos_session only; ethos_pipeline reaches bwk and the leader via the allow-all default. If the pipeline tool name differs from ethos_pipeline when it lands, nothing here needs to change for bwk/leader.
+      prose: |
+        Commits on feat/opencode-ethos-mcp (not pushed): c87014f2 (config, checks,
+        health probe, agent grants, tests) and ef5639b2 (docs).
+        Live health probe: ethos.doctor, validated as "N checks, P passed[, W warning(s)]"
+        with P+W=N, N>0 and no FAIL row. Not exercised live because doctor stops on the
+        OpenCode version pin.
+        Grants: rsc, djb, jra, qa, code-reviewer, silent-failure-hunter,
+        invariant-completeness-reviewer get execute + ethos_doctor + ethos_session;
+        jms additionally gets ethos_mission (worker). qa's test previously asserted
+        execute denied; now allowed since Code Mode is the only door to MCP tools.
+        bwk is unchanged (root allow-all minus its reviewed exceptions).
+    - mission: m-2026-12-25-004
+      round: 2
+      created_at: "2026-12-25T02:26:16Z"
+      author: adb
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .opencode/agents/code-reviewer.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/djb.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/invariant-completeness-reviewer.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/jms.md
+          added: 2
+          removed: 2
+        - path: .opencode/agents/jra.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/qa.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/rsc.md
+          added: 0
+          removed: 1
+        - path: .opencode/agents/silent-failure-hunter.md
+          added: 0
+          removed: 1
+        - path: docs/opencode-setup.md
+          added: 10
+          removed: 8
+        - path: scripts/opencode.py
+          added: 8
+          removed: 8
+        - path: scripts/opencode_test.py
+          added: 24
+          removed: 17
+      evidence:
+        - name: 'new assertions on prior commit ef5639b2: 2 failures, (''rsc'',''ethos_session'') allow != deny and (''qa'',''ethos_session'') allow != deny'
+          status: pass
+        - name: 'make check-opencode after change (commit ab35ab6b): offline checks passed, Ran 100 tests OK'
+          status: pass
+        - name: 'make check: stops in lint at GOOS=windows go vet ./...: internal/ui/handlers_traversal_test.go:44:34 undefined: uiTestContract. Outside write-set, not touched by this branch.'
+          status: fail
+        - name: 'make doctor-opencode: not re-run; version pin (2.2.5 vs installed 2.6.6) is the leader''s'
+          status: fail
+      prose: |
+        Removed ethos_session from reviewers; removed ethos_mission from jms and gave
+        it ./ethos mission result * and ./ethos mission show * shell grants. Tests
+        assert no reviewer holds ethos_session, no role but bwk holds ethos_mission,
+        ethos_pipeline or ethos_session (agent files checked too), and jms's
+        ./ethos mission close|create|abandon|advance|reflect are denied. Docs updated.
+        Commit ab35ab6b, not pushed.
+    - mission: m-2026-12-25-004
+      round: 3
+      created_at: "2026-12-25T02:27:38Z"
+      author: adb
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .opencode/agents/jms.md
+          added: 3
+          removed: 2
+        - path: .opencode/agents/qa.md
+          added: 1
+          removed: 0
+        - path: docs/opencode-setup.md
+          added: 6
+          removed: 2
+        - path: scripts/opencode.py
+          added: 6
+          removed: 1
+        - path: scripts/opencode_test.py
+          added: 22
+          removed: 2
+      evidence:
+        - name: 'new tests on ab35ab6b: 2 failures; jms ''ethos mission result ...'' was deny not allow, and jms ''git diff --no-index --output=ethos a b'' was allow not deny'
+          status: pass
+        - name: 'make check-opencode after change (commit bd1e9ade): offline checks passed, Ran 101 tests OK'
+          status: pass
+        - name: git rejects --o, --ou, --out as ambiguous with --output-indicator-*; only exact --output works, so the deny git diff *--o* covers every spelling and any git version
+          status: pass
+      open_questions:
+        - Other roles (rsc, djb, code-reviewer, ...) hold git diff/show/log *, which also accept --output, but none can run a checkout binary or write-then-execute, so I left them. Say if you want the same deny applied to all.
+      prose: |
+        jms and qa now deny shell "git diff *--o*" after the git diff allow (last
+        match wins). jms runs the installed "ethos mission result|show *" from PATH;
+        its ./ethos grants are removed. qa keeps ./ethos by design: its job is real
+        entry acceptance of the binary make build produces from the checkout, so the
+        checkout path is the thing under test; the git diff deny closes the overwrite
+        route. Commit bd1e9ade, not pushed. make check and doctor-opencode not re-run
+        (leader owns the internal/ui vet failure and the version pin).

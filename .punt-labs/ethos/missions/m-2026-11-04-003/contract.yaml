@@ -1,8 +1,9 @@
 mission_id: m-2026-11-04-003
-status: open
+status: failed
 type: task
 created_at: "2026-11-04T13:09:18Z"
-updated_at: "2026-11-04T13:09:18Z"
+updated_at: "2026-12-25T02:17:58Z"
+closed_at: "2026-12-25T02:17:58Z"
 leader: claude
 worker: bwk
 evaluator:

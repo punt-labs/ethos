@@ -1,0 +1,97 @@
+results:
+    - mission: m-2026-12-25-006
+      round: 1
+      created_at: "2026-12-25T07:03:12Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/mcp/mission_tools.go
+          added: 6
+          removed: 6
+        - path: internal/mcp/pipeline_tools.go
+          added: 0
+          removed: 3
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 174
+          removed: 0
+        - path: internal/mission/dispatch_test.go
+          added: 58
+          removed: 0
+        - path: internal/mission/pipeline_create_test.go
+          added: 73
+          removed: 0
+        - path: cmd/ethos/mission_test.go
+          added: 51
+          removed: 0
+        - path: cmd/ethos/pipeline_test.go
+          added: 39
+          removed: 0
+      evidence:
+        - name: 'coverage before (head 6313977a vs base 66c6129a): internal/mcp 86.9 vs 87.9, cmd/ethos 69.7 vs 69.9, internal/mission 82.5 vs 82.7'
+          status: pass
+        - name: 'coverage after (make coverage-check, head 8505db11 vs base): internal/mcp 88.8 vs 87.9, cmd/ethos 70.0 vs 69.9, internal/mission 82.9 vs 82.7, overall 81.5 vs 81.3; coverage-check: ok'
+          status: pass
+        - name: make check on head 8505db11, run once, exit 0
+          status: pass
+      prose: |
+        Unreachable code deleted (proved from its only caller):
+        - handlePipeline's missionStore nil guard: RegisterTools adds the pipeline
+          tool only when missionStore != nil (tools.go:160). A new test asserts the
+          tool is absent without a store.
+        - boundMissionResult's no-warnings return: bindDispatchedMission returns
+          exactly one line on every path, so len(warnings) > 0 always held. The
+          wire shape is unchanged (createMissionResponse with warnings).
+
+        Tests added, all through the real entry point:
+        - internal/mcp, via the MCP client: wrong-typed dispatch arguments
+          (worker, type, write_set, criteria, budget), unknown evaluator, missing
+          role store, leader from repo config, unreadable repo config on dispatch
+          and on pipeline list/show/instantiate, unresolvable bundle, .punt-labs/ethos
+          that is a file, repo-layer pipelines, malformed vars.
+        - internal/mission: Dispatch (pinned and stored, unknown evaluator,
+          write_set overlap), CreatePipelineMissions (order and depends_on,
+          unknown upstream stage, unresolvable evaluator, overlap naming stage
+          and mission), ExpandPipeline instantiate failure, WriteSetNotes skips.
+        - cmd/ethos: four dispatch required flags, dispatch --json, instantiate
+          unknown pipeline, malformed --var, write_set overlap on instantiate.
+
+        Defect in my first commit, fixed in 8505db11: dispatch_test.go and
+        pipeline_create_test.go used fakeHashSources from store_test.go (build tag
+        !windows), so the windows vet in make lint failed to compile the package
+        tests. An untagged helper (sourcesFor) replaces it.
+
+        Commits on feat/mcp-pipeline-tool, not pushed: 8e7a9e4a, caa48fe5, 8505db11.
+
+        Last 30 lines of make check (exit 0):
+
+          Targeted smoke passed (formatter): .../smoke-_t44z0r4/receipt.json
+          Retaining smoke evidence: .../source-hz8cqflb/.tmp/opencode/smoke-03ype9mg
+          Retaining smoke evidence: .../source-6xj41otq/.tmp/opencode/smoke-6bq5fimc
+          Targeted smoke passed (health): .../smoke-6bq5fimc/receipt.json
+          python3 -B -m unittest discover -s scripts -p 'storage_acceptance_test.py'
+          ....................
+          ----------------------------------------------------------------------
+          Ran 20 tests in 15.128s
+
+          OK
+          python3 -B scripts/storage_acceptance.py
+          PASS default_seal
+          PASS modes
+          PASS audit_recovery
+          PASS lifecycle
+          PASS required_event_failure
+          PASS worktree_retention
+          PASS full_export
+          PASS publish_squash
+          PASS mcp_modes
+          PASS upgrade
+          Evidence: .../storage-acceptance/run-mgghcphy/results.json
+          python3 -B scripts/plugin_cache_test.py
+          .............
+          ----------------------------------------------------------------------
+          Ran 13 tests in 1.104s
+
+          OK
+
+          [exited with code 0]

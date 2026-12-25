@@ -1,0 +1,47 @@
+mission_id: m-2026-12-25-004
+status: closed
+type: implement
+created_at: "2026-12-25T02:20:04Z"
+updated_at: "2026-12-25T02:29:44Z"
+closed_at: "2026-12-25T02:29:44Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: kth
+    pinned_at: "2026-12-25T02:20:04Z"
+    hash: a9aaec59016f51add2cc894b68a5bd68d2048fa66bc9f8b62f291ee36fa1f4a6
+inputs:
+    ticket: PL-2511
+write_set:
+    - opencode.json
+    - scripts/opencode.py
+    - scripts/opencode_live.py
+    - scripts/opencode_test.py
+    - .opencode/agents/
+    - docs/opencode-setup.md
+    - docs/opencode-mcp-identity.md
+success_criteria:
+    - opencode.json registers the Ethos MCP server as a local server named ethos running direnv exec . ethos serve --opencode-session-metadata, alongside the existing six
+    - scripts/opencode.py's server set and configuration checks include ethos, and a test in scripts/opencode_test.py written first fails on origin/main and passes after; record both outputs
+    - 'Each .opencode agent that runs or reviews missions (bwk, rsc, djb, jms, jra, qa at least) is granted the ethos MCP tools it needs: read methods for reviewers, mission result for workers; grants follow the file''s existing permission style and DES-069''s rule that verifiers get no in-repo write tools'
+    - scripts/opencode_live.py probes the ethos server with a read-only call (status or doctor) in the live health check
+    - docs/opencode-setup.md lists seven MCP connections including ethos and drops the sentence saying Ethos MCP is deliberately not required; docs/opencode-mcp-identity.md matches
+    - make check-opencode passes; make doctor-opencode output is captured in the result; make check passes
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: f2b90e3a1aa5dd593e1c63ad54d839f4
+          round: 1
+          created_at: "2026-12-25T02:26:14Z"
+          author: claude
+          recommendation: continue
+        - id: a612208398cbc4188b4729c1e48624a0
+          round: 2
+          created_at: "2026-12-25T02:26:26Z"
+          author: claude
+          recommendation: continue
+context: 'Worktree: <repo>/.claude/worktrees/opencode-ethos-mcp, branch feat/opencode-ethos-mcp. Work only there. Problem: OpenCode is this repo''s primary harness, but opencode.json does not register the Ethos MCP server, and docs/opencode-setup.md:73 says Ethos MCP is deliberately not required, so OpenCode agents cannot use Ethos tools at all. The serve flag --opencode-session-metadata is documented in docs/opencode-mcp-identity.md. Python here is test tooling; keep the existing style. Commit per logical step by explicit path, conventional messages referencing PL-2511. Do not push.'

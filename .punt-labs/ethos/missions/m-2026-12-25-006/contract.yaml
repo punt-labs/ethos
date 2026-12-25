@@ -1,0 +1,37 @@
+mission_id: m-2026-12-25-006
+status: closed
+type: implement
+created_at: "2026-12-25T06:00:02Z"
+updated_at: "2026-12-25T07:03:22Z"
+closed_at: "2026-12-25T07:03:22Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-25T06:00:02Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2511
+write_set:
+    - internal/mcp/
+    - internal/mission/dispatch.go
+    - internal/mission/dispatch_test.go
+    - internal/mission/pipeline_create.go
+    - internal/mission/pipeline_create_test.go
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+success_criteria:
+    - 'make coverage-check passes in the worktree against origin/main: no package drops more than 0.1 point and overall does not drop. Today internal/mcp is 86.9 vs 87.9 base, cmd/ethos 69.7 vs 69.9, internal/mission 82.5 vs 82.7'
+    - Coverage is restored by tests that exercise real behavior of the new pipeline tool, the mission dispatch method and the extracted internal/mission code (error paths included), or by deleting code proven unreachable; no test exists only to touch lines
+    - make check passes in the worktree on the final head, run once with no other make check running in the same worktree; paste its last 30 lines in the result
+    - Commits by explicit path, conventional messages referencing PL-2511; not pushed
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Worktree <repo>/.claude/worktrees/mcp-pipeline, branch feat/mcp-pipeline-tool, head 6313977a. All tests pass; only the coverage ratchet fails. Find uncovered statements with go -C <worktree> test -coverprofile and go tool cover -func, comparing against the merge base 66c6129a. Time box 60 minutes, first commit within 30.

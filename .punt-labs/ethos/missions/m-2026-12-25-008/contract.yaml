@@ -1,0 +1,53 @@
+mission_id: m-2026-12-25-008
+status: closed
+type: implement
+created_at: "2026-12-25T09:11:36Z"
+updated_at: "2026-12-25T11:42:09Z"
+closed_at: "2026-12-25T11:42:09Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-25T09:11:36Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2512
+write_set:
+    - internal/mission/
+    - internal/mcp/pipeline_tools.go
+    - internal/mcp/pipeline_tools_test.go
+    - internal/mcp/pipeline_strict_test.go
+    - internal/mcp/pipeline_args_test.go
+    - internal/mcp/mission_tools.go
+    - internal/mcp/mission_tools_test.go
+    - internal/mcp/mission_format_warnings_test.go
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_pipeline_test.go
+    - docs/spec-mission-lifecycle.tex
+    - docs/agent-guide.md
+    - docs/integration/mcp.md
+    - CHANGELOG.md
+success_criteria:
+    - pipeline instantiate (MCP and CLI) takes per-stage worker and evaluator overrides (MCP stage_workers and stage_evaluators maps of stage name to handle; CLI repeatable --stage-worker stage=handle and --stage-evaluator stage=handle), plus context, ticket and budget_minutes (CLI --context, --ticket, --budget-minutes) applied to every stage; an unknown stage name is refused
+    - Budget gains Minutes (YAML minutes), validated as positive when set, shown by mission show; mission dispatch (MCP budget_minutes, CLI --budget-minutes) sets it
+    - mission dispatch (MCP and CLI) takes a pipeline id and depends_on (MCP pipeline and depends_on; CLI --pipeline and repeatable --depends-on); a dispatched mission with the run's pipeline id is exempt from overlap with that run's stages exactly as instantiated stages are
+    - pipeline instantiate validates every stage's contract and runs the write-set overlap check for every stage before creating any mission, and dry_run runs the same checks; a failure creates nothing and names the failing stage
+    - Every change starts with a test that fails on feat/mcp-server-instructions fb484088; failing and passing outputs recorded; MCP behavior tested through an MCP client against a registered server
+    - make check passes in the worktree on the final head, run once, alone; the pipeline tool description, docs/agent-guide.md, docs/integration/mcp.md and CHANGELOG describe the new arguments and the all-stages-first check
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: c0ba1e2e63ebdc74acbad296948ed08d
+          round: 1
+          created_at: "2026-12-25T10:38:54Z"
+          author: claude
+          recommendation: continue
+context: 'Worktree <repo>/.claude/worktrees/pl2512-args, branch feat/pipeline-args, based on feat/mcp-server-instructions fb484088 (which contains the pipeline tool PR #774 and the server instructions). Linear PL-2512. Time box 180 minutes; first commit within 30. Commit per step by explicit path, conventional messages referencing PL-2512; do not push.'

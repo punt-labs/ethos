@@ -1,0 +1,45 @@
+mission_id: m-2026-12-25-003
+status: escalated
+type: implement
+created_at: "2026-12-25T02:18:44Z"
+updated_at: "2026-12-25T05:34:22Z"
+closed_at: "2026-12-25T05:34:22Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-25T02:18:44Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2511
+write_set:
+    - internal/mcp/
+    - internal/mcpclass/
+    - internal/mission/dispatch.go
+    - internal/mission/dispatch_test.go
+    - internal/mission/pipeline_create.go
+    - internal/mission/pipeline_create_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_output_test.go
+    - internal/hook/format_pipeline_test.go
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+    - cmd/validate-content/
+success_criteria:
+    - A new MCP tool named pipeline offers methods list, show and instantiate; instantiate takes name, leader, worker, evaluator, vars (key to value), id and dry_run, and creates missions through the same code path as ethos mission pipeline instantiate, with the same validation, write-set overlap check and all-stages-validated-before-any-create behaviour
+    - The mission MCP tool gains a dispatch method taking worker, evaluator, write_set (list), criteria (list), context, ticket, type and budget, creating the mission through the same code path as ethos mission dispatch, including evaluator pinning and the dispatch binding for the next Agent spawn
+    - Shared logic lives in internal/mission (dispatch.go, pipeline_create.go) and both the CLI commands and the MCP handlers call it; the CLI's observable behaviour and output do not change (existing cmd/ethos tests pass unchanged)
+    - Every new method has a formatter in internal/hook/format_output.go per DES-020, with tests
+    - Tests written first fail on origin/main (no pipeline tool, no dispatch method) and pass after; record both outputs. Tests call the handlers through an MCP client against a registered server, not helpers alone
+    - internal/mcpclass classifies the new tool consistently with how the mission tool is treated today, with the justification comment the file's convention requires; cmd/validate-content passes
+    - make check passes in the worktree; every commit passes make check
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree: <repo>/.claude/worktrees/mcp-pipeline, branch feat/mcp-pipeline-tool. Work only there. Problem: agents rarely use pipelines or the Ethos MCP server; the mission MCP tool has no pipeline method and create needs a full YAML contract while the CLI has dispatch with flags. CLI code today: cmd/ethos/pipeline.go (runPipelineList, runPipelineShow, runPipelineInstantiate around lines 119-300) and cmd/ethos/mission.go runMissionDispatch (line 2197) and bindDispatchedMission (2396). MCP tools are registered in internal/mcp/tools.go RegisterTools; the mission tool is internal/mcp/mission_tools.go. A separate tool named pipeline is wanted (not more methods on mission) because Claude Code shows deferred MCP tools by name only, so the name itself must say pipeline. Tool and method descriptions: plain, short, say when to use it. Another mission (bwk) is editing cmd/ethos/serve.go in a different worktree; do not touch serve.go. Commit per logical step by explicit path with conventional messages referencing PL-2511. Do not push.'

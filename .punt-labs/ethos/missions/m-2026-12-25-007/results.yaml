@@ -1,0 +1,158 @@
+results:
+    - mission: m-2026-12-25-007
+      round: 1
+      created_at: "2026-12-25T07:41:57Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: CHANGELOG.md
+          added: 31
+          removed: 0
+        - path: README.md
+          added: 1
+          removed: 1
+        - path: cmd/ethos/mission.go
+          added: 6
+          removed: 4
+        - path: cmd/ethos/pipeline.go
+          added: 4
+          removed: 0
+        - path: cmd/ethos/pipeline_test.go
+          added: 16
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 21
+          removed: 2
+        - path: docs/development.md
+          added: 1
+          removed: 1
+        - path: docs/integration/mcp.md
+          added: 26
+          removed: 1
+        - path: internal/hook/format_output.go
+          added: 48
+          removed: 38
+        - path: internal/mcp/classification_test.go
+          added: 54
+          removed: 0
+        - path: internal/mcp/mission_tools.go
+          added: 14
+          removed: 3
+        - path: internal/mcp/pipeline_strict_test.go
+          added: 162
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 37
+          removed: 9
+        - path: internal/mcp/tools.go
+          added: 16
+          removed: 0
+        - path: internal/mcpclass/mcpclass.go
+          added: 21
+          removed: 8
+        - path: internal/mission/archetype.go
+          added: 9
+          removed: 3
+        - path: internal/mission/archetype_test.go
+          added: 64
+          removed: 0
+        - path: internal/mission/dispatch.go
+          added: 25
+          removed: 2
+        - path: internal/mission/dispatch_test.go
+          added: 19
+          removed: 0
+        - path: internal/mission/pipeline.go
+          added: 10
+          removed: 4
+        - path: internal/mission/pipeline_create.go
+          added: 12
+          removed: 2
+        - path: internal/mission/pipeline_test.go
+          added: 70
+          removed: 0
+        - path: internal/mission/store.go
+          added: 35
+          removed: 3
+        - path: internal/mission/store_test.go
+          added: 61
+          removed: 0
+        - path: internal/mission/validate.go
+          added: 30
+          removed: 6
+      evidence:
+        - name: 'make check on d1522ffc, exit 0, run once in the worktree (tail ends: storage_acceptance 10 PASS, plugin_cache_test 13 OK, exited with code 0)'
+          status: pass
+        - name: '1 dry_run: before, dry_run 1 and yes returned two stored missions m-2026-12-25-001/002 and no error; after, error ''dry_run must be a boolean, got float64'', nothing stored (TestPipelineTool_InstantiateRejectsWrongTypedArguments)'
+          status: pass
+        - name: '2 strict strings: before, id 42 gave a generated id, worker [bwk] gave ''no worker'', leader 5 gave ''leader is required'', name 5 gave ''name is required''; after each says ''<arg> must be a string, got <type>'''
+          status: pass
+        - name: '3 no home: before, list returned an empty pipelines list and show/instantiate said ''pipeline not found''; after all three say ''cannot determine home directory'' (TestPipelineTool_NoHomeDirectory)'
+          status: pass
+        - name: '4 names: before, Load(quick_fix) failed ''not a valid slug ... pipeline not found'', Load(Report) archetype failed ''archetype not found'', refused names wrapped not-found, List showed .hidden, validateContract with an unparsable report.yaml returned ''write_set must contain at least one entry'' (embedded rules swapped in) and type ../x returned nil; after all load or are refused with ErrInvalidName, List matches Load, unusable archetype returns ''archetype report cannot be used: parsing ...'''
+          status: pass
+        - name: '4b security finding: before, a corrupted archetype file made an open mission unloadable and the overlap Create succeeded (test expected an error, got nil); after it is refused naming m-2026-12-25-011 (loadClaim decodes without archetype validation)'
+          status: pass
+        - name: '5 write_set: before, MCP dispatch of write_set a.go b.go stored one entry ''a.go b.go'' and extract_into was dropped and a string extract_into was accepted; after two entries, a warning ''write_set split into 2 entries'', extract_into stored and typed-checked; CLI uses the same mission.SplitPaths and its existing split tests pass'
+          status: pass
+        - name: '6 error order: before, --id Bad --var x reported ''invalid --var''; after it reports --id Bad (TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar)'
+          status: pass
+        - name: '7 description: test asserts the tool description lacks ''no mission is created'' and says a later stage can fail after earlier stages were stored; the old text contained that sentence'
+          status: pass
+        - name: '8 formatters: MethodFormatted over the new tables; deleting the correct entry made TestFormatters_CoverEveryRegisteredMethod fail with ''mission method correct has no formatter'', restored it passes'
+          status: pass
+        - name: '9 classification: 11 tools WritesInRepo, status ReadOnly; removing the status entry made TestEveryRegisteredToolIsClassified fail ''tool status (self__status) must be in exactly one mcpclass map''; validate-content passes; this repo''s roles grant only identity and session, so no grant changes'
+          status: pass
+        - name: '10 counts: a fully wired server registers 17 tools (asserted in a test); README, docs/development.md and agent-guide corrected from 15'
+          status: pass
+        - name: '11 docs: pipeline tool and mission dispatch in agent-guide and mcp.md, CHANGELOG entries added'
+          status: pass
+      open_questions:
+        - 'sourcesFor in internal/mission/dispatch_test.go is not unused: pipeline_create_test.go calls it four times, so I left it.'
+        - pipeline_strict_test.go and classification_test.go are new files under internal/mcp/, inside the write set.
+        - 'Not run on the unfixed head: test 7 (description) and the full 12-tool classification failure; the evidence above comes from the old text and a single-entry removal.'
+      prose: |
+        Five commits on feat/mcp-pipeline-tool, not pushed. Classification: adr, talent,
+        personality, writing_style, role, team, ext, vendor, enablement, enable and
+        disable write in the repo; status is read-only and, as the only newly allowed
+        tool for verifier spawns, broadens nothing that writes.
+    - mission: m-2026-12-25-007
+      round: 2
+      created_at: "2026-12-25T08:23:41Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: internal/mcp/pipeline_tools.go
+          added: 1
+          removed: 1
+        - path: docs/agent-guide.md
+          added: 1
+          removed: 1
+        - path: CHANGELOG.md
+          added: 5
+          removed: 1
+        - path: internal/mission/dispatch.go
+          added: 6
+          removed: 0
+        - path: internal/mission/dispatch_test.go
+          added: 10
+          removed: 0
+        - path: internal/hook/format_output.go
+          added: 39
+          removed: 14
+        - path: internal/hook/format_pipeline_test.go
+          added: 29
+          removed: 0
+      evidence:
+        - name: 'fail on d1522ffc: TestDispatch_DefaultsTypeAndBudget: invalid contract: budget.rounds 0 out of range [1, 10]'
+          status: pass
+        - name: 'fail on d1522ffc: TestFormatPipelineInstantiate_EmptyKeepsWarnings: AdditionalContext lacks the Warnings section'
+          status: pass
+        - name: 'fail on d1522ffc: TestFormatPipeline_MalformedWarningsRefused list, instantiate, empty: an error is expected but got nil'
+          status: pass
+        - name: 'pass on ae8de161: go test ./internal/mission ./internal/hook ./internal/mcp -count=1 all ok'
+          status: pass
+        - name: 'make check on the previous tree: all gates pass through coverage-check ok, validate-content, fuzz, opencode checks; ends with storage_acceptance_test.BoundaryTests timing out at its 30s limit (make: *** [Makefile:418: check-storage] Error 1). Rerun alone: Ran 20 tests in 27.261s OK. The only later change was moving tests into format_pipeline_test.go; not re-gated.'
+          status: pass

@@ -1,0 +1,112 @@
+results:
+    - mission: m-2026-12-25-002
+      round: 1
+      created_at: "2026-12-25T02:40:20Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: cmd/ethos/serve.go
+          added: 2
+          removed: 1
+        - path: cmd/ethos/serve_instructions.go
+          added: 53
+          removed: 0
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 97
+          removed: 0
+      evidence:
+        - name: 'failing test on unmodified code: go test ./cmd/ethos -run TestServeInitializeInstructions. All five original cases failed with actual "" (no instructions). After adding the legacy case, it failed with actual = the OFF text. Opt-out failed against the single OFF text.'
+          status: pass
+        - name: 'passing test after change: go test -race -count=1 -v -run TestServeInitializeInstructions ./cmd/ethos. 6 subtests PASS (enabled, local_enable, no_marker, opted_out, legacy_gitignore_block, locally_disabled).'
+          status: pass
+        - name: 'go test -race -count=1 ./cmd/ethos/... ./internal/mcp/...: ok cmd/ethos 259.685s, ok internal/mcp 45.064s (includes TestNoMessageTellsTheUserToRepair, satisfied with msgguard allow comments)'
+          status: pass
+        - name: 'make docs: markdownlint 0 issues; make validate-content: all checks passed'
+          status: pass
+        - name: 'stdio initialize, built .tmp/ethos serve in the enabled worktree: result carries "instructions":"Ethos records who did the work, under which mission, and why. Use these tools ... doctor and status report health."; in a fresh git repo with no marker it carries the OFF text "Ethos is off in this checkout, so its tools skip repository work. Run ethos enable, or call the enablement tool, to turn it on."'
+          status: pass
+        - name: 'make check: golangci-lint 0 issues, then stops at GOOS=windows go vet: internal/ui/handlers_traversal_test.go:44:34 undefined: uiTestContract. This is the defect on main from d2238aca (#770), fixed separately on fix/ui-windows-vet; later targets run individually as above'
+          status: fail
+      open_questions:
+        - make check does not pass in full until fix/ui-windows-vet lands; the commit was made with that single known failure.
+      prose: |
+        ON/OFF is decided once at startup in serveInstructionsFor(checkout)
+        (cmd/ethos/serve_instructions.go) using autorepair.RepairModeFor, the same
+        decision the tool guard makes at internal/mcp/store_guard.go:174, so a
+        markerless checkout with a legacy .gitignore block gets the ON text. Outside
+        a checkout the text is ON, matching the guard. A committed opt-out
+        (resolve.ProjectOptOutFile, .punt-labs/ethos/opt-out) gets a third text that
+        forbids ethos enable, per the coordinator's amendment. An unreadable marker is
+        logged to stderr and treated as ON. Commit e2ef203f on feat/mcp-server-instructions, not pushed.
+        The three off/opt-out lines carry msgguard allow comments because the
+        repository's message guard bans "run ethos enable" in strings.
+    - mission: m-2026-12-25-002
+      round: 2
+      created_at: "2026-12-25T02:44:05Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/serve_instructions.go
+          added: 6
+          removed: 3
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 7
+          removed: 0
+      evidence:
+        - name: 'go test -race -count=1 -run ''TestNoMessageTellsTheUserToRepair|TestServe'' ./cmd/ethos: ok 26.350s'
+          status: pass
+        - name: 'make docs: 0 issues; make validate-content: all checks passed'
+          status: pass
+        - name: 'mutation: removing the checkout=="" early return makes TestServeInitializeInstructionsOutsideCheckout fail with the OFF text'
+          status: pass
+      open_questions:
+        - make check still stops at the internal/ui Windows vet defect on main (d2238aca), fixed separately.
+      prose: |
+        Commit d8cf0ca6 on feat/mcp-server-instructions, not pushed. Nit 1: msgguard
+        judges each string literal and const name by its own line (msgguard_test.go
+        allowed(), allowLines()), so the duplicate comment on the first line of
+        serveInstructionsOff was removed and one comment stays on every flagged line.
+        Nit 2: the stderr line names the checkout. Nit 3: comment at the second
+        EffectiveEnablement call. Nit 5: the doc comment says the instructions reflect
+        the state when the server started. Nit 4: the outside-checkout test passes on
+        the code as written because the early return already yields ON; it would have
+        failed on origin/main (no instructions), and the mutation above shows it fails
+        meaningfully if the early return is removed.
+    - mission: m-2026-12-25-002
+      round: 3
+      created_at: "2026-12-25T05:26:23Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: cmd/ethos/serve_instructions.go
+          added: 40
+          removed: 19
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 134
+          removed: 26
+      evidence:
+        - name: 'commit 63cdeae3 fix(serve): send ON instructions only when the tool guard would run a tool (PL-2511)'
+          status: pass
+        - name: 'failing run on unfixed code: go test ./cmd/ethos -run ''TestServeInit|TestServeInstructions'' failed in TestServeInitializeInstructions (all rows, ON text lacked the stale sentence; unreadable marker row got the full ON text instead of the unreadable text) and TestServeInitializeInstructionsOutsideCheckout; legacy gitignore row got ON where the guard refuses'
+          status: pass
+        - name: 'passing run after fix: go test ./cmd/ethos -run ''TestServeInit|TestServeInstructions'' -v: 9 table rows (enabled, local enable, no marker, opted out, opt-out beside enabled marker, legacy gitignore block, locally disabled, locally disabled beside project enabled, unreadable marker), outside-checkout, registered-tools and seeded-template tests all PASS. Every row calls adr list and requires the ON text iff it succeeds; OFF and opt-out rows call status and doctor (succeed) and session roster (refused).'
+          status: pass
+        - name: 'go test ./cmd/ethos -count=1 -skip TestNoMessageTellsTheUserToRepair: ok'
+          status: pass
+        - name: 'make check: FAILS in cmd/ethos TestNoMessageTellsTheUserToRepair at internal/mcp/pipeline_tools.go:20 (''by hand'' in the pipeline tool description, from base commit 98290f02, outside this write set). serve_instructions.go has no msgguard finding after a marker was added to the new trailing line of each chain. Packages after cmd/ethos (internal/*) passed up to internal/githook; the run was killed (exit 144) before finishing.'
+          status: fail
+        - name: 'demo: built binary ethos serve in a legacy-.gitignore git checkout; initialize returned instructions ''Ethos is off in this checkout, so its tools refuse repository work; only doctor, status and enablement run. Run ethos enable, or call the enablement tool, to turn it on. This reflects the state when the server started; call status for the current state.''; adr list returned isError true ''ethos is off: no enablement marker'''
+          status: pass
+      open_questions:
+        - internal/mcp/pipeline_tools.go:20 says 'by hand', which fails msgguard and so make check on this branch; fix is one phrase outside the write set (for example 'one at a time').
+      prose: |
+        Predicate mirrors store_guard.go: RepairModeFor then EffectiveEnablement
+        read once; any read error gives the unreadable text and logs the checkout
+        path to stderr; opt-out (deciding file opt-out, not enabled) gives the
+        opt-out text; otherwise off if mode is off or not enabled. The list of
+        tools that run while off is doctor, status and enablement (runsWhileOff);
+        session is unguarded against the store but refuses while off, which the
+        test proves. The template list is tested against seed.Pipelines file names.
