@@ -37,6 +37,10 @@ func (h *Handler) missionTool() mcplib.Tool {
 			mcplib.Description("File or directory paths the worker may modify or create. Required for dispatch."),
 			mcplib.Items(map[string]any{"type": "string"}),
 		),
+		mcplib.WithArray("extract_into",
+			mcplib.Description("Directories where the worker may create new files only, never modify existing ones (DES-052). Optional for dispatch. Each element is split on commas and whitespace, as in the write_set; a split is reported in warnings."),
+			mcplib.Items(map[string]any{"type": "string"}),
+		),
 		mcplib.WithArray("criteria",
 			mcplib.Description("Success criteria the evaluator checks. Required for dispatch."),
 			mcplib.Items(map[string]any{"type": "string"}),
@@ -212,8 +216,8 @@ func (h *Handler) handleCreateMission(req mcplib.CallToolRequest) (*mcplib.CallT
 // bindDispatchedMission always returns at least one line, so the
 // warnings key is always present. create and dispatch share it so both
 // mint the same result.
-func (h *Handler) boundMissionResult(req mcplib.CallToolRequest, c *mission.Contract) (*mcplib.CallToolResult, error) {
-	warnings := h.bindDispatchedMission(req, c.MissionID, c.Worker)
+func (h *Handler) boundMissionResult(req mcplib.CallToolRequest, c *mission.Contract, notes ...string) (*mcplib.CallToolResult, error) {
+	warnings := append(notes, h.bindDispatchedMission(req, c.MissionID, c.Worker)...)
 	return jsonResult(createMissionResponse{Contract: c, Warnings: warnings})
 }
 
@@ -228,6 +232,10 @@ func (h *Handler) handleDispatchMission(req mcplib.CallToolRequest) (*mcplib.Cal
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
 	}
+	var notes, extractNotes []string
+	spec.WriteSet, notes = mission.SplitPaths("write_set", spec.WriteSet)
+	spec.ExtractInto, extractNotes = mission.SplitPaths("extract_into", spec.ExtractInto)
+	notes = append(notes, extractNotes...)
 	if err := spec.Validate(); err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
 	}
@@ -243,7 +251,7 @@ func (h *Handler) handleDispatchMission(req mcplib.CallToolRequest) (*mcplib.Cal
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("mission dispatch: %v", err)), nil
 	}
-	return h.boundMissionResult(req, c)
+	return h.boundMissionResult(req, c, notes...)
 }
 
 // dispatchLeader is the repo's configured agent, or "claude" when none is
@@ -281,6 +289,9 @@ func dispatchSpecFromRequest(req mcplib.CallToolRequest) (mission.DispatchSpec, 
 		spec.Type = typ
 	}
 	if spec.WriteSet, err = stringListArg(req, "write_set"); err != nil {
+		return spec, err
+	}
+	if spec.ExtractInto, err = stringListArg(req, "extract_into"); err != nil {
 		return spec, err
 	}
 	if spec.Criteria, err = stringListArg(req, "criteria"); err != nil {

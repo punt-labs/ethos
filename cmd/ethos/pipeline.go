@@ -182,6 +182,10 @@ func runPipelineInstantiate(name string) error {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
 
+	if err := mission.CheckPipelineID("--", pipelineInstID); err != nil {
+		return err
+	}
+
 	vars, err := parseVarFlags(pipelineInstVars)
 	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)

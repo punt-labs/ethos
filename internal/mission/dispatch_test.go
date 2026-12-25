@@ -113,3 +113,22 @@ func TestQuoteEntries(t *testing.T) {
 	assert.Equal(t, `"zz", "space/dir.md"`, QuoteEntries([]string{"zz", "space/dir.md"}))
 	assert.Equal(t, "", QuoteEntries(nil))
 }
+
+func TestSplitPaths(t *testing.T) {
+	entries, notes := SplitPaths("write_set", []string{"a.go b.go", "c.go", "d/,e/"})
+	assert.Equal(t, []string{"a.go", "b.go", "c.go", "d/", "e/"}, entries)
+	require.Len(t, notes, 2, "one note per value that split, none for c.go")
+	assert.Equal(t, `write_set split into 2 entries: "a.go", "b.go"`, notes[0])
+	assert.Equal(t, `write_set split into 2 entries: "d/", "e/"`, notes[1])
+
+	entries, notes = SplitPaths("write_set", []string{"a.go", "b.go"})
+	assert.Equal(t, []string{"a.go", "b.go"}, entries)
+	assert.Empty(t, notes)
+
+	entries, _ = SplitPaths("write_set", []string{" "})
+	assert.Equal(t, []string{" "}, entries, "a value naming no path is kept for the contract validator to refuse")
+
+	entries, notes = SplitPaths("write_set", nil)
+	assert.Empty(t, entries)
+	assert.Empty(t, notes)
+}

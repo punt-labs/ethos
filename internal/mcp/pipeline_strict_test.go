@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,4 +74,58 @@ func TestPipelineTool_DescriptionStatesPartialCreate(t *testing.T) {
 	desc := (&Handler{}).pipelineTool().Description
 	assert.NotContains(t, desc, "no mission is created")
 	assert.Contains(t, desc, "a later stage can fail after earlier stages were stored")
+}
+
+// wireDispatch is the wire shape of mission dispatch: the contract plus the
+// warnings the call returned.
+type wireDispatch struct {
+	MissionID   string   `json:"mission_id"`
+	WriteSet    []string `json:"write_set"`
+	ExtractInto []string `json:"extract_into"`
+	Warnings    []string `json:"warnings"`
+}
+
+// TestMissionTool_DispatchSplitsWriteSet: the CLI splits each --write-set
+// value on commas and whitespace and says so. MCP takes the same elements
+// the same way, so "a.go b.go" is two entries on both surfaces.
+func TestMissionTool_DispatchSplitsWriteSet(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{
+		"write_set": []any{"a.go b.go", "c/"},
+	}))
+	require.False(t, isErr, text)
+	var got wireDispatch
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, []string{"a.go", "b.go", "c/"}, got.WriteSet)
+	assert.Contains(t, strings.Join(got.Warnings, "\n"), `write_set split into 2 entries: "a.go", "b.go"`)
+
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a.go", "b.go", "c/"}, stored.WriteSet)
+}
+
+func TestMissionTool_DispatchTakesExtractInto(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{
+		"extract_into": []any{"docs/new one/more"},
+	}))
+	require.False(t, isErr, text)
+	var got wireDispatch
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, []string{"docs/new", "one/more"}, got.ExtractInto)
+	assert.Contains(t, strings.Join(got.Warnings, "\n"), "extract_into split into 2 entries")
+
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"docs/new", "one/more"}, stored.ExtractInto)
+}
+
+func TestMissionTool_DispatchRejectsWrongTypedExtractInto(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"extract_into": "docs/new"}))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "extract_into")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
 }

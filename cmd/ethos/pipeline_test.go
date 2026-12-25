@@ -905,3 +905,19 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(emptyOut), &emptyEntries))
 	assert.Empty(t, emptyEntries)
 }
+
+// The id is checked before the vars, as it was before ExpandPipeline took
+// over: a bad --id with a malformed --var reports the id.
+func TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+
+	_, _, err := execPipelineHandler(t,
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--id", "Bad", "--var", "x",
+	)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `--id "Bad"`)
+	assert.NotContains(t, err.Error(), "invalid --var")
+}

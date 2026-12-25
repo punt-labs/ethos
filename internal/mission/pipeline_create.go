@@ -25,8 +25,8 @@ type PipelineParams struct {
 // first so the caller gets one clear error instead of a per-stage
 // validation failure from deep inside Instantiate.
 func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now time.Time) ([]*Contract, error) {
-	if params.ID != "" && !PipelineIDValid(params.ID) {
-		return nil, fmt.Errorf("%sid %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", params.ArgPrefix, params.ID)
+	if err := CheckPipelineID(params.ArgPrefix, params.ID); err != nil {
+		return nil, err
 	}
 	if err := unresolvedStages(p, params); err != nil {
 		return nil, err
@@ -44,6 +44,16 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 		return nil, fmt.Errorf("pipeline instantiate: %w", err)
 	}
 	return contracts, nil
+}
+
+// CheckPipelineID refuses a caller-supplied pipeline ID that is not a slug.
+// An empty id is fine: one is generated. prefix is PipelineParams.ArgPrefix.
+// The CLI calls it before parsing --var so the id error comes first.
+func CheckPipelineID(prefix, id string) error {
+	if id != "" && !PipelineIDValid(id) {
+		return fmt.Errorf("%sid %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", prefix, id)
+	}
+	return nil
 }
 
 func unresolvedStages(p *Pipeline, params PipelineParams) error {

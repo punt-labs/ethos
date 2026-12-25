@@ -83,6 +83,26 @@ func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) 
 	return &c, nil
 }
 
+// SplitPaths splits each value with SplitPathList, the way the CLI splits a
+// --write-set or --extract-into value, and returns the entries with one note
+// per value that split. field names the argument in the note. A value that
+// names no path is kept as it is, so the contract validator refuses it
+// instead of the split narrowing the claim without a word.
+func SplitPaths(field string, values []string) (entries, notes []string) {
+	for _, v := range values {
+		parts := SplitPathList(v)
+		if len(parts) == 0 {
+			entries = append(entries, v)
+			continue
+		}
+		if len(parts) > 1 {
+			notes = append(notes, fmt.Sprintf("%s split into %d entries: %s", field, len(parts), QuoteEntries(parts)))
+		}
+		entries = append(entries, parts...)
+	}
+	return entries, notes
+}
+
 // QuoteEntries renders a path list so a split is visible. Joining on a
 // space reproduced the operator's input verbatim -- `zz space/dir.md`
 // reported `zz space/dir.md`, which reads as the single path they meant

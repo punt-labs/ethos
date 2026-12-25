@@ -6417,3 +6417,27 @@ func TestStore_ValidateContractStillFallsBackWhenArchetypeIsAbsent(t *testing.T)
 	c.Type = "no-such-archetype-anywhere"
 	require.NoError(t, s.validateContract(c))
 }
+
+// An open mission whose archetype file stops loading must keep its
+// write_set claim. Skipping it during the overlap scan would let anyone who
+// can corrupt that one file open a mission over the same paths.
+func TestStore_ConflictScanCountsMissionWithUnusableArchetype(t *testing.T) {
+	root := t.TempDir()
+	writeArchetypeFile(t, root, "report", reportYAML)
+	writeArchetypeFile(t, root, "implement", implementYAML)
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+
+	held := newContract("m-2026-12-25-011")
+	held.Type = "report"
+	held.WriteSet = []string{"pkg/"}
+	require.NoError(t, s.Create(held))
+
+	writeArchetypeFile(t, root, "report", "name: [unclosed\n")
+
+	other := newContract("m-2026-12-25-012")
+	other.Type = "implement"
+	other.WriteSet = []string{"pkg/x.go"}
+	err := s.Create(other)
+	require.Error(t, err, "the claim on pkg/ must survive a corrupted archetype file")
+	assert.Contains(t, err.Error(), "m-2026-12-25-011")
+}

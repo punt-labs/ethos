@@ -2522,10 +2522,12 @@ func resolveLeader() (string, error) {
 // understood. The value is still accepted — a false alarm costs a
 // glance, a silent extra claim costs another mission its write_set.
 func splitPathFlag(flag, value string) []string {
-	entries := mission.SplitPathList(value)
-	if len(entries) > 1 {
-		fmt.Fprintf(os.Stderr, "ethos: mission dispatch: --%s split into %d entries: %s\n",
-			flag, len(entries), mission.QuoteEntries(entries))
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	entries, notes := mission.SplitPaths("--"+flag, []string{value})
+	for _, n := range notes {
+		fmt.Fprintf(os.Stderr, "ethos: mission dispatch: %s\n", n)
 	}
 	return entries
 }

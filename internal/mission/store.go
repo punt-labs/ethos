@@ -3673,8 +3673,13 @@ func (s *Store) checkWriteSetConflicts(c *Contract, ids []string) error {
 		}
 		existing, err := s.Load(id)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "ethos: warning: skipping mission %q during conflict check: %v\n", id, err)
-			continue
+			claim, claimErr := s.loadClaim(id)
+			if claimErr != nil {
+				fmt.Fprintf(os.Stderr, "ethos: warning: skipping mission %q during conflict check: %v\n", id, err)
+				continue
+			}
+			fmt.Fprintf(os.Stderr, "ethos: warning: mission %q failed validation (%v); counting its write_set claim anyway\n", id, err)
+			existing = claim
 		}
 		if existing.Status == StatusOpen {
 			// Skip a mission whose write_set claim was explicitly
@@ -4138,4 +4143,24 @@ func checkFilesChangedContainment(c *Contract, r *Result) error {
 		"result files_changed contains %d path(s) outside mission %q write_set: %s",
 		len(outOfBounds), c.MissionID, strings.Join(outOfBounds, ", "),
 	)
+}
+
+// loadClaim reads a mission's contract without validating it against its
+// archetype, for the overlap scan only. A contract that fails Load because
+// its archetype file is unusable still holds a write_set claim; dropping it
+// from the scan would let a corrupted archetype file open the claim to every
+// other mission.
+func (s *Store) loadClaim(missionID string) (*Contract, error) {
+	path, err := s.contractPath(missionID)
+	if err != nil {
+		return nil, err
+	}
+	if err := rejectSymlink(path); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return DecodeContractStrict(data, missionID)
 }
