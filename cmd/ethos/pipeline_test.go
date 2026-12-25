@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -60,6 +61,16 @@ budget_default:
   reflection_after_each: true
 `)
 	return home
+}
+
+// isolatedRepo is an empty git repository for a CLI subprocess to run in, so
+// it never resolves the repository the tests themselves run inside (whose
+// real mission store would otherwise decide what the command sees).
+func isolatedRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+	return dir
 }
 
 // pipelineInProcessEnv sets HOME to a temp directory seeded with the
@@ -641,7 +652,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
@@ -650,7 +661,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 		"--dry-run",
 	)
 
-	assert.Equal(t, 0, exitCode)
+	assert.Equal(t, 0, exitCode, stderr)
 	assert.Contains(t, stdout, "Dry run")
 	assert.Contains(t, stdout, "implement")
 	assert.Contains(t, stdout, "review")
@@ -679,7 +690,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
@@ -689,7 +700,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 		"--json",
 	)
 
-	assert.Equal(t, 0, exitCode)
+	assert.Equal(t, 0, exitCode, stderr)
 	var out struct {
 		Pipeline string `json:"pipeline"`
 		DryRun   bool   `json:"dry_run"`
