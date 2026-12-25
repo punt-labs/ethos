@@ -1,0 +1,60 @@
+mission_id: m-2026-12-25-007
+status: closed
+type: implement
+created_at: "2026-12-25T07:03:31Z"
+updated_at: "2026-12-25T08:46:08Z"
+closed_at: "2026-12-25T08:46:08Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-25T07:03:31Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2511
+write_set:
+    - internal/mcp/
+    - internal/mcpclass/
+    - internal/mission/pipeline.go
+    - internal/mission/pipeline_test.go
+    - internal/mission/archetype.go
+    - internal/mission/archetype_test.go
+    - internal/mission/validate.go
+    - internal/mission/validate_test.go
+    - internal/mission/store.go
+    - internal/mission/store_test.go
+    - internal/mission/dispatch.go
+    - internal/mission/dispatch_test.go
+    - internal/mission/pipeline_create.go
+    - internal/mission/pipeline_create_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_output_test.go
+    - internal/hook/format_pipeline_test.go
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+    - cmd/validate-content/
+    - docs/development.md
+    - README.md
+    - docs/agent-guide.md
+    - docs/integration/mcp.md
+    - CHANGELOG.md
+success_criteria:
+    - Each of the 11 review findings in the context is fixed, each preceded by a test that fails on head 8505db11; failing and passing outputs recorded in the result
+    - Pipeline and archetype file names are refused only when they could leave their directory (empty, path separator, dot or dot-dot, leading dot, NUL); names that loaded on origin/main, such as quick_fix and Report, load again; a refused name is not reported as not found
+    - make check passes in the worktree on the final head, run once with no other make check in the worktree; paste the last 30 lines in the result
+    - Commits by explicit path, conventional messages referencing PL-2511; not pushed
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 65301befedc1d562fb12579989e834b6
+          round: 1
+          created_at: "2026-12-25T07:53:31Z"
+          author: claude
+          recommendation: continue
+context: Worktree <repo>/.claude/worktrees/mcp-pipeline, branch feat/mcp-pipeline-tool, head 8505db11. Findings from three local reviews are listed in the leader's spawn prompt. Time box 90 minutes, first commit within 30.

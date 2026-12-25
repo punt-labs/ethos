@@ -1,0 +1,19 @@
+results:
+    - mission: m-2026-11-04-003
+      round: 1
+      created_at: "2026-12-25T02:17:53Z"
+      author: claude
+      verdict: fail
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: DES-079 storage repair shipped in v4.21.0 through OpenCode tasks, outside this mission
+          status: pass
+        - name: No worker result was ever submitted for round 1
+          status: fail
+      prose: |
+        Recorded by the leader to retire a stale mission. The worker spawned
+        on 2026-11-04 never submitted a result. The work this contract
+        describes shipped in v4.21.0 under the authorized OpenCode repair, not
+        under this mission. Its write set (internal/, cmd/ethos/, docs/)
+        blocks every new mission in those paths.

@@ -1,0 +1,76 @@
+results:
+    - mission: m-2026-12-25-009
+      round: 1
+      created_at: "2026-12-25T10:38:47Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: internal/seed/sidecar/pipelines/coe.yaml
+          added: 25
+          removed: 14
+        - path: internal/seed/seed_test.go
+          added: 22
+          removed: 0
+        - path: internal/mcp/enablement_tools.go
+          added: 30
+          removed: 0
+        - path: internal/mcp/enablement_notice_test.go
+          added: 92
+          removed: 0
+        - path: cmd/ethos/serve_instructions.go
+          added: 3
+          removed: 1
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 92
+          removed: 2
+      evidence:
+        - name: 'FAIL before: TestCoePipelineOrder expected [... test fix ...], actual [... fix test ...]; PASS after'
+          status: pass
+        - name: 'FAIL before: enablement_notice_test.go 8 assertions failed (no notice); PASS after'
+          status: pass
+        - name: 'FAIL before: TestServeInstructionsCoverRegisteredTools [ext personality talent vendor writing_style]; PASS after adding the ON-text clause'
+          status: pass
+        - name: 'Leader ran make check on the combined branch f40650ef: exit 0, coverage 81.5% vs 81.3%'
+          status: pass
+      open_questions:
+        - The worker could not run make check in its own worktree (shell cwd reset between calls); the leader ran it on the combined branch.
+      prose: |
+        Submitted by the leader from mdm's report. Commits were cherry-picked onto
+        feat/pipeline-args (12871855, 88b81ff9, 463e8926, 99e38e65). rop's evaluation
+        passed items 2 and 3 and failed item 1 on stale docs; the leader fixed the docs
+        (051d1826) and added notice tests for opt-out, personal disable and project
+        scope (abd916e9).
+    - mission: m-2026-12-25-009
+      round: 2
+      created_at: "2026-12-25T10:44:56Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: cmd/ethos/serve_instructions.go
+          added: 18
+          removed: 1
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 32
+          removed: 70
+        - path: internal/mcp/enablement_tools.go
+          added: 38
+          removed: 18
+        - path: internal/mcp/enablement_notice_test.go
+          added: 91
+          removed: 0
+      evidence:
+        - name: 'unfixed: TestEnablementNoticeOnDecidingFileChange failed (opt-out call gave no notice); TestEnablementNoticeWhenStateUnreadable failed (no ''could not confirm'' line); withStateNotice undefined for the change-then-error test'
+          status: pass
+        - name: 'unfixed: TestServeInstructionsCoverRegisteredTools failed, ON text did not name enablement, enable, disable'
+          status: pass
+        - name: 'falsify: removing team from the ON text made TestServeInstructionsCoverRegisteredTools fail with [team]; first run passed because team''s matched, so the word matcher now excludes apostrophes; reverted by edit'
+          status: pass
+        - name: 'go test -count=1 ./internal/mcp/ : ok; go test -count=1 -run TestServeInstruction|TestWord ./cmd/ethos/ : ok; gofmt -l clean'
+          status: pass
+      open_questions:
+        - change-then-error is tested at withStateNotice with an error result; no real call path was found where a change lands and the rollback then fails
+        - full cmd/ethos package run exceeded 120s and was not read to completion; make check is the leader's
+      prose: |
+        Notice compares the whole EnablementState; two on states share one text and give no notice. Read failure gives the unconfirmed line. Notice is added to error results. Instruction tool list and text list live in serve_instructions.go; the guide fallback and claimedTools are removed.

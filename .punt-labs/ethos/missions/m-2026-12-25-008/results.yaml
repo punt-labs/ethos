@@ -1,0 +1,177 @@
+results:
+    - mission: m-2026-12-25-008
+      round: 1
+      created_at: "2026-12-25T09:45:56Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: CHANGELOG.md
+          added: 26
+          removed: 5
+        - path: cmd/ethos/mission.go
+          added: 37
+          removed: 2
+        - path: cmd/ethos/mission_test.go
+          added: 113
+          removed: 0
+        - path: cmd/ethos/pipeline.go
+          added: 71
+          removed: 7
+        - path: cmd/ethos/pipeline_test.go
+          added: 165
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 23
+          removed: 8
+        - path: docs/integration/mcp.md
+          added: 23
+          removed: 4
+        - path: internal/hook/format_output.go
+          added: 3
+          removed: 0
+        - path: internal/hook/format_pipeline_test.go
+          added: 16
+          removed: 0
+        - path: internal/mcp/mission_tools.go
+          added: 33
+          removed: 0
+        - path: internal/mcp/pipeline_args_test.go
+          added: 282
+          removed: 0
+        - path: internal/mcp/pipeline_strict_test.go
+          added: 12
+          removed: 6
+        - path: internal/mcp/pipeline_tools.go
+          added: 48
+          removed: 10
+        - path: internal/mission/budget_minutes_test.go
+          added: 73
+          removed: 0
+        - path: internal/mission/dispatch.go
+          added: 25
+          removed: 1
+        - path: internal/mission/dispatch_pipeline_test.go
+          added: 71
+          removed: 0
+        - path: internal/mission/mission.go
+          added: 3
+          removed: 0
+        - path: internal/mission/pipeline_create.go
+          added: 155
+          removed: 19
+        - path: internal/mission/pipeline_create_test.go
+          added: 81
+          removed: 7
+        - path: internal/mission/store.go
+          added: 106
+          removed: 53
+        - path: internal/mission/validate.go
+          added: 6
+          removed: 1
+      evidence:
+        - name: 'make check could not run in the worktree: the Bash tool starts in the pipelines-docs worktree and cd does not carry between calls, so make ran there and was killed'
+          status: fail
+        - name: 'go test ./... -count=1 in the worktree via go -C: every package ok, including cmd/ethos (392s), internal/mission (338s), internal/mcp, internal/hook; no -race, no coverage ratchet'
+          status: pass
+        - name: go vet ./... in the worktree (go -C)
+          status: pass
+        - name: 'gofmt -l internal cmd in the worktree: no output'
+          status: pass
+        - name: 'go run ./cmd/validate-content in the worktree: all checks passed'
+          status: pass
+        - name: 'markdownlint-cli2 on CHANGELOG.md, docs/agent-guide.md, docs/integration/mcp.md: 0 issues'
+          status: pass
+        - name: 'failing before the fix: TestPipelineTool_LaterStageInvalidCreatesNothing and TestPipelineTool_LaterStageOverlapCreatesNothing leave m-2026-12-25-001 stored and dry_run succeeds; TestPipelineTool_InstantiateStageOverrides and TestPipelineTool_InstantiateRefusesBadOverrides fail on worker, evaluator, context, ticket and minutes; budget, dispatch and show tests fail to compile on fb484088'
+          status: pass
+        - name: 'passing after: go test ./internal/mission ./internal/mcp ./internal/hook ./cmd/ethos -run Pipeline|Dispatch|Minutes|Override|Expand|FormatMission -count=1'
+          status: pass
+      prose: |
+        Five commits on feat/pipeline-args: all-stages-first check
+        (Store.CheckCreate, CheckPipelineMissions), Budget.Minutes, dispatch with
+        pipeline and depends_on, stage overrides, docs. docs/spec-mission-lifecycle.tex
+        is unchanged: it models Budget as rounds only and says the concrete
+        comparison covers Budget's other components, and Update already compares the
+        whole Budget struct, so Minutes is covered with no new guard.
+    - mission: m-2026-12-25-008
+      round: 2
+      created_at: "2026-12-25T10:58:34Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: internal/mission/store.go
+          added: 30
+          removed: 12
+        - path: internal/mission/id.go
+          added: 25
+          removed: 3
+        - path: internal/mission/pipeline_create.go
+          added: 100
+          removed: 25
+        - path: internal/mission/dispatch.go
+          added: 25
+          removed: 0
+        - path: internal/mission/check_create_parity_test.go
+          added: 100
+          removed: 0
+        - path: internal/mission/pipeline_create_test.go
+          added: 50
+          removed: 1
+        - path: internal/mission/dispatch_test.go
+          added: 40
+          removed: 0
+        - path: internal/mission/dispatch_pipeline_test.go
+          added: 10
+          removed: 6
+        - path: internal/mission/redact_family_mutants_test.go
+          added: 2
+          removed: 2
+        - path: internal/mcp/pipeline_args_test.go
+          added: 75
+          removed: 0
+        - path: internal/mcp/pipeline_strict_test.go
+          added: 5
+          removed: 4
+        - path: internal/mcp/pipeline_tools.go
+          added: 2
+          removed: 2
+        - path: internal/mcp/mission_tools.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/pipeline.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/pipeline_test.go
+          added: 25
+          removed: 3
+        - path: cmd/ethos/mission_test.go
+          added: 25
+          removed: 5
+        - path: docs/agent-guide.md
+          added: 12
+          removed: 8
+        - path: docs/integration/mcp.md
+          added: 9
+          removed: 6
+        - path: CHANGELOG.md
+          added: 16
+          removed: 7
+      evidence:
+        - name: 'failing on abd916e9, TestCheckCreate_RefusesWhatCreateRefuses/invalid UTF-8 and TestCheckCreate_RefusesMissingHome: CheckCreate must refuse what Create refuses'
+          status: pass
+        - name: 'failing on abd916e9, TestCheckPipelineMissions_RefusesWhenCounterCannotCoverAllStages: an error was expected but got nil with the counter at 998 and a 2-stage run'
+          status: pass
+        - name: 'failing on abd916e9, mcp TestPipelineTool_LaterStageInvalidCreatesNothing: refusal printed mission m-1970-01-01-002'
+          status: pass
+        - name: 'failing on abd916e9, mcp TestPipelineTool_ReportsEveryRefusedStage: only stage build reported'
+          status: pass
+        - name: 'failing on abd916e9, mcp TestPipelineTool_ExplicitIDOfAStoredRunIsRefused and TestMissionTool_DispatchRefusesUnknownPipelineAndDependsOn: the calls succeeded and stored missions'
+          status: pass
+        - name: passing on f806d118, go test -count=1 ./internal/mission/ ./internal/mcp/ ./cmd/ethos/ ./internal/hook/ ./internal/seed/ (see leader re-run)
+          status: pass
+      prose: |
+        Commits 798540df (fix and mission tests), 6469c4f2 (MCP and CLI tests), f806d118 (docs, descriptions).
+        CheckCreate now runs the same redaction check Create runs (a shared contractRedactionCheck, so the redaction choke-point scan still sees RedactedYAMLNotify called directly in writeContractNoteAt), which covers the redacted record, checkPathFields, checkRedactedContract and a missing HOME. CheckPipelineMissions takes now and checks the day's counter has an ID for every stage. Stand-in IDs are replaced by the stage in every refusal, and every refused stage is reported. Dispatch refuses a pipeline no stored mission carries and a depends_on naming no stored mission; instantiate refuses an explicit id a stored mission already carries. The claims in the pipeline tool description, agent-guide, mcp.md and CHANGELOG now say only a concurrent create or an I/O failure can leave earlier stages stored. CHANGELOG adds the budget.minutes older-binary sentence. agent-guide template stage counts now match the seed YAML (coe 5, docs 2, product 6, formal 7), and it says a hand-written pipeline: in mission create --file gets the exemption unchecked.
+        docs/spec-mission-lifecycle.tex does not change: its Non-goals section (lines 127-155) puts create-time content checks outside the model, and these changes add only create-time content checks (redaction, ID capacity, pipeline and depends_on existence) and no status, guard or recommendation.
+        Not done: the checkPathFields refusal has no dedicated parity test; it shares contractRedactionCheck with Create. I removed my own throwaway scratch worktree with worktree remove --force; it held only copies of test files.

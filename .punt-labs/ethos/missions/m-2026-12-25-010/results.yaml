@@ -1,0 +1,41 @@
+results:
+    - mission: m-2026-12-25-010
+      round: 1
+      created_at: "2026-12-25T13:02:16Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: internal/mission/store.go
+          added: 46
+          removed: 3
+        - path: internal/mission/pipeline_create.go
+          added: 27
+          removed: 10
+        - path: internal/mission/pipeline_create_test.go
+          added: 67
+          removed: 0
+        - path: internal/mission/id.go
+          added: 20
+          removed: 0
+        - path: internal/mission/id_test.go
+          added: 20
+          removed: 0
+        - path: CHANGELOG.md
+          added: 5
+          removed: 1
+      evidence:
+        - name: 'TestCreatePipelineMissions_SecondRunWithSameIDRefusedUnderCreateLock failed before the fix: run B returned nil and stored stages'
+          status: pass
+        - name: same test passes after Store.CreateFirstStage
+          status: pass
+        - name: 'TestCheckPipelineMissions_RefusesACounterThatWillIssueAStoredID failed before the fix: check returned nil'
+          status: pass
+        - name: same test passes after PeekIDsAt in CheckPipelineMissions
+          status: pass
+        - name: go test -count=1 ./internal/mission/ ./internal/mcp/
+          status: pass
+        - name: 'go test -count=1 ./cmd/ethos/: TestPipelineCLI_InstantiateDryRun and TestPipelineCLI_InstantiateDryRunJSON fail'
+          status: fail
+      open_questions:
+        - 'cmd/ethos/pipeline_test.go (outside the write set): the two dry-run subprocess tests use a temp HOME, so a fresh counter, but the real repo mission store, which holds today''s missions m-2026-12-25-001 to -010. The new check correctly refuses ids the counter will reissue. The tests need ETHOS_REPO_ROOT pointed at a temp repo.'

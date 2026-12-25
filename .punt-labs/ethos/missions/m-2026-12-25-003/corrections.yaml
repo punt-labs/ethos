@@ -1,0 +1,16 @@
+entries:
+    - correction:
+        author: claude
+        corrected: The leader widened the scope mid-round to internal/mission/archetype.go, internal/mission/pipeline.go and internal/mission/validate.go, so the worker could refuse non-slug pipeline and archetype names before a path is built (security review; commit 752dfdf9). Ethos has no contract amend, so the result was submitted as escalate with an empty files_changed; the full list of 19 changed files is in the result prose's source, .tmp/mdm-result.yaml. The branch feat/mcp-pipeline-tool proceeds to evaluation by rop, the leader's make check and PR review.
+        evidence:
+            - name: 'ethos mission result with all 19 files refused: 3 paths outside the write_set'
+              status: fail
+            - name: escalate result accepted and mission closed as escalated
+              status: pass
+        kind: decision
+        mission: m-2026-12-25-003
+        round: 1
+      created_at: "2026-12-25T05:34:26Z"
+      id: 32fe3f1e9484e76f3062dfed0afd1909
+mission: m-2026-12-25-003
+version: 1

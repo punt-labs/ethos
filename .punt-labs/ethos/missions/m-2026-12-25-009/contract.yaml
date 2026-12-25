@@ -1,0 +1,42 @@
+mission_id: m-2026-12-25-009
+status: closed
+type: implement
+created_at: "2026-12-25T09:11:36Z"
+updated_at: "2026-12-25T11:42:10Z"
+closed_at: "2026-12-25T11:42:10Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-25T09:11:36Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2512
+write_set:
+    - internal/seed/sidecar/pipelines/coe.yaml
+    - internal/seed/seed_test.go
+    - internal/mcp/enablement_tools.go
+    - internal/mcp/enablement_flags_test.go
+    - internal/mcp/enablement_notice_test.go
+    - cmd/ethos/serve_instructions_test.go
+    - cmd/ethos/serve_instructions.go
+    - internal/enable/guide/CLAUDE.md
+    - .punt-labs/ethos/CLAUDE.md
+success_criteria:
+    - 'The seeded coe pipeline runs investigate, root-cause, test, fix, document: the test stage reproduces the defect before the fix stage, with depends_on and inputs_from updated; a test asserts the order'
+    - The enablement, enable and disable MCP tools' results say when the call changed this checkout's state, that the tools are now live or now skip their work, and that the server instructions sent at startup no longer describe the checkout; no notice when nothing changed; tested through an MCP client
+    - A test lists the tools the built server registers and fails if one is named in neither the server instructions nor the deposited guide, and fails if either names a tool that is not registered
+    - Every change starts with a failing test, outputs recorded; make check passes in the worktree on the final head, run once, alone
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: ef0e3eac42718535d7bb3c8c2246219a
+          round: 1
+          created_at: "2026-12-25T10:38:54Z"
+          author: claude
+          recommendation: continue
+context: Worktree <repo>/.claude/worktrees/pl2512-small, branch feat/pipeline-defaults-small, based on feat/mcp-server-instructions fb484088. Linear PL-2512. If the guide must name more tools, edit both guide copies identically (make validate-content checks they match). Time box 90 minutes; first commit within 30. Commit per step by explicit path, conventional messages referencing PL-2512; do not push.
