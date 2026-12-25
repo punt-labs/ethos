@@ -17,6 +17,7 @@ import (
 )
 
 func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
+	loc := locateServeStore()
 	var s *server.MCPServer
 	hooks := toolLoggingHooks(processLogger, func(name string) *server.ServerTool { return s.GetTool(name) })
 	s = server.NewMCPServer(
@@ -28,13 +29,13 @@ func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
 		resolveVersion(),
 		server.WithToolCapabilities(true),
 		server.WithHooks(hooks),
+		server.WithInstructions(serveInstructionsFor(loc.Checkout)),
 	)
 
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
 		return fmt.Errorf("cannot determine home directory: %w", err)
 	}
-	loc := locateServeStore()
 	if loc.Err != nil {
 		fmt.Fprintf(os.Stderr, "ethos serve: %v; guarded tools refuse writes (and, for identity, ADRs, and a bundle or policy failure, reads) until it is repaired\n", loc.Err)
 	}
