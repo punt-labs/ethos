@@ -182,10 +182,6 @@ func runPipelineInstantiate(name string) error {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
 
-	if pipelineInstID != "" && !mission.PipelineIDValid(pipelineInstID) {
-		return fmt.Errorf("--id %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", pipelineInstID)
-	}
-
 	vars, err := parseVarFlags(pipelineInstVars)
 	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
@@ -199,43 +195,17 @@ func runPipelineInstantiate(name string) error {
 	repoRoot := ethosRootForStores()
 	as := mission.NewArchetypeStore(repoRoot, globalRoot)
 
-	// Validate that every stage resolves a non-empty worker and evaluator
-	// before instantiation, so the user gets one clear error instead of
-	// a confusing per-stage validation failure deep inside the pipeline.
-	var missing []string
-	for _, stage := range p.Stages {
-		w := stage.Worker
-		if w == "" {
-			w = pipelineInstWorker
-		}
-		if w == "" {
-			missing = append(missing, fmt.Sprintf("stage %q has no worker (set stage.worker or pass --worker)", stage.Name))
-		}
-		e := stage.Evaluator
-		if e == "" {
-			e = pipelineInstEvaluator
-		}
-		if e == "" {
-			missing = append(missing, fmt.Sprintf("stage %q has no evaluator (set stage.evaluator or pass --evaluator)", stage.Name))
-		}
-	}
-	if len(missing) > 0 {
-		return fmt.Errorf("pipeline %q: cannot resolve required fields:\n  - %s", p.Name, strings.Join(missing, "\n  - "))
-	}
-
-	opts := mission.InstantiateOptions{
-		PipelineID: pipelineInstID,
-		Vars:       vars,
-		Leader:     pipelineInstLeader,
-		Evaluator:  pipelineInstEvaluator,
-		Worker:     pipelineInstWorker,
-		Now:        time.Now(),
-		Archetypes: as,
-	}
-
-	contracts, err := mission.Instantiate(p, opts)
+	now := time.Now()
+	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
+		Leader:    pipelineInstLeader,
+		Worker:    pipelineInstWorker,
+		Evaluator: pipelineInstEvaluator,
+		ID:        pipelineInstID,
+		Vars:      vars,
+		ArgPrefix: "--",
+	}, as, now)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return err
 	}
 	warnWriteSetExpanded(p.Stages, contracts)
 
@@ -250,78 +220,16 @@ func runPipelineInstantiate(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
-
-	for i, c := range contracts {
-		// ApplyServerFields overwrites MissionID, timestamps, hash etc.
-		pipeline := c.Pipeline
-		if err := ms.ApplyServerFields(c, opts.Now, sources); err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
-		}
-		// Restore pipeline (ApplyServerFields does not set it).
-		c.Pipeline = pipeline
-
-		// Re-derive DependsOn from InputsFrom. Earlier stages have
-		// already been processed so contracts[j].MissionID is the
-		// server-assigned ID.
-		c.DependsOn = nil
-		if p.Stages[i].InputsFrom != "" {
-			found := false
-			for j := 0; j < i; j++ {
-				if p.Stages[j].Name == p.Stages[i].InputsFrom {
-					c.DependsOn = []string{contracts[j].MissionID}
-					found = true
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("pipeline instantiate: stage %q references unknown upstream stage %q via inputs_from",
-					p.Stages[i].Name, p.Stages[i].InputsFrom)
-			}
-		}
-
-		if err := ms.Create(c); err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q (mission %s): %w",
-				p.Stages[i].Name, c.MissionID, err)
-		}
+	if err := mission.CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+		return err
 	}
-
 	return printInstantiateResult(p.Stages, contracts, false)
 }
 
-// warnWriteSetExpanded names every stage whose write_set grew during
-// template expansion, which happens when a --var value holds several
-// paths (ethos-t2lb).
-//
-// Splitting is what makes a multi-path var work, but it also widens
-// the claim: a stray space in `--var target="zz space/dir.md"` turns
-// one intended file into two entries, one of them a whole-tree claim
-// on `zz` that admission control enforces against every other
-// mission. The instantiate summary table shows mission IDs, not
-// paths, so without this line the leader has no way to see it.
-//
-// A SHRINK is reported too, in its own words. Expansion refuses an
-// entry that names no path, so a shorter list should be unreachable —
-// but "should be unreachable" is exactly what the silent-omission bug
-// relied on (Bugbot on PR #415), and a count that drops without a word
-// is how a narrowed write_set ships unnoticed. The canary costs two
-// lines.
+// warnWriteSetExpanded prints mission.WriteSetNotes on stderr.
 func warnWriteSetExpanded(stages []mission.Stage, contracts []*mission.Contract) {
-	for i, c := range contracts {
-		if i >= len(stages) || c == nil {
-			continue
-		}
-		before, after := len(stages[i].WriteSet), len(c.WriteSet)
-		switch {
-		case after > before:
-			fmt.Fprintf(os.Stderr,
-				"ethos: pipeline instantiate: stage %q write_set expanded to %d entries: %s\n",
-				stages[i].Name, after, quoteEntries(c.WriteSet))
-		case after < before:
-			fmt.Fprintf(os.Stderr,
-				"ethos: pipeline instantiate: stage %q write_set SHRANK from %d to %d entries: %s — "+
-					"an entry named no path; report this, the contract claims less than the pipeline declares\n",
-				stages[i].Name, before, after, quoteEntries(c.WriteSet))
-		}
+	for _, note := range mission.WriteSetNotes(stages, contracts) {
+		fmt.Fprintf(os.Stderr, "ethos: %s\n", note)
 	}
 }
 
