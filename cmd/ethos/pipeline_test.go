@@ -349,6 +349,26 @@ func TestPipelineHandler_InstantiateInvalidID(t *testing.T) {
 	assert.Contains(t, err.Error(), "must match")
 }
 
+func TestPipelineHandler_InstantiateUnknownPipeline(t *testing.T) {
+	_ = pipelineInProcessEnv(t)
+	_, _, err := execPipelineHandler(t, "mission", "pipeline", "instantiate", "nonexistent",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "pipeline instantiate:")
+	assert.Contains(t, err.Error(), "not found")
+}
+
+func TestPipelineHandler_InstantiateMalformedVar(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	for _, bad := range []string{"target", "=x"} {
+		_, _, err := execPipelineHandler(t, "mission", "pipeline", "instantiate", "quick-test",
+			"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", bad)
+		require.Error(t, err, "--var %q", bad)
+		assert.Contains(t, err.Error(), "invalid --var")
+	}
+}
+
 // An open mission already claims the files, so the second instantiate stops
 // at the first stage and the error names the conflict.
 func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {

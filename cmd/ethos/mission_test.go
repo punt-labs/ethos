@@ -4437,6 +4437,57 @@ func TestMissionDispatch_BlankCriterionRejected(t *testing.T) {
 	}
 }
 
+// TestMissionDispatch_RequiredFlags: each missing required flag is named in
+// the error and creates nothing.
+func TestMissionDispatch_RequiredFlags(t *testing.T) {
+	for _, missing := range []string{"worker", "evaluator", "write-set", "criteria"} {
+		t.Run(missing, func(t *testing.T) {
+			missionTestEnv(t)
+			dispatchWorker = "bwk"
+			dispatchEvaluator = "djb"
+			dispatchWriteSet = "internal/alpha/store.go"
+			dispatchCriteria = []string{"make check passes"}
+			switch missing {
+			case "worker":
+				dispatchWorker = ""
+			case "evaluator":
+				dispatchEvaluator = ""
+			case "write-set":
+				dispatchWriteSet = ""
+			case "criteria":
+				dispatchCriteria = nil
+			}
+
+			err := runMissionDispatch()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "--"+missing+" is required")
+			ids, lerr := missionStore().List()
+			require.NoError(t, lerr)
+			assert.Empty(t, ids)
+		})
+	}
+}
+
+// TestMissionDispatch_JSON: --json prints the stored contract, the same
+// document `mission show` reads back.
+func TestMissionDispatch_JSON(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+	jsonOutput = true
+
+	var got mission.Contract
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	stored, lerr := missionStore().Load(got.MissionID)
+	require.NoError(t, lerr)
+	assert.Equal(t, got.MissionID, stored.MissionID)
+	assert.Equal(t, "bwk", got.Worker)
+	assert.NotEmpty(t, got.Evaluator.Hash)
+}
+
 // --- Phase 4: active-mission sidecar (ethos-620t) ---
 //
 // `ethos mission claim <id>` writes the sidecar at
