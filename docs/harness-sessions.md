@@ -8,9 +8,9 @@ buildable contract.
 
 ## Problem
 
-`ethos session iam` and the session flow work only inside Claude Code. From a
-plain terminal, or a non-Claude harness such as Codex, they fail. The
-product intent is CLI-first: ethos must work for any harness.
+Before DES-061, `ethos session iam` and the session flow worked only
+inside Claude Code. The CLI needs a way to start a session from a plain
+terminal without relying on a harness hook.
 
 The root cause (investigation F1): `iam` cannot create a session, it can
 only join one. `runIam` calls `session.Store.Join`, which calls `Load`
@@ -70,7 +70,7 @@ The operator delegated authority; these are decided.
   (kept for Claude Code zero-config) > an actionable error naming
   `ethos session start`. No silent global fallback anywhere in the chain.
 - **R3** — the walker stays `claude`-only. Generalizing process-name
-  matching to other harnesses is speculative; Codex users take the env
+  matching to other harnesses is speculative; plain terminals use the env
   path. The walk is **bypassed entirely** when an explicit ID is present.
 - **R4** — MCP `serve` honors the same chain: an `ETHOS_SESSION` hatch and
   `ETHOS_AGENT_ID` parity with the CLI (F5/F6).
@@ -207,14 +207,12 @@ and stated so a future reader does not "fix" the best-effort path into a
 failure — nor harden the mission claim path into a best-effort one.
 
 `whoami` is a **soft** consumer: it runs the chain for the session lookup
-first (so a persona declared by `iam` under Codex is reflected), then falls
+first (so a persona declared by `iam` is reflected), then falls
 through to its existing git → email → `$USER` chain when no session
-resolves. Persona reflection is the point of `iam`: under Codex, `ethos session iam
-bwk` followed by `ethos whoami` must report `bwk`, not the git fallback
-identity. Today `resolveFromSession` does a bare PID walk and ignores
-`ETHOS_SESSION` (`internal/resolve/resolve.go:109-129`), so it never sees a
-Codex session; joining it to the chain is the fix, and its standalone
-virtue (git/OS fallback with no session) is preserved unchanged. The
+resolves. In a shell with `ETHOS_SESSION` set to a live session,
+`ethos session iam bwk` followed by `ethos whoami` must report `bwk`,
+not the git fallback identity. A PID walk alone would miss this session.
+Using the chain preserves the git/OS fallback with no session. The
 implementation touch point is `resolveFromSession` in `internal/resolve`.
 
 ### Agent-ID parity (R4, F6)
@@ -266,7 +264,7 @@ core. The adapters are thin.
 it receives `session_id` on stdin and calls `createSessionRoster`. Zero
 config, byte-identical to today. No user action.
 
-**Codex / plain terminal.** One line at harness (or shell) init:
+**Plain terminal.** One line at shell startup:
 
 ```bash
 # Start (or re-attach to) an ethos session for this shell.

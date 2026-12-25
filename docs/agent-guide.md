@@ -395,10 +395,10 @@ setup required.
 3. **SubagentStop** hook removes the subagent.
 4. **SessionEnd** hook tears down the roster.
 
-### Outside Claude Code (Codex, plain terminal)
+### Starting a session from a plain terminal
 
-Ethos is harness-neutral. Where no Claude hook fires, open a session
-explicitly with `ethos session start` — one line at shell or harness init:
+When no Claude hook fires, open a session explicitly with
+`ethos session start` at shell startup:
 
 ```bash
 # Start (or re-attach to) an ethos session for this shell.

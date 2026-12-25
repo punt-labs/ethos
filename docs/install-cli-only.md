@@ -16,7 +16,7 @@ The CLI is harness-neutral. The plugin is Claude-Code-only.
 
 Two audiences want the first job without the second:
 
-- **(a) Non-Claude harnesses** — Codex, Cursor, a plain terminal. There
+- **(a) Non-Claude environments** — for example, a plain terminal. There
   is no plugin surface to install. ethos serves them via the CLI, MCP
   (`ethos serve`), and the filesystem (DES-061 makes sessions
   harness-neutral).
@@ -215,7 +215,7 @@ The CLI is fully functional — via the command line, MCP (`ethos serve`),
 and the filesystem. To get started:
 
   ethos setup                                        # create your identity + repo config
-  eval "$(ethos session start --persona <handle>)"   # open a session (any harness)
+  eval "$(ethos session start --persona <handle>)"   # open a shell session
   ethos whoami                                        # confirm your identity
 
 The Claude Code plugin was skipped. To add it later, re-run the installer
@@ -264,13 +264,10 @@ Steps 6b/6c run unchanged.**
 `enable` and `setup` never install the plugin — only `install.sh` does —
 so the flag has no home on them. It lives solely on `install.sh`.
 
-**Flagged for follow-up (out of scope):** for a *pure* non-Claude harness
-such as Codex, the `@`-import target is `CLAUDE.md`, but Codex reads
-`AGENTS.md`. Making `enable`'s deposit harness-aware (e.g.
-`enable --harness codex`) is a separate concern from the plugin-skip
-flag and should be beaded independently. `--no-plugin` deliberately does
-not touch it — narrow scope keeps the flag correct for audience (b), who
-*do* run Claude Code.
+**Out of scope:** `--no-plugin` does not change `enable`'s `@`-import
+target, `CLAUDE.md`. A harness that reads only `AGENTS.md` will not see
+that import. Changing the target is separate from skipping the plugin:
+audience (b) still runs Claude Code.
 
 ## Punt-kit standard draft
 

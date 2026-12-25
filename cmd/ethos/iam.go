@@ -12,7 +12,7 @@ import (
 
 // errNoSession is the step-4 failure of the session resolution chain: no
 // explicit session, no ETHOS_SESSION, and no Claude process-tree pointer.
-// It names the remedy so a plain-terminal or Codex user knows what to run.
+// It names the remedy for users starting a session from a plain terminal.
 var errNoSession = errors.New("no active session; run `ethos session start` (or pass --session)")
 
 func runIam(persona string) error {
