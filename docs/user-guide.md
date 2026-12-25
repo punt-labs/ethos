@@ -1,8 +1,8 @@
 # Ethos User Guide
 
 This guide covers using Ethos day to day, after installation. For the first
-install and setup, read [Onboarding](onboarding.md). For every command and
-MCP tool, read the [Agent Guide](agent-guide.md).
+install and setup, follow the [Quick Start](../README.md#quick-start). For
+every command and MCP tool, read the [Agent Guide](agent-guide.md).
 
 ## Turn Ethos On in a Repository
 
@@ -97,9 +97,9 @@ number of review rounds.
 
 ```yaml
 leader: claude
-worker: bwk
+worker: foundation-implementer
 evaluator:
-  handle: djb
+  handle: foundation-reviewer
 write_set:
   - internal/hook/generate_agents.go
   - internal/hook/generate_agents_test.go
@@ -116,11 +116,13 @@ so it cannot be swapped during the mission. Each round, the worker submits a
 result and the evaluator reviews the work. The leader then records a
 reflection that decides whether to run another round or close the mission.
 
-For a worker, Ethos blocks nothing: the write set is a promise that the
-evaluator checks in the diff. Ethos blocks `Write` and `Edit` calls outside
-the write set only for verifier spawns, which are agents started to check
-work, not to do it. It never blocks `Bash` commands or MCP writes. See
-[Workflow](workflow.md) for what the write set does and does not enforce.
+For a worker, the write set is not enforced: it is a promise that the
+evaluator checks in the diff. When the evaluator runs, Ethos blocks its
+`Write` and `Edit` calls outside the write set, and its MCP calls that write
+into the repository. `Bash` is never blocked. Separately, a contract's
+preconditions can block any agent's tool call until a required step, such as
+reading a file, has happened. See [Workflow](workflow.md) for what the write
+set does and does not enforce.
 
 ## Trace a Line of Code to Its Mission
 
@@ -217,12 +219,11 @@ too, setup stops and says how to fix it. Details: [Team Setup](team-setup.md).
 Ethos looks up an identity in the repository, then in the active team
 bundle, then in `~/.punt-labs/ethos/`. An identity missing from the
 repository is then found in your home directory without warning, and the gap
-shows up only on
-a CI runner or a fresh clone. `ethos vendor` copies every identity, role,
+shows up only on a CI runner or a fresh clone. `ethos vendor` copies every identity, role,
 team and attribute the team needs into the repository:
 
 ```bash
-ethos vendor --team engineering --apply --prune
+ethos vendor --team foundation --apply --prune
 ```
 
 Then set `resolution: repo-only` in `.punt-labs/ethos.yaml`. A missing
@@ -234,7 +235,7 @@ Inside Claude Code, the plugin's hooks open a session for you. In another
 harness or a plain terminal, open one yourself:
 
 ```bash
-eval "$(ethos session start --persona bwk)"
+eval "$(ethos session start --persona foundation-implementer)"
 ```
 
 `ethos whoami` then reports the persona, and `ethos session end` closes the

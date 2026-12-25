@@ -136,8 +136,9 @@ flowchart LR
 - An **identity** is a person or an agent. A **role** sets an agent's model,
   tools and responsibilities, and a **team** puts identities in roles. Ethos
   turns the team into Claude Code agent definitions.
-- The **leader** is your Claude Code session. It starts missions, spawns the
-  worker, and decides after each round whether to continue or close.
+- The **leader** is your Claude Code session, which acts as the identity
+  `claude`. It starts missions, spawns the worker, and decides after each
+  round whether to continue or close.
 - A **pipeline** is a template of stages, such as implement and review.
   Instantiating it creates one **mission** per stage.
 - A mission's **contract** names a **worker** and an **evaluator**, the files
