@@ -62,8 +62,8 @@ var serveInstructionsTools = []string{
 // serveInstructionTexts returns every text serveInstructionsFor can send.
 func serveInstructionTexts() []string {
 	return []string{
-		serveInstructionsOn, serveInstructionsOff, serveInstructionsOffDisabled,
-		serveInstructionsOptOut, serveInstructionsStoreProblem, serveInstructionsUnreadable,
+		serveInstructionsOn, serveInstructionsOff, serveInstructionsOffDisabled, // msgguard: allow the instructions address the agent, which can run it
+		serveInstructionsOptOut, serveInstructionsStoreProblem, serveInstructionsUnreadable, // msgguard: allow the instructions address the agent, which can run it
 	}
 }
 
