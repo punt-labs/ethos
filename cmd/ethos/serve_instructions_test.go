@@ -27,9 +27,9 @@ const (
 
 	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." + stale
 
-	wantOff = "Ethos is off in this checkout, so its tools refuse repository work; only doctor, status and enablement run. Run ethos enable, or call the enablement tool, to turn it on." + stale
+	wantOff = "Ethos is off in this checkout, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
-	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only doctor, status and enablement run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
+	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
 
 	wantUnreadable = "Ethos cannot read its enablement state in this checkout, so its tools refuse repository work. Call doctor to see why." + stale
 )

@@ -11,9 +11,9 @@ import (
 // Clients such as Claude Code defer MCP tools to their names, so the server
 // instructions are the only place an agent learns why to use these tools.
 //
-// While the checkout is off only doctor, status and enablement run: they are
-// the tools store_guard.go's runsWhileOff exempts. session is unguarded
-// against the store but still refuses while off.
+// While the checkout is off only enablement, enable, disable, status and
+// doctor run: they are the tools store_guard.go's runsWhileOff exempts.
+// session is unguarded against the store but still refuses while off.
 const (
 	serveInstructionsStale = " This reflects the state when the server started; call status for the current state."
 
@@ -25,12 +25,12 @@ const (
 		"identity, team, role and session say who is working in which role; adr holds architecture decisions; doctor and status report health." +
 		serveInstructionsStale
 
-	serveInstructionsOff = "Ethos is off in this checkout, so its tools refuse repository work; only doctor, status and enablement run. " + // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOff = "Ethos is off in this checkout, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
 		"Run ethos enable, or call the enablement tool, to turn it on." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
 	// A committed opt-out makes ethos enable refuse, so the agent must not try it.
-	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools refuse repository work; only doctor, status and enablement run. " + // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
 		"Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
