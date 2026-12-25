@@ -229,7 +229,7 @@ func TestServeInstructionsTemplateListMatchesSeed(t *testing.T) {
 }
 
 // serveTexts are every instruction text a client can receive.
-var serveTexts = []string{wantOn, wantOff, wantOffDisabled, wantOptOut, wantUnreadable}
+var serveTexts = []string{wantOn, wantOff, wantOffDisabled, wantOptOut, wantUnreadable, wantStoreProblem}
 
 // claimedTools returns the tool names the texts use: a name before "tool", a
 // list before "say", "holds", "report" or "run", and "mission" before a method.
