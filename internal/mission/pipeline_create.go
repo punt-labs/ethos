@@ -182,8 +182,7 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 			return fmt.Errorf("pipeline instantiate: %w", err)
 		}
 		if runs[contracts[0].Pipeline] {
-			return fmt.Errorf("pipeline instantiate: id %q is already the pipeline of a stored mission; "+
-				"a second run with it would share the first run's write-set exemption", contracts[0].Pipeline)
+			return fmt.Errorf("pipeline instantiate: %w", runIDUsedError(contracts[0].Pipeline))
 		}
 	}
 	// Stand-in IDs make each contract well-formed without drawing from the
@@ -264,6 +263,12 @@ func stageRefusal(name, standIn string, err error) string {
 	return fmt.Sprintf("stage %q: %s", name, msg)
 }
 
+// pipelineCheckedHook runs between CheckPipelineMissions and the first create.
+// It is a test seam: a test stores a rival run there, deterministically
+// reproducing the window another process has in production. The zero value is
+// a no-op.
+var pipelineCheckedHook = func() {}
+
 // CreatePipelineMissions stores the contracts ExpandPipeline returned, in
 // stage order, through the same create path as `mission create`: evaluator
 // pinning, write-set overlap and archetype checks run per stage. Each
@@ -279,6 +284,7 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 	if err := CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return err
 	}
+	pipelineCheckedHook()
 	for i, c := range contracts {
 		// ApplyServerFields overwrites MissionID, timestamps and hash, and
 		// does not set Pipeline, so carry it across.
@@ -297,7 +303,11 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 			return err
 		}
 
-		if err := ms.Create(c); err != nil {
+		create := ms.Create
+		if i == 0 {
+			create = ms.CreateFirstStage
+		}
+		if err := create(c); err != nil {
 			return fmt.Errorf("pipeline instantiate: stage %q (mission %s): %w",
 				p.Stages[i].Name, c.MissionID, err)
 		}

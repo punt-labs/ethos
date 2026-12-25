@@ -702,11 +702,24 @@ var createReadBackHook = func(contractPath string) {}
 // the caller's struct. On success, UpdatedAt is reflected back to
 // the caller.
 func (s *Store) Create(c *Contract) error {
+	return s.create(c, false)
+}
+
+// CreateFirstStage is Create for the first mission of a new pipeline run. The
+// write-set scan exempts missions of one run, so two runs sharing an ID would
+// claim the same files. Under the create lock it refuses c when any stored
+// mission already carries c's pipeline ID, which makes the run ID's first use
+// atomic with the mission that takes it.
+func (s *Store) CreateFirstStage(c *Contract) error {
+	return s.create(c, true)
+}
+
+func (s *Store) create(c *Contract, newRun bool) error {
 	staged, err := s.stageForCreate(c)
 	if err != nil {
 		return err
 	}
-	if err := s.createStaged(staged); err != nil {
+	if err := s.createStaged(staged, newRun); err != nil {
 		return err
 	}
 	// Success: reflect server-defaulted fields back to the caller.
@@ -859,10 +872,40 @@ func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
 	return nil
 }
 
+// refuseUsedRunID returns the refusal for a new run whose pipeline ID some
+// mission in ids already carries. A mission that cannot be loaded in full
+// counts by what its file claims; one that cannot be read at all is skipped.
+func (s *Store) refuseUsedRunID(pipeline string, ids []string) error {
+	for _, id := range ids {
+		c, err := s.Load(id)
+		if err != nil {
+			if c, err = s.loadClaim(id); err != nil {
+				continue
+			}
+		}
+		if c.Pipeline == pipeline {
+			return runIDUsedError(pipeline)
+		}
+	}
+	return nil
+}
+
+// runIDUsedError is the refusal for a run ID a stored mission already carries.
+func runIDUsedError(pipeline string) error {
+	return fmt.Errorf("id %q is already the pipeline of a stored mission; "+
+		"a second run with it would share the first run's write-set exemption", pipeline)
+}
+
 // createStaged writes staged, which stageForCreate returned, under the
-// create lock, after the checks that need the lock.
-func (s *Store) createStaged(staged *Contract) error {
+// create lock, after the checks that need the lock. With newRun it first
+// refuses a pipeline ID that a stored mission already carries.
+func (s *Store) createStaged(staged *Contract, newRun bool) error {
 	return s.withAdmissionLock("", func(scanIDs []string) error {
+		if newRun && staged.Pipeline != "" {
+			if err := s.refuseUsedRunID(staged.Pipeline, scanIDs); err != nil {
+				return err
+			}
+		}
 		return s.withAuthorityLock(staged.MissionID, true, false, nil, func() error {
 			// New records always belong to the explicit write layer. Presence
 			// checks may inspect G, but must never choose the installation owner.

@@ -237,6 +237,49 @@ func TestCheckPipelineMissions_RefusesAnIDAStoredMissionCarries(t *testing.T) {
 	assert.Contains(t, err.Error(), `"rival-run" is already the pipeline of a stored mission`)
 }
 
+// expandedRun expands the two-stage pipeline under the explicit run id.
+func expandedRun(t *testing.T, id string) (*Pipeline, []*Contract) {
+	t.Helper()
+	p := twoStagePipeline()
+	for i := range p.Stages {
+		p.Stages[i].Budget = &Budget{Rounds: 2, ReflectionAfterEach: true}
+	}
+	contracts, err := ExpandPipeline(p, PipelineParams{ID: id, Leader: "claude", Worker: "w", Evaluator: "e"}, nil, time.Now())
+	require.NoError(t, err)
+	return p, contracts
+}
+
+// Two instantiations with one explicit run id both pass the pre-create check
+// when neither has stored a stage yet. The second must still be refused, by
+// the create that admits its first stage, before it stores any stage: the
+// write-set scan exempts missions of one run, so admitting it would let two
+// runs claim the same files.
+func TestCreatePipelineMissions_SecondRunWithSameIDRefusedUnderCreateLock(t *testing.T) {
+	s := testStore(t)
+	pA, a := expandedRun(t, "shared-run")
+	pB, b := expandedRun(t, "shared-run")
+
+	var rival error
+	ran := false
+	pipelineCheckedHook = func() {
+		if ran {
+			return
+		}
+		ran = true
+		// Run B has passed its check; run A now stores its stages.
+		rival = CreatePipelineMissions(s, sourcesFor("e"), pA, a, time.Now())
+	}
+	t.Cleanup(func() { pipelineCheckedHook = func() {} })
+
+	err := CreatePipelineMissions(s, sourcesFor("e"), pB, b, time.Now())
+	require.NoError(t, rival, "run A is the first to store a stage")
+	require.Error(t, err, "run B passed its check before A stored, but must be refused at create")
+	assert.Contains(t, err.Error(), `"shared-run" is already the pipeline of a stored mission`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 2, "only run A's two stages are stored")
+}
+
 func TestCheckPipelineMissions_StoresNothingAndBurnsNoID(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
