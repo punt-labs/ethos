@@ -783,15 +783,9 @@ func formatMission(w io.Writer, method, result string) error {
 	if raw == nil {
 		return formatMissionMethod(w, method, result)
 	}
-	warnings, ok := raw.([]any)
-	if !ok {
-		return fmt.Errorf("format-output: mission.%s: warnings must be an array of strings", method)
-	}
-	for i, entry := range warnings {
-		if _, ok := entry.(string); !ok {
-			// Report the field, not its possibly sensitive malformed value.
-			return fmt.Errorf("format-output: mission.%s: warnings entry %d must be a string", method, i+1)
-		}
+	warnings, err := checkWarnings("mission."+method, raw)
+	if err != nil {
+		return err
 	}
 	if len(warnings) == 0 {
 		return formatMissionMethod(w, method, result)
@@ -1396,6 +1390,26 @@ func writeMissionResults(ctx *strings.Builder, raw any) {
 	}
 }
 
+// checkWarnings returns raw as a warnings array, or an error when it is not an
+// array of strings. A nil raw is no warnings. caller names the tool method
+// (e.g. "mission.show"). The error names the field, never its possibly
+// sensitive malformed value.
+func checkWarnings(caller string, raw any) ([]any, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	warnings, ok := raw.([]any)
+	if !ok {
+		return nil, fmt.Errorf("format-output: %s: warnings must be an array of strings", caller)
+	}
+	for i, entry := range warnings {
+		if _, ok := entry.(string); !ok {
+			return nil, fmt.Errorf("format-output: %s: warnings entry %d must be a string", caller, i+1)
+		}
+	}
+	return warnings, nil
+}
+
 // writeMissionWarnings renders a top-level `warnings` array (when
 // non-empty) as a Warnings section. The show payload emits this
 // only when an advisory sibling load failed; the operator must see
@@ -1980,10 +1994,14 @@ func formatPipeline(w io.Writer, method, result string) error {
 func formatPipelineList(w io.Writer, result string) error {
 	var payload struct {
 		Pipelines []map[string]any `json:"pipelines"`
-		Warnings  []any            `json:"warnings"`
+		Warnings  any              `json:"warnings"`
 	}
 	if err := json.Unmarshal([]byte(result), &payload); err != nil {
 		return emitSimple(w, truncate(result, 200))
+	}
+	warnings, err := checkWarnings("pipeline.list", payload.Warnings)
+	if err != nil {
+		return err
 	}
 	n := len(payload.Pipelines)
 	noun := "pipelines"
@@ -2005,7 +2023,7 @@ func formatPipelineList(w io.Writer, result string) error {
 		}
 		ctx.WriteString(FormatTable([]string{"NAME", "STAGES", "DESCRIPTION"}, rows))
 	}
-	writeMissionWarnings(&ctx, payload.Warnings, "pipeline.list")
+	writeMissionWarnings(&ctx, warnings, "pipeline.list")
 	return emit(w, summary, ctx.String())
 }
 
@@ -2070,13 +2088,20 @@ func formatPipelineInstantiate(w io.Writer, result string) error {
 		Pipeline string           `json:"pipeline"`
 		DryRun   bool             `json:"dry_run"`
 		Missions []map[string]any `json:"missions"`
-		Warnings []any            `json:"warnings"`
+		Warnings any              `json:"warnings"`
 	}
 	if err := json.Unmarshal([]byte(result), &payload); err != nil {
 		return emitSimple(w, truncate(result, 200))
 	}
+	warnings, err := checkWarnings("pipeline.instantiate", payload.Warnings)
+	if err != nil {
+		return err
+	}
 	if len(payload.Missions) == 0 {
-		return emitSimple(w, "No stages in pipeline.")
+		var ctx strings.Builder
+		fmt.Fprintf(&ctx, "pipeline: %s\ndry_run: %t", payload.Pipeline, payload.DryRun)
+		writeMissionWarnings(&ctx, warnings, "pipeline.instantiate")
+		return emit(w, "No stages in pipeline.", ctx.String())
 	}
 	summary := fmt.Sprintf("Created pipeline %s (%d missions)", payload.Pipeline, len(payload.Missions))
 	if payload.DryRun {
@@ -2095,7 +2120,7 @@ func formatPipelineInstantiate(w io.Writer, result string) error {
 	}
 	var ctx strings.Builder
 	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
-	writeMissionWarnings(&ctx, payload.Warnings, "pipeline.instantiate")
+	writeMissionWarnings(&ctx, warnings, "pipeline.instantiate")
 	return emit(w, summary, ctx.String())
 }
 

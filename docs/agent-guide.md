@@ -375,7 +375,7 @@ Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard"
   leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage; `dry_run=true` returns the plan and creates nothing. Before any mission is stored it checks `id`, that each stage has a worker and an evaluator, `vars` and each stage's contract. The write-set overlap check runs per stage as it is stored, so a failure at a later stage leaves the earlier stages stored; abandon them before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator` and `id` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage; `dry_run=true` returns the plan and creates nothing. Before any mission is created it checks only `id`, that each stage has a worker and an evaluator, and `vars`. Contract validation, write-set overlap and evaluator pinning run per stage as each is stored, so a failure at a later stage leaves the earlier stages stored; abandon them before retrying. `dry_run` runs only the first group of checks, so it can succeed where `instantiate` then fails. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator` and `id` must be strings.
 
 ## Session Roster
 

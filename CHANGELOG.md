@@ -15,7 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `write_set`, `criteria` and optional `extract_into`, `context`, `ticket`,
   `type` and `budget`, as `ethos mission dispatch` does. A `write_set` or
   `extract_into` element is split on commas and whitespace on both surfaces,
-  and a split is reported. (PL-2511)
+  and a split is reported. `pipeline instantiate` checks only the id, a worker
+  and an evaluator per stage, and the vars before it creates anything; contract
+  validation, write_set overlap and evaluator pinning run per stage as each is
+  stored, so a later stage can fail after earlier ones were stored. `dry_run`
+  runs only the first group. (PL-2511)
 
 ### Changed
 

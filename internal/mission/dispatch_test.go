@@ -72,6 +72,16 @@ func dispatchSpec() DispatchSpec {
 	}
 }
 
+func TestDispatch_DefaultsTypeAndBudget(t *testing.T) {
+	s := testStore(t)
+	spec := dispatchSpec()
+	spec.Type, spec.Budget = "", 0
+	got, err := Dispatch(s, sourcesFor("djb"), spec, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, DefaultDispatchType, got.Type)
+	assert.Equal(t, DefaultDispatchBudget, got.Budget.Rounds)
+}
+
 func TestDispatch_StoresPinnedContract(t *testing.T) {
 	s := testStore(t)
 	got, err := Dispatch(s, sourcesFor("djb"), dispatchSpec(), time.Now())

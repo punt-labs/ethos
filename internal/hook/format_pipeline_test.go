@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -112,4 +113,32 @@ func TestFormatMissionDispatch_WarningsSurface(t *testing.T) {
 func TestFormatMissionDispatch_Malformed(t *testing.T) {
 	r := formatted(t, "mission", "dispatch", `{"status":"open"}`)
 	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "malformed")
+}
+
+func TestFormatPipelineInstantiate_EmptyKeepsWarnings(t *testing.T) {
+	r := formatted(t, "pipeline", "instantiate",
+		`{"pipeline":"quick","dry_run":true,"missions":[],"warnings":["write_set split into 2 entries"]}`)
+	d := r.HookSpecificOutput
+	assert.Equal(t, "No stages in pipeline.", d.UpdatedMCPToolOutput)
+	assert.Contains(t, d.AdditionalContext, "pipeline: quick")
+	assert.Contains(t, d.AdditionalContext, "dry_run: true")
+	assert.Contains(t, d.AdditionalContext, "Warnings:\n  - write_set split into 2 entries")
+}
+
+func TestFormatPipeline_MalformedWarningsRefused(t *testing.T) {
+	cases := []struct{ name, method, result string }{
+		{"list", "list", `{"pipelines":[],"warnings":["ok",42]}`},
+		{"instantiate", "instantiate", `{"pipeline":"p","missions":[{"stage":"a","id":"x","type":"t"}],"warnings":["ok",42]}`},
+		{"empty", "instantiate", `{"pipeline":"p","missions":[],"warnings":[{}]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var out bytes.Buffer
+			err := HandleFormatOutput(bytes.NewReader(makeToolPayload("pipeline", c.method, c.result)), &out)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "pipeline."+c.method)
+			assert.Contains(t, err.Error(), "warnings entry")
+			assert.Empty(t, out.String())
+		})
+	}
 }
