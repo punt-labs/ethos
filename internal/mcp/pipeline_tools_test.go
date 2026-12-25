@@ -363,6 +363,78 @@ func TestMissionTool_DispatchRequiredFields(t *testing.T) {
 	}
 }
 
+// TestMissionTool_DispatchRejectsWrongTypes: a present argument of the
+// wrong type is an error naming it, never a silent default.
+func TestMissionTool_DispatchRejectsWrongTypes(t *testing.T) {
+	tests := []struct {
+		name string
+		arg  string
+		val  any
+		want string
+	}{
+		{"worker", "worker", 7, "worker"},
+		{"type", "type", true, "type"},
+		{"write_set", "write_set", "internal/widget/", "write_set"},
+		{"criteria", "criteria", map[string]any{"a": "b"}, "criteria"},
+		{"budget string", "budget", "3", "budget must be a whole number"},
+		{"budget fraction", "budget", 2.5, "budget must be a whole number"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{tt.arg: tt.val}))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, tt.want)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids, "a refused dispatch must create nothing")
+		})
+	}
+}
+
+func TestMissionTool_DispatchUnknownEvaluatorCreatesNothing(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"evaluator": "no-such-handle"}))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "no-such-handle")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestMissionTool_DispatchWithoutRoleStore(t *testing.T) {
+	h := testHandlerWithMissions(t)
+	h.roles = nil
+	c := pipelineClient(t, h)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	assert.True(t, isErr, text)
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestMissionTool_DispatchLeaderFromRepoConfig(t *testing.T) {
+	h, c, _ := repoPipelineFixture(t, "agent: jim\n")
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "jim", got.Leader, "the leader is the repo's configured agent, as in the CLI")
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, "jim", stored.Leader)
+}
+
+func TestMissionTool_DispatchUnreadableRepoConfig(t *testing.T) {
+	h, c, _ := repoPipelineFixture(t, "agent: [unclosed\n")
+	text, isErr := callVia(t, c, "mission", dispatchArgs(nil))
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "resolving the leader from the repo config")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
 func TestMissionTool_DispatchBindsNextSpawn(t *testing.T) {
 	const sess = "sess-mcp-dispatch-bind"
 	home := t.TempDir()
@@ -428,6 +500,108 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 	summary, ctx = formatWire(t, "mission", "dispatch", disp)
 	assert.Contains(t, summary, "Dispatched m-")
 	assert.Contains(t, ctx, "bwk")
+}
+
+// TestPipelineTool_NotRegisteredWithoutMissionStore: handlePipeline reads
+// h.missionStore unguarded because RegisterTools offers the tool only when
+// the store exists.
+func TestPipelineTool_NotRegisteredWithoutMissionStore(t *testing.T) {
+	c := pipelineClient(t, testHandler(t))
+	tools, err := c.ListTools(context.Background(), mcplib.ListToolsRequest{})
+	require.NoError(t, err)
+	for _, tool := range tools.Tools {
+		assert.NotEqual(t, "pipeline", tool.Name)
+	}
+}
+
+func TestPipelineTool_InstantiateRejectsMalformedVars(t *testing.T) {
+	tests := []struct {
+		name string
+		vars any
+		want string
+	}{
+		{"not an object", "target=pkg/widget", "vars must be an object"},
+		{"non-string value", map[string]any{"target": 7}, `vars["target"] must be a string`},
+		{"empty key", map[string]any{"": "x"}, "empty key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"vars": tt.vars}))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, tt.want)
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids, "a malformed var must create nothing")
+		})
+	}
+}
+
+// repoPipelineFixture is a handler whose mission store is bound to a
+// repository whose .punt-labs/ethos.yaml holds config (omitted when empty)
+// and whose repo layer carries the test pipeline.
+func repoPipelineFixture(t *testing.T, config string) (*Handler, *client.Client, string) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	repo := testRepoRoot(t)
+	dir := filepath.Join(repo, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ship.yaml"), []byte(testPipelineYAML), 0o644))
+	if config != "" {
+		require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"), []byte(config), 0o644))
+	}
+	h := testHandlerWithMissions(t)
+	h.missionStore = h.missionStore.WithRepoRoot(repo)
+	t.Cleanup(func() { h.missionStore = h.missionStore.WithRepoRoot("") })
+	return h, pipelineClient(t, h), repo
+}
+
+func TestPipelineTool_ReadsTheRepoLayer(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "")
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"ship"`, "a pipeline in the repo's .punt-labs/ethos/pipelines must list")
+
+	text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Len(t, got.Missions, 2)
+}
+
+// TestPipelineTool_UnreadableRepoConfig: every method names the repository
+// problem rather than falling back to the global layer, which would show a
+// different set of pipelines than the CLI does in the same repo.
+func TestPipelineTool_UnreadableRepoConfig(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "agent: [unclosed\n")
+	for name, args := range map[string]map[string]any{
+		"list":        {"method": "list"},
+		"show":        {"method": "show", "name": "ship"},
+		"instantiate": instantiateArgs(nil),
+	} {
+		text, isErr := callVia(t, c, "pipeline", args)
+		assert.True(t, isErr, "%s: %s", name, text)
+		assert.Contains(t, text, "reading repository config", name)
+	}
+}
+
+func TestPipelineTool_UnresolvableBundle(t *testing.T) {
+	_, c, _ := repoPipelineFixture(t, "active_bundle: no-such-bundle\n")
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "bundle resolution failed")
+}
+
+func TestPipelineTool_EthosDirNotADirectory(t *testing.T) {
+	h, c, repo := repoPipelineFixture(t, "")
+	require.NoError(t, os.RemoveAll(filepath.Join(repo, ".punt-labs", "ethos")))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", "ethos"), []byte("x"), 0o644))
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "locating .punt-labs/ethos")
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
 }
 
 func TestPipelineTool_RefusesTraversalNames(t *testing.T) {

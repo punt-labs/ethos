@@ -53,6 +53,76 @@ func TestExpandPipeline_StageOverrideSatisfiesDefault(t *testing.T) {
 	assert.Len(t, got, 2)
 }
 
+func TestExpandPipeline_InstantiateFailureNamesPipeline(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{Worker: "w", Evaluator: "e"}, nil, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "pipeline instantiate:")
+	assert.Contains(t, err.Error(), "leader is required")
+}
+
+func expandedTwoStage(t *testing.T) (*Pipeline, []*Contract) {
+	t.Helper()
+	p := twoStagePipeline()
+	for i := range p.Stages {
+		p.Stages[i].Budget = &Budget{Rounds: 2, ReflectionAfterEach: true}
+	}
+	contracts, err := ExpandPipeline(p, PipelineParams{Leader: "claude", Worker: "w", Evaluator: "e"}, nil, time.Now())
+	require.NoError(t, err)
+	return p, contracts
+}
+
+func TestCreatePipelineMissions_StoresStagesInOrderWithDependencies(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	require.NoError(t, CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now()))
+
+	a, err := s.Load(contracts[0].MissionID)
+	require.NoError(t, err)
+	b, err := s.Load(contracts[1].MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, contracts[0].Pipeline, b.Pipeline, "the pipeline ID survives ApplyServerFields")
+	assert.Empty(t, a.DependsOn)
+	assert.Equal(t, []string{a.MissionID}, b.DependsOn, "b depends on a's server-assigned ID")
+}
+
+func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	p.Stages[1].InputsFrom = "nope"
+	err := CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "b" references unknown upstream stage "nope"`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "only the stage before the failing one is stored")
+}
+
+func TestCreatePipelineMissions_UnresolvableEvaluatorNamesStage(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	err := CreatePipelineMissions(s, fakeHashSources("someone-else"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "a"`)
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Empty(t, ids)
+}
+
+func TestCreatePipelineMissions_WriteSetOverlapNamesStageAndMission(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	// Stages of one pipeline may share files; a stage from another may not.
+	contracts[1].Pipeline = "another-run"
+	contracts[1].WriteSet = []string{"x/a.go"}
+	err := CreatePipelineMissions(s, fakeHashSources("e"), p, contracts, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "b" (mission m-`)
+	assert.Contains(t, err.Error(), "write_set conflict")
+	ids, lerr := s.List()
+	require.NoError(t, lerr)
+	assert.Len(t, ids, 1, "stage a stays stored, as documented")
+}
+
 func TestWriteSetNotes(t *testing.T) {
 	stages := []Stage{{Name: "s", WriteSet: []string{"{t}"}}}
 	grew := []*Contract{{WriteSet: []string{"a", "b"}}}
@@ -66,6 +136,9 @@ func TestWriteSetNotes(t *testing.T) {
 	assert.Contains(t, notes[0], "SHRANK from 1 to 0")
 
 	assert.Empty(t, WriteSetNotes(stages, []*Contract{{WriteSet: []string{"a"}}}))
+
+	assert.Empty(t, WriteSetNotes(stages, []*Contract{nil}), "a nil contract is skipped")
+	assert.Empty(t, WriteSetNotes(nil, grew), "a contract with no stage is skipped")
 }
 
 // A name that is not a slug must be refused before any path is built: the

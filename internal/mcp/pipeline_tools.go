@@ -51,9 +51,6 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 // handlePipeline dispatches on the method argument. An unknown method is a
 // tool error result so the client sees a structured failure.
 func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-	if h.missionStore == nil {
-		return mcplib.NewToolResultError("mission store not configured"), nil
-	}
 	method := stringArg(req, "method", "")
 	switch method {
 	case "list":

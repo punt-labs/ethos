@@ -2,6 +2,7 @@ package mission
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,6 +50,50 @@ func TestDispatchSpec_Contract(t *testing.T) {
 
 	c.SuccessCriteria[0] = "changed"
 	assert.Equal(t, "one", crit[0], "the contract must not alias the caller's criteria")
+}
+
+func dispatchSpec() DispatchSpec {
+	return DispatchSpec{
+		Leader: "claude", Worker: "bwk", Evaluator: "djb",
+		WriteSet: []string{"a/"}, Criteria: []string{"c"}, Type: DefaultDispatchType, Budget: DefaultDispatchBudget,
+	}
+}
+
+func TestDispatch_StoresPinnedContract(t *testing.T) {
+	s := testStore(t)
+	got, err := Dispatch(s, fakeHashSources("djb"), dispatchSpec(), time.Now())
+	require.NoError(t, err)
+	assert.NotEmpty(t, got.MissionID)
+	assert.Len(t, got.Evaluator.Hash, 64, "the evaluator must be pinned")
+
+	stored, err := s.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, got.MissionID, stored.MissionID)
+	assert.Equal(t, []string{"a/"}, stored.WriteSet)
+}
+
+func TestDispatch_UnknownEvaluatorStoresNothing(t *testing.T) {
+	s := testStore(t)
+	_, err := Dispatch(s, fakeHashSources("someone-else"), dispatchSpec(), time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "djb")
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestDispatch_RefusesWriteSetOverlap(t *testing.T) {
+	s := testStore(t)
+	sources := fakeHashSources("djb")
+	first, err := Dispatch(s, sources, dispatchSpec(), time.Now())
+	require.NoError(t, err)
+
+	_, err = Dispatch(s, sources, dispatchSpec(), time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "write_set conflict")
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Equal(t, []string{first.MissionID}, ids, "the refused dispatch must leave no mission")
 }
 
 func TestQuoteEntries(t *testing.T) {

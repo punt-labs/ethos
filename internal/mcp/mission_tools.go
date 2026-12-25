@@ -208,13 +208,13 @@ func (h *Handler) handleCreateMission(req mcplib.CallToolRequest) (*mcplib.CallT
 }
 
 // boundMissionResult stages the pending-dispatch entry for a freshly created
-// mission and returns the contract, with the binding's warnings when it has
-// any. create and dispatch share it so both mint the same result.
+// mission and returns the contract with the binding's warnings.
+// bindDispatchedMission always returns at least one line, so the
+// warnings key is always present. create and dispatch share it so both
+// mint the same result.
 func (h *Handler) boundMissionResult(req mcplib.CallToolRequest, c *mission.Contract) (*mcplib.CallToolResult, error) {
-	if warnings := h.bindDispatchedMission(req, c.MissionID, c.Worker); len(warnings) > 0 {
-		return jsonResult(createMissionResponse{Contract: c, Warnings: warnings})
-	}
-	return jsonResult(c)
+	warnings := h.bindDispatchedMission(req, c.MissionID, c.Worker)
+	return jsonResult(createMissionResponse{Contract: c, Warnings: warnings})
 }
 
 // handleDispatchMission builds a contract from flag-sized arguments and

@@ -349,6 +349,25 @@ func TestPipelineHandler_InstantiateInvalidID(t *testing.T) {
 	assert.Contains(t, err.Error(), "must match")
 }
 
+// An open mission already claims the files, so the second instantiate stops
+// at the first stage and the error names the conflict.
+func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	args := []string{
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/",
+	}
+	_, _, err := execPipelineHandler(t, args...)
+	require.NoError(t, err)
+
+	_, _, err = execPipelineHandler(t, args...)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "write_set conflict")
+	assert.Contains(t, err.Error(), "pipeline instantiate: stage")
+}
+
 // --- mission list --pipeline (in-process) ---
 
 func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
