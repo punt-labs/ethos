@@ -18,6 +18,19 @@ import (
 
 func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
 	loc := locateServeStore()
+	globalRoot, err := layout.MachineRoot()
+	if err != nil {
+		return fmt.Errorf("cannot determine home directory: %w", err)
+	}
+	if loc.Err != nil {
+		fmt.Fprintf(os.Stderr, "ethos serve: %v; guarded tools refuse writes (and, for identity, ADRs, and a bundle or policy failure, reads) until it is repaired\n", loc.Err)
+	}
+	metadata := mcp.WithOpenCodeSessionMetadata(opencodeSessionMetadata)
+	// The handler is built first so the instructions see every store error,
+	// including one found while building the stores (an ADR store collision
+	// when the checkout is rooted at HOME), not only the location's.
+	h := buildServeHandler(globalRoot, loc, metadata)
+
 	var s *server.MCPServer
 	hooks := toolLoggingHooks(processLogger, func(name string) *server.ServerTool { return s.GetTool(name) })
 	s = server.NewMCPServer(
@@ -29,18 +42,8 @@ func runServeImpl(opencodeSessionMetadata bool) (serveErr error) {
 		resolveVersion(),
 		server.WithToolCapabilities(true),
 		server.WithHooks(hooks),
-		server.WithInstructions(serveInstructionsFor(loc.Checkout, loc.Err)),
+		server.WithInstructions(serveInstructionsFor(loc.Checkout, h.StoreErr())),
 	)
-
-	globalRoot, err := layout.MachineRoot()
-	if err != nil {
-		return fmt.Errorf("cannot determine home directory: %w", err)
-	}
-	if loc.Err != nil {
-		fmt.Fprintf(os.Stderr, "ethos serve: %v; guarded tools refuse writes (and, for identity, ADRs, and a bundle or policy failure, reads) until it is repaired\n", loc.Err)
-	}
-	metadata := mcp.WithOpenCodeSessionMetadata(opencodeSessionMetadata)
-	h := buildServeHandler(globalRoot, loc, metadata)
 	// The store is located again on every tool call, and the stores rebuilt
 	// when the answer changes: repairing .git, entering a repository, or a
 	// store created by enable or setup takes effect without a restart.

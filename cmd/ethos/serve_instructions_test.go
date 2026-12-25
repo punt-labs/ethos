@@ -163,6 +163,17 @@ func TestServeInitializeInstructionsOutsideCheckout(t *testing.T) {
 	require.True(t, s.call(t, "adr", map[string]any{"method": "list"}))
 }
 
+// An enabled checkout rooted at HOME puts the repository ADR store where the
+// global legacy ADR directory is; building the handler refuses that, so the
+// guarded tools refuse and the instructions must not say on.
+func TestServeInitializeInstructionsCheckoutAtHome(t *testing.T) {
+	dir := checkout{files: []string{".punt-labs/ethos/enabled"}}.build(t)
+	s := startServe(t, dir, dir)
+	guardedRuns := s.call(t, "identity", map[string]any{"method": "list"})
+	require.False(t, guardedRuns, "the ADR store collision is a store error, so identity refuses")
+	require.Equal(t, wantStoreProblem, s.instructions)
+}
+
 // An enabled checkout whose store cannot be used (here, an unparsable
 // .punt-labs/ethos.yaml) refuses writes, so the instructions must not say on.
 func TestServeInitializeInstructionsStoreProblem(t *testing.T) {
