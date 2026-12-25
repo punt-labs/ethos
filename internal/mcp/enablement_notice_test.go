@@ -166,3 +166,94 @@ func TestEnablementNoticeFollowsEffectiveState(t *testing.T) {
 		})
 	}
 }
+
+// callResult returns every text block of a tool result and whether it is an error.
+func callResult(t *testing.T, c *client.Client, tool string, args map[string]any) (string, bool) {
+	t.Helper()
+	req := mcplib.CallToolRequest{}
+	req.Params.Name = tool
+	req.Params.Arguments = args
+	res, err := c.CallTool(context.Background(), req)
+	require.NoError(t, err)
+	var out string
+	for _, block := range res.Content {
+		if tc, ok := block.(mcplib.TextContent); ok {
+			out += tc.Text + "\n"
+		}
+	}
+	return out, res.IsError
+}
+
+func markedCheckout(t *testing.T, markers ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+	for _, m := range markers {
+		path := filepath.Join(dir, m)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, nil, 0o644))
+	}
+	return dir
+}
+
+const noticeUnconfirmed = "could not confirm this checkout's state; call status"
+
+// A call that moves the checkout between two off states changes which startup
+// text applies (personal disable, then the committed opt-out) without turning
+// the tools on or off: the notice says the instructions are stale and does not
+// say the tools went live or skip.
+func TestEnablementNoticeOnDecidingFileChange(t *testing.T) {
+	dir := markedCheckout(t, resolve.LocalDisabledFile)
+	c := noticeClientIn(t, dir)
+	before, err := resolve.EffectiveEnablement(dir)
+	require.NoError(t, err)
+	require.Equal(t, resolve.EnablementState{DecidingFile: resolve.LocalDisabledFile}, before)
+
+	out := callAll(t, c, "enablement", map[string]any{"action": "disable", "scope": "project", "opt_out": true})
+	after, err := resolve.EffectiveEnablement(dir)
+	require.NoError(t, err)
+	require.Equal(t, resolve.EnablementState{DecidingFile: resolve.ProjectOptOutFile}, after)
+	assert.Contains(t, out, noticeStaleIn)
+	assert.NotContains(t, out, noticeLive)
+	assert.NotContains(t, out, "now skip")
+}
+
+// When the checkout's state cannot be read, a call says it cannot confirm the
+// state, including on the error result the failed change returns.
+func TestEnablementNoticeWhenStateUnreadable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 000 directory")
+	}
+	dir := markedCheckout(t, resolve.ProjectEnabledFile)
+	local := filepath.Join(dir, ".punt-labs", "local")
+	require.NoError(t, os.MkdirAll(local, 0o755))
+	require.NoError(t, os.Chmod(local, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(local, 0o755) })
+	c := noticeClientIn(t, dir)
+
+	out, isErr := callResult(t, c, "enablement", map[string]any{"action": "disable", "scope": "local"})
+	assert.True(t, isErr, out)
+	assert.Contains(t, out, noticeUnconfirmed)
+}
+
+// A step that fails after the checkout's state changed (a rollback that did
+// not restore, or a status read that fails) still returns the notice on the
+// error result.
+func TestEnablementNoticeOnChangeThenError(t *testing.T) {
+	dir := markedCheckout(t, resolve.LocalDisabledFile)
+	before, err := resolve.EffectiveEnablement(dir)
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filepath.Join(dir, resolve.LocalDisabledFile)))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, filepath.Dir(resolve.ProjectEnabledFile)), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, resolve.ProjectEnabledFile), nil, 0o644))
+
+	res := withStateNotice(mcplib.NewToolResultError("step failed"), before, nil, dir)
+	require.True(t, res.IsError)
+	var out string
+	for _, block := range res.Content {
+		out += block.(mcplib.TextContent).Text + "\n"
+	}
+	assert.Contains(t, out, "step failed")
+	assert.Contains(t, out, noticeLive)
+	assert.Contains(t, out, noticeStaleIn)
+}

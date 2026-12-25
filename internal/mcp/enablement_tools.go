@@ -57,6 +57,15 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 		return mcplib.NewToolResultError("opt_out and clear_opt_out require project scope"), nil
 	}
 	before, beforeErr := resolve.EffectiveEnablement(loc.Checkout)
+	res, serr := applyEnablement(req, loc, scope, enabling, optOut, clear)
+	return withStateNotice(res, before, beforeErr, loc.Checkout), serr
+}
+
+// applyEnablement makes the change and returns its status result, with the
+// notes the change earns. An error result is a result too: the caller adds the
+// state-change notice to it.
+func applyEnablement(req mcplib.CallToolRequest, loc StoreLocation, scope string, enabling, optOut, clear bool) (*mcplib.CallToolResult, error) {
+	var err error
 	var localRep *enable.Report
 	switch {
 	case scope != "project" && enabling:
@@ -90,11 +99,6 @@ func changeEnablement(_ *Handler, _ context.Context, req mcplib.CallToolRequest,
 			res.Content = append(res.Content, mcplib.NewTextContent(note))
 		}
 	}
-	if serr == nil && !res.IsError {
-		if note := stateChangeNotice(before, beforeErr, loc.Checkout); note != "" {
-			res.Content = append(res.Content, mcplib.NewTextContent(note))
-		}
-	}
 	return res, serr
 }
 
@@ -120,21 +124,37 @@ func enablementAlias(action string) func(*Handler, context.Context, mcplib.CallT
 	}
 }
 
-// stateChangeNotice says what a call that flipped the checkout's effective
-// state means for the agent: the repository tools' behavior changed, and the
-// instructions it was given at startup are fixed and now wrong. It returns ""
-// when the state is the same, or either reading failed.
+// withStateNotice appends the state-change notice, if any, to res, an error
+// result included: a call that changed files and then failed still moved the
+// checkout.
+func withStateNotice(res *mcplib.CallToolResult, before resolve.EnablementState, beforeErr error, checkout string) *mcplib.CallToolResult {
+	if res == nil {
+		return res
+	}
+	if note := stateChangeNotice(before, beforeErr, checkout); note != "" {
+		res.Content = append(res.Content, mcplib.NewTextContent(note))
+	}
+	return res
+}
+
+// stateChangeNotice says what a call that changed the checkout's effective
+// state means for the agent: the instructions sent at startup are fixed and no
+// longer describe it. The startup text depends on the deciding file as well as
+// on or off, so the whole state is compared; two on states share one text and
+// need no notice. When either reading fails the notice says so.
 func stateChangeNotice(before resolve.EnablementState, beforeErr error, checkout string) string {
-	if beforeErr != nil {
-		return ""
-	}
 	after, err := resolve.EffectiveEnablement(checkout)
-	if err != nil || after.Enabled == before.Enabled {
+	if beforeErr != nil || err != nil {
+		return "could not confirm this checkout's state; call status"
+	}
+	const stale = " The server instructions sent at startup no longer describe this checkout; call status for the current state."
+	switch {
+	case after == before, after.Enabled && before.Enabled:
 		return ""
+	case after.Enabled != before.Enabled && after.Enabled:
+		return "The repository tools are now live." + stale
+	case after.Enabled != before.Enabled:
+		return "The repository tools now skip their work." + stale
 	}
-	effect := "The repository tools now skip their work."
-	if after.Enabled {
-		effect = "The repository tools are now live."
-	}
-	return effect + " The server instructions sent at startup no longer describe this checkout; call status for the current state."
+	return "The state changed but the tools stay off." + stale
 }
