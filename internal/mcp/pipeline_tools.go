@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/bundle"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 
@@ -17,7 +18,7 @@ import (
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions exactly as mission create does: evaluator pinned, write_set overlap refused, and if any stage fails validation no mission is created. Use dry_run to preview without creating."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Before any mission is stored it checks the id, that every stage has a worker and an evaluator, the vars and each stage's contract; a failure there creates nothing. The write_set overlap and evaluator checks run per stage as it is stored, so a later stage can fail after earlier stages were stored; list those missions and abandon them before retrying. Use dry_run to preview without creating: it runs only the first set of checks."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum("list", "show", "instantiate"),
 			mcplib.Description("Operation to perform."),
@@ -69,7 +70,10 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 // the mission store's own, so the pipeline tool reads the repository the
 // mission tool writes to.
 func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, error) {
-	global := h.globalRoot()
+	global, err := layout.MachineRoot()
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot determine home directory: %w", err)
+	}
 	var repoEthos, bundleRoot string
 	if repo := h.missionStore.RepoRoot(); repo != "" {
 		var err error
@@ -125,7 +129,10 @@ func (h *Handler) handleListPipelines() (*mcplib.CallToolResult, error) {
 }
 
 func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-	name := stringArg(req, "name", "")
+	name, err := stringArgStrict(req, "name")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline show: %v", err)), nil
+	}
 	if name == "" {
 		return mcplib.NewToolResultError("name is required for show"), nil
 	}
@@ -157,8 +164,30 @@ type instantiateResponse struct {
 	Warnings []string              `json:"warnings,omitempty"`
 }
 
+// strictStrings reads each key as a string argument, failing on the first
+// that is present with another type. It returns the values in key order.
+func strictStrings(req mcplib.CallToolRequest, keys ...string) ([]string, error) {
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		s, err := stringArgStrict(req, k)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = s
+	}
+	return out, nil
+}
+
 func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-	name := stringArg(req, "name", "")
+	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	name, leader, worker, evaluator, id := s[0], s[1], s[2], s[3], s[4]
+	dryRun, err := boolArgStrict(req, "dry_run")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
 	if name == "" {
 		return mcplib.NewToolResultError("name is required for instantiate"), nil
 	}
@@ -174,13 +203,12 @@ func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
 	}
-	dryRun := boolArg(req, "dry_run", false)
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
-		Leader:    stringArg(req, "leader", ""),
-		Worker:    stringArg(req, "worker", ""),
-		Evaluator: stringArg(req, "evaluator", ""),
-		ID:        stringArg(req, "id", ""),
+		Leader:    leader,
+		Worker:    worker,
+		Evaluator: evaluator,
+		ID:        id,
 		Vars:      vars,
 	}, as, now)
 	if err != nil {

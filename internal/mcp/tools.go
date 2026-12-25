@@ -753,6 +753,22 @@ func stringArgStrict(req mcplib.CallToolRequest, key string) (string, error) {
 	return s, nil
 }
 
+// boolArgStrict reads a boolean argument, erroring when the key is present
+// but is not a JSON boolean. boolArg also accepts "true" and "1"; a flag
+// that gates a write must not guess, so "yes" or 1 is refused rather than
+// read as false.
+func boolArgStrict(req mcplib.CallToolRequest, key string) (bool, error) {
+	v, ok := req.GetArguments()[key]
+	if !ok {
+		return false, nil
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be a boolean, got %T", key, v)
+	}
+	return b, nil
+}
+
 // stringListArg reads a list-of-string argument, erroring when the key is
 // present but is not an array or holds a non-string element. It never
 // silently drops a malformed value or element — the silent-drop class
