@@ -1,3 +1,9 @@
+//go:build !windows
+
+// Not built on Windows, like every other test in this package that drives a
+// mission store: it needs uiTestContract and writeUIFixture, which live in
+// !windows files, and the mission store's own tests are excluded there too.
+
 package ui
 
 import (
