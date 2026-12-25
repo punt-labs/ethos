@@ -1,10 +1,14 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/hook"
+
+	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -128,4 +132,31 @@ func TestMissionTool_DispatchRejectsWrongTypedExtractInto(t *testing.T) {
 	ids, err := h.missionStore.List()
 	require.NoError(t, err)
 	assert.Empty(t, ids)
+}
+
+// TestFormatters_CoverEveryRegisteredMethod: the PostToolUse formatter falls
+// back to a 200-character cut for a method it has no case for. Add a method
+// to the mission or pipeline tool without a formatter and this fails.
+func TestFormatters_CoverEveryRegisteredMethod(t *testing.T) {
+	_, c := pipelineFixture(t)
+	tools, err := c.ListTools(context.Background(), mcplib.ListToolsRequest{})
+	require.NoError(t, err)
+	seen := map[string]int{}
+	for _, tool := range tools.Tools {
+		if tool.Name != "mission" && tool.Name != "pipeline" {
+			continue
+		}
+		prop, ok := tool.InputSchema.Properties["method"].(map[string]any)
+		require.True(t, ok, "%s has no method property", tool.Name)
+		enum, ok := prop["enum"].([]any)
+		require.True(t, ok, "%s method has no enum", tool.Name)
+		for _, m := range enum {
+			method, _ := m.(string)
+			seen[tool.Name]++
+			assert.True(t, hook.MethodFormatted(tool.Name, method),
+				"%s method %q has no formatter in internal/hook/format_output.go", tool.Name, method)
+		}
+	}
+	assert.Positive(t, seen["mission"], "mission tool not found")
+	assert.Positive(t, seen["pipeline"], "pipeline tool not found")
 }

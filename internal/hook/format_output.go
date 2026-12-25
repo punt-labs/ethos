@@ -828,36 +828,52 @@ func formatMission(w io.Writer, method, result string) error {
 //	results       → {results: [...], corrections: [...]} (DES-072)
 //	correct       → {mission_id, kind, round, author}
 func formatMissionMethod(w io.Writer, method, result string) error {
-	switch method {
-	case "create":
-		return formatMissionCreate(w, result)
-	case "dispatch":
-		return formatMissionDispatch(w, result)
-	case "show":
-		return formatMissionShow(w, result)
-	case "list":
-		return formatMissionList(w, result)
-	case "close":
-		return formatMissionClose(w, result)
-	case "abandon":
-		return formatMissionAbandon(w, result)
-	case "reflect":
-		return formatMissionReflect(w, result)
-	case "reflections":
-		return formatMissionReflections(w, result)
-	case "advance":
-		return formatMissionAdvance(w, result)
-	case "result":
-		return formatMissionResult(w, result)
-	case "results":
-		return formatMissionResults(w, result)
-	case "log":
-		return formatMissionLog(w, result)
-	case "correct":
-		return formatMissionCorrect(w, result)
-	default:
-		return emitSimple(w, truncate(result, 200))
+	if f, ok := missionFormatters[method]; ok {
+		return f(w, result)
 	}
+	return emitSimple(w, truncate(result, 200))
+}
+
+// missionFormatters has one entry per method of the mission tool. A table,
+// not a switch, so MethodFormatted can report a method with no formatter.
+var missionFormatters = map[string]func(io.Writer, string) error{
+	"create":      formatMissionCreate,
+	"dispatch":    formatMissionDispatch,
+	"show":        formatMissionShow,
+	"list":        formatMissionList,
+	"close":       formatMissionClose,
+	"abandon":     formatMissionAbandon,
+	"reflect":     formatMissionReflect,
+	"reflections": formatMissionReflections,
+	"advance":     formatMissionAdvance,
+	"result":      formatMissionResult,
+	"results":     formatMissionResults,
+	"log":         formatMissionLog,
+	"correct":     formatMissionCorrect,
+}
+
+// pipelineFormatters has one entry per method of the pipeline tool.
+var pipelineFormatters = map[string]func(io.Writer, string) error{
+	"list":        formatPipelineList,
+	"show":        formatPipelineShow,
+	"instantiate": formatPipelineInstantiate,
+}
+
+// MethodFormatted reports whether tool's method has its own formatter
+// rather than the 200-character fallback. It answers only for the tools
+// that dispatch on method through a table, mission and pipeline; a test
+// that reads the registered tools' method enums uses it to fail when a
+// method is added with no formatter.
+func MethodFormatted(tool, method string) bool {
+	switch tool {
+	case "mission":
+		_, ok := missionFormatters[method]
+		return ok
+	case "pipeline":
+		_, ok := pipelineFormatters[method]
+		return ok
+	}
+	return false
 }
 
 // formatMissionLog renders the log method's payload as one bullet
@@ -1953,16 +1969,10 @@ func truncate(s string, maxLen int) string {
 //	show        → a Pipeline object {name, description, stages: [...]}
 //	instantiate → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
 func formatPipeline(w io.Writer, method, result string) error {
-	switch method {
-	case "list":
-		return formatPipelineList(w, result)
-	case "show":
-		return formatPipelineShow(w, result)
-	case "instantiate":
-		return formatPipelineInstantiate(w, result)
-	default:
-		return emitSimple(w, truncate(result, 200))
+	if f, ok := pipelineFormatters[method]; ok {
+		return f(w, result)
 	}
+	return emitSimple(w, truncate(result, 200))
 }
 
 // formatPipelineList renders one row per pipeline. Load failures ride in

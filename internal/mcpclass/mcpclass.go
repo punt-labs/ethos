@@ -53,6 +53,8 @@ var ReadOnly = map[string]string{
 	// z-spec: browse and report retrieval, no run/write.
 	"zspec__browse":     "punt_zspec/commands — display only, no report write",
 	"zspec__get_report": "punt_zspec/commands — reads a report already on disk",
+	// ethos: reads marker files only.
+	"self__status": "internal/mcp/enablement_tools.go:enablementStatus + internal/resolve/enablement.go:33 — EffectiveEnablement stats the marker files and returns a string; it writes nothing",
 }
 
 // WritesOutsideRepo names tools whose write method never touches a
@@ -73,14 +75,25 @@ var WritesOutsideRepo = map[string]string{
 // verifier spawns by DenyReason (R1) — this map is the single source
 // both the runtime deny and the build-time grant check (R2) read.
 var WritesInRepo = map[string]string{
-	"self__identity":     "internal/identity/layered.go:358-394 — Save() prefers the repo layer and writes .punt-labs/ethos/identities/<handle>.yaml, git-tracked",
-	"self__doctor":       "internal/doctor/sandbox.go:282,341 — doctor's hook probe execs the checkout's installed git hooks (exec.CommandContext(hookPath)), and hooks are repo code, so a verifier holding doctor would execute it; it also writes sandbox scratch (sandbox.go:152)",
-	"self__mission":      "internal/mission/store.go:686 — Store.Create (create, dispatch) and the result/reflect/close/correct methods write .punt-labs/ethos/missions/<id>/, git-tracked; read methods share the tool name, so the whole tool is denied",
-	"self__pipeline":     "internal/mission/pipeline_create.go CreatePipelineMissions — instantiate calls Store.Create per stage, writing .punt-labs/ethos/missions/<id>/, git-tracked; list and show only read, but the whole tool is denied like self__mission",
-	"zspec__check":       "punt_zspec/commands/check.py:10,45 + punt_zspec/report.py:44-51,77-79 — save_fuzz writes <spec>.fuzz.json beside the .tex, overwriting",
-	"zspec__model_check": "punt_zspec/commands/model_check.py:11,58 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
-	"zspec__test":        "punt_zspec/commands/test.py:11,62 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
-	"zspec__animate":     "punt_zspec/commands/animate.py:11,51 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
+	"self__identity":      "internal/identity/layered.go:358-394 — Save() prefers the repo layer and writes .punt-labs/ethos/identities/<handle>.yaml, git-tracked",
+	"self__doctor":        "internal/doctor/sandbox.go:282,341 — doctor's hook probe execs the checkout's installed git hooks (exec.CommandContext(hookPath)), and hooks are repo code, so a verifier holding doctor would execute it; it also writes sandbox scratch (sandbox.go:152)",
+	"self__mission":       "internal/mission/store.go:686 — Store.Create (create, dispatch) and the result/reflect/close/correct methods write .punt-labs/ethos/missions/<id>/, git-tracked; read methods share the tool name, so the whole tool is denied",
+	"self__pipeline":      "internal/mission/pipeline_create.go CreatePipelineMissions — instantiate calls Store.Create per stage, writing .punt-labs/ethos/missions/<id>/, git-tracked; list and show only read, but the whole tool is denied like self__mission",
+	"self__adr":           "internal/mcp/adr_tools.go:94 + internal/adr/store.go:60 — create calls Store.Create, which writes .punt-labs/ethos/adrs/<id>.yaml (repo ADRs, git-tracked, docs/development.md storage table); list and show only read, but the whole tool is denied like self__mission",
+	"self__talent":        "internal/attribute/layered.go:22-34 — create/delete/add/remove write through the layered store, which targets the repo layer and writes .punt-labs/ethos/talents/<slug>.md, git-tracked; list and show only read, but the whole tool is denied like self__mission",
+	"self__personality":   "internal/attribute/layered.go:22-34 — create/delete/set write through the layered store to the repo layer, .punt-labs/ethos/personalities/<slug>.md, git-tracked; read methods share the tool name, so the whole tool is denied",
+	"self__writing_style": "internal/attribute/layered.go:22-34 — create/delete/set write through the layered store to the repo layer, .punt-labs/ethos/writing-styles/<slug>.md, git-tracked; read methods share the tool name, so the whole tool is denied",
+	"self__role":          "internal/role/layered.go:53-65 — writeStore routes Save and Delete to the repo layer, .punt-labs/ethos/roles/<name>.yaml, git-tracked; list and show only read, but the whole tool is denied",
+	"self__team":          "internal/team/layered.go:50-62 — writeStore routes Save and Delete to the repo layer, .punt-labs/ethos/teams/<name>.yaml, git-tracked; list, show and for_repo only read, but the whole tool is denied",
+	"self__ext":           "internal/identity/layered.go:803-818 — set and del write through extWriteStore to the layer that owns the handle, .punt-labs/ethos/identities/<handle>.ext/<ns>.yaml when the identity is repo-owned, git-tracked; get and list only read, but the whole tool is denied",
+	"self__vendor":        "internal/mcp/vendor_tools.go:54-93 — apply copies identities, roles, teams and attributes into the destination, by default the repo's .punt-labs/ethos/, and prune deletes there; without apply it only plans, but the whole tool is denied",
+	"self__enablement":    "internal/mcp/enablement_tools.go:50-72 — enable writes the .punt-labs/ethos/enabled marker, the deposited guide, the CLAUDE.md @-import and .claude/agents; disable removes them; local scope writes .punt-labs/local/ethos/ inside the checkout",
+	"self__enable":        "internal/mcp/enablement_tools.go:21-25 — deprecated alias of enablement action=enable, same handler (changeEnablement), same repo writes",
+	"self__disable":       "internal/mcp/enablement_tools.go:26-29 — deprecated alias of enablement action=disable, same handler (changeEnablement), removes the marker, guide and import from the repo and may write the committed opt-out",
+	"zspec__check":        "punt_zspec/commands/check.py:10,45 + punt_zspec/report.py:44-51,77-79 — save_fuzz writes <spec>.fuzz.json beside the .tex, overwriting",
+	"zspec__model_check":  "punt_zspec/commands/model_check.py:11,58 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
+	"zspec__test":         "punt_zspec/commands/test.py:11,62 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
+	"zspec__animate":      "punt_zspec/commands/animate.py:11,51 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
 }
 
 // DenyReason reports whether toolName is one of the in-repo MCP
