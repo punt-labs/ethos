@@ -78,6 +78,9 @@ func TestPipelineTool_DescriptionStatesChecks(t *testing.T) {
 	desc := (&Handler{}).pipelineTool().Description
 	assert.NotContains(t, desc, "no mission is created")
 	assert.NotContains(t, desc, "checks only")
+	for _, arg := range []string{"stage_workers", "stage_evaluators", "context", "ticket", "budget_minutes"} {
+		assert.Contains(t, desc, arg)
+	}
 	assert.Contains(t, desc, "every stage is checked")
 	assert.Contains(t, desc, "dry_run runs the same checks")
 	assert.Contains(t, desc, "can still make a later stage fail after earlier stages were stored")

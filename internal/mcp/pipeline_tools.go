@@ -18,7 +18,7 @@ import (
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, and write_set overlap with the missions already open. A failure creates nothing and names the stage. dry_run runs the same checks without creating. The store checks each stage again as it stores it, so a mission another process stores in between can still make a later stage fail after earlier stages were stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, and write_set overlap with the missions already open. A failure creates nothing and names the stage. dry_run runs the same checks without creating. The store checks each stage again as it stores it, so a mission another process stores in between can still make a later stage fail after earlier stages were stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum("list", "show", "instantiate"),
 			mcplib.Description("Operation to perform."),
@@ -34,6 +34,23 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 		),
 		mcplib.WithString("evaluator",
 			mcplib.Description("Default evaluator handle; a stage's own evaluator overrides it. Required for instantiate unless every stage names an evaluator."),
+		),
+		mcplib.WithObject("stage_workers",
+			mcplib.Description("For instantiate: worker handle per stage, as stage name to handle. It wins over the stage's own worker and over worker. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
+			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
+		),
+		mcplib.WithObject("stage_evaluators",
+			mcplib.Description("For instantiate: evaluator handle per stage, as stage name to handle. It wins over the stage's own evaluator and over evaluator. A name that is not a stage of the pipeline is refused. A stage's worker and evaluator must differ."),
+			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
+		),
+		mcplib.WithString("context",
+			mcplib.Description("For instantiate: why the work exists. Added to every stage's context, after the stage's own, separated by a blank line."),
+		),
+		mcplib.WithString("ticket",
+			mcplib.Description("For instantiate: ticket every stage serves, e.g. PL-123. Recorded as the stage's inputs.ticket."),
+		),
+		mcplib.WithNumber("budget_minutes",
+			mcplib.Description("For instantiate: time box in minutes for every stage, a positive whole number. Recorded as budget.minutes and shown by mission show; nothing enforces it."),
 		),
 		mcplib.WithObject("vars",
 			mcplib.Description("Template variables as key to string value, filling {key} in each stage's write_set, context and success_criteria. Run show to see which keys a pipeline uses."),
@@ -179,11 +196,23 @@ func strictStrings(req mcplib.CallToolRequest, keys ...string) ([]string, error)
 }
 
 func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id")
+	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id", "context", "ticket")
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
 	}
 	name, leader, worker, evaluator, id := s[0], s[1], s[2], s[3], s[4]
+	stageWorkers, err := stringMapArg(req, "stage_workers")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	stageEvaluators, err := stringMapArg(req, "stage_evaluators")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
+	minutes, err := wholeNumberArg(req, "budget_minutes")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+	}
 	dryRun, err := boolArgStrict(req, "dry_run")
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
@@ -210,6 +239,12 @@ func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib
 		Evaluator: evaluator,
 		ID:        id,
 		Vars:      vars,
+
+		StageWorkers:    stageWorkers,
+		StageEvaluators: stageEvaluators,
+		Context:         s[5],
+		Ticket:          s[6],
+		BudgetMinutes:   minutes,
 	}, as, now)
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil

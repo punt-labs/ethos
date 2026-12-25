@@ -2,6 +2,7 @@ package mission
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -13,6 +14,19 @@ type PipelineParams struct {
 	Evaluator string // default evaluator; Stage.Evaluator overrides
 	ID        string // pipeline ID; generated when empty
 	Vars      map[string]string
+
+	// StageWorkers and StageEvaluators map a stage name to the handle that
+	// stage uses. They win over the stage's own handle and the defaults
+	// above. A name that is not a stage of the pipeline is an error.
+	StageWorkers    map[string]string
+	StageEvaluators map[string]string
+
+	// Context, Ticket and BudgetMinutes apply to every stage. Context is
+	// appended, after a blank line, to the stage's own context. Zero
+	// BudgetMinutes leaves the stage's budget as it is.
+	Context       string
+	Ticket        string
+	BudgetMinutes int
 
 	// ArgPrefix is "--" when the inputs came from CLI flags and "" when
 	// they came from MCP arguments. It only shapes error text.
@@ -26,6 +40,9 @@ type PipelineParams struct {
 // validation failure from deep inside Instantiate.
 func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now time.Time) ([]*Contract, error) {
 	if err := CheckPipelineID(params.ArgPrefix, params.ID); err != nil {
+		return nil, err
+	}
+	if err := checkOverrides(p, params); err != nil {
 		return nil, err
 	}
 	if err := unresolvedStages(p, params); err != nil {
@@ -43,7 +60,75 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 	if err != nil {
 		return nil, fmt.Errorf("pipeline instantiate: %w", err)
 	}
+	for i, c := range contracts {
+		name := p.Stages[i].Name
+		if h, ok := params.StageWorkers[name]; ok {
+			c.Worker = h
+		}
+		if h, ok := params.StageEvaluators[name]; ok {
+			c.Evaluator.Handle = h
+		}
+		if params.Context != "" {
+			if c.Context != "" {
+				c.Context += "\n\n"
+			}
+			c.Context += params.Context
+		}
+		if params.Ticket != "" {
+			c.Inputs.Ticket = params.Ticket
+		}
+		if params.BudgetMinutes > 0 {
+			c.Budget.Minutes = params.BudgetMinutes
+		}
+	}
 	return contracts, nil
+}
+
+// checkOverrides refuses an override that names no stage of p, an empty
+// handle, and a negative time box, each in the caller's own words.
+func checkOverrides(p *Pipeline, params PipelineParams) error {
+	names := make([]string, len(p.Stages))
+	known := make(map[string]bool, len(p.Stages))
+	for i, s := range p.Stages {
+		names[i] = s.Name
+		known[s.Name] = true
+	}
+	for _, o := range []struct {
+		label   string
+		handles map[string]string
+	}{
+		{argName(params.ArgPrefix, "stage_workers", "stage-worker"), params.StageWorkers},
+		{argName(params.ArgPrefix, "stage_evaluators", "stage-evaluator"), params.StageEvaluators},
+	} {
+		stages := make([]string, 0, len(o.handles))
+		for stage := range o.handles {
+			stages = append(stages, stage)
+		}
+		sort.Strings(stages)
+		for _, stage := range stages {
+			if !known[stage] {
+				return fmt.Errorf("pipeline %q: %s: unknown stage %q (stages: %s)",
+					p.Name, o.label, stage, strings.Join(names, ", "))
+			}
+			if strings.TrimSpace(o.handles[stage]) == "" {
+				return fmt.Errorf("pipeline %q: %s: stage %q has an empty handle", p.Name, o.label, stage)
+			}
+		}
+	}
+	if params.BudgetMinutes < 0 {
+		return fmt.Errorf("pipeline %q: %s %d must be positive", p.Name,
+			argName(params.ArgPrefix, "budget_minutes", "budget-minutes"), params.BudgetMinutes)
+	}
+	return nil
+}
+
+// argName is an argument's name as the caller spells it: the flag under a
+// "--" prefix, the MCP argument otherwise.
+func argName(prefix, mcp, flag string) string {
+	if prefix == "--" {
+		return prefix + flag
+	}
+	return mcp
 }
 
 // CheckPipelineID refuses a caller-supplied pipeline ID that is not a slug.
@@ -59,10 +144,10 @@ func CheckPipelineID(prefix, id string) error {
 func unresolvedStages(p *Pipeline, params PipelineParams) error {
 	var missing []string
 	for _, stage := range p.Stages {
-		if stage.Worker == "" && params.Worker == "" {
+		if stage.Worker == "" && params.Worker == "" && params.StageWorkers[stage.Name] == "" {
 			missing = append(missing, fmt.Sprintf("stage %q has no worker (set stage.worker or pass %sworker)", stage.Name, params.ArgPrefix))
 		}
-		if stage.Evaluator == "" && params.Evaluator == "" {
+		if stage.Evaluator == "" && params.Evaluator == "" && params.StageEvaluators[stage.Name] == "" {
 			missing = append(missing, fmt.Sprintf("stage %q has no evaluator (set stage.evaluator or pass %sevaluator)", stage.Name, params.ArgPrefix))
 		}
 	}

@@ -60,6 +60,59 @@ func TestExpandPipeline_InstantiateFailureNamesPipeline(t *testing.T) {
 	assert.Contains(t, err.Error(), "leader is required")
 }
 
+func TestExpandPipeline_Overrides(t *testing.T) {
+	p := twoStagePipeline()
+	p.Stages[0].Context = "own context"
+	p.Stages[1].Worker = "stage-default"
+	got, err := ExpandPipeline(p, PipelineParams{
+		Leader: "claude", Worker: "w", Evaluator: "e",
+		StageWorkers:    map[string]string{"b": "bwk"},
+		StageEvaluators: map[string]string{"a": "ev-a"},
+		Context:         "shared", Ticket: "PL-1", BudgetMinutes: 20,
+	}, nil, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, "w", got[0].Worker)
+	assert.Equal(t, "bwk", got[1].Worker, "an override beats the stage's own worker")
+	assert.Equal(t, "ev-a", got[0].Evaluator.Handle)
+	assert.Equal(t, "e", got[1].Evaluator.Handle)
+	assert.Equal(t, "own context\n\nshared", got[0].Context)
+	assert.Equal(t, "shared", got[1].Context, "no blank lines before a context that has no predecessor")
+	for _, c := range got {
+		assert.Equal(t, "PL-1", c.Inputs.Ticket)
+		assert.Equal(t, 20, c.Budget.Minutes)
+	}
+}
+
+func TestExpandPipeline_OverrideSatisfiesMissingDefault(t *testing.T) {
+	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{
+		Leader:          "claude",
+		StageWorkers:    map[string]string{"a": "w", "b": "w"},
+		StageEvaluators: map[string]string{"a": "e", "b": "e"},
+	}, nil, time.Now())
+	require.NoError(t, err)
+}
+
+func TestExpandPipeline_RefusesBadOverrides(t *testing.T) {
+	for name, tc := range map[string]struct {
+		params PipelineParams
+		want   string
+	}{
+		"unknown worker stage":    {PipelineParams{StageWorkers: map[string]string{"zzz": "w"}}, `stage_workers: unknown stage "zzz" (stages: a, b)`},
+		"unknown evaluator stage": {PipelineParams{StageEvaluators: map[string]string{"zzz": "e"}}, `stage_evaluators: unknown stage "zzz"`},
+		"flag spelling":           {PipelineParams{ArgPrefix: "--", StageWorkers: map[string]string{"zzz": "w"}}, `--stage-worker: unknown stage "zzz"`},
+		"empty handle":            {PipelineParams{StageWorkers: map[string]string{"a": " "}}, `stage_workers: stage "a" has an empty handle`},
+		"negative minutes":        {PipelineParams{BudgetMinutes: -2}, "budget_minutes -2 must be positive"},
+		"negative minutes flag":   {PipelineParams{ArgPrefix: "--", BudgetMinutes: -2}, "--budget-minutes -2 must be positive"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.params.Leader, tc.params.Worker, tc.params.Evaluator = "claude", "w", "e"
+			_, err := ExpandPipeline(twoStagePipeline(), tc.params, nil, time.Now())
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+}
+
 func expandedTwoStage(t *testing.T) (*Pipeline, []*Contract) {
 	t.Helper()
 	p := twoStagePipeline()

@@ -78,6 +78,12 @@ var (
 	pipelineInstWorker    string
 	pipelineInstID        string
 	pipelineInstDryRun    bool
+
+	pipelineInstStageWorkers    []string
+	pipelineInstStageEvaluators []string
+	pipelineInstContext         string
+	pipelineInstTicket          string
+	pipelineInstBudgetMinutes   int
 )
 
 var pipelineInstantiateCmd = &cobra.Command{
@@ -89,7 +95,18 @@ Creates one mission per stage, expanding {key} template variables
 in write_set, context, and success_criteria. Each mission carries
 the pipeline ID and depends_on wiring from inputs_from declarations.
 
-Use --dry-run to preview contracts without creating them.
+Every stage is checked before any mission is created: contract
+validation, evaluator resolution, and write_set overlap with the
+missions already open. A failure creates nothing and names the stage.
+Use --dry-run to run the same checks and preview contracts without
+creating them.
+
+--stage-worker and --stage-evaluator (stage=handle, repeatable) set one
+stage's worker or evaluator; an unknown stage name is refused, and a
+stage's worker and evaluator must differ. --context, --ticket and
+--budget-minutes apply to every stage; --context is added after the
+stage's own context.
+
 Use --json for machine-readable output.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -110,7 +127,17 @@ func init() {
 	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstID, "id", "",
 		"Pipeline ID (auto-generated if omitted)")
 	pipelineInstantiateCmd.Flags().BoolVar(&pipelineInstDryRun, "dry-run", false,
-		"Print contracts without saving")
+		"Check every stage and print the contracts without saving")
+	pipelineInstantiateCmd.Flags().StringArrayVar(&pipelineInstStageWorkers, "stage-worker", nil,
+		"Worker for one stage as stage=handle (repeatable); wins over the stage's worker and --worker")
+	pipelineInstantiateCmd.Flags().StringArrayVar(&pipelineInstStageEvaluators, "stage-evaluator", nil,
+		"Evaluator for one stage as stage=handle (repeatable); wins over the stage's evaluator and --evaluator")
+	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstContext, "context", "",
+		"Context added to every stage, after the stage's own")
+	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstTicket, "ticket", "",
+		"Ticket every stage serves")
+	pipelineInstantiateCmd.Flags().IntVar(&pipelineInstBudgetMinutes, "budget-minutes", 0,
+		"Time box in minutes for every stage (positive; recorded and shown, not enforced)")
 
 	pipelineCmd.AddCommand(pipelineListCmd, pipelineShowCmd, pipelineInstantiateCmd)
 	missionCmd.AddCommand(pipelineCmd)
@@ -190,6 +217,14 @@ func runPipelineInstantiate(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline instantiate: %w", err)
 	}
+	stageWorkers, err := parseStageFlags("--stage-worker", pipelineInstStageWorkers)
+	if err != nil {
+		return fmt.Errorf("pipeline instantiate: %w", err)
+	}
+	stageEvaluators, err := parseStageFlags("--stage-evaluator", pipelineInstStageEvaluators)
+	if err != nil {
+		return fmt.Errorf("pipeline instantiate: %w", err)
+	}
 
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
@@ -207,6 +242,12 @@ func runPipelineInstantiate(name string) error {
 		ID:        pipelineInstID,
 		Vars:      vars,
 		ArgPrefix: "--",
+
+		StageWorkers:    stageWorkers,
+		StageEvaluators: stageEvaluators,
+		Context:         pipelineInstContext,
+		Ticket:          pipelineInstTicket,
+		BudgetMinutes:   pipelineInstBudgetMinutes,
 	}, as, now)
 	if err != nil {
 		return err
@@ -255,6 +296,27 @@ func parseVarFlags(flags []string) (map[string]string, error) {
 		vars[key] = val
 	}
 	return vars, nil
+}
+
+// parseStageFlags parses repeated stage=handle flags into a map. flag names
+// the option in errors. A stage given twice is an error: one of the two
+// would otherwise be dropped without a word.
+func parseStageFlags(flag string, values []string) (map[string]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(values))
+	for _, v := range values {
+		stage, handle, ok := strings.Cut(v, "=")
+		if !ok || stage == "" {
+			return nil, fmt.Errorf("invalid %s %q: expected stage=handle", flag, v)
+		}
+		if _, dup := out[stage]; dup {
+			return nil, fmt.Errorf("%s %q given twice", flag, stage)
+		}
+		out[stage] = handle
+	}
+	return out, nil
 }
 
 // printInstantiateResult outputs the table or JSON for instantiate.

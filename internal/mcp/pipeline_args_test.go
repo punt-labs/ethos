@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 
 	"github.com/mark3labs/mcp-go/client"
@@ -55,6 +56,103 @@ func pipelineFixtureWith(t *testing.T, files map[string]string) (*Handler, *clie
 	}
 	h := testHandlerWithMissions(t)
 	return h, pipelineClient(t, h)
+}
+
+// secondEvaluator saves a second evaluator identity so a test can tell the
+// default evaluator from a per-stage one.
+func secondEvaluator(t *testing.T, h *Handler) {
+	t.Helper()
+	require.NoError(t, h.store.Save(&identity.Identity{
+		Name: "Second Evaluator", Handle: "ev2", Kind: "agent",
+		Personality: "bernstein", WritingStyle: "bernstein-prose", Talents: []string{"security"},
+	}))
+}
+
+// TestPipelineTool_InstantiateStageOverrides: stage_workers and
+// stage_evaluators set one stage's handles, context, ticket and
+// budget_minutes reach every stage, and a stage's own default is untouched.
+func TestPipelineTool_InstantiateStageOverrides(t *testing.T) {
+	h, c := pipelineFixture(t)
+	secondEvaluator(t, h)
+	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{
+		"id":               "run-1",
+		"stage_workers":    map[string]any{"verify": "mdm"},
+		"stage_evaluators": map[string]any{"verify": "ev2"},
+		"context":          "the widget must ship",
+		"ticket":           "PL-9",
+		"budget_minutes":   30,
+	}))
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Missions, 2)
+
+	build, err := h.missionStore.Load(got.Missions[0].ID)
+	require.NoError(t, err)
+	verify, err := h.missionStore.Load(got.Missions[1].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "bwk", build.Worker)
+	assert.Equal(t, "djb", build.Evaluator.Handle)
+	assert.Equal(t, "mdm", verify.Worker)
+	assert.Equal(t, "ev2", verify.Evaluator.Handle)
+	for _, m := range []*mission.Contract{build, verify} {
+		assert.Contains(t, m.Context, "the widget must ship")
+		assert.Equal(t, "PL-9", m.Inputs.Ticket)
+		assert.Equal(t, 30, m.Budget.Minutes)
+		assert.Equal(t, 2, m.Budget.Rounds, "the stage's own rounds stay")
+	}
+}
+
+// TestPipelineTool_StageWorkerOverridesStageDefault: a pipeline stage that
+// names its own worker is still overridden by stage_workers.
+func TestPipelineTool_StageWorkerOverridesStageDefault(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"selfreview.yaml": selfReviewPipelineYAML})
+	args := instantiateArgs(map[string]any{
+		"name":          "selfreview",
+		"stage_workers": map[string]any{"verify": "bwk"},
+	})
+	text, isErr := callVia(t, c, "pipeline", args)
+	require.False(t, isErr, text)
+	var got wireInstantiate
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	verify, err := h.missionStore.Load(got.Missions[1].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "bwk", verify.Worker)
+}
+
+func TestPipelineTool_InstantiateRefusesBadOverrides(t *testing.T) {
+	for name, tc := range map[string]struct {
+		extra map[string]any
+		want  string
+	}{
+		"unknown worker stage":    {map[string]any{"stage_workers": map[string]any{"deploy": "bwk"}}, `stage_workers: unknown stage "deploy"`},
+		"unknown evaluator stage": {map[string]any{"stage_evaluators": map[string]any{"deploy": "djb"}}, `stage_evaluators: unknown stage "deploy"`},
+		"same handle on a stage":  {map[string]any{"stage_workers": map[string]any{"build": "djb"}}, `stage "build"`},
+		"empty handle":            {map[string]any{"stage_workers": map[string]any{"build": ""}}, "stage_workers"},
+		"workers not an object":   {map[string]any{"stage_workers": "bwk"}, "stage_workers must be an object"},
+		"handle not a string":     {map[string]any{"stage_evaluators": map[string]any{"build": 7}}, "stage_evaluators"},
+		"context not a string":    {map[string]any{"context": 7}, "context"},
+		"ticket not a string":     {map[string]any{"ticket": []any{"PL-1"}}, "ticket"},
+		"minutes not a number":    {map[string]any{"budget_minutes": "30"}, "budget_minutes"},
+		"minutes a fraction":      {map[string]any{"budget_minutes": 2.5}, "budget_minutes"},
+		"minutes negative":        {map[string]any{"budget_minutes": -1}, "budget_minutes"},
+	} {
+		for _, dry := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				h, c := pipelineFixture(t)
+				extra := map[string]any{"dry_run": dry}
+				for k, v := range tc.extra {
+					extra[k] = v
+				}
+				text, isErr := callVia(t, c, "pipeline", instantiateArgs(extra))
+				assert.True(t, isErr, "dry_run=%v: %s", dry, text)
+				assert.Contains(t, text, tc.want)
+				ids, err := h.missionStore.List()
+				require.NoError(t, err)
+				assert.Empty(t, ids, "a refused instantiate must create nothing")
+			})
+		}
+	}
 }
 
 // TestMissionTool_DispatchBudgetMinutes: budget_minutes is stored as

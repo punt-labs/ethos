@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
@@ -109,6 +110,11 @@ func resetPipelineFlags(t *testing.T) {
 	pipelineInstWorker = ""
 	pipelineInstID = ""
 	pipelineInstDryRun = false
+	pipelineInstStageWorkers = nil
+	pipelineInstStageEvaluators = nil
+	pipelineInstContext = ""
+	pipelineInstTicket = ""
+	pipelineInstBudgetMinutes = 0
 	missionListStatus = "open"
 	missionListPipeline = ""
 	missionCreateFile = ""
@@ -118,6 +124,11 @@ func resetPipelineFlags(t *testing.T) {
 	missionResultBase = "main"
 	missionExportDir = ""
 	t.Cleanup(func() {
+		pipelineInstStageWorkers = nil
+		pipelineInstStageEvaluators = nil
+		pipelineInstContext = ""
+		pipelineInstTicket = ""
+		pipelineInstBudgetMinutes = 0
 		jsonOutput = false
 		pipelineInstVars = nil
 		pipelineInstLeader = ""
@@ -920,6 +931,116 @@ func TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `--id "Bad"`)
 	assert.NotContains(t, err.Error(), "invalid --var")
+}
+
+// seedSecondEvaluator adds an evaluator identity "ev2" next to djb, so a test
+// can tell a stage's evaluator from the default.
+func seedSecondEvaluator(t *testing.T, home string) {
+	t.Helper()
+	root := filepath.Join(home, ".punt-labs", "ethos")
+	require.NoError(t, identity.NewStore(root).Save(&identity.Identity{
+		Name: "Second Evaluator", Handle: "ev2", Kind: "agent",
+		Personality: "bernstein", WritingStyle: "bernstein-prose", Talents: []string{"security"},
+	}))
+}
+
+// instantiatedContracts runs `instantiate --json` with args and returns the
+// stored contracts by stage name.
+func instantiatedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
+	t.Helper()
+	base := []string{
+		"mission", "pipeline", "instantiate", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--json",
+	}
+	stdout, _, err := execPipelineHandler(t, append(base, args...)...)
+	require.NoError(t, err)
+	var out struct {
+		Missions []struct{ Stage, ID string } `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &out))
+	got := map[string]*mission.Contract{}
+	for _, m := range out.Missions {
+		c, lerr := missionStore().Load(m.ID)
+		require.NoError(t, lerr)
+		got[m.Stage] = c
+	}
+	return got
+}
+
+func TestPipelineHandler_InstantiateStageOverrides(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	seedSecondEvaluator(t, home)
+
+	got := instantiatedContracts(t,
+		"--stage-worker", "review=mdm",
+		"--stage-evaluator", "review=ev2",
+		"--context", "the widget must ship",
+		"--ticket", "PL-9",
+		"--budget-minutes", "30",
+	)
+	require.Len(t, got, 2)
+	assert.Equal(t, "bwk", got["implement"].Worker)
+	assert.Equal(t, "djb", got["implement"].Evaluator.Handle)
+	assert.Equal(t, "mdm", got["review"].Worker)
+	assert.Equal(t, "ev2", got["review"].Evaluator.Handle)
+	for stage, c := range got {
+		assert.Equal(t, "PL-9", c.Inputs.Ticket, stage)
+		assert.Equal(t, 30, c.Budget.Minutes, stage)
+		assert.Contains(t, c.Context, "the widget must ship", stage)
+	}
+	assert.Equal(t, "Implement in internal/foo/\n\nthe widget must ship", got["implement"].Context,
+		"the stage's own context stays first")
+	assert.Equal(t, 2, got["implement"].Budget.Rounds)
+	assert.Equal(t, 1, got["review"].Budget.Rounds)
+}
+
+// Without the new flags the contracts carry no ticket and no time box, and
+// each stage's context is its own.
+func TestPipelineHandler_InstantiateWithoutNewFlagsIsUnchanged(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	got := instantiatedContracts(t)
+	for stage, c := range got {
+		assert.Empty(t, c.Inputs.Ticket, stage)
+		assert.Zero(t, c.Budget.Minutes, stage)
+	}
+	assert.Equal(t, "Implement in internal/foo/", got["implement"].Context)
+}
+
+func TestPipelineHandler_InstantiateRefusesBadOverrides(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args []string
+		want string
+	}{
+		"unknown worker stage":    {[]string{"--stage-worker", "deploy=bwk"}, `--stage-worker: unknown stage "deploy"`},
+		"unknown evaluator stage": {[]string{"--stage-evaluator", "deploy=djb"}, `--stage-evaluator: unknown stage "deploy"`},
+		"same handle on a stage":  {[]string{"--stage-worker", "review=djb"}, `stage "review"`},
+		"no equals":               {[]string{"--stage-worker", "review"}, `invalid --stage-worker "review"`},
+		"empty stage":             {[]string{"--stage-evaluator", "=djb"}, `invalid --stage-evaluator "=djb"`},
+		"stage given twice":       {[]string{"--stage-worker", "review=a", "--stage-worker", "review=b"}, `--stage-worker "review" given twice`},
+		"negative minutes":        {[]string{"--budget-minutes", "-4"}, "--budget-minutes"},
+	} {
+		for _, dry := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				home := pipelineInProcessEnv(t)
+				seedPipelineYAML(t, home, "quick-test", quickPipeline)
+				args := append([]string{
+					"mission", "pipeline", "instantiate", "quick-test",
+					"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+					"--var", "target=internal/foo/",
+				}, tc.args...)
+				if dry {
+					args = append(args, "--dry-run")
+				}
+				_, _, err := execPipelineHandler(t, args...)
+				require.Error(t, err, "dry-run=%v", dry)
+				assert.Contains(t, err.Error(), tc.want)
+				assert.Empty(t, contractDirs(t), "a refused instantiate must create nothing")
+			})
+		}
+	}
 }
 
 // contractDirs lists the mission directories under the test repo.
