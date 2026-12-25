@@ -49,27 +49,37 @@ make check                              # All quality gates (vet, staticcheck, s
 Use `.tmp/` for scratch files — `TMPDIR` is set via `.envrc` so subprocesses use it automatically.
 
 For native OpenCode, see [setup](opencode-setup.md) and the
-[focused workflow](opencode-workflow.md). The latter defines the operator's
-task-based orchestration exception for the authorized DES-079 repair; existing
-quality and PR review standards still apply.
+[focused workflow](opencode-workflow.md), which runs the same missions and
+pipelines through native OpenCode specialists.
 
 ## Use Ethos to Build Ethos
 
 This project uses its own pipeline and mission system for ALL work —
 design, implementation, review, documentation. Not just code.
 
+Drive it through the Ethos MCP tools first: `pipeline` (list, show,
+instantiate) starts a unit's missions, and `mission` (dispatch, show, list,
+result, reflect, advance, close) runs them. The command lines below are the
+fallback and write the same records. Spawn a stage's worker when the stages
+it depends on have passed and their work is merged into the unit's branch.
+The seeded templates are straight chains; independent units run at once,
+each in its own worktree. Before editing shared files, list the open missions
+and the files their write sets claim.
+
 **Product design work** uses the `product` pipeline:
 
 ```bash
 ethos mission pipeline instantiate product \
   --var feature=<name> --var target=<path> \
-  --leader claude --worker mcg --evaluator dna
+  --leader claude --worker bwk --evaluator rsc \
+  --stage-worker prfaq=mcg --stage-evaluator prfaq=dna \
+  --stage-worker design=dna --stage-evaluator design=mdm \
+  --ticket PL-<n> --budget-minutes 60 --context "<files to read, rules>"
 ```
 
-The `--worker` flag sets the default for all stages. The leader
-reassigns workers per stage at delegation time: Stage 1 (prfaq) → mcg,
-Stage 2 (design) → dna + mdm, Stages 3-6 → bwk. Design is reviewed
-before code starts.
+`--worker` and `--evaluator` set the default for every stage;
+`--stage-worker` and `--stage-evaluator` override one stage. Design is
+reviewed before code starts.
 
 **Engineering work** uses `standard` or `quick` pipelines. Two specialists per domain — within each row, the worker and evaluator must be distinct handles. Across rows, `bwk` and `rsc` trade worker/evaluator on Go internals vs. module/dependency work — bringing complementary perspectives without ever putting a handle in conflict with itself on a single task.
 
@@ -294,7 +304,7 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
 | `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
-| `internal/mcp/` | MCP tool definitions and handlers (17 tools, two of them deprecated aliases) |
+| `internal/mcp/` | MCP tool definitions and handlers (17 tools, including `pipeline`; two of them are deprecated aliases) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 
 ### Storage Layout

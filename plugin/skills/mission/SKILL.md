@@ -1,6 +1,6 @@
 ---
 name: mission
-description: Scaffold a Phase 3 mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into a typed, enforced mission — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
+description: Start delegated work from an ethos pipeline (one mission per stage), or scaffold a single mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into typed, enforced missions — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
 ---
 
 # Mission
@@ -22,15 +22,17 @@ to your leader and let them invoke the skill themselves.
 
 Invoke when:
 
-- You are about to delegate a bounded task with clear success
-  criteria and a known set of files to touch.
-- The work is sized for 1–3 rounds of one worker plus one evaluator.
-- You want the Phase 3 runtime (write-set admission, frozen
-  evaluator, bounded rounds, result artifacts, event log) to enforce
-  the contract instead of trusting prompt discipline.
+- You are about to delegate a unit of work with clear success
+  criteria and a known set of files to touch: one mission per stage
+  of its pipeline (Step 0), each sized for 1–3 rounds of one worker
+  plus one evaluator.
+- You want the Phase 3 runtime (frozen evaluator, bounded rounds,
+  result artifacts, event log) to hold the contract instead of
+  trusting prompt discipline.
 
-Do not invoke for exploratory research, work you intend to do
-yourself, or epics that need decomposition first.
+Do not invoke for exploratory research or work you intend to do
+yourself. Decompose an epic into units first; each unit then starts
+from its own pipeline.
 
 ## Pre-flight
 
@@ -39,6 +41,44 @@ description, a rough list of files the worker will touch, at least
 one verifiable success criterion, and a worker handle (or a
 willingness to pick one). If anything is missing, ask the leader.
 Do not invent.
+
+## Step 0 — Start from a pipeline when the work has stages
+
+Most work has more than one step: design then implement, implement
+then review. Start it from a pipeline, not from hand-written missions.
+The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
+
+1. `pipeline` list, then show, to pick the template by the nature of
+   the change: `quick` (implement, review) for a bug fix or a change
+   whose design is settled, `standard` for feature work whose design is
+   open, `product` for a new user-facing feature, `formal` for anything
+   model-checked, `coe` for a recurring bug, `docs`, `coverage`, `full`
+   for an epic's unit. `ethos mission lint <contract.yaml>` suggests a
+   template for a drafted contract.
+2. `pipeline` instantiate with `dry_run` set, and read the contracts
+   and any write-set overlap it reports. Pass the leader, the default
+   worker and evaluator, a worker and evaluator per stage where the
+   default does not fit (`stage_workers`, `stage_evaluators`; Step 1
+   and Step 3 say how to pick them), the template variables (`feature`,
+   `target`), the shared `context` (files to read first, tests, rules),
+   the `ticket` and `budget_minutes`.
+3. Instantiate for real. Every mission carries the run's id in
+   `pipeline` and `depends_on` from the stage it takes input from. If
+   any stage would overlap an open mission, no mission is created.
+4. Spawn each stage's worker (Step 5) once the stages it depends on
+   have passed and their work is merged into the unit's branch. Run
+   `ethos mission claim <stage-mission-id>` just before each spawn:
+   instantiate, unlike `mission` dispatch, does not bind the next spawn
+   to a mission, so without the claim the worker's delegation is not
+   recorded under its stage. `ethos mission release` clears the
+   binding. The seeded templates are straight chains, so stages run
+   one after another; parallel work comes from separate units.
+5. Close each stage's mission (Step 6) before spawning the next.
+
+Use Steps 1–4 below for one-step work. To change one stage's contract
+before its worker starts, abandon that stage's mission and create a
+replacement with the run's `pipeline` id and the same `depends_on`
+(`mission` dispatch takes both).
 
 ## Step 1 — Resolve the worker
 
@@ -113,7 +153,13 @@ Confirm the evaluator with the leader before moving on.
 
 ## Step 4 — Create the mission
 
-Write the confirmed YAML to a scratch file and run:
+Prefer the `mission` MCP tool. Its `dispatch` method takes the
+worker, evaluator, write set, criteria, context, ticket, type and
+budget as fields; its `create` method takes the full YAML body as a
+`contract` string. Both return the mission ID.
+
+The command line is the fallback and enforces the same trust
+boundary. Write the confirmed YAML to a scratch file and run:
 
 ```bash
 ethos mission create --file .tmp/missions/contract.yaml
@@ -122,10 +168,6 @@ ethos mission create --file .tmp/missions/contract.yaml
 The command is silent on success in human mode. Capture the
 returned mission ID (e.g. `m-2026-04-09-001`) — use `--json` on
 create, or read it from `ethos mission list --json`.
-
-The ethos MCP server exposes a `mission` tool with a `create`
-method that takes the YAML body as a `contract` string argument.
-Either path enforces the same trust boundary.
 
 Common create failures — read the error, fix the contract, retry:
 
@@ -155,12 +197,15 @@ Prompt template:
 ```text
 Mission <id> is yours. Read it first: `ethos mission show <id>`.
 The contract names the write set, success criteria, and budget.
-Your first write must land inside the write set — the store
-refuses anything else. After your work for this round, submit a
-result artifact: `ethos mission result <id> --file <path>`. See
+Change only files inside the write set; the evaluator checks the
+diff against it. Write the failing test first. Commit locally,
+one logical step per commit, each passing the repo's check; do not
+push or merge. After your work for this round, submit a result
+artifact: the `mission` MCP tool's result method, or
+`ethos mission result <id> --file <path>`. See
 `ethos mission result --help` for the YAML shape. The mission
 will refuse to close until a valid result for the current round
-exists. Do not commit, push, or merge — return results to me.
+exists. Then return your report to me.
 ```
 
 ## Step 6 — Track and review
@@ -241,8 +286,8 @@ Agent(
   prompt="Mission m-2026-04-09-001 is yours. Read it first via
           `ethos mission show m-2026-04-09-001`. After your work,
           submit a result via `ethos mission result
-          m-2026-04-09-001 --file <path>`. Do not commit — return
-          results to me.",
+          m-2026-04-09-001 --file <path>`. Commit locally per
+          step; do not push or merge. Return your report to me.",
   run_in_background=true,
 )
 ```

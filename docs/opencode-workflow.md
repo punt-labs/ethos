@@ -7,13 +7,14 @@ Read relevant portions of `prfaq.tex`, `DESIGN.md` (ADRs), and `docs/spec-*.tex`
 before changing their contract. The consumer guide at `docs/agent-guide.md`
 is reference material, not a development workflow.
 
-For the explicitly authorized storage-boundary repair and bootstrap
-(`ethos-t1uy`, DES-079 execution plan), native OpenCode task delegation replaces
-the mandatory Ethos pipeline/mission choreography in the development guide.
-Do not create missions merely to repair Ethos. This exception does not waive
-review, product promises, acceptance evidence, or release standards. Elsewhere,
-follow the task's authorization; do not infer permission to publish or install.
-This is harness configuration, not DES-078 lifecycle/audit-hook parity.
+Delegated work runs as Ethos missions started from a pipeline, as in the
+[development guide](development.md). This checkout's `opencode.json` does not
+yet register the Ethos MCP server, so native OpenCode uses the `ethos` command
+line (`ethos mission pipeline instantiate`, `ethos mission dispatch`, and the
+rest); where the server is registered, its `pipeline` and `mission` tools come
+first. Native OpenCode task delegation spawns the worker for each mission. Follow the task's
+authorization; do not infer permission to publish or install. This is harness
+configuration, not DES-078 lifecycle/audit-hook parity.
 
 ## Bounded work and independent review
 
@@ -32,11 +33,12 @@ product review, `qa` for executable acceptance, and `researcher` for bounded
 read-only research. The three additional review perspectives are
 `code-reviewer`, `silent-failure-hunter`, and `invariant-completeness-reviewer`.
 
-Each specialist's final answer begins with this exact header (substitute values):
+Each specialist's final answer begins with this exact header (substitute values;
+`task` is the mission ID):
 
 ```text
 --- task-result ---
-task: ethos-t1uy
+task: m-2026-12-25-002
 round: 1
 author: bwk
 --- end-task-result ---
@@ -76,8 +78,9 @@ and release playbook using `ethos-punt-release` or `/punt:auto release`.
 
 Native `ethos-*` skills adapt maintained PR/FAQ, Z-spec, Quarry, collaboration,
 release and setup procedures. Load only for the relevant task. Reuse user
-decisions already given; ask only for missing inputs. MCPs are optional helpers,
-not product prerequisites. Use installed CLI `--help` for fallback contracts;
+decisions already given; ask only for missing inputs. The other MCP servers
+(vox, beadle, quarry, z-spec, lux, context7) are optional helpers, not product
+prerequisites; the Ethos MCP tools are how missions run. Use installed CLI `--help` for fallback contracts;
 report a missing prerequisite rather than inventing an API or silently skipping.
 See [setup and verification](opencode-setup.md).
 

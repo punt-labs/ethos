@@ -83,33 +83,49 @@ via git submodule in each project.
 
 ## The Delegation Loop
 
-Every implementation task follows this loop:
+Every delegated task is an Ethos mission, and a unit with more than one
+step starts from a pipeline:
 
 ```text
 0. Standards → COO consults punt-kit/standards/* for the work type
-1. Spec    → COO writes detailed spec with acceptance criteria
-3. Implement → Agent writes tests first, then code, runs make check
-4. Review   → COO launches code-reviewer agent on the output
-5. Fix      → If findings: COO writes fix spec, delegates back to agent
-6. Repeat   → Steps 4-5 until reviewer reports clean
-7. Commit   → COO verifies make check, commits, closes bead
+1. Pipeline  → `pipeline` MCP tool (or `ethos mission pipeline`): pick the
+               template, instantiate with dry_run, then for real, setting
+               per-stage workers and evaluators, the shared context
+               (files to read, tests, rules), the ticket and the time box;
+               one mission per stage. One-step work: `mission` dispatch.
+2. Spawn     → each stage's worker starts once the stages it depends on
+               have passed and their work is merged; `ethos mission claim`
+               the stage's mission just before the spawn so the delegation
+               is recorded under it; the seeded templates are straight
+               chains, and independent units run at once, each in its own
+               worktree
+3. Implement → worker writes the failing test first, then code, runs make
+               check, commits locally per step (never pushes or merges),
+               submits a `mission` result
+4. Evaluate  → the mission's evaluator reviews; if it fails, the COO
+               reflects and advances the round (back to 3)
+5. Verify    → on a pass, the COO re-runs the proof and the real entry
+               point and runs the local review agents on the diff; a
+               finding goes back to 4 as the next round
+6. Close     → `mission` close, once; then claim and spawn the next ready
+               stage
 ```
 
 ### Spec Quality
 
-The spec is the most important artifact. A good spec eliminates
-review-fix cycles. A bad spec causes 3+ rounds of fixes.
+The contract is the most important artifact. A good contract eliminates
+review-fix cycles. A bad contract causes 3+ rounds of fixes.
 
-Before writing any spec, the COO must consult the relevant
+Before writing any contract, the COO must consult the relevant
 punt-kit/standards/* documents. Standards violations that reach
 review are a COO failure, not a reviewer catch.
 
-A spec must include:
+A contract must include:
 
 - **Files to read first** — the agent must understand context before writing
-- **Files to modify** — explicit scope, nothing outside it
+- **Files to modify** — the write set, nothing outside it
 - **Tests to write** — described before the implementation
-- **Acceptance criteria** — measurable conditions for "done"
+- **Success criteria** — measurable conditions for "done"
 - **Rules** — constraints (no cd, one command per Bash call, etc.)
 
 ### What `write_set` does and does not enforce (DES-069)
@@ -130,8 +146,8 @@ assumption.
 | Spec writing | Python implementation (rmh) |
 | Cross-file integration | CLI design and formatting (mdm) |
 | Z specification modeling | Security review (djb) |
-| PR cycle management | Code review (feature-dev:code-reviewer) |
-| Release management | Silent failure audit (pr-review-toolkit) |
+| PR cycle management | Code review (`code-reviewer`) |
+| Release management | Silent failure audit (`silent-failure-hunter`), invariant review (`invariant-completeness-reviewer`) |
 | Identity/team content creation | — |
 | Documentation | — |
 
@@ -142,14 +158,16 @@ breaks, fix the delegation — don't fall back to doing it yourself.
 
 Every piece of agent-produced code goes through review before commit:
 
-1. **Code reviewer** (`feature-dev:code-reviewer`) — bugs, logic errors,
-   standards compliance, missing tests
-2. **Silent failure hunter** (`pr-review-toolkit:silent-failure-hunter`) —
-   swallowed errors, missing propagation, inappropriate fallbacks
+1. **Code reviewer** (`code-reviewer`, seeded by `ethos seed`) — bugs,
+   logic errors, standards compliance, missing tests
+2. **Silent failure hunter** (`silent-failure-hunter`) — swallowed errors,
+   missing propagation, inappropriate fallbacks
+3. **Invariant-completeness reviewer** (`invariant-completeness-reviewer`) —
+   claims a change makes about itself that the code does not enforce
 
-Both agents run in parallel. Findings are consolidated, deduplicated,
+All three run in parallel. Findings are consolidated, deduplicated,
 and sent back to the implementing agent as a fix spec. The review-fix
-cycle repeats until both reviewers report clean.
+cycle repeats until all three report clean.
 
 For major features: 2 rounds minimum (implement → review → fix → review).
 For the PR itself: Copilot/Bugbot reviews add additional cycles.
@@ -295,8 +313,10 @@ COE principles:
 
 - **Write specs that anticipate reviewer concerns.** Include cross-layer
   validation, error handling strategy, and PII boundaries upfront.
-- **Never use worktree isolation for implementation agents.** Direct
-  branch work only — worktrees auto-clean and can lose uncommitted work.
+- **Never use the Agent tool's automatic worktree isolation for
+  implementation agents.** It auto-cleans and can lose uncommitted work.
+  The leader creates each mission's worktree and branch and names them in
+  the contract.
 - **Delegate operational work too**, not just Go code.
 - **Automate Copilot review requests** — configured in repo rulesets
   so it's not a manual step that can be forgotten.
