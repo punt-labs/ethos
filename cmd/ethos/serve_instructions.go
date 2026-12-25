@@ -22,7 +22,7 @@ const (
 		"Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. " +
 		"Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. " +
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
-		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health." +
+		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout, and enable and disable are its older names." +
 		serveInstructionsStale
 
 	// Each off text names what turned ethos off (punt-kit TED-41).
@@ -49,6 +49,23 @@ const (
 		"Call doctor to see why." +
 		serveInstructionsStale
 )
+
+// serveInstructionsTools are the MCP tools serveInstructionsOn covers. A test
+// requires the list to equal the tools the server registers, and the text to
+// name each one.
+var serveInstructionsTools = []string{
+	"pipeline", "mission", "identity", "team", "role", "session",
+	"talent", "personality", "writing_style", "ext", "vendor", "adr",
+	"doctor", "status", "enablement", "enable", "disable",
+}
+
+// serveInstructionTexts returns every text serveInstructionsFor can send.
+func serveInstructionTexts() []string {
+	return []string{
+		serveInstructionsOn, serveInstructionsOff, serveInstructionsOffDisabled,
+		serveInstructionsOptOut, serveInstructionsStoreProblem, serveInstructionsUnreadable,
+	}
+}
 
 // serveInstructionsFor returns the instructions for a server started in
 // checkout. They are the ON text exactly when the tool guard
