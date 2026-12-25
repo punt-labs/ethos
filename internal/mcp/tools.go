@@ -264,6 +264,11 @@ func (h *Handler) handleIam(_ context.Context, req mcplib.CallToolRequest, sessi
 	return mcplib.NewToolResultText(fmt.Sprintf("Set persona %q for %s in session %s", persona, agentID, sessionID)), nil
 }
 
+// StoreErr is the store error the handler was built with: the location's own
+// error, or one found while building the stores (a repository ADR store that
+// cannot be constructed). The guarded tools refuse writes while it is set.
+func (h *Handler) StoreErr() error { return h.storeErr }
+
 // unusableStore is why the repository store cannot answer an identity now: the
 // location the handler was built for, or, as handleWhoami checks, the store
 // located again and the bundle or policy configuration read again. nil when it
