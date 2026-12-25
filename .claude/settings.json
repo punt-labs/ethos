@@ -5,6 +5,7 @@
       "Bash(chmod +x:*)",
       "Bash(claude mcp:*)",
       "Bash(claude plugin:*)",
+      "Bash(ethos:*)",
       "Bash(export:*)",
       "Bash(find:*)",
       "Bash(gh:*)",
@@ -27,6 +28,7 @@
       "Skill(commit-commands:clean_gone)",
       "Skill(commit-commands:commit)",
       "Skill(commit-commands:commit-push-pr)",
+      "Skill(ethos:*)",
       "WebFetch(domain:claude.com)",
       "WebFetch(domain:docs.anthropic.com)",
       "WebFetch(domain:elevenlabs.io)",
@@ -40,6 +42,7 @@
       "mcp__context7__*",
       "mcp__github__*",
       "mcp__linear__*",
+      "mcp__plugin_ethos_self__*",
       "mcp__plugin_github_github__*",
       "mcp__rider__*"
     ],
