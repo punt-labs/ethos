@@ -26,12 +26,18 @@ the Git hooks that add commit trailers and seal the audit log. Commit the
 files it writes.
 
 `ethos disable` and `ethos disable --scope project` reverse each. Add
-`--opt-out` to the project disable to keep the checkout off until the project
-clears the opt-out. Identities, missions and audit data stay on disk when
-Ethos is off. `ethos status` shows which file decided the current state.
+`--opt-out` to the project disable to record a committed opt-out, which keeps
+Ethos off for everyone who clones the repository. Clear it with
+`ethos enable --scope project --clear-opt-out`. Identities, missions and
+audit data stay on disk when Ethos is off. `ethos status` shows which file
+decided the current state.
 
 After upgrading Ethos, refresh the deposited guide and the generated agent
-files:
+files. Use the scope you enabled with:
+
+```bash
+ethos enable --refresh
+```
 
 ```bash
 ethos enable --scope project --refresh
@@ -56,8 +62,12 @@ ethos mission pipeline show quick
 Preview the missions before creating them:
 
 ```bash
-ethos mission pipeline instantiate quick --var feature=login --var target=internal/login --leader claude --worker bwk --evaluator djb --dry-run
+ethos mission pipeline instantiate quick --var feature=login --var target=internal/login --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 ```
+
+The handles come from the starter team that `ethos setup` installs;
+`ethos identity list` shows the ones you have. The leader, `claude`, is the
+agent identity setup creates for your Claude Code session.
 
 `ethos mission pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
@@ -106,11 +116,11 @@ so it cannot be swapped during the mission. Each round, the worker submits a
 result and the evaluator reviews the work. The leader then records a
 reflection that decides whether to run another round or close the mission.
 
-The write set is a term of the contract. The evaluator checks the worker's
-diff against it. Ethos blocks `Write` and `Edit` outside the write set as the
-tool call happens only for verifier spawns; it does not block a worker's
-`Bash` commands or MCP writes. See [Workflow](workflow.md) for what the write
-set does and does not enforce.
+For a worker, Ethos blocks nothing: the write set is a promise that the
+evaluator checks in the diff. Ethos blocks `Write` and `Edit` calls outside
+the write set only for verifier spawns, which are agents started to check
+work, not to do it. It never blocks `Bash` commands or MCP writes. See
+[Workflow](workflow.md) for what the write set does and does not enforce.
 
 ## Trace a Line of Code to Its Mission
 
@@ -166,9 +176,9 @@ tracked directories. Details: [Storage Layout](storage-layout.md).
 ## Identities, Roles and Teams
 
 An identity is a person or an agent: a name, a handle, an email, a GitHub
-account, a writing style, a personality and talents. A role lists the tools an
-agent may use. A team records which identities fill which roles and who
-reports to whom.
+account, a writing style, a personality and talents. A role sets an agent's
+model, tools and responsibilities. A team records which identities fill which
+roles and who reports to whom.
 
 Ethos writes one `.claude/agents/<handle>.md` file per agent on the team. The
 identity's personality, writing style and talents become the agent's prompt;
@@ -178,6 +188,12 @@ restart Claude Code:
 ```bash
 ethos enable --agents-only
 ```
+
+`ethos setup` works on the current repository; run it from inside the
+project. It creates your identity, an agent identity named `claude` for your
+Claude Code session, and the starter team (`--bundle gstack` picks another,
+`--solo` skips the team). The installer has already copied the starter roles,
+talents and teams into `~/.punt-labs/ethos/`.
 
 Setup without the interactive wizard takes a YAML file:
 
@@ -193,13 +209,15 @@ writing_style: concise-quantified
 ethos setup --file config.yaml
 ```
 
-Details: [Team Setup](team-setup.md).
+When `email` is omitted, setup uses `git config user.email`. If that is unset
+too, setup stops and says how to fix it. Details: [Team Setup](team-setup.md).
 
 ### Keep Every Identity in the Repository
 
 Ethos looks up an identity in the repository, then in the active team
 bundle, then in `~/.punt-labs/ethos/`. An identity missing from the
-repository is then found in your home directory, and the gap shows up only on
+repository is then found in your home directory without warning, and the gap
+shows up only on
 a CI runner or a fresh clone. `ethos vendor` copies every identity, role,
 team and attribute the team needs into the repository:
 
