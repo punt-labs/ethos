@@ -429,3 +429,24 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 	assert.Contains(t, summary, "Dispatched m-")
 	assert.Contains(t, ctx, "bwk")
 }
+
+func TestPipelineTool_RefusesTraversalNames(t *testing.T) {
+	h, c := pipelineFixture(t)
+	// A readable pipeline above the store dir: the global pipelines dir is
+	// <home>/.punt-labs/ethos/pipelines, so ../canary resolves beside it.
+	home := os.Getenv("HOME")
+	canary := filepath.Join(home, ".punt-labs", "ethos", "canary.yaml")
+	require.NoError(t, os.WriteFile(canary, []byte(testPipelineYAML), 0o644))
+
+	for _, bad := range []string{"../canary", "../../../../../../../../tmp/x"} {
+		text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": bad})
+		assert.True(t, isErr, "show %q: %s", bad, text)
+		text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"name": bad}))
+		assert.True(t, isErr, "instantiate %q: %s", bad, text)
+		text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{"type": bad}))
+		assert.True(t, isErr, "dispatch type %q: %s", bad, text)
+	}
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids, "a refused name must create nothing")
+}

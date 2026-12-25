@@ -77,6 +77,9 @@ func (s *ArchetypeStore) Load(name string) (*Archetype, error) {
 // require_delegated_worker check, ethos-e05k) needs this; Load alone only
 // says what resolved, not from where.
 func (s *ArchetypeStore) LoadLayer(name string) (*Archetype, string, error) {
+	if !ArchetypeNameValid(name) {
+		return nil, "", fmt.Errorf("archetype %q: name must match ^[a-z0-9][a-z0-9_-]*$ (max %d chars): %w", name, maxPipelineIDLen, ErrArchetypeNotFound)
+	}
 	if s.repo != "" {
 		a, err := loadArchetype(s.repo, name)
 		if err == nil {
@@ -170,6 +173,9 @@ func (s *ArchetypeStore) List() ([]string, error) {
 // Exists reports whether an archetype with the given name exists in
 // either layer.
 func (s *ArchetypeStore) Exists(name string) bool {
+	if !ArchetypeNameValid(name) {
+		return false
+	}
 	if s.repo != "" {
 		p := filepath.Join(s.repo, name+".yaml")
 		if _, err := os.Stat(p); err == nil {

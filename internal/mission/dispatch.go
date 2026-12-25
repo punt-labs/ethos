@@ -43,6 +43,8 @@ func (d DispatchSpec) Validate() error {
 		return fmt.Errorf("write_set is required")
 	case len(d.Criteria) == 0:
 		return fmt.Errorf("criteria is required")
+	case d.Type != "" && !ArchetypeNameValid(d.Type):
+		return fmt.Errorf("type %q: must match ^[a-z0-9][a-z0-9_-]*$", d.Type)
 	}
 	return nil
 }

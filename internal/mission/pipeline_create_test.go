@@ -1,6 +1,8 @@
 package mission
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -64,4 +66,38 @@ func TestWriteSetNotes(t *testing.T) {
 	assert.Contains(t, notes[0], "SHRANK from 1 to 0")
 
 	assert.Empty(t, WriteSetNotes(stages, []*Contract{{WriteSet: []string{"a"}}}))
+}
+
+// A name that is not a slug must be refused before any path is built: the
+// canary file sits where "../x" would resolve from the store dir.
+func TestStores_RefuseTraversalNames(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "pipelines"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "archetypes"), 0o755))
+	canary := "name: canary\ndescription: outside the store\nstages:\n  - name: s\n    archetype: implement\n"
+	require.NoError(t, os.WriteFile(filepath.Join(root, "canary.yaml"), []byte(canary), 0o644))
+
+	ps := NewPipelineStore(root, "")
+	as := NewArchetypeStore(root, "")
+	for _, name := range []string{"../canary", "../../" + filepath.Base(root) + "/canary", "a/b", `a\b`, "", "Upper", ".hidden"} {
+		_, err := ps.Load(name)
+		require.Error(t, err, "pipeline Load(%q)", name)
+		assert.False(t, ps.Exists(name), "pipeline Exists(%q)", name)
+		_, err = as.Load(name)
+		require.Error(t, err, "archetype Load(%q)", name)
+		_, _, err = as.LoadLayer(name)
+		require.Error(t, err, "archetype LoadLayer(%q)", name)
+		assert.False(t, as.Exists(name), "archetype Exists(%q)", name)
+	}
+}
+
+func TestDispatchSpec_ValidateRejectsTraversalType(t *testing.T) {
+	d := DispatchSpec{Worker: "w", Evaluator: "e", WriteSet: []string{"a/"}, Criteria: []string{"c"}, Type: "../../tmp/x"}
+	err := d.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "type")
+	d.Type = "implement"
+	require.NoError(t, d.Validate())
+	d.Type = ""
+	require.NoError(t, d.Validate(), "an empty type means the default")
 }

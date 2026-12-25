@@ -24,6 +24,16 @@ func PipelineIDValid(s string) bool {
 	return len(s) <= maxPipelineIDLen && pipelineIDPattern.MatchString(s)
 }
 
+// archetypeNamePattern is the slug an archetype name must match before it
+// is joined into a path: the seeded names and every hand-written one
+// satisfy it, and none of ".", "/", "\\" or ".." can.
+var archetypeNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// ArchetypeNameValid reports whether s is a safe archetype name.
+func ArchetypeNameValid(s string) bool {
+	return len(s) <= maxPipelineIDLen && archetypeNamePattern.MatchString(s)
+}
+
 // validStatuses lists the five allowed Status values.
 var validStatuses = map[string]bool{
 	StatusOpen:      true,

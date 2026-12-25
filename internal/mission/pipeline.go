@@ -70,6 +70,9 @@ func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Pipeli
 
 // Load reads a pipeline by name. Checks repo, then bundle, then global.
 func (s *PipelineStore) Load(name string) (*Pipeline, error) {
+	if !PipelineIDValid(name) {
+		return nil, fmt.Errorf("pipeline %q: name is not a valid slug: must match ^[a-z0-9][a-z0-9-]*$ (max %d chars): %w", name, maxPipelineIDLen, ErrPipelineNotFound)
+	}
 	for _, dir := range []string{s.repo, s.bundle, s.global} {
 		if dir == "" {
 			continue
@@ -107,6 +110,9 @@ func (s *PipelineStore) List() ([]string, error) {
 
 // Exists reports whether a pipeline with the given name exists in any layer.
 func (s *PipelineStore) Exists(name string) bool {
+	if !PipelineIDValid(name) {
+		return false
+	}
 	for _, dir := range []string{s.repo, s.bundle, s.global} {
 		if dir == "" {
 			continue
