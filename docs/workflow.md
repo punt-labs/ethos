@@ -94,17 +94,21 @@ step starts from a pipeline:
                (files to read, tests, rules), the ticket and the time box;
                one mission per stage. One-step work: `mission` dispatch.
 2. Spawn     → each stage's worker starts once the stages it depends on
-               have passed and their work is merged; the seeded templates
-               are straight chains, and independent units run at once,
-               each in its own worktree
+               have passed and their work is merged; `ethos mission claim`
+               the stage's mission just before the spawn so the delegation
+               is recorded under it; the seeded templates are straight
+               chains, and independent units run at once, each in its own
+               worktree
 3. Implement → worker writes the failing test first, then code, runs make
                check, commits locally per step (never pushes or merges),
                submits a `mission` result
-4. Evaluate  → the mission's evaluator reviews; the COO reflects and
-               advances the round, or closes
-5. Verify    → COO re-runs the proof and the real entry point, runs the
-               local review agents on the diff
-6. Close     → `mission` close; the next ready stage starts
+4. Evaluate  → the mission's evaluator reviews; if it fails, the COO
+               reflects and advances the round (back to 3)
+5. Verify    → on a pass, the COO re-runs the proof and the real entry
+               point and runs the local review agents on the diff; a
+               finding goes back to 4 as the next round
+6. Close     → `mission` close, once; then claim and spawn the next ready
+               stage
 ```
 
 ### Spec Quality

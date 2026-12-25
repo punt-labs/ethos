@@ -66,9 +66,13 @@ The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.
 4. Spawn each stage's worker (Step 5) once the stages it depends on
-   have passed and their work is merged into the unit's branch. The
-   seeded templates are straight chains, so stages run one after
-   another; parallel work comes from separate units.
+   have passed and their work is merged into the unit's branch. Run
+   `ethos mission claim <stage-mission-id>` just before each spawn:
+   instantiate, unlike `mission` dispatch, does not bind the next spawn
+   to a mission, so without the claim the worker's delegation is not
+   recorded under its stage. `ethos mission release` clears the
+   binding. The seeded templates are straight chains, so stages run
+   one after another; parallel work comes from separate units.
 5. Close each stage's mission (Step 6) before spawning the next.
 
 Use Steps 1–4 below for one-step work. To change one stage's contract

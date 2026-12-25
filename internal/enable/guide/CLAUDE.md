@@ -74,7 +74,11 @@ To start a run:
    (`stage_workers`, `stage_evaluators`), the shared `context` (files to read
    first, rules), the `ticket`, and the time box (`budget_minutes`).
 3. Spawn a stage's worker when every stage it depends on has passed (closed
-   with a pass) and that work is merged into the unit's branch.
+   with a pass) and that work is merged into the unit's branch. Instantiate
+   does not bind a spawn to a mission (`mission` dispatch does), so run
+   `ethos mission claim <stage-mission-id>` just before each stage's spawn;
+   the next agent spawn is then recorded under that mission.
+   `ethos mission release` clears the binding.
 
 The seeded templates are straight chains, so a run's stages go one after
 another; parallel work comes from running several units at once. Two runs
