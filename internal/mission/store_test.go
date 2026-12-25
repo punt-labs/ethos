@@ -6380,3 +6380,40 @@ func TestStore_Abandon_SucceedsAfterDepthRefusalWithNoDisclaim(t *testing.T) {
 	require.NoError(t, err, "a mission whose only delegation never ran must be abandonable with no disclaim")
 	assert.Equal(t, StatusAbandoned, abandoned.Status)
 }
+
+// An archetype file that exists but cannot be parsed must stop validation.
+// Falling back to the embedded archetype of the same name would apply other
+// rules than the ones the file's author wrote, with nothing said.
+func TestStore_ValidateContractRefusesUnusableArchetypeFile(t *testing.T) {
+	root := t.TempDir()
+	writeArchetypeFile(t, root, "report", "name: [unclosed\n")
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+
+	c := newContract("m-2026-12-25-001")
+	c.Type = "report"
+	c.WriteSet = nil
+	err := s.validateContract(c)
+	require.Error(t, err, "a report with no write_set is valid only under the archetype it names")
+	assert.Contains(t, err.Error(), "report")
+	assert.Contains(t, err.Error(), "parsing")
+}
+
+func TestStore_ValidateContractRefusesUnsafeType(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	c := newContract("m-2026-12-25-002")
+	c.Type = "../x"
+	err := s.validateContract(c)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrInvalidName)
+}
+
+// An archetype nobody defines still falls back: a contract keeps the rules
+// its type carried when it was created.
+func TestStore_ValidateContractStillFallsBackWhenArchetypeIsAbsent(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	c := newContract("m-2026-12-25-003")
+	c.Type = "no-such-archetype-anywhere"
+	require.NoError(t, s.validateContract(c))
+}

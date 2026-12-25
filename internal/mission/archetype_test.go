@@ -493,3 +493,67 @@ func TestArchetypeStore_LoadLayer(t *testing.T) {
 		}
 	})
 }
+
+// An archetype file named Report.yaml loaded before the name check existed.
+func TestArchetypeStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
+	global := t.TempDir()
+	writeArchetypeFile(t, global, "Report", reportYAMLForName)
+	s := NewArchetypeStore("", global)
+
+	a, err := s.Load("Report")
+	if err != nil {
+		t.Fatalf("Load(Report): %v", err)
+	}
+	if !a.AllowEmptyWriteSet {
+		t.Errorf("Load(Report) did not read the file")
+	}
+	if !s.Exists("Report") {
+		t.Error("Exists(Report) = false for a file that loads")
+	}
+}
+
+const reportYAMLForName = `name: Report
+description: "Upper-case file name"
+budget_default:
+  rounds: 1
+  reflection_after_each: true
+allow_empty_write_set: true
+`
+
+func TestArchetypeStore_RefusedNameIsNotReportedNotFound(t *testing.T) {
+	s := NewArchetypeStore("", t.TempDir())
+	for _, name := range []string{"", ".", "..", ".hidden", "a/b", `a\b`, "../x", "a\x00b"} {
+		_, _, err := s.LoadLayer(name)
+		if err == nil {
+			t.Errorf("LoadLayer(%q): want an error", name)
+			continue
+		}
+		if !errors.Is(err, ErrInvalidName) {
+			t.Errorf("LoadLayer(%q) = %v, want ErrInvalidName", name, err)
+		}
+		if errors.Is(err, ErrArchetypeNotFound) {
+			t.Errorf("LoadLayer(%q) = %v, must not wrap ErrArchetypeNotFound", name, err)
+		}
+	}
+}
+
+func TestArchetypeStore_ListNamesAllLoad(t *testing.T) {
+	global := t.TempDir()
+	writeArchetypeFile(t, global, "Report", reportYAMLForName)
+	writeArchetypeFile(t, global, ".hidden", reportYAMLForName)
+	writeArchetypeFile(t, global, "implement", implementYAML)
+	s := NewArchetypeStore("", global)
+
+	names, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 {
+		t.Fatalf("List() = %v, want Report and implement only", names)
+	}
+	for _, n := range names {
+		if _, err := s.Load(n); err != nil {
+			t.Errorf("listed %q does not load: %v", n, err)
+		}
+	}
+}

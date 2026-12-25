@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -24,15 +25,38 @@ func PipelineIDValid(s string) bool {
 	return len(s) <= maxPipelineIDLen && pipelineIDPattern.MatchString(s)
 }
 
-// archetypeNamePattern is the slug an archetype name must match before it
-// is joined into a path: the seeded names and every hand-written one
-// satisfy it, and none of ".", "/", "\\" or ".." can.
-var archetypeNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-
-// ArchetypeNameValid reports whether s is a safe archetype name.
-func ArchetypeNameValid(s string) bool {
-	return len(s) <= maxPipelineIDLen && archetypeNamePattern.MatchString(s)
+// checkFileName refuses a name that could leave the directory it is joined
+// onto: empty, "." or "..", a leading dot, a path separator, or NUL. It
+// refuses nothing else, because a file named quick_fix.yaml or Report.yaml
+// is the author's choice and loaded before this check existed. kind
+// ("pipeline", "archetype") only shapes the error text.
+func checkFileName(kind, name string) error {
+	var why string
+	switch {
+	case name == "":
+		why = "name is empty"
+	case name == "." || name == "..":
+		why = "name is a directory reference"
+	case name[0] == '.':
+		why = "name starts with a dot"
+	case strings.ContainsAny(name, "/\\\x00"):
+		why = "name contains a path separator or NUL"
+	default:
+		return nil
+	}
+	return fmt.Errorf("%s %q: %s: %w", kind, name, why, ErrInvalidName)
 }
+
+// ArchetypeNameValid reports whether s is safe to use as an archetype file
+// name; see checkFileName for what that excludes.
+func ArchetypeNameValid(s string) bool {
+	return checkFileName("archetype", s) == nil
+}
+
+// ErrInvalidName is returned when a pipeline or archetype name could not be
+// joined onto its directory safely. It is not ErrPipelineNotFound or
+// ErrArchetypeNotFound: nothing was looked up.
+var ErrInvalidName = errors.New("invalid name")
 
 // validStatuses lists the five allowed Status values.
 var validStatuses = map[string]bool{

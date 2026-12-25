@@ -285,8 +285,15 @@ func (s *Store) validateContract(c *Contract) error {
 		return c.Validate()
 	}
 	if s.archetypes != nil {
-		if arch, err := s.archetypes.Load(c.Type); err == nil {
+		arch, err := s.archetypes.Load(c.Type)
+		switch {
+		case err == nil:
 			return c.ValidateWithArchetype(arch)
+		case !errors.Is(err, ErrArchetypeNotFound):
+			// The archetype file exists (or the name is unsafe) but cannot
+			// be used. Validating against another archetype's rules, or
+			// none, would swap the rules without a word.
+			return fmt.Errorf("archetype %q cannot be used: %w", c.Type, err)
 		}
 	}
 	// No archetype store, or none of its layers knows the type: the
