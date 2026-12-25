@@ -251,11 +251,14 @@ type Inputs struct {
 }
 
 // Budget is the round limit and reflection requirement for the mission.
+// Minutes is the time box the leader gave the worker: advisory, shown by
+// mission show, and never enforced. Zero means none was set.
 //
 // 3.1 stores the field. 3.4 will enforce it via hook.
 type Budget struct {
 	Rounds              int  `yaml:"rounds" json:"rounds"`
 	ReflectionAfterEach bool `yaml:"reflection_after_each" json:"reflection_after_each"`
+	Minutes             int  `yaml:"minutes,omitempty" json:"minutes,omitempty"`
 }
 
 // ShowPayload is the wire shape the CLI `mission show --json` and the

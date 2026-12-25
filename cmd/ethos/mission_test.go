@@ -203,6 +203,7 @@ func resetDispatchFlags() {
 	dispatchTicket = ""
 	dispatchType = "implement"
 	dispatchBudget = 2
+	dispatchBudgetMinutes = 0
 }
 
 // seedEvaluator drops a minimal djb identity (the canonical evaluator
@@ -4486,6 +4487,63 @@ func TestMissionDispatch_JSON(t *testing.T) {
 	assert.Equal(t, got.MissionID, stored.MissionID)
 	assert.Equal(t, "bwk", got.Worker)
 	assert.NotEmpty(t, got.Evaluator.Hash)
+}
+
+// TestMissionDispatch_BudgetMinutes: --budget-minutes sets budget.minutes,
+// the dispatch summary names it, and `mission show` prints it. Without the
+// flag, neither prints a minutes line.
+func TestMissionDispatch_BudgetMinutes(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+
+	plain := captureStdoutE(t, func() error { return runMissionDispatch() })
+	assert.NotContains(t, plain, "minutes")
+
+	dispatchWriteSet = "internal/beta/store.go"
+	dispatchBudgetMinutes = 45
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	assert.Contains(t, out, "minutes=45")
+
+	ids, err := missionStore().List()
+	require.NoError(t, err)
+	require.Len(t, ids, 2)
+	var withMinutes, without string
+	for _, id := range ids {
+		c, lerr := missionStore().Load(id)
+		require.NoError(t, lerr)
+		if c.Budget.Minutes == 45 {
+			withMinutes = id
+		} else {
+			without = id
+			assert.Zero(t, c.Budget.Minutes)
+		}
+	}
+	require.NotEmpty(t, withMinutes)
+	require.NotEmpty(t, without)
+
+	shown := captureStdoutE(t, func() error { return runMissionShow(withMinutes) })
+	assert.Regexp(t, `Minutes:\s+45`, shown)
+	shown = captureStdoutE(t, func() error { return runMissionShow(without) })
+	assert.NotContains(t, shown, "Minutes:")
+}
+
+func TestMissionDispatch_RejectsNegativeBudgetMinutes(t *testing.T) {
+	missionTestEnv(t)
+	dispatchWorker = "bwk"
+	dispatchEvaluator = "djb"
+	dispatchWriteSet = "internal/alpha/store.go"
+	dispatchCriteria = []string{"make check passes"}
+	dispatchBudgetMinutes = -3
+
+	err := runMissionDispatch()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--budget-minutes")
+	ids, lerr := missionStore().List()
+	require.NoError(t, lerr)
+	assert.Empty(t, ids)
 }
 
 // --- Phase 4: active-mission sidecar (ethos-620t) ---

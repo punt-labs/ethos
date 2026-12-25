@@ -666,6 +666,8 @@ var (
 	dispatchTicket      string
 	dispatchType        string
 	dispatchBudget      int
+
+	dispatchBudgetMinutes int
 )
 
 var missionDispatchCmd = &cobra.Command{
@@ -966,6 +968,7 @@ func init() {
 	missionDispatchCmd.Flags().StringVar(&dispatchTicket, "ticket", "", "Ticket/bead ID")
 	missionDispatchCmd.Flags().StringVar(&dispatchType, "type", mission.DefaultDispatchType, "Archetype type")
 	missionDispatchCmd.Flags().IntVar(&dispatchBudget, "budget", mission.DefaultDispatchBudget, "Round budget")
+	missionDispatchCmd.Flags().IntVar(&dispatchBudgetMinutes, "budget-minutes", 0, "Time box in minutes (positive; recorded and shown, not enforced)")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -2210,6 +2213,9 @@ func runMissionDispatch() error {
 	if len(dispatchCriteria) == 0 {
 		return fmt.Errorf("mission dispatch: --criteria is required")
 	}
+	if dispatchBudgetMinutes < 0 {
+		return fmt.Errorf("mission dispatch: --budget-minutes %d must be positive", dispatchBudgetMinutes)
+	}
 
 	leader, err := resolveLeader()
 	if err != nil {
@@ -2226,6 +2232,8 @@ func runMissionDispatch() error {
 		Type:        dispatchType,
 		Ticket:      dispatchTicket,
 		Budget:      dispatchBudget,
+
+		BudgetMinutes: dispatchBudgetMinutes,
 	}
 
 	ms := missionStoreForCreate()
@@ -2245,9 +2253,13 @@ func runMissionDispatch() error {
 		printJSON(&c)
 		return nil
 	}
-	fmt.Printf("dispatched: %s worker=%s evaluator=%s write_set=%d criteria=%d budget=%d\n",
+	fmt.Printf("dispatched: %s worker=%s evaluator=%s write_set=%d criteria=%d budget=%d",
 		c.MissionID, c.Worker, c.Evaluator.Handle,
 		len(c.WriteSet), len(c.SuccessCriteria), c.Budget.Rounds)
+	if c.Budget.Minutes > 0 {
+		fmt.Printf(" minutes=%d", c.Budget.Minutes)
+	}
+	fmt.Println()
 	return nil
 }
 
@@ -2623,6 +2635,9 @@ func printContract(c *mission.Contract) {
 	}
 	fmt.Fprintf(tw, "Budget:\t%d round(s), reflection_after_each=%t\n",
 		c.Budget.Rounds, c.Budget.ReflectionAfterEach)
+	if c.Budget.Minutes > 0 {
+		fmt.Fprintf(tw, "Minutes:\t%d\n", c.Budget.Minutes)
+	}
 	fmt.Fprintf(tw, "Round:\t%d of %d\n", c.CurrentRound, c.Budget.Rounds)
 	if err := tw.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission show: %v\n", err)

@@ -29,6 +29,9 @@ type DispatchSpec struct {
 	Type        string
 	Ticket      string
 	Budget      int
+
+	// BudgetMinutes is the optional time box; zero leaves it unset.
+	BudgetMinutes int
 }
 
 // Validate reports the first required field the spec lacks. The CLI checks
@@ -43,6 +46,9 @@ func (d DispatchSpec) Validate() error {
 		return fmt.Errorf("write_set is required")
 	case len(d.Criteria) == 0:
 		return fmt.Errorf("criteria is required")
+	}
+	if d.BudgetMinutes < 0 {
+		return fmt.Errorf("budget_minutes %d must be positive", d.BudgetMinutes)
 	}
 	if d.Type != "" {
 		if err := checkFileName("type", d.Type); err != nil {
@@ -71,7 +77,7 @@ func (d DispatchSpec) Contract() Contract {
 		Context:         d.Context,
 		Type:            d.Type,
 		Inputs:          Inputs{Ticket: d.Ticket},
-		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true},
+		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true, Minutes: d.BudgetMinutes},
 	}
 }
 

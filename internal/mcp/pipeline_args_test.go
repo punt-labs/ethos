@@ -1,9 +1,12 @@
 package mcp
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/punt-labs/ethos/v4/internal/mission"
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/stretchr/testify/assert"
@@ -52,6 +55,39 @@ func pipelineFixtureWith(t *testing.T, files map[string]string) (*Handler, *clie
 	}
 	h := testHandlerWithMissions(t)
 	return h, pipelineClient(t, h)
+}
+
+// TestMissionTool_DispatchBudgetMinutes: budget_minutes is stored as
+// budget.minutes and survives a reload.
+func TestMissionTool_DispatchBudgetMinutes(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"budget_minutes": 45}))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, 45, got.Budget.Minutes)
+	assert.Equal(t, mission.DefaultDispatchBudget, got.Budget.Rounds, "rounds keep their default")
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, 45, stored.Budget.Minutes)
+
+	text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{"write_set": []any{"other/"}}))
+	require.False(t, isErr, text)
+	assert.NotContains(t, text, `"minutes"`, "an unset time box is not written")
+}
+
+func TestMissionTool_DispatchRejectsBadBudgetMinutes(t *testing.T) {
+	for name, val := range map[string]any{"string": "30", "fraction": 1.5, "negative": -5} {
+		t.Run(name, func(t *testing.T) {
+			h, c := pipelineFixture(t)
+			text, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"budget_minutes": val}))
+			assert.True(t, isErr, text)
+			assert.Contains(t, text, "budget_minutes")
+			ids, err := h.missionStore.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids)
+		})
+	}
 }
 
 // TestPipelineTool_LaterStageInvalidCreatesNothing: a contract the store

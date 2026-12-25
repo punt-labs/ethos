@@ -1513,6 +1513,9 @@ func writeMissionFields(ctx *strings.Builder, c map[string]any) {
 		// real (and invalid) value.
 		if roundsOK && rounds >= 1 && rounds <= 10 {
 			fmt.Fprintf(tw, "Budget:\t%d round(s), reflection_after_each=%t\n", int(rounds), reflect)
+			if minutes, ok := budget["minutes"].(float64); ok && minutes >= 1 {
+				fmt.Fprintf(tw, "Minutes:\t%d\n", int(minutes))
+			}
 			// 3.4: render the current round so the operator can see
 			// progress at a glance. The current_round field is only
 			// present on 3.4+ contracts; pre-3.4 missions decode it
