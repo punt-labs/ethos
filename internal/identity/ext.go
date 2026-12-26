@@ -68,7 +68,7 @@ type OverlayConflictError struct {
 }
 
 func (e *OverlayConflictError) Error() string {
-	return fmt.Sprintf("divergent local extension overlays at %s and %s; the storage upgrade keeps the one in the local zone and deletes the legacy copy", e.Legacy, e.Local)
+	return fmt.Sprintf("divergent local extension overlays at %s and %s; the storage upgrade merges keys only the legacy copy holds into the local-zone copy, whose values win, then deletes the legacy copy; when the two together exceed %d keys it cannot, so remove keys from one copy", e.Legacy, e.Local, MaxKeysPerNS)
 }
 
 // readLocalNamespace permits compatibility reads only. Writers never copy or
@@ -115,7 +115,7 @@ func (s *Store) prepareExtWrite(handle, namespace string, local bool) error {
 		// create divergence or resurrect deleted keys on the next read.
 		legacy := s.legacyExtLocalPath(handle, namespace)
 		if _, err := os.Lstat(legacy); err == nil {
-			return fmt.Errorf("legacy local overlay at %s is not in the local zone yet; the storage upgrade moves it to %s, and writes resume once it has", legacy, s.extLocalPath(handle, namespace))
+			return fmt.Errorf("legacy local overlay at %s is not in the local zone yet; the storage upgrade moves or merges it into %s, and writes resume once it has (if the upgrade log reports this namespace as left in place, fix what it names first)", legacy, s.extLocalPath(handle, namespace))
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("examining legacy local overlay: %w", err)
 		}

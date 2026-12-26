@@ -7,11 +7,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // OverlayMove records one legacy overlay RelocateLegacyOverlays dealt with.
-// Kept is true when the local destination already existed, so the legacy copy
-// was deleted instead of moved. Neither path's contents are ever reported.
+// Kept is true when the local destination already existed, so the legacy
+// copy's unique keys were merged into it and the legacy copy deleted instead
+// of moved. Neither path's values are ever reported.
 type OverlayMove struct {
 	Handle    string
 	Namespace string
@@ -21,9 +24,10 @@ type OverlayMove struct {
 	// Replaced is true when the local copy held no keys and the legacy file
 	// was moved over it.
 	Replaced bool
-	// Dropped names the legacy keys the kept local copy does not carry. Their
-	// values are lost; they are never reported.
-	Dropped []string
+	// Merged names the legacy keys copied into the kept local copy because it
+	// did not carry them, so deleting the legacy copy loses no value. The kept
+	// copy's value wins every key both copies hold. Values are never reported.
+	Merged []string
 }
 
 // OverlayResidual names an overlay that cannot be relocated and was left in
@@ -35,12 +39,15 @@ type OverlayResidual struct {
 
 // RelocateLegacyOverlays moves every repository overlay still in its pre-DES-079
 // sibling location (<handle>.ext/<ns>.local.yaml beside the identity) to the
-// local zone. When the local destination exists and parses it wins and the
-// legacy copy is deleted; when it does not parse both files stay and the pair
-// is reported as a residual. A refused (symlinked) legacy overlay is a residual
-// too. Each handle is handled under its identity lock; a handle whose lock
-// is held elsewhere is skipped and reported through busy. The merged identity is
-// never read or written: file bytes move as they are.
+// local zone. When the local destination exists and parses, every key only the
+// legacy copy holds is written into it (its own value wins a shared key), and
+// only then is the legacy copy deleted; when either does not parse, or the
+// union would exceed MaxKeysPerNS, both files stay and the pair is reported as
+// a residual. A refused (symlinked) legacy overlay is a residual too. Each
+// handle is handled under its identity lock; a handle whose lock is held
+// elsewhere is skipped and reported through busy. The merged identity is never
+// read or written. A moved file keeps its bytes; a merged one is re-encoded,
+// so its comments and key order are not kept.
 //
 // It returns the moves applied so far together with the first error.
 func (s *Store) RelocateLegacyOverlays() (moves []OverlayMove, residuals []OverlayResidual, busy bool, err error) {
@@ -174,17 +181,53 @@ func (s *Store) relocateOverlay(handle, namespace string) (m *OverlayMove, reaso
 			}
 			return m, "", nil
 		}
+		var missing []string
+		for k, v := range old {
+			if _, ok := kept[k]; ok {
+				continue
+			}
+			// A key or value ExtSet would refuse is never copied, and never
+			// named: a malformed key may itself be a pasted secret.
+			if validateExtWrite(namespace, k, v) != nil {
+				return nil, "legacy overlay holds a key or value that is not valid in an extension; both kept until it is corrected or removed", nil
+			}
+			missing = append(missing, k)
+		}
+		if len(kept)+len(missing) > MaxKeysPerNS {
+			return nil, fmt.Sprintf("the legacy and local overlays together hold more than %d keys; both kept, and the namespace cannot be read until keys are removed from one copy so the two fit together, or the legacy copy is deleted", MaxKeysPerNS), nil
+		}
+		sort.Strings(missing)
 		m.Kept = true
-		for k := range old {
-			if _, ok := kept[k]; !ok {
-				m.Dropped = append(m.Dropped, k)
+		m.Merged = missing
+		// The legacy copy is deleted only once every key it alone holds is in the
+		// kept copy; a merge that fails before landing leaves both in place.
+		var unconfirmed error
+		if len(missing) > 0 {
+			for _, k := range missing {
+				kept[k] = old[k]
+			}
+			data, err := yaml.Marshal(kept)
+			if err != nil {
+				return nil, "", fmt.Errorf("marshaling merged overlay %s: %w", local, err)
+			}
+			if err := s.writeFile(local, data, false); err != nil {
+				var pub *PublicationError
+				if !errors.As(err, &pub) {
+					return nil, "", fmt.Errorf("merging legacy overlay keys into %s: %w", local, err)
+				}
+				// The merged copy is renamed into place; only its durability is
+				// unconfirmed. Finish the delete so the two never stay divergent.
+				unconfirmed = err
 			}
 		}
-		sort.Strings(m.Dropped)
 		if err := s.removeFile(legacy); err != nil {
+			var pub *PublicationError
+			if errors.As(err, &pub) {
+				return m, "", err // deleted; only its durability is unconfirmed
+			}
 			return nil, "", fmt.Errorf("deleting legacy overlay %s: %w", legacy, err)
 		}
-		return m, "", nil
+		return m, "", unconfirmed
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, "", fmt.Errorf("examining overlay %s: %w", local, err)
 	}

@@ -583,9 +583,11 @@ overlays. This is Git exclusion, not a vault: merged values can reach model
 context (DES-057).
 
 An old repository sibling `<namespace>.local.yaml` overlay is moved into S's
-local destination above automatically, preserving every credential. When an
-overlay exists in both the old and the new location, the new one is kept and the
-old one is deleted. Do not print values or put the merged identity into the
+local destination above automatically, keeping every key. When an overlay
+exists in both the old and the new location, keys only the old one holds are
+copied into the new one, the new value wins every key both hold, and the old one
+is deleted. If the two together exceed the namespace key limit, both stay and
+the namespace cannot be read until keys are removed from one. Do not print values or put the merged identity into the
 tracked base. Global overlays are unchanged.
 
 ### MCP Tools

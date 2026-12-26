@@ -455,10 +455,13 @@ current hooks, not record-tree ignore exceptions.
 
 **Private overlays.** A repository sibling
 `S/.punt-labs/ethos/identities/<handle>.ext/<ns>.local.yaml` is moved under
-`S/.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml`, with all
-credentials preserved. When both exist the new one is kept and the old one is
-deleted. A merged identity is never serialized into the base, and credentials
-are never printed in diagnostics. Global overlay locations are unchanged.
+`S/.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml`, with every
+key kept. When both exist, keys only the old copy holds are copied into the new
+one, the new value wins every key both hold, and only then is the old copy
+deleted. If the two together would exceed the namespace key limit, both stay,
+the namespace is reported, and it cannot be read until keys are removed from one
+copy. A merged identity is never serialized into the base, and credentials are
+never printed in diagnostics. Global overlay locations are unchanged.
 
 Repository overlay handling preserves base-only writes, per-key local precedence,
 namespace limits, source-layer selection and read-only bundles. Direct base-file
