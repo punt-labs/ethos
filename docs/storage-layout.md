@@ -457,8 +457,9 @@ current hooks, not record-tree ignore exceptions.
 `S/.punt-labs/ethos/identities/<handle>.ext/<ns>.local.yaml` is moved under
 `S/.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml`, with every
 key kept. When both exist, keys only the old copy holds are copied into the new
-one, the new value wins every key both hold, and only then is the old copy
-deleted. If the two together would exceed the namespace key limit, both stay,
+one, the new value wins every key both hold, and only once the new copy is
+confirmed durable is the old copy deleted; until then both stay, the namespace
+is reported, and `ethos doctor` retries. If the two together would exceed the namespace key limit, both stay,
 the namespace is reported, and it cannot be read until keys are removed from one
 copy. A merged identity is never serialized into the base, and credentials are
 never printed in diagnostics. Global overlay locations are unchanged.

@@ -199,9 +199,9 @@ func (s *Store) relocateOverlay(handle, namespace string) (m *OverlayMove, reaso
 		sort.Strings(missing)
 		m.Kept = true
 		m.Merged = missing
-		// The legacy copy is deleted only once every key it alone holds is in the
-		// kept copy; a merge that fails before landing leaves both in place.
-		var unconfirmed error
+		// The legacy copy is deleted only once every key it alone holds is durably
+		// in the kept copy. Anything short of that keeps it and reports a
+		// residual, so the upgrade is retried rather than stamped done.
 		if len(missing) > 0 {
 			for _, k := range missing {
 				kept[k] = old[k]
@@ -215,10 +215,13 @@ func (s *Store) relocateOverlay(handle, namespace string) (m *OverlayMove, reaso
 				if !errors.As(err, &pub) {
 					return nil, "", fmt.Errorf("merging legacy overlay keys into %s: %w", local, err)
 				}
-				// The merged copy is renamed into place; only its durability is
-				// unconfirmed. Finish the delete so the two never stay divergent.
-				unconfirmed = err
+				return nil, "merged keys " + strings.Join(missing, ", ") + " into the local copy but could not confirm it is durable; legacy copy kept until it is", nil
 			}
+		}
+		// A copy merged by an earlier run whose durability was unconfirmed is
+		// confirmed here, before the only other copy of its keys goes.
+		if err := s.confirmPublication(local); err != nil {
+			return nil, "could not confirm the local copy is durable; legacy copy kept until it is", nil
 		}
 		if err := s.removeFile(legacy); err != nil {
 			var pub *PublicationError
@@ -227,7 +230,7 @@ func (s *Store) relocateOverlay(handle, namespace string) (m *OverlayMove, reaso
 			}
 			return nil, "", fmt.Errorf("deleting legacy overlay %s: %w", legacy, err)
 		}
-		return m, "", unconfirmed
+		return m, "", nil
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, "", fmt.Errorf("examining overlay %s: %w", local, err)
 	}

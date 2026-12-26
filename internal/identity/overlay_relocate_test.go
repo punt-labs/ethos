@@ -43,10 +43,7 @@ func TestRelocateLegacyOverlaysUnreadableLocalKeepsLegacy(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "vox")
 	local := s.extLocalPath("test", "vox")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("voice: x\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("{{{ not yaml"), 0o600))
+	writeOverlayPair(t, legacy, local, "voice: x\n", "{{{ not yaml")
 
 	moves, residuals, busy, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -65,10 +62,7 @@ func TestRelocateLegacyOverlaysReadableLocalDeletesLegacy(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "vox")
 	local := s.extLocalPath("test", "vox")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("voice: old\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("voice: new\n"), 0o600))
+	writeOverlayPair(t, legacy, local, "voice: old\n", "voice: new\n")
 
 	moves, residuals, _, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -87,10 +81,7 @@ func TestRelocateLegacyOverlaysKeepsLegacyOnlyKeys(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "beadle")
 	local := s.extLocalPath("test", "beadle")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("password: old-only\nuser: old\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("user: new\n"), 0o600))
+	writeOverlayPair(t, legacy, local, "password: old-only\nuser: old\n", "user: new\n")
 
 	moves, residuals, _, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -118,10 +109,7 @@ func TestRelocateLegacyOverlaysMergeOverKeyLimitKeepsLegacy(t *testing.T) {
 		fmt.Fprintf(&kept, "k%d: v\n", i)
 	}
 	old.WriteString("extra: secret\n")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte(old.String()), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte(kept.String()), 0o600))
+	writeOverlayPair(t, legacy, local, old.String(), kept.String())
 
 	moves, residuals, _, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -144,10 +132,7 @@ func TestRelocateLegacyOverlaysMergeAtKeyLimitMerges(t *testing.T) {
 	for i := range MaxKeysPerNS - 1 {
 		fmt.Fprintf(&kept, "k%d: v\n", i)
 	}
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("extra: secret\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte(kept.String()), 0o600))
+	writeOverlayPair(t, legacy, local, "extra: secret\n", kept.String())
 
 	moves, residuals, _, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -166,10 +151,7 @@ func TestRelocateLegacyOverlaysMergeWriteFailureKeepsLegacy(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "beadle")
 	local := s.extLocalPath("test", "beadle")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("password: old-only\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("user: new\n"), 0o600))
+	writeOverlayPair(t, legacy, local, "password: old-only\n", "user: new\n")
 	s.rename = func(string, string) error { return errors.New("injected rename failure") }
 
 	moves, _, _, err := s.RelocateLegacyOverlays()
@@ -183,27 +165,41 @@ func TestRelocateLegacyOverlaysMergeWriteFailureKeepsLegacy(t *testing.T) {
 	assert.Equal(t, "user: new\n", string(got))
 }
 
-// A merge that lands but cannot be confirmed durable still finishes the delete
-// and reports the merged keys, so the two copies never stay divergent.
-func TestRelocateLegacyOverlaysMergeUnconfirmedReportsKeys(t *testing.T) {
+// A merge that lands but cannot be confirmed durable keeps the legacy copy, the
+// only durable copy of its keys, and reports a residual naming the merged keys.
+// The retry confirms the local copy before it deletes the legacy one.
+func TestRelocateLegacyOverlaysMergeUnconfirmedKeepsLegacyUntilRetry(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "beadle")
 	local := s.extLocalPath("test", "beadle")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("password: old-only\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("user: new\n"), 0o600))
+	writeOverlayPair(t, legacy, local, "password: old-only\n", "user: new\n")
 	s.syncDir = func(string) error { return errors.New("injected directory sync failure") }
 
-	moves, _, _, err := s.RelocateLegacyOverlays()
-	var pub *PublicationError
-	require.ErrorAs(t, err, &pub)
+	moves, residuals, _, err := s.RelocateLegacyOverlays()
+	require.NoError(t, err)
+	assert.Empty(t, moves)
+	require.Len(t, residuals, 1)
+	assert.Contains(t, residuals[0].Reason, "password")
+	assert.NotContains(t, residuals[0].Reason, "old-only")
+	assert.FileExists(t, legacy, "the only durable copy of the merged keys stays")
+
+	// Still unconfirmed on the retry: nothing is deleted.
+	moves, residuals, _, err = s.RelocateLegacyOverlays()
+	require.NoError(t, err)
+	assert.Empty(t, moves)
+	require.Len(t, residuals, 1)
+	assert.FileExists(t, legacy)
+
+	s.syncDir = nil
+	moves, residuals, _, err = s.RelocateLegacyOverlays()
+	require.NoError(t, err)
+	assert.Empty(t, residuals)
 	require.Len(t, moves, 1)
-	assert.Equal(t, []string{"password"}, moves[0].Merged)
+	assert.True(t, moves[0].Kept)
 	assert.NoFileExists(t, legacy)
 	got, rerr := s.readExtFile(local)
 	require.NoError(t, rerr)
-	assert.Equal(t, "old-only", got["password"])
+	assert.Equal(t, map[string]string{"user": "new", "password": "old-only"}, got)
 }
 
 // A legacy key that is not a valid extension key is never copied or named, and
@@ -212,10 +208,7 @@ func TestRelocateLegacyOverlaysInvalidLegacyKeyKeepsBoth(t *testing.T) {
 	s, _ := repositoryIdentityStore(t, layout.RecordBlame)
 	legacy := s.legacyExtLocalPath("test", "beadle")
 	local := s.extLocalPath("test", "beadle")
-	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
-	require.NoError(t, os.WriteFile(legacy, []byte("\"sk live PASTEDTOKEN\": x\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
-	require.NoError(t, os.WriteFile(local, []byte("user: new\n"), 0o600))
+	writeOverlayPair(t, legacy, local, "\"sk live PASTEDTOKEN\": x\n", "user: new\n")
 
 	moves, residuals, _, err := s.RelocateLegacyOverlays()
 	require.NoError(t, err)
@@ -268,4 +261,13 @@ func TestRelocateLegacyOverlaysGlobalStoreIsNoOp(t *testing.T) {
 	assert.False(t, busy)
 	assert.Empty(t, moves)
 	assert.Empty(t, residuals)
+}
+
+// writeOverlayPair plants a legacy overlay and its local-zone copy.
+func writeOverlayPair(t *testing.T, legacy, local, legacyData, localData string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o700))
+	require.NoError(t, os.WriteFile(legacy, []byte(legacyData), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o700))
+	require.NoError(t, os.WriteFile(local, []byte(localData), 0o600))
 }
