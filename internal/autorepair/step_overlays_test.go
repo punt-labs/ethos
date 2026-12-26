@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/layout"
@@ -288,22 +289,30 @@ func TestOverlaysStepEmptyNewOverlayKeepsLegacyValues(t *testing.T) {
 	}
 }
 
-// The new copy wins a conflict; every key it drops is named in the log, never
-// its value.
-func TestOverlaysStepPartialOverlapLogsDroppedKeys(t *testing.T) {
+// The new copy wins a conflict; every key only the old copy holds is merged
+// into it, so no credential is lost. The log names each merged key, never its
+// value.
+func TestOverlaysStepPartialOverlapMergesLegacyOnlyKeys(t *testing.T) {
 	tr := overlayCopy(t, "damage/overlay-both-locations")
 	_, legacy, local := overlayPaths(tr)
-	s81113Write(t, legacy, "api_key: sk-DROPPEDVALUE1\ntoken: tok-DROPPEDVALUE2\nvoice: kept-legacy\n")
+	s81113Write(t, legacy, "api_key: sk-MERGEDVALUE1\ntoken: tok-MERGEDVALUE2\nvoice: kept-legacy\n")
 	s81113Write(t, local, "voice: newer\n")
 
 	s81113Run(t, "overlays", tr.Env(t))
-	assert.Equal(t, "voice: newer\n", string(s81113Read(t, local)))
+	var merged map[string]string
+	require.NoError(t, yaml.Unmarshal(s81113Read(t, local), &merged))
+	assert.Equal(t, map[string]string{
+		"api_key": "sk-MERGEDVALUE1",
+		"token":   "tok-MERGEDVALUE2",
+		"voice":   "newer",
+	}, merged)
+	assert.NoFileExists(t, legacy)
 	var got []string
 	for _, e := range tr.Log.entries {
 		line := e.step + " " + e.action + " " + fmt.Sprint(e.paths) + " " + fmt.Sprint(e.err)
-		assert.NotContains(t, line, "DROPPEDVALUE")
+		assert.NotContains(t, line, "MERGEDVALUE")
 		assert.NotContains(t, line, "kept-legacy")
-		if e.action == "drop-superseded" {
+		if e.action == "merge-legacy-key" {
 			got = append(got, e.paths[0])
 		}
 	}

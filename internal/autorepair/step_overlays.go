@@ -17,7 +17,9 @@ func init() {
 
 // runOverlays moves repository identity overlays from their pre-DES-079
 // location beside the identity to the local zone. A destination that already
-// exists wins and the old copy is deleted. Only paths are logged, never values.
+// exists wins every key both copies hold; keys only the old copy holds are
+// copied into it before the old copy is deleted. Only paths and key names are
+// logged, never values.
 func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 	if err := ctx.Err(); err != nil {
 		return Outcome{Deferred: true}, nil
@@ -56,8 +58,8 @@ func runOverlays(ctx context.Context, env Env) (Outcome, error) {
 			action = "delete-superseded"
 		}
 		env.Log.Logf("overlays", action, []string{m.Legacy, m.Local}, nil)
-		for _, k := range m.Dropped {
-			env.Log.Logf("overlays", "drop-superseded", []string{m.Handle + "/" + m.Namespace + "/" + k}, nil)
+		for _, k := range m.Merged {
+			env.Log.Logf("overlays", "merge-legacy-key", []string{m.Handle + "/" + m.Namespace + "/" + k}, nil)
 		}
 	}
 	out := Outcome{Items: len(moves), Deferred: busy}

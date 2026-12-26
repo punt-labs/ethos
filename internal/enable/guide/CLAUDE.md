@@ -168,8 +168,10 @@ backstop: contracts and commands must not contain credentials.
   ordinary writes remain base-only. Overlays are not a vault and may reach
   model context. Global overlay layout is unchanged.
   An old repository sibling is moved into the local destination by ethos
-  itself, preserving all credentials; when both exist the new one is kept and
-  the old one deleted.
+  itself, keeping every key. When both exist, keys only the old copy holds
+  are copied into the new one, the new value wins every shared key, and the
+  old copy is deleted. If the two together exceed the namespace key limit,
+  both stay and the namespace cannot be read until keys are removed from one.
   Never serialize the merged identity into the base or print credentials.
 - Worker files, including `MISSION_ARTIFACTS_DIR`, target local scratch, not
   the tracked delegation directory. Ethos does not automatically move, export

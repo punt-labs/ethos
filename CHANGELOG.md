@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The storage upgrade no longer loses credentials when a repository overlay
+  exists in both its old and new location. Keys only the old copy holds are
+  copied into the new one (whose values win a shared key) before the old copy
+  is deleted. Invalid legacy keys and unions over the namespace key limit leave
+  both copies in place and are reported, never named or printed.
+
 ## [5.6.0] - 2026-12-25
 
 ### Added
