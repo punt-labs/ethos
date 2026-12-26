@@ -1,0 +1,2223 @@
+schema_version: 1
+branch_head: dbf8841e7e73f4a33718ce71753a60a161bfff13
+base: 67b9b84544eba67e809664707772aa27fc9ed9ed
+missions:
+    - m-2026-12-25-011
+associations:
+    - mission: m-2026-12-25-011
+      delegation: d-2026-12-25-050
+    - mission: m-2026-12-25-011
+      delegation: d-2026-12-25-051
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-25-011/contract.yaml
+      sha256: ab8b82e78e6b39971b2222a00a3610ac5f49d221829dedce547ba72d683c8884
+    - path: .punt-labs/ethos/missions/m-2026-12-25-011/corrections.yaml
+      sha256: 4f8df508d64a0b6bed53cbc402ac306a029bd8c5749719ed0db596101ef8945d
+    - path: .punt-labs/ethos/missions/m-2026-12-25-011/delegations/d-2026-12-25-050/record.yaml
+      sha256: 366736b4fe51c1b686bcd900598d89e453e1d66b0cf0e75ad8a76a937ecb5b75
+    - path: .punt-labs/ethos/missions/m-2026-12-25-011/delegations/d-2026-12-25-051/record.yaml
+      sha256: 089a811bee57b93dbe1bf433a8609600c98a8f3823fb3dc62ff0cd89184a4a2f
+    - path: .punt-labs/ethos/missions/m-2026-12-25-011/results.yaml
+      sha256: 9b348b7adc75fc6deb4105e0a6d26547df979d369c12b39af737c5ffb35a622c
+summaries:
+    - mission: m-2026-12-25-011
+      sha256: 72ee31e1e042e06027ba80a422da0c4240f3310d6db617d55dfe74484305c651
+sources:
+    - path: CHANGELOG.md
+      blob: 7da1eb977cf68c369442eba253591d8e5e7f07b2
+      ranges:
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: CHANGELOG.md
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: DESIGN.md
+      blob: 6e2f187ccbd659f211b88c91703d523c8c60fbb5
+      ranges:
+        - start: 14790
+          end: 14790
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: DESIGN.md
+            line: 14790
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14828
+          end: 14828
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: DESIGN.md
+            line: 14828
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/agent-guide.md
+      blob: 64364eaa284771fbf8fd2def591f07f0cf5a653e
+      ranges:
+        - start: 586
+          end: 586
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/agent-guide.md
+            line: 586
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 587
+          end: 587
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/agent-guide.md
+            line: 587
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 588
+          end: 588
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/agent-guide.md
+            line: 588
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 589
+          end: 589
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/agent-guide.md
+            line: 589
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 590
+          end: 590
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/agent-guide.md
+            line: 590
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/storage-layout.md
+      blob: e585f716b768b3e67ac556444b06387469a0b009
+      ranges:
+        - start: 458
+          end: 458
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 458
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 459
+          end: 459
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 459
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 460
+          end: 460
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 460
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 461
+          end: 461
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 461
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 462
+          end: 462
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 462
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 463
+          end: 463
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 463
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 464
+          end: 464
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 464
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 465
+          end: 465
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: docs/storage-layout.md
+            line: 465
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/autorepair/step_overlays.go
+      blob: 497285943b9568b96f43e12b947703224184210c
+      ranges:
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays.go
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/autorepair/step_overlays_test.go
+      blob: 9b07e45dece7a08ea9af3da0f702831c4bd22348
+      ranges:
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 292
+          end: 292
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 292
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 293
+          end: 293
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 293
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 294
+          end: 294
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 294
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 295
+          end: 295
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 295
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 298
+          end: 298
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 298
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 302
+          end: 302
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 302
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 303
+          end: 303
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 303
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 304
+          end: 304
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 304
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 305
+          end: 305
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 305
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 306
+          end: 306
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 306
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 307
+          end: 307
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 307
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 308
+          end: 308
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 308
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 309
+          end: 309
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 309
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 313
+          end: 313
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 313
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 315
+          end: 315
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/autorepair/step_overlays_test.go
+            line: 315
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/enable/guide/CLAUDE.md
+      blob: 29c03cd96312e233cfaf1bb60b46d59a442a61b9
+      ranges:
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/enable/guide/CLAUDE.md
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/enable/guide/CLAUDE.md
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/enable/guide/CLAUDE.md
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/enable/guide/CLAUDE.md
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/identity/ext.go
+      blob: 0600d6e9f5e87070ade1663ca28b28b63fc5aea4
+      ranges:
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/ext.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/ext.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/identity/overlay_relocate.go
+      blob: b9da20450e90850ce4732c3e6f61163cee6eb62b
+      ranges:
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 212
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 213
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 214
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 215
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 217
+          end: 217
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 217
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 218
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 224
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 225
+          end: 225
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 225
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 227
+          end: 227
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 227
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 228
+          end: 228
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 228
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 229
+          end: 229
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 229
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 230
+          end: 230
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate.go
+            line: 230
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/identity/overlay_relocate_test.go
+      blob: 90491d973e99384b96123fc649d6e589cdd9b9b8
+      ranges:
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 163
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 176
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 177
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 212
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 213
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 214
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 215
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 217
+          end: 217
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 217
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 218
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 219
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 220
+          end: 220
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 220
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 265
+          end: 265
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 265
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 266
+          end: 266
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 266
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 267
+          end: 267
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 267
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 268
+          end: 268
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 268
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 269
+          end: 269
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 269
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 270
+          end: 270
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 270
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 271
+          end: 271
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 271
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 272
+          end: 272
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 272
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 273
+          end: 273
+          candidates: []
+          evidence:
+            commit: dbf8841e7e73f4a33718ce71753a60a161bfff13
+            path: internal/identity/overlay_relocate_test.go
+            line: 273
+          unknown: branch trailers do not establish one selected mission/delegation tuple

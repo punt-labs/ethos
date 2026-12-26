@@ -1,0 +1,10 @@
+id: d-2026-12-25-051
+tier: B
+mission: m-2026-12-25-011
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: invariant-completeness-reviewer
+created_at: "2026-12-25T15:27:11Z"
+closed_at: "2026-12-25T15:30:00Z"
+verdict: pass
+prompt_hash: 44839296aa808677fa4a812716b9a315aebc643b815e2ae46fca216c4c514da1
+bound_via: active_mission_sidecar_claim

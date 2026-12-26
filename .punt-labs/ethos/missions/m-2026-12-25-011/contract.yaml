@@ -1,0 +1,37 @@
+mission_id: m-2026-12-25-011
+status: closed
+type: design
+created_at: "2026-12-25T15:17:54Z"
+updated_at: "2026-12-25T15:30:00Z"
+closed_at: "2026-12-25T15:30:00Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-25T15:17:54Z"
+    hash: 4f19e7af8f9ecc8b31e4795d2db5b96c849831ddf97772ed2319d6eacef57590
+inputs:
+    ticket: PL-2521
+write_set:
+    - README.md
+    - docs/user-guide.md
+success_criteria:
+    - 'README.md follows punt-kit standards/readme.md: section order, tone, one command per copy-paste block, Description of 2-4 sentences'
+    - README has a Mermaid diagram of the Ethos concepts (identity, role, team, pipeline, mission contract, worker, evaluator, delegation, audit trail, commit trailers) that renders on GitHub
+    - Every example in the README is real output from the installed 5.6.0 binary
+    - Detail removed from the README is in docs/user-guide.md or an existing doc, and the README links to it
+    - markdownlint passes; a Qodo local review and dna's review find no open issues
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: ed9ad7ed764cc10df655104f13a02f0b
+          round: 1
+          created_at: "2026-12-25T15:27:26Z"
+          author: claude
+          recommendation: continue
+context: Worktree .claude/worktrees/readme, branch docs/readme-for-users. Jim asked for a user-facing README with a concepts diagram; detailed guide content moves to docs. Read punt-kit/standards/readme.md first.

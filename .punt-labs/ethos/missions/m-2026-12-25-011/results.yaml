@@ -1,0 +1,56 @@
+results:
+    - mission: m-2026-12-25-011
+      round: 1
+      created_at: "2026-12-25T15:27:21Z"
+      author: claude
+      verdict: pass
+      confidence: 0.7
+      files_changed:
+        - path: README.md
+          added: 166
+          removed: 243
+        - path: docs/user-guide.md
+          added: 241
+          removed: 0
+      evidence:
+        - name: 'markdownlint-cli2 README.md docs/user-guide.md: 0 issues'
+          status: pass
+        - name: Mermaid diagram validated; renders 1245x679
+          status: pass
+        - name: ethos mission pipeline list and mission show output copied from the 5.6.0 binary
+          status: pass
+        - name: write-set claim checked against internal/hook/pretooluse.go and docs/workflow.md (verifier spawns only)
+          status: pass
+      prose: |
+        Commit 88190d89. README rewritten to the punt-kit README standard with a
+        concepts diagram; setup detail moved to docs/user-guide.md. dna's review of
+        this round found 4 blocking and 13 minor issues; Qodo found 4.
+    - mission: m-2026-12-25-011
+      round: 2
+      created_at: "2026-12-25T15:30:00Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: README.md
+          added: 64
+          removed: 25
+        - path: docs/user-guide.md
+          added: 40
+          removed: 21
+      evidence:
+        - name: 'dna final review at ac0be5bd: PASS; its optional wording fix applied in 028277d7'
+          status: pass
+        - name: 'fresh HOME and repo: ethos seed, setup --file, enable --scope project, quick dry run with foundation handles all succeed; bwk/djb refused'
+          status: pass
+        - name: 'fresh HOME: vendor --team foundation plans 6 identities; session start --persona foundation-implementer starts a session'
+          status: pass
+        - name: Mermaid diagram validated; renders 1704x904
+          status: pass
+        - name: 'markdownlint-cli2 README.md docs/user-guide.md: 0 issues'
+          status: pass
+      prose: |
+        Commits 8eb52788, ac0be5bd and 028277d7. All 4 blocking and 13 minor
+        findings from dna's round 1, the 5 from round 2, and 3 of 4 Qodo findings
+        are fixed. The fourth Qodo finding (pipe-separated Documentation links) is
+        the form punt-kit standards/readme.md prescribes, so it stays.
