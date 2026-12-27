@@ -4320,6 +4320,21 @@ contracts.
   duplicates defaults across every contract and loses the single source
   of truth for what "design" or "review" means.
 
+### Amendment 2026-12-27 (PL-2680): stage types named by output
+
+A type is named for what its stage produces. Seed writes eleven: `write`,
+`prototype`, `implement`, `investigate`, `review`, `demo`, `decide`,
+`tracker`, `git`, `task` and `inbox`. None restricts `write_set` by file
+pattern, so a single file is accepted wherever a directory is. Twelve
+pipeline templates, built from these types, replace the earlier eight.
+
+`audit`, `design`, `orchestrate`, `report` and `test` are retired. Seed no
+longer writes them, and removes an unmodified copy it wrote earlier. Their
+files stay compiled into the binary: a stored mission loads by the rules of
+its type (DES-084), and a new mission cannot use one, because create accepts
+only a type found in the repository or global tree
+(`TestSubprocess_RetiredMissionTypes`).
+
 ## DES-046: Mission pipelines as workflow composition (SETTLED)
 
 **Decision**: A pipeline is a named sequence of typed mission stages.
