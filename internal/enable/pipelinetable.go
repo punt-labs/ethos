@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/bundle"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -50,6 +51,18 @@ func renderGuide(storeRoot string, machine, exists bool) (guide []byte, warnings
 		return nil, nil, fmt.Errorf("pipeline table: %w", err)
 	}
 	return fillTable(Guide, rows), warnings, nil
+}
+
+// ProjectGuide returns the guide `enable --scope project --refresh` would
+// write in the checkout at repoRoot. It fails when the configuration, a layer
+// or a template cannot be read.
+func ProjectGuide(repoRoot string) ([]byte, error) {
+	storeRoot, err := audit.StoreRootOf(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	guide, _, err := renderGuide(storeRoot, false, true)
+	return guide, err
 }
 
 // pipelineRows returns one table row per listed pipeline that has a when line,

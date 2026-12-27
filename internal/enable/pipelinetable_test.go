@@ -314,3 +314,30 @@ func TestLinkedWorktreeTableReadsTheMainCheckout(t *testing.T) {
 	}
 	assert.Equal(t, []string{"main-only"}, listedNames(t, bin, home, wt))
 }
+
+// ProjectGuide is the bytes `enable --scope project --refresh` writes, so a
+// comparison with it catches a stale or hand-written row.
+func TestProjectGuideIsWhatRefreshWrites(t *testing.T) {
+	bin := builtEthos(t)
+	home, root := t.TempDir(), gitRepo(t)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("ETHOS_REPO_ROOT", "")
+	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
+	writePipeline(t, filepath.Join(home, ".punt-labs", "ethos"), "installed", "when: Installed here\n")
+	runEthos(t, bin, home, root, "enable", "--scope", "project", "--refresh")
+
+	want, err := ProjectGuide(root)
+	require.NoError(t, err)
+	assert.Equal(t, string(want), readFile(t, filepath.Join(root, guideRel)))
+	assert.Equal(t, []string{"mine"}, tableNames(string(want)))
+
+	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "added", "when: Added since\n")
+	stale, err := ProjectGuide(root)
+	require.NoError(t, err)
+	assert.NotEqual(t, string(want), string(stale))
+
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("agent: [unclosed\n"), 0o644))
+	_, err = ProjectGuide(root)
+	assert.ErrorContains(t, err, "ethos.yaml")
+}
