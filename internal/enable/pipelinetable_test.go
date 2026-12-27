@@ -143,34 +143,24 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 	}
 }
 
-// The active bundle is a layer under repo and global. A template that cannot be
-// read is reported and left out.
+// The active bundle is a layer under repo and global.
 func TestPipelineRowsLayers(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	repo := filepath.Join(root, ".punt-labs", "ethos")
-	writePipeline(t, repo, "corrupt", "when: [\n")
+	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "bare", "")
 	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos-bundles", "kit"), "bun", "when: A bundle situation\n")
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos-bundles", "kit", "bundle.yaml"), []byte("name: kit\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("active_bundle: kit\n"), 0o644))
 
-	rows, warnings := pipelineRows(root, true)
+	rows, warnings, err := pipelineRows(root, true)
+	require.NoError(t, err)
 	assert.Equal(t, "| A bundle situation | `bun` |\n", rows)
-	require.Len(t, warnings, 1)
-	assert.Contains(t, warnings[0], "leaving out corrupt")
+	assert.Empty(t, warnings)
 }
 
-func TestWithoutPipelineRows(t *testing.T) {
-	filled := fillTable(Guide, "| A situation | `name` |\n")
-	require.NotEqual(t, Guide, filled, "the embedded guide lost its table markers")
-	assert.Equal(t, Guide, WithoutPipelineRows(filled))
-	assert.Equal(t, Guide, WithoutPipelineRows(Guide))
-
-	edited := []byte(strings.Replace(string(filled), "| A situation", "hand edit\n| A situation", 1))
-	assert.Equal(t, edited, WithoutPipelineRows(edited), "a hand edit inside the section must stay visible")
-	outside := append([]byte("x"), filled...)
-	assert.NotEqual(t, Guide, WithoutPipelineRows(outside))
+func TestGuideHoldsTableMarkers(t *testing.T) {
+	require.NotEqual(t, Guide, fillTable(Guide, "| A situation | `name` |\n"), "the embedded guide lost its table markers")
 }
 
 // A project guide is tracked, so what one machine has installed must not reach
@@ -216,4 +206,111 @@ func TestLocalTableFollowsResolution(t *testing.T) {
 			assert.Equal(t, want, tableNames(readFile(t, filepath.Join(root, localGuide))))
 		})
 	}
+}
+
+// ethosResult is runEthos for a command that may fail.
+func ethosResult(t *testing.T, bin, home, dir string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "ETHOS_REPO_ROOT=")
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// A template, pipelines directory or bundle that cannot be read, or a row that
+// could not name its template, fails a refresh and leaves the guide as it was.
+// A plain enable keeps the guide and says nothing about its table.
+func TestUnreadableSourceKeepsTheTable(t *testing.T) {
+	bin := builtEthos(t)
+	write := func(t *testing.T, path, body string) {
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o644))
+	}
+	stages := "stages:\n  - name: one\n    archetype: implement\n"
+	for name, breakIt := range map[string]func(t *testing.T, root string) (path string){
+		"unreadable directory": func(t *testing.T, root string) string {
+			dir := filepath.Join(root, ".punt-labs", "ethos", "pipelines")
+			require.NoError(t, os.Chmod(dir, 0))
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+			return dir
+		},
+		"broken template": func(t *testing.T, root string) string {
+			path := filepath.Join(root, ".punt-labs", "ethos", "pipelines", "mine.yaml")
+			write(t, path, "when: [\n")
+			return path
+		},
+		"broken config": func(t *testing.T, root string) string {
+			path := filepath.Join(root, ".punt-labs", "ethos.yaml")
+			write(t, path, "agent: [unclosed\n")
+			return path
+		},
+		"missing bundle": func(t *testing.T, root string) string {
+			path := filepath.Join(root, ".punt-labs", "ethos.yaml")
+			write(t, path, "active_bundle: gone\n")
+			return path
+		},
+		"name differs from file": func(t *testing.T, root string) string {
+			path := filepath.Join(root, ".punt-labs", "ethos", "pipelines", "outer.yaml")
+			write(t, path, "name: inner\nwhen: Renamed\n"+stages)
+			return path
+		},
+		"file name breaks a row": func(t *testing.T, root string) string {
+			path := filepath.Join(root, ".punt-labs", "ethos", "pipelines", "x`y|z.yaml")
+			write(t, path, "name: fine\nwhen: Odd\n"+stages)
+			return path
+		},
+	} {
+		for scope, guide := range map[string]string{"project": guideRel, "local": localGuide} {
+			t.Run(name+"/"+scope, func(t *testing.T) {
+				home, root := t.TempDir(), gitRepo(t)
+				writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
+				runEthos(t, bin, home, root, "enable", "--scope", scope)
+				good := readFile(t, filepath.Join(root, guide))
+				path := breakIt(t, root)
+
+				out, err := ethosResult(t, bin, home, root, "enable", "--scope", scope, "--refresh")
+				assert.Error(t, err, out)
+				assert.Contains(t, out, path)
+				assert.Equal(t, good, readFile(t, filepath.Join(root, guide)))
+
+				out, err = ethosResult(t, bin, home, root, "enable", "--scope", scope)
+				assert.NoError(t, err, out)
+				assert.NotContains(t, out, "pipeline table")
+				assert.Equal(t, good, readFile(t, filepath.Join(root, guide)))
+			})
+		}
+	}
+}
+
+// The advice for when no row fits follows the table.
+func TestGuideSaysWhatToDoWhenNoRowFits(t *testing.T) {
+	_, after, found := strings.Cut(string(Guide), tableEnd)
+	require.True(t, found)
+	after, _, _ = strings.Cut(after, "To start a run:")
+	after = strings.Join(strings.Fields(after), " ")
+	assert.Contains(t, after, "If no row fits")
+	assert.Contains(t, after, "`pipeline` tool's list")
+	assert.Contains(t, after, "single `mission` dispatch")
+}
+
+// A linked worktree's table lists what list and instantiate read there: the
+// main checkout's templates, not the branch's own.
+func TestLinkedWorktreeTableReadsTheMainCheckout(t *testing.T) {
+	bin := builtEthos(t)
+	home, root := t.TempDir(), gitRepo(t)
+	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "main-only", "when: In the main checkout\n")
+	wt := filepath.Join(t.TempDir(), "wt")
+	for _, args := range [][]string{
+		{"-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"},
+		{"worktree", "add", "-q", wt},
+	} {
+		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput()
+		require.NoError(t, err, "%s", out)
+	}
+	writePipeline(t, filepath.Join(wt, ".punt-labs", "ethos"), "branch-only", "when: Only on this branch\n")
+	for scope, guide := range map[string]string{"local": localGuide, "project": guideRel} {
+		runEthos(t, bin, home, wt, "enable", "--scope", scope)
+		assert.Equal(t, []string{"main-only"}, tableNames(readFile(t, filepath.Join(wt, guide))), scope)
+	}
+	assert.Equal(t, []string{"main-only"}, listedNames(t, bin, home, wt))
 }

@@ -59,14 +59,19 @@ stage; every mission carries the run's id in `pipeline` and its
 situation you are in, not by the size of the change. This table lists the
 templates this repository carries that state their situation (their `when`
 line); run the `pipeline` tool's list for any others installed on this
-machine. A plain `ethos enable` keeps the table as it is; `ethos enable
---refresh`, with the scope this checkout was enabled with, rebuilds it.
+machine. In a linked worktree it lists the main checkout's templates. A plain
+`ethos enable` keeps the table as it is; `ethos enable --refresh`, with the
+scope this checkout was enabled with, rebuilds it.
 
 <!-- pipeline-table:begin -->
 | Situation | Pipeline |
 |-----------|----------|
 | A typo or a one-line fix | none: commit it without a pipeline |
 <!-- pipeline-table:end -->
+
+If no row fits, or the table holds only the typo row, run the `pipeline`
+tool's list and compare the `when` lines. One-step work is a single `mission`
+dispatch.
 
 Every worker writes its failing test first; a `test` stage after
 `implement` adds coverage beyond that.

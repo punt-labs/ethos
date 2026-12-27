@@ -80,13 +80,19 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	old := tx.files[len(tx.files)-1]
-	// The table reads the templates of the store, which a linked worktree
-	// shares with the main checkout.
-	storeRoot, err := audit.StoreRootOf(root)
-	if err != nil {
-		return rep, err
+	var want []byte
+	var tableWarns []string
+	if !old.exists || refresh {
+		// The table reads the templates of the store, which a linked worktree
+		// shares with the main checkout.
+		storeRoot, err := audit.StoreRootOf(root)
+		if err != nil {
+			return rep, err
+		}
+		if want, tableWarns, err = renderGuide(storeRoot, true, old.exists); err != nil {
+			return rep, err
+		}
 	}
-	want, tableWarns := renderGuide(storeRoot, true)
 	if !old.exists || refresh && !bytes.Equal(old.data, want) {
 		rep.Warnings = append(rep.Warnings, tableWarns...)
 		werr := writeVendored(guide, want, p)
