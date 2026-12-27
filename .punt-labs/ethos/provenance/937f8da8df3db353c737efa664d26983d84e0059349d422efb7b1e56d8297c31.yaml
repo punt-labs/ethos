@@ -1,0 +1,2132 @@
+schema_version: 1
+branch_head: 4ff135bddb4396ce1649cb1c4777a5106d1f639e
+base: d5624b59df63d91c3c71cf209764579d6cfecd7d
+missions:
+    - m-2026-12-27-007
+    - m-2026-12-27-008
+associations:
+    - mission: m-2026-12-27-007
+      delegation: d-2026-12-27-006
+    - mission: m-2026-12-27-008
+      delegation: d-2026-12-27-010
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-27-007/contract.yaml
+      sha256: 3326bcfc3c4e6f3f33315ae67991cc5f1accf89e6e1de66c80b332b07f273931
+    - path: .punt-labs/ethos/missions/m-2026-12-27-007/corrections.yaml
+      sha256: 6b1fb3dc6908b291e91249914e714ef7e7a9df8b4ba45f548b21d6f66fa044b6
+    - path: .punt-labs/ethos/missions/m-2026-12-27-007/delegations/d-2026-12-27-006/record.yaml
+      sha256: b0251289112778f4d228fd773ee076271f81b3eabb227ab6f49dd04c36edcfe5
+    - path: .punt-labs/ethos/missions/m-2026-12-27-007/results.yaml
+      sha256: 9204242427cdf33a1eb2d4f0ce3dbcb5c9eedbd14be55f8d34edb54074f768b3
+    - path: .punt-labs/ethos/missions/m-2026-12-27-008/contract.yaml
+      sha256: f9e7edaaa2c607a6e65e126552b58202eec62b941ec3a37c940b5648eb2688d2
+    - path: .punt-labs/ethos/missions/m-2026-12-27-008/corrections.yaml
+      sha256: fd8289d906414d96c8f6582e90d84cf6516893848623c9b3d773bac99737b26b
+    - path: .punt-labs/ethos/missions/m-2026-12-27-008/delegations/d-2026-12-27-010/record.yaml
+      sha256: 2ac7fdea12a467ecbca60850d95ac402de25da560fc9950cc8b037d5eb4acbba
+    - path: .punt-labs/ethos/missions/m-2026-12-27-008/results.yaml
+      sha256: 7cab016325956f45a248363b30bf9a319cd1b3b9c952e677002afcd1c4b7b0bc
+summaries:
+    - mission: m-2026-12-27-007
+      sha256: 896e82a897feda6e1ac50ab8317b35a71dc0c7d8c816f779ab7acf5e811b6bcb
+    - mission: m-2026-12-27-008
+      sha256: b8f134d17055286966d2fed6405dcaf62c6ae45d254d8c95c90dc63ece6c5610
+sources:
+    - path: CHANGELOG.md
+      blob: b37eb35c1190e2b4c74a45aa579a7be1d1448d27
+      ranges:
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: CHANGELOG.md
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: DESIGN.md
+      blob: b7cb229a20134b1fc8e1d21fdfcf6d0b060aacb4
+      ranges:
+        - start: 826
+          end: 826
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 826
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 831
+          end: 831
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 831
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 832
+          end: 832
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 832
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 833
+          end: 833
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 833
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 834
+          end: 834
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 834
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 835
+          end: 835
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 835
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 836
+          end: 836
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 836
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 837
+          end: 837
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 837
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 838
+          end: 838
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 838
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 839
+          end: 839
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 839
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 840
+          end: 840
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 840
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 841
+          end: 841
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 841
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 842
+          end: 842
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 842
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 843
+          end: 843
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 843
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 844
+          end: 844
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 844
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 845
+          end: 845
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 845
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 846
+          end: 846
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 846
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 847
+          end: 847
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 847
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 848
+          end: 848
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 848
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 849
+          end: 849
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 849
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 850
+          end: 850
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 850
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 851
+          end: 851
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 851
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 852
+          end: 852
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 852
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 853
+          end: 853
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 853
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 854
+          end: 854
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 854
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 855
+          end: 855
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 855
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 856
+          end: 856
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 856
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 857
+          end: 857
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: DESIGN.md
+            line: 857
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 863
+          end: 863
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: DESIGN.md
+            line: 842
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 864
+          end: 864
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: DESIGN.md
+            line: 843
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 865
+          end: 865
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: DESIGN.md
+            line: 844
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1868
+          end: 1868
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: DESIGN.md
+            line: 1847
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/serve_instructions.go
+      blob: e289ad4b55d657b611d3a0a77daa2245ba152249
+      ranges:
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/serve_instructions_test.go
+      blob: a04eb5c7af2c25babf9d4b67baf9d081519b7d2b
+      ranges:
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions_test.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions_test.go
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: cmd/ethos/serve_instructions_test.go
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/telemetry_features_inprocess_test.go
+      blob: 579dd5ea328a78e2760067dc87e97d7e463d2303
+      ranges:
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 16c4047115105c7d587bad3dd30839a7d97ec5ed
+            path: cmd/ethos/telemetry_features_inprocess_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/telemetry_features_test.go
+      blob: ce74e6db84950f69c4578e79fdc015ba546b2785
+      ranges:
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: cmd/ethos/telemetry_features_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: cmd/ethos/telemetry_features_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: cmd/ethos/telemetry_features_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/agent-guide.md
+      blob: fa7075e4e92e09fe1f44be67af3cc022c1740447
+      ranges:
+        - start: 334
+          end: 334
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/agent-guide.md
+            line: 334
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 470
+          end: 470
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/agent-guide.md
+            line: 470
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 471
+          end: 471
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/agent-guide.md
+            line: 471
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1453
+          end: 1453
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/agent-guide.md
+            line: 1453
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/agent-identity-spec.tex
+      blob: 36ca24a4b55b703416e3343a72a9a3b654ae33a6
+      ranges:
+        - start: 700
+          end: 700
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/agent-identity-spec.tex
+            line: 700
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 701
+          end: 701
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/agent-identity-spec.tex
+            line: 701
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 704
+          end: 704
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/agent-identity-spec.tex
+            line: 704
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/build-plan-persona.md
+      blob: 158b146edd0f1b1338498195a6b68fd8a627641c
+      ranges:
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/build-plan-persona.md
+            line: 224
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/development.md
+      blob: 630f818f32dc7a6acb91263d3d30ab516e375d7c
+      ranges:
+        - start: 307
+          end: 307
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/development.md
+            line: 307
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/go-projection-standard.md
+      blob: a0a231d20d5b0c36c99c59f95a0a12f7eb9d42b4
+      ranges:
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/go-projection-standard.md
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/persona-animation.md
+      blob: 9cc74a1ce7883424ff06d9351b68647c9b6b22c8
+      ranges:
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/persona-animation.md
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: 14829ded41610560722f91449c379f2edbd87c67
+            path: docs/persona-animation.md
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/workflow.md
+      blob: 55571c80ca1abfa0ea79879614b7e03aeb580ba3
+      ranges:
+        - start: 309
+          end: 309
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/workflow.md
+            line: 309
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 310
+          end: 310
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/workflow.md
+            line: 310
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 311
+          end: 311
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: docs/workflow.md
+            line: 311
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/diagnostic/feature_test.go
+      blob: 8815fb4b5299ad16d5d3735a09fc7173b9c94d77
+      ranges:
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/feature_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/feature_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/feature_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/feature_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/feature_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/diagnostic/usage_test.go
+      blob: d70d06c5c2c7af059c81d5e68048d07522481772
+      ranges:
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/diagnostic/usage_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/enable/permissions_test.go
+      blob: 67423411d46647d4db3f30b4097432c1c242df20
+      ranges:
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/enable/permissions_test.go
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/admin_removal_test.go
+      blob: 2af5be98a90c3f5f2c9297120c55cf2a74ab8bdc
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcp/admin_removal_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 5c53b5e1e69f48a17b7640b28f8c252dc4fc0721
+            path: internal/mcp/admin_removal_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/classification_test.go
+      blob: fda2704c1267f5a8e98b94cd87bb0d23b0337b5c
+      ranges:
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/mcp/classification_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 20156974d630e4800d9871793f85e37194ed8cad
+            path: internal/mcp/classification_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/classification_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/enablement_flags_test.go
+      blob: c2636fc9630590300de8258c650321427c518f54
+      ranges:
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/enablement_flags_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/enablement_notice_test.go
+      blob: ebbbcd2441b243e24fe1b551dd5b6d1244fc048e
+      ranges:
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/enablement_notice_test.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/enablement_notice_test.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/enablement_tools.go
+      blob: 82e21eb9874405bd93e1bb9a7303177be3a81696
+      ranges: []
+    - path: internal/mcp/integration_test.go
+      blob: d490615ef51a45577e0b746633428cb69b0ca536
+      ranges: []
+    - path: internal/mcp/store_guard.go
+      blob: ceb9fede6f27fc3ed3f67f7eb9382e2bbe736fff
+      ranges:
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard.go
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcp/store_guard_test.go
+      blob: 51bb01a4a785844a13decf1fdf27feb2bc55037f
+      ranges:
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: b97608b6fe4e26b296b04c4f83c31cb164121cb1
+            path: internal/mcp/store_guard_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/mcpclass/mcpclass.go
+      blob: ec34e9e04d6a48a2ccf9f7da6b63cb6dbd73c1ba
+      ranges:
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: internal/mcpclass/mcpclass.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/plugincommand/plugincommand.go
+      blob: 68c4c7b34d98a4176039be64d805db57bfd87490
+      ranges:
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/plugincommand/plugincommand_test.go
+      blob: 70a1df861b7e92b53f130f1dfa784e0c30afdf07
+      ranges:
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: internal/plugincommand/plugincommand_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: prfaq.tex
+      blob: 46b721e72ffe56bd6b99771ba718aa96a6bd1277
+      ranges:
+        - start: 293
+          end: 293
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: prfaq.tex
+            line: 293
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 546
+          end: 546
+          candidates: []
+          evidence:
+            commit: 9d999a6707107a3fbb3b43f3e9fa9ca139da8b21
+            path: prfaq.tex
+            line: 546
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: test/release_plugin_test.go
+      blob: 4c48cd25f38275ecb421678d0f83b6f43539e2bb
+      ranges:
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 235
+          end: 235
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 235
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 243
+          end: 243
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/release_plugin_test.go
+            line: 243
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: test/restore_plugin_collision_test.go
+      blob: 24195dea6534958673fb55d9b70b66bf9c2f0fc7
+      ranges:
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/restore_plugin_collision_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/restore_plugin_collision_test.go
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/restore_plugin_collision_test.go
+            line: 224
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 258
+          end: 258
+          candidates: []
+          evidence:
+            commit: cfc16e96e83af6b97436b372f8bc2d2e589cb90d
+            path: test/restore_plugin_collision_test.go
+            line: 258
+          unknown: branch trailers do not establish one selected mission/delegation tuple
