@@ -39,6 +39,15 @@ plugin, and both write the same records.
 | Architecture decisions | `adr` | `ethos adr` |
 | Health | `doctor`, `status` | `ethos doctor` |
 
+## Issue tracker
+
+The `tracker` line in `.punt-labs/ethos.yaml` is free text saying where this
+repo tracks work. Ethos stores it and never interprets it. Read it before you
+pick up or record work. When it is absent, work out the tracker from the repo
+(its instructions, an issue-tracker MCP server, a `.beads` directory, the git
+remote) and record it as one line: `tracker: <system, project or label>`.
+Then use that tracker's own tools.
+
 ## Start work from a pipeline
 
 A pipeline is a template of stages. Instantiating it makes one mission per
