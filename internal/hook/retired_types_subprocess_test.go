@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -77,6 +78,8 @@ func TestSubprocess_RetiredMissionTypes(t *testing.T) {
 		assert.NoError(t, err, "show %s mission: %s", typ, out)
 		assert.Contains(t, out, id)
 
+		// Both ways of making a mission refuse the type, by name, and
+		// neither offers a retired type among those available.
 		file := filepath.Join(se.repo, ".tmp", typ+".yaml")
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 		require.NoError(t, os.WriteFile(file, []byte("type: "+typ+`
@@ -92,8 +95,25 @@ budget:
   rounds: 1
 context: new work
 `), 0o600))
-		out, err = run("mission", "create", "--file", file)
-		assert.Error(t, err, "a new %s mission was created", typ)
-		assert.Contains(t, out, "unknown mission type")
+		for _, args := range [][]string{
+			{"mission", "create", "--file", file},
+			{"mission", "dispatch", "--type", typ, "--worker", "bwk", "--evaluator", "test-agent",
+				"--write-set", "x.md", "--criteria", "done", "--context", "new work"},
+		} {
+			out, err := run(args...)
+			assert.Error(t, err, "%s: a new %s mission was made", args[1], typ)
+			assert.Contains(t, out, `unknown mission type "`+typ+`"`, args[1])
+			_, available, found := strings.Cut(out, "available archetypes: ")
+			assert.True(t, found, out)
+			for _, r := range retired {
+				assert.NotContains(t, available, r.typ, "%s offers a retired type", args[1])
+			}
+		}
+	}
+
+	pipelines, err := run("mission", "pipeline", "list")
+	require.NoError(t, err, pipelines)
+	for _, name := range []string{"coe", "coverage", "docs", "formal", "full", "product", "quick", "standard"} {
+		assert.NotRegexp(t, `(?m)^`+name+`\s`, pipelines, "retired template listed")
 	}
 }
