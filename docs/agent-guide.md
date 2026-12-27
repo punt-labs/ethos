@@ -1313,7 +1313,8 @@ extraction to `docs/**`; `investigate` permits `docs/**` and
 ## Foundation Starter Team
 
 Ethos ships with the `foundation` starter team: a CEO/COO leadership pair
-plus 4 specialists (architect, implementer, reviewer, security). The COO is
+plus 6 specialists (product, designer, architect, implementer, reviewer,
+security). The COO is
 the hub: every specialist reports to it, and it reports to the CEO
 (DES-064).
 

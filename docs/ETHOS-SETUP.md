@@ -73,7 +73,7 @@ ethos setup --file config.yaml     # non-interactive, from a config file
 
 | Bundle | What it is | When to pick |
 |---|---|---|
-| `foundation` (default) | General-purpose starter team for any codebase: `ceo`, `coo`, `architect`, `implementer`, `reviewer`, `security-reviewer`. | Most repos. Default. |
+| `foundation` (default) | General-purpose starter team for any codebase: `ceo`, `coo`, `product`, `designer`, `architect`, `implementer`, `reviewer`, `security-reviewer`. | Most repos. Default. |
 
 The wizard's identity graph and configuration are intended for Git — stage
 and commit them explicitly so they are shared with the rest of the team.
