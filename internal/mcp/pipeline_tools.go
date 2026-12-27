@@ -113,6 +113,8 @@ func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeSt
 type pipelineListEntry struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	When        string `json:"when,omitempty"`
+	EndsWith    string `json:"ends_with,omitempty"`
 	Stages      int    `json:"stages"`
 }
 
@@ -140,7 +142,13 @@ func (h *Handler) handleListPipelines() (*mcplib.CallToolResult, error) {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("%s: %v", name, loadErr))
 			continue
 		}
-		out.Pipelines = append(out.Pipelines, pipelineListEntry{Name: p.Name, Description: p.Description, Stages: len(p.Stages)})
+		out.Pipelines = append(out.Pipelines, pipelineListEntry{
+			Name:        p.Name,
+			Description: p.Description,
+			When:        p.When,
+			EndsWith:    p.EndsWith,
+			Stages:      len(p.Stages),
+		})
 	}
 	return jsonResult(out)
 }
