@@ -8,7 +8,7 @@ stages:
     description: "List what the release contains"
     write_set:
       - ".tmp/{feature}/scope.md"
-    context: "For release {feature}, list the changes on the default branch since the last release and the issues they close. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. Write the list, and anything unfinished, to .tmp/{feature}/scope.md."
+    context: "For release {feature}, list the changes on the default branch since the last release and the issues they close. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. Write the list, and anything unfinished, to .tmp/{feature}/scope.md."
     success_criteria:
       - "every change since the last release is listed"
       - "unfinished milestone issues are named"
@@ -44,7 +44,7 @@ stages:
     archetype: tracker
     description: "Close the released issues"
     inputs_from: release
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. If nothing was published, change nothing. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. If nothing was published, change nothing. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"
