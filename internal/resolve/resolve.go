@@ -56,6 +56,7 @@ type RepoConfig struct {
 	Resolution         string `yaml:"resolution,omitempty"`           // DES-057 layer policy; "" == layered
 	Record             string `yaml:"record,omitempty"`               // DES-079 trace placement; "" == blame
 	MaxDelegationDepth int    `yaml:"max_delegation_depth,omitempty"` // DES-054 v5 depth ceiling; 0 == default
+	Tracker            string `yaml:"tracker,omitempty"`              // free text naming the issue tracker; never interpreted
 }
 
 // ErrNoIdentityMatch is wrapped by the error Resolve returns when every step

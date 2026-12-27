@@ -124,3 +124,51 @@ func TestConfigInvalidDecodePreservesPriorValue(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, before, cfg)
 }
+
+func TestConfigTracker(t *testing.T) {
+	const line = "Linear team PL, label repo:ethos"
+	for _, tt := range []struct{ name, body, want string }{
+		{"unset", "agent: bwk\n", ""},
+		{"empty string", "tracker: ''\n", ""},
+		{"free text", "tracker: " + line + "\n", line},
+		{"alias", "note: &t " + line + "\ntracker: *t\n", line},
+		{"merge", "defaults: &d {tracker: beads}\n<<: *d\n", "beads"},
+		{"folded in the file only", "tracker: GitHub Issues\n  on the origin remote\n", "GitHub Issues on the origin remote"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var cfg RepoConfig
+			require.NoError(t, yaml.Unmarshal([]byte(tt.body), &cfg))
+			assert.Equal(t, tt.want, cfg.Tracker)
+			data, err := yaml.Marshal(cfg)
+			require.NoError(t, err)
+			var back RepoConfig
+			require.NoError(t, yaml.Unmarshal(data, &back))
+			assert.Equal(t, cfg, back)
+		})
+	}
+}
+
+func TestConfigRejectsTrackerThatIsNotOneLine(t *testing.T) {
+	for _, tt := range []struct{ name, body string }{
+		{"literal block", "tracker: |\n  Linear\n  team PL\n"},
+		{"trailing newline", "tracker: |\n  Linear\n"},
+		{"escaped newline", `tracker: "Linear\nteam PL"`},
+		{"carriage return", `tracker: "Linear\rteam PL"`},
+		{"unicode line separator", `tracker: "Linear\u2028team PL"`},
+		{"next line", `tracker: "Linear\x85team PL"`},
+		{"integer", "tracker: 7\n"},
+		{"boolean", "tracker: true\n"},
+		{"null", "tracker:\n"},
+		{"list", "tracker: [Linear]\n"},
+		{"mapping", "tracker: {system: Linear}\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := RepoConfig{Agent: "bwk"}
+			err := yaml.Unmarshal([]byte(tt.body), &cfg)
+			require.ErrorContains(t, err, "tracker: must be a single line of text")
+			assert.Equal(t, RepoConfig{Agent: "bwk"}, cfg)
+		})
+	}
+	_, err := yaml.Marshal(RepoConfig{Tracker: "two\nlines"})
+	assert.ErrorContains(t, err, "tracker: must be a single line of text")
+}
