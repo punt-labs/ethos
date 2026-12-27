@@ -190,6 +190,9 @@ func TestSeedFoundationTeam(t *testing.T) {
 		{Identity: "foundation-security", Role: "security-reviewer"},
 	}, tm.Members)
 
+	assert.Contains(t, tm.Collaborations,
+		team.Collaboration{From: "designer", To: "product", Type: "collaborates_with"})
+
 	for _, m := range tm.Members {
 		t.Run(m.Role, func(t *testing.T) {
 			r, err := roles.Load(m.Role)
