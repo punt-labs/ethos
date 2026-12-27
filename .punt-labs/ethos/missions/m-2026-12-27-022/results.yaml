@@ -1,0 +1,28 @@
+results:
+    - mission: m-2026-12-27-022
+      round: 1
+      created_at: "2026-12-27T22:31:27Z"
+      author: mcg
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/review-pipeline-templates.md
+          added: 277
+          removed: 0
+      evidence:
+        - name: 'go test ./internal/hook -run ^TestSubprocess_SeededPipelinesDryRun$ -v: all twelve dry runs accepted by the built binary'
+          status: pass
+        - name: 'real build run in a throwaway repository: a pr stage result listing a source fix is refused as outside write_set'
+          status: fail
+        - name: 'real accept run: a decide result quoting no person was accepted and closed as pass'
+          status: fail
+        - name: 'real build run: an implement result adding a test beside a single-file target is refused'
+          status: fail
+        - name: 'tracker products named in the templates or stage types: none found'
+          status: pass
+      prose: |
+        The mission verdict is pass because the review was delivered. The verdict on
+        the reviewed branch at 90888d47 is: change before merge. 7 high, 12 medium
+        and 5 low findings, each with file:line and a fix, are in
+        .tmp/review-pipeline-templates.md in the w1-templates worktree. The three
+        evidence entries marked fail are defects shown in the reviewed branch.

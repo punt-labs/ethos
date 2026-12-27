@@ -1,0 +1,10 @@
+name: write
+description: "Write mission — output is prose: a story, PR/FAQ, design, specification or documentation, not code"
+budget_default:
+  rounds: 2
+  reflection_after_each: true
+allow_empty_write_set: false
+required_fields:
+  - context
+write_set_constraints: []
+extract_into_constraints: []

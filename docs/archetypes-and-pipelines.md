@@ -69,28 +69,34 @@ The contract is the trust boundary. The store refuses:
 ## Archetypes: typed mission conventions
 
 An archetype is a named set of constraints applied on top of the base
-contract validator. Declaring `type: design` on a mission means the
-contract must have a non-empty `context` field and the write-set can
-only contain markdown and docs paths. Declaring `type: report` means
-the write-set may be empty (the output is a report, not code).
+contract validator. Declaring `type: write` on a mission means the
+contract must have a non-empty `context` field. Declaring `type: demo`
+means the write-set may also be empty, because the output is what the
+real entry point printed.
 
 ### Built-in archetypes
 
-Ten archetypes ship in the box. All
-live as YAML at `~/.punt-labs/ethos/archetypes/`.
+Eleven archetypes ship in the box, each named for what its stage
+produces. All live as YAML at `~/.punt-labs/ethos/archetypes/`.
 
-| Archetype | Purpose | Budget default | Write-set constraints | Required fields |
-|-----------|---------|----------------|-----------------------|-----------------|
-| `implement` | Code change with a specific outcome | 3 rounds | Any path | — |
-| `design` | Produce a design document | 2 rounds | `*.md`, `docs/**` | `context` |
-| `test` | Add or improve tests | 2 rounds | `*_test.go`, `testdata/**`, `docs/**`, `*.md` | — |
-| `review` | Read and report findings | 1 round | `*.md`, `*.yaml`, `.tmp/**` | `inputs.files` |
-| `report` | Gather info and summarize (read-only) | 1 round | empty allowed | — |
-| `task` | Execute a specific instruction | 3 rounds | Any path | `context` |
-| `inbox` | Process unread email (read-only) | 1 round | empty allowed | — |
-| `investigate` | Reproduce, trace, and fix with evidence | 2 rounds | Any path | `context` |
-| `audit` | Scan, evaluate, and report findings (read-only) | 1 round | empty allowed | `context` |
-| `orchestrate` | Coordinate sub-stages and synthesize results | 1 round | empty allowed | `context` |
+| Archetype | Output | Budget default | Write-set | Required fields |
+|-----------|--------|----------------|-----------|-----------------|
+| `write` | Prose: a story, PR/FAQ, design, specification or documentation | 2 rounds | required | `context` |
+| `prototype` | Something to look at, plus screenshots of it | 2 rounds | required | `context` |
+| `implement` | Code | 3 rounds | required | — |
+| `investigate` | Reproduce, trace, and fix with evidence | 2 rounds | required | `context` |
+| `review` | Findings; the reviewed files are not changed | 1 round | required | `context` |
+| `demo` | What the real entry point printed, with the tested commit | 1 round | empty allowed | `context` |
+| `decide` | A person's ruling; the agent prepares the question and options | 2 rounds | empty allowed | `context` |
+| `tracker` | Proposed issue-tracker changes, one approval, then the writes | 2 rounds | empty allowed | `context` |
+| `git` | Branch, pull request and merge steps | 3 rounds | empty allowed | `context` |
+| `task` | A specific instruction carried out | 3 rounds | required | `context` |
+| `inbox` | Processed unread email, read-only | 1 round | empty allowed | — |
+
+No built-in restricts write-set entries by file pattern, so a single
+file is accepted wherever a directory is. `implement` requires a
+worker other than the leader. In a `decide` mission only the person
+rules; a message from an agent is never a ruling.
 
 List them:
 
@@ -102,7 +108,7 @@ ls ~/.punt-labs/ethos/archetypes/   # archetypes live here
 Read a specific one:
 
 ```bash
-cat ~/.punt-labs/ethos/archetypes/design.yaml
+cat ~/.punt-labs/ethos/archetypes/write.yaml
 ```
 
 ### Declaring an archetype
@@ -110,7 +116,7 @@ cat ~/.punt-labs/ethos/archetypes/design.yaml
 Set the `type` field on your contract:
 
 ```yaml
-type: design
+type: write
 leader: claude
 worker: mdm
 evaluator:
@@ -120,15 +126,13 @@ write_set:
 success_criteria:
   - document covers problem, options considered, decision, migration
 context: |
-  Users don't understand when to use quick vs standard vs full
-  pipelines. The guide should show three worked examples with
-  context.
+  Users don't understand when to use build, diagnose or design.
+  The guide should show three worked examples with context.
 ```
 
-Ethos looks up `archetypes/design.yaml`, applies its constraints on top
+Ethos looks up `archetypes/write.yaml`, applies its constraints on top
 of the base validation, and rejects the contract if something doesn't
-fit — e.g. if `context` is empty or if the write-set contains
-`internal/foo.go` (not a markdown or docs path).
+fit, for example if `context` is empty.
 
 ### Creating your own archetype
 
@@ -164,7 +168,7 @@ Field reference:
 | `allow_empty_write_set` | If true, contracts of this type may omit `write_set` |
 | `required_fields` | Fields that must be non-empty beyond base validation |
 | `write_set_constraints` | Glob patterns every write-set entry must match |
-| `require_delegated_worker` | If true, rejects contracts where `leader` equals `worker`; the leader must delegate to a distinct specialist. Enforced at create time only. Enabled on `implement` and `test` |
+| `require_delegated_worker` | If true, rejects contracts where `leader` equals `worker`; the leader must delegate to a distinct specialist. Enforced at create time only. Enabled on `implement` |
 
 Rules:
 
@@ -185,30 +189,51 @@ Design reference: [mission-archetypes.md](mission-archetypes.md).
 ## Pipelines: archetypes in sequence
 
 A pipeline is a declaration of how archetype-typed stages compose. It
-is orchestration, not an archetype. The `design → implement → test →
-review` sequence becomes one YAML file; you instantiate it and get
+is orchestration, not an archetype. The `write → review → decide →
+write` sequence becomes one YAML file; you instantiate it and get
 four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
 
-Eight pipelines ship in the box. Pick based on the nature of the work,
-not just its size:
+Twelve pipelines ship in the box. Each states the situation it fits and
+what a run ends in:
 
-| Pipeline | Stages | Use when |
-|----------|--------|----------|
-| `quick` | implement → review | Small, well-understood change |
-| `standard` | design → implement → test → review → document | Default feature work |
-| `full` | prfaq → spec → design → implement → test → coverage → review → document → retro | Large or cross-cutting work |
-| `product` | prfaq → design → implement → test → review → document | New user-facing feature (PR/FAQ first) |
-| `formal` | spec → design → implement → test → coverage → review → document | Stateful system, protocol, data model |
-| `docs` | design → review | Documentation-only change |
-| `coe` | investigate → root-cause → test → fix → document | Cause-of-error investigation |
-| `coverage` | measure → test → verify | Targeted test coverage improvement |
+| Pipeline | Stages | Use when | Ends with |
+|----------|--------|----------|-----------|
+| `conceive` | research → prfaq → critique → decide → revise → land → tracker | A new product or feature idea that nobody has decided to pursue | A PR/FAQ ruled on and merged, and issues for what was approved |
+| `groom` | enumerate → assess → decide → tracker | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
+| `shape` | story → decide → tracker | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |
+| `prototype` | prototype → critique → decide → tracker | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
+| `design` | design → critique → decide → revise → land → tracker | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
+| `spike` | question → investigate → tracker | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
+| `iterate` | close → propose → decide → split → tracker | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `build` | open → implement → review → fix → demo → pr → land | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
+| `diagnose` | open → investigate → implement → review → fix → demo → pr → land | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
+| `document` | open → write → review → fix → pr → land | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
+| `accept` | evidence → decide → tracker | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
+| `release` | scope → notes → decide → release → tracker | Merged work is ready to publish as a version | A published release and its issues closed |
+
+The files each stage may write:
+
+| Pipeline | Stage write sets (stages not listed have none) |
+|----------|------------------------------------------------|
+| `conceive` | research, prfaq, revise, land: `{target}`; critique: `.tmp/{feature}/critique.md` |
+| `groom` | enumerate, assess: `.tmp/{feature}/<stage>.md` |
+| `shape` | story: `.tmp/{feature}/story.md` |
+| `prototype` | prototype: `{target}`; critique: `.tmp/{feature}/critique.md` |
+| `design` | design, revise, land: `{target}`; critique: `.tmp/{feature}/critique.md` |
+| `spike` | question, investigate: `.tmp/{feature}/<stage>.md` |
+| `iterate` | close, propose, split: `.tmp/{feature}/<stage>.md` |
+| `build` | implement, fix, pr: `{target}`; review: `.tmp/{feature}/review.md` |
+| `diagnose` | implement, fix, pr: `{target}`; investigate: `.tmp/{feature}/cause.md`; review: `.tmp/{feature}/review.md` |
+| `document` | write, fix, pr: `{target}`; review: `.tmp/{feature}/review.md` |
+| `accept` | none |
+| `release` | scope: `.tmp/{feature}/scope.md`; notes, release: `{target}` |
 
 Inspect one:
 
 ```bash
-ethos mission pipeline show standard
+ethos mission pipeline show build
 ```
 
 ### Running a pipeline
@@ -218,71 +243,78 @@ template variables, and creates one mission per stage. Each mission
 carries the pipeline ID and a `depends_on` edge pointing at the
 upstream stage.
 
-> **Built-in pipelines expect two variables**: `{feature}` for doc paths
-> (e.g., `walk-diff`) and `{target}` for the code area being worked on
-> (e.g., `internal/mission/`). Pass both at instantiation time:
+> **Built-in pipelines take up to two variables**: `{feature}`, a short
+> name with no spaces, and `{target}`, the files the run changes. Run
+> `ethos mission pipeline show <name>` to see which a template uses.
 >
 > ```bash
-> ethos mission pipeline instantiate standard \
->   --leader claude --worker bwk --evaluator djb \
+> ethos mission pipeline instantiate build \
+>   --leader claude --worker bwk --evaluator djb --ticket PL-1 \
 >   --var feature=walk-diff \
 >   --var target=internal/walk-diff/
 > ```
 >
-> Pipelines without code-touching stages (`docs`) only need
-> `--var feature=...`. All 8 built-ins ship with sensible `write_set`,
-> `context`, and `success_criteria` defaults -- copy one to
-> `.punt-labs/ethos/pipelines/<name>.yaml` and customize if you need
-> different defaults for your team.
+> All twelve built-ins ship with `write_set`, `context`, and
+> `success_criteria` defaults. To change them for your team, copy one to
+> `.punt-labs/ethos/pipelines/<name>.yaml` and edit it.
 
-**Variable requirements by pipeline:**
+**Variables and ticket by pipeline:**
 
-| Pipeline | `{feature}` | `{target}` |
-|----------|:-----------:|:----------:|
-| `quick` | yes | yes |
-| `standard` | yes | yes |
-| `full` | yes | yes |
-| `product` | yes | yes |
-| `formal` | yes | yes |
-| `docs` | yes | no |
-| `coe` | yes | yes |
-| `coverage` | yes | yes |
+| Pipeline | `{feature}` | `{target}` | Ticket |
+|----------|-------------|------------|:------:|
+| `conceive` | a short name | the PR/FAQ file | no |
+| `groom` | a short name | — | no |
+| `shape` | a short name | — | yes |
+| `prototype` | a short name | the prototype directory | no |
+| `design` | a short name | the document file | no |
+| `spike` | a short name | — | yes |
+| `iterate` | the iteration | — | no |
+| `build` | a short name | every file or directory the change touches, tests included | yes |
+| `diagnose` | a short name | a first guess at every file or directory to change, tests included | yes |
+| `document` | a short name | every document to change | yes |
+| `accept` | a short name | — | yes |
+| `release` | the version | the one release notes file | no |
+
+A stage that needs a ticket reads it from the mission's ticket field, so
+pass `--ticket`. `{target}` may name several paths, separated by commas.
 
 ```bash
-ethos mission pipeline instantiate standard \
+ethos mission pipeline instantiate design \
   --leader claude \
   --worker bwk \
   --evaluator djb \
   --var feature=walk-diff \
-  --var target=internal/walk-diff/
+  --var target=docs/walk-diff.md
 ```
 
-Output:
+Output, abbreviated:
 
 ```text
-Pipeline: standard-2026-04-13-a3f901
+Pipeline: design-2026-04-13-a3f901
   1. design     m-2026-04-13-030  open  (no dependencies)
-  2. implement  m-2026-04-13-031  open  depends_on: [m-2026-04-13-030]
-  3. test       m-2026-04-13-032  open  depends_on: [m-2026-04-13-031]
-  4. review     m-2026-04-13-033  open  depends_on: [m-2026-04-13-032]
-  5. document   m-2026-04-13-034  open  depends_on: [m-2026-04-13-033]
+  2. critique   m-2026-04-13-031  open  depends_on: [m-2026-04-13-030]
+  3. decide     m-2026-04-13-032  open  depends_on: [m-2026-04-13-031]
+  4. revise     m-2026-04-13-033  open  depends_on: [m-2026-04-13-032]
+  5. land       m-2026-04-13-034  open  depends_on: [m-2026-04-13-033]
+  6. tracker    m-2026-04-13-035  open  depends_on: [m-2026-04-13-034]
 ```
 
-The worker picks up stage 1 (design), produces a doc, submits a result.
-The leader reads the result and populates stage 2's `inputs.files` with
-the doc path. Stage 2's worker begins. And so on.
+The worker picks up stage 1 (design), writes the document and submits a
+result. The next stage starts when that mission has closed with a pass.
+Each later stage's context says where to read what came before: the
+document, a `.tmp/{feature}/` file or an earlier mission's result.
 
 Query all missions in a pipeline:
 
 ```bash
-ethos mission list --pipeline standard-2026-04-13-a3f901
+ethos mission list --pipeline design-2026-04-13-a3f901
 ```
 
 Use `--dry-run` to preview generated contracts without creating them:
 
 ```bash
-ethos mission pipeline instantiate standard --leader claude --worker bwk \
-  --evaluator djb --var feature=walk-diff --var target=internal/walk-diff/ --dry-run
+ethos mission pipeline instantiate design --leader claude --worker bwk \
+  --evaluator djb --var feature=walk-diff --var target=docs/walk-diff.md --dry-run
 ```
 
 ### Template variables
@@ -295,23 +327,23 @@ Pipelines can contain `{key}` placeholders in stage `write_set`,
 # .punt-labs/ethos/pipelines/feature.yaml
 name: feature
 stages:
-  - name: design
-    archetype: design
+  - name: spec
+    archetype: write
     write_set:
       - "docs/{feature}.md"
-    context: "Write a design doc for {feature}"
+    context: "Write a specification for {feature}"
   - name: implement
     archetype: implement
     write_set:
       - "internal/{feature}/"
-    inputs_from: design
+    inputs_from: spec
 ```
 
 Instantiate:
 
 ```bash
 ethos mission pipeline instantiate feature \
-  --leader claude --evaluator bwk \
+  --leader claude --worker bwk --evaluator djb \
   --var feature=walk-diff
 ```
 
@@ -319,26 +351,10 @@ The write-set expands to `docs/walk-diff.md` and `internal/walk-diff/`.
 An unknown variable is a hard error — the command fails and names the
 missing token.
 
-### Pipeline selection heuristic
+### Choosing a template
 
-The linter (`ethos mission lint`) suggests a pipeline when you create a
-standalone contract. It checks the context and write-set for nature
-signals first, then falls back to size:
-
-1. Context mentions `prfaq`, `pr/faq`, `working backwards`, or
-   `product validation` → suggest **product**
-2. Context mentions `z-spec`, `formal spec`, `model check`,
-   `invariant`, `state machine` → suggest **formal**
-3. Context mentions `cause of error`, `recurring bug`,
-   `data corruption`, `fixed before`, `postmortem` → suggest **coe**
-4. Every write-set entry is markdown or under `docs/` → suggest **docs**
-5. Context mentions `test gap` → suggest **coverage**
-6. 11+ files or multi-repo context → suggest **full**
-7. 4+ files or 3+ success criteria → suggest **standard**
-8. Otherwise → suggest **quick**
-
-The suggestion is advisory (severity: info). The leader picks what to
-use.
+Match your situation to a template's `when` line, shown in the table
+above and by `ethos mission pipeline list`.
 
 ### Creating your own pipeline
 
@@ -347,12 +363,14 @@ A pipeline is a YAML file. Put it in
 `.punt-labs/ethos/pipelines/<name>.yaml`:
 
 ```yaml
-# .punt-labs/ethos/pipelines/release.yaml
-name: release
+# .punt-labs/ethos/pipelines/announce-release.yaml
+name: announce-release
 description: Release process — changelog, tag, announce
+when: Merged work is ready to tag and announce
+ends_with: A tagged version the team has heard about
 stages:
   - name: changelog
-    archetype: design
+    archetype: write
     description: Finalize CHANGELOG for this release
     write_set:
       - CHANGELOG.md
@@ -361,7 +379,7 @@ stages:
       - version header stamped with today's date
       - every change is attributed to a PR or commit
   - name: tag
-    archetype: task
+    archetype: git
     description: Cut the tag and push
     inputs_from: changelog
     context: "Create and push v{version} tag"
@@ -372,6 +390,8 @@ stages:
     archetype: task
     description: Post to team
     inputs_from: tag
+    write_set:
+      - ".tmp/announce-{version}.md"
     context: "Announce v{version} release via /wall"
     success_criteria:
       - wall message posted
@@ -381,8 +401,8 @@ stages:
 Instantiate:
 
 ```bash
-ethos mission pipeline instantiate release \
-  --leader claude --evaluator bwk \
+ethos mission pipeline instantiate announce-release \
+  --leader claude --worker bwk --evaluator djb \
   --var version=3.4.0
 ```
 
@@ -392,12 +412,14 @@ Field reference:
 |-------|---------|
 | `name` | Pipeline slug (must match filename) |
 | `description` | One-line description |
+| `when` | Optional. The situation the template fits |
+| `ends_with` | Optional. What a run ends in |
 | `stages[].name` | Stage slug; unique within the pipeline |
 | `stages[].archetype` | Archetype name (must exist) |
 | `stages[].description` | One-line human-readable label |
-| `stages[].worker` | Default worker for this stage (override with `--worker`) |
-| `stages[].evaluator` | Default evaluator for this stage (override with `--evaluator`) |
-| `stages[].inputs_from` | Upstream stage name; populates `depends_on` and flows results |
+| `stages[].worker` | Default worker for this stage (wins over `--worker`; `--stage-worker` wins over it) |
+| `stages[].evaluator` | Default evaluator for this stage (wins over `--evaluator`; `--stage-evaluator` wins over it) |
+| `stages[].inputs_from` | Upstream stage name; populates `depends_on` |
 | `stages[].write_set` | Template write-set (supports `{key}` expansion) |
 | `stages[].context` | Template context (supports `{key}` expansion) |
 | `stages[].success_criteria` | Template criteria (supports `{key}` expansion) |
@@ -432,13 +454,13 @@ ID (if any), round count, and timestamps. See DES-050 in
 | Situation | Approach |
 |-----------|----------|
 | One-off code change, scope is clear | Write a contract directly, archetype `implement` |
-| Need a design doc first | Archetype `design`, or pipeline `docs` / `standard` |
-| Bug that's been fixed before | Pipeline `coe` |
-| New user-facing feature | Pipeline `product` (PR/FAQ first) |
-| Protocol or state machine change | Pipeline `formal` (Z-Spec first) |
-| Large refactor across many files | Pipeline `full` |
-| Test coverage improvement | Pipeline `coverage` |
-| Documentation PR | Pipeline `docs` |
+| How it should work inside is undecided: architecture, a protocol or a state machine | Pipeline `design` |
+| A bug whose cause is unknown | Pipeline `diagnose` |
+| A new product or feature idea that nobody has decided to pursue | Pipeline `conceive` |
+| What to change is known: a ready task, or a bug whose cause is known | Pipeline `build` |
+| How it should look or behave is undecided, and a person must see it to rule | Pipeline `prototype` |
+| Merged work is ready to publish as a version | Pipeline `release` |
+| Documentation of what already exists; no behaviour changes and nothing is being decided | Pipeline `document` |
 
 ## See also
 

@@ -1,0 +1,114 @@
+results:
+    - mission: m-2026-12-27-021
+      round: 1
+      created_at: "2026-12-27T22:27:35Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: internal/seed/seed.go
+          added: 61
+          removed: 30
+        - path: internal/seed/seed_test.go
+          added: 10
+          removed: 33
+        - path: internal/seed/sidecar/archetypes/decide.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/archetypes/demo.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/archetypes/git.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/archetypes/prototype.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/archetypes/review.yaml
+          added: 3
+          removed: 6
+        - path: internal/seed/sidecar/archetypes/test.yaml
+          added: 0
+          removed: 1
+        - path: internal/seed/sidecar/archetypes/tracker.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/archetypes/write.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/accept.yaml
+          added: 28
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/build.yaml
+          added: 57
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/coe.yaml
+          added: 0
+          removed: 53
+        - path: internal/seed/sidecar/pipelines/conceive.yaml
+          added: 50
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/coverage.yaml
+          added: 0
+          removed: 32
+        - path: internal/seed/sidecar/pipelines/design.yaml
+          added: 40
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/diagnose.yaml
+          added: 68
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/docs.yaml
+          added: 0
+          removed: 20
+        - path: internal/seed/sidecar/pipelines/document.yaml
+          added: 48
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/formal.yaml
+          added: 0
+          removed: 74
+        - path: internal/seed/sidecar/pipelines/full.yaml
+          added: 0
+          removed: 96
+        - path: internal/seed/sidecar/pipelines/groom.yaml
+          added: 40
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 50
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/product.yaml
+          added: 0
+          removed: 64
+        - path: internal/seed/sidecar/pipelines/prototype.yaml
+          added: 40
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/quick.yaml
+          added: 0
+          removed: 21
+        - path: internal/seed/sidecar/pipelines/release.yaml
+          added: 40
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/shape.yaml
+          added: 30
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/spike.yaml
+          added: 32
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/standard.yaml
+          added: 0
+          removed: 53
+        - path: internal/seed/templates_test.go
+          added: 115
+          removed: 0
+      evidence:
+        - name: go test ./internal/seed -count=1
+          status: pass
+        - name: 'TestSubprocess_SeededPipelinesDryRun: all 12 templates dry-run through the built binary, file target, clean HOME'
+          status: pass
+        - name: 'PL-2626 reproduced on the installed binary: standard test stage refused write_set internal/pl2626demo/x.go'
+          status: pass
+        - name: make check (not run; the leader runs it)
+          status: skip
+      open_questions:
+        - internal/mission/lint.go still suggests retired template names; another unit owns it
+        - go test ./cmd/ethos had not finished at submission; serve_instructions.go still lists the old templates
+      prose: Twelve templates and seven new types seeded; retired ones removed on upgrade when unmodified.

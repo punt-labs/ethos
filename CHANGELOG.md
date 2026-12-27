@@ -34,8 +34,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run needs, shows a dry run, then creates one mission per stage. The
   template names are data, so the command takes any template the repository
   can list. (PL-2683)
+- Twelve pipeline templates, each with the situation it fits and the
+  deliverable it ends in: `conceive`, `groom`, `shape`, `prototype`,
+  `design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`
+  and `release`. Every run ends in a named deliverable: a merged pull
+  request, an updated tracker, a ruling or a release. Six mission types back
+  the new stages: `decide`, `demo`, `git`, `prototype`, `tracker` and
+  `write`. `ethos seed` deposits them. (PL-2680)
+
+### Changed
+
+- The MCP server's startup instructions no longer name any template. They
+  point at the `pipeline` tool, which lists the templates the repository
+  has. (PL-2680)
 
 ### Removed
+
+- The pipeline templates `coe`, `coverage`, `docs`, `formal`, `full`,
+  `product`, `quick` and `standard`, and the mission types `audit`,
+  `design`, `orchestrate`, `report` and `test`. `ethos seed` removes the
+  unmodified copies an earlier seed left and keeps a file you edited. Once a
+  type's file is gone, a new mission of that type is refused with `unknown mission type`; stored
+  missions of those types still list and show. There are no aliases: use
+  `build` where you used `quick` or `standard`, `diagnose` for `coe`,
+  `document` for `docs`, and `conceive` for `product`. (PL-2680)
 
 - The gstack team bundle and its six plugin skills (`gstack-debug`,
   `gstack-design`, `gstack-plan`, `gstack-qa`, `gstack-review`,

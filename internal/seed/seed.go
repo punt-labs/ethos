@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,15 @@ const (
 	notRepairCandidate = false
 )
 
+// retiredArchetypes are the mission types Seed no longer writes. Their files
+// stay embedded: mission reads them there, so a stored mission of one of these
+// types still loads by its rules. A new mission cannot use one, because create
+// accepts only a type found in the repository or global tree.
+var retiredArchetypes = []string{"audit", "design", "orchestrate", "report", "test"}
+
+// retiredPipelines are the templates Seed no longer ships.
+var retiredPipelines = []string{"coe", "coverage", "docs", "formal", "full", "product", "quick", "standard"}
+
 // Result tracks what was seeded. Applied repository installs remain in their
 // deployed/updated/repaired bucket when directory durability is unconfirmed;
 // Errors then names the applied path and the failed durability confirmation.
@@ -53,11 +63,9 @@ type Result struct {
 	// (e.g. non-YAML content).
 	SkipReasons map[string]string
 	Errors      []string // files that failed
-	// Retired lists previously-seeded files removed by seedRetiredSkills —
-	// a flat copy of a skill ethos now ships through its plugin
-	// (pluginskill.Slugs) whose on-disk content still matched the manifest's
-	// recorded hash, so it was safe to delete rather than leave as an
-	// orphaned duplicate.
+	// Retired lists previously-seeded files Seed removed: flat copies of
+	// skills ethos now ships through its plugin, and retired mission types
+	// and pipelines. Each still matched the manifest's recorded hash.
 	Retired []string
 }
 
@@ -164,6 +172,9 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 	// Pipelines
 	s.seedFS(Pipelines, "sidecar/pipelines", filepath.Join(destRoot, "pipelines"), ".yaml", notRepairCandidate)
 
+	// Remove what an earlier release seeded and this one retired.
+	s.seedRetiredContent(destRoot)
+
 	// Review-checklist agents (DES-070): personaless Claude Code subagent
 	// definitions, deployed to the caller's repo-local .claude/agents/
 	// rather than under destRoot — see SeedVersion's agentsRoot doc.
@@ -235,6 +246,9 @@ func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, repairCa
 		if e.Name() == "README.md" {
 			continue
 		}
+		if root == "sidecar/archetypes" && slices.Contains(retiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
+			continue
+		}
 		src := root + "/" + e.Name()
 		data, err := fs.ReadFile(fsys, src)
 		if err != nil {
@@ -276,38 +290,26 @@ func (s *seeder) seedRetiredSkills(skillsRoot string) {
 	}
 }
 
-// retireSkill deletes slug's SKILL.md under skillsRoot, its directory when
-// that leaves it empty, and its
-// manifest entry, but only when the manifest tracks it AND its on-disk
-// SKILL.md content hash still matches the recorded hash.
+// seedRetiredContent removes the retired mission types and pipelines an
+// earlier seed wrote under destRoot, on the same terms as retireSkill.
+func (s *seeder) seedRetiredContent(destRoot string) {
+	for _, name := range retiredPipelines {
+		s.retireFile(scopeEthos, filepath.Join(destRoot, "pipelines", name+".yaml"), "pipeline")
+	}
+	for _, name := range retiredArchetypes {
+		s.retireFile(scopeEthos, filepath.Join(destRoot, "archetypes", name+".yaml"), "archetype")
+	}
+}
+
+// retireSkill retires slug's SKILL.md under skillsRoot, and its directory
+// when that leaves it empty.
 func (s *seeder) retireSkill(skillsRoot, slug string) {
-	dest := filepath.Join(skillsRoot, slug, "SKILL.md")
-	key := s.key(scopeSkills, dest)
-	entry, tracked := s.mf.Entries[key]
-	if !tracked {
-		return
-	}
-
-	data, err := os.ReadFile(dest)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return // already gone — nothing to retire
-		}
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s for retirement: %v", dest, err))
-		return
-	}
-	if hashBytes(data) != entry.Hash {
-		return // user-modified since seed last wrote it; leave it
-	}
-
-	// Seed wrote this one file, so it removes this one file. The directory
-	// goes only when nothing else is in it: os.Remove refuses a directory
-	// that still holds a file the user put there.
-	if err := os.Remove(dest); err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill %s: %v", dest, err))
-		return
-	}
 	dir := filepath.Join(skillsRoot, slug)
+	if !s.retireFile(scopeSkills, filepath.Join(dir, "SKILL.md"), "skill") {
+		return
+	}
+	// The directory goes only when nothing else is in it: os.Remove refuses
+	// a directory that still holds a file the user put there.
 	if entries, err := os.ReadDir(dir); err != nil {
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading retired skill directory %s: %v", dir, err))
 	} else if len(entries) == 0 {
@@ -315,8 +317,37 @@ func (s *seeder) retireSkill(skillsRoot, slug string) {
 			s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill directory %s: %v", dir, err))
 		}
 	}
+}
+
+// retireFile deletes dest and its manifest entry, but only when the manifest
+// tracks it AND its on-disk content hash still matches the recorded hash. It
+// reports whether it removed the file.
+func (s *seeder) retireFile(scope, dest, kind string) bool {
+	key := s.key(scope, dest)
+	entry, tracked := s.mf.Entries[key]
+	if !tracked {
+		return false
+	}
+
+	data, err := os.ReadFile(dest)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s for retirement: %v", dest, err))
+		}
+		return false
+	}
+	if hashBytes(data) != entry.Hash {
+		return false // user-modified since seed last wrote it; leave it
+	}
+
+	// Seed wrote this one file, so it removes this one file.
+	if err := os.Remove(dest); err != nil {
+		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired %s %s: %v", kind, dest, err))
+		return false
+	}
 	delete(s.mf.Entries, key)
 	s.r.Retired = append(s.r.Retired, dest)
+	return true
 }
 
 func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {

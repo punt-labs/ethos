@@ -21,7 +21,7 @@ team: sprint
 
 ## The Sprint Sequence
 
-### 1. Think (product-thinker, design archetype)
+### 1. Think (product-thinker, `write` type)
 
 Before any code, the product thinker forces six questions:
 who is the user, what is the job to be done, what does success
@@ -31,7 +31,7 @@ assumption, and how will we know we're wrong.
 Mission: broad write-set (`docs/`), open criteria. The output
 is a problem statement and success criteria, not a spec.
 
-### 2. Plan (sprint-architect, design archetype)
+### 2. Plan (sprint-architect, `write` type)
 
 The architect translates the product thinker's output into
 technical structure: component boundaries, data flow, edge cases,
@@ -40,7 +40,7 @@ dependencies. The output is a spec with testable assertions.
 Mission: broad write-set (`docs/`), criteria include "produce a
 spec with at least 3 testable assertions per component."
 
-### 3. Build (sprint-implementer, implement archetype)
+### 3. Build (sprint-implementer, `implement` type)
 
 The implementer writes code within the architect's spec. Tight
 write-set (specific files from the spec). Specific criteria
@@ -50,16 +50,17 @@ Mission: tight write-set, 1-2 rounds. If the spec is wrong,
 the implementer submits `verdict: escalate` with `open_questions`
 explaining the gap.
 
-### 4. Review (sprint-reviewer, review archetype)
+### 4. Review (sprint-reviewer, `review` type)
 
 The reviewer reads the implementer's diff and reports findings.
-Empty write-set — read-only. Each finding has severity, location,
+The write-set is the findings file; the reviewed files are not
+changed. Each finding has severity, location,
 confidence, and a suggested fix.
 
-Mission: empty write-set, 1 round. Findings feed back to the
+Mission: write-set = the findings file, 1 round. Findings feed back to the
 implementer as a fix spec.
 
-### 5. Test (sprint-qa, implement archetype on test files)
+### 5. Test (sprint-qa, `implement` type on test files)
 
 The QA engineer writes regression tests, runs the full suite,
 and verifies edge cases from the spec. Write-set limited to
@@ -68,18 +69,18 @@ test files only.
 Mission: write-set = test files, criteria = all spec assertions
 have corresponding tests, make check passes.
 
-### 6. Security (sprint-security, review archetype)
+### 6. Security (sprint-security, `review` type)
 
 The security auditor reviews the final code for vulnerabilities.
 OWASP top 10, trust boundaries, credential handling, dependency
-audit. Read-only.
+audit. It changes none of the reviewed files.
 
-Mission: empty write-set, 1 round. Critical findings block merge.
+Mission: write-set = the findings file, 1 round. Critical findings block merge.
 
 ### 7. Ship
 
 The leader reviews all mission results, merges the PR, and closes
-the beads. The mission event logs provide the full audit trail.
+the issues. The mission event logs provide the full audit trail.
 
 ## Mission Event Log
 

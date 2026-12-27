@@ -1,0 +1,40 @@
+results:
+    - mission: m-2026-12-27-024
+      round: 1
+      created_at: "2026-12-27T22:27:36Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: DESIGN.md
+          added: 15
+          removed: 0
+        - path: internal/hook/pipeline_templates_subprocess_test.go
+          added: 43
+          removed: 0
+        - path: internal/hook/retired_types_subprocess_test.go
+          added: 119
+          removed: 0
+        - path: internal/mission/pipeline_test.go
+          added: 54
+          removed: 82
+        - path: tests/go-subprocess-tests.txt
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'TestSubprocess_RetiredMissionTypes: create and dispatch refuse each retired type by name; stored ones list and show'
+          status: pass
+        - name: 'same test with seeding and retirement of the retired types switched off: create succeeds, test fails'
+          status: pass
+        - name: 'same test with report.yaml removed: mission show fails with write_set must contain at least one entry'
+          status: pass
+        - name: go test internal/seed internal/doctor cmd/validate-content internal/mcp internal/hook internal/mission -count=1
+          status: pass
+        - name: internal/mission/lint.go unchanged
+          status: pass
+        - name: make check (not run; the leader runs it)
+          status: skip
+      open_questions:
+        - a retired type stays usable where its file remains in the repo tree or is a user-edited or untracked global file
+        - go test ./cmd/ethos had not finished at submission; serve_instructions.go still lists the old templates
+      prose: Companion code and tests. cmd/ethos, internal/mcp, docs and README list sent to the leader.
