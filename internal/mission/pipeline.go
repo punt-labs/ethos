@@ -149,7 +149,9 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 		pl.Name = name
 	}
 	// Every surface prints these on one line, so a YAML block scalar is
-	// folded here.
+	// folded here. The description shares the list table with the other
+	// two, and a newline in it splits the row.
+	pl.Description = strings.Join(strings.Fields(pl.Description), " ")
 	pl.When = strings.Join(strings.Fields(pl.When), " ")
 	pl.EndsWith = strings.Join(strings.Fields(pl.EndsWith), " ")
 	if !pipelineIDPattern.MatchString(pl.Name) {

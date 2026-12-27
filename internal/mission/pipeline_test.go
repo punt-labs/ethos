@@ -1628,11 +1628,15 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 func TestPipelineStore_Load_WhenAndEndsWith(t *testing.T) {
 	dir := t.TempDir()
 	writePipelineFile(t, dir, "fix", `name: fix
-description: Fix a bug
+description: >
+  Fix a
+  bug
 when: >
   A bug whose cause
   is known
-ends_with: A merged fix
+ends_with: |
+  A merged
+  fix
 stages:
   - name: implement
     archetype: implement
@@ -1648,5 +1652,9 @@ stages:
 	}
 	if want := "A merged fix"; p.EndsWith != want {
 		t.Errorf("EndsWith = %q, want %q", p.EndsWith, want)
+	}
+	// The description shares the list table with them, so it folds too.
+	if want := "Fix a bug"; p.Description != want {
+		t.Errorf("Description = %q, want %q", p.Description, want)
 	}
 }
