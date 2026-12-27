@@ -45,7 +45,9 @@ The `tracker` line in `.punt-labs/ethos.yaml` is free text saying where this
 repo tracks work. Ethos stores it and never interprets it. Read it before you
 pick up or record work. When it is absent, work out the tracker from the repo
 (its instructions, an issue-tracker MCP server, a `.beads` directory, the git
-remote) and record it as one line: `tracker: <system, project or label>`.
+remote) and record it as one double-quoted line:
+`tracker: "<system, project or label>"`. Keep the quotes: without them a
+colon breaks the file and a `#` cuts the line short.
 Then use that tracker's own tools.
 
 ## Start work from a pipeline

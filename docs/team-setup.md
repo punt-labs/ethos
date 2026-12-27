@@ -237,7 +237,7 @@ Create `.punt-labs/ethos.yaml` at the repo root:
 agent: code-reviewer     # handle of the primary agent identity
 team: engineering        # team name for hook context
 active_bundle: foundation # optional: which bundle to activate (layer 2)
-tracker: Linear team PL, label repo:ethos # optional: where work is tracked
+tracker: "Linear team PL, label repo:ethos" # optional: where work is tracked
 ```
 
 | Field | Default | Description |
