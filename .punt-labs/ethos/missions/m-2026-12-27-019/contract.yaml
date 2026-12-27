@@ -1,0 +1,36 @@
+mission_id: m-2026-12-27-019
+status: closed
+type: implement
+created_at: "2026-12-27T21:53:25Z"
+updated_at: "2026-12-27T22:37:50Z"
+closed_at: "2026-12-27T22:37:50Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T21:53:25Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2683
+write_set:
+    - internal/plugincommand/
+    - test/release_plugin_test.go
+    - test/restore_plugin_collision_test.go
+    - scripts/opencode.py
+    - scripts/opencode_test.py
+    - scripts/storage_acceptance_test.py
+    - docs/agent-guide.md
+    - README.md
+success_criteria:
+    - Tests and docs that enumerate plugin command files include pipeline and pipeline-dev
+    - A test fails without the two command files and passes with them
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Companion to m-2026-12-27-017: the tests and docs outside plugin/commands that list slash commands. Same worktree, branch and rules.'
+pipeline: quick-2026-12-27-5f01d8

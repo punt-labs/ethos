@@ -218,6 +218,10 @@ show, instantiate) and `mission` (dispatch, show, list, result, reflect,
 advance, close). Every command accepts `--json`. Full reference:
 [Agent Guide](docs/agent-guide.md).
 
+To start work from a template without naming a tool, type `/ethos:pipeline`.
+`pick` recommends a template for what you describe, and `start <name>` creates
+its missions after showing you the plan.
+
 | Command | What it does |
 |---------|--------------|
 | `ethos setup` | Create your identity and a team (interactive) |

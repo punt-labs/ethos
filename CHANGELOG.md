@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the criteria. Designer prototypes and critiques how the product looks and
   behaves; the screenshots the owner approves are the specification. Both
   report to the COO. `ethos seed` deposits them. (PL-2684)
+- `/ethos:pipeline` in the Claude Code plugin: `list` shows the templates
+  with the situation each fits, `show <name>` its stages, `pick` helps
+  choose one for the work at hand, and `start <name>` asks for the values a
+  run needs, shows a dry run, then creates one mission per stage. The
+  template names are data, so the command takes any template the repository
+  can list. (PL-2683)
 
 ### Removed
 

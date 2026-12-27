@@ -1,0 +1,18 @@
+results:
+    - mission: m-2026-12-27-018
+      round: 1
+      created_at: "2026-12-27T22:02:14Z"
+      author: rop
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/review-pipeline-slash-command.md
+          added: 111
+          removed: 0
+      evidence:
+        - name: review written; verdict on the branch is fix H1 and M1-M3 before merge
+          status: pass
+        - name: pipeline tool driven over stdio in a scratch repo, output passed through ethos hook format-output
+          status: pass
+        - name: go test of internal/plugincommand and internal/mcp command tests in a scratch clone, baseline and five mutations
+          status: pass
