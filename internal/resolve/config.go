@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -12,6 +13,12 @@ const (
 	RecordBlame = "blame"
 	RecordFull  = "full"
 )
+
+// TrackerPattern matches a tracker value: one line, holding none of the
+// Unicode line breaks. The config schema publishes it.
+const TrackerPattern = "^[^" + lineBreaks + "]*$"
+
+const lineBreaks = "\n\v\f\r\u0085\u2028\u2029"
 
 var (
 	_ yaml.Unmarshaler = (*RepoConfig)(nil)
@@ -29,6 +36,19 @@ func (c RepoConfig) RecordingMode() (layout.RecordMode, error) {
 	default:
 		return 0, &layout.ValidationError{Field: "record", Message: fmt.Sprintf("unknown value %q: must be %q or %q", c.Record, RecordBlame, RecordFull)}
 	}
+}
+
+// checkTracker accepts any text that fits on one line. Ethos stores the
+// tracker for agents to read and never interprets it.
+func checkTracker(s string) error {
+	if strings.ContainsAny(s, lineBreaks) {
+		return errTracker()
+	}
+	return nil
+}
+
+func errTracker() error {
+	return &layout.ValidationError{Field: "tracker", Message: "must be a single line of text"}
 }
 
 // UnmarshalYAML rejects wrong types as well as unknown modes. yaml.v3 normally
@@ -54,12 +74,16 @@ func (c *RepoConfig) UnmarshalYAML(node *yaml.Node) error {
 		}
 	}
 	var field struct {
-		Record yaml.Node `yaml:"record"`
+		Record  yaml.Node `yaml:"record"`
+		Tracker yaml.Node `yaml:"tracker"`
 	}
 	if err := node.Decode(&field); err != nil {
 		return err
 	}
 	if err := validateRecordNode(&field.Record); err != nil {
+		return err
+	}
+	if err := validateTrackerNode(&field.Tracker); err != nil {
 		return err
 	}
 	type plain RepoConfig
@@ -73,6 +97,21 @@ func (c *RepoConfig) UnmarshalYAML(node *yaml.Node) error {
 	}
 	*c = cfg
 	return nil
+}
+
+// validateTrackerNode rejects a present value that is not a string: yaml.v3
+// would silently coerce a number or bool into one, and null into "".
+func validateTrackerNode(n *yaml.Node) error {
+	for n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	if n.Kind == 0 {
+		return nil
+	}
+	if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!str" {
+		return errTracker()
+	}
+	return checkTracker(n.Value)
 }
 
 func validateRecordNode(r *yaml.Node) error {
@@ -94,6 +133,9 @@ func validateRecordNode(r *yaml.Node) error {
 // yaml.Marshaler's contract.
 func (c RepoConfig) MarshalYAML() (interface{}, error) {
 	if _, err := c.RecordingMode(); err != nil {
+		return nil, err
+	}
+	if err := checkTracker(c.Tracker); err != nil {
 		return nil, err
 	}
 	type plain RepoConfig

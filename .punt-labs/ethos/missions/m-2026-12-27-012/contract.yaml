@@ -1,0 +1,41 @@
+mission_id: m-2026-12-27-012
+status: closed
+type: report
+created_at: "2026-12-27T20:57:28Z"
+updated_at: "2026-12-27T21:39:56Z"
+closed_at: "2026-12-27T21:39:56Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: claude
+    pinned_at: "2026-12-27T20:57:28Z"
+    hash: 37602411bf710f881e42eb88fc34667a4390a93cc51cf928f8dfc07a1a8891e7
+inputs:
+    ticket: PL-2682
+write_set:
+    - .tmp/review-tracker-config-line.md
+success_criteria:
+    - findings reported with severity and file:line references
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Review the tracker-config-line implementation
+
+    Worktree: <repo>/.claude/worktrees/w1-tracker, branch feat/tracker-config-line. Work only there.
+
+    Goal: a repo records its issue tracker as one free-text line in `.punt-labs/ethos.yaml`, for example `tracker: Linear team PL, label repo:ethos`. Ethos stores it, validates only that it is a single line of text, and lists it in the config schema; it never interprets it. There is no per-tracker code: no Linear, GitHub or beads branch anywhere. The deposited guide (internal/enable/guide/CLAUDE.md, and this repo's own copy at .punt-labs/ethos/CLAUDE.md, which an embed-sync check keeps equal) gains a short section: read the `tracker` line; when it is absent, work out the tracker from the repo (its instructions, an issue-tracker MCP server, a .beads directory, the git remote) and record the line; then use that tracker's own tools. Keep the section tracker-neutral and under 12 lines.
+
+    Read first: internal/resolve/config.go (RepoConfig and its validation), internal/schema/registry.go (the ethos.yaml field registry), internal/enable/guide/CLAUDE.md, cmd/validate-content (the guide embed-sync check).
+
+    Prove it through the built binary: a subprocess test in cmd/ethos/tracker_config_test.go where a repo config with a `tracker` line loads without error and a multi-line or non-string value is refused with a message naming the field.
+
+    Rules: write the failing test first and record its failing output, then the passing output, in the result. First commit within 30 minutes. Commit explicit paths, one logical step per commit. Do not edit CHANGELOG.md (the leader adds the entry). One plain command per Bash call: no &&, ||, ;, pipes, $(), loops, or a `bash`/`sh` prefix; use `git -C` and `go -C` or cd in its own call. Never run `make install` or `make dev`. If a needed file is outside the write set, stop and report it.
+pipeline: quick-2026-12-27-fdc66d
+depends_on:
+    - m-2026-12-27-011
