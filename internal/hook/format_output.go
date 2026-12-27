@@ -2017,12 +2017,16 @@ func formatPipelineList(w io.Writer, result string) error {
 	if n == 0 {
 		ctx.WriteString("(none)")
 	} else {
-		rows := make([][]string, n)
-		for i, p := range payload.Pipelines {
+		rows := make([][]string, 0, n)
+		for _, p := range payload.Pipelines {
 			name, _ := p["name"].(string)
 			desc, _ := p["description"].(string)
 			stages, _ := p["stages"].(float64)
-			rows[i] = []string{name, strconv.Itoa(int(stages)), desc}
+			rows = append(rows, []string{name, strconv.Itoa(int(stages)), desc})
+			// Empty leading cells put these under DESCRIPTION.
+			for _, line := range pipelineGuidance(p) {
+				rows = append(rows, []string{"", "", line})
+			}
 		}
 		ctx.WriteString(FormatTable([]string{"NAME", "STAGES", "DESCRIPTION"}, rows))
 	}
@@ -2051,6 +2055,9 @@ func formatPipelineShow(w io.Writer, result string) error {
 	if desc, _ := p["description"].(string); desc != "" {
 		ctx.WriteString(desc)
 	}
+	for _, line := range pipelineGuidance(p) {
+		ctx.WriteString("\n" + line)
+	}
 	for i, raw := range stages {
 		s, _ := raw.(map[string]any)
 		sname, _ := s["name"].(string)
@@ -2070,6 +2077,18 @@ func formatPipelineShow(w io.Writer, result string) error {
 		}
 	}
 	return emit(w, summary, strings.TrimPrefix(ctx.String(), "\n"))
+}
+
+// pipelineGuidance returns the "when:" and "ends_with:" lines of a decoded
+// pipeline, omitting whichever the template does not set.
+func pipelineGuidance(p map[string]any) []string {
+	var lines []string
+	for _, key := range []string{"when", "ends_with"} {
+		if v, _ := p[key].(string); v != "" {
+			lines = append(lines, key+": "+v)
+		}
+	}
+	return lines
 }
 
 // jsonNestedStrings returns the string elements of a decoded JSON array.

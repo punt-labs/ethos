@@ -1447,3 +1447,34 @@ func TestFormatOutput_UnknownTool(t *testing.T) {
 	r := parseFormatResult(t, out)
 	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "some result")
 }
+
+// --- pipeline when / ends_with ---
+
+func TestFormatOutput_Pipeline_List_WhenAndEndsWith(t *testing.T) {
+	result := `{"pipelines":[{"name":"guided","description":"Guided","stages":1,"when":"A known bug","ends_with":"A merged fix"},{"name":"plain","description":"Plain","stages":2}]}`
+	r := parseFormatResult(t, runFormat(t, makeToolPayload("pipeline", "list", result)))
+	assert.Equal(t, "▶  NAME    STAGES  DESCRIPTION\n"+
+		"   guided  1       Guided\n"+
+		"                   when: A known bug\n"+
+		"                   ends_with: A merged fix\n"+
+		"   plain   2       Plain", r.HookSpecificOutput.AdditionalContext)
+}
+
+func TestFormatOutput_Pipeline_Show_WhenAndEndsWith(t *testing.T) {
+	result := `{"name":"guided","description":"Guided","when":"A known bug","ends_with":"A merged fix","stages":[{"name":"implement","archetype":"implement"}]}`
+	r := parseFormatResult(t, runFormat(t, makeToolPayload("pipeline", "show", result)))
+	assert.Equal(t, "Guided\nwhen: A known bug\nends_with: A merged fix\n1. implement (implement)",
+		r.HookSpecificOutput.AdditionalContext)
+}
+
+// A template without the two fields renders exactly as it did before them.
+func TestFormatOutput_Pipeline_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
+	list := `{"pipelines":[{"name":"plain","description":"Plain","stages":2}]}`
+	r := parseFormatResult(t, runFormat(t, makeToolPayload("pipeline", "list", list)))
+	assert.Equal(t, "▶  NAME   STAGES  DESCRIPTION\n   plain  2       Plain",
+		r.HookSpecificOutput.AdditionalContext)
+
+	show := `{"name":"plain","description":"Plain","stages":[{"name":"implement","archetype":"implement"}]}`
+	r = parseFormatResult(t, runFormat(t, makeToolPayload("pipeline", "show", show)))
+	assert.Equal(t, "Plain\n1. implement (implement)", r.HookSpecificOutput.AdditionalContext)
+}

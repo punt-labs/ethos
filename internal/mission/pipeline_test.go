@@ -1624,3 +1624,37 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestPipelineStore_Load_WhenAndEndsWith(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFile(t, dir, "fix", `name: fix
+description: >
+  Fix a
+  bug
+when: >
+  A bug whose cause
+  is known
+ends_with: |
+  A merged
+  fix
+stages:
+  - name: implement
+    archetype: implement
+`)
+
+	p, err := NewPipelineStore(dir, "").Load("fix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A folded block scalar loads as one line: every surface prints one line.
+	if want := "A bug whose cause is known"; p.When != want {
+		t.Errorf("When = %q, want %q", p.When, want)
+	}
+	if want := "A merged fix"; p.EndsWith != want {
+		t.Errorf("EndsWith = %q, want %q", p.EndsWith, want)
+	}
+	// The description shares the list table with them, so it folds too.
+	if want := "Fix a bug"; p.Description != want {
+		t.Errorf("Description = %q, want %q", p.Description, want)
+	}
+}

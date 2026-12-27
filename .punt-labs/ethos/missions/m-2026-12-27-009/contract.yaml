@@ -1,0 +1,46 @@
+mission_id: m-2026-12-27-009
+status: closed
+type: implement
+created_at: "2026-12-27T20:57:27Z"
+updated_at: "2026-12-27T21:39:56Z"
+closed_at: "2026-12-27T21:39:56Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T20:57:27Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2679
+write_set:
+    - internal/mission/pipeline.go
+    - internal/mission/pipeline_test.go
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - internal/mcp/pipeline_tools.go
+    - internal/mcp/pipeline_tools_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_output_test.go
+    - docs/agent-guide.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement pipeline-when-fields in internal/mission/pipeline.go internal/mission/pipeline_test.go cmd/ethos/pipeline.go cmd/ethos/pipeline_test.go internal/mcp/pipeline_tools.go internal/mcp/pipeline_tools_test.go internal/hook/format_output.go internal/hook/format_output_test.go docs/agent-guide.md
+
+    Worktree: <repo>/.claude/worktrees/w1-when, branch feat/pipeline-when-fields. Work only there.
+
+    Goal: pipeline templates carry two new optional text fields, `when` (the situation the template fits) and `ends_with` (the deliverable a run ends in). mission.Pipeline gains When and EndsWith (yaml and json `when`, `ends_with`). `ethos mission pipeline list` and `show`, and the `pipeline` MCP tool's list and show with its formatter in internal/hook/format_output.go, print both when set. A template without them prints exactly as today. No template content changes; no change to instantiate.
+
+    Read first: internal/mission/pipeline.go, cmd/ethos/pipeline.go, internal/mcp/pipeline_tools.go, the pipeline formatter in internal/hook/format_output.go.
+
+    Rules: write the failing test first and record its failing output, then the passing output, in the result. First commit within 30 minutes. Commit explicit paths, one logical step per commit. Do not edit CHANGELOG.md (the leader adds the entry). One plain command per Bash call: no &&, ||, ;, pipes, $(), loops, or a `bash`/`sh` prefix; use `git -C` and `go -C` or cd in its own call. Never run `make install` or `make dev`. If a needed file is outside the write set, stop and report it.
+pipeline: quick-2026-12-27-648be9

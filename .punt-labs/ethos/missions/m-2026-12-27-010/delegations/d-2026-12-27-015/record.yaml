@@ -1,0 +1,10 @@
+id: d-2026-12-27-015
+tier: B
+mission: m-2026-12-27-010
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: rop
+created_at: "2026-12-27T21:05:10Z"
+closed_at: "2026-12-27T21:39:56Z"
+verdict: pass
+prompt_hash: d63558d76426a9693c0fc1dda0123dbd4103170d760b469c73c0954b79a4cc98
+bound_via: active_mission_sidecar_claim
