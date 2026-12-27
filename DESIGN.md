@@ -823,17 +823,38 @@ identities (typically < 20).
 
 ---
 
-## DES-012: Namespaced slash commands — no top-level deployment (SETTLED)
+## DES-012: Namespaced slash commands — no top-level deployment (SETTLED; AMENDED 2026-12-27, PL-2655)
 
 ### Decision
 
 All ethos slash commands use the plugin namespace (`/ethos:*`). No
-commands are deployed to `~/.claude/commands/`. Slash commands exist only
-for what a person types during a session. Administration of identities,
-roles, sessions, talents, personalities, writing styles and extensions uses
-the CLI and the MCP tools and has no slash command. This is the stated
-exception to the punt-kit rule that every MCP tool has a slash-command
-equivalent (`standards/plugins.md`; `standards/cli.md` CLI-9).
+commands are deployed to `~/.claude/commands/`. Every MCP tool has a
+corresponding slash command.
+
+### Amendment 2026-12-27 (PL-2655)
+
+The last sentence of the decision is withdrawn. The namespace decision
+stands.
+
+**Was:** every MCP tool has a slash command. The plugin shipped
+`/ethos:identity`, `/ethos:talent`, `/ethos:personality`,
+`/ethos:writing-style`, `/ethos:ext`, `/ethos:session` and `/ethos:role`
+beside `/ethos:team`, `/ethos:enable` and `/ethos:disable`.
+
+**Now:** a slash command exists only for what a person types during a
+session. The plugin ships three: `/ethos:enable`, `/ethos:disable` and
+`/ethos:team`. Every other MCP tool (`identity`, `role`, `session`,
+`talent`, `personality`, `writing_style`, `ext`, `adr`, `doctor`,
+`mission`, `pipeline`, `status`, `vendor`) has no slash command; it is
+reached through the MCP tool or the `ethos` command line. The MCP tools
+`enable` and `disable`, older names for `enablement`, are removed with no
+alias.
+
+**Why:** the seven removed commands were administration. In a year of use
+the owner typed none of them, and each was a second way to make a call an
+agent already makes through the MCP tool. This is the considered exception
+that punt-kit `standards/plugins.md` allows to its rule that every MCP tool
+has a slash-command equivalent.
 
 ### Commands
 
