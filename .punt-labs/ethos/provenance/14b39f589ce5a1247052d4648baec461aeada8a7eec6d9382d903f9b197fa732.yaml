@@ -1,5 +1,5 @@
 schema_version: 1
-branch_head: 92402bf4dd3d836e83dea028051963f45210232a
+branch_head: 0a23544f79bd7850a486ea792c99917e4f6b4e62
 base: b0a1d9c2265ccad08f5de6aa9a00b9bc194db093
 missions:
     - m-2026-12-27-013
@@ -142,7 +142,7 @@ sources:
             line: 1305
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: docs/onboarding.md
-      blob: 6bf4e12fde4f4cf737ac2c02ff141ddc03604ec6
+      blob: 8d5cad5ae65030f1c3db4b5aeaf8137518d2203e
       ranges:
         - start: 273
           end: 273
@@ -516,9 +516,9 @@ sources:
           end: 546
           candidates: []
           evidence:
-            commit: c8ff0511816c3ee5607ea83baaf6b984f4b43f0f
+            commit: 0a23544f79bd7850a486ea792c99917e4f6b4e62
             path: docs/onboarding.md
-            line: 545
+            line: 546
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 547
           end: 547
@@ -2105,7 +2105,7 @@ sources:
             line: 15
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/bundles/foundation/roles/product.yaml
-      blob: 637b979ff4cfd23fe50a05f1cf56487599255b37
+      blob: e8933d89b6d2ed610f07a011bff8d11df3743b4b
       ranges:
         - start: 1
           end: 1
@@ -2175,9 +2175,9 @@ sources:
           end: 9
           candidates: []
           evidence:
-            commit: 4a8f5779430e47b4a45d70e8d190008d856f4e53
+            commit: 0a23544f79bd7850a486ea792c99917e4f6b4e62
             path: internal/seed/sidecar/bundles/foundation/roles/product.yaml
-            line: 8
+            line: 9
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 10
           end: 10
