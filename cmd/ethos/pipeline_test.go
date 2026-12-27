@@ -1122,3 +1122,84 @@ func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
 		assert.Equal(t, before, contractDirs(t), "%v: a refused run must add no mission", extra)
 	}
 }
+
+// --- when / ends_with ---
+
+const guidedPipeline = `name: guided
+description: Guided pipeline
+when: A bug whose cause is known
+ends_with: A merged fix
+stages:
+  - name: implement
+    archetype: implement
+`
+
+const plainPipeline = `name: plain
+description: Plain pipeline
+stages:
+  - name: implement
+    archetype: implement
+`
+
+func TestPipelineHandler_ShowWhenAndEndsWith(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "guided", guidedPipeline)
+
+	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "show", "guided")
+	require.NoError(t, err)
+	assert.Contains(t, stdout, "Description:  Guided pipeline\n"+
+		"When:         A bug whose cause is known\n"+
+		"Ends with:    A merged fix\n"+
+		"Stages:       1\n")
+
+	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "guided", "--json")
+	require.NoError(t, err)
+	assert.Contains(t, stdout, `"when": "A bug whose cause is known"`)
+	assert.Contains(t, stdout, `"ends_with": "A merged fix"`)
+}
+
+func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "guided", guidedPipeline)
+	seedPipelineYAML(t, home, "plain", plainPipeline)
+
+	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
+	require.NoError(t, err)
+	assert.Equal(t, "NAME    STAGES  DESCRIPTION\n"+
+		"guided  1       Guided pipeline\n"+
+		"                when: A bug whose cause is known\n"+
+		"                ends_with: A merged fix\n"+
+		"plain   1       Plain pipeline\n", stdout)
+
+	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "list", "--json")
+	require.NoError(t, err)
+	var entries []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
+	require.Len(t, entries, 2)
+	assert.Equal(t, "A bug whose cause is known", entries[0]["when"])
+	assert.Equal(t, "A merged fix", entries[0]["ends_with"])
+	assert.NotContains(t, entries[1], "when")
+	assert.NotContains(t, entries[1], "ends_with")
+}
+
+// A template without the two fields prints exactly as it did before them.
+func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "plain", plainPipeline)
+
+	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
+	require.NoError(t, err)
+	assert.Equal(t, "NAME   STAGES  DESCRIPTION\nplain  1       Plain pipeline\n", stdout)
+
+	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain")
+	require.NoError(t, err)
+	assert.Equal(t, "Pipeline:     plain\n"+
+		"Description:  Plain pipeline\n"+
+		"Stages:       1\n\n"+
+		"  1. implement (implement)\n", stdout)
+
+	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain", "--json")
+	require.NoError(t, err)
+	assert.NotContains(t, stdout, "when")
+	assert.NotContains(t, stdout, "ends_with")
+}
