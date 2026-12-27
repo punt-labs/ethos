@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The slash commands `/ethos:ext`, `/ethos:identity`, `/ethos:personality`,
+  `/ethos:role`, `/ethos:session`, `/ethos:talent` and `/ethos:writing-style`.
+  The `ethos` command line and the MCP tools of the same names are unchanged.
+  `/ethos:enable`, `/ethos:disable` and `/ethos:team` remain. `ethos disable`
+  still withdraws the permission rules older versions wrote for the removed
+  commands. (PL-2655)
+- The MCP tools `enable` and `disable`. Use `enablement` with `action`
+  `enable` or `disable`. (PL-2655)
+
 ### Fixed
 
 - The storage upgrade no longer loses credentials when a repository overlay

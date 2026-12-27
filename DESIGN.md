@@ -828,19 +828,20 @@ identities (typically < 20).
 ### Decision
 
 All ethos slash commands use the plugin namespace (`/ethos:*`). No
-commands are deployed to `~/.claude/commands/`. Every MCP tool has a
-corresponding slash command.
+commands are deployed to `~/.claude/commands/`. Slash commands exist only
+for what a person types during a session. Administration of identities,
+roles, sessions, talents, personalities, writing styles and extensions uses
+the CLI and the MCP tools and has no slash command. This is the stated
+exception to the punt-kit rule that every MCP tool has a slash-command
+equivalent (`standards/plugins.md`; `standards/cli.md` CLI-9).
 
 ### Commands
 
 | Command | MCP Tool | Description |
 |---------|----------|-------------|
-| `/ethos:identity` | `identity` | Manage identities (whoami, list, get, create, iam) |
-| `/ethos:talent` | `talent` | Manage talents (create, list, show, delete, add, remove) |
-| `/ethos:personality` | `personality` | Manage personalities (create, list, show, delete, set) |
-| `/ethos:writing-style` | `writing_style` | Manage writing styles (create, list, show, delete, set) |
-| `/ethos:ext` | `ext` | Manage extensions (get, set, del, list) |
-| `/ethos:session` | `session` | Manage session roster (roster, join, leave) |
+| `/ethos:enable` | `enablement` | Enable Ethos in this checkout |
+| `/ethos:disable` | `enablement` | Disable Ethos in this checkout |
+| `/ethos:team` | `team` | Manage teams (list, show, create, delete, members, collaborations) |
 
 Dev variants use `/ethos-dev:*` automatically via the plugin name in
 `plugin.json`.
@@ -1843,7 +1844,7 @@ longer need manual `ethos show` instructions.
 SessionStart and PreCompact also emit extension `session_context` values from all extension namespaces (per DES-022). This is separate from the persona block — each tool provides its own context (quarry provides memory instructions, beadle provides email config, biff provides messaging config). Ethos iterates extensions and appends session_context values after the persona block, with zero consumer-specific code.
 
 Talent slugs are listed but not expanded inline — full talent content
-is available on demand via `/ethos:talent show <slug>`. This keeps the
+is available on demand via `ethos talent show <slug>`. This keeps the
 persona block within context budget (~100–150 lines for personality +
 writing style, ~600 lines with team context).
 

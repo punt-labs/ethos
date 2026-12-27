@@ -33,8 +33,8 @@ func TestEveryRegisteredToolIsClassified(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, tools.Tools)
 
-	// README.md and docs/development.md state this count. Change them with it.
-	assert.Len(t, tools.Tools, 15, "tool count changed: update README.md and docs/development.md")
+	// docs/development.md and docs/agent-guide.md state this count. Change them with it.
+	assert.Len(t, tools.Tools, 15, "tool count changed: update docs/development.md and docs/agent-guide.md")
 
 	registered := map[string]bool{}
 	for _, tool := range tools.Tools {
