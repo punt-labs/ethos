@@ -47,7 +47,8 @@ pick up or record work. When it is absent, work out the tracker from the repo
 (its instructions, an issue-tracker MCP server, a `.beads` directory, the git
 remote) and record it as one double-quoted line:
 `tracker: "<system, project or label>"`. Keep the quotes: without them a
-colon breaks the file and a `#` cuts the line short.
+colon breaks the file and a `#` cuts the line short. The file is tracked:
+commit the line with your change, so every checkout gets it.
 Then use that tracker's own tools.
 
 ## Start work from a pipeline

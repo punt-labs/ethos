@@ -41,3 +41,23 @@ func TestCLI_TrackerConfigLine(t *testing.T) {
 		})
 	}
 }
+
+// TestCLI_TrackerLineSurvivesConfigRewrite proves a command that rewrites
+// .punt-labs/ethos.yaml keeps the tracker line and its comment.
+func TestCLI_TrackerLineSurvivesConfigRewrite(t *testing.T) {
+	require.NotEmpty(t, ethosBinary)
+	se := setupCLISubprocessEnv(t)
+	cfg := filepath.Join(se.repo, ".punt-labs", "ethos.yaml")
+	const line = `tracker: "Linear: team PL, label repo:ethos" # where work is tracked`
+	require.NoError(t, os.WriteFile(cfg, []byte("agent: test-agent\n"+line+"\n"), 0o644))
+
+	_, stderr, code := runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+	stdout, stderr, code := runCLI(t, se, "team", "activate", "foundation")
+	require.Zero(t, code, "activate stdout: %s\nstderr: %s", stdout, stderr)
+
+	got, err := os.ReadFile(cfg)
+	require.NoError(t, err)
+	assert.Contains(t, string(got), "active_bundle: foundation", "the command did not rewrite the config")
+	assert.Contains(t, string(got), line)
+}
