@@ -7,15 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- The `foundation` starter team gains a product seat and a designer seat.
-  Product defines the problem and writes the PR/FAQ, user stories,
-  acceptance criteria and backlog order, and checks finished work against
-  the criteria. Designer prototypes and critiques how the product looks and
-  behaves; the screenshots the owner approves are the specification. Both
-  report to the COO. `ethos seed` deposits them. (PL-2684)
-
 ### Removed
 
 - The gstack team bundle and its six plugin skills (`gstack-debug`,
