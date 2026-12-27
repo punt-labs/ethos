@@ -4468,11 +4468,11 @@ pipeline.
 ## DES-051: Team bundle activation (SETTLED)
 
 **Context**: The `punt-labs/team` submodule at `.punt-labs/ethos/`
-conflates two independent concerns: the generic gstack content that
+conflates two independent concerns: the generic starter content that
 ships with ethos (archetypes, pipelines, starter personalities) and
 the Punt Labs internal team registry (identities, roles,
 collaborations). A first-time user outside Punt Labs cannot adopt
-gstack without cloning a submodule whose identity content is wrong
+the starter content without cloning a submodule whose identity content is wrong
 for them. A user with a private team has no mechanism to switch the
 active team — the repo-local layer is a single submodule.
 
@@ -4484,7 +4484,7 @@ that uses the current submodule layout.
 **Decision**: Introduce **team bundles** — self-contained
 directories of ethos content keyed by a `bundle.yaml` manifest at
 their root. Bundles ship three ways: embedded in ethos and seeded
-to `~/.punt-labs/ethos/bundles/<name>` (gstack); added as git
+to `~/.punt-labs/ethos/bundles/<name>`; added as git
 submodules under `.punt-labs/ethos-bundles/<name>` (punt-labs,
 private teams); or authored locally as plain directories.
 
@@ -4499,7 +4499,7 @@ is byte-identical to the current two-layer implementation. A new
 
 **Reasoning**:
 
-- Separates generic ethos content (gstack) from team registries
+- Separates generic ethos content from team registries
   (punt-labs), so non-Punt-Labs users can adopt ethos without
   cloning the wrong submodule.
 - Config-driven activation is observable in `git diff`, portable
@@ -4516,7 +4516,7 @@ is byte-identical to the current two-layer implementation. A new
 
 **Rejected alternatives**:
 
-- **Symlink-based activation** (`active -> bundles/gstack`): not
+- **Symlink-based activation** (`active -> bundles/<name>`): not
   portable to Windows, breaks `go:embed` tests, produces no audit
   trail in git diffs, and risks drift between symlink and config.
 - **Replace the repo layer with the bundle**: breaks every repo
@@ -4540,9 +4540,9 @@ is byte-identical to the current two-layer implementation. A new
   `internal/role`, `internal/attribute`) gains a
   `NewLayeredStoreWithBundle(repoRoot, bundleRoot, globalRoot)`
   constructor alongside the existing two-argument form.
-- `internal/seed/` deploys the embedded gstack bundle to
-  `~/.punt-labs/ethos/bundles/gstack/` on `ethos seed`.
-- `punt-labs/team` keeps gstack content for one release with a
+- `internal/seed/` deploys each embedded bundle to
+  `~/.punt-labs/ethos/bundles/<name>/` on `ethos seed`.
+- `punt-labs/team` keeps the starter content for one release with a
   deprecation warning, then removes it after the migration ships.
 - Downstream consumers (Biff, Vox, Beadle) that read
   `~/.punt-labs/ethos/identities/` directly must be audited; any
@@ -6601,7 +6601,7 @@ Fix the contradiction as belt-and-suspenders, both parts shipped together:
 
 The uniform chain makes a global identity's resolved persona *content*
 bundle-dependent: `claude`'s `engineering` talent reads foundation's text
-in a foundation repo, gstack's in a gstack repo, and the global-seed copy
+in a foundation repo, another bundle's text where one is active, and the global-seed copy
 only with no bundle active. This is precisely the property the bug's
 symptom raised as questionable, and it is ratified: global-identity content
 follows the active bundle by design, and the global seed is load-bearing
@@ -6929,18 +6929,18 @@ unchanged.
 ## DES-064: Default team shape — human = CEO, claude = COO (SETTLED)
 
 **Status**: Settled. Operator-ratified 2026-07-25. Applies to every seeded
-bundle (`foundation`, `gstack`), the `sprint` seed team, `ethos setup`, and
+bundle, the `sprint` seed team, `ethos setup`, and
 `ethos team activate`.
 
 ### Problem
 
-Out of the box, every seeded team made the **architect** the apex: `foundation`
-and `gstack` both wired every specialist (implementer, reviewer, qa,
-security-reviewer, and — in gstack — product-lead) to `reports_to: architect`
+Out of the box, every seeded team made the **architect** the apex: the
+bundles wired every specialist (implementer, reviewer, qa,
+security-reviewer, and product-lead) to `reports_to: architect`
 (product-lead via `collaborates_with`), and the global `sprint` team did the
 same. There was no leadership layer. A real org is a human owner directing an
 agent that runs execution; the architect is a specialist role, not the org head.
-New users hit this immediately — activating `gstack` produced an org where they
+New users hit this immediately — activating a bundle produced an org where they
 had to hand-edit `.punt-labs/ethos/teams/` to put themselves (CEO) and `claude`
 (COO) on top and re-point every collaboration edge. The default modeled the
 wrong mental model (Norman: the system's structure should match the user's).
@@ -7626,7 +7626,7 @@ audience.
   tier C.
 - **`internal/enable/setup/ETHOS-SETUP.md`** (embed source, planned) —
   tier-C. Setup playbook: `ethos seed`, `ethos enable`, `ethos setup`,
-  bundle choices (foundation vs gstack), troubleshooting. Deposited
+  bundle choices, troubleshooting. Deposited
   alongside the guide but NOT `@`-imported. Referenced from the guide
   by relative path (`./ETHOS-SETUP.md`) once deposited, and by absolute
   GitHub URL for pre-enable discovery.
@@ -8080,22 +8080,9 @@ b.WriteString("  - baseline-ops\n")
 Every generated agent gets exactly `baseline-ops` and nothing else,
 regardless of which identity, role, team, or bundle it belongs to. The
 `internal/identity` struct has no `Skills` field. Bundle directories
-(`internal/seed/sidecar/bundles/foundation/`,
-`internal/seed/sidecar/bundles/gstack/`) carry no `skills/` subdirectory
-either. Bundles that would naturally want workflow skills (gstack's
-`ship`, `plan`, `design`, `review`, `qa`, `debug` — a direct mapping from
-the `garrytan/gstack` open-source project this bundle draws from) have no
-way to declare and deliver them.
-
-Research validated this is the missing piece: the source `garrytan/gstack`
-project (129K ⭐) is a Claude Code **skills package** first, with 35+
-skill directories each containing a `SKILL.md`. Users invoke `/ship`,
-`/plan-ceo-review`, `/qa` etc. directly. Ethos's gstack bundle borrowed
-the role names, tagline, and workflow spirit but discarded the skill
-mechanism entirely, delivering only identities + pipelines. The result:
-an ethos gstack consumer has no discoverable slash-command or preloaded-
-skill surface — they have to know the ethos mission-dispatch vocabulary
-to reach gstack workflows.
+(`internal/seed/sidecar/bundles/`) carry no `skills/` subdirectory
+either. A bundle that wants workflow skills has no way to declare and
+deliver them.
 
 Claude Code docs confirm skills work identically in the sub-agent
 interaction model ethos uses:
@@ -8122,10 +8109,9 @@ Concretely:
 2. **Bundle schema** may optionally carry a `default_skills` list applied
    additively to every identity in the bundle. Merged as a union with
    each identity's own `Skills`, then deduplicated — not an override.
-   Same slug-resolution rule. (A gstack identity whose own `Skills`
-   already lists `gstack-plan` and whose bundle `default_skills` also
-   lists `gstack-plan` gets one entry, not two, in the generated
-   frontmatter.)
+   Same slug-resolution rule. (An identity whose own `Skills`
+   already lists a slug that its bundle's `default_skills` also lists
+   gets one entry, not two, in the generated frontmatter.)
 3. **Bundle directories** may carry a `skills/<slug>/SKILL.md` subtree
    (same shape as sidecar top-level `skills/`). `ethos seed` deploys
    bundle-scoped skills to `~/.claude/skills/` alongside the sidecar
@@ -8134,23 +8120,14 @@ Concretely:
    with a computed slug list: `baseline-ops` (always) + identity's
    `Skills` + bundle's `default_skills`, deduplicated, deterministic
    order.
-5. **`gstack` bundle** ships six skills at
-   `internal/seed/sidecar/bundles/gstack/skills/`: `gstack-plan`,
-   `gstack-design`, `gstack-ship`, `gstack-review`, `gstack-qa`,
-   `gstack-debug`. Each is a distilled `SKILL.md` derived from the
-   corresponding `garrytan/gstack` skill (respecting MIT license,
-   attributing origin in the skill metadata). `default_skills` on the
-   bundle preloads the ones every gstack sub-agent benefits from
-   (`gstack-plan`, `gstack-ship`); role-specific skills preload only
-   where relevant (`gstack-qa` on the QA agent, etc.).
-6. **`foundation` bundle** ships no skills initially — foundation is the
+5. **`foundation` bundle** ships no skills initially — foundation is the
    minimal starter and stays minimal. Skill authoring for foundation is
    a follow-up if usage patterns warrant it.
 
 **Wire-cost consequences.** Skills are cheap per session:
 
 - Skill DESCRIPTIONS ride the per-session skill index (~200 B per skill).
-  A gstack consumer picks up ~1.2 KB of index cost for six skills.
+  Six skills cost ~1.2 KB of index.
 - Skill BODIES ride the wire ONLY when a sub-agent that preloads them is
   spawned, and only into that sub-agent's context. Main-loop payload
   does not grow by skill body bytes.
@@ -8175,8 +8152,7 @@ requires user vocabulary to invoke).
 - **Leave skills hardcoded to `baseline-ops`, deliver bundle workflows
   via pipelines only.** Rejected: pipelines require the user (or main
   Claude) to know the mission-dispatch vocabulary. Discoverability gap.
-  Original `garrytan/gstack` succeeds because skills are directly
-  invocable and self-describing; matching that UX matters.
+  Skills are directly invocable and self-describing.
 - **Deliver workflows as agent-file body prose in the generated
   `.claude/agents/*.md`.** Rejected: bloats per-session wire (agent
   bodies always ride the wire). Same content as skills but wire-costs
@@ -8206,9 +8182,11 @@ requires user vocabulary to invoke).
 **Implementation status.** Implementation shipped in PR #481 (stacked on
 PR #480, which introduced this ADR). `Identity.Skills`,
 `bundle.Manifest.DefaultSkills`, the generator merge, `ethos seed`'s
-bundle-skill deploy, and the gstack bundle's six skills all landed
-together; see `internal/hook/generate_agents.go`'s `mergeSkills` and
+and bundle-skill deploy all landed together; see `internal/hook/generate_agents.go`'s `mergeSkills` and
 `internal/seed/seed.go`'s `seedBundleSkills` for the mechanics.
+
+**Amendment.** No embedded bundle ships skills. The mechanism stands for
+bundles that carry their own.
 
 ---
 

@@ -95,12 +95,12 @@ func TestTeamAvailable_Empty(t *testing.T) {
 
 func TestTeamAvailable_WithBundles(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
 	mkBundleDir(t, filepath.Join(env.repo, ".punt-labs", "ethos-bundles"), "punt-labs", true)
 
 	stdout, _, err := execHandler(t, "team", "available")
 	require.NoError(t, err)
-	assert.Contains(t, stdout, "gstack")
+	assert.Contains(t, stdout, "sample")
 	assert.Contains(t, stdout, "punt-labs")
 	assert.Contains(t, stdout, "global")
 	assert.Contains(t, stdout, "repo")
@@ -108,15 +108,15 @@ func TestTeamAvailable_WithBundles(t *testing.T) {
 
 func TestTeamAvailable_JSON(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
-	writeRepoConfigFile(t, env.repo, "active_bundle: gstack\n")
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
+	writeRepoConfigFile(t, env.repo, "active_bundle: sample\n")
 
 	stdout, _, err := execHandler(t, "team", "available", "--json")
 	require.NoError(t, err)
 	var rows []availableRow
 	require.NoError(t, json.Unmarshal([]byte(stdout), &rows))
 	require.Len(t, rows, 1)
-	assert.Equal(t, "gstack", rows[0].Name)
+	assert.Equal(t, "sample", rows[0].Name)
 	assert.Equal(t, "global", rows[0].Source)
 	assert.True(t, rows[0].Active)
 }
@@ -125,17 +125,17 @@ func TestTeamAvailable_JSON(t *testing.T) {
 
 func TestTeamActivate_Success(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
 
-	stdout, _, err := execHandler(t, "team", "activate", "gstack")
+	stdout, _, err := execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err)
-	assert.Contains(t, stdout, "activated: gstack")
+	assert.Contains(t, stdout, "activated: sample")
 
 	body := readRepoConfigFile(t, env.repo)
-	assert.Contains(t, body, "active_bundle: gstack")
+	assert.Contains(t, body, "active_bundle: sample")
 	// The team key must be written alongside active_bundle so a bundle
 	// switch never leaves SessionStart injecting a stale or empty team.
-	assert.Contains(t, body, "team: gstack")
+	assert.Contains(t, body, "team: sample")
 }
 
 func TestTeamActivate_NonExistent(t *testing.T) {
@@ -154,18 +154,18 @@ func TestTeamActivate_InvalidSlug(t *testing.T) {
 
 func TestTeamActivate_AlreadyActive(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
 	// A genuinely clean state: active_bundle and team agree.
-	writeRepoConfigFile(t, env.repo, "active_bundle: gstack\nteam: gstack\n")
+	writeRepoConfigFile(t, env.repo, "active_bundle: sample\nteam: sample\n")
 
-	stdout, _, err := execHandler(t, "team", "activate", "gstack")
+	stdout, _, err := execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, "already active")
 
 	// The clean state is untouched.
 	team, err := resolve.ResolveTeam(env.repo)
 	require.NoError(t, err)
-	assert.Equal(t, "gstack", team)
+	assert.Equal(t, "sample", team)
 }
 
 // TestTeamActivate_AlreadyActive_RepairsDivergentTeam pins the N5 fix:
@@ -174,16 +174,16 @@ func TestTeamActivate_AlreadyActive(t *testing.T) {
 // mismatch would be a no-op in exactly the state where it is suggested.
 func TestTeamActivate_AlreadyActive_RepairsDivergentTeam(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
-	writeRepoConfigFile(t, env.repo, "active_bundle: gstack\nteam: custom-team\n")
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
+	writeRepoConfigFile(t, env.repo, "active_bundle: sample\nteam: custom-team\n")
 
-	stdout, _, err := execHandler(t, "team", "activate", "gstack")
+	stdout, _, err := execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err)
-	assert.Contains(t, stdout, `team repaired to "gstack"`)
+	assert.Contains(t, stdout, `team repaired to "sample"`)
 
 	team, err := resolve.ResolveTeam(env.repo)
 	require.NoError(t, err)
-	assert.Equal(t, "gstack", team, "explicit activate must converge the team key")
+	assert.Equal(t, "sample", team, "explicit activate must converge the team key")
 }
 
 // --- team active ---
@@ -206,12 +206,12 @@ func TestTeamActive_Legacy(t *testing.T) {
 
 func TestTeamActive_Set(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
-	writeRepoConfigFile(t, env.repo, "active_bundle: gstack\n")
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
+	writeRepoConfigFile(t, env.repo, "active_bundle: sample\n")
 
 	stdout, _, err := execHandler(t, "team", "active")
 	require.NoError(t, err)
-	assert.Contains(t, stdout, "gstack")
+	assert.Contains(t, stdout, "sample")
 	assert.Contains(t, stdout, "global")
 }
 
@@ -233,11 +233,11 @@ func TestTeamDeactivate_Idempotent(t *testing.T) {
 
 func TestTeamDeactivate_Removes(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	writeRepoConfigFile(t, env.repo, "agent: claude\nactive_bundle: gstack\nteam: punt-labs\n")
+	writeRepoConfigFile(t, env.repo, "agent: claude\nactive_bundle: sample\nteam: punt-labs\n")
 
 	stdout, _, err := execHandler(t, "team", "deactivate")
 	require.NoError(t, err)
-	assert.Contains(t, stdout, "deactivated: was gstack")
+	assert.Contains(t, stdout, "deactivated: was sample")
 
 	body := readRepoConfigFile(t, env.repo)
 	assert.NotContains(t, body, "active_bundle")
@@ -251,12 +251,12 @@ func TestSetConfigKey_PreservesOtherKeys(t *testing.T) {
 	repo := t.TempDir()
 	writeRepoConfigFile(t, repo, "agent: claude\nteam: punt-labs\n")
 
-	require.NoError(t, setConfigKey(repo, "active_bundle", "gstack"))
+	require.NoError(t, setConfigKey(repo, "active_bundle", "sample"))
 
 	body := readRepoConfigFile(t, repo)
 	assert.Contains(t, body, "agent: claude")
 	assert.Contains(t, body, "team: punt-labs")
-	assert.Contains(t, body, "active_bundle: gstack")
+	assert.Contains(t, body, "active_bundle: sample")
 }
 
 func TestSetConfigKey_UpdatesExisting(t *testing.T) {
@@ -273,7 +273,7 @@ func TestSetConfigKey_UpdatesExisting(t *testing.T) {
 
 func TestSetConfigKey_Removes(t *testing.T) {
 	repo := t.TempDir()
-	writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: gstack\n")
+	writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: sample\n")
 
 	require.NoError(t, setConfigKey(repo, "active_bundle", ""))
 
@@ -285,10 +285,10 @@ func TestSetConfigKey_Removes(t *testing.T) {
 func TestSetConfigKey_CreatesFile(t *testing.T) {
 	repo := t.TempDir()
 
-	require.NoError(t, setConfigKey(repo, "active_bundle", "gstack"))
+	require.NoError(t, setConfigKey(repo, "active_bundle", "sample"))
 
 	body := readRepoConfigFile(t, repo)
-	assert.Contains(t, body, "active_bundle: gstack")
+	assert.Contains(t, body, "active_bundle: sample")
 }
 
 func TestSetConfigKey_RemoveOnEmptyFile_NoOp(t *testing.T) {
@@ -386,16 +386,16 @@ func TestLegacySubmoduleURL_MultipleSections(t *testing.T) {
 // CEO/COO assignment with a stated reason, and exits 0.
 func TestTeamActivate_RepairsAnUnusableConfig(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
 	writeRepoConfigFile(t, env.repo, "agent: claude\nactive_bundle: missingbundle\n")
 
-	stdout, stderr, err := execHandler(t, "team", "activate", "gstack")
+	stdout, stderr, err := execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err, stderr)
-	assert.Contains(t, stdout, "activated: gstack")
+	assert.Contains(t, stdout, "activated: sample")
 	assert.Contains(t, stderr, "leadership roles were not assigned")
-	assert.Contains(t, stderr, "run `ethos team activate gstack` again")
+	assert.Contains(t, stderr, "run `ethos team activate sample` again")
 	body := readRepoConfigFile(t, env.repo)
-	assert.Contains(t, body, "active_bundle: gstack")
+	assert.Contains(t, body, "active_bundle: sample")
 	assert.NotContains(t, body, "missingbundle")
 }
 
@@ -404,18 +404,18 @@ func TestTeamActivate_RepairsAnUnusableConfig(t *testing.T) {
 // message says the value must be fixed in ethos.yaml.
 func TestTeamActivate_ChecksThePolicyBeforeWriting(t *testing.T) {
 	env := setupBundleTestEnv(t)
-	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "gstack", true)
+	mkBundleDir(t, filepath.Join(env.globalRoot, "bundles"), "sample", true)
 
 	writeRepoConfigFile(t, env.repo, "agent: claude\nresolution: repo-only\n")
 	before := readRepoConfigFile(t, env.repo)
-	_, _, err := execHandler(t, "team", "activate", "gstack")
+	_, _, err := execHandler(t, "team", "activate", "sample")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "global bundle")
 	assert.Contains(t, err.Error(), "nothing was written")
 	assert.Equal(t, before, readRepoConfigFile(t, env.repo), "the config is untouched")
 
 	writeRepoConfigFile(t, env.repo, "agent: claude\nresolution: repo_only\n")
-	_, stderr, err := execHandler(t, "team", "activate", "gstack")
+	_, stderr, err := execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stderr, "must be fixed there")
 	assert.NotContains(t, stderr, "once the configuration is valid", "it is not presented as a repair")

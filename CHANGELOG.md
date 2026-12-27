@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The gstack team bundle and its six plugin skills (`gstack-debug`,
+  `gstack-design`, `gstack-plan`, `gstack-qa`, `gstack-review`,
+  `gstack-ship`). `ethos seed` no longer deposits the bundle and removes the
+  unmodified flat skill copies an earlier seed left; a bundle directory left
+  on disk is not touched. `ethos disable` still withdraws the permission
+  rules older versions wrote for the skills. (PL-2654)
 - The slash commands `/ethos:ext`, `/ethos:identity`, `/ethos:personality`,
   `/ethos:role`, `/ethos:session`, `/ethos:talent` and `/ethos:writing-style`.
   The `ethos` command line and the MCP tools of the same names are unchanged.

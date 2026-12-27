@@ -47,10 +47,32 @@ func TestSkillsMatchPluginDir(t *testing.T) {
 
 func TestIs(t *testing.T) {
 	assert.True(t, Is("baseline-ops"))
-	assert.True(t, Is("gstack-plan"))
+	assert.True(t, Is("optimize-team"))
 	assert.False(t, Is("my-skill"), "a user skill is not an ethos-plugin skill")
 	assert.False(t, Is("lux:scene"), "an already-namespaced foreign skill is not an ethos-plugin skill")
 	assert.False(t, Is(""), "the empty slug is not a skill")
+}
+
+// A skill ethos once shipped and no longer does is withdrawn, not shipped:
+// nothing may name it as ethos:<slug>, and seed must still clean it up.
+func TestWithdrawnSkillsAreNotShipped(t *testing.T) {
+	for _, slug := range []string{
+		"gstack-debug", "gstack-design", "gstack-plan",
+		"gstack-qa", "gstack-review", "gstack-ship",
+	} {
+		assert.True(t, Withdrawn(slug), "%s is withdrawn", slug)
+		assert.False(t, Is(slug), "%s is no longer shipped", slug)
+		assert.Contains(t, WithdrawnSlugs(), slug)
+	}
+	for _, slug := range Slugs() {
+		assert.False(t, Withdrawn(slug), "shipped skill %s must not be withdrawn", slug)
+	}
+	assert.False(t, Withdrawn("my-skill"), "a user skill was never shipped")
+
+	// No withdrawn skill may come back into the plugin.
+	for _, slug := range WithdrawnSlugs() {
+		assert.NoDirExists(t, filepath.Join("..", "..", "plugin", "skills", slug))
+	}
 }
 
 func TestOptimizeTeamUsesAgentOnlyRefresh(t *testing.T) {

@@ -13,14 +13,13 @@ tools (shell, editor, ethos CLI, Claude Code). A new user must:
 6. `mkdir -p .punt-labs`
 7. Hand-write `.punt-labs/ethos.yaml` with `agent: <handle>`
 8. Decide whether to activate a team
-9. Discover that `gstack` exists and what it assumes
-10. `ethos team activate gstack`
+9. Discover which bundles exist and what they assume
+10. `ethos team activate <name>`
 11. Restart Claude Code
 12. Verify the agent loaded its identity
 
 Steps 3-9 require knowledge the user does not yet have. The
-personality picker lists slugs with no preview. The gstack bundle
-assumes a startup philosophy most users do not share. Most users
+personality picker lists slugs with no preview. Most users
 abandon after step 3 and use Claude Code anonymous.
 
 The installer cannot run the wizard because piped scripts have no
@@ -59,7 +58,6 @@ Flags:
 Examples:
   ethos setup                           # interactive wizard
   ethos setup --solo                    # identity only, no team
-  ethos setup --bundle gstack           # use gstack instead of foundation
   ethos setup --file config.yaml        # non-interactive, from file
 ```
 
@@ -258,7 +256,6 @@ Overrides the default bundle. The named bundle must be discoverable
 ```text
 ethos: setup: bundle "foo" not found; available bundles:
   - foundation (embedded)
-  - gstack (embedded)
 ```
 
 ### `--json` Output
@@ -317,7 +314,6 @@ ethos: setup: name is required
 ethos: setup: handle "BAD" must be lowercase alphanumeric with hyphens
 ethos: setup: bundle "foo" not found; available bundles:
   - foundation (embedded)
-  - gstack (embedded)
 ethos: setup: not in a git repository (identity created, skipping repo config)
 ethos: setup requires a terminal (use --file for non-interactive mode)
 ethos: setup: writing repo config: permission denied
@@ -388,8 +384,7 @@ bundles/foundation/
 
 No `pipelines/` directory. Foundation uses the global seed
 pipelines (`standard`, `quick`, `product`) which are already
-deployed by `ethos seed`. This is a structural difference from
-gstack, which ships its own pipeline variants.
+deployed by `ethos seed`.
 
 ### Identities
 
@@ -468,15 +463,13 @@ talents:
   - security
 ```
 
-Naming convention: `foundation-<role>`. Matches gstack's pattern
-(`gstack-<role>`). Single-word agent names (Architect, Implementer)
+Naming convention: `foundation-<role>`. Single-word agent names (Architect, Implementer)
 -- no themed names. Foundation is utilitarian.
 
 ### Roles
 
-Six roles: two leadership roles plus four specialists, reusing the
-same names as gstack where applicable. Leadership roles carry no
-`output_format` — they direct and delegate, they do not emit
+Six roles: two leadership roles plus four specialists. Leadership roles
+carry no `output_format` — they direct and delegate, they do not emit
 FINDINGS (DES-064).
 
 `ceo.yaml`:
@@ -642,8 +635,7 @@ Writes production code from design documents and specs.
 ```
 
 Foundation personalities are 10-20 lines each. They define behavior
-without philosophy. Contrast with gstack, which embeds "Boil the
-Lake" and "Search Before Building" as first principles.
+without philosophy.
 
 ### Writing Styles
 
@@ -717,14 +709,6 @@ breaks the user's mental model -- they expect the pipe to finish,
 not to ask questions. Identity creation belongs in a separate
 command that the user runs intentionally.
 
-### Use gstack as the default bundle
-
-Gstack embeds a specific philosophy (Boil the Lake, Search Before
-Building, User Sovereignty) and a 6-agent team with product lead
-and QA engineer. A solo developer working on a Django app does not
-need a product lead. Shipping gstack as default tells most users
-"this product is not for you" within the first minute.
-
 ### Config file generator instead of a wizard
 
 A command that emits a YAML template for the user to edit moves the
@@ -776,11 +760,11 @@ by modifying git history (deinit + rm + submodule add); it was a
 one-time internal-fleet tool and was removed post-ship (see
 DESIGN.md's DES-051 reversal note).
 
-### Existing users with gstack active
+### Existing users with another bundle active
 
 `ethos setup` sees an active bundle and skips bundle activation.
 It creates missing identities (if any) and fills in missing config
-keys. It does not switch the bundle from gstack to foundation.
+keys. It does not switch the active bundle to foundation.
 
 ### Backwards compatibility
 
@@ -802,10 +786,9 @@ These are constraints for the implementer, not design decisions.
 - `ethos setup` is a new file `cmd/ethos/setup.go`. It registers
   under the `admin` group alongside `seed` and `doctor`.
 - The foundation bundle lives at
-  `internal/seed/sidecar/bundles/foundation/` with the same
-  structure as `internal/seed/sidecar/bundles/gstack/`.
+  `internal/seed/sidecar/bundles/foundation/`.
 - `ethos seed` deploys the foundation bundle to
-  `~/.punt-labs/ethos/bundles/foundation/` alongside gstack.
+  `~/.punt-labs/ethos/bundles/foundation/`.
 - The `--file` flag reuses the same validation as interactive mode.
   The YAML schema is a setup config, not an identity file.
 - The wizard writes prompts to stderr (same pattern as `create.go`).

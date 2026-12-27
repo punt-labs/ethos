@@ -594,7 +594,14 @@ func activeBundleDefaultSkills(configRoot string) []string {
 // through verbatim. Prefixing one of those with ethos: would name a skill
 // ethos does not ship, which Claude Code then silently skips (the regression
 // Qodo caught on this PR).
+//
+// A slug ethos has withdrawn (pluginskill.Withdrawn) names no skill at all,
+// under any prefix, so it is dropped: a leftover bundle that still lists one
+// must not put a dead name in an agent.
 func skillNames(slug string) []string {
+	if pluginskill.Withdrawn(slug) {
+		return nil
+	}
 	if pluginskill.Is(slug) {
 		return []string{"ethos:" + slug, "ethos-dev:" + slug}
 	}

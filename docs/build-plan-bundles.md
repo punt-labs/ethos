@@ -3,8 +3,7 @@
 > **HISTORICAL — SHIPPED**: This build plan is preserved for reference.
 > It describes the Phase 6.1 implementation work for `ethos-2hh` (team
 > bundle activation). That feature shipped in v3.7.0 across PRs
-> #287–#292; the current state is documented in `docs/agent-guide.md`,
-> and `docs/gstack-getting-started.md`.
+> #287–#292; the current state is documented in `docs/agent-guide.md`.
 >
 > **Current build planning lives in
 > [`ETHOS-ROADMAP.md`](ETHOS-ROADMAP.md)**. Do not use this file as a
@@ -20,7 +19,7 @@ Design record: [DES-051](../DESIGN.md)
 
 The `punt-labs/team` git submodule serves two unrelated purposes:
 
-1. Distribute **gstack** — the generic starter content (archetypes,
+1. Distribute the generic starter content (archetypes,
    pipelines, personalities, writing styles) that every ethos user
    benefits from.
 2. Bind **Punt Labs' internal team** — the identities, roles, and
@@ -28,13 +27,13 @@ The `punt-labs/team` git submodule serves two unrelated purposes:
 
 Conflating them has three consequences:
 
-- A first-time user outside Punt Labs cannot adopt gstack without
-  cloning a submodule whose identity content is wrong for their
+- A first-time user outside Punt Labs cannot adopt the starter content
+  without cloning a submodule whose identity content is wrong for their
   team.
 - A user with a private team (`acme-corp`) has no clean way to
   switch the active team. The repo-local layer is a single
   submodule; two teams cannot coexist.
-- gstack updates require a commit in `punt-labs/team`, which mixes
+- Starter content updates require a commit in `punt-labs/team`, which mixes
   generic ethos content into a private org registry.
 
 The repo-local layer was designed as "one team per repo." The
@@ -45,7 +44,7 @@ ecosystem needs "one or more teams available, one active at a time."
 Introduce **team bundles** — self-contained directories of ethos
 content — that can be:
 
-- **Shipped with ethos** (gstack, embedded and seeded to
+- **Shipped with ethos** (embedded and seeded to
   `~/.punt-labs/ethos/bundles/`).
 - **Added as submodules** (`.punt-labs/ethos-bundles/<name>`).
 - **Authored privately** (plain directory, git-ignored).
@@ -62,7 +61,7 @@ Exactly one bundle is "active" per repo, selected by
 ~/.punt-labs/ethos/                     # Global user store (unchanged)
 │  identities/, personalities/, ...
 └─ bundles/                             # NEW: global bundles
-   └─ gstack/                           # Seeded from embedded sidecar
+   └─ starter/                          # Seeded from embedded sidecar
       ├─ bundle.yaml
       ├─ archetypes/
       ├─ pipelines/
@@ -108,9 +107,9 @@ the bundle constructor (`NewLayeredStoreWithBundle`) is additive.
 Every bundle has a `bundle.yaml` manifest at its root:
 
 ```yaml
-name: gstack
+name: starter
 version: 1
-description: "gstack starter team — Boil the Lake pipelines"
+description: "starter team"
 ethos_min_version: "3.6.0"   # optional
 ```
 
@@ -138,7 +137,7 @@ directory — ethos does not care.
 
 ```yaml
 agent: claude
-active_bundle: gstack
+active_bundle: starter
 ```
 
 `ethos team activate <name>` writes this field. `ethos team
@@ -167,7 +166,7 @@ Example session:
 ```text
 $ ethos team available
 NAME       SOURCE    VERSION  DESCRIPTION
-gstack     global    1        gstack starter team
+starter    global    1        starter team
 punt-labs  repo      1        Punt Labs engineering team
 acme-corp  repo      1        Acme Corp private team
 
@@ -199,7 +198,7 @@ it is simply left in place.
 
 ## Rejected alternatives
 
-- **Symlink-based activation** (`active -> bundles/gstack`): not
+- **Symlink-based activation** (`active -> bundles/starter`): not
   portable to Windows; breaks `go:embed` tests; no audit trail
   in git diffs; two sources of truth if the symlink drifts from
   config.
@@ -240,11 +239,11 @@ Zero content loss. `ethos show <anyone>` resolves identically.
 ### Profile B — New user outside Punt Labs
 
 ```bash
-ethos seed                     # Deploys embedded gstack to global
-ethos team activate gstack     # Writes active_bundle: gstack
+ethos seed                     # Deploys the embedded bundle to global
+ethos team activate starter    # Writes active_bundle: starter
 ```
 
-No submodule required. Gstack content is available from global.
+No submodule required. Starter content is available from global.
 
 ### Profile C — Private team
 
@@ -253,7 +252,7 @@ ethos team add-bundle git@github.com:acme/team.git --name acme-corp
 ethos team activate acme-corp
 ```
 
-Team content lives in the private repo. gstack remains available
+Team content lives in the private repo. Starter content remains available
 from global for pipelines and archetypes.
 
 ## PR sequence
@@ -266,7 +265,7 @@ Six PRs, each independently reviewable and shippable:
 | 2 | Bundle resolver + config plumbing | 1 |
 | 3 | Three-layer layered stores | 2 |
 | 4 | CLI commands (`available`/`activate`/etc.) | 3 |
-| 5 | Embedded gstack bundle + seed deploy | 4 |
+| 5 | Embedded starter bundle + seed deploy | 4 |
 | 6 | Migration command + user docs | 5 |
 
 See the approved plan attached to the epic bead (ethos-2hh) for
@@ -283,8 +282,8 @@ per-PR file lists and test matrices.
 - **`add-bundle` invasiveness.** Running `git submodule add` from
   ethos mutates the consuming repo's git state. Dry-run is the
   default; `--apply` opts in.
-- **gstack content removal in `punt-labs/team`.** Coordinate with
-  the paired PR: keep gstack content in the submodule for one
+- **Starter content removal in `punt-labs/team`.** Coordinate with
+  the paired PR: keep starter content in the submodule for one
   release with a deprecation warning, remove after PR 6 ships.
 - **Bundle name collisions.** Repo-local bundles shadow global
   bundles with the same name. `ethos team available` displays
@@ -312,7 +311,7 @@ Test pyramid:
   `deactivate`, `available`, `active` with fixtures.
 - **End-to-end subprocess** — uses the pattern in
   [`cmd/ethos/subprocess_test.go`](../cmd/ethos/subprocess_test.go):
-  seed gstack → activate → `ethos show <identity>` → assert
+  seed → activate → `ethos show <identity>` → assert
   resolution succeeds from the bundle layer.
 - **Migration** (historical, no longer applicable) — `ethos team
   migrate` shipped with a test fixture repo exercising a mock legacy

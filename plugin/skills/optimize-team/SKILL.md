@@ -104,10 +104,10 @@ is reserved for a repo with no implementation surface to speak of
 Python." Pruning a real specialist pair because the table only listed
 two languages is exactly the gap this row exists to close.
 
-The reference rosters to read for "what seat maps to what work" are
-`.punt-labs/ethos/teams/engineering.yaml` (the full 20-seat team) and
-the `gstack` bundle's role-based pipeline. These are the superset this
-skill prunes **down** from, never a floor it adds **up** to.
+The reference roster to read for "what seat maps to what work" is
+`.punt-labs/ethos/teams/engineering.yaml` (the full 20-seat team). It is
+the superset this skill prunes **down** from, never a floor it adds **up**
+to.
 
 ### Invariants the table encodes
 

@@ -27,7 +27,7 @@ var Agents embed.FS
 var Bundles embed.FS
 
 // No sidecar skill is embedded for flat seeding anymore: every ethos skill
-// (baseline-ops and the gstack bundle skills included) ships through the
+// (baseline-ops included) ships through the
 // plugin as ethos:<skill> (plugin/skills/) per standards/plugins.md §Namespace
 // scope, and generated agents reference it by that namespaced name. The
 // sidecar/skills/README.md that documents this travels in Readmes below; the

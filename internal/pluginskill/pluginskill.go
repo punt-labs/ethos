@@ -22,12 +22,36 @@ var skills = map[string]bool{
 	"create-from-project": true,
 	"mission":             true,
 	"optimize-team":       true,
-	"gstack-plan":         true,
-	"gstack-design":       true,
-	"gstack-debug":        true,
-	"gstack-qa":           true,
-	"gstack-review":       true,
-	"gstack-ship":         true,
+}
+
+// withdrawn is the frozen set of skill slugs ethos once shipped and no longer
+// does. Nothing resolves them, so the generator must not name them, and the
+// seeder still removes the unmodified copy an older seed left on disk and
+// never deploys one from a leftover bundle. Add a slug here in the same
+// change that removes it from skills; never remove one.
+var withdrawn = map[string]bool{
+	"gstack-debug":  true,
+	"gstack-design": true,
+	"gstack-plan":   true,
+	"gstack-qa":     true,
+	"gstack-review": true,
+	"gstack-ship":   true,
+}
+
+// Withdrawn reports whether slug is a skill ethos once shipped and no longer
+// does.
+func Withdrawn(slug string) bool {
+	return withdrawn[slug]
+}
+
+// WithdrawnSlugs returns the withdrawn skill slugs as a fresh slice; order is
+// unspecified.
+func WithdrawnSlugs() []string {
+	out := make([]string, 0, len(withdrawn))
+	for s := range withdrawn {
+		out = append(out, s)
+	}
+	return out
 }
 
 // Is reports whether slug is a skill ethos ships through its plugin, and so

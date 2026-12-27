@@ -184,7 +184,7 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 	// READMEs
 	s.seedReadmes(Readmes, destRoot)
 
-	// Bundles (gstack and any other embedded team bundles).
+	// Embedded team bundles.
 	// Each top-level directory under sidecar/bundles/ deploys to
 	// <destRoot>/bundles/<name>/ preserving its internal structure.
 	s.seedBundles(Bundles, filepath.Join(destRoot, "bundles"))
@@ -269,6 +269,11 @@ func (s *seeder) seedRetiredSkills(skillsRoot string) {
 	for _, slug := range pluginskill.Slugs() {
 		s.retireSkill(skillsRoot, slug)
 	}
+	// A withdrawn skill resolves nowhere; the copy an older seed left flat
+	// goes the same way.
+	for _, slug := range pluginskill.WithdrawnSlugs() {
+		s.retireSkill(skillsRoot, slug)
+	}
 }
 
 // retireSkill deletes slug's directory under skillsRoot and drops its
@@ -334,8 +339,8 @@ func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
 
 // seedBundles walks every file under sidecar/bundles/ and copies it
 // to destBundlesRoot, preserving the path below "sidecar/bundles/".
-// For example, sidecar/bundles/gstack/teams/gstack.yaml lands at
-// <destBundlesRoot>/gstack/teams/gstack.yaml.
+// For example, sidecar/bundles/foundation/teams/foundation.yaml lands at
+// <destBundlesRoot>/foundation/teams/foundation.yaml.
 func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	const root = "sidecar/bundles"
 	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, walkErr error) error {
@@ -407,9 +412,15 @@ func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
 		// now, never flat — even when a stale on-disk copy of an older
 		// bundle still carries it under skills/<slug>/. Deploying it flat
 		// here would undo seedRetiredSkills on every run (the duplicate bare
-		// /gstack-* entry Qodo caught on this PR). Skip it, and say why so a
+		// entry). Skip it, and say why so a
 		// bundle author who ships a skill under one of ethos's reserved slugs
 		// learns it did not deploy rather than finding it silently gone.
+		if pluginskill.Withdrawn(slug) {
+			fmt.Fprintf(os.Stderr,
+				"ethos: seed: bundle %q skill %q is no longer shipped by ethos; flat copy skipped\n",
+				bundleName, slug)
+			continue
+		}
 		if pluginskill.Is(slug) {
 			fmt.Fprintf(os.Stderr,
 				"ethos: seed: bundle %q skill %q is an ethos-plugin skill; it ships through the plugin, flat copy skipped\n",

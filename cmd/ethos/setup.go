@@ -41,7 +41,6 @@ Setup reads starter content from the global directories.`,
 	SilenceUsage: true,
 	Example: `  ethos setup                           # interactive wizard
   ethos setup --solo                    # identity only, no team
-  ethos setup --bundle gstack           # use gstack instead of foundation
   ethos setup --file config.yaml        # non-interactive, from file`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runSetup(cmd)

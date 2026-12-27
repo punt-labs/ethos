@@ -36,9 +36,9 @@ Three ways to provide team data:
    project (e.g., game-specific personas that don't belong in the org
    registry).
 3. **Bundle** (layer 2) — a self-contained team directory activated per
-   repo via `ethos team activate <name>`. Ethos ships starter bundles
-   (foundation, gstack) for new orgs and users who don't have a shared
-   team repo yet. Add custom bundles with
+   repo via `ethos team activate <name>`. Ethos ships the `foundation`
+   starter bundle for new orgs and users who don't have a shared team
+   repo yet. Add custom bundles with
    `ethos team add-bundle <git-url>`.
 
 These compose. A repo can use a bundle as the base layer and override
@@ -236,7 +236,7 @@ Create `.punt-labs/ethos.yaml` at the repo root:
 ```yaml
 agent: code-reviewer     # handle of the primary agent identity
 team: engineering        # team name for hook context
-active_bundle: gstack    # optional: which bundle to activate (layer 2)
+active_bundle: foundation # optional: which bundle to activate (layer 2)
 ```
 
 | Field | Default | Description |
