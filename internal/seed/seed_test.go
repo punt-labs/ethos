@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
+	"github.com/punt-labs/ethos/v4/internal/team"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -128,15 +130,16 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(skills, "baseline-ops", "SKILL.md"),
 		"baseline-ops ships via the plugin now, not the flat skills dir")
 
-	// Should have deployed all 8 generic pipeline files at the top level.
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "quick.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "standard.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "full.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "product.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "formal.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "docs.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "coe.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "pipelines", "coverage.yaml"))
+	// Should have deployed every shipped pipeline at the top level.
+	for name := range shippedPipelines {
+		assert.FileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
+	}
+	for _, name := range retiredPipelines {
+		assert.NoFileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
+	}
+	for _, name := range retiredArchetypes {
+		assert.NoFileExists(t, filepath.Join(dest, "archetypes", name+".yaml"))
+	}
 
 	// Foundation bundle: manifest plus representative content from every
 	// subdirectory.
@@ -161,6 +164,57 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.NotEmpty(t, result.Deployed)
 	assert.Empty(t, result.Skipped)
 	assert.Empty(t, result.Errors)
+}
+
+// TestSeedFoundationTeam pins the seats of the seeded foundation team and
+// loads each one from the bundle alone: the role, the identity, and every
+// attribute the identity names must ship together.
+func TestSeedFoundationTeam(t *testing.T) {
+	dest := t.TempDir()
+	_, err := Seed(dest, t.TempDir(), false)
+	require.NoError(t, err)
+
+	bundle := filepath.Join(dest, "bundles", "foundation")
+	identities, roles := identity.NewStore(bundle), role.NewStore(bundle)
+	tm, err := team.NewStore(bundle).Load("foundation")
+	require.NoError(t, err)
+	require.NoError(t, team.Validate(tm, identities.Exists, roles.Exists))
+
+	assert.ElementsMatch(t, []team.Member{
+		{Identity: "foundation-ceo", Role: "ceo"},
+		{Identity: "foundation-coo", Role: "coo"},
+		{Identity: "foundation-product", Role: "product"},
+		{Identity: "foundation-designer", Role: "designer"},
+		{Identity: "foundation-architect", Role: "architect"},
+		{Identity: "foundation-implementer", Role: "implementer"},
+		{Identity: "foundation-reviewer", Role: "reviewer"},
+		{Identity: "foundation-security", Role: "security-reviewer"},
+	}, tm.Members)
+
+	assert.Contains(t, tm.Collaborations,
+		team.Collaboration{From: "designer", To: "product", Type: "collaborates_with"})
+
+	for _, m := range tm.Members {
+		t.Run(m.Role, func(t *testing.T) {
+			r, err := roles.Load(m.Role)
+			require.NoError(t, err)
+			assert.NotEmpty(t, r.Responsibilities)
+			assert.NotEmpty(t, r.Tools)
+
+			id, err := identities.Load(m.Identity)
+			require.NoError(t, err)
+			assert.Empty(t, id.Warnings, "every attribute must resolve inside the bundle")
+
+			if m.Role != "ceo" {
+				to := "coo"
+				if m.Role == "coo" {
+					to = "ceo"
+				}
+				assert.Contains(t, tm.Collaborations,
+					team.Collaboration{From: m.Role, To: to, Type: "reports_to"})
+			}
+		})
+	}
 }
 
 // TestSeedNoClobber pins the untracked no-clobber contract: a non-empty file
@@ -948,28 +1002,4 @@ func TestRetireSkillBranches(t *testing.T) {
 		assert.Empty(t, s.r.Retired)
 		assert.Contains(t, s.mf.Entries, key, "manifest entry left intact on a read error")
 	})
-}
-
-// The coe pipeline reproduces the defect with a failing test before it
-// fixes it: each stage takes its input from the one before.
-func TestCoePipelineOrder(t *testing.T) {
-	data, err := Pipelines.ReadFile("sidecar/pipelines/coe.yaml")
-	require.NoError(t, err)
-	var p struct {
-		Stages []struct {
-			Name       string `yaml:"name"`
-			InputsFrom string `yaml:"inputs_from"`
-			DependsOn  string `yaml:"depends_on"`
-		} `yaml:"stages"`
-	}
-	require.NoError(t, yaml.Unmarshal(data, &p))
-	var names []string
-	for i, s := range p.Stages {
-		names = append(names, s.Name)
-		if i > 0 {
-			assert.Equal(t, p.Stages[i-1].Name, s.InputsFrom, "stage %s inputs_from", s.Name)
-			assert.Contains(t, []string{"", p.Stages[i-1].Name}, s.DependsOn, "stage %s depends_on", s.Name)
-		}
-	}
-	assert.Equal(t, []string{"investigate", "root-cause", "test", "fix", "document"}, names)
 }

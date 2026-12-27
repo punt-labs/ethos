@@ -1,0 +1,7 @@
+name: Designer
+handle: foundation-designer
+kind: agent
+personality: foundation-designer
+writing_style: foundation-clear
+talents:
+  - interface-design

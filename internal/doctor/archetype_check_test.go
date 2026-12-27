@@ -39,15 +39,29 @@ func TestCodeArchetypeNames_ReadError(t *testing.T) {
 }
 
 // TestCodeArchetypeNames_Real pins the production call site against the
-// actual embedded seed.Archetypes: today exactly "implement" and "test"
-// carry the flag. If a third archetype gains it, this test's expected
+// actual embedded seed.Archetypes: today exactly "implement" carries the
+// flag. If a third archetype gains it, this test's expected
 // slice needs updating — that update IS the signal the monitored set
 // changed, which is the property P2 exists to guarantee doctor sees
 // automatically, not the property this specific test needs to predict.
 func TestCodeArchetypeNames_Real(t *testing.T) {
 	names, err := codeArchetypeNames(seed.Archetypes, "sidecar/archetypes")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"implement", "test"}, names)
+	assert.Equal(t, []string{"implement"}, names)
+}
+
+// The retired test type is not monitored: `ethos seed` no longer writes it,
+// so a FAIL naming it would offer a fix that cannot work.
+func TestCheckDelegatedWorkerArchetypes_IgnoresRetiredTest(t *testing.T) {
+	home, storeRoot := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	archDir := filepath.Join(home, ".punt-labs", "ethos", "archetypes")
+	require.NoError(t, os.MkdirAll(archDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(archDir, "implement.yaml"), []byte("name: implement\nrequire_delegated_worker: true\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(archDir, "test.yaml"), []byte("name: test\n"), 0o600))
+
+	r := CheckDelegatedWorkerArchetypes(storeRoot)
+	assert.Equal(t, "PASS", r.Status, r.Detail)
 }
 
 // TestCheckDelegatedWorkerArchetypes pins ethos-e05k: an archetype missing

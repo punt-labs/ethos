@@ -17,8 +17,8 @@ import (
 
 // Administration is done through the CLI and the MCP tools, not through slash
 // commands: the plugin ships only the commands a person types to switch ethos
-// on or off and to see the team.
-func TestPluginShipsOnlyEnableDisableAndTeamCommands(t *testing.T) {
+// on or off, to see the team, and to start work from a pipeline.
+func TestPluginShipsOnlyEnableDisablePipelineAndTeamCommands(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join("..", "..", "plugin", "commands"))
 	require.NoError(t, err)
 	var names []string
@@ -28,6 +28,7 @@ func TestPluginShipsOnlyEnableDisableAndTeamCommands(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		"disable.md", "disable-dev.md",
 		"enable.md", "enable-dev.md",
+		"pipeline.md", "pipeline-dev.md",
 		"team.md", "team-dev.md",
 	}, names)
 }

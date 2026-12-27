@@ -1,0 +1,46 @@
+mission_id: m-2026-12-27-030
+status: closed
+type: implement
+created_at: "2026-12-27T22:36:25Z"
+updated_at: "2026-12-27T23:13:31Z"
+closed_at: "2026-12-27T23:13:31Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: mcg
+    pinned_at: "2026-12-27T22:36:25Z"
+    hash: 26c072029ec275daf01d8ccbfce5d16ceb2ae69a48db8b4a6ba638dd7433822d
+inputs:
+    ticket: PL-2680
+write_set:
+    - docs/development.md
+    - docs/archetypes-and-pipelines.md
+    - docs/mission-archetypes.md
+    - docs/mission-pipelines.md
+    - docs/user-guide.md
+    - docs/onboarding.md
+    - docs/integration/mcp.md
+    - docs/sprint-workflow.md
+    - docs/prfaq-onboarding.md
+    - prfaq.tex
+    - docs/workflow.md
+    - docs/opencode-workflow.md
+    - AGENTS.md
+    - internal/mission/pipeline_test.go
+    - internal/mcp/pipeline_strict_test.go
+success_criteria:
+    - no document names a retired template (quick, standard, product, docs, coe, coverage, formal, full) or retired stage type (audit, design, orchestrate, report, test) as current
+    - every template and stage type the documents describe matches internal/seed/sidecar as committed
+    - make docs passes on the changed files
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Bring the documents in line with the twelve seeded pipeline templates and nine stage types on branch feat/pipeline-templates. Documents describe what is true now, with no history.
+pipeline: quick-2026-12-27-82492b
+depends_on:
+    - m-2026-12-27-021

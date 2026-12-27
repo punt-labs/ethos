@@ -41,15 +41,15 @@ it on for you alone:
 ethos enable --scope project
 ```
 
-Preview a two-stage pipeline (implement, then review) using the starter
-team's agents. Nothing is created:
+Preview the `build` pipeline (implement, review, demo and merge) using the
+starter team's agents. Nothing is created:
 
 ```bash
-ethos mission pipeline instantiate quick --var feature=login --var target=internal/login --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 ```
 
 In Claude Code you need not type this: ask for the work to be run as a
-`quick` pipeline, and Claude uses the plugin's `pipeline` tool. The
+`build` pipeline, and Claude uses the plugin's `pipeline` tool. The
 [User Guide](docs/user-guide.md) covers each step.
 
 <details>
@@ -139,7 +139,7 @@ flowchart LR
 - The **leader** is your Claude Code session, which acts as the identity
   `claude`. It starts missions, spawns the worker, and decides after each
   round whether to continue or close.
-- A **pipeline** is a template of stages, such as implement and review.
+- A **pipeline** is a template of stages, such as implement, review and demo.
   Instantiating it creates one **mission** per stage.
 - A mission's **contract** names a **worker** and an **evaluator**, the files
   the worker may change, the success criteria and the number of review rounds.
@@ -152,8 +152,8 @@ flowchart LR
 
 ## Features
 
-- **Pipelines** --- built-in templates from `quick` (implement, review) to
-  `full` (prfaq, spec, design, implement, test, coverage, review, document, retro)
+- **Pipelines** --- twelve built-in templates, from `conceive` (a new idea,
+  to a ruled PR/FAQ and issues) to `release` (publish a version)
 - **Mission contracts** --- worker, evaluator, write set, success criteria and
   round limit in one YAML file, with the evaluator pinned when the mission is created
 - **Agent identities** --- personality, writing style and talents written into
@@ -173,15 +173,43 @@ The pipeline templates:
 
 ```text
 $ ethos mission pipeline list
-NAME      STAGES  DESCRIPTION
-coe       5       Cause of Error investigation — recurring bugs, data corruption, incidents
-coverage  3       Targeted test coverage improvement — measure, write tests, verify
-docs      2       Documentation-only change — design and review
-formal    7       Complex stateful system — formal specification before implementation
-full      9       Complete lifecycle with product validation, formal spec, and retrospective
-product   6       New feature with product validation — Working Backwards before engineering
-quick     2       Implement and review — fast path for well-understood changes
-standard  5       Design, implement, test, review, and document — default feature lifecycle
+NAME       STAGES  DESCRIPTION
+accept     3       Show each acceptance criterion met, then close or reopen the story. Needs a ticket; feature: a short name with no spaces
+                   when: A story split into several tasks, all of them merged
+                   ends_with: Each acceptance criterion shown met, and the story closed or reopened
+build      7       Implement, review, fix, demo and merge. Needs a ticket; feature: a short name with no spaces; target: every file or directory the change touches, tests included
+                   when: What to change is known: a ready task, or a bug whose cause is known
+                   ends_with: A verified merge and a closed issue
+conceive   7       Research, PR/FAQ, critique, ruling and issues for a new idea. feature: a short name with no spaces; target: the PR/FAQ file
+                   when: A new product or feature idea that nobody has decided to pursue
+                   ends_with: A PR/FAQ ruled on and merged, and issues for what was approved
+design     6       Write a decision record or specification, critique it, rule on it and merge it. feature: a short name with no spaces; target: the document file
+                   when: How it should work inside is undecided: architecture, a protocol or a state machine
+                   ends_with: An accepted, merged decision record or specification, and issues to build it
+diagnose   8       Find a bug's cause, then fix, demo and merge. Needs a ticket; feature: a short name with no spaces; target: a first guess at every file or directory to change, tests included
+                   when: A bug whose cause is unknown
+                   ends_with: The cause recorded, the fix merged, the issue closed
+document   6       Write documentation, review it, fix it and merge it. Needs a ticket; feature: a short name with no spaces; target: every document to change
+                   when: Documentation of what already exists; no behaviour changes and nothing is being decided
+                   ends_with: Merged documentation
+groom      4       Check, assess and rank every open issue. feature: a short name with no spaces
+                   when: The whole backlog is stale or unranked, at any time
+                   ends_with: Every open issue checked, ranked and updated in the tracker
+iterate    5       Close the last iteration and prepare the next. feature: the iteration, with no spaces
+                   when: One iteration is ending and the next must be chosen
+                   ends_with: The last iteration closed and the next one's issues ready
+prototype  4       Build something to look at, rule on it and attach it as the specification. feature: a short name with no spaces; target: the prototype directory
+                   when: How it should look or behave is undecided, and a person must see it to rule
+                   ends_with: Approved screenshots attached to issues as the specification
+release    5       Scope, note, rule on and publish a release. feature: the version, with no spaces; target: the one release notes file
+                   when: Merged work is ready to publish as a version
+                   ends_with: A published release and its issues closed
+shape      3       Turn a thin issue into a story with criteria and an estimate. Needs a ticket; feature: a short name with no spaces
+                   when: One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them
+                   ends_with: An issue with a story, criteria and an estimate
+spike      3       Answer one question that blocks an estimate or a decision. Needs a ticket; feature: a short name with no spaces
+                   when: One factual question blocks an estimate or a decision, and evidence can answer it
+                   ends_with: The answer recorded on the issue
 ```
 
 A finished mission from this repository (excerpt):
@@ -197,7 +225,6 @@ Budget:     2 round(s), reflection_after_each=true
 Round:      2 of 2
 
 Write set:
-  - internal/seed/sidecar/pipelines/coe.yaml
   - internal/seed/seed_test.go
   ...
 
@@ -217,6 +244,10 @@ In Claude Code, the plugin's MCP tools do the same work: `pipeline` (list,
 show, instantiate) and `mission` (dispatch, show, list, result, reflect,
 advance, close). Every command accepts `--json`. Full reference:
 [Agent Guide](docs/agent-guide.md).
+
+To start work from a template without naming a tool, type `/ethos:pipeline`.
+`pick` recommends a template for what you describe, and `start <name>` creates
+its missions after showing you the plan.
 
 | Command | What it does |
 |---------|--------------|

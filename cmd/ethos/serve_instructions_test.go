@@ -26,7 +26,7 @@ import (
 const (
 	stale = " This reflects the state when the server started; call status for the current state."
 
-	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." + stale
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists the templates with the situation each one fits, shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." + stale
 
 	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
@@ -219,25 +219,20 @@ func TestServeInstructionsNameRegisteredTools(t *testing.T) {
 	require.Subset(t, methods("mission"), []string{"dispatch", "show", "list", "result", "reflect", "advance", "close"})
 }
 
-// The templates the ON text names are the pipelines ethos seeds.
-func TestServeInstructionsTemplateListMatchesSeed(t *testing.T) {
+// Templates are data: a repo may carry its own and the seeded set changes. The
+// ON text names none of them, so it cannot go stale; the pipeline tool's list
+// is where an agent learns the names.
+func TestServeInstructionsNameNoTemplate(t *testing.T) {
 	entries, err := seed.Pipelines.ReadDir("sidecar/pipelines")
 	require.NoError(t, err)
-	var names []string
+	require.NotEmpty(t, entries)
 	for _, e := range entries {
-		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+		name := strings.TrimSuffix(e.Name(), ".yaml")
+		require.Falsef(t, word(serveInstructionsOn, name), "the instructions name the template %q", name)
 	}
-	sort.Strings(names)
-
-	const open = "lists templates ("
-	i := strings.Index(wantOn, open)
-	require.GreaterOrEqual(t, i, 0)
-	rest := wantOn[i+len(open):]
-	list := rest[:strings.Index(rest, ")")]
-	named := strings.Split(list, ", ")
-	sort.Strings(named)
-	require.Equal(t, names, named)
-	require.Contains(t, serveInstructionsOn, list)
+	for _, retired := range []string{"quick", "standard", "product", "docs", "coe", "coverage", "formal", "full"} {
+		require.Falsef(t, word(serveInstructionsOn, retired), "the instructions name the retired template %q", retired)
+	}
 }
 
 // word reports whether text names tool as a whole word, not as part of a

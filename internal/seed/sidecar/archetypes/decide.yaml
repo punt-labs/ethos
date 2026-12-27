@@ -1,0 +1,10 @@
+name: decide
+description: "Decide mission — the agent prepares the question and options; only the person rules, and a message from an agent is never a ruling"
+budget_default:
+  rounds: 2
+  reflection_after_each: true
+allow_empty_write_set: true
+required_fields:
+  - context
+write_set_constraints: []
+extract_into_constraints: []

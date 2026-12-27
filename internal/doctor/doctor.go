@@ -217,8 +217,8 @@ func runAll(s identity.IdentityStore, ss *session.Store, repoRoot string, rootEr
 	// storeRoot (the shared record), matching CheckRepoSetComplete.
 	results = append(results, store(CheckNoHandEditedMissionFiles(storeRoot)))
 
-	// ethos-e05k: the delegated-worker invariant on the "implement" and
-	// "test" archetypes is data-driven from the deployed YAML, so a binary
+	// ethos-e05k: the delegated-worker invariant on the "implement"
+	// archetype is data-driven from the deployed YAML, so a binary
 	// upgrade with no `ethos seed` re-run silently loses enforcement.
 	results = append(results, store(CheckDelegatedWorkerArchetypes(storeRoot)))
 

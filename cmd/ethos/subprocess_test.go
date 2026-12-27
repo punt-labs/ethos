@@ -379,6 +379,8 @@ func TestCLI_BundleFlow(t *testing.T) {
 	stdout, stderr, code = runCLI(t, se, "team", "show", "foundation")
 	assert.Equal(t, 0, code, "show stderr: %s", stderr)
 	assert.Contains(t, stdout, "foundation")
+	assert.Contains(t, stdout, "foundation-product")
+	assert.Contains(t, stdout, "foundation-designer")
 
 	// 6. team deactivate.
 	stdout, stderr, code = runCLI(t, se, "team", "deactivate")

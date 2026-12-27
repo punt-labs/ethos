@@ -96,11 +96,11 @@ Call mcp__plugin_ethos_self__mission with:
 
 Call mcp__plugin_ethos_self__pipeline with:
   method: "instantiate"
-  name: "standard"
+  name: "build"
   leader: "claude"
   worker: "bwk"
   evaluator: "djb"
-  vars: {"target": "internal/widget"}
+  vars: {"feature": "widget", "target": "internal/widget"}
   stage_evaluators: {"review": "rsc"}
   ticket: "PL-123"
   budget_minutes: 60
