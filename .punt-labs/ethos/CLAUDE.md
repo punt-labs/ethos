@@ -56,26 +56,20 @@ Then use that tracker's own tools.
 A pipeline is a template of stages. Instantiating it makes one mission per
 stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
-nature of the change, not its size:
+situation you are in, not by the size of the change. The table below lists
+the templates this repo resolves that state their situation (their `when`
+line). `ethos enable --refresh`, with the scope this checkout was enabled
+with, rewrites it after templates change. `pipeline` list shows every
+template and its current `when` line.
 
-- `quick` — implement, review: a bug fix, or a change whose design is
-  already settled (an accepted ADR).
-- `standard` — design, implement, test, review, document: feature work whose
-  design is still open.
-- `product` — prfaq, design, implement, test, review, document: a new
-  user-facing feature with product uncertainty.
-- `formal` — spec, design, implement, test, coverage, review, document:
-  state machines, protocols, anything model-checked.
-- `coe` — investigate, root-cause, test, fix, document: a recurring bug; the
-  failing test comes before the fix.
-- `docs` — design, review: documentation only.
-- `coverage` — measure, test, verify: a targeted test gap.
-- `full` — prfaq, spec, design, implement, test, coverage, review, document,
-  retro: an epic.
+<!-- pipeline-table:begin -->
+| Situation | Pipeline |
+|-----------|----------|
+| A typo or a one-line fix | none: commit it without a pipeline |
+<!-- pipeline-table:end -->
 
 Every worker writes its failing test first; a `test` stage after
-`implement` adds coverage beyond that. `ethos mission lint <contract.yaml>`
-suggests a template for a drafted contract.
+`implement` adds coverage beyond that.
 
 To start a run:
 

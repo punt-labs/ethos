@@ -21,7 +21,7 @@ func TestRepositoryDepositedGuidesMatchEmbeddedSources(t *testing.T) {
 	} {
 		got, err := os.ReadFile(rel)
 		require.NoError(t, err)
-		assert.Equal(t, string(want), string(got), "%s is stale against the embedded source", rel)
+		assert.Equal(t, string(want), string(WithoutPipelineRows(got)), "%s is stale against the embedded source", rel)
 	}
 }
 
