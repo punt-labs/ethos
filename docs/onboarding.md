@@ -541,6 +541,7 @@ responsibilities:
   - problem definition and measurable outcomes
   - PR/FAQ, user stories, and acceptance criteria
   - backlog ranking with a stated reason for the order
+  - check finished work against the acceptance criteria
 permissions:
   - read-code
 tools:
@@ -559,7 +560,8 @@ name: designer
 responsibilities:
   - working prototypes of how the product looks and behaves
   - design critique against the user's task
-  - approved screenshots as the specification for implementation
+  - screenshots, approved by the owner, as the specification
+  - compare finished screens with the approved screenshots
 permissions:
   - edit-code
 tools:

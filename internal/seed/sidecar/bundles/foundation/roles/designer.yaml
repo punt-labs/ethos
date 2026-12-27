@@ -3,7 +3,8 @@ model: opus
 responsibilities:
   - working prototypes of how the product looks and behaves
   - design critique against the user's task
-  - approved screenshots as the specification for implementation
+  - screenshots, approved by the owner, as the specification
+  - compare finished screens with the approved screenshots
 permissions:
   - edit-code
 tools:
