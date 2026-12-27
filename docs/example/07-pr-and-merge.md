@@ -40,6 +40,13 @@ Bead: ethos-db7 | Mission: m-2026-04-10-003"
 
 Actual PR: punt-labs/ethos#212
 
+CI runs `ethos provenance check --base <sha>` on every PR. It fails a PR
+that changes code (anything but `.punt-labs/`, `docs/` and `*.md`) without
+adding a manifest under `.punt-labs/ethos/provenance/`; see the
+[squash route](#des-079-squash-route). A trivial change with no mission opts
+out with a commit trailer, `Ethos-Provenance-Exempt: <reason>`, which the
+check prints in its log.
+
 ## CI Results
 
 ```text
