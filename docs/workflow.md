@@ -89,7 +89,8 @@ step starts from a pipeline:
 ```text
 0. Standards → COO consults punt-kit/standards/* for the work type
 1. Pipeline  → `pipeline` MCP tool (or `ethos mission pipeline`): pick the
-               template, instantiate with dry_run, then for real, setting
+               template whose `when` line fits, instantiate with dry_run,
+               then for real, setting
                per-stage workers and evaluators, the shared context
                (files to read, tests, rules), the ticket and the time box;
                one mission per stage. One-step work: `mission` dispatch.
