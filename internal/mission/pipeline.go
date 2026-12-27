@@ -31,9 +31,13 @@ type Stage struct {
 
 // Pipeline is a named sequence of stages loaded from a YAML file.
 type Pipeline struct {
-	Name        string  `yaml:"name" json:"name"`
-	Description string  `yaml:"description" json:"description"`
-	Stages      []Stage `yaml:"stages" json:"stages"`
+	Name        string `yaml:"name" json:"name"`
+	Description string `yaml:"description" json:"description"`
+	// When is the situation the template fits; EndsWith is the
+	// deliverable a run ends in. Both are optional single lines.
+	When     string  `yaml:"when,omitempty" json:"when,omitempty"`
+	EndsWith string  `yaml:"ends_with,omitempty" json:"ends_with,omitempty"`
+	Stages   []Stage `yaml:"stages" json:"stages"`
 }
 
 // PipelineStore discovers pipeline YAML files from three directories
@@ -144,6 +148,12 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 	if pl.Name == "" {
 		pl.Name = name
 	}
+	// Every surface prints these on one line, so a YAML block scalar is
+	// folded here. The description shares the list table with the other
+	// two, and a newline in it splits the row.
+	pl.Description = strings.Join(strings.Fields(pl.Description), " ")
+	pl.When = strings.Join(strings.Fields(pl.When), " ")
+	pl.EndsWith = strings.Join(strings.Fields(pl.EndsWith), " ")
 	if !pipelineIDPattern.MatchString(pl.Name) {
 		return nil, fmt.Errorf("pipeline %q (file %s): name is not a valid slug: must match ^[a-z0-9][a-z0-9-]*$", pl.Name, name+".yaml")
 	}

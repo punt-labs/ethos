@@ -377,7 +377,7 @@ Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard"
   leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
@@ -1224,6 +1224,18 @@ ethos mission pipeline list --json
 ethos mission pipeline show coe               # Stages, archetypes, defaults
 ethos mission pipeline show coe --json
 ```
+
+A template file may set two optional one-line fields. `when` is the situation
+the template fits, and `ends_with` is the deliverable a run ends in:
+
+```yaml
+name: fix
+description: Fix a bug with a known cause
+when: A bug whose cause is known
+ends_with: A merged fix with its test
+```
+
+`list` and `show` print both when set, in text and in `--json`.
 
 ### Instantiating
 
