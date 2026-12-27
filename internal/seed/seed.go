@@ -276,7 +276,8 @@ func (s *seeder) seedRetiredSkills(skillsRoot string) {
 	}
 }
 
-// retireSkill deletes slug's directory under skillsRoot and drops its
+// retireSkill deletes slug's SKILL.md under skillsRoot, its directory when
+// that leaves it empty, and its
 // manifest entry, but only when the manifest tracks it AND its on-disk
 // SKILL.md content hash still matches the recorded hash.
 func (s *seeder) retireSkill(skillsRoot, slug string) {
@@ -299,10 +300,20 @@ func (s *seeder) retireSkill(skillsRoot, slug string) {
 		return // user-modified since seed last wrote it; leave it
 	}
 
-	dir := filepath.Join(skillsRoot, slug)
-	if err := os.RemoveAll(dir); err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill %s: %v", dir, err))
+	// Seed wrote this one file, so it removes this one file. The directory
+	// goes only when nothing else is in it: os.Remove refuses a directory
+	// that still holds a file the user put there.
+	if err := os.Remove(dest); err != nil {
+		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill %s: %v", dest, err))
 		return
+	}
+	dir := filepath.Join(skillsRoot, slug)
+	if entries, err := os.ReadDir(dir); err != nil {
+		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading retired skill directory %s: %v", dir, err))
+	} else if len(entries) == 0 {
+		if err := os.Remove(dir); err != nil {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill directory %s: %v", dir, err))
+		}
 	}
 	delete(s.mf.Entries, key)
 	s.r.Retired = append(s.r.Retired, dest)

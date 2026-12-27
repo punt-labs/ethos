@@ -875,6 +875,37 @@ func TestSeedRetiresWithdrawnSkills(t *testing.T) {
 	assert.NotContains(t, after.Entries, "skills/gstack-plan/SKILL.md")
 }
 
+// Retiring a skill removes the one file seed wrote. A file the user put
+// beside it stays, and so does the directory that holds it.
+func TestRetireSkillKeepsFilesSeedDidNotWrite(t *testing.T) {
+	skills := t.TempDir()
+	s := testSeeder(t.TempDir(), skills, false)
+	body := []byte("# gstack-plan\n")
+	skillMD := filepath.Join(skills, "gstack-plan", "SKILL.md")
+	notes := filepath.Join(skills, "gstack-plan", "notes.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(skillMD), 0o755))
+	require.NoError(t, os.WriteFile(skillMD, body, 0o644))
+	require.NoError(t, os.WriteFile(notes, []byte("mine\n"), 0o644))
+	key := "skills/gstack-plan/SKILL.md"
+	s.mf.Entries[key] = Entry{Scope: scopeSkills, Hash: hashBytes(body)}
+
+	s.retireSkill(skills, "gstack-plan")
+
+	assert.Empty(t, s.r.Errors)
+	assert.NoFileExists(t, skillMD)
+	assert.FileExists(t, notes, "a file seed did not write must survive")
+	assert.Contains(t, s.r.Retired, skillMD)
+	assert.NotContains(t, s.mf.Entries, key)
+
+	// With nothing else in it, the directory goes too.
+	alone := filepath.Join(skills, "gstack-ship", "SKILL.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(alone), 0o755))
+	require.NoError(t, os.WriteFile(alone, body, 0o644))
+	s.mf.Entries["skills/gstack-ship/SKILL.md"] = Entry{Scope: scopeSkills, Hash: hashBytes(body)}
+	s.retireSkill(skills, "gstack-ship")
+	assert.NoDirExists(t, filepath.Join(skills, "gstack-ship"))
+}
+
 func TestShipsBundle(t *testing.T) {
 	assert.True(t, ShipsBundle("foundation"))
 	for _, name := range []string{"gstack", "", ".", "..", "foundation/teams", `foundation\teams`} {
