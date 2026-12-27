@@ -1,5 +1,5 @@
 schema_version: 1
-branch_head: d03416b8e527a048d9a1347a4b63f5b1ec837dab
+branch_head: 766bf005300c6ffddc59ddee0579aa2bcce904ca
 base: 315c3529e3596181db5186457b1a0c89f95ff1e2
 missions:
     - m-2026-12-27-021
@@ -8657,7 +8657,7 @@ sources:
             line: 10
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/accept.yaml
-      blob: f810b897be944c99e724abec745e9a086ec8d880
+      blob: d4c5036d75db6b9bbf0fa281e4f10cb2c59dd15f
       ranges:
         - start: 1
           end: 1
@@ -8855,7 +8855,7 @@ sources:
           end: 25
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/accept.yaml
             line: 25
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -8884,7 +8884,7 @@ sources:
             line: 28
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/build.yaml
-      blob: 91f875f73bda50c0e2e8534807e7bb0747e4c7e0
+      blob: 2ac1ae1fd6a4f79ef7918d28caef2fd189f88d22
       ranges:
         - start: 1
           end: 1
@@ -8954,7 +8954,7 @@ sources:
           end: 9
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/build.yaml
             line: 9
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -9410,7 +9410,7 @@ sources:
           end: 66
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/build.yaml
             line: 66
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -9447,7 +9447,7 @@ sources:
             line: 57
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/conceive.yaml
-      blob: 10b2c5e6d90c6fb4ee66afbceaf7a9c81700103b
+      blob: a1279f01ea49f4e3b7a4bd11aae0b872428a1927
       ranges:
         - start: 1
           end: 1
@@ -9997,7 +9997,7 @@ sources:
           end: 69
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/conceive.yaml
             line: 69
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -10026,7 +10026,7 @@ sources:
             line: 50
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/design.yaml
-      blob: 82709e5401adfc4dd1fed7f8768717f31ad73ee2
+      blob: 27d8e32d2cf396a6546b8d69c3d8070a09840a10
       ranges:
         - start: 1
           end: 1
@@ -10480,7 +10480,7 @@ sources:
           end: 57
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/design.yaml
             line: 57
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -10509,7 +10509,7 @@ sources:
             line: 40
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/diagnose.yaml
-      blob: 95eed475918454a2f53ad5e742b85cd879948d02
+      blob: a949100972a507fa1d0b27717cd586706a457d3d
       ranges:
         - start: 1
           end: 1
@@ -10579,7 +10579,7 @@ sources:
           end: 9
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/diagnose.yaml
             line: 9
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -10659,7 +10659,7 @@ sources:
           end: 19
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/diagnose.yaml
             line: 19
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11123,7 +11123,7 @@ sources:
           end: 77
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/diagnose.yaml
             line: 77
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11168,7 +11168,7 @@ sources:
             line: 68
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/document.yaml
-      blob: a51bb0190803ca07d16bf08f3124d21adbeb8e4f
+      blob: 60c1635eaf510bbb5ca1d79bb7b5551710640a90
       ranges:
         - start: 1
           end: 1
@@ -11238,7 +11238,7 @@ sources:
           end: 9
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/document.yaml
             line: 9
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11622,7 +11622,7 @@ sources:
           end: 57
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/document.yaml
             line: 57
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11651,7 +11651,7 @@ sources:
             line: 48
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/groom.yaml
-      blob: 07a6cd77a497b8a1c171b664e4e124f86f096a39
+      blob: edb49f16e6dbbed432f4a8608685a61093c9d3df
       ranges:
         - start: 1
           end: 1
@@ -11737,7 +11737,7 @@ sources:
           end: 11
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/groom.yaml
             line: 11
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11945,7 +11945,7 @@ sources:
           end: 37
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/groom.yaml
             line: 37
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -11974,7 +11974,7 @@ sources:
             line: 40
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/iterate.yaml
-      blob: 32d6f01306116c8f4ebcde28de5188854d7673a5
+      blob: 084773150c8e22714767c0a0bf2d00182294dada
       ranges:
         - start: 1
           end: 1
@@ -12060,7 +12060,7 @@ sources:
           end: 11
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/iterate.yaml
             line: 11
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -12148,7 +12148,7 @@ sources:
           end: 22
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/iterate.yaml
             line: 22
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -12364,7 +12364,7 @@ sources:
           end: 49
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/iterate.yaml
             line: 49
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -12393,7 +12393,7 @@ sources:
             line: 50
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/prototype.yaml
-      blob: 7eabb5ddbbba0f0087d4e1734961a45ea186aeda
+      blob: 983b4d33fb4508dacdcb84c65f381bba1068a8ba
       ranges:
         - start: 1
           end: 1
@@ -12695,7 +12695,7 @@ sources:
           end: 38
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/prototype.yaml
             line: 38
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -12732,7 +12732,7 @@ sources:
             line: 42
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/release.yaml
-      blob: 8d856336a37b50fe880a733290f7d7b8b534c4a5
+      blob: bef0094e3d49d458c2fd35aa071fb9733e05bc17
       ranges:
         - start: 1
           end: 1
@@ -12818,7 +12818,7 @@ sources:
           end: 11
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/release.yaml
             line: 11
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -13106,7 +13106,7 @@ sources:
           end: 47
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/release.yaml
             line: 47
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -13135,7 +13135,7 @@ sources:
             line: 40
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/shape.yaml
-      blob: 568110e070cf7f62f49ce14bba00b4dac343c4b1
+      blob: 08e28856e11d66a0304b00b6e288cfcfb360f5b6
       ranges:
         - start: 1
           end: 1
@@ -13349,7 +13349,7 @@ sources:
           end: 27
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/shape.yaml
             line: 27
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -13378,7 +13378,7 @@ sources:
             line: 30
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/seed/sidecar/pipelines/spike.yaml
-      blob: e4037af49a8098d9e89c61122cb325d0a8508eb6
+      blob: b94b040e9c53257c96de2199e0438f9fe7499680
       ranges:
         - start: 1
           end: 1
@@ -13608,7 +13608,7 @@ sources:
           end: 29
           candidates: []
           evidence:
-            commit: c9eb4120dd5bd17ecd99c8ad6e7406717e09a975
+            commit: 766bf005300c6ffddc59ddee0579aa2bcce904ca
             path: internal/seed/sidecar/pipelines/spike.yaml
             line: 29
           unknown: branch trailers do not establish one selected mission/delegation tuple
