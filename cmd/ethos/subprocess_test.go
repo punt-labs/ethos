@@ -445,6 +445,27 @@ func TestCLI_SeedShipsNoGstack(t *testing.T) {
 	}
 }
 
+// A repo whose config still names the removed gstack bundle, on a machine
+// with no copy of it: seed cannot put it there, so it says so and names the
+// remedy. It also reports each flat skill copy it removes.
+func TestCLI_SeedWarnsWhenTheActiveBundleIsNotShipped(t *testing.T) {
+	require.NotEmpty(t, ethosBinary)
+	se := setupCLISubprocessEnv(t)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o600))
+
+	_, stderr, code := runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+	assert.Contains(t, stderr, `active_bundle "gstack"`)
+	assert.Contains(t, stderr, "ethos team activate foundation")
+
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: foundation\n"), 0o600))
+	_, stderr, code = runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+	assert.NotContains(t, stderr, "active_bundle", "a shipped bundle needs no warning")
+}
+
 func TestCLI_Doctor(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")

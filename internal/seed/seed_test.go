@@ -875,6 +875,13 @@ func TestSeedRetiresWithdrawnSkills(t *testing.T) {
 	assert.NotContains(t, after.Entries, "skills/gstack-plan/SKILL.md")
 }
 
+func TestShipsBundle(t *testing.T) {
+	assert.True(t, ShipsBundle("foundation"))
+	for _, name := range []string{"gstack", "", ".", "..", "foundation/teams", `foundation\teams`} {
+		assert.False(t, ShipsBundle(name), "%q", name)
+	}
+}
+
 // TestRetireSkillBranches covers retireSkill's error and edge paths directly:
 // a tracked-but-already-gone file (no error, nothing to do), and a read error
 // that is not os.IsNotExist (recorded, not fatal). The happy path and the

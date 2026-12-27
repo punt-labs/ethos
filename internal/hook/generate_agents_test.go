@@ -240,7 +240,10 @@ func TestMergeSkills_PassesThroughNonEthosSkills(t *testing.T) {
 // withdrawn. No such skill exists, so a generated agent must not name one,
 // bare or namespaced.
 func TestMergeSkills_DropsWithdrawnSkills(t *testing.T) {
-	got := mergeSkills([]string{"gstack-plan", "my-skill"}, []string{"gstack-ship", "mission"})
+	got := mergeSkills(
+		[]string{"gstack-plan", "ethos:gstack-qa", "my-skill"},
+		[]string{"gstack-ship", "ethos-dev:gstack-review", "mission"},
+	)
 	assert.Equal(t, []string{
 		"ethos:baseline-ops", "ethos-dev:baseline-ops",
 		"my-skill",

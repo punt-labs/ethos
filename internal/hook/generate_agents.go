@@ -596,10 +596,13 @@ func activeBundleDefaultSkills(configRoot string) []string {
 // Qodo caught on this PR).
 //
 // A slug ethos has withdrawn (pluginskill.Withdrawn) names no skill at all,
-// under any prefix, so it is dropped: a leftover bundle that still lists one
-// must not put a dead name in an agent.
+// bare or under either plugin prefix, so it is dropped: a leftover bundle or
+// an old identity that still lists one must not put a dead name in an agent.
+// The withdrawn slugs were ethos's own names; a user skill that reuses one of
+// them is dropped too, and has to be renamed to be listed.
 func skillNames(slug string) []string {
-	if pluginskill.Withdrawn(slug) {
+	bare := strings.TrimPrefix(strings.TrimPrefix(slug, "ethos-dev:"), "ethos:")
+	if pluginskill.Withdrawn(bare) {
 		return nil
 	}
 	if pluginskill.Is(slug) {

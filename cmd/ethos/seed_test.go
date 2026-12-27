@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
+	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
 func TestSeedRejectsRelativeHome(t *testing.T) {
@@ -259,6 +261,31 @@ func TestSeed_FreshInstallBundleIsSilent(t *testing.T) {
 	stderr := captureStderrFn(t, func() { _, err = execSeed(t, "seed") })
 	require.NoError(t, err)
 	assert.NotContains(t, stderr, "seed:")
+}
+
+// A config that names a bundle ethos does not ship, with no copy on disk:
+// seed cannot put it there, so it says so and names the remedy.
+func TestSeed_UnshippedActiveBundleWarns(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	repoRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o644))
+	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
+
+	var err error
+	stderr := captureStderrFn(t, func() { _, err = execSeed(t, "seed") })
+	require.NoError(t, err)
+	assert.Contains(t, stderr, `active_bundle "gstack"`)
+	assert.Contains(t, stderr, "ethos team activate foundation")
+}
+
+// Seed deletes a flat skill copy it once deposited; it names each one.
+func TestSeed_PrintsRetiredSkills(t *testing.T) {
+	var out bytes.Buffer
+	fprintSeedResult(&out, &seed.Result{Retired: []string{"/home/u/.claude/skills/gstack-plan/SKILL.md"}})
+	assert.Contains(t, out.String(), "removed (no longer shipped flat): /home/u/.claude/skills/gstack-plan/SKILL.md")
+	assert.Contains(t, out.String(), "1 removed")
 }
 
 // TestSeed_NoRemedyWhenClean pins that the --force remedy line prints only when

@@ -1,6 +1,9 @@
 package seed
 
-import "embed"
+import (
+	"embed"
+	"strings"
+)
 
 //go:embed sidecar/roles/*.yaml
 var Roles embed.FS
@@ -25,6 +28,16 @@ var Agents embed.FS
 
 //go:embed all:sidecar/bundles
 var Bundles embed.FS
+
+// ShipsBundle reports whether this binary embeds a bundle of that name, which
+// is to say whether Seed can put it on disk.
+func ShipsBundle(name string) bool {
+	if name == "" || strings.ContainsAny(name, `/\`) {
+		return false
+	}
+	entries, err := Bundles.ReadDir("sidecar/bundles/" + name)
+	return err == nil && len(entries) > 0
+}
 
 // No sidecar skill is embedded for flat seeding anymore: every ethos skill
 // (baseline-ops included) ships through the
