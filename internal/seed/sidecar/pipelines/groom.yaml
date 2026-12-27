@@ -1,6 +1,6 @@
 name: groom
-description: "Check, assess and rank every open issue"
-when: "The backlog is stale or unranked"
+description: "Check, assess and rank every open issue. feature: a short name with no spaces"
+when: "The whole backlog is stale or unranked, at any time"
 ends_with: "Every open issue checked, ranked and updated in the tracker"
 stages:
   - name: enumerate
@@ -8,7 +8,7 @@ stages:
     description: "List and check every open issue"
     write_set:
       - ".tmp/{feature}/enumerate.md"
-    context: "List every open issue for {feature} from the tracker named by the tracker line in .punt-labs/ethos.yaml. Check each against the code and recent history: still true, done, duplicate or unclear. Write the list to .tmp/{feature}/enumerate.md."
+    context: "List every open issue for {feature}. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. Check each against the code and recent history: still true, done, duplicate or unclear. Write the list to .tmp/{feature}/enumerate.md."
     success_criteria:
       - "every open issue appears once"
       - "each has a status and the evidence for it"
@@ -18,7 +18,7 @@ stages:
     inputs_from: enumerate
     write_set:
       - ".tmp/{feature}/assess.md"
-    context: "Assess the issues in .tmp/{feature}/enumerate.md: value, size, dependencies. Write a ranked list with the proposed change to each to .tmp/{feature}/assess.md. Change nothing in the tracker."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Assess the issues in .tmp/{feature}/enumerate.md: value, size, dependencies. Write a ranked list with the proposed change to each to .tmp/{feature}/assess.md. Change nothing in the tracker. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "every issue is ranked"
       - "each proposed close, merge or edit gives its reason"
@@ -26,15 +26,15 @@ stages:
     archetype: decide
     description: "A person rules on the ranking and the proposed closes and merges"
     inputs_from: assess
-    context: "Prepare the ruling on the ranking and the proposed closes and merges for {feature}. Read .tmp/{feature}/assess.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Prepare the ruling on the ranking and the proposed closes and merges for {feature}. Read .tmp/{feature}/assess.md. Put one question to the person, with your recommendation first. Options: accept the list; accept with named exceptions; redo. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the question, the options and a recommendation were put to the person"
-      - "the person's answer is quoted in the mission result"
+      - "the result gives the person's name, the date, where they answered and their exact words"
   - name: tracker
     archetype: tracker
     description: "Update every issue to match the ruling"
     inputs_from: decide
-    context: "Update every issue to match the ruling for {feature}. Read .tmp/{feature}/assess.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Update every issue to match the ruling for {feature}. Read .tmp/{feature}/assess.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
-      - "the proposed changes were listed and approved before any write"
+      - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"

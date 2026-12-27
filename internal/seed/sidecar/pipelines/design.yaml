@@ -1,7 +1,7 @@
 name: design
-description: "Write a decision record or specification, critique it and rule on it"
-when: "Architecture or a state machine is undecided"
-ends_with: "An accepted decision record or specification, and issues to build it"
+description: "Write a decision record or specification, critique it, rule on it and merge it. feature: a short name with no spaces; target: the document file"
+when: "How it should work inside is undecided: architecture, a protocol or a state machine"
+ends_with: "An accepted, merged decision record or specification, and issues to build it"
 stages:
   - name: design
     archetype: write
@@ -12,29 +12,49 @@ stages:
     success_criteria:
       - "covers the problem, the chosen approach and the rejected alternatives"
       - "names how the design will be verified"
+      - "if the design has a state machine, its formal specification passes the repository's checker and the output is recorded"
   - name: critique
     archetype: review
     description: "Review the design"
     inputs_from: design
     write_set:
       - ".tmp/{feature}/critique.md"
-    context: "Review the design for {feature}: {target} against the code it describes. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the design for {feature}: {target} against the code it describes. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
     success_criteria:
-      - "every finding has a severity and a file:line or section reference"
+      - "every finding has a severity and names the file:line, section, screenshot or state"
       - "the findings end with a verdict: accept, or what must change"
   - name: decide
     archetype: decide
     description: "A person rules on whether to accept the design"
     inputs_from: critique
-    context: "Prepare the ruling on whether to accept the design for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Prepare the ruling on whether to accept the design for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with your recommendation first. Options: accept; accept with changes; revise; reject. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the question, the options and a recommendation were put to the person"
-      - "the person's answer is quoted in the mission result"
+      - "the result gives the person's name, the date, where they answered and their exact words"
+  - name: revise
+    archetype: write
+    description: "Apply the ruling to the design"
+    inputs_from: decide
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Read the ruling in the result of the decide mission of this run (ethos mission results <id>) and the critique in .tmp/{feature}/critique.md for {feature}. Apply the ruling and the accepted findings to {target}, and record the status, the person and the date in it. If the ruling is stop or reject, change nothing and say so. If it is revise, do not start: the leader repeats the earlier stages. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the document states its status, who ruled and when"
+      - "each accepted finding is applied"
+  - name: land
+    archetype: git
+    description: "Commit and merge the approved design"
+    inputs_from: revise
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. For {feature}, commit {target} on a branch, open a pull request, clear its review and merge it, following the repository's rules. If the ruling was stop or reject, merge nothing and say so."
+    success_criteria:
+      - "the merge commit is in the mission result and is on the default branch, or the result says why nothing was merged"
   - name: tracker
     archetype: tracker
     description: "Create the issues that build the accepted design"
-    inputs_from: decide
-    context: "Create the issues that build the accepted design for {feature}. Read {target} and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    inputs_from: land
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Create the issues that build the accepted design for {feature}. Read the merged {target} and the ruling in the result of the decide mission of this run (ethos mission results <id>). If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files."
     success_criteria:
-      - "the proposed changes were listed and approved before any write"
+      - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"

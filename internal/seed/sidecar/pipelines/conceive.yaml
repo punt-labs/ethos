@@ -1,50 +1,72 @@
 name: conceive
-description: "Research, PR/FAQ, critique, ruling and issues for a new product goal"
-when: "No product goal yet"
-ends_with: "A PR/FAQ ruled on, and issues for what was approved"
+description: "Research, PR/FAQ, critique, ruling and issues for a new idea. feature: a short name with no spaces; target: the PR/FAQ file"
+when: "A new product or feature idea that nobody has decided to pursue"
+ends_with: "A PR/FAQ ruled on and merged, and issues for what was approved"
 stages:
   - name: research
     archetype: investigate
     description: "Gather evidence on the users and the problem"
     write_set:
-      - ".tmp/{feature}/research.md"
-    context: "Research {feature}: who has the problem, what they do today, what already exists. Write the evidence, with sources, to .tmp/{feature}/research.md."
+      - "{target}"
+    context: "Research {feature}: who has the problem, what they do today, what already exists. Work on a branch for this document. Write the evidence, with its sources, under an Evidence heading in {target} and commit it."
     success_criteria:
       - "each claim names its source"
       - "unknowns are listed"
+      - "the evidence is committed"
   - name: prfaq
     archetype: write
     description: "Write the PR/FAQ"
     inputs_from: research
     write_set:
       - "{target}"
-    context: "Write a Working Backwards PR/FAQ for {feature} in {target}, using the evidence in .tmp/{feature}/research.md: a press release, then FAQs."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Write a Working Backwards PR/FAQ for {feature} in {target}, above its Evidence section: a press release, then FAQs. Keep the sources. Commit it."
     success_criteria:
       - "the press release is under 250 words"
-      - "the FAQs answer a skeptical executive's questions"
+      - "the FAQ names the outcome to move, its value today and the target"
+      - "the FAQ states the evidence and the largest unknown for value, usability, feasibility and viability"
+      - "claims cite their sources in the document"
   - name: critique
     archetype: review
     description: "Review the PR/FAQ"
     inputs_from: prfaq
     write_set:
       - ".tmp/{feature}/critique.md"
-    context: "Review the PR/FAQ for {feature}: {target} against the evidence in .tmp/{feature}/research.md. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the PR/FAQ for {feature}: {target} and the evidence in it. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
     success_criteria:
-      - "every finding has a severity and a file:line or section reference"
+      - "every finding has a severity and names the file:line, section, screenshot or state"
       - "the findings end with a verdict: accept, or what must change"
   - name: decide
     archetype: decide
     description: "A person rules on whether to pursue it and at what scope"
     inputs_from: critique
-    context: "Prepare the ruling on whether to pursue it and at what scope for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Prepare the ruling on whether to pursue it and at what scope for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with your recommendation first. Options: pursue as written; pursue a smaller scope; revise; stop. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the question, the options and a recommendation were put to the person"
-      - "the person's answer is quoted in the mission result"
+      - "the result gives the person's name, the date, where they answered and their exact words"
+  - name: revise
+    archetype: write
+    description: "Apply the ruling to the PR/FAQ"
+    inputs_from: decide
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Read the ruling in the result of the decide mission of this run (ethos mission results <id>) and the critique in .tmp/{feature}/critique.md for {feature}. Apply the ruling and the accepted findings to {target}, and record the status, the person and the date in it. If the ruling is stop or reject, change nothing and say so. If it is revise, do not start: the leader repeats the earlier stages. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the document states its status, who ruled and when"
+      - "each accepted finding is applied"
+  - name: land
+    archetype: git
+    description: "Commit and merge the approved PR/FAQ"
+    inputs_from: revise
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. For {feature}, commit {target} on a branch, open a pull request, clear its review and merge it, following the repository's rules. If the ruling was stop or reject, merge nothing and say so."
+    success_criteria:
+      - "the merge commit is in the mission result and is on the default branch, or the result says why nothing was merged"
   - name: tracker
     archetype: tracker
     description: "Create issues for what was approved"
-    inputs_from: decide
-    context: "Create issues for what was approved for {feature}. Read {target} and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    inputs_from: land
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Create issues for what was approved for {feature}. Read the merged {target} and the ruling in the result of the decide mission of this run (ethos mission results <id>). Link the merged document from each issue. If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files."
     success_criteria:
-      - "the proposed changes were listed and approved before any write"
+      - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"

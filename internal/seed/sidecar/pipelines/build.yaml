@@ -1,24 +1,24 @@
 name: build
-description: "Implement, review, demo and merge a ready task"
-when: "A ready task whose target is known"
+description: "Implement, review, fix, demo and merge. Needs a ticket; feature: a short name with no spaces; target: every file or directory the change touches, tests included"
+when: "What to change is known: a ready task, or a bug whose cause is known"
 ends_with: "A verified merge and a closed issue"
 stages:
   - name: open
     archetype: git
     description: "Claim the issue and open the branch"
-    context: "Start work on {feature}. Read the issue and mark it in progress in the tracker. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no files."
+    context: "Start work on {feature}. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files."
     success_criteria:
       - "the branch exists and its name is in the mission result"
       - "the issue is marked in progress"
   - name: implement
     archetype: implement
-    description: "Write the failing test, then the code"
+    description: "Write the test, then the code"
     inputs_from: open
     write_set:
       - "{target}"
-    context: "Implement {feature} in {target}. Read the issue first. Write the failing test before the code. Commit on the branch."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Implement {feature} in {target}. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch."
     success_criteria:
-      - "a test failed before the change and passes after it; both outputs are recorded"
+      - "both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code"
       - "the repository's checks pass"
   - name: review
     archetype: review
@@ -26,15 +26,25 @@ stages:
     inputs_from: implement
     write_set:
       - ".tmp/{feature}/review.md"
-    context: "Review the change for {feature}: the diff of the branch against the default branch, in {target}. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the change for {feature}: the diff of the branch against the default branch, in {target}. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files."
     success_criteria:
-      - "every finding has a severity and a file:line or section reference"
+      - "every finding has a severity and names the file:line, section, screenshot or state"
       - "the findings end with a verdict: accept, or what must change"
+  - name: fix
+    archetype: implement
+    description: "Fix what the review found"
+    inputs_from: review
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Fix every finding in .tmp/{feature}/review.md for {feature} in {target}, or say why not. Commit on the branch. If there are no findings, change nothing. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "each finding is fixed at a named commit or answered"
+      - "the repository's checks pass"
   - name: demo
     archetype: demo
     description: "Run the change through its real entry point"
-    inputs_from: review
-    context: "Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
+    inputs_from: fix
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
     success_criteria:
       - "the tested commit is recorded"
       - "each command run and its actual output are recorded"
@@ -43,7 +53,9 @@ stages:
     archetype: git
     description: "Open the pull request and clear its review"
     inputs_from: demo
-    context: "Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check, following the repository's review rules. Do not merge."
+    write_set:
+      - "{target}"
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check in {target}, following the repository's review rules. Do not merge."
     success_criteria:
       - "the pull request link is in the mission result"
       - "checks pass and every review thread is answered and resolved"
@@ -51,7 +63,8 @@ stages:
     archetype: git
     description: "Merge, verify and close the issue"
     inputs_from: pr
-    context: "Merge the pull request for {feature} following the repository's merge rules. Verify the merge commit is on the default branch, delete the branch, and close the issue."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Merge the pull request for {feature} following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), record it there as one double-quoted line, tracker: \"<system, project or label>\", say so in the mission result so it gets committed, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved."
     success_criteria:
       - "the merge commit is named in the mission result and is on the default branch"
+      - "the demonstrated commit is the merged head, or the demo was repeated on it"
       - "the issue is closed"

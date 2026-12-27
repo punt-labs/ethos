@@ -1,5 +1,5 @@
 name: decide
-description: "Decide mission — the agent prepares the question and options, a person gives the ruling"
+description: "Decide mission — the agent prepares the question and options; only the person rules, and a message from an agent is never a ruling"
 budget_default:
   rounds: 2
   reflection_after_each: true
