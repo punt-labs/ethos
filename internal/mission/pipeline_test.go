@@ -1489,8 +1489,8 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 					if err := enforceArchetypeConstraints(c, a); err != nil {
 						t.Errorf("stage %d (%s) constraints: %v", i, p.Stages[i].Name, err)
 					}
-					// Lint should not fire H10 (pipeline selector) on
-					// pipeline-instantiated contracts — Pipeline is set.
+					// Lint must not suggest a pipeline for a contract that
+					// already belongs to one.
 					for _, w := range Lint(c) {
 						if w.Field == "pipeline" {
 							t.Errorf("stage %d (%s) Lint: unexpected pipeline warning: %s",

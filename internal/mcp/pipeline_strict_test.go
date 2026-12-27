@@ -60,8 +60,8 @@ func TestPipelineTool_NoHomeDirectory(t *testing.T) {
 	t.Setenv("HOME", "")
 	for name, args := range map[string]map[string]any{
 		"list":        {"method": "list"},
-		"show":        {"method": "show", "name": "standard"},
-		"instantiate": instantiateArgs(map[string]any{"name": "standard"}),
+		"show":        {"method": "show", "name": "build"},
+		"instantiate": instantiateArgs(map[string]any{"name": "build"}),
 	} {
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "%s: %s", name, text)
