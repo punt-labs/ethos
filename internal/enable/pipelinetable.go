@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,10 +33,10 @@ var errRepoConfig = errors.New("reading the repository configuration")
 // renderGuide returns Guide with its table filled from the when lines of the
 // pipelines the repository at storeRoot carries: its own, then its active
 // bundle's. With machine set, the personal guide, it adds the global layer of
-// this machine unless the repository resolves repo-only; a project guide is
-// tracked and must not differ between machines. Templates built into this
-// binary are not listed, because instantiate cannot find them until
-// `ethos seed` installs them.
+// this machine unless the repository resolves repo-only. Without it the home
+// directory is never asked for: a project guide is tracked and must not differ
+// between machines. Templates built into this binary are not listed, because
+// instantiate cannot find them until `ethos seed` installs them.
 //
 // The configuration, a layer or a template that cannot be read is an error
 // naming it: a table built from what is left would drop rows. The exception is
@@ -43,14 +44,18 @@ var errRepoConfig = errors.New("reading the repository configuration")
 // table to lose, and enable reports a bad configuration without stopping.
 // warnings name what was left out.
 func renderGuide(storeRoot string, machine, exists bool) (guide []byte, warnings []string, err error) {
-	rows, warnings, err := pipelineRows(storeRoot, machine)
-	switch {
-	case errors.Is(err, errRepoConfig) && !exists:
+	bundleRoot, global, warnings, err := tableSources(storeRoot, machine)
+	if errors.Is(err, errRepoConfig) && !exists {
 		return Guide, []string{"pipeline table: left empty: " + err.Error()}, nil
-	case err != nil:
+	}
+	if err != nil {
 		return nil, nil, fmt.Errorf("pipeline table: %w", err)
 	}
-	return fillTable(Guide, rows), warnings, nil
+	guide, err = guideFrom(filepath.Join(storeRoot, ".punt-labs", "ethos"), bundleRoot, global)
+	if err != nil {
+		return nil, nil, err
+	}
+	return guide, warnings, nil
 }
 
 // ProjectGuide returns the guide `enable --scope project --refresh` would
@@ -65,42 +70,65 @@ func ProjectGuide(repoRoot string) ([]byte, error) {
 	return guide, err
 }
 
-// pipelineRows returns one table row per listed pipeline that has a when line,
-// sorted by pipeline name.
-func pipelineRows(storeRoot string, machine bool) (rows string, warnings []string, err error) {
+// ProjectGuideFrom is ProjectGuide for a caller that has already resolved the
+// repository: repoEthosRoot is its .punt-labs/ethos directory and bundleRoot
+// the directory of the active bundle it carries, or "" for none. It reads only
+// the pipeline files under the two.
+func ProjectGuideFrom(repoEthosRoot, bundleRoot string) ([]byte, error) {
+	return guideFrom(repoEthosRoot, bundleRoot, "")
+}
+
+// tableSources resolves what a table is built from besides the repository's own
+// pipelines: the active bundle's directory and, for a personal guide, the
+// global root. Either is "" when it is not listed.
+func tableSources(storeRoot string, machine bool) (bundleRoot, global string, warnings []string, err error) {
 	config := filepath.Join(storeRoot, ".punt-labs", "ethos.yaml")
 	cfg, err := resolve.ConfigOf(storeRoot)
 	if err != nil {
-		return "", nil, fmt.Errorf("%w %s: %w", errRepoConfig, config, err)
+		return "", "", nil, fmt.Errorf("%w %s: %w", errRepoConfig, config, err)
 	}
 	mode, err := resolve.ResolutionFromConfig(cfg)
 	if err != nil {
-		return "", nil, fmt.Errorf("%w %s: %w", errRepoConfig, config, err)
+		return "", "", nil, fmt.Errorf("%w %s: %w", errRepoConfig, config, err)
 	}
-	machine = machine && mode != resolve.ResolutionRepoOnly
-	home, err := layout.MachineRoot()
+	if machine && mode != resolve.ResolutionRepoOnly {
+		if global, err = layout.MachineRoot(); err != nil {
+			return "", "", nil, fmt.Errorf("locating the global pipelines and bundles: %w", err)
+		}
+	}
+	bundleRoot, _, err = bundle.ResolveRootFromConfig(storeRoot, global, cfg)
+	if err == nil {
+		return bundleRoot, global, nil, nil
+	}
+	// Without the global root, a bundle the repository does not carry is one it
+	// cannot list. One it does carry and cannot read is still an error.
+	if global == "" && errors.Is(err, bundle.ErrActiveNotFound) {
+		carried := filepath.Join(storeRoot, ".punt-labs", "ethos-bundles", cfg.ActiveBundle)
+		if _, statErr := os.Lstat(carried); errors.Is(statErr, fs.ErrNotExist) {
+			return "", global, []string{fmt.Sprintf(
+				"pipeline table: leaving out bundle %s: the repository does not carry it (no %s)", cfg.ActiveBundle, carried)}, nil
+		}
+		err = fmt.Errorf("%s is not a readable bundle directory: %w", carried, err)
+	}
+	return "", "", nil, fmt.Errorf("the active bundle named in %s: %w", config, err)
+}
+
+// guideFrom is Guide with one table row per pipeline under the three roots that
+// has a when line, sorted by pipeline name. An empty root is skipped.
+func guideFrom(repoEthosRoot, bundleRoot, global string) ([]byte, error) {
+	rows, err := pipelineRows(repoEthosRoot, bundleRoot, global)
 	if err != nil {
-		return "", nil, fmt.Errorf("locating the global pipelines and bundles: %w", err)
+		return nil, fmt.Errorf("pipeline table: %w", err)
 	}
-	bundleRoot, active, err := bundle.ResolveRootFromConfig(storeRoot, home, cfg)
-	if err != nil {
-		return "", nil, fmt.Errorf("the active bundle named in %s: %w", config, err)
-	}
-	var global string
-	switch {
-	case machine:
-		global = home
-	case active != nil && active.Source == bundle.SourceGlobal:
-		warnings = append(warnings, fmt.Sprintf(
-			"pipeline table: leaving out bundle %s: it is installed on this machine, not carried by the repository", active.Name))
-		bundleRoot = ""
-	}
-	repo := filepath.Join(storeRoot, ".punt-labs", "ethos")
+	return fillTable(Guide, rows), nil
+}
+
+func pipelineRows(repo, bundleRoot, global string) (string, error) {
 	store := mission.NewPipelineStoreWithBundle(repo, bundleRoot, global)
 
 	names, err := store.List()
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	slices.Sort(names)
 	var b strings.Builder
@@ -108,7 +136,7 @@ func pipelineRows(storeRoot string, machine bool) (rows string, warnings []strin
 		file := pipelineFile(name, repo, bundleRoot, global)
 		p, err := store.Load(name)
 		if err != nil {
-			return "", nil, fmt.Errorf("%s: %w", file, err)
+			return "", fmt.Errorf("%s: %w", file, err)
 		}
 		if p.When == "" {
 			continue
@@ -117,11 +145,11 @@ func pipelineRows(storeRoot string, machine bool) (rows string, warnings []strin
 		// name: line, so a row is only right when the two agree. Load holds
 		// name: to a slug, which also keeps the row whole.
 		if p.Name != name {
-			return "", nil, fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
+			return "", fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
 		}
 		fmt.Fprintf(&b, "| %s | `%s` |\n", cell(p.When), name)
 	}
-	return b.String(), warnings, nil
+	return b.String(), nil
 }
 
 // pipelineFile is the file the store reads for name: the first layer root that

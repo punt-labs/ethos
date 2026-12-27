@@ -153,7 +153,9 @@ func TestPipelineRowsLayers(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos-bundles", "kit", "bundle.yaml"), []byte("name: kit\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("active_bundle: kit\n"), 0o644))
 
-	rows, warnings, err := pipelineRows(root, true)
+	bundleRoot, global, warnings, err := tableSources(root, true)
+	require.NoError(t, err)
+	rows, err := pipelineRows(filepath.Join(root, ".punt-labs", "ethos"), bundleRoot, global)
 	require.NoError(t, err)
 	assert.Equal(t, "| A bundle situation | `bun` |\n", rows)
 	assert.Empty(t, warnings)
@@ -249,6 +251,13 @@ func TestUnreadableSourceKeepsTheTable(t *testing.T) {
 			write(t, path, "active_bundle: gone\n")
 			return path
 		},
+		"broken bundle": func(t *testing.T, root string) string {
+			dir := filepath.Join(root, ".punt-labs", "ethos-bundles", "bad")
+			require.NoError(t, os.MkdirAll(dir, 0o755))
+			write(t, filepath.Join(dir, "bundle.yaml"), "name: [\n")
+			write(t, filepath.Join(root, ".punt-labs", "ethos.yaml"), "active_bundle: bad\n")
+			return filepath.Join(dir, "bundle.yaml")
+		},
 		"name differs from file": func(t *testing.T, root string) string {
 			path := filepath.Join(root, ".punt-labs", "ethos", "pipelines", "outer.yaml")
 			write(t, path, "name: inner\nwhen: Renamed\n"+stages)
@@ -261,6 +270,11 @@ func TestUnreadableSourceKeepsTheTable(t *testing.T) {
 		},
 	} {
 		for scope, guide := range map[string]string{"project": guideRel, "local": localGuide} {
+			// A project guide does not look outside the repository, so it
+			// cannot tell a missing bundle from one installed elsewhere.
+			if name == "missing bundle" && scope == "project" {
+				continue
+			}
 			t.Run(name+"/"+scope, func(t *testing.T) {
 				home, root := t.TempDir(), gitRepo(t)
 				writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
@@ -340,4 +354,24 @@ func TestProjectGuideIsWhatRefreshWrites(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("agent: [unclosed\n"), 0o644))
 	_, err = ProjectGuide(root)
 	assert.ErrorContains(t, err, "ethos.yaml")
+}
+
+// A project guide is rendered from the repository alone: it never asks for the
+// home directory, and a bundle the repository does not carry is left out.
+func TestProjectGuideNeedsNoHome(t *testing.T) {
+	root := gitRepo(t)
+	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("active_bundle: elsewhere\n"), 0o644))
+	for _, home := range []string{"", "relative"} {
+		t.Run("HOME="+home, func(t *testing.T) {
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			got, err := ProjectGuide(root)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"mine"}, tableNames(string(got)))
+			from, err := ProjectGuideFrom(filepath.Join(root, ".punt-labs", "ethos"), "")
+			require.NoError(t, err)
+			assert.Equal(t, string(got), string(from))
+		})
+	}
 }
