@@ -311,22 +311,30 @@ func TestGuideSaysWhatToDoWhenNoRowFits(t *testing.T) {
 // main checkout's templates, not the branch's own.
 func TestLinkedWorktreeTableReadsTheMainCheckout(t *testing.T) {
 	bin := builtEthos(t)
-	home, root := t.TempDir(), gitRepo(t)
-	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "main-only", "when: In the main checkout\n")
-	wt := filepath.Join(t.TempDir(), "wt")
-	for _, args := range [][]string{
-		{"-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"},
-		{"worktree", "add", "-q", wt},
+	// Each scope gets its own repository and worktree: enabling one scope
+	// changes what enabling the other writes, so a shared checkout made the
+	// result depend on the order of the two.
+	for _, tc := range []struct{ scope, guide string }{
+		{"local", localGuide},
+		{"project", guideRel},
 	} {
-		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput()
-		require.NoError(t, err, "%s", out)
+		t.Run(tc.scope, func(t *testing.T) {
+			home, root := t.TempDir(), gitRepo(t)
+			writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "main-only", "when: In the main checkout\n")
+			wt := filepath.Join(t.TempDir(), "wt")
+			for _, args := range [][]string{
+				{"-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"},
+				{"worktree", "add", "-q", wt},
+			} {
+				out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput()
+				require.NoError(t, err, "%s", out)
+			}
+			writePipeline(t, filepath.Join(wt, ".punt-labs", "ethos"), "branch-only", "when: Only on this branch\n")
+			runEthos(t, bin, home, wt, "enable", "--scope", tc.scope)
+			assert.Equal(t, []string{"main-only"}, tableNames(readFile(t, filepath.Join(wt, tc.guide))))
+			assert.Equal(t, []string{"main-only"}, listedNames(t, bin, home, wt))
+		})
 	}
-	writePipeline(t, filepath.Join(wt, ".punt-labs", "ethos"), "branch-only", "when: Only on this branch\n")
-	for scope, guide := range map[string]string{"local": localGuide, "project": guideRel} {
-		runEthos(t, bin, home, wt, "enable", "--scope", scope)
-		assert.Equal(t, []string{"main-only"}, tableNames(readFile(t, filepath.Join(wt, guide))), scope)
-	}
-	assert.Equal(t, []string{"main-only"}, listedNames(t, bin, home, wt))
 }
 
 // ProjectGuide is the bytes `enable --scope project --refresh` writes, so a
