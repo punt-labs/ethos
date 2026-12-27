@@ -543,7 +543,7 @@ responsibilities:
   - backlog ranking with a stated reason for the order
   - check finished work against the acceptance criteria
 permissions:
-  - read-code
+  - write-docs
 tools:
   - Read
   - Write
