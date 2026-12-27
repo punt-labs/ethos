@@ -88,7 +88,7 @@ func newRestoreCollisionRepo(t *testing.T, path string) (*pluginReleaseRepo, str
 	r.git(t, "commit", "-m", "latest command-only development snapshot")
 	source := r.git(t, "rev-parse", "HEAD")
 	r.manifest(t, "ethos", "2.0.0")
-	r.git(t, "rm", "--", path, "plugin/commands/00-safe-dev.md", "plugin/commands/identity-dev.md")
+	r.git(t, "rm", "--", path, "plugin/commands/00-safe-dev.md", "plugin/commands/team-dev.md")
 	r.git(t, "add", pluginManifest)
 	r.git(t, "commit", "-m", "chore: release v2.0.0 (#42)")
 	// Make a tracked file's cached stat information stale without making it
@@ -213,7 +213,7 @@ func TestRestoreDevPluginCollisionScope(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, fs.FileMode(0o111), info.Mode().Perm()&0o111)
 			assert.Equal(t, "safe historical command\n", r.read(t, "plugin/commands/00-safe-dev.md"))
-			assert.Equal(t, "original dev command\n", r.read(t, "plugin/commands/identity-dev.md"))
+			assert.Equal(t, "original dev command\n", r.read(t, "plugin/commands/team-dev.md"))
 			assert.Empty(t, restoreGitBytes(t, r, "diff", "--name-only", "-z"))
 			after := restoreTree(t, r.root)
 			for name, file := range before {
@@ -221,7 +221,7 @@ func TestRestoreDevPluginCollisionScope(t *testing.T) {
 					assert.Equal(t, file, after[name], "unselected path %q", name)
 				}
 			}
-			assert.Equal(t, []byte(pluginManifest+"\x00"+path+"\x00plugin/commands/00-safe-dev.md\x00plugin/commands/identity-dev.md\x00"),
+			assert.Equal(t, []byte(pluginManifest+"\x00"+path+"\x00plugin/commands/00-safe-dev.md\x00plugin/commands/team-dev.md\x00"),
 				restoreGitBytes(t, r, "diff", "--cached", "--name-only", "-z"))
 		})
 	}
@@ -255,7 +255,7 @@ func TestRestoreDevPluginRefusalSnapshot(t *testing.T) {
 
 func TestRestoreDevPluginHistoricalSymlink(t *testing.T) {
 	r := newPluginReleaseRepo(t, true)
-	path := "plugin/commands/identity-dev.md"
+	path := "plugin/commands/team-dev.md"
 	require.NoError(t, os.Remove(filepath.Join(r.root, path)))
 	require.NoError(t, os.Symlink("missing operator target", filepath.Join(r.root, path)))
 	r.git(t, "add", path)
