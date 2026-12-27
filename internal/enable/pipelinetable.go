@@ -2,10 +2,7 @@ package enable
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,8 +11,6 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
-	"github.com/punt-labs/ethos/v4/internal/seed"
-	"gopkg.in/yaml.v3"
 )
 
 // The guide's generated section lies between these two lines. The embedded
@@ -28,16 +23,11 @@ const (
 	tableTail = "| A typo or a one-line fix | none: commit it without a pipeline |\n"
 )
 
-// The seeded templates, and where they sit in that filesystem.
-var seededPipelines fs.FS = seed.Pipelines
-
-const embeddedPipelines = "sidecar/pipelines"
-
 // renderGuide returns Guide with its table filled from the when lines of the
-// pipelines the repository at storeRoot resolves: repo, then active bundle,
-// then global, then the seeded templates in this binary. A layer or template
-// that cannot be read is named in the warnings and left out; it never stops
-// enable.
+// pipelines `pipeline instantiate` can find from storeRoot: repo, then active
+// bundle, then global. The templates built into this binary are not among them
+// until `ethos seed` installs them. A layer or template that cannot be read is
+// named in the warnings and left out; it never stops enable.
 func renderGuide(storeRoot string) ([]byte, []string) {
 	rows, warnings := pipelineRows(storeRoot)
 	return fillTable(Guide, rows), warnings
@@ -71,59 +61,19 @@ func pipelineRows(storeRoot string) (string, []string) {
 		warn("left empty: %v", err)
 		return "", warnings
 	}
-	when := map[string]string{}
+	slices.Sort(names)
+	var b strings.Builder
 	for _, name := range names {
 		p, err := store.Load(name)
 		if err != nil {
 			warn("leaving out %s: %v", name, err)
-			when[name] = "" // a broken file still hides the seeded one
 			continue
 		}
-		when[name] = p.When
-	}
-	if err := addEmbedded(when, seededPipelines); err != nil {
-		warn("leaving out seeded pipelines: %v", err)
-	}
-
-	sorted := make([]string, 0, len(when))
-	for name, w := range when {
-		if w != "" {
-			sorted = append(sorted, name)
+		if p.When != "" {
+			fmt.Fprintf(&b, "| %s | `%s` |\n", cell(p.When), name)
 		}
-	}
-	slices.Sort(sorted)
-	var b strings.Builder
-	for _, name := range sorted {
-		fmt.Fprintf(&b, "| %s | `%s` |\n", cell(when[name]), name)
 	}
 	return b.String(), warnings
-}
-
-// addEmbedded adds the when line of every seeded template whose name no
-// higher layer has taken.
-func addEmbedded(when map[string]string, fsys fs.FS) error {
-	files, err := fs.Glob(fsys, embeddedPipelines+"/*.yaml")
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, file := range files {
-		name := strings.TrimSuffix(path.Base(file), ".yaml")
-		if _, taken := when[name]; taken {
-			continue
-		}
-		data, err := fs.ReadFile(fsys, file)
-		var p mission.Pipeline
-		if err == nil {
-			err = yaml.Unmarshal(data, &p)
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", name, err))
-			continue
-		}
-		when[name] = p.When
-	}
-	return errors.Join(errs...)
 }
 
 // cellEscaper keeps a when line inside its table cell and keeps it from

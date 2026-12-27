@@ -58,9 +58,10 @@ stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
 situation you are in, not by the size of the change. The table below lists
 the templates this repo resolves that state their situation (their `when`
-line). `ethos enable --refresh`, with the scope this checkout was enabled
-with, rewrites it after templates change. `pipeline` list shows every
-template and its current `when` line.
+line). A plain `ethos enable` keeps the table as it is; `ethos enable
+--refresh`, with the scope this checkout was enabled with, rebuilds it after
+templates change. `pipeline` list shows every template and its current `when`
+line.
 
 <!-- pipeline-table:begin -->
 | Situation | Pipeline |

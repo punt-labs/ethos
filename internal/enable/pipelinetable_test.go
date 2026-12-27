@@ -1,13 +1,14 @@
 package enable
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,13 +25,39 @@ func builtEthos(t *testing.T) string {
 	return bin
 }
 
-func runEthos(t *testing.T, bin, home, dir string, args ...string) {
+func runEthos(t *testing.T, bin, home, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "ETHOS_REPO_ROOT=")
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "ethos %s: %s", strings.Join(args, " "), out)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	require.NoError(t, err, "ethos %s: %s%s", strings.Join(args, " "), out, stderr.String())
+	return string(out)
+}
+
+// listedNames is the templates `pipeline list` shows with a when line.
+func listedNames(t *testing.T, bin, home, dir string) []string {
+	t.Helper()
+	var entries []struct{ Name, When string }
+	require.NoError(t, json.Unmarshal([]byte(runEthos(t, bin, home, dir, "mission", "pipeline", "list", "--json")), &entries))
+	var names []string
+	for _, e := range entries {
+		if e.When != "" {
+			names = append(names, e.Name)
+		}
+	}
+	return names
+}
+
+// tableNames is the templates a deposited guide's table names.
+func tableNames(guide string) []string {
+	var names []string
+	for _, m := range regexp.MustCompile("(?m)\\| `([a-z0-9-]+)` \\|$").FindAllStringSubmatch(guide, -1) {
+		names = append(names, m[1])
+	}
+	return names
 }
 
 func writePipeline(t *testing.T, root, name, extra string) {
@@ -88,6 +115,7 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 			got := readFile(t, filepath.Join(root, guide))
 			assert.Contains(t, got, want)
 			assert.NotContains(t, got, "hidden global")
+			assert.ElementsMatch(t, listedNames(t, bin, home, root), tableNames(got))
 
 			before := tree(t, root)
 			runEthos(t, bin, home, root, "enable", "--scope", scope)
@@ -106,33 +134,20 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 	}
 }
 
-// The layers under repo and global: the active bundle, then the templates
-// seeded in the binary. A template that cannot be read is reported and hides
-// the seeded one of the same name.
+// The active bundle is a layer under repo and global. A template that cannot be
+// read is reported and left out.
 func TestPipelineRowsLayers(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	old := seededPipelines
-	t.Cleanup(func() { seededPipelines = old })
-	seeded := func(name, when string) *fstest.MapFile {
-		return &fstest.MapFile{Data: []byte("name: " + name + "\nwhen: " + when + "\n")}
-	}
-	seededPipelines = fstest.MapFS{
-		"sidecar/pipelines/base.yaml":    seeded("base", "A seeded situation"),
-		"sidecar/pipelines/bun.yaml":     seeded("bun", "hidden by the bundle"),
-		"sidecar/pipelines/bare.yaml":    seeded("bare", "hidden by the repo"),
-		"sidecar/pipelines/corrupt.yaml": seeded("corrupt", "hidden by a broken file"),
-	}
 	repo := filepath.Join(root, ".punt-labs", "ethos")
-	writePipeline(t, repo, "bare", "")
 	writePipeline(t, repo, "corrupt", "when: [\n")
 	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos-bundles", "kit"), "bun", "when: A bundle situation\n")
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos-bundles", "kit", "bundle.yaml"), []byte("name: kit\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("active_bundle: kit\n"), 0o644))
 
 	rows, warnings := pipelineRows(root)
-	assert.Equal(t, "| A seeded situation | `base` |\n| A bundle situation | `bun` |\n", rows)
+	assert.Equal(t, "| A bundle situation | `bun` |\n", rows)
 	require.Len(t, warnings, 1)
 	assert.Contains(t, warnings[0], "leaving out corrupt")
 }
