@@ -1,0 +1,33 @@
+mission_id: m-2026-12-27-031
+status: closed
+type: implement
+created_at: "2026-12-27T22:43:37Z"
+updated_at: "2026-12-27T23:13:32Z"
+closed_at: "2026-12-27T23:13:32Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: mcg
+    pinned_at: "2026-12-27T22:43:37Z"
+    hash: 26c072029ec275daf01d8ccbfce5d16ceb2ae69a48db8b4a6ba638dd7433822d
+inputs:
+    ticket: PL-2680
+write_set:
+    - README.md
+    - docs/agent-guide.md
+success_criteria:
+    - neither file names a retired template or stage type as current
+    - the pipeline list sample and every example match the seeded templates as committed
+    - markdownlint passes on both files
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Bring README.md and docs/agent-guide.md in line with the twelve seeded pipeline templates and nine stage types on branch feat/pipeline-templates.
+pipeline: quick-2026-12-27-82492b
+depends_on:
+    - m-2026-12-27-030

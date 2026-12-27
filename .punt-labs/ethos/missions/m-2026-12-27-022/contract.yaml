@@ -1,0 +1,33 @@
+mission_id: m-2026-12-27-022
+status: closed
+type: report
+created_at: "2026-12-27T22:05:37Z"
+updated_at: "2026-12-27T23:13:29Z"
+closed_at: "2026-12-27T23:13:29Z"
+leader: claude
+worker: mcg
+evaluator:
+    handle: claude
+    pinned_at: "2026-12-27T22:05:37Z"
+    hash: 37602411bf710f881e42eb88fc34667a4390a93cc51cf928f8dfc07a1a8891e7
+inputs:
+    ticket: PL-2680
+write_set:
+    - .tmp/review-pipeline-templates.md
+success_criteria:
+    - findings reported with severity and file:line references
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Review the pipeline-templates implementation
+
+    Worktree <repo>/.claude/worktrees/w1-templates, branch feat/pipeline-templates. Replace the seeded stage types and pipeline templates as data; no engine change. Stage types: write, prototype, implement, investigate, review, demo, decide, tracker, git; task and inbox stay. Templates: conceive, groom, shape, prototype, design, spike, build, diagnose, document, iterate, accept, release, each with when and ends_with. The old templates (coe, coverage, docs, formal, full, product, quick, standard) and retired types (audit, design, orchestrate, report, test) are no longer seeded. A stored closed mission of a retired type must still load, list and show. No backward-compatibility aliases. Do not touch internal/enable/guide/CLAUDE.md, .punt-labs/ethos/CLAUDE.md, plugin/skills/mission/SKILL.md or internal/mission/lint.go: another unit owns them. Failing test first; record failing and passing output. First commit within 30 minutes. Do not edit CHANGELOG.md. Do not run make check even if a stop hook asks. One plain command per Bash call: no bash -c, &&, ||, ;, pipes, $(), loops or redirects; use git -C and go -C. Commit explicit paths; do not push.
+pipeline: quick-2026-12-27-82492b
+depends_on:
+    - m-2026-12-27-021

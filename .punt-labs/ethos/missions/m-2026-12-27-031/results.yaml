@@ -1,0 +1,24 @@
+results:
+    - mission: m-2026-12-27-031
+      round: 1
+      created_at: "2026-12-27T22:44:45Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: README.md
+          added: 44
+          removed: 17
+        - path: docs/agent-guide.md
+          added: 39
+          removed: 33
+      evidence:
+        - name: 'markdownlint-cli2 with the repo config on README.md and docs/agent-guide.md: 0 issues'
+          status: pass
+        - name: 'go test -v -run TestSubprocess_SeededPipelinesDryRun ./internal/hook: PASS; README list sample copied from its output'
+          status: pass
+        - name: 'the README and agent-guide instantiate examples themselves: not executed, checked against template YAML'
+          status: skip
+      open_questions:
+        - The README mission show excerpt is from a finished mission; its coe.yaml write-set line is omitted from the excerpt.
+        - ethos mission lint on this branch still suggests quick, standard and full until fca0ef69 merges.
