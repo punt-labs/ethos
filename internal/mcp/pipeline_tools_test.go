@@ -624,3 +624,50 @@ func TestPipelineTool_RefusesTraversalNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, ids, "a refused name must create nothing")
 }
+
+// guidedFixture adds a pipeline with when and ends_with beside ship, which
+// has neither.
+func guidedFixture(t *testing.T) *client.Client {
+	t.Helper()
+	_, c := pipelineFixture(t)
+	path := filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "pipelines", "guided.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(`name: guided
+description: Guided pipeline
+when: A bug whose cause is known
+ends_with: A merged fix
+stages:
+  - name: build
+    archetype: implement
+`), 0o644))
+	return c
+}
+
+func TestPipelineTool_ListWhenAndEndsWith(t *testing.T) {
+	c := guidedFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	var got struct {
+		Pipelines []map[string]any `json:"pipelines"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Pipelines, 2)
+	assert.Equal(t, "A bug whose cause is known", got.Pipelines[0]["when"])
+	assert.Equal(t, "A merged fix", got.Pipelines[0]["ends_with"])
+	assert.NotContains(t, got.Pipelines[1], "when")
+	assert.NotContains(t, got.Pipelines[1], "ends_with")
+}
+
+func TestPipelineTool_ShowWhenAndEndsWith(t *testing.T) {
+	c := guidedFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "guided"})
+	require.False(t, isErr, text)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "A bug whose cause is known", got["when"])
+	assert.Equal(t, "A merged fix", got["ends_with"])
+
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	require.False(t, isErr, text)
+	assert.NotContains(t, text, `"when"`)
+	assert.NotContains(t, text, `"ends_with"`)
+}

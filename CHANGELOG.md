@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A pipeline template may carry `when`, the situation it fits, and
+  `ends_with`, the deliverable a run ends in. `ethos mission pipeline list`
+  and `show`, and the `pipeline` MCP tool's list and show, print both when
+  set. A template without them prints as before. A description, `when` or
+  `ends_with` written as a YAML block is shown on one line. (PL-2679)
+
 ### Removed
 
 - The gstack team bundle and its six plugin skills (`gstack-debug`,

@@ -47,6 +47,9 @@ Discovers pipeline YAML files from three layers: repo-local
 directory, and user-global (~/.punt-labs/ethos/pipelines/).
 Repo-local overrides bundle; bundle overrides global.
 
+A template's optional when (the situation it fits) and ends_with (the
+deliverable a run ends in) print under its row.
+
 Use --json for a machine-readable array of pipeline summaries.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -153,6 +156,8 @@ func runPipelineList() error {
 		type entry struct {
 			Name        string `json:"name"`
 			Description string `json:"description"`
+			When        string `json:"when,omitempty"`
+			EndsWith    string `json:"ends_with,omitempty"`
 			Stages      int    `json:"stages"`
 		}
 		entries := []entry{}
@@ -165,6 +170,8 @@ func runPipelineList() error {
 			entries = append(entries, entry{
 				Name:        p.Name,
 				Description: p.Description,
+				When:        p.When,
+				EndsWith:    p.EndsWith,
 				Stages:      len(p.Stages),
 			})
 		}
@@ -177,18 +184,14 @@ func runPipelineList() error {
 	}
 	// Load each pipeline for the description column. A load failure
 	// degrades to a warning row rather than aborting the entire list.
-	type row struct {
-		name, description string
-		stages            int
-	}
-	var rows []row
+	var rows []*mission.Pipeline
 	for _, name := range names {
 		p, loadErr := ps.Load(name)
 		if loadErr != nil {
 			fmt.Fprintf(os.Stderr, "ethos: warning: %s: %v\n", name, loadErr)
 			continue
 		}
-		rows = append(rows, row{name: p.Name, description: p.Description, stages: len(p.Stages)})
+		rows = append(rows, p)
 	}
 	if len(rows) == 0 {
 		fmt.Println("No pipelines found.")
@@ -197,7 +200,15 @@ func runPipelineList() error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "NAME\tSTAGES\tDESCRIPTION\n")
 	for _, r := range rows {
-		fmt.Fprintf(tw, "%s\t%d\t%s\n", r.name, r.stages, r.description)
+		fmt.Fprintf(tw, "%s\t%d\t%s\n", r.Name, len(r.Stages), r.Description)
+		// Empty leading cells put these under DESCRIPTION without
+		// moving any column.
+		if r.When != "" {
+			fmt.Fprintf(tw, "\t\twhen: %s\n", r.When)
+		}
+		if r.EndsWith != "" {
+			fmt.Fprintf(tw, "\t\tends_with: %s\n", r.EndsWith)
+		}
 	}
 	return tw.Flush()
 }
@@ -395,6 +406,12 @@ func runPipelineShow(name string) error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "Pipeline:\t%s\n", p.Name)
 	fmt.Fprintf(tw, "Description:\t%s\n", p.Description)
+	if p.When != "" {
+		fmt.Fprintf(tw, "When:\t%s\n", p.When)
+	}
+	if p.EndsWith != "" {
+		fmt.Fprintf(tw, "Ends with:\t%s\n", p.EndsWith)
+	}
 	fmt.Fprintf(tw, "Stages:\t%d\n", len(p.Stages))
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline show: %w", err)

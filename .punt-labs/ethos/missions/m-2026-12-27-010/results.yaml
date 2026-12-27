@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-27-010
+      round: 1
+      created_at: "2026-12-27T21:06:57Z"
+      author: rop
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: .tmp/review-pipeline-when-fields.md
+          added: 85
+          removed: 0
+      evidence:
+        - name: go test -run Pipeline on mission, cmd/ethos, mcp, hook at branch head
+          status: pass
+        - name: 'branch and origin/main builds: list over the eight seeded templates prints the same text'
+          status: pass
+        - name: block-scalar description splits the list table (reproduced)
+          status: fail
+        - name: deleting the EndsWith fold leaves the Pipeline tests passing (mutation in a scratch copy)
+          status: fail
+      prose: |
+        Review verdict: approve after two medium fixes.
+        Medium: internal/mission/pipeline.go:153-154 does not fold Description, so a
+        block-scalar description splits the list table and misplaces the new rows
+        (cmd/ethos/pipeline.go:203-210).
+        Medium: internal/mission/pipeline_test.go:1635 does not pin the EndsWith fold.
+        Three low notes are in the report.
