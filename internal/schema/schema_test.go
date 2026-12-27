@@ -7,7 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
 )
@@ -278,5 +281,22 @@ func TestRoleModelSchemaMatchesValidator(t *testing.T) {
 	}
 	if regexp.MustCompile(pattern).MatchString("claude-") {
 		t.Errorf("schema pattern %q matches the bare prefix \"claude-\" that ValidateModel rejects", pattern)
+	}
+}
+
+// TestRepoConfigTrackerSchemaMatchesValidator proves the published tracker
+// pattern accepts exactly what the config loader accepts.
+func TestRepoConfigTrackerSchemaMatchesValidator(t *testing.T) {
+	props := RepoConfig.JSONSchema()["properties"].(map[string]any)
+	tracker, ok := props["tracker"].(map[string]any)
+	if !ok {
+		t.Fatalf("repo-config schema does not list tracker: %v", props)
+	}
+	pattern := regexp.MustCompile(tracker["pattern"].(string))
+	for _, v := range []string{"", "Linear team PL, label repo:ethos", "a\tb", "two\nlines", "a\r", "a\vb", "a\fb", "a\u0085b", "a\u2028b", "a\u2029b"} {
+		_, err := yaml.Marshal(resolve.RepoConfig{Tracker: v})
+		if pattern.MatchString(v) != (err == nil) {
+			t.Errorf("tracker %q: schema accepts=%v, loader error=%v", v, pattern.MatchString(v), err)
+		}
 	}
 }

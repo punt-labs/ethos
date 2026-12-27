@@ -14,6 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `show`, and the `pipeline` MCP tool's list and show, print both when
   set. A template without them prints as before. A description, `when` or
   `ends_with` written as a YAML block is shown on one line. (PL-2679)
+- `.punt-labs/ethos.yaml` accepts a `tracker` line: one line of free text
+  saying where the repo tracks work, for example
+  `tracker: "Linear team PL, label repo:ethos"`. Ethos stores it and never
+  interprets it; there is no per-tracker code. The deposited guide tells an
+  agent to read the line, or to work the tracker out from the repo and record
+  it when absent. A bare `tracker:` with no value, a value that spans several
+  lines, or one that is not text makes the whole config invalid, with an
+  error naming the field. (PL-2682)
+- The `foundation` starter team gains a product seat and a designer seat.
+  Product defines the problem and writes the PR/FAQ, user stories,
+  acceptance criteria and backlog order, and checks finished work against
+  the criteria. Designer prototypes and critiques how the product looks and
+  behaves; the screenshots the owner approves are the specification. Both
+  report to the COO. `ethos seed` deposits them. (PL-2684)
 
 ### Removed
 

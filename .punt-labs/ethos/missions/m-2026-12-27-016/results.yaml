@@ -1,0 +1,33 @@
+results:
+    - mission: m-2026-12-27-016
+      round: 1
+      created_at: "2026-12-27T21:07:40Z"
+      author: mcg
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: .punt-labs/ethos/ETHOS-SETUP.md
+          added: 1
+          removed: 1
+        - path: docs/ETHOS-SETUP.md
+          added: 1
+          removed: 1
+        - path: docs/prfaq-onboarding.md
+          added: 18
+          removed: 12
+        - path: internal/enable/setup/ETHOS-SETUP.md
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'go run ./cmd/validate-content at e7d3240b: all checks passed, including ETHOS-SETUP.md embed sync'
+          status: pass
+        - name: 'make docs: 337 files, 0 issues'
+          status: pass
+        - name: go test ./internal/enable -count=1
+          status: pass
+      prose: |
+        The three setup guide copies list product and designer. The onboarding
+        PR/FAQ states 6 specialists throughout. Its answer on why the default team
+        is small said a solo developer does not need a product lead; it now says
+        why product and designer are included. The illustrative customer quote and
+        the bundle file estimate (~30) changed to match.
