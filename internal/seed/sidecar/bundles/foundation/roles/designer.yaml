@@ -1,0 +1,15 @@
+name: designer
+model: opus
+responsibilities:
+  - working prototypes of how the product looks and behaves
+  - design critique against the user's task
+  - approved screenshots as the specification for implementation
+permissions:
+  - edit-code
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
