@@ -512,9 +512,6 @@ worker's trigger message.
 ```bash
 # List all missions in a pipeline
 ethos mission list --pipeline feature-x-2026-04-12
-
-# Show pipeline DAG (future -- not in initial implementation)
-ethos mission pipeline feature-x-2026-04-12
 ```
 
 ### Pipeline in Practice
@@ -586,4 +583,3 @@ pipeline).
 - `pipeline` and `depends_on` are optional. A mission without them
   loads, validates and operates as a standalone mission.
 - Lint warnings stay advisory for every type.
-
