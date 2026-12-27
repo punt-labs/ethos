@@ -237,6 +237,7 @@ Create `.punt-labs/ethos.yaml` at the repo root:
 agent: code-reviewer     # handle of the primary agent identity
 team: engineering        # team name for hook context
 active_bundle: foundation # optional: which bundle to activate (layer 2)
+tracker: Linear team PL, label repo:ethos # optional: where work is tracked
 ```
 
 | Field | Default | Description |
@@ -244,6 +245,7 @@ active_bundle: foundation # optional: which bundle to activate (layer 2)
 | `agent` | *(none)* | Handle of the primary agent identity. When set, ethos injects this persona at session start. When omitted, no agent persona is injected. |
 | `team` | *(none)* | Team name. When set, ethos injects members, roles, and collaboration graph into session context. |
 | `active_bundle` | *(none)* | Bundle name for layer 2 resolution. Omit if using a shared submodule or repo-local files only. |
+| `tracker` | *(none)* | One line of free text naming the issue tracker, for agents to read. Ethos never interprets it; a value that is not a single line of text is refused. |
 
 The `agent` and `team` values name a handle and team defined in the
 identity/team stores. Ethos looks up those definitions through the
