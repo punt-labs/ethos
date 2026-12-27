@@ -52,5 +52,5 @@ Do not create anything. Offer `/ethos:pipeline start <name>`.
 5. Show the plan and ask the user to confirm.
    - From the dry run: each stage's mission type and dependencies, and every warning. The mission IDs are placeholders.
    - From `show` and the user's values (the dry run does not return them): each stage's worker, evaluator and write set, with the vars filled in.
-6. Call `method: instantiate` again with the same values and without `dry_run`. Report the pipeline ID and each stage's mission ID.
+6. Call `method: instantiate` again with the same values and without `dry_run`. Report the pipeline ID and each stage's mission ID. If this call fails, show the whole error and do not call it again: missions are stored one stage at a time, so earlier stages may already exist and would block a retry. Tell the user that `ethos mission list` shows open missions, that this run's carry a pipeline ID starting with the template's name and today's date, and that `ethos mission abandon <id> --reason <text>` retires each one. Retry only after the user says those are cleared.
 7. Offer the next action: run `ethos mission claim <first stage's mission id>`, then spawn that stage's worker with the mission ID. Each later stage follows the same way once the stages it depends on have passed and their work is merged.
