@@ -97,13 +97,6 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 	h.RegisterTools(srv)
 	call := func(name, expected string, isError bool, args map[string]any) {
 		t.Helper()
-		if name == "enable" || name == "disable" {
-			merged := map[string]any{"action": name}
-			for k, v := range args {
-				merged[k] = v
-			}
-			name, args = "enablement", merged
-		}
 		req := callTool(args)
 		req.Params.Name = name
 		result, err := srv.GetTool(name).Handler(t.Context(), req)
@@ -111,26 +104,26 @@ func TestRegisteredToolsUseCheckoutEnablementBeforeRepair(t *testing.T) {
 		require.Equal(t, isError, result.IsError, resultText(t, result))
 		assert.Contains(t, resultText(t, result), expected)
 	}
-	call("enable", "not in a git checkout", true, nil)
+	call("enablement", "not in a git checkout", true, map[string]any{"action": "enable"})
 	loc = StoreLocation{Checkout: checkout, Err: resolve.ErrOverrideNoStore}
-	call("enable", resolve.ProjectEnabledFile, false, map[string]any{"scope": "project"})
+	call("enablement", resolve.ProjectEnabledFile, false, map[string]any{"action": "enable", "scope": "project"})
 	loc = StoreLocation{Root: checkout, Checkout: checkout}
-	call("disable", "no enablement marker", false, map[string]any{"scope": "project"})
+	call("enablement", "no enablement marker", false, map[string]any{"action": "disable", "scope": "project"})
 	loc = StoreLocation{Root: root, Checkout: checkout}
 	list := map[string]any{"method": "list"}
 	call("identity", "no enablement marker", true, list)
 	call("status", "no enablement marker", false, nil)
-	call("enable", "scope", true, map[string]any{"scope": true})
-	call("enable", "scope must be project or local", true, map[string]any{"scope": "bogus"})
-	call("disable", "require project scope", true, map[string]any{"opt_out": true})
-	call("enable", resolve.LocalEnabledFile, false, nil)
-	call("disable", resolve.LocalDisabledFile, false, nil) // an explicit disable is recorded
-	call("enable", resolve.LocalEnabledFile, false, nil)   // and a later enable clears it
-	call("enable", resolve.ProjectEnabledFile, false, map[string]any{"scope": "project"})
-	call("disable", resolve.ProjectOptOutFile, false, map[string]any{"scope": "project", "opt_out": true})
+	call("enablement", "scope", true, map[string]any{"action": "enable", "scope": true})
+	call("enablement", "scope must be project or local", true, map[string]any{"action": "enable", "scope": "bogus"})
+	call("enablement", "require project scope", true, map[string]any{"action": "disable", "opt_out": true})
+	call("enablement", resolve.LocalEnabledFile, false, map[string]any{"action": "enable"})
+	call("enablement", resolve.LocalDisabledFile, false, map[string]any{"action": "disable"}) // an explicit disable is recorded
+	call("enablement", resolve.LocalEnabledFile, false, map[string]any{"action": "enable"})   // and a later enable clears it
+	call("enablement", resolve.ProjectEnabledFile, false, map[string]any{"action": "enable", "scope": "project"})
+	call("enablement", resolve.ProjectOptOutFile, false, map[string]any{"action": "disable", "scope": "project", "opt_out": true})
 	call("identity", resolve.ProjectOptOutFile, true, list)
-	call("enable", resolve.ProjectOptOutFile, true, nil)
-	call("enable", resolve.ProjectEnabledFile, false, map[string]any{"scope": "project", "clear_opt_out": true})
+	call("enablement", resolve.ProjectOptOutFile, true, map[string]any{"action": "enable"})
+	call("enablement", resolve.ProjectEnabledFile, false, map[string]any{"action": "enable", "scope": "project", "clear_opt_out": true})
 	assert.Zero(t, repairs)
 	call("identity", "[", false, list)
 	assert.Equal(t, 1, repairs)
@@ -372,8 +365,6 @@ func TestEnablementToolRequiresAnAction(t *testing.T) {
 	h := testHandler(t)
 	srv := server.NewMCPServer("test", "0.0.0", server.WithToolCapabilities(true))
 	h.RegisterTools(srv)
-	require.NotNil(t, srv.GetTool("enable"), "the previous names stay as deprecated aliases")
-	require.NotNil(t, srv.GetTool("disable"))
 	tool := srv.GetTool("enablement")
 	require.NotNil(t, tool)
 	for _, args := range []map[string]any{nil, {"action": "toggle"}, {"action": true}} {

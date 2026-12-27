@@ -88,8 +88,6 @@ var WritesInRepo = map[string]string{
 	"self__ext":           "internal/identity/layered.go:803-818 — set and del write through extWriteStore to the layer that owns the handle, .punt-labs/ethos/identities/<handle>.ext/<ns>.yaml when the identity is repo-owned, git-tracked; get and list only read, but the whole tool is denied",
 	"self__vendor":        "internal/mcp/vendor_tools.go:54-93 — apply copies identities, roles, teams and attributes into the destination, by default the repo's .punt-labs/ethos/, and prune deletes there; without apply it only plans, but the whole tool is denied",
 	"self__enablement":    "internal/mcp/enablement_tools.go:50-72 — enable writes the .punt-labs/ethos/enabled marker, the deposited guide, the CLAUDE.md @-import and .claude/agents; disable removes them; local scope writes .punt-labs/local/ethos/ inside the checkout",
-	"self__enable":        "internal/mcp/enablement_tools.go:21-25 — deprecated alias of enablement action=enable, same handler (changeEnablement), same repo writes",
-	"self__disable":       "internal/mcp/enablement_tools.go:26-29 — deprecated alias of enablement action=disable, same handler (changeEnablement), removes the marker, guide and import from the repo and may write the committed opt-out",
 	"zspec__check":        "punt_zspec/commands/check.py:10,45 + punt_zspec/report.py:44-51,77-79 — save_fuzz writes <spec>.fuzz.json beside the .tex, overwriting",
 	"zspec__model_check":  "punt_zspec/commands/model_check.py:11,58 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
 	"zspec__test":         "punt_zspec/commands/test.py:11,62 + punt_zspec/report.py:44-51,77-79 — save_report writes <spec>.report.json beside the .tex, overwriting",
