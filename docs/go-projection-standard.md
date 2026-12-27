@@ -21,7 +21,8 @@ Go Function (source of truth)
 
 The CLI is the complete product. MCP tools mirror CLI capabilities. A slash
 command is a thin wrapper around an MCP tool, shipped only for what a person
-types during a session: `/ethos:enable`, `/ethos:disable` and `/ethos:team`.
+types during a session: `/ethos:enable`, `/ethos:disable`, `/ethos:team` and
+`/ethos:pipeline`.
 Administration has no slash command. The Go API is the superset —
 it includes internal functions that don't need external surface area.
 
