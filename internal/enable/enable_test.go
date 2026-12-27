@@ -190,7 +190,7 @@ func TestEnableProducesGuideAndSetupContent(t *testing.T) {
 	if _, err := Enable(dir); err != nil {
 		t.Fatalf("Enable: %v", err)
 	}
-	if got := readFile(t, filepath.Join(dir, guideRel)); string(WithoutPipelineRows([]byte(got))) != string(Guide) {
+	if got := readFile(t, filepath.Join(dir, guideRel)); got != string(Guide) {
 		t.Error("deposited guide content does not match the embedded Guide")
 	}
 	if got := readFile(t, filepath.Join(dir, setupRel)); got != string(Setup) {

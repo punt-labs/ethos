@@ -15,13 +15,15 @@ import (
 // (PL-1960: a deposited guide that lags the binary describes behavior that no
 // longer exists). Revert the deposited copy or the embed and this fails.
 func TestRepositoryDepositedGuidesMatchEmbeddedSources(t *testing.T) {
+	guide, err := ProjectGuide(filepath.Join("..", ".."))
+	require.NoError(t, err)
 	for rel, want := range map[string][]byte{
-		filepath.Join("..", "..", ".punt-labs", "ethos", "CLAUDE.md"):      Guide,
+		filepath.Join("..", "..", ".punt-labs", "ethos", "CLAUDE.md"):      guide,
 		filepath.Join("..", "..", ".punt-labs", "ethos", "ETHOS-SETUP.md"): Setup,
 	} {
 		got, err := os.ReadFile(rel)
 		require.NoError(t, err)
-		assert.Equal(t, string(want), string(WithoutPipelineRows(got)), "%s is stale against the embedded source", rel)
+		assert.Equal(t, string(want), string(got), "%s is stale against the embedded source", rel)
 	}
 }
 

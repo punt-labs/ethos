@@ -147,50 +147,17 @@ func cell(s string) string {
 	return cellEscaper.Replace(strings.Join(strings.Fields(s), " "))
 }
 
-// tableSection splits guide around its generated section. ok is false unless
-// each marker line appears once, in order.
-func tableSection(guide []byte) (before, section, after []byte, ok bool) {
-	if bytes.Count(guide, []byte(tableBegin)) != 1 || bytes.Count(guide, []byte(tableEnd)) != 1 {
-		return nil, nil, nil, false
-	}
-	i := bytes.Index(guide, []byte(tableBegin)) + len(tableBegin)
-	j := bytes.Index(guide, []byte(tableEnd))
-	if j < i {
-		return nil, nil, nil, false
-	}
-	return guide[:i], guide[i:j], guide[j:], true
-}
-
-// fillTable returns guide with rows as the template rows of its table.
+// fillTable returns guide with rows as the template rows of its table, the
+// section between the two marker lines. A guide without one of each, in order,
+// is returned unchanged.
 func fillTable(guide []byte, rows string) []byte {
-	before, _, after, ok := tableSection(guide)
-	if !ok {
+	before, rest, found := bytes.Cut(guide, []byte(tableBegin))
+	if !found {
 		return guide
 	}
-	return slices.Concat(before, []byte(tableHead+rows+tableTail), after)
-}
-
-// WithoutPipelineRows returns a deposited guide with the template rows enable
-// generated removed, so it can be compared byte for byte with Guide. A section
-// holding anything but the table is returned unchanged, so the comparison
-// sees a hand edit there.
-func WithoutPipelineRows(deposited []byte) []byte {
-	_, section, _, ok := tableSection(deposited)
-	if !ok {
-		return deposited
+	_, after, found := bytes.Cut(rest, []byte(tableEnd))
+	if !found {
+		return guide
 	}
-	rows, ok := strings.CutPrefix(string(section), tableHead)
-	if !ok {
-		return deposited
-	}
-	rows, ok = strings.CutSuffix(rows, tableTail)
-	if !ok {
-		return deposited
-	}
-	for _, line := range strings.SplitAfter(rows, "\n") {
-		if line != "" && !(strings.HasPrefix(line, "| ") && strings.HasSuffix(line, "` |\n")) {
-			return deposited
-		}
-	}
-	return fillTable(deposited, "")
+	return slices.Concat(before, []byte(tableBegin+tableHead+rows+tableTail+tableEnd), after)
 }

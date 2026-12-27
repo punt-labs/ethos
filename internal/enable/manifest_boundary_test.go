@@ -318,7 +318,7 @@ func TestManifestBoundaryControls(t *testing.T) {
 			_, err = EnableTo(checkout, store)
 			require.NoError(t, err)
 			assert.Equal(t, before, manifestBoundarySnapshot(t, parent))
-			assert.Equal(t, string(Guide), string(WithoutPipelineRows([]byte(readFile(t, filepath.Join(checkout, guideRel))))))
+			assert.Equal(t, string(Guide), readFile(t, filepath.Join(checkout, guideRel)))
 			assert.Equal(t, string(Setup), readFile(t, filepath.Join(checkout, setupRel)))
 			if linked {
 				assert.NoFileExists(t, filepath.Join(store, manifestRel))
