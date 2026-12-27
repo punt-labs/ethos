@@ -53,18 +53,18 @@ func TestHookInputNamesTheEthosCommandAPersonTypes(t *testing.T) {
 			"prompt":          "/" + name + " private-arguments",
 		}
 	}
-	require.Equal(t, "command:identity", featureOf(t, typed("ethos:identity")))
-	require.Equal(t, "command:writing-style", featureOf(t, typed("ethos-dev:writing-style")))
+	require.Equal(t, "command:team", featureOf(t, typed("ethos:team")))
+	require.Equal(t, "command:enable", featureOf(t, typed("ethos-dev:enable")))
 	// The development plugin ships each command as <name>-dev.md; it counts
 	// under its canonical name, and only in the ethos-dev namespace.
-	require.Equal(t, "command:identity", featureOf(t, typed("ethos-dev:identity-dev")))
-	require.Empty(t, featureOf(t, typed("ethos:identity-dev")))
+	require.Equal(t, "command:team", featureOf(t, typed("ethos-dev:team-dev")))
+	require.Empty(t, featureOf(t, typed("ethos:team-dev")))
 	// A typed skill is a skill use, not a command.
 	require.Equal(t, "skill:optimize-team", featureOf(t, typed("ethos:optimize-team")))
 	require.Empty(t, featureOf(t, typed("vox:unmute")))
 	require.Empty(t, featureOf(t, typed("ethos:not-a-command")))
 	// An MCP prompt expansion is not a slash command.
-	mcpPrompt := typed("ethos:identity")
+	mcpPrompt := typed("ethos:team")
 	mcpPrompt["expansion_type"] = "mcp_prompt"
 	require.Empty(t, featureOf(t, mcpPrompt))
 }

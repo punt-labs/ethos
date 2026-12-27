@@ -11,7 +11,7 @@ import (
 // Clients such as Claude Code defer MCP tools to their names, so the server
 // instructions are the only place an agent learns why to use these tools.
 //
-// While the checkout is off only enablement, enable, disable, status and
+// While the checkout is off only enablement, status and
 // doctor run: they are the tools store_guard.go's runsWhileOff exempts.
 // session is unguarded against the store but still refuses while off.
 const (
@@ -22,21 +22,21 @@ const (
 		"Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. " +
 		"Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. " +
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
-		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout, and enable and disable are its older names." +
+		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." +
 		serveInstructionsStale
 
 	// Each off text names what turned ethos off (punt-kit TED-41).
-	serveInstructionsOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
 		"Run ethos enable, or call the enablement tool, to turn it on." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
-	serveInstructionsOffDisabled = "Ethos is off in this checkout by a personal disable (" + resolve.LocalDisabledFile + "), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOffDisabled = "Ethos is off in this checkout by a personal disable (" + resolve.LocalDisabledFile + "), so its tools refuse repository work; only enablement, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
 		"Run ethos enable, or call the enablement tool, to turn it back on." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
 	// A committed opt-out makes ethos enable refuse, so the agent must not try it.
-	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
-		"Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + // msgguard: allow the instructions address the agent, which can run it
+	serveInstructionsOptOut = "Ethos is off in this repository by its committed opt-out (" + resolve.ProjectOptOutFile + "), so its tools refuse repository work; only enablement, status and doctor run. " + // msgguard: allow the instructions address the agent, which can run it
+		"Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement tool to clear it." + // msgguard: allow the instructions address the agent, which can run it
 		serveInstructionsStale // msgguard: allow the instructions address the agent, which can run it
 
 	// The store guard refuses writes while the store cannot be used, and every
@@ -56,7 +56,7 @@ const (
 var serveInstructionsTools = []string{
 	"pipeline", "mission", "identity", "team", "role", "session",
 	"talent", "personality", "writing_style", "ext", "vendor", "adr",
-	"doctor", "status", "enablement", "enable", "disable",
+	"doctor", "status", "enablement",
 }
 
 // serveInstructionTexts returns every text serveInstructionsFor can send.

@@ -331,7 +331,7 @@ machine-readable form.
 
 ### MCP Tools
 
-When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 17 tools (two are deprecated aliases). Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enable` and `disable` are deprecated aliases of `enablement`, kept for older plugins; `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
+When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 15 tools. Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
 
 **All tools use a consolidated `method` parameter:**
 
@@ -467,14 +467,9 @@ See [Native OpenCode MCP identity pilot](opencode-mcp-identity.md).
 
 | Command | Description |
 |---------|-------------|
-| `/ethos:identity` | Manage identities -- whoami, list, get, create |
-| `/ethos:session` | Manage session roster -- roster, join, leave, iam |
-| `/ethos:ext` | Manage tool-scoped extensions -- get, set, del, list |
-| `/ethos:talent` | Manage talents -- create, list, show, delete, add, remove |
-| `/ethos:personality` | Manage personalities -- create, list, show, delete, set |
-| `/ethos:writing-style` | Manage writing styles -- create, list, show, delete, set |
+| `/ethos:enable` | Enable Ethos in this checkout |
+| `/ethos:disable` | Disable Ethos in this checkout |
 | `/ethos:team` | Manage teams -- list, show, create, delete, members, collaborations |
-| `/ethos:role` | Manage roles -- list, show, create, delete |
 
 ### Roster Structure
 
@@ -1455,7 +1450,7 @@ Three hooks inject persona content automatically:
 
 3. **SubagentStart** — when a subagent spawns, ethos auto-matches its `agent_type` to an identity handle. If a match is found, the subagent's personality and writing style content are injected into its context at spawn time.
 
-Talent slugs are listed but not expanded inline — full talent content is available on demand via `/ethos:talent show <slug>`.
+Talent slugs are listed but not expanded inline — full talent content is available on demand via `ethos talent show <slug>`.
 
 ### Creating an Agent with Persona
 

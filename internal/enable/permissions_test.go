@@ -9,11 +9,7 @@ import (
 	"testing"
 )
 
-func TestPermissionRulesCoverCLIMCPAndEveryShippedCommand(t *testing.T) {
-	entries, err := os.ReadDir(filepath.Join("..", "..", "plugin", "commands"))
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestPermissionRulesCoverCLIMCPAndEveryGrantedCommand(t *testing.T) {
 	wantAsk := []string{
 		"Bash(ethos setup:*)",
 		"Bash(ethos seed:*)",
@@ -47,25 +43,27 @@ func TestPermissionRulesCoverCLIMCPAndEveryShippedCommand(t *testing.T) {
 		"mcp__plugin_ethos_self__team",
 		"mcp__plugin_ethos_self__vendor",
 		"mcp__plugin_ethos_self__writing_style",
-	}
-	for _, e := range entries {
-		name := strings.TrimSuffix(e.Name(), ".md")
-		if name == e.Name() || strings.HasSuffix(name, "-dev") {
-			continue
-		}
-		if name == "enable" || name == "disable" {
-			continue
-		}
-		wantAsk = append(wantAsk, "Skill(ethos:"+name+")")
-	}
-	skills, err := os.ReadDir(filepath.Join("..", "..", "plugin", "skills"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, skill := range skills {
-		if skill.IsDir() {
-			wantAsk = append(wantAsk, "Skill(ethos:"+skill.Name()+")")
-		}
+		// Older enables granted one Skill rule per slash command and per
+		// plugin skill of the time. The list is frozen: disable must withdraw
+		// each rule after its command or skill has left the plugin.
+		"Skill(ethos:ext)",
+		"Skill(ethos:identity)",
+		"Skill(ethos:personality)",
+		"Skill(ethos:role)",
+		"Skill(ethos:session)",
+		"Skill(ethos:talent)",
+		"Skill(ethos:team)",
+		"Skill(ethos:writing-style)",
+		"Skill(ethos:baseline-ops)",
+		"Skill(ethos:create-from-project)", // msgguard: allow permission rule value, never printed
+		"Skill(ethos:gstack-debug)",
+		"Skill(ethos:gstack-design)",
+		"Skill(ethos:gstack-plan)",
+		"Skill(ethos:gstack-qa)",
+		"Skill(ethos:gstack-review)",
+		"Skill(ethos:gstack-ship)",
+		"Skill(ethos:mission)",
+		"Skill(ethos:optimize-team)",
 	}
 	wantAllow := []string{"Bash(ethos:*)", "mcp__plugin_ethos_self__*", "Skill(ethos:*)"}
 	if !slices.Equal(PermissionRules["allow"], wantAllow) {
@@ -210,7 +208,7 @@ func TestEnableAndDisableStripTheRetiredFlagRule(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			seed := `{"permissions":{"ask":["Bash(ls:*)","Bash(ethos -*)","Bash(ethos setup:*)","mcp__plugin_ethos_self__mission","Skill(ethos:optimize-team)"],"deny":["Bash(git push --force:*)"]}}`
+			seed := `{"permissions":{"ask":["Bash(ls:*)","Bash(ethos -*)","Bash(ethos setup:*)","mcp__plugin_ethos_self__mission","Skill(ethos:optimize-team)","Skill(ethos:gstack-plan)","Skill(ethos:identity)"],"deny":["Bash(git push --force:*)"]}}`
 			if err := os.WriteFile(settings, []byte(seed), 0o644); err != nil {
 				t.Fatal(err)
 			}

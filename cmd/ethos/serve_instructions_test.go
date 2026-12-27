@@ -26,13 +26,13 @@ import (
 const (
 	stale = " This reflects the state when the server started; call status for the current state."
 
-	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout, and enable and disable are its older names." + stale
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists templates (quick, standard, product, docs, coe, coverage, formal, full), shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." + stale
 
-	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
+	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
-	wantOffDisabled = "Ethos is off in this checkout by a personal disable (.punt-labs/local/ethos/disabled), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Run ethos enable, or call the enablement tool, to turn it back on." + stale
+	wantOffDisabled = "Ethos is off in this checkout by a personal disable (.punt-labs/local/ethos/disabled), so its tools refuse repository work; only enablement, status and doctor run. Run ethos enable, or call the enablement tool, to turn it back on." + stale
 
-	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only enablement, enable, disable, status and doctor run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement or enable tool to clear it." + stale
+	wantOptOut = "Ethos is off in this repository by its committed opt-out (.punt-labs/ethos/opt-out), so its tools refuse repository work; only enablement, status and doctor run. Only a person lifts the opt-out: do not run ethos enable, and do not call the enablement tool to clear it." + stale
 
 	wantStoreProblem = "Ethos cannot use this repository's store, so its tools refuse repository writes, and reads may be refused or carry a note naming the problem. Call doctor to see why." + stale
 
@@ -200,7 +200,7 @@ func TestServeInstructionsNameRegisteredTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		tools[tool.Name] = tool
 	}
-	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement", "enable", "disable"} {
+	for _, name := range []string{"pipeline", "mission", "identity", "team", "role", "session", "adr", "doctor", "status", "enablement"} {
 		require.Contains(t, tools, name)
 	}
 

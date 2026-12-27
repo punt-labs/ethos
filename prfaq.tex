@@ -290,7 +290,7 @@ Three integration surfaces, any coupling level:
 \begin{itemize}[nosep]
   \item \textbf{Filesystem.} Read YAML at known paths. Zero dependency.
   \item \textbf{CLI.} Call {\small\texttt{ethos whoami}}, {\small\texttt{ethos mission show}}, {\small\texttt{ethos session}} from hooks and scripts.
-  \item \textbf{MCP server.} 12 tools covering identity, sessions, teams, roles, missions, ADRs, extensions, and vendoring.
+  \item \textbf{MCP server.} 15 tools covering identity, sessions, teams, roles, missions, pipelines, ADRs, extensions, vendoring, health, and enablement.
 \end{itemize}
 
 The composable integration pattern is the core architectural thesis. Ethos is the harness: it doesn't do the messaging, the voice, the email, or the search. It gives each tool the identity context that makes its output feel like working with a real colleague. The integration surface is open to any third-party tool.
@@ -543,7 +543,7 @@ Three scenarios would cause ethos to fail:
   \featureitem{SessionStart working context}{git branch, uncommitted changes, dirty file count injected at session start}\label{feat:workctx}
   \featureitem{Role-based safety constraints}{tool + message pairs emitted in generated agent files}\label{feat:safety}
   \featureitem{Session audit logging}{PostToolUse hook appends one JSONL line per tool invocation to a per-session audit log}\label{feat:auditlog}
-  \featureitem{Three integration surfaces}{filesystem (zero dependency), CLI (hooks/scripts), MCP server (12 tools)}\label{feat:surfaces}
+  \featureitem{Three integration surfaces}{filesystem (zero dependency), CLI (hooks/scripts), MCP server (15 tools)}\label{feat:surfaces}
   \featureitem{Extension model}{per-tool attributes under <handle>.ext/<tool>.yaml; any tool attaches config without schema changes}\label{feat:extensions}
   \featureitem{Starter content}{10 domain talents, 6 role archetypes, baseline-ops skill ship in the box}\label{feat:starter}
   \featureitem{Mission archetypes}{named contract conventions: implement (tight write-set, specific criteria, agent executes), design (broad write-set, open criteria, agent proposes and pushes back), review (read-only, findings with confidence), investigate (read-only, questions answered). Agency is expressed through contract specificity, not a mode switch}\label{feat:archetypes}

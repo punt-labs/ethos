@@ -221,5 +221,5 @@ After all 3 phases:
 1. Start a new Claude Code session → full persona block in context
 2. Work until compaction fires → persona survives in compressed context
 3. Spawn bwk subagent → bwk gets its persona injected automatically
-4. Check `/ethos:session` → all participants have correct personas
+4. Check `ethos session` → all participants have correct personas
 5. Observe output matches writing style (data over adjectives, short sentences)

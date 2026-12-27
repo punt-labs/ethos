@@ -32,9 +32,10 @@ func TestCommandsMatchPluginDir(t *testing.T) {
 }
 
 func TestIs(t *testing.T) {
-	assert.True(t, Is("identity"))
-	assert.True(t, Is("writing-style"))
-	assert.False(t, Is("identity-dev"), "the development copy is not a separate command")
+	assert.True(t, Is("team"))
+	assert.True(t, Is("enable"))
+	assert.False(t, Is("identity"), "administration is not a slash command")
+	assert.False(t, Is("team-dev"), "the development copy is not a separate command")
 	assert.False(t, Is("optimize-team"), "a skill is not a slash command")
 	assert.False(t, Is(""))
 }

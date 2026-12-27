@@ -33,8 +33,8 @@ func TestEveryRegisteredToolIsClassified(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, tools.Tools)
 
-	// README.md and docs/development.md state this count. Change them with it.
-	assert.Len(t, tools.Tools, 17, "tool count changed: update README.md and docs/development.md")
+	// docs/development.md and docs/agent-guide.md state this count. Change them with it.
+	assert.Len(t, tools.Tools, 15, "tool count changed: update docs/development.md and docs/agent-guide.md")
 
 	registered := map[string]bool{}
 	for _, tool := range tools.Tools {
@@ -48,7 +48,7 @@ func TestEveryRegisteredToolIsClassified(t *testing.T) {
 		}
 		assert.Equal(t, 1, n, "tool %q (%s) must be in exactly one mcpclass map; add it with its justification", tool.Name, suffix)
 	}
-	for _, name := range []string{"adr", "talent", "personality", "writing_style", "role", "team", "ext", "vendor", "enablement", "enable", "disable", "status", "mission", "pipeline"} {
+	for _, name := range []string{"adr", "talent", "personality", "writing_style", "role", "team", "ext", "vendor", "enablement", "status", "mission", "pipeline"} {
 		assert.True(t, registered[name], "the test server did not register %q, so its classification is untested", name)
 	}
 }

@@ -57,7 +57,7 @@ func runHook(t *testing.T, event, payload string) string {
 }
 
 const typedCommand = `{"hook_event_name":"UserPromptExpansion","expansion_type":"slash_command",` +
-	`"command_name":"ethos:identity","command_args":"private-arguments","prompt":"/ethos:identity private-arguments"}`
+	`"command_name":"ethos:team","command_args":"private-arguments","prompt":"/ethos:team private-arguments"}`
 
 const skillCall = `{"hook_event_name":"PreToolUse","tool_name":"Skill",` +
 	`"tool_input":{"skill":"ethos:optimize-team","args":"private-arguments"}}`
@@ -66,7 +66,7 @@ const skillCall = `{"hook_event_name":"PreToolUse","tool_name":"Skill",` +
 func TestUsageCountsTypedSlashCommands(t *testing.T) {
 	rows := usageRows(t, runHook(t, "feature-use", typedCommand))
 	require.Len(t, rows["ethos.feature.use"], 1, "%v", rows)
-	requireFeature(t, rows, "command", "identity")
+	requireFeature(t, rows, "command", "team")
 }
 
 // The model invoking an ethos skill is counted by name, without its arguments.
@@ -90,7 +90,7 @@ func TestUsageCountsInADisabledCheckout(t *testing.T) {
 	// A fresh repository where ethos was never enabled: its hooks are dormant.
 	require.NoError(t, exec.Command("git", "init", "-q", cwd).Run())
 	cmd := loggingProcess(t, home, cwd, "hook", "feature-use")
-	cmd.Stdin = strings.NewReader(strings.Replace(typedCommand, "ethos:identity", "ethos:enable", 1))
+	cmd.Stdin = strings.NewReader(strings.Replace(typedCommand, "ethos:team", "ethos:enable", 1))
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	rows := usageRows(t, home)

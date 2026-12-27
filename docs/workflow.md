@@ -306,8 +306,9 @@ COE principles:
 - **Consult standards before specifying work.** Shipped team/role MCP
   tools without PostToolUse formatters (DES-018 violation). Standards
   check is now Step 0 in the delegation loop.
-- **Every MCP tool needs a slash command.** CLI, MCP, and slash commands
-  must ship together — never leave one channel missing.
+- **Every capability ships in the CLI and MCP together.** A slash command
+  is added only for what a person types during a session; administration
+  has none (DES-012).
 
 ### What to improve
 
