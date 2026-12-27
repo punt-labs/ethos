@@ -86,7 +86,7 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 	if err != nil {
 		return rep, err
 	}
-	want, tableWarns := renderGuide(storeRoot)
+	want, tableWarns := renderGuide(storeRoot, true)
 	if !old.exists || refresh && !bytes.Equal(old.data, want) {
 		rep.Warnings = append(rep.Warnings, tableWarns...)
 		werr := writeVendored(guide, want, p)

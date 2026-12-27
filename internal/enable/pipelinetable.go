@@ -24,34 +24,54 @@ const (
 )
 
 // renderGuide returns Guide with its table filled from the when lines of the
-// pipelines `pipeline instantiate` can find from storeRoot: repo, then active
-// bundle, then global. The templates built into this binary are not among them
-// until `ethos seed` installs them. A layer or template that cannot be read is
-// named in the warnings and left out; it never stops enable.
-func renderGuide(storeRoot string) ([]byte, []string) {
-	rows, warnings := pipelineRows(storeRoot)
+// pipelines the repository at storeRoot carries: its own, then its active
+// bundle's. With machine set, the personal guide, it adds the global layer of
+// this machine unless the repository resolves repo-only; a project guide is
+// tracked and must not differ between machines. Templates built into this
+// binary are not listed, because instantiate cannot find them until
+// `ethos seed` installs them. A layer or template that cannot be read is named
+// in the warnings and left out; it never stops enable.
+func renderGuide(storeRoot string, machine bool) ([]byte, []string) {
+	rows, warnings := pipelineRows(storeRoot, machine)
 	return fillTable(Guide, rows), warnings
 }
 
-// pipelineRows returns one table row per resolved pipeline that has a when
-// line, sorted by pipeline name.
-func pipelineRows(storeRoot string) (string, []string) {
+// pipelineRows returns one table row per listed pipeline that has a when line,
+// sorted by pipeline name.
+func pipelineRows(storeRoot string, machine bool) (string, []string) {
 	var warnings []string
 	warn := func(format string, a ...any) {
 		warnings = append(warnings, "pipeline table: "+fmt.Sprintf(format, a...))
 	}
-	global, err := layout.MachineRoot()
-	if err != nil {
-		warn("skipping global pipelines: %v", err)
-		global = ""
-	}
-	var bundleRoot string
+	var global, bundleRoot string
 	cfg, err := resolve.ConfigOf(storeRoot)
+	mode := ""
 	if err == nil {
-		bundleRoot, _, err = bundle.ResolveRootFromConfig(storeRoot, global, cfg)
+		mode, err = resolve.ResolutionFromConfig(cfg)
 	}
 	if err != nil {
-		warn("skipping bundle pipelines: %v", err)
+		// An unknown policy may be repo-only.
+		warn("skipping global pipelines: %v", err)
+		machine = false
+	}
+	machine = machine && mode != resolve.ResolutionRepoOnly
+	home, err := layout.MachineRoot()
+	if err != nil {
+		warn("skipping global pipelines and bundles: %v", err)
+	}
+	if machine {
+		global = home
+	}
+	if cfg != nil {
+		root, active, err := bundle.ResolveRootFromConfig(storeRoot, home, cfg)
+		switch {
+		case err != nil:
+			warn("skipping bundle pipelines: %v", err)
+		case !machine && active != nil && active.Source == bundle.SourceGlobal:
+			warn("leaving out bundle %s: it is installed on this machine, not carried by the repository", active.Name)
+		default:
+			bundleRoot = root
+		}
 	}
 	store := mission.NewPipelineStoreWithBundle(filepath.Join(storeRoot, ".punt-labs", "ethos"), bundleRoot, global)
 

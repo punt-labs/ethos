@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,8 +107,16 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 			writePipeline(t, repo, "folded", "when: |\n  first line\n  <!-- second line\n")
 
 			runEthos(t, bin, home, root, "enable", "--scope", scope)
+			// Only the personal guide lists what this machine has installed.
+			listed := listedNames(t, bin, home, root)
+			machineRow := ""
+			if scope == "local" {
+				machineRow = "| A global situation | `alpha` |\n"
+			} else {
+				listed = slices.DeleteFunc(listed, func(n string) bool { return n == "alpha" })
+			}
 			want := "| Situation | Pipeline |\n|-----------|----------|\n" +
-				"| A global situation | `alpha` |\n" +
+				machineRow +
 				"| first line &lt;!-- second line | `folded` |\n" +
 				"| a \\| b \\\\\\| c | `piped` |\n" +
 				"| A repo situation | `zeta` |\n" +
@@ -115,7 +124,7 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 			got := readFile(t, filepath.Join(root, guide))
 			assert.Contains(t, got, want)
 			assert.NotContains(t, got, "hidden global")
-			assert.ElementsMatch(t, listedNames(t, bin, home, root), tableNames(got))
+			assert.ElementsMatch(t, listed, tableNames(got))
 
 			before := tree(t, root)
 			runEthos(t, bin, home, root, "enable", "--scope", scope)
@@ -146,7 +155,7 @@ func TestPipelineRowsLayers(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos-bundles", "kit", "bundle.yaml"), []byte("name: kit\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("active_bundle: kit\n"), 0o644))
 
-	rows, warnings := pipelineRows(root)
+	rows, warnings := pipelineRows(root, true)
 	assert.Equal(t, "| A bundle situation | `bun` |\n", rows)
 	require.Len(t, warnings, 1)
 	assert.Contains(t, warnings[0], "leaving out corrupt")
@@ -162,4 +171,49 @@ func TestWithoutPipelineRows(t *testing.T) {
 	assert.Equal(t, edited, WithoutPipelineRows(edited), "a hand edit inside the section must stay visible")
 	outside := append([]byte("x"), filled...)
 	assert.NotEqual(t, Guide, WithoutPipelineRows(outside))
+}
+
+// A project guide is tracked, so what one machine has installed must not reach
+// it: two homes with different global templates and bundles deposit the same
+// bytes.
+func TestProjectTableIsTheSameForEveryHome(t *testing.T) {
+	bin := builtEthos(t)
+	deposit := func(global, config string) string {
+		home, root := t.TempDir(), gitRepo(t)
+		writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
+		if config != "" {
+			require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte(config), 0o644))
+		}
+		ethos := filepath.Join(home, ".punt-labs", "ethos")
+		writePipeline(t, ethos, global, "when: Installed on one machine\n")
+		writePipeline(t, filepath.Join(ethos, "bundles", "kit"), global+"-kit", "when: In one machine's bundle\n")
+		runEthos(t, bin, home, root, "enable", "--scope", "project")
+		return readFile(t, filepath.Join(root, guideRel))
+	}
+	for name, config := range map[string]string{"global layer": "", "global bundle": "active_bundle: kit\n"} {
+		t.Run(name, func(t *testing.T) {
+			first := deposit("alpha", config)
+			assert.Equal(t, first, deposit("beta", config))
+			assert.Equal(t, []string{"mine"}, tableNames(first))
+		})
+	}
+}
+
+// resolution: repo-only keeps the machine's templates out of a personal guide
+// too; without it the personal guide lists them.
+func TestLocalTableFollowsResolution(t *testing.T) {
+	bin := builtEthos(t)
+	for config, want := range map[string][]string{
+		"":                        {"installed", "mine"},
+		"resolution: repo-only\n": {"mine"},
+	} {
+		t.Run("config="+strings.TrimSpace(config), func(t *testing.T) {
+			home, root := t.TempDir(), gitRepo(t)
+			writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "mine", "when: A repo situation\n")
+			require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte(config), 0o644))
+			writePipeline(t, filepath.Join(home, ".punt-labs", "ethos"), "installed", "when: Installed here\n")
+			runEthos(t, bin, home, root, "enable")
+			assert.Equal(t, want, tableNames(readFile(t, filepath.Join(root, localGuide))))
+		})
+	}
 }

@@ -190,7 +190,7 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	refresh := len(options) > 0 && options[0].Refresh
-	guide, tableWarns := renderGuide(storeRoot)
+	guide, tableWarns := renderGuide(storeRoot, false)
 	rep.Warnings = append(rep.Warnings, tableWarns...)
 	depositWarns, written, err := depositVendoredTo(repoRoot, guide, Setup, refresh, &tx, p)
 	if err != nil {
