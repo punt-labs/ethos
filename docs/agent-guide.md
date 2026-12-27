@@ -469,6 +469,7 @@ See [Native OpenCode MCP identity pilot](opencode-mcp-identity.md).
 |---------|-------------|
 | `/ethos:enable` | Enable Ethos in this checkout |
 | `/ethos:disable` | Disable Ethos in this checkout |
+| `/ethos:pipeline` | Start work from a pipeline template -- list, show, pick, start |
 | `/ethos:team` | Manage teams -- list, show, create, delete, members, collaborations |
 
 ### Roster Structure
