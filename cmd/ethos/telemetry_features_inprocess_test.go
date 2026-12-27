@@ -59,6 +59,6 @@ func TestHookFeatureUseNamesTheFeatureAndPrintsNothing(t *testing.T) {
 		hookFeatureUseCmd.SetContext(context.Background())
 	})
 	require.NoError(t, hookFeatureUseCmd.RunE(hookFeatureUseCmd, nil))
-	require.Equal(t, "command:identity", h.Feature())
+	require.Equal(t, "command:team", h.Feature())
 	require.Empty(t, out.String())
 }
