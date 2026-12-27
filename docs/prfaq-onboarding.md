@@ -21,7 +21,7 @@ is a general-purpose team of 4 specialists (foundation-architect,
 foundation-implementer, foundation-reviewer, foundation-security)
 under a leadership pair: setup makes **you the CEO and `claude` the
 COO**, and every specialist reports to the COO (DES-064). It uses the
-global pipeline templates (standard, quick, product) and works for any
+global pipeline templates (`build`, `diagnose`, `conceive` and others) and works for any
 codebase.
 
 "I installed ethos, ran `ethos setup`, and had structured delegation
@@ -67,9 +67,10 @@ reporting to the COO (DES-064):
 | reviewer | reviewer | Reviews code, reports findings |
 | security | security-reviewer | Checks for vulnerabilities |
 
-It ships with 3 pipelines: `standard` (design-implement-test-review-
-document), `quick` (implement-review), and `product` (prfaq-design-
-implement-test-review-document).
+`ethos seed` ships twelve pipeline templates alongside it. `build`
+implements, reviews, fixes, demos and merges a known change. `diagnose`
+finds a bug's cause before fixing it. `conceive` takes a new idea through
+a PR/FAQ to issues.
 
 You can switch at any time with `ethos team activate <bundle>`.
 
@@ -88,8 +89,11 @@ sessions and through context compaction. You can delegate to
 sub-agents and they each get their own persona.
 
 **Day three**: You run your first pipeline. `ethos mission pipeline
-instantiate standard --var feature=auth --var target=internal/auth/`
-creates 5 linked missions that flow from design through documentation.
+instantiate build --var feature=auth --var target=internal/auth/
+--ticket PL-1 --leader claude --worker foundation-implementer
+--evaluator foundation-reviewer`
+creates 7 linked missions that run from claiming the issue to a verified
+merge.
 
 **Day seven**: You customize. Override an agent's personality for your
 project. Add a domain-specific talent file. Create a custom pipeline
@@ -208,7 +212,7 @@ After the update, I ran `ethos setup` in my repo. It asked my name,
 offered the foundation team, and 40 seconds later
 I had 4 agents with real personalities showing up in my Claude Code
 session. That afternoon I ran `ethos mission pipeline instantiate
-quick` on a bug fix and the reviewer agent caught a nil-pointer edge
+build` on a bug fix and the reviewer agent caught a nil-pointer edge
 case I would have shipped. Total time from zero to catching a real
 bug: about 3 hours, most of which was my actual work."
 
