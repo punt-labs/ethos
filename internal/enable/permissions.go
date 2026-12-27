@@ -56,6 +56,8 @@ var legacyPermissionRules = map[string][]string{
 		"Skill(ethos:writing-style)",
 		"Skill(ethos:baseline-ops)",
 		"Skill(ethos:create-from-project)", // msgguard: allow permission rule value, never printed
+		// The gstack skills have left the plugin; disable still withdraws
+		// the rules older enables wrote for them.
 		"Skill(ethos:gstack-debug)",
 		"Skill(ethos:gstack-design)",
 		"Skill(ethos:gstack-plan)",

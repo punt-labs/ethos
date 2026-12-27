@@ -180,8 +180,8 @@ func TestCLI_Setup_ReRunIdempotent(t *testing.T) {
 
 // TestCLI_CrossBundleSwitch pins the Part A blast radius at the CLI: a
 // global identity's resolved attribute *content* follows the active
-// bundle. After switching active_bundle from foundation to gstack in
-// ethos.yaml, claude's engineering talent resolves gstack's text instead
+// bundle. After switching active_bundle from foundation to sample in
+// ethos.yaml, claude's engineering talent resolves sample's text instead
 // of foundation's — decided behavior under R1a, verified end-to-end.
 func TestCLI_CrossBundleSwitch(t *testing.T) {
 	if ethosBinary == "" {
@@ -202,19 +202,22 @@ func TestCLI_CrossBundleSwitch(t *testing.T) {
 	assert.Contains(t, talents[0], "General engineering discipline",
 		"under foundation, claude resolves foundation's engineering copy")
 
-	// Switch the active bundle to gstack in the repo config.
+	// Switch the active bundle to one with its own engineering talent.
+	sample := mkLeadershipBundle(t, se.home, "sample")
+	require.NoError(t, os.WriteFile(filepath.Join(sample, "talents", "engineering.md"),
+		[]byte("# Engineering\n\nSample builder framework.\n"), 0o644))
 	cfgPath := filepath.Join(se.repo, ".punt-labs", "ethos.yaml")
 	require.NoError(t, os.WriteFile(cfgPath,
-		[]byte("agent: claude\nactive_bundle: gstack\nteam: gstack\n"), 0o644))
+		[]byte("agent: claude\nactive_bundle: sample\nteam: sample\n"), 0o644))
 
-	// gstack active → gstack's engineering text, from the same global
+	// sample active → sample's engineering text, from the same global
 	// identity, no re-setup.
 	talents, _, errOut, showCode := showJSON(t, se, "claude")
 	require.Equal(t, 0, showCode, "show after switch: %s", errOut)
 	require.NotEmpty(t, talents)
-	assert.Contains(t, talents[0], "gstack builder framework",
-		"after switching to gstack, claude resolves gstack's engineering copy")
+	assert.Contains(t, talents[0], "Sample builder framework",
+		"after switching to sample, claude resolves sample's engineering copy")
 	assert.NotContains(t, talents[0], "General engineering discipline",
-		"foundation's copy must no longer resolve once gstack is active")
+		"foundation's copy must no longer resolve once sample is active")
 	assert.NotContains(t, errOut, "warning:", "switch must not produce warnings; stderr=%s", errOut)
 }

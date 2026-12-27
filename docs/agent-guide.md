@@ -162,7 +162,7 @@ active bundle, global `~/.punt-labs/ethos/`.
 
 ```bash
 ethos seed                     # deploys bundles + starter attributes to global
-ethos team activate gstack     # writes active_bundle: gstack
+ethos team activate foundation # writes active_bundle: foundation
 ```
 
 Run by an agent, `ethos team activate` skips the CEO/COO leadership
@@ -1219,20 +1219,21 @@ Each stage becomes a mission with dependency ordering.
 ### Listing and Showing
 
 ```bash
-ethos mission pipeline list                   # All 13 templates
+ethos mission pipeline list                   # All 8 templates
 ethos mission pipeline list --json
-ethos mission pipeline show gstack-debug      # Stages, archetypes, defaults
-ethos mission pipeline show gstack-debug --json
+ethos mission pipeline show coe               # Stages, archetypes, defaults
+ethos mission pipeline show coe --json
 ```
 
 ### Instantiating
 
 ```bash
-ethos mission pipeline instantiate gstack-debug \
+ethos mission pipeline instantiate coe \
+  --var feature=session-leak \
   --var target=internal/session/ \
-  --leader gstack-coo \
-  --worker gstack-implementer \
-  --evaluator gstack-reviewer
+  --leader foundation-coo \
+  --worker foundation-implementer \
+  --evaluator foundation-reviewer
 ```
 
 Creates one mission per stage with `depends_on` references linking
@@ -1261,18 +1262,13 @@ every stage).
 | Template | Stages | Purpose |
 |----------|--------|---------|
 | `quick` | 2 | Minimal implement + review |
-| `standard` | 5 | Implement, test, review, document, coverage |
+| `standard` | 5 | Design, implement, test, review, document |
 | `full` | 9 | PR/FAQ through coverage |
 | `product` | 6 | PR/FAQ before engineering |
 | `formal` | 7 | Z-Spec before implementation |
 | `docs` | 2 | Documentation-only |
 | `coe` | 5 | Cause of error investigation |
 | `coverage` | 3 | Targeted test improvement |
-| `gstack-plan` | 4 | Idea validation to architecture lock |
-| `gstack-ship` | 5 | Code review to released and documented |
-| `gstack-design` | 4 | Design system to production HTML/CSS |
-| `gstack-debug` | 3 | Root cause investigation to verified fix |
-| `gstack-review` | 4 | Multi-perspective review pipeline |
 
 ## Archetypes
 
@@ -1302,28 +1298,23 @@ allowlist that bounds the directories a leader may name in
 extraction to `docs/**`; `investigate` permits `docs/**` and
 `.tmp/**`. The default table lives in DESIGN.md under DES-052.
 
-## Gstack Starter Team
+## Foundation Starter Team
 
-Ethos ships with a gstack starter team: a CEO/COO leadership pair
-plus 6 specialists (architect, implementer, reviewer, qa, security,
-product) with personalities ported from the gstack builder
-framework's principles -- Boil the Lake, Search Before Building, User
-Sovereignty. The COO is the hub — every specialist reports to it, and
-it reports to the CEO (DES-064). 5 pipeline templates (gstack-plan,
-gstack-ship, gstack-design, gstack-debug, gstack-review) and 3
-archetypes (investigate, audit, orchestrate) support the team's
-workflows.
+Ethos ships with the `foundation` starter team: a CEO/COO leadership pair
+plus 4 specialists (architect, implementer, reviewer, security). The COO is
+the hub: every specialist reports to it, and it reports to the CEO
+(DES-064).
 
-Configure your repo to use the gstack team:
+Configure your repo to use it:
 
 ```yaml
 # .punt-labs/ethos.yaml
 agent: claude
-team: gstack
+active_bundle: foundation
+team: foundation
 ```
 
-See [Gstack starter team](gstack-getting-started.md) for the
-full setup guide.
+See [team setup](team-setup.md) for the full guide.
 
 ## Repo Configuration
 
@@ -1332,7 +1323,7 @@ Ethos reads per-repo configuration from S's `.punt-labs/ethos.yaml`:
 ```yaml
 agent: claude             # handle of the primary agent identity
 team: engineering         # team name for session context
-active_bundle: gstack     # optional: bundle for layer 2 resolution
+active_bundle: foundation # optional: bundle for layer 2 resolution
 record: blame             # DES-079: default when omitted; full opts in prospectively
 ```
 
@@ -1378,7 +1369,7 @@ Three ways to provide team data:
 - **Repo-local files** (layer 1) — check project-specific identities
   directly into `.punt-labs/ethos/`. For teams unique to one project.
 - **Bundle** (layer 2) — set `active_bundle` in `.punt-labs/ethos.yaml`.
-  Ethos ships starter bundles (foundation, gstack) for new orgs. Custom
+  Ethos ships the `foundation` starter bundle for new orgs. Custom
   bundles added via `ethos team add-bundle <git-url>`.
 
 These compose: a repo can override bundle identities with repo-local

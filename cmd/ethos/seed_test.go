@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
+	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
 func TestSeedRejectsRelativeHome(t *testing.T) {
@@ -64,33 +66,23 @@ func TestSeed_UpgradeAndPreserve(t *testing.T) {
 	assert.Contains(t, string(data), "name: implementer")
 }
 
-// TestSeed_FreshInstallGstackBundleDeploysNoFlatSkills pins PL-532: a fresh
-// install with active_bundle: gstack still deploys the bundle (its roles,
-// identities, pipelines) but deposits NO skill flat under ~/.claude/skills/.
-// The gstack skills are ethos-plugin skills now (pluginskill.Is) — they ship
-// through plugin/skills/ as ethos:<slug>, not the flat namespace — so
-// seedBundleSkills skips them even on a fresh install where the embedded
-// bundle is the only source. (Before PL-532 this test asserted the opposite:
-// that gstack-plan/gstack-ship landed flat, the Bugbot HIGH finding on #481.
-// That behavior is exactly what moved to the plugin.)
-func TestSeed_FreshInstallGstackBundleDeploysNoFlatSkills(t *testing.T) {
+// TestSeed_FreshInstallBundleDeploysNoFlatSkills pins PL-532: a fresh
+// install with an active bundle deploys the bundle and deposits no skill
+// flat under ~/.claude/skills/.
+func TestSeed_FreshInstallBundleDeploysNoFlatSkills(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
 	repoRoot := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
-		[]byte("active_bundle: gstack\n"), 0o644))
+		[]byte("active_bundle: foundation\n"), 0o644))
 	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
 
 	_, err := execSeed(t, "seed")
 	require.NoError(t, err)
 
-	// The bundle itself still deploys — the fresh-install fallback is intact.
-	assert.FileExists(t, filepath.Join(home, ".punt-labs", "ethos", "bundles", "gstack", "bundle.yaml"))
-	// But no gstack skill lands flat: they ship through the plugin now.
-	assert.NoFileExists(t, filepath.Join(home, ".claude", "skills", "gstack-plan", "SKILL.md"))
-	assert.NoFileExists(t, filepath.Join(home, ".claude", "skills", "gstack-ship", "SKILL.md"))
+	assert.FileExists(t, filepath.Join(home, ".punt-labs", "ethos", "bundles", "foundation", "bundle.yaml"))
 	assert.NoDirExists(t, filepath.Join(home, ".claude", "skills"))
 }
 
@@ -114,7 +106,7 @@ func TestSeed_MalformedRepoConfigWarns(t *testing.T) {
 	assert.Contains(t, stderr, "no bundle-scoped skills")
 	assert.FileExists(t, filepath.Join(home, ".punt-labs", "ethos", "roles", "implementer.yaml"))
 	assert.FileExists(t, filepath.Join(repoRoot, ".claude", "agents", "code-reviewer.md"))
-	assert.NoDirExists(t, filepath.Join(home, ".claude", "skills", "gstack-plan"))
+	assert.NoDirExists(t, filepath.Join(home, ".claude", "skills"))
 }
 
 func TestSeed_MalformedConfigRepairInGitRepo(t *testing.T) {
@@ -143,7 +135,7 @@ func TestSeed_MalformedConfigRepairInGitRepo(t *testing.T) {
 	assert.FileExists(t, filepath.Join(home, ".punt-labs", "ethos", "roles", "implementer.yaml"))
 	assert.FileExists(t, filepath.Join(root, ".claude", "agents", "code-reviewer.md"))
 	assert.NoDirExists(t, filepath.Join(root, ".punt-labs", "ethos", "roles"))
-	assert.NoDirExists(t, filepath.Join(home, ".claude", "skills", "gstack-plan"))
+	assert.NoDirExists(t, filepath.Join(home, ".claude", "skills"))
 	assert.NoDirExists(t, filepath.Join(root, ".punt-labs", "local", "ethos", "trace"))
 	entries, err := os.ReadDir(filepath.Join(root, ".punt-labs", "local", "ethos", "tmp"))
 	require.NoError(t, err)
@@ -160,8 +152,8 @@ func TestSeed_InvalidRecordPolicyIsNotConfigRepair(t *testing.T) {
 		"mode: &mode false\nrecord: *mode\n",
 		"defaults: &defaults {record: invalid}\n<<: *defaults\n",
 		"record: full\nrecord: blame\n",
-		"record: invalid\nactive_bundle: [gstack]\n",
-		"active_bundle: [gstack]\nrecord: invalid\n",
+		"record: invalid\nactive_bundle: [foundation]\n",
+		"active_bundle: [foundation]\nrecord: invalid\n",
 		"agent: one\nagent: two\nrecord: invalid\n",
 	} {
 		t.Run(body, func(t *testing.T) {
@@ -194,7 +186,7 @@ func TestSeed_UsesConfigurationErrorSnapshotWithoutReread(t *testing.T) {
 		refuse     bool
 	}{
 		{"repair malformed bundle", "active_bundle: [unterminated\n", false},
-		{"repair wrong bundle type", "record: full\nactive_bundle: [gstack]\n", false},
+		{"repair wrong bundle type", "record: full\nactive_bundle: [foundation]\n", false},
 		{"refuse invalid record", "record: invalid\n", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -210,7 +202,7 @@ func TestSeed_UsesConfigurationErrorSnapshotWithoutReread(t *testing.T) {
 			require.NoError(t, loc.EthosErr)
 			require.NoError(t, loc.CheckoutErr)
 			// A second read would now authorize bundle deployment and full mode.
-			require.NoError(t, os.WriteFile(path, []byte("record: full\nactive_bundle: gstack\n"), 0o600))
+			require.NoError(t, os.WriteFile(path, []byte("record: full\nactive_bundle: foundation\n"), 0o600))
 			previous := cmdRoots.Swap(&repoRoots{Located: loc, Global: true})
 			defer cmdRoots.Store(previous)
 			seedForce = false
@@ -227,7 +219,7 @@ func TestSeed_UsesConfigurationErrorSnapshotWithoutReread(t *testing.T) {
 			require.NoError(t, err)
 			assert.Contains(t, stderr, "no bundle-scoped skills")
 			assert.FileExists(t, filepath.Join(root, ".claude", "agents", "code-reviewer.md"))
-			assert.NoDirExists(t, filepath.Join(home, ".claude", "skills", "gstack-plan"))
+			assert.NoDirExists(t, filepath.Join(home, ".claude", "skills"))
 			assert.NoDirExists(t, filepath.Join(root, ".punt-labs", "local", "ethos", "trace"))
 		})
 	}
@@ -262,13 +254,58 @@ func TestSeed_FreshInstallBundleIsSilent(t *testing.T) {
 	repoRoot := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
-		[]byte("active_bundle: gstack\n"), 0o644))
+		[]byte("active_bundle: foundation\n"), 0o644))
 	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
 
 	var err error
 	stderr := captureStderrFn(t, func() { _, err = execSeed(t, "seed") })
 	require.NoError(t, err)
 	assert.NotContains(t, stderr, "seed:")
+}
+
+// A config that names a bundle ethos does not ship, with no copy on disk:
+// seed cannot put it there, so it says so and names the remedy.
+func TestSeed_UnshippedActiveBundleWarns(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	repoRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o644))
+	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
+
+	var err error
+	stderr := captureStderrFn(t, func() { _, err = execSeed(t, "seed") })
+	require.NoError(t, err)
+	assert.Contains(t, stderr, `active_bundle "gstack"`)
+	assert.Contains(t, stderr, "ethos team activate foundation")
+}
+
+// A bundle that is on disk but cannot be loaded is a different failure: seed
+// reports the load error and must not also say the bundle is not on disk.
+func TestSeed_UnloadableActiveBundleIsNotCalledMissing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	bundleDir := filepath.Join(home, ".punt-labs", "ethos", "bundles", "gstack")
+	require.NoError(t, os.MkdirAll(bundleDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "bundle.yaml"), []byte("name: [\n"), 0o644))
+	repoRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o644))
+	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
+
+	stderr := captureStderrFn(t, func() { _, _ = execSeed(t, "seed") })
+	assert.Contains(t, stderr, "resolving the active bundle")
+	assert.NotContains(t, stderr, "is not on disk")
+	assert.NotContains(t, stderr, "ethos team activate foundation")
+}
+
+// Seed deletes a flat skill copy it once deposited; it names each one.
+func TestSeed_PrintsRetiredSkills(t *testing.T) {
+	var out bytes.Buffer
+	fprintSeedResult(&out, &seed.Result{Retired: []string{"/home/u/.claude/skills/gstack-plan/SKILL.md"}})
+	assert.Contains(t, out.String(), "removed (no longer shipped flat): /home/u/.claude/skills/gstack-plan/SKILL.md")
+	assert.Contains(t, out.String(), "1 removed")
 }
 
 // TestSeed_NoRemedyWhenClean pins that the --force remedy line prints only when

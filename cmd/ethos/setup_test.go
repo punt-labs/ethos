@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -235,12 +236,33 @@ email: claude@example.com
 		"no repo config may be written when the handle is rejected")
 }
 
+// mkLeadershipBundle writes a global bundle named name under home, a copy of
+// the embedded foundation bundle with its team renamed to match.
+func mkLeadershipBundle(t *testing.T, home, name string) string {
+	t.Helper()
+	dir := filepath.Join(home, ".punt-labs", "ethos", "bundles", name)
+	src, err := fs.Sub(seed.Bundles, "sidecar/bundles/foundation")
+	require.NoError(t, err)
+	require.NoError(t, os.CopyFS(dir, src))
+	rename := func(from, to string) {
+		data, err := os.ReadFile(filepath.Join(dir, from))
+		require.NoError(t, err)
+		require.NoError(t, os.Remove(filepath.Join(dir, from)))
+		data = bytes.Replace(data, []byte("name: foundation"), []byte("name: "+name), 1)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, to), data, 0o644))
+	}
+	rename("bundle.yaml", "bundle.yaml")
+	rename(filepath.Join("teams", "foundation.yaml"), filepath.Join("teams", name+".yaml"))
+	return dir
+}
+
 // TestTeamActivate_AppliesLeadership pins that `ethos team activate` applies
 // the same CEO/COO default as setup: switching to a new bundle writes a
 // repo-local team with the caller bound to ceo and claude to coo. The
 // caller resolves via USER=test-user (setupTestEnv) → the created handle.
 func TestTeamActivate_AppliesLeadership(t *testing.T) {
-	_, repo := setupTestEnv(t)
+	home, repo := setupTestEnv(t)
+	mkLeadershipBundle(t, home, "sample")
 
 	cfgPath := filepath.Join(repo, "setup.yaml")
 	writeSetupFile(t, cfgPath, `name: Test User
@@ -250,16 +272,16 @@ email: test-user@example.com
 	_, stderr, err := execHandler(t, "setup", "--file", cfgPath)
 	require.NoError(t, err, "setup stderr: %s", stderr)
 
-	// Switch bundles; activate must apply the CEO/COO default to gstack too.
-	_, stderr, err = execHandler(t, "team", "activate", "gstack")
+	// Switch bundles; activate must apply the CEO/COO default to sample too.
+	_, stderr, err = execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err, "activate stderr: %s", stderr)
 
 	ethosRoot := filepath.Join(repo, ".punt-labs", "ethos")
-	tm, err := team.NewStore(ethosRoot).Load("gstack")
-	require.NoError(t, err, "activate should write a repo-local gstack team")
+	tm, err := team.NewStore(ethosRoot).Load("sample")
+	require.NoError(t, err, "activate should write a repo-local sample team")
 	assert.Equal(t, "test-user", memberIdentity(tm, "ceo"), "caller bound to ceo seat on activate")
 	assert.Equal(t, "claude", memberIdentity(tm, "coo"), "claude bound to coo seat on activate")
-	assert.Equal(t, "gstack-product", memberIdentity(tm, "product-lead"), "specialist seats intact")
+	assert.Equal(t, "foundation-architect", memberIdentity(tm, "architect"), "specialist seats intact")
 }
 
 // TestTeamActivate_AgentCallerSkipsLeadership pins the fix for the collision
@@ -270,6 +292,7 @@ email: test-user@example.com
 // repo-local team is written for the new bundle.
 func TestTeamActivate_AgentCallerSkipsLeadership(t *testing.T) {
 	home, repo := setupTestEnv(t)
+	mkLeadershipBundle(t, home, "sample")
 
 	cfgPath := filepath.Join(repo, "setup.yaml")
 	writeSetupFile(t, cfgPath, `name: Test User
@@ -294,19 +317,19 @@ email: test-user@example.com
 	require.NoError(t, cfg.Run(), "repointing git email")
 	t.Setenv("USER", "claude")
 
-	_, stderr, err = execHandler(t, "team", "activate", "gstack")
+	_, stderr, err = execHandler(t, "team", "activate", "sample")
 	require.NoError(t, err, "activate as an agent must exit 0; stderr: %s", stderr)
 	assert.Contains(t, stderr, "skipping CEO/COO assignment")
 	assert.Contains(t, stderr, "agent")
 
 	// The bundle switch persisted (activation itself succeeded)...
 	body := readRepoConfigFile(t, repo)
-	assert.Contains(t, body, "active_bundle: gstack")
-	// ...but no leadership team was written for gstack — the agent can't
+	assert.Contains(t, body, "active_bundle: sample")
+	// ...but no leadership team was written for sample — the agent can't
 	// determine the human, so it leaves leadership to a human-driven setup.
 	ethosRoot := filepath.Join(repo, ".punt-labs", "ethos")
-	assert.False(t, team.NewStore(ethosRoot).Exists("gstack"),
-		"agent-driven activate must not write a gstack leadership team")
+	assert.False(t, team.NewStore(ethosRoot).Exists("sample"),
+		"agent-driven activate must not write a sample leadership team")
 }
 
 // TestTeamActivate_IncompletePairNoPartialState pins the atomicity fix: when
@@ -404,19 +427,20 @@ func TestRebindLeadershipSeats(t *testing.T) {
 }
 
 func TestSetup_BundleFlag_Valid(t *testing.T) {
-	_, repo := setupTestEnv(t)
+	home, repo := setupTestEnv(t)
+	mkLeadershipBundle(t, home, "sample")
 
 	cfgPath := filepath.Join(repo, "setup.yaml")
 	writeSetupFile(t, cfgPath, `name: Bundle User
 handle: bundle-user
 `)
 
-	_, _, err := execHandler(t, "setup", "--file", cfgPath, "--bundle", "gstack")
+	_, _, err := execHandler(t, "setup", "--file", cfgPath, "--bundle", "sample")
 	require.NoError(t, err)
 
 	configData, err := os.ReadFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"))
 	require.NoError(t, err)
-	assert.Contains(t, string(configData), "active_bundle: gstack")
+	assert.Contains(t, string(configData), "active_bundle: sample")
 }
 
 func TestSetup_BundleFlag_Invalid(t *testing.T) {
@@ -788,18 +812,18 @@ func TestEnsureTeamKey(t *testing.T) {
 
 	t.Run("known-bundle mismatch: two-direction warning, untouched", func(t *testing.T) {
 		repo := t.TempDir()
-		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\nteam: gstack\n")
+		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\nteam: sample\n")
 		var buf bytes.Buffer
 		// team names a known bundle → may be a half-finished switch; offer both.
-		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "gstack", true))
+		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "sample", true))
 		out := buf.String()
 		assert.Contains(t, out, "warning:")
 		assert.Contains(t, out, `ethos team activate foundation`, "align-to-active remedy")
-		assert.Contains(t, out, `ethos team activate gstack`, "complete-the-switch remedy")
+		assert.Contains(t, out, `ethos team activate sample`, "complete-the-switch remedy")
 		assert.Contains(t, out, "complete a switch")
 		team, err := resolve.ResolveTeam(repo)
 		require.NoError(t, err)
-		assert.Equal(t, "gstack", team, "a divergent team key must not be overwritten")
+		assert.Equal(t, "sample", team, "a divergent team key must not be overwritten")
 	})
 
 	t.Run("match is a no-op", func(t *testing.T) {

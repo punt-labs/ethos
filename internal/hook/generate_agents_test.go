@@ -194,10 +194,10 @@ func TestGeneratedAgentHandles(t *testing.T) {
 // into the merged list — it would otherwise render as a blank `  - `
 // entry in generated agent frontmatter.
 func TestMergeSkills_TrimsAndSkipsEmpty(t *testing.T) {
-	got := mergeSkills([]string{"", " ", "gstack-plan", "  \t"}, nil)
+	got := mergeSkills([]string{"", " ", "mission", "  \t"}, nil)
 	assert.Equal(t, []string{
 		"ethos:baseline-ops", "ethos-dev:baseline-ops",
-		"ethos:gstack-plan", "ethos-dev:gstack-plan",
+		"ethos:mission", "ethos-dev:mission",
 	}, got)
 }
 
@@ -210,11 +210,11 @@ func TestMergeSkills_TrimsAndSkipsEmpty(t *testing.T) {
 // released consumer plugin is installed (the MCP dual-prefix pattern); Claude
 // Code skips the uninstalled one with a debug-log warning.
 func TestMergeSkills_NamespacesEveryEthosSkill(t *testing.T) {
-	got := mergeSkills([]string{"gstack-plan"}, []string{"gstack-ship"})
+	got := mergeSkills([]string{"mission"}, []string{"optimize-team"})
 	assert.Equal(t, []string{
 		"ethos:baseline-ops", "ethos-dev:baseline-ops",
-		"ethos:gstack-plan", "ethos-dev:gstack-plan",
-		"ethos:gstack-ship", "ethos-dev:gstack-ship",
+		"ethos:mission", "ethos-dev:mission",
+		"ethos:optimize-team", "ethos-dev:optimize-team",
 	}, got)
 }
 
@@ -236,16 +236,31 @@ func TestMergeSkills_PassesThroughNonEthosSkills(t *testing.T) {
 	}, got)
 }
 
+// A leftover gstack bundle on disk still lists the gstack skills ethos has
+// withdrawn. No such skill exists, so a generated agent must not name one,
+// bare or namespaced.
+func TestMergeSkills_DropsWithdrawnSkills(t *testing.T) {
+	got := mergeSkills(
+		[]string{"gstack-plan", "ethos:gstack-qa", "my-skill"},
+		[]string{"gstack-ship", "ethos-dev:gstack-review", "mission"},
+	)
+	assert.Equal(t, []string{
+		"ethos:baseline-ops", "ethos-dev:baseline-ops",
+		"my-skill",
+		"ethos:mission", "ethos-dev:mission",
+	}, got)
+}
+
 // TestMergeSkills_NamespacesOnlyEthosSkillsInMixedList proves the two classes
 // coexist: an ethos-plugin skill is dual-namespaced while a bare user skill
 // in the same list is untouched, each deduped once.
 func TestMergeSkills_NamespacesOnlyEthosSkillsInMixedList(t *testing.T) {
-	got := mergeSkills([]string{"gstack-plan", "my-skill"}, []string{"my-skill", "gstack-ship"})
+	got := mergeSkills([]string{"mission", "my-skill"}, []string{"my-skill", "optimize-team"})
 	assert.Equal(t, []string{
 		"ethos:baseline-ops", "ethos-dev:baseline-ops",
-		"ethos:gstack-plan", "ethos-dev:gstack-plan",
+		"ethos:mission", "ethos-dev:mission",
 		"my-skill",
-		"ethos:gstack-ship", "ethos-dev:gstack-ship",
+		"ethos:optimize-team", "ethos-dev:optimize-team",
 	}, got)
 }
 
@@ -308,20 +323,20 @@ func TestGenerateAgentFile_MergesIdentityAndBundleSkills(t *testing.T) {
 		"personality":   "kernighan",
 		"writing_style": "kernighan-prose",
 		"talents":       []string{"engineering"},
-		"skills":        []string{"gstack-design"},
+		"skills":        []string{"create-from-project"},
 	})
 
 	// Activate a repo-local bundle carrying default_skills, one of which
-	// (gstack-design) duplicates bwk's own declaration — the merge must
+	// (create-from-project) duplicates bwk's own declaration — the merge must
 	// not repeat it.
-	writeYAML(t, filepath.Join(root, ".punt-labs", "ethos-bundles", "gstack", "bundle.yaml"), map[string]interface{}{
-		"name":           "gstack",
-		"default_skills": []string{"gstack-design", "gstack-ship"},
+	writeYAML(t, filepath.Join(root, ".punt-labs", "ethos-bundles", "sample", "bundle.yaml"), map[string]interface{}{
+		"name":           "sample",
+		"default_skills": []string{"create-from-project", "optimize-team"},
 	})
 	writeYAML(t, filepath.Join(root, ".punt-labs", "ethos.yaml"), map[string]string{
 		"agent":         "claude",
 		"team":          "engineering",
-		"active_bundle": "gstack",
+		"active_bundle": "sample",
 	})
 
 	err := GenerateAgentFilesTo(root, root, ids, teams, roles)
@@ -334,10 +349,10 @@ func TestGenerateAgentFile_MergesIdentityAndBundleSkills(t *testing.T) {
 	assert.Contains(t, content, "skills:\n"+
 		"  - \"ethos:baseline-ops\"\n"+
 		"  - \"ethos-dev:baseline-ops\"\n"+
-		"  - \"ethos:gstack-design\"\n"+
-		"  - \"ethos-dev:gstack-design\"\n"+
-		"  - \"ethos:gstack-ship\"\n"+
-		"  - \"ethos-dev:gstack-ship\"\n")
+		"  - \"ethos:create-from-project\"\n"+
+		"  - \"ethos-dev:create-from-project\"\n"+
+		"  - \"ethos:optimize-team\"\n"+
+		"  - \"ethos-dev:optimize-team\"\n")
 }
 
 func writeYAML(t *testing.T, path string, data interface{}) {

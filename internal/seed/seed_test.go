@@ -122,15 +122,13 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dest, "writing-styles", "README.md"))
 
 	// No sidecar skill seeds to the global skills dir anymore: every ethos
-	// skill (baseline-ops and the gstack bundle skills included) ships
+	// skill (baseline-ops included) ships
 	// through the plugin as ethos:<skill> (plugin/skills/) and is referenced
 	// by that namespaced name in generated agents (PL-532).
 	assert.NoFileExists(t, filepath.Join(skills, "baseline-ops", "SKILL.md"),
 		"baseline-ops ships via the plugin now, not the flat skills dir")
 
-	// Should have deployed all 8 generic pipeline files at the top
-	// level. The 5 gstack-* pipelines now ship inside the gstack
-	// bundle (asserted below) and no longer live at sidecar/pipelines.
+	// Should have deployed all 8 generic pipeline files at the top level.
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "quick.yaml"))
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "standard.yaml"))
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "full.yaml"))
@@ -139,26 +137,17 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "docs.yaml"))
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "coe.yaml"))
 	assert.FileExists(t, filepath.Join(dest, "pipelines", "coverage.yaml"))
-	assert.NoFileExists(t, filepath.Join(dest, "pipelines", "gstack-plan.yaml"),
-		"gstack pipelines must live inside the bundle, not at the top level")
 
-	// Gstack bundle — manifest + representative content from every
-	// subdirectory. Covers manifest deploy, team copy, identity copy,
-	// and pipeline migration into the bundle tree.
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "bundle.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "teams", "gstack.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "identities", "gstack-architect.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "identities", "gstack-implementer.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "personalities", "gstack-architect.md"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "writing-styles", "gstack-builder.md"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "roles", "architect.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "talents", "engineering.md"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "talents", "product-development.md"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "pipelines", "gstack-plan.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "pipelines", "gstack-ship.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "pipelines", "gstack-design.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "pipelines", "gstack-debug.yaml"))
-	assert.FileExists(t, filepath.Join(dest, "bundles", "gstack", "pipelines", "gstack-review.yaml"))
+	// Foundation bundle: manifest plus representative content from every
+	// subdirectory.
+	bundle := filepath.Join(dest, "bundles", "foundation")
+	assert.FileExists(t, filepath.Join(bundle, "bundle.yaml"))
+	assert.FileExists(t, filepath.Join(bundle, "teams", "foundation.yaml"))
+	assert.FileExists(t, filepath.Join(bundle, "identities", "foundation-architect.yaml"))
+	assert.FileExists(t, filepath.Join(bundle, "personalities", "foundation-architect.md"))
+	assert.FileExists(t, filepath.Join(bundle, "writing-styles", "foundation-clear.md"))
+	assert.FileExists(t, filepath.Join(bundle, "roles", "architect.yaml"))
+	assert.FileExists(t, filepath.Join(bundle, "talents", "engineering.md"))
 
 	// Should have deployed all 7 READMEs (sessions excluded)
 	assert.FileExists(t, filepath.Join(dest, "identities", "README.md"))
@@ -503,8 +492,8 @@ func TestSeedBundleNoClobber(t *testing.T) {
 	_, err := Seed(dest, skills, false)
 	require.NoError(t, err)
 
-	manifest := filepath.Join(dest, "bundles", "gstack", "bundle.yaml")
-	custom := []byte("name: gstack\nversion: 999\n")
+	manifest := filepath.Join(dest, "bundles", "foundation", "bundle.yaml")
+	custom := []byte("name: foundation\nversion: 999\n")
 	require.NoError(t, os.WriteFile(manifest, custom, 0o644))
 
 	result, err := Seed(dest, skills, false)
@@ -525,26 +514,21 @@ func TestSeedBundleNoClobber(t *testing.T) {
 }
 
 // TestSeedDeploysNoFlatSkills pins PL-532: no ethos skill seeds to the flat
-// ~/.claude/skills/ namespace anymore — neither the gstack bundle skills nor
-// baseline-ops. They all ship through the plugin (plugin/skills/) as
-// ethos:<skill> and are referenced by that namespaced name in generated
-// agents. A seed, with the gstack bundle active or not, deploys no SKILL.md to
-// the skills root.
+// ~/.claude/skills/ namespace. They ship through the plugin (plugin/skills/)
+// as ethos:<skill> and are referenced by that namespaced name in generated
+// agents. A seed, with a bundle active or not, deploys no SKILL.md to the
+// skills root.
 func TestSeedDeploysNoFlatSkills(t *testing.T) {
 	dest := t.TempDir()
 	skills := t.TempDir()
 
-	_, err := SeedVersionWithBundle(dest, skills, "", "gstack", "", false)
+	_, err := SeedVersionWithBundle(dest, skills, "", "foundation", "", false)
 	require.NoError(t, err)
-
-	assert.NoFileExists(t, filepath.Join(skills, "gstack-plan", "SKILL.md"))
-	assert.NoFileExists(t, filepath.Join(skills, "gstack-ship", "SKILL.md"))
 	assert.NoFileExists(t, filepath.Join(skills, "baseline-ops", "SKILL.md"))
 
 	noBundleSkills := t.TempDir()
 	_, err = Seed(dest, noBundleSkills, false)
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(noBundleSkills, "gstack-plan", "SKILL.md"))
 	assert.NoFileExists(t, filepath.Join(noBundleSkills, "baseline-ops", "SKILL.md"))
 }
 
@@ -552,7 +536,7 @@ func TestSeedDeploysNoFlatSkills(t *testing.T) {
 // PR #481: a repo-local bundle override (the same on-disk source
 // bundle.ResolveActive gives the generator) must have ITS skills
 // deployed, not the embedded sidecar copy. A repo-local bundle here
-// carries a "foo" skill the embedded gstack bundle does not ship.
+// carries a "foo" skill no embedded bundle ships.
 func TestSeedDeploysRepoLocalBundleSkills(t *testing.T) {
 	dest := t.TempDir()
 	skills := t.TempDir()
@@ -560,7 +544,7 @@ func TestSeedDeploysRepoLocalBundleSkills(t *testing.T) {
 	bundleDir := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(bundleDir, "skills", "foo"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "skills", "foo", "SKILL.md"),
-		[]byte("# Foo\n\nRepo-local bundle skill, not shipped in the embedded bundle.\n"), 0o644))
+		[]byte("# Foo\n\nRepo-local bundle skill, not shipped in any embedded bundle.\n"), 0o644))
 
 	_, err := SeedVersionWithBundleDir(dest, skills, "", "my-bundle", bundleDir, "", false)
 	require.NoError(t, err)
@@ -568,18 +552,14 @@ func TestSeedDeploysRepoLocalBundleSkills(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(skills, "foo", "SKILL.md"))
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "Repo-local bundle skill")
-
-	// The embedded gstack skills must NOT appear — the resolved bundle
-	// (my-bundle, at bundleDir) is what's deployed, not the embedded one.
-	assert.NoFileExists(t, filepath.Join(skills, "gstack-plan", "SKILL.md"))
 }
 
 // TestSeedBundleSkillsSkipsEthosPluginSlugs pins the Qodo HIGH finding on
-// PR #614: an older seed left a gstack bundle on disk whose skills/ subtree
-// still carries gstack-plan/SKILL.md (a skill that now ships through the
-// plugin). With that bundle active, seedBundleSkills must NOT re-deploy
-// gstack-plan flat under ~/.claude/skills/ — doing so would undo
-// seedRetiredSkills and bring the duplicate bare /gstack-plan entry back on
+// PR #614: a bundle on disk whose skills/ subtree carries mission/SKILL.md
+// (a skill that ships through the plugin). With that bundle active,
+// seedBundleSkills must NOT deploy mission flat under ~/.claude/skills/ —
+// doing so would undo seedRetiredSkills and bring the duplicate bare
+// /mission entry back on
 // every run. A genuinely-bundle-only skill (foo) in the same bundle still
 // deploys flat.
 func TestSeedBundleSkillsSkipsEthosPluginSlugs(t *testing.T) {
@@ -587,10 +567,10 @@ func TestSeedBundleSkillsSkipsEthosPluginSlugs(t *testing.T) {
 	skills := t.TempDir()
 
 	bundleDir := t.TempDir()
-	// An ethos-plugin skill left behind in an old on-disk bundle copy.
-	require.NoError(t, os.MkdirAll(filepath.Join(bundleDir, "skills", "gstack-plan"), 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "skills", "gstack-plan", "SKILL.md"),
-		[]byte("# Stale gstack-plan\n\nLeft behind by an older seed.\n"), 0o644))
+	// An ethos-plugin skill carried by an on-disk bundle.
+	require.NoError(t, os.MkdirAll(filepath.Join(bundleDir, "skills", "mission"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "skills", "mission", "SKILL.md"),
+		[]byte("# Stale mission\n\nA bundle copy of a plugin skill.\n"), 0o644))
 	// A genuinely bundle-only skill that is NOT an ethos-plugin skill.
 	require.NoError(t, os.MkdirAll(filepath.Join(bundleDir, "skills", "foo"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "skills", "foo", "SKILL.md"),
@@ -599,9 +579,9 @@ func TestSeedBundleSkillsSkipsEthosPluginSlugs(t *testing.T) {
 	_, err := SeedVersionWithBundleDir(dest, skills, "", "my-bundle", bundleDir, "", false)
 	require.NoError(t, err)
 
-	// gstack-plan ships through the plugin now; it must never land flat,
+	// mission ships through the plugin; it must never land flat,
 	// even though the on-disk bundle still carries a copy.
-	assert.NoFileExists(t, filepath.Join(skills, "gstack-plan", "SKILL.md"),
+	assert.NoFileExists(t, filepath.Join(skills, "mission", "SKILL.md"),
 		"an ethos-plugin skill in a stale on-disk bundle must not be re-seeded flat")
 	// foo is bundle-only; it still deploys flat.
 	assert.FileExists(t, filepath.Join(skills, "foo", "SKILL.md"))
@@ -788,8 +768,8 @@ func TestSeedAgents_CommittedCopyMatchesShippedSource(t *testing.T) {
 }
 
 // TestSeedRetiresMovedSkills guards the upgrade path: every ethos skill that
-// moved to plugin/skills/ (the PL-319 three plus the PL-532 baseline-ops and
-// gstack skills) is no longer seeded, so a re-seed on an existing install must
+// moved to plugin/skills/ (the PL-319 three plus the PL-532
+// baseline-ops) is no longer seeded, so a re-seed on an existing install must
 // remove its previously-seeded ~/.claude/skills/<slug>/ copy — but only the
 // unmodified copy seed itself wrote, never a user edit, and never a skill ethos
 // did not ship (an unrelated slug the user put there).
@@ -857,6 +837,80 @@ func TestSeedRetiresMovedSkills(t *testing.T) {
 	require.NoError(t, err)
 	assert.NoFileExists(t, missionPath)
 	assert.NoFileExists(t, baselinePath)
+}
+
+// A skill ethos has withdrawn (the gstack skills) is cleaned up like one that
+// moved to the plugin: the unmodified flat copy an older seed tracked is
+// removed, and a leftover on-disk bundle that still carries it does not get
+// it deployed flat again.
+func TestSeedRetiresWithdrawnSkills(t *testing.T) {
+	dest := t.TempDir()
+	skills := t.TempDir()
+
+	body := "---\nname: gstack-plan\n---\n\n# old seeded body\n"
+	flat := filepath.Join(skills, "gstack-plan", "SKILL.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(flat), 0o755))
+	require.NoError(t, os.WriteFile(flat, []byte(body), 0o644))
+	mf := &Manifest{Schema: manifestSchema, Entries: map[string]Entry{
+		"skills/gstack-plan/SKILL.md": {Scope: scopeSkills, Hash: hashBytes([]byte(body))},
+	}}
+	require.NoError(t, mf.save(dest))
+
+	// A leftover gstack bundle on disk, still carrying the skill.
+	bundleDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(bundleDir, "skills", "gstack-ship"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "skills", "gstack-ship", "SKILL.md"),
+		[]byte("# leftover\n"), 0o644))
+
+	result, err := SeedVersionWithBundleDir(dest, skills, "", "gstack", bundleDir, "", false)
+	require.NoError(t, err)
+
+	assert.NoFileExists(t, flat, "the unmodified flat copy of a withdrawn skill is removed")
+	assert.Contains(t, result.Retired, flat)
+	assert.NoFileExists(t, filepath.Join(skills, "gstack-ship", "SKILL.md"),
+		"a withdrawn skill in a leftover bundle is not deployed flat")
+
+	after, err := loadManifest(dest)
+	require.NoError(t, err)
+	assert.NotContains(t, after.Entries, "skills/gstack-plan/SKILL.md")
+}
+
+// Retiring a skill removes the one file seed wrote. A file the user put
+// beside it stays, and so does the directory that holds it.
+func TestRetireSkillKeepsFilesSeedDidNotWrite(t *testing.T) {
+	skills := t.TempDir()
+	s := testSeeder(t.TempDir(), skills, false)
+	body := []byte("# gstack-plan\n")
+	skillMD := filepath.Join(skills, "gstack-plan", "SKILL.md")
+	notes := filepath.Join(skills, "gstack-plan", "notes.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(skillMD), 0o755))
+	require.NoError(t, os.WriteFile(skillMD, body, 0o644))
+	require.NoError(t, os.WriteFile(notes, []byte("mine\n"), 0o644))
+	key := "skills/gstack-plan/SKILL.md"
+	s.mf.Entries[key] = Entry{Scope: scopeSkills, Hash: hashBytes(body)}
+
+	s.retireSkill(skills, "gstack-plan")
+
+	assert.Empty(t, s.r.Errors)
+	assert.NoFileExists(t, skillMD)
+	assert.FileExists(t, notes, "a file seed did not write must survive")
+	assert.Contains(t, s.r.Retired, skillMD)
+	assert.NotContains(t, s.mf.Entries, key)
+
+	// With nothing else in it, the directory goes too.
+	alone := filepath.Join(skills, "gstack-ship", "SKILL.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(alone), 0o755))
+	require.NoError(t, os.WriteFile(alone, body, 0o644))
+	s.mf.Entries["skills/gstack-ship/SKILL.md"] = Entry{Scope: scopeSkills, Hash: hashBytes(body)}
+	s.retireSkill(skills, "gstack-ship")
+	assert.NoDirExists(t, filepath.Join(skills, "gstack-ship"))
+}
+
+func TestShipsBundle(t *testing.T) {
+	assert.True(t, ShipsBundle("foundation"))
+	for _, name := range []string{"gstack", "", ".", "..", "foundation/teams", `foundation\teams`} {
+		assert.False(t, ShipsBundle(name), "%q", name)
+	}
 }
 
 // TestRetireSkillBranches covers retireSkill's error and edge paths directly:

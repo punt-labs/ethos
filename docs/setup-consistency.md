@@ -39,7 +39,7 @@ its `.punt-labs/ethos/` submodule (which resolves as the repo layer). The
 bundles path has no such layer.
 
 Acceptance criterion (from ethos-5zwn): under a fresh `HOME`, `ethos
-seed` + `ethos setup --bundle foundation` and `--bundle gstack` must
+seed` + `ethos setup --bundle foundation` must
 yield **zero warnings** from `ethos identity get` on every identity, and `ethos
 doctor` must exit clean.
 
@@ -123,11 +123,11 @@ team) already threads the bundle layer via
 **Blast radius — decided behavior, not a defect.** The fix changes *what
 content a global identity resolves*, not just whether it resolves. A
 global `claude` with `talent: engineering` now reads foundation's
-`engineering.md` text in a foundation repo, gstack's in a gstack repo,
-and the global-seed copy (Part B) only when no bundle is active. The
-three `engineering.md` copies differ substantively today
-(foundation: "general engineering discipline"; gstack: "gstack builder
-framework"; the submodule/seed copy: "systems design in Go and Python"),
+`engineering.md` text in a foundation repo, and the global-seed copy
+(Part B) only when no bundle is active. The two `engineering.md` copies
+differ substantively today (foundation: "general engineering
+discipline"; the submodule/seed copy: "systems design in Go and
+Python"),
 so a global identity's persona content is now **bundle-dependent**. This
 is precisely the property F3 flagged as questionable ("a global identity
 shouldn't shift persona with whatever bundle a repo activates"), and R1a
@@ -196,8 +196,8 @@ deploys the existing but never-shipped sidecar files — personalities
 `architect-prose`, `implementer-prose`, `product-prose`, `qa-prose`,
 `reviewer-prose`, `security-prose`. These become live starter content
 instead of dead source. This resolves the dead-embedded-file portion of
-ethos-bljl in passing; the remaining ethos-bljl items (F4 gstack edge,
-F6 bundle self-containment) stay out of scope.
+ethos-bljl in passing; the remaining ethos-bljl item (F6 bundle
+self-containment) stays out of scope.
 
 ### Part C — setup write path and hard validation (F1, R2)
 
@@ -245,7 +245,7 @@ This is R2's intent: fail visibly rather than write a dangling identity.
 `setup` already invokes `hook.GenerateAgentFiles` — the same function the
 SessionStart hook runs (`cmd/ethos/setup.go:281`) — so every bundle team
 agent gets its `.claude/agents/<handle>.md` at setup time. Verified in the
-audit: `foundation-*` / `gstack-*` files are written during `setup`, so
+audit: `foundation-*` files are written during `setup`, so
 sub-agents already work before the first Claude Code restart. Part D keeps
 this and does not duplicate the generator.
 
@@ -297,7 +297,7 @@ missing; if so, run `seed` then `setup`.
 Fresh-`HOME` table tests, the same shape as the audit's manual
 reproduction:
 
-1. **Resolution table test** — for each of `{foundation, gstack,
+1. **Resolution table test** — for each of `{foundation,
    no-bundle (--solo)}`: set `HOME` to a temp dir, run `seed`, run
    `setup --file …`, then `Load` every identity and assert
    `id.Warnings` is empty. Cover `claude`, the human, and every bundle
@@ -386,8 +386,7 @@ blocks Parts A–C.
   `bundle.Validate` is structural-only by its own admission
   (`internal/bundle/validate.go:16-29`). Adding a bundle pass to
   `make check` is what would have caught F1–F4. Out of scope here.
-- **ethos-bljl** — content fixes: F4 (gstack's `collaborates_with`
-  product-lead→architect edge that warns on every setup/SessionStart) and
-  F6 (bundles silently depend on global `code-review` / `security`
-  talents). The dead-embedded-file portion of ethos-bljl is swept in
-  passing by Part B (R4 exception); these two content items are not.
+- **ethos-bljl** — content fix: F6 (bundles silently depend on global
+  `code-review` / `security` talents). The dead-embedded-file portion of
+  ethos-bljl is swept in
+  passing by Part B (R4 exception); this content item is not.

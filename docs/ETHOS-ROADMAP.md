@@ -13,8 +13,8 @@ Released in v4.9.0: DES-057 self-standing repos (`ethos vendor`,
 `resolution: repo-only`, ext `.local`; #410), committed-PII redaction
 (#411), and the DES-067 mission-lifecycle-cluster correctness fixes (#415).
 
-The v4.9.0 release carries 13 pipeline templates (8 core + 5 in gstack
-bundle), 10 archetypes, 2 embedded bundles (gstack, foundation). Phase 2.6
+The v4.9.0 release carried 13 pipeline templates (8 core + 5 in a second
+starter bundle that no longer ships), 10 archetypes, and 2 embedded bundles. Phase 2.6
 (`/mission` Phase B–C: conflict detection and dry-run) remains planned.
 
 | Phase | Status | Summary |
@@ -25,7 +25,7 @@ bundle), 10 archetypes, 2 embedded bundles (gstack, foundation). Phase 2.6
 | **Phase 4 — Operational Excellence** | **SHIPPED** | SessionStart working context (PR #205), role-based safety constraints + session audit logging (PR #207). Beads `ethos-gcq.1`–`.3`, all closed. |
 | **Post-Phase 4** | **SHIPPED** | Archetypes, pipelines, pipeline instantiate, automatic traceability (v3.2.0–v3.5.0). See details below. |
 | **Phase 5 — Reliability & Friction** | **SHIPPED** | Mission dispatch one-liner, agent regen diff logging, doctor orphan check, inputs.trigger schema, deprecation migration tooling |
-| **Phase 6.1 — Team Bundle Activation** | **SHIPPED** | Switchable starter teams; embedded gstack bundle; `team available/activate/deactivate/add-bundle` (`migrate` shipped here too but removed post-ship, see DESIGN.md's DES-051 reversal note); three-layer resolution (repo -> active bundle -> global). DES-051, epic `ethos-2hh`. |
+| **Phase 6.1 — Team Bundle Activation** | **SHIPPED** | Switchable starter teams; embedded starter bundle; `team available/activate/deactivate/add-bundle` (`migrate` shipped here too but removed post-ship, see DESIGN.md's DES-051 reversal note); three-layer resolution (repo -> active bundle -> global). DES-051, epic `ethos-2hh`. |
 | **DES-054 — Audited Delegation** | **SHIPPED** | Three-phase rollout: storage foundations (PR #326), PreToolUse-on-Agent dispatch (PR #327), preconditions + migration + queries + commit-msg trailers (PR #328). Epic `ethos-98u9`. |
 | **Phase 6 — Ecosystem (remaining)** | FUTURE | Agent marketplace (6.2), cross-tool integration (6.3) |
 
@@ -117,7 +117,7 @@ automatic traceability.
 
 - Team bundle activation system (Phase 6.1, DES-051, epic `ethos-2hh`)
 - Three-layer resolution: repo → active bundle → global
-- Bundle resolver, embedded gstack bundle (5 pipeline templates), `ethos seed` deploys gstack
+- Bundle resolver, embedded starter bundle (5 pipeline templates), deployed by `ethos seed`
 - Five CLI commands: `team available`, `activate`, `active`, `deactivate`, `add-bundle`
 - `ethos team migrate` converted legacy submodule layouts to bundles (removed post-ship, see DESIGN.md's DES-051 reversal note)
 
@@ -128,7 +128,7 @@ automatic traceability.
 ### v3.9.0 (April 16, 2026)
 
 - `ethos setup` interactive wizard — creates identities, writes repo config, activates bundle, generates agent files in one command
-- Foundation bundle — general-purpose 4-agent team (architect, implementer, reviewer, security) for any codebase, ships embedded alongside gstack
+- Foundation bundle — general-purpose 4-agent team (architect, implementer, reviewer, security) for any codebase, ships embedded
 - Quick Start reduced from 12 steps to 2
 
 ---
@@ -212,10 +212,10 @@ Long-term investments in the ethos ecosystem.
 Design doc: [docs/build-plan-bundles.md](build-plan-bundles.md).
 ADR: [DES-051](../DESIGN.md).
 
-**Problem**: The `punt-labs/team` submodule conflated generic gstack
+**Problem**: The `punt-labs/team` submodule conflated generic starter
 content with the Punt Labs internal team registry. First-time users
-outside Punt Labs could not adopt gstack without cloning the wrong
-submodule. Users with private teams had no mechanism to switch
+outside Punt Labs could not adopt the starter content without cloning the
+wrong submodule. Users with private teams had no mechanism to switch
 active teams.
 
 **Solution (shipped)**: Team bundles — self-contained directories of
@@ -223,7 +223,7 @@ ethos content, activated via `active_bundle` in
 `.punt-labs/ethos.yaml`. Three-layer resolution
 (repo -> active bundle -> global) extends the prior two-layer chain;
 existing repos keep working unchanged when no bundle is active.
-Gstack ships embedded and deploys on `ethos seed`. `ethos team
+A starter bundle ships embedded and deploys on `ethos seed`. `ethos team
 migrate` converted legacy `.punt-labs/ethos/` submodules to the new
 layout (removed post-ship, see DESIGN.md's DES-051 reversal note).
 
@@ -997,7 +997,7 @@ Phase 5 (Reliability & Friction, v3.6.0) ← SHIPPED
 
 Phase 6.1 (Team Bundles, v3.7.0)         ← SHIPPED
 ├── Three-layer resolution (repo → active bundle → global)
-├── Bundle resolver and embedded gstack (5 pipeline templates)
+├── Bundle resolver and embedded starter bundle
 ├── CLI: available/activate/active/deactivate/add-bundle
 └── ethos team migrate (removed post-ship, see DES-051 reversal note)
 

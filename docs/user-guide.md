@@ -193,7 +193,7 @@ ethos enable --agents-only
 
 `ethos setup` works on the current repository; run it from inside the
 project. It creates your identity, an agent identity named `claude` for your
-Claude Code session, and the starter team (`--bundle gstack` picks another,
+Claude Code session, and the starter team (`--bundle <name>` picks another,
 `--solo` skips the team). The installer has already copied the starter roles,
 talents and teams into `~/.punt-labs/ethos/`.
 

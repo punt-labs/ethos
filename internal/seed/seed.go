@@ -184,7 +184,7 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 	// READMEs
 	s.seedReadmes(Readmes, destRoot)
 
-	// Bundles (gstack and any other embedded team bundles).
+	// Embedded team bundles.
 	// Each top-level directory under sidecar/bundles/ deploys to
 	// <destRoot>/bundles/<name>/ preserving its internal structure.
 	s.seedBundles(Bundles, filepath.Join(destRoot, "bundles"))
@@ -269,9 +269,15 @@ func (s *seeder) seedRetiredSkills(skillsRoot string) {
 	for _, slug := range pluginskill.Slugs() {
 		s.retireSkill(skillsRoot, slug)
 	}
+	// A withdrawn skill resolves nowhere; the copy an older seed left flat
+	// goes the same way.
+	for _, slug := range pluginskill.WithdrawnSlugs() {
+		s.retireSkill(skillsRoot, slug)
+	}
 }
 
-// retireSkill deletes slug's directory under skillsRoot and drops its
+// retireSkill deletes slug's SKILL.md under skillsRoot, its directory when
+// that leaves it empty, and its
 // manifest entry, but only when the manifest tracks it AND its on-disk
 // SKILL.md content hash still matches the recorded hash.
 func (s *seeder) retireSkill(skillsRoot, slug string) {
@@ -294,10 +300,20 @@ func (s *seeder) retireSkill(skillsRoot, slug string) {
 		return // user-modified since seed last wrote it; leave it
 	}
 
-	dir := filepath.Join(skillsRoot, slug)
-	if err := os.RemoveAll(dir); err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill %s: %v", dir, err))
+	// Seed wrote this one file, so it removes this one file. The directory
+	// goes only when nothing else is in it: os.Remove refuses a directory
+	// that still holds a file the user put there.
+	if err := os.Remove(dest); err != nil {
+		s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill %s: %v", dest, err))
 		return
+	}
+	dir := filepath.Join(skillsRoot, slug)
+	if entries, err := os.ReadDir(dir); err != nil {
+		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading retired skill directory %s: %v", dir, err))
+	} else if len(entries) == 0 {
+		if err := os.Remove(dir); err != nil {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("removing retired skill directory %s: %v", dir, err))
+		}
 	}
 	delete(s.mf.Entries, key)
 	s.r.Retired = append(s.r.Retired, dest)
@@ -334,8 +350,8 @@ func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
 
 // seedBundles walks every file under sidecar/bundles/ and copies it
 // to destBundlesRoot, preserving the path below "sidecar/bundles/".
-// For example, sidecar/bundles/gstack/teams/gstack.yaml lands at
-// <destBundlesRoot>/gstack/teams/gstack.yaml.
+// For example, sidecar/bundles/foundation/teams/foundation.yaml lands at
+// <destBundlesRoot>/foundation/teams/foundation.yaml.
 func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	const root = "sidecar/bundles"
 	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, walkErr error) error {
@@ -407,9 +423,15 @@ func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
 		// now, never flat — even when a stale on-disk copy of an older
 		// bundle still carries it under skills/<slug>/. Deploying it flat
 		// here would undo seedRetiredSkills on every run (the duplicate bare
-		// /gstack-* entry Qodo caught on this PR). Skip it, and say why so a
+		// entry). Skip it, and say why so a
 		// bundle author who ships a skill under one of ethos's reserved slugs
 		// learns it did not deploy rather than finding it silently gone.
+		if pluginskill.Withdrawn(slug) {
+			fmt.Fprintf(os.Stderr,
+				"ethos: seed: bundle %q skill %q is no longer shipped by ethos; flat copy skipped\n",
+				bundleName, slug)
+			continue
+		}
 		if pluginskill.Is(slug) {
 			fmt.Fprintf(os.Stderr,
 				"ethos: seed: bundle %q skill %q is an ethos-plugin skill; it ships through the plugin, flat copy skipped\n",

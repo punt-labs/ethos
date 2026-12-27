@@ -76,7 +76,7 @@ the write-set may be empty (the output is a report, not code).
 
 ### Built-in archetypes
 
-Ten archetypes ship in the box (7 core + 3 from gstack bundle). All
+Ten archetypes ship in the box. All
 live as YAML at `~/.punt-labs/ethos/archetypes/`.
 
 | Archetype | Purpose | Budget default | Write-set constraints | Required fields |
@@ -88,6 +88,9 @@ live as YAML at `~/.punt-labs/ethos/archetypes/`.
 | `report` | Gather info and summarize (read-only) | 1 round | empty allowed | — |
 | `task` | Execute a specific instruction | 3 rounds | Any path | `context` |
 | `inbox` | Process unread email (read-only) | 1 round | empty allowed | — |
+| `investigate` | Reproduce, trace, and fix with evidence | 2 rounds | Any path | `context` |
+| `audit` | Scan, evaluate, and report findings (read-only) | 1 round | empty allowed | `context` |
+| `orchestrate` | Coordinate sub-stages and synthesize results | 1 round | empty allowed | `context` |
 
 List them:
 
@@ -188,9 +191,8 @@ four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
 
-Eight core pipelines ship in the box. An additional 5 are available
-via the gstack team bundle (`ethos team activate gstack`), for 13
-total. Pick based on the nature of the work, not just its size:
+Eight pipelines ship in the box. Pick based on the nature of the work,
+not just its size:
 
 | Pipeline | Stages | Use when |
 |----------|--------|----------|
