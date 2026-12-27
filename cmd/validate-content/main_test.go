@@ -184,6 +184,21 @@ func TestCheckGuideSync(t *testing.T) {
 			wantPass: true,
 		},
 		{
+			name: "rows enable generated for this repo's templates",
+			deposit: bytes.Replace(enable.Guide,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\n| A ready task | `build` |\n"), 1),
+			wantPass: true,
+		},
+		{
+			name: "a hand edit inside the generated table",
+			deposit: bytes.Replace(enable.Guide,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\nUse build for everything.\n"), 1),
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
 			name:     "one byte of drift",
 			deposit:  append(bytes.Clone(enable.Guide), '!'),
 			wantPass: false,

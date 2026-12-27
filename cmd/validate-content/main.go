@@ -94,8 +94,10 @@ func checkGuideSync(repoRoot string) result {
 	if err != nil {
 		return fail(label, fmt.Sprintf("reading %s: %v", path, err))
 	}
-	if !bytes.Equal(onDisk, enable.Guide) {
-		return fail(label, ".punt-labs/ethos/CLAUDE.md and internal/enable/guide/CLAUDE.md have drifted — the two files must be identical")
+	// enable writes one table row per pipeline template this repo carries;
+	// those rows are the only part of the deposit that is not in the embed.
+	if !bytes.Equal(enable.WithoutPipelineRows(onDisk), enable.Guide) {
+		return fail(label, ".punt-labs/ethos/CLAUDE.md and internal/enable/guide/CLAUDE.md have drifted — outside the generated pipeline table rows the two files must be identical")
 	}
 	return pass(label)
 }
