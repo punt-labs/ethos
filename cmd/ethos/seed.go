@@ -101,13 +101,19 @@ func runSeed(cmd *cobra.Command, args []string) error {
 				// Fall back to the config's bundle NAME with no resolved dir,
 				// so SeedVersionWithBundleDir's embedded-fallback path
 				// deploys the embedded skills for it instead of no-op'ing.
-				if bErr != nil && !errors.Is(bErr, bundle.ErrActiveNotFound) {
+				// A copy that is on disk but cannot be loaded is its own
+				// failure, reported as such and never as a missing bundle.
+				unloadable := bErr != nil && !errors.Is(bErr, bundle.ErrActiveNotFound)
+				switch {
+				case unloadable && seed.ShipsBundle(name):
 					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; using the embedded skills for %q\n", bErr, name)
+				case unloadable:
+					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; ethos does not ship %q, so no bundle-scoped skills will be deployed\n", bErr, name)
 				}
 				// Seed can put only a bundle it ships on disk. A config that
 				// names any other bundle, with no copy to find, stays broken
 				// after this run: pipeline and team commands refuse it.
-				if name != "" && !seed.ShipsBundle(name) {
+				if !unloadable && name != "" && !seed.ShipsBundle(name) {
 					fmt.Fprintf(os.Stderr, "ethos: seed: active_bundle %q is not on disk and ethos does not ship it; team and pipeline commands will fail until the bundle is installed or you run: ethos team activate foundation\n", name)
 				}
 				activeBundle = name

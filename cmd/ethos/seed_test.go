@@ -280,6 +280,26 @@ func TestSeed_UnshippedActiveBundleWarns(t *testing.T) {
 	assert.Contains(t, stderr, "ethos team activate foundation")
 }
 
+// A bundle that is on disk but cannot be loaded is a different failure: seed
+// reports the load error and must not also say the bundle is not on disk.
+func TestSeed_UnloadableActiveBundleIsNotCalledMissing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	bundleDir := filepath.Join(home, ".punt-labs", "ethos", "bundles", "gstack")
+	require.NoError(t, os.MkdirAll(bundleDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bundleDir, "bundle.yaml"), []byte("name: [\n"), 0o644))
+	repoRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, ".punt-labs", "ethos"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o644))
+	t.Setenv("ETHOS_REPO_ROOT", repoRoot)
+
+	stderr := captureStderrFn(t, func() { _, _ = execSeed(t, "seed") })
+	assert.Contains(t, stderr, "resolving the active bundle")
+	assert.NotContains(t, stderr, "is not on disk")
+	assert.NotContains(t, stderr, "ethos team activate foundation")
+}
+
 // Seed deletes a flat skill copy it once deposited; it names each one.
 func TestSeed_PrintsRetiredSkills(t *testing.T) {
 	var out bytes.Buffer
