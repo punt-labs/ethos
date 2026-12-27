@@ -105,7 +105,7 @@ func checkGuideSync(repoRoot, ethosRoot, repoBundle string) result {
 		return fail(label, fmt.Sprintf("rendering the guide from %s: %v", ethosRoot, err))
 	}
 	if !bytes.Equal(onDisk, want) {
-		return fail(label, ".punt-labs/ethos/CLAUDE.md and what `ethos enable --scope project --refresh` writes have drifted — the file must equal internal/enable/guide/CLAUDE.md plus one table row per pipeline template this repo carries")
+		return fail(label, ".punt-labs/ethos/CLAUDE.md and the project-scope guide have drifted — the file must equal internal/enable/guide/CLAUDE.md plus one table row per pipeline template this repo carries")
 	}
 	return pass(label)
 }
