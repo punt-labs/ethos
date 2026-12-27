@@ -1,0 +1,82 @@
+results:
+    - mission: m-2026-12-27-013
+      round: 1
+      created_at: "2026-12-27T21:05:17Z"
+      author: mcg
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/subprocess_test.go
+          added: 2
+          removed: 0
+        - path: docs/onboarding.md
+          added: 99
+          removed: 10
+        - path: internal/seed/seed_test.go
+          added: 50
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/identities/foundation-designer.yaml
+          added: 7
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/identities/foundation-product.yaml
+          added: 7
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/personalities/foundation-designer.md
+          added: 15
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/personalities/foundation-product.md
+          added: 15
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/roles/designer.yaml
+          added: 15
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/roles/product.yaml
+          added: 15
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/talents/interface-design.md
+          added: 21
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/talents/product-management.md
+          added: 20
+          removed: 0
+        - path: internal/seed/sidecar/bundles/foundation/teams/foundation.yaml
+          added: 13
+          removed: 0
+      evidence:
+        - name: 'before the change: TestSeedFoundationTeam and TestCLI_BundleFlow fail, foundation-product and foundation-designer missing'
+          status: pass
+        - name: 'after the change: go test ./internal/seed -run TestSeedFoundationTeam -v, 8 of 8 seats pass'
+          status: pass
+        - name: go test ./internal/seed ./internal/bundle ./internal/role ./internal/hook ./cmd/validate-content
+          status: pass
+        - name: 'go test ./cmd/ethos -run ''Seed|Setup|Team|Bundle'': 292 pass, 3 GitTimeout tests fail; same result on origin/main 3ba841b1'
+          status: fail
+        - name: go test ./cmd/ethos -run GitTimeout, alone on the branch
+          status: pass
+        - name: go vet ./internal/seed ./cmd/ethos
+          status: pass
+        - name: 'built binary: seed into an empty HOME (91 files), setup, then team show foundation lists both roles; both agent files generated'
+          status: pass
+        - name: 'validate-content on the seeded bundle: all identity, attribute, team and role checks pass; 2 embed-sync checks fail because the scratch repo has no ethos docs'
+          status: fail
+        - name: make check
+          status: skip
+      open_questions:
+        - 'These files outside the write set still state the old roster: docs/ETHOS-SETUP.md:76 and its synced copies internal/enable/setup/ETHOS-SETUP.md and .punt-labs/ethos/ETHOS-SETUP.md, and docs/agent-guide.md:1304.'
+      prose: |
+        Failing output before the change:
+          --- FAIL: TestSeedFoundationTeam
+              elements differ; extra elements in list A:
+              {foundation-product product} {foundation-designer designer}
+          --- FAIL: TestCLI_BundleFlow
+              "Name: foundation ..." does not contain "foundation-product"
+              "Name: foundation ..." does not contain "foundation-designer"
+        Passing output after the change:
+          --- PASS: [redacted-secret] (8 subtests)
+          ok  github.com/punt-labs/ethos/v4/internal/seed
+
+        The three failures in the filtered cmd/ethos run are
+        TestTeamForRepoGitTimeout, TestSetupFileGitTimeout and
+        TestSetupInteractiveGitTimeout. They fail on origin/main under the same
+        filter and pass when run alone, so they depend on test order.
+        make check was not run: the leader runs it.
