@@ -7,18 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- `.punt-labs/ethos.yaml` accepts a `tracker` line: one line of free text
-  saying where the repo tracks work, for example
-  `tracker: "Linear team PL, label repo:ethos"`. Ethos stores it and never
-  interprets it; there is no per-tracker code. The deposited guide tells an
-  agent to read the line, or to work the tracker out from the repo and record
-  it when absent. A bare `tracker:` with no value, a value that spans several
-  lines, or one that is
-  not text makes the whole config invalid, with an error naming the field.
-  (PL-2682)
-
 ### Removed
 
 - The gstack team bundle and its six plugin skills (`gstack-debug`,
