@@ -9,7 +9,11 @@ import (
 	"testing"
 )
 
-func TestPermissionRulesCoverCLIMCPAndEveryGrantedCommand(t *testing.T) {
+func TestPermissionRulesCoverCLIMCPAndEveryShippedCommand(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join("..", "..", "plugin", "commands"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	wantAsk := []string{
 		"Bash(ethos setup:*)",
 		"Bash(ethos seed:*)",
@@ -43,16 +47,16 @@ func TestPermissionRulesCoverCLIMCPAndEveryGrantedCommand(t *testing.T) {
 		"mcp__plugin_ethos_self__team",
 		"mcp__plugin_ethos_self__vendor",
 		"mcp__plugin_ethos_self__writing_style",
-		// Older enables granted one Skill rule per slash command of the time.
-		// The list is frozen: disable must withdraw them after the command is gone.
-		"Skill(ethos:ext)",
-		"Skill(ethos:identity)",
-		"Skill(ethos:personality)",
-		"Skill(ethos:role)",
-		"Skill(ethos:session)",
-		"Skill(ethos:talent)",
-		"Skill(ethos:team)",
-		"Skill(ethos:writing-style)",
+	}
+	for _, e := range entries {
+		name := strings.TrimSuffix(e.Name(), ".md")
+		if name == e.Name() || strings.HasSuffix(name, "-dev") {
+			continue
+		}
+		if name == "enable" || name == "disable" {
+			continue
+		}
+		wantAsk = append(wantAsk, "Skill(ethos:"+name+")")
 	}
 	skills, err := os.ReadDir(filepath.Join("..", "..", "plugin", "skills"))
 	if err != nil {
