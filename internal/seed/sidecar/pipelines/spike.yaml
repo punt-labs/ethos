@@ -1,0 +1,32 @@
+name: spike
+description: "Answer one question that blocks an estimate"
+when: "A question blocks the estimate"
+ends_with: "The answer recorded on the issue"
+stages:
+  - name: question
+    archetype: write
+    description: "State the question and what would answer it"
+    write_set:
+      - ".tmp/{feature}/question.md"
+    context: "For {feature}, write to .tmp/{feature}/question.md: the single question, why the estimate depends on it, what evidence would answer it and the time box."
+    success_criteria:
+      - "there is exactly one question"
+      - "the evidence that would answer it is named"
+  - name: investigate
+    archetype: investigate
+    description: "Find the answer with evidence"
+    inputs_from: question
+    write_set:
+      - ".tmp/{feature}/investigate.md"
+    context: "Answer the question in .tmp/{feature}/question.md. Run experiments where reading is not enough. Write the answer and its evidence to .tmp/{feature}/investigate.md."
+    success_criteria:
+      - "the question is answered, or why it cannot be is stated"
+      - "the answer cites what was run or read"
+  - name: tracker
+    archetype: tracker
+    description: "Record the answer on the issue"
+    inputs_from: investigate
+    context: "Record the answer on the issue for {feature}. Read .tmp/{feature}/investigate.md. The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"

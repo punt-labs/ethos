@@ -1,0 +1,40 @@
+name: design
+description: "Write a decision record or specification, critique it and rule on it"
+when: "Architecture or a state machine is undecided"
+ends_with: "An accepted decision record or specification, and issues to build it"
+stages:
+  - name: design
+    archetype: write
+    description: "Write the decision record or specification"
+    write_set:
+      - "{target}"
+    context: "Write the design for {feature} in {target}: the problem, the chosen approach, the alternatives rejected and why. Specify a state machine formally."
+    success_criteria:
+      - "covers the problem, the chosen approach and the rejected alternatives"
+      - "names how the design will be verified"
+  - name: critique
+    archetype: review
+    description: "Review the design"
+    inputs_from: design
+    write_set:
+      - ".tmp/{feature}/critique.md"
+    context: "Review the design for {feature}: {target} against the code it describes. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
+    success_criteria:
+      - "every finding has a severity and a file:line or section reference"
+      - "the findings end with a verdict: accept, or what must change"
+  - name: decide
+    archetype: decide
+    description: "A person rules on whether to accept the design"
+    inputs_from: critique
+    context: "Prepare the ruling on whether to accept the design for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    success_criteria:
+      - "the question, the options and a recommendation were put to the person"
+      - "the person's answer is quoted in the mission result"
+  - name: tracker
+    archetype: tracker
+    description: "Create the issues that build the accepted design"
+    inputs_from: decide
+    context: "Create the issues that build the accepted design for {feature}. Read {target} and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"

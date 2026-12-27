@@ -1,0 +1,48 @@
+name: document
+description: "Write documentation, review it and merge it"
+when: "Prose only"
+ends_with: "Merged documentation"
+stages:
+  - name: open
+    archetype: git
+    description: "Claim the issue and open the branch"
+    context: "Start work on {feature}. Read the issue and mark it in progress in the tracker. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no files."
+    success_criteria:
+      - "the branch exists and its name is in the mission result"
+      - "the issue is marked in progress"
+  - name: write
+    archetype: write
+    description: "Write the documentation"
+    inputs_from: open
+    write_set:
+      - "{target}"
+    context: "Write the documentation for {feature} in {target}. Check every statement and command against the code or by running it. Commit on the branch."
+    success_criteria:
+      - "every command shown has been run"
+      - "the text describes what the code does now"
+  - name: review
+    archetype: review
+    description: "Review the documentation"
+    inputs_from: write
+    write_set:
+      - ".tmp/{feature}/review.md"
+    context: "Review the documentation for {feature}: {target} against the code. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files."
+    success_criteria:
+      - "every finding has a severity and a file:line or section reference"
+      - "the findings end with a verdict: accept, or what must change"
+  - name: pr
+    archetype: git
+    description: "Open the pull request and clear its review"
+    inputs_from: review
+    context: "Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check, following the repository's review rules. Do not merge."
+    success_criteria:
+      - "the pull request link is in the mission result"
+      - "checks pass and every review thread is answered and resolved"
+  - name: land
+    archetype: git
+    description: "Merge, verify and close the issue"
+    inputs_from: pr
+    context: "Merge the pull request for {feature} following the repository's merge rules. Verify the merge commit is on the default branch, delete the branch, and close the issue."
+    success_criteria:
+      - "the merge commit is named in the mission result and is on the default branch"
+      - "the issue is closed"

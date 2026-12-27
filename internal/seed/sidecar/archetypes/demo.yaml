@@ -1,0 +1,10 @@
+name: demo
+description: "Demo mission — output is what the real entry point printed, with the tested commit"
+budget_default:
+  rounds: 1
+  reflection_after_each: true
+allow_empty_write_set: true
+required_fields:
+  - context
+write_set_constraints: []
+extract_into_constraints: []

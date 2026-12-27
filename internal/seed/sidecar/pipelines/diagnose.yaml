@@ -1,0 +1,68 @@
+name: diagnose
+description: "Find a bug's cause, then fix, demo and merge"
+when: "A bug whose cause is unknown"
+ends_with: "The cause recorded, the fix merged, the issue closed"
+stages:
+  - name: open
+    archetype: git
+    description: "Claim the issue and open the branch"
+    context: "Start work on {feature}. Read the issue and mark it in progress in the tracker. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no files."
+    success_criteria:
+      - "the branch exists and its name is in the mission result"
+      - "the issue is marked in progress"
+  - name: investigate
+    archetype: investigate
+    description: "Reproduce the bug and find its cause"
+    inputs_from: open
+    write_set:
+      - ".tmp/{feature}/cause.md"
+    context: "Reproduce {feature} and find its cause, with evidence rather than theory. Write the reproduction, the cause and other places the same mistake occurs to .tmp/{feature}/cause.md."
+    success_criteria:
+      - "the bug is reproduced, or why it cannot be is stated"
+      - "the cause is supported by evidence"
+      - "other places with the same mistake are listed"
+  - name: implement
+    archetype: implement
+    description: "Write the failing test, then the code"
+    inputs_from: investigate
+    write_set:
+      - "{target}"
+    context: "Fix {feature} in {target}, using the cause in .tmp/{feature}/cause.md. First write a regression test that fails on the unfixed code. Fix the other places listed there too. Commit on the branch."
+    success_criteria:
+      - "a test failed before the change and passes after it; both outputs are recorded"
+      - "the repository's checks pass"
+  - name: review
+    archetype: review
+    description: "Review the change"
+    inputs_from: implement
+    write_set:
+      - ".tmp/{feature}/review.md"
+    context: "Review the change for {feature}: the diff of the branch against the default branch, in {target}. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files."
+    success_criteria:
+      - "every finding has a severity and a file:line or section reference"
+      - "the findings end with a verdict: accept, or what must change"
+  - name: demo
+    archetype: demo
+    description: "Run the change through its real entry point"
+    inputs_from: review
+    context: "Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
+    success_criteria:
+      - "the tested commit is recorded"
+      - "each command run and its actual output are recorded"
+      - "any difference from the expected behaviour is reported"
+  - name: pr
+    archetype: git
+    description: "Open the pull request and clear its review"
+    inputs_from: demo
+    context: "Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check, following the repository's review rules. Do not merge."
+    success_criteria:
+      - "the pull request link is in the mission result"
+      - "checks pass and every review thread is answered and resolved"
+  - name: land
+    archetype: git
+    description: "Merge, verify and close the issue"
+    inputs_from: pr
+    context: "Merge the pull request for {feature} following the repository's merge rules. Verify the merge commit is on the default branch, delete the branch, and close the issue."
+    success_criteria:
+      - "the merge commit is named in the mission result and is on the default branch"
+      - "the issue is closed"

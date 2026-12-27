@@ -1445,80 +1445,78 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 	archetypes := NewArchetypeStore("", root)
 	now := time.Date(2026, 4, 13, 10, 0, 0, 0, time.UTC)
 
-	allNames := []string{
-		"quick", "standard", "full", "product",
-		"formal", "docs", "coe", "coverage",
+	names, err := pipelines.List()
+	if err != nil {
+		t.Fatalf("List: %v", err)
 	}
-
-	for _, name := range allNames {
-		t.Run(name, func(t *testing.T) {
-			p, err := pipelines.Load(name)
-			if err != nil {
-				t.Fatalf("Load(%q): %v", name, err)
-			}
-
-			vars := map[string]string{
-				"feature": "test-feature",
-				"target":  "internal/foo/",
-			}
-			opts := InstantiateOptions{
-				Vars:       vars,
-				Leader:     "claude",
-				Worker:     "bwk",
-				Evaluator:  "djb",
-				Now:        now,
-				Archetypes: archetypes,
-			}
-
-			contracts, err := Instantiate(p, opts)
-			if err != nil {
-				t.Fatalf("Instantiate(%q): %v", name, err)
-			}
-			if len(contracts) != len(p.Stages) {
-				t.Fatalf("got %d contracts, want %d", len(contracts), len(p.Stages))
-			}
-
-			patchPlaceholderIDs(contracts, now)
-
-			for i, c := range contracts {
-				if err := c.Validate(); err != nil {
-					t.Errorf("stage %d (%s) Validate: %v", i, p.Stages[i].Name, err)
+	if len(names) != 12 {
+		t.Fatalf("got %d built-in pipelines, want 12: %v", len(names), names)
+	}
+	// A file and a directory target are equally good to every stage.
+	targets := []string{"internal/foo/", "internal/foo", "internal/foo/foo.go"}
+	for _, name := range names {
+		for _, target := range targets {
+			t.Run(name+"/"+target, func(t *testing.T) {
+				p, err := pipelines.Load(name)
+				if err != nil {
+					t.Fatalf("Load(%q): %v", name, err)
 				}
-			}
+				contracts, err := Instantiate(p, InstantiateOptions{
+					Vars:       map[string]string{"feature": "test-feature", "target": target},
+					Leader:     "claude",
+					Worker:     "bwk",
+					Evaluator:  "djb",
+					Now:        now,
+					Archetypes: archetypes,
+				})
+				if err != nil {
+					t.Fatalf("Instantiate(%q): %v", name, err)
+				}
+				if len(contracts) != len(p.Stages) {
+					t.Fatalf("got %d contracts, want %d", len(contracts), len(p.Stages))
+				}
 
-			// Lint should not fire H10 (pipeline selector) on
-			// pipeline-instantiated contracts — Pipeline is set.
-			for i, c := range contracts {
-				ws := Lint(c)
-				for _, w := range ws {
-					if w.Field == "pipeline" {
-						t.Errorf("stage %d (%s) Lint: unexpected pipeline warning: %s",
-							i, p.Stages[i].Name, w.Message)
+				patchPlaceholderIDs(contracts, now)
+
+				for i, c := range contracts {
+					a, err := archetypes.Load(c.Type)
+					if err != nil {
+						t.Fatalf("stage %d (%s): %v", i, p.Stages[i].Name, err)
+					}
+					if err := c.ValidateWithArchetype(a); err != nil {
+						t.Errorf("stage %d (%s) Validate: %v", i, p.Stages[i].Name, err)
+					}
+					if err := enforceArchetypeConstraints(c, a); err != nil {
+						t.Errorf("stage %d (%s) constraints: %v", i, p.Stages[i].Name, err)
+					}
+					// Lint should not fire H10 (pipeline selector) on
+					// pipeline-instantiated contracts — Pipeline is set.
+					for _, w := range Lint(c) {
+						if w.Field == "pipeline" {
+							t.Errorf("stage %d (%s) Lint: unexpected pipeline warning: %s",
+								i, p.Stages[i].Name, w.Message)
+						}
 					}
 				}
-			}
-		})
+			})
+		}
 	}
 
-	// Pipelines with code-touching stages require {target}.
-	targetPipelines := []string{
-		"quick", "standard", "full", "product", "formal", "coe", "coverage",
-	}
-	for _, name := range targetPipelines {
+	// A template that writes to {target} refuses to instantiate without it.
+	for _, name := range []string{"conceive", "prototype", "design", "build", "diagnose", "document", "release"} {
 		t.Run(name+"/missing-target", func(t *testing.T) {
 			p, err := pipelines.Load(name)
 			if err != nil {
 				t.Fatalf("Load(%q): %v", name, err)
 			}
-			opts := InstantiateOptions{
+			_, err = Instantiate(p, InstantiateOptions{
 				Vars:       map[string]string{"feature": "test-feature"},
 				Leader:     "claude",
 				Worker:     "bwk",
 				Evaluator:  "djb",
 				Now:        now,
 				Archetypes: archetypes,
-			}
-			_, err = Instantiate(p, opts)
+			})
 			if err == nil {
 				t.Fatal("expected error for missing {target}")
 			}
@@ -1527,32 +1525,6 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 			}
 		})
 	}
-
-	// docs pipeline only needs {feature} — no {target} variable.
-	t.Run("docs/feature-only", func(t *testing.T) {
-		p, err := pipelines.Load("docs")
-		if err != nil {
-			t.Fatalf("Load(docs): %v", err)
-		}
-		opts := InstantiateOptions{
-			Vars:       map[string]string{"feature": "test-feature"},
-			Leader:     "claude",
-			Worker:     "bwk",
-			Evaluator:  "djb",
-			Now:        now,
-			Archetypes: archetypes,
-		}
-		contracts, err := Instantiate(p, opts)
-		if err != nil {
-			t.Fatalf("Instantiate(docs) with feature-only: %v", err)
-		}
-		patchPlaceholderIDs(contracts, now)
-		for i, c := range contracts {
-			if err := c.Validate(); err != nil {
-				t.Errorf("stage %d Validate: %v", i, err)
-			}
-		}
-	})
 }
 
 const underscoredPipelineYAML = `name: %s

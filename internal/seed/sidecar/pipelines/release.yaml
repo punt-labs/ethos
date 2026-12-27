@@ -1,0 +1,40 @@
+name: release
+description: "Scope, note and publish a release"
+when: "A milestone is complete"
+ends_with: "A published release and its issues closed"
+stages:
+  - name: scope
+    archetype: investigate
+    description: "List what the release contains"
+    write_set:
+      - ".tmp/{feature}/scope.md"
+    context: "For release {feature}, list the changes on the default branch since the last release and the issues they close. Write the list, and anything unfinished, to .tmp/{feature}/scope.md."
+    success_criteria:
+      - "every change since the last release is listed"
+      - "unfinished milestone issues are named"
+  - name: notes
+    archetype: write
+    description: "Write the release notes"
+    inputs_from: scope
+    write_set:
+      - "{target}"
+    context: "Write the release notes for {feature} in {target} from .tmp/{feature}/scope.md. Say what changes for a user. Commit and merge them before the release is cut."
+    success_criteria:
+      - "every user-visible change is described"
+      - "breaking changes come first"
+  - name: release
+    archetype: git
+    description: "Publish the release"
+    inputs_from: notes
+    context: "Publish release {feature} by the repository's release procedure, with the notes in {target}. Then install the published artifact and run it."
+    success_criteria:
+      - "the tag and the release link are in the mission result"
+      - "the published artifact was installed and its output recorded"
+  - name: tracker
+    archetype: tracker
+    description: "Close the released issues"
+    inputs_from: release
+    context: "Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"

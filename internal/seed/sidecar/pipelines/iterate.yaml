@@ -1,0 +1,50 @@
+name: iterate
+description: "Close the last iteration and prepare the next"
+when: "An iteration boundary"
+ends_with: "The last iteration closed and the next one's issues ready"
+stages:
+  - name: close
+    archetype: investigate
+    description: "Account for the last iteration"
+    write_set:
+      - ".tmp/{feature}/close.md"
+    context: "For iteration {feature}, check each of its issues against the default branch: done, not done or dropped. Write the account to .tmp/{feature}/close.md."
+    success_criteria:
+      - "every issue in the iteration is accounted for"
+      - "each done issue names its evidence"
+  - name: propose
+    archetype: write
+    description: "Propose the next iteration"
+    inputs_from: close
+    write_set:
+      - ".tmp/{feature}/propose.md"
+    context: "Using .tmp/{feature}/close.md and the ranked backlog, write the proposed goal and issues for the next iteration to .tmp/{feature}/propose.md."
+    success_criteria:
+      - "there is one goal"
+      - "each proposed issue says how it serves the goal"
+  - name: decide
+    archetype: decide
+    description: "A person rules on the next iteration's goal and issues"
+    inputs_from: propose
+    context: "Prepare the ruling on the next iteration's goal and issues for {feature}. Read .tmp/{feature}/close.md and .tmp/{feature}/propose.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    success_criteria:
+      - "the question, the options and a recommendation were put to the person"
+      - "the person's answer is quoted in the mission result"
+  - name: split
+    archetype: write
+    description: "Split the approved work into ready tasks"
+    inputs_from: decide
+    write_set:
+      - ".tmp/{feature}/split.md"
+    context: "Split the approved issues into tasks one worker can finish. Read .tmp/{feature}/propose.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). Write each task's acceptance criteria and dependencies to .tmp/{feature}/split.md."
+    success_criteria:
+      - "each task has acceptance criteria"
+      - "dependencies between tasks are named"
+  - name: tracker
+    archetype: tracker
+    description: "Close the last iteration and create the next one's issues"
+    inputs_from: split
+    context: "Close the last iteration and create the next one's issues for {feature}. Read .tmp/{feature}/close.md and .tmp/{feature}/split.md. The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"

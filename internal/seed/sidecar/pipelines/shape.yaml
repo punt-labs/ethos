@@ -1,0 +1,30 @@
+name: shape
+description: "Turn a thin issue into a story with acceptance criteria and an estimate"
+when: "An issue lacks acceptance criteria or an estimate"
+ends_with: "An issue with a story, criteria and an estimate"
+stages:
+  - name: story
+    archetype: write
+    description: "Write the story, criteria and estimate"
+    write_set:
+      - ".tmp/{feature}/story.md"
+    context: "Read the issue for {feature} and the code it concerns. Write to .tmp/{feature}/story.md: the user story, testable acceptance criteria, what is out of scope, an estimate and its basis."
+    success_criteria:
+      - "each acceptance criterion can be checked by running something"
+      - "the estimate states its basis"
+  - name: decide
+    archetype: decide
+    description: "A person rules on the story, criteria and estimate"
+    inputs_from: story
+    context: "Prepare the ruling on the story, criteria and estimate for {feature}. Read .tmp/{feature}/story.md. Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    success_criteria:
+      - "the question, the options and a recommendation were put to the person"
+      - "the person's answer is quoted in the mission result"
+  - name: tracker
+    archetype: tracker
+    description: "Update the issue with the approved story, criteria and estimate"
+    inputs_from: decide
+    context: "Update the issue with the approved story, criteria and estimate for {feature}. Read .tmp/{feature}/story.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"

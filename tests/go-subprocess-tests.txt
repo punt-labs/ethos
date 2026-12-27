@@ -1382,6 +1382,7 @@ internal/hook TestSubagentStart_WorkerSpawnNotMisboundAsOtherMissionVerifier
 internal/hook TestSubprocess_AuditLog
 internal/hook TestSubprocess_OpenPipe
 internal/hook TestSubprocess_PreCompact
+internal/hook TestSubprocess_RetiredMissionTypes
 internal/hook TestSubprocess_SessionEnd
 internal/hook TestSubprocess_SessionStart
 internal/hook TestSubprocess_SubagentStart

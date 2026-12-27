@@ -1,0 +1,28 @@
+name: accept
+description: "Show each acceptance criterion met, then close or reopen the story"
+when: "A story's tasks have all landed"
+ends_with: "Each acceptance criterion shown met, and the story closed or reopened"
+stages:
+  - name: evidence
+    archetype: demo
+    description: "Show each acceptance criterion through the real entry point"
+    context: "For story {feature}, run each acceptance criterion through the real entry point on the default branch. Put the commit, each command, its actual output and met or not met in the mission result. Change no files."
+    success_criteria:
+      - "every acceptance criterion has a command and its actual output"
+      - "each is marked met or not met"
+  - name: decide
+    archetype: decide
+    description: "A person rules on whether the story is accepted"
+    inputs_from: evidence
+    context: "Prepare the ruling on whether the story is accepted for {feature}. Read the evidence in the result of the evidence mission this one depends on (ethos mission results <id>). Put one question to the person, with the options and your recommendation first, then wait for the answer. Do not decide for them. Change no files."
+    success_criteria:
+      - "the question, the options and a recommendation were put to the person"
+      - "the person's answer is quoted in the mission result"
+  - name: tracker
+    archetype: tracker
+    description: "Close the story, or reopen it with what is missing"
+    inputs_from: decide
+    context: "Close the story, or reopen it with what is missing for {feature}. Read the ruling in the result of the decide mission this one depends on (ethos mission results <id>). The issue tracker this repository uses is named by the tracker line in .punt-labs/ethos.yaml; if there is no such line, ask which tracker to use. List every proposed change, get one approval for the list, then make the writes. Change no repository files."
+    success_criteria:
+      - "the proposed changes were listed and approved before any write"
+      - "each written issue is named in the mission result by identifier and title"
