@@ -1,5 +1,5 @@
 schema_version: 1
-branch_head: 64be0c7016a4bd3790fd551fc370401966af880a
+branch_head: ee9c1502e8923e30d0e3edf996afbd446f31da03
 base: 8bbece9f1709d4fc80e3bdc590eacfd9b3655b2e
 missions:
     - m-2026-12-27-017
@@ -459,7 +459,7 @@ sources:
             line: 37
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: plugin/commands/pipeline-dev.md
-      blob: 4725f1260afc4cf8a9c734670a1cd87a8306134f
+      blob: 4e6b7b3777bf8ca8d161d210255a419add4278d6
       ranges:
         - start: 1
           end: 1
@@ -897,9 +897,9 @@ sources:
           end: 55
           candidates: []
           evidence:
-            commit: 25ff5539f5541b621d5452fb2d6ce2d5a0bc5d4d
+            commit: ee9c1502e8923e30d0e3edf996afbd446f31da03
             path: plugin/commands/pipeline-dev.md
-            line: 49
+            line: 55
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 56
           end: 56
@@ -910,7 +910,7 @@ sources:
             line: 56
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: plugin/commands/pipeline.md
-      blob: 6ac624d59b11ca211316acfe45f6b50784d4cc57
+      blob: 709075d0b8f28c312e6e7f1927b46ea362373f97
       ranges:
         - start: 1
           end: 1
@@ -1348,9 +1348,9 @@ sources:
           end: 55
           candidates: []
           evidence:
-            commit: 25ff5539f5541b621d5452fb2d6ce2d5a0bc5d4d
+            commit: ee9c1502e8923e30d0e3edf996afbd446f31da03
             path: plugin/commands/pipeline.md
-            line: 49
+            line: 55
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 56
           end: 56
