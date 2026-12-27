@@ -1,0 +1,32 @@
+mission_id: m-2026-12-27-015
+status: closed
+type: implement
+created_at: "2026-12-27T20:59:46Z"
+updated_at: "2026-12-27T21:39:56Z"
+closed_at: "2026-12-27T21:39:56Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-27T20:59:46Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2682
+write_set:
+    - internal/resolve/resolve.go
+    - internal/resolve/resolve_test.go
+success_criteria:
+    - RepoConfig in internal/resolve/resolve.go carries the Tracker field (yaml `tracker`)
+    - go test ./internal/resolve passes
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Companion to m-2026-12-27-011, same worktree (<repo>/.claude/worktrees/w1-tracker) and branch. The leader's write set for that mission missed the file that defines RepoConfig. This mission covers that one file and its test so the Tracker field can be committed and reported. Same rules as m-2026-12-27-011.
+pipeline: quick-2026-12-27-fdc66d
+depends_on:
+    - m-2026-12-27-011

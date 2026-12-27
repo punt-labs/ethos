@@ -1,0 +1,54 @@
+results:
+    - mission: m-2026-12-27-011
+      round: 1
+      created_at: "2026-12-27T21:06:44Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: internal/resolve/config.go
+          added: 43
+          removed: 1
+        - path: internal/resolve/config_test.go
+          added: 48
+          removed: 0
+        - path: internal/schema/registry.go
+          added: 1
+          removed: 0
+        - path: internal/schema/schema_test.go
+          added: 20
+          removed: 0
+        - path: cmd/ethos/tracker_config_test.go
+          added: 43
+          removed: 0
+        - path: internal/enable/guide/CLAUDE.md
+          added: 9
+          removed: 0
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 9
+          removed: 0
+        - path: docs/team-setup.md
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'before the change: internal/resolve tests fail to build, cfg.Tracker undefined'
+          status: fail
+        - name: 'before the change: TrackerConfigLine multi-line, number and list cases exit 0 with empty stderr'
+          status: fail
+        - name: go test -count=1 ./internal/resolve ./internal/schema ./cmd/ethos
+          status: pass
+        - name: go test -count=1 ./internal/enable/... ./cmd/validate-content
+          status: pass
+        - name: go run ./cmd/validate-content
+          status: pass
+        - name: go vet on touched packages and gofmt -l
+          status: pass
+        - name: 'make check, make lint, make docs on this worktree: not run by the worker'
+          status: skip
+      open_questions:
+        - 'make check has not run: auto mode denied the worker''s attempt; the leader runs make lint and make docs'
+      prose: |
+        Commits: c52cb502, 0a8db1cf (resolve.go, mission m-2026-12-27-015), 54019b76, 39b6500f.
+        The verdict rests on targeted tests. The success criterion "make check passes" is unverified.
+        The RepoConfig schema has no CLI command that prints it, so its listing is tested
+        in internal/schema only.

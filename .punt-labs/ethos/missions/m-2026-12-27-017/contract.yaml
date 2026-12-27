@@ -1,0 +1,32 @@
+mission_id: m-2026-12-27-017
+status: closed
+type: implement
+created_at: "2026-12-27T21:53:18Z"
+updated_at: "2026-12-27T22:37:50Z"
+closed_at: "2026-12-27T22:37:50Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T21:53:18Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2683
+write_set:
+    - plugin/commands/**
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement pipeline-slash-command in plugin/commands/**
+
+    Worktree <repo>/.claude/worktrees/w1-command, branch feat/pipeline-slash-command. Add the user-facing slash command /ethos:pipeline as plugin/commands/pipeline.md and plugin/commands/pipeline-dev.md, following the team.md and team-dev.md pair. Subcommands: start <name> [ticket] (instantiate the template through the pipeline MCP tool: dry run first, show the plan, then create), list, show <name>, pick (read each template's when line from pipeline list and recommend the one that fits what the user describes). No status or next subcommand; those come later. Templates are data, so the command never hard-codes template names. Update internal/plugincommand, test/ and scripts/ tests that enumerate command files, and docs that list slash commands. Failing test first; record failing and passing output. First commit within 30 minutes. Do not edit CHANGELOG.md. Do not run make check even if a stop hook asks; the leader runs it. One plain command per Bash call: no bash -c, &&, ||, ;, pipes, $(), loops or redirects; use git -C and go -C. Commit explicit paths; do not push.
+pipeline: quick-2026-12-27-5f01d8

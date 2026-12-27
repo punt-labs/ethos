@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
+	"github.com/punt-labs/ethos/v4/internal/team"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -162,6 +164,57 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.NotEmpty(t, result.Deployed)
 	assert.Empty(t, result.Skipped)
 	assert.Empty(t, result.Errors)
+}
+
+// TestSeedFoundationTeam pins the seats of the seeded foundation team and
+// loads each one from the bundle alone: the role, the identity, and every
+// attribute the identity names must ship together.
+func TestSeedFoundationTeam(t *testing.T) {
+	dest := t.TempDir()
+	_, err := Seed(dest, t.TempDir(), false)
+	require.NoError(t, err)
+
+	bundle := filepath.Join(dest, "bundles", "foundation")
+	identities, roles := identity.NewStore(bundle), role.NewStore(bundle)
+	tm, err := team.NewStore(bundle).Load("foundation")
+	require.NoError(t, err)
+	require.NoError(t, team.Validate(tm, identities.Exists, roles.Exists))
+
+	assert.ElementsMatch(t, []team.Member{
+		{Identity: "foundation-ceo", Role: "ceo"},
+		{Identity: "foundation-coo", Role: "coo"},
+		{Identity: "foundation-product", Role: "product"},
+		{Identity: "foundation-designer", Role: "designer"},
+		{Identity: "foundation-architect", Role: "architect"},
+		{Identity: "foundation-implementer", Role: "implementer"},
+		{Identity: "foundation-reviewer", Role: "reviewer"},
+		{Identity: "foundation-security", Role: "security-reviewer"},
+	}, tm.Members)
+
+	assert.Contains(t, tm.Collaborations,
+		team.Collaboration{From: "designer", To: "product", Type: "collaborates_with"})
+
+	for _, m := range tm.Members {
+		t.Run(m.Role, func(t *testing.T) {
+			r, err := roles.Load(m.Role)
+			require.NoError(t, err)
+			assert.NotEmpty(t, r.Responsibilities)
+			assert.NotEmpty(t, r.Tools)
+
+			id, err := identities.Load(m.Identity)
+			require.NoError(t, err)
+			assert.Empty(t, id.Warnings, "every attribute must resolve inside the bundle")
+
+			if m.Role != "ceo" {
+				to := "coo"
+				if m.Role == "coo" {
+					to = "ceo"
+				}
+				assert.Contains(t, tm.Collaborations,
+					team.Collaboration{From: m.Role, To: to, Type: "reports_to"})
+			}
+		})
+	}
 }
 
 // TestSeedNoClobber pins the untracked no-clobber contract: a non-empty file

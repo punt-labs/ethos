@@ -270,7 +270,9 @@ Emits a JSON object summarizing what was created:
   "bundle": "foundation",
   "agent_files": [
     ".claude/agents/foundation-architect.md",
+    ".claude/agents/foundation-designer.md",
     ".claude/agents/foundation-implementer.md",
+    ".claude/agents/foundation-product.md",
     ".claude/agents/foundation-reviewer.md",
     ".claude/agents/foundation-security.md"
   ],
@@ -355,11 +357,15 @@ bundles/foundation/
   identities/
     foundation-ceo.yaml
     foundation-coo.yaml
+    foundation-product.yaml
+    foundation-designer.yaml
     foundation-architect.yaml
     foundation-implementer.yaml
     foundation-reviewer.yaml
     foundation-security.yaml
   personalities/
+    foundation-product.md
+    foundation-designer.md
     foundation-architect.md
     foundation-implementer.md
     foundation-reviewer.md
@@ -370,6 +376,8 @@ bundles/foundation/
   roles/
     ceo.yaml
     coo.yaml
+    product.yaml
+    designer.yaml
     architect.yaml
     implementer.yaml
     reviewer.yaml
@@ -377,6 +385,8 @@ bundles/foundation/
   talents/
     code-review.md
     engineering.md
+    interface-design.md
+    product-management.md
     security.md
   teams/
     foundation.yaml
@@ -411,6 +421,30 @@ personality: foundation-architect
 writing_style: foundation-clear
 talents:
   - engineering
+```
+
+`foundation-product.yaml`:
+
+```yaml
+name: Product Lead
+handle: foundation-product
+kind: agent
+personality: foundation-product
+writing_style: foundation-clear
+talents:
+  - product-management
+```
+
+`foundation-designer.yaml`:
+
+```yaml
+name: Designer
+handle: foundation-designer
+kind: agent
+personality: foundation-designer
+writing_style: foundation-clear
+talents:
+  - interface-design
 ```
 
 `foundation-architect.yaml`:
@@ -463,12 +497,12 @@ talents:
   - security
 ```
 
-Naming convention: `foundation-<role>`. Single-word agent names (Architect, Implementer)
+Naming convention: `foundation-<role>`. Functional agent names (Architect, Product Lead)
 -- no themed names. Foundation is utilitarian.
 
 ### Roles
 
-Six roles: two leadership roles plus four specialists. Leadership roles
+Eight roles: two leadership roles plus six specialists. Leadership roles
 carry no `output_format` — they direct and delegate, they do not emit
 FINDINGS (DES-064).
 
@@ -497,6 +531,46 @@ tools:
   - Grep
   - Glob
   - Bash
+```
+
+`product.yaml`:
+
+```yaml
+name: product
+responsibilities:
+  - problem definition and measurable outcomes
+  - PR/FAQ, user stories, and acceptance criteria
+  - backlog ranking with a stated reason for the order
+  - check finished work against the acceptance criteria
+permissions:
+  - write-docs
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
+```
+
+`designer.yaml`:
+
+```yaml
+name: designer
+responsibilities:
+  - working prototypes of how the product looks and behaves
+  - design critique against the user's task
+  - screenshots, approved by the owner, as the specification
+  - compare finished screens with the approved screenshots
+permissions:
+  - edit-code
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
 ```
 
 `architect.yaml`:
@@ -572,7 +646,9 @@ tools:
 
 Reviewer and security-reviewer have no Write/Edit tools. They
 report findings; they do not fix code. Security-reviewer gets Bash
-for running scanning tools.
+for running scanning tools. Product and designer have Write/Edit:
+product writes the PR/FAQ, stories, and acceptance criteria, and
+designer builds prototypes and captures screenshots.
 
 ### Team Definition
 
@@ -585,6 +661,10 @@ members:
     role: ceo
   - identity: foundation-coo
     role: coo
+  - identity: foundation-product
+    role: product
+  - identity: foundation-designer
+    role: designer
   - identity: foundation-architect
     role: architect
   - identity: foundation-implementer
@@ -597,6 +677,15 @@ collaborations:
   - from: coo
     to: ceo
     type: reports_to
+  - from: product
+    to: coo
+    type: reports_to
+  - from: designer
+    to: coo
+    type: reports_to
+  - from: designer
+    to: product
+    type: collaborates_with
   - from: architect
     to: coo
     type: reports_to
@@ -612,9 +701,10 @@ collaborations:
 ```
 
 The COO is the hub. The CEO (human owner) is the apex; the COO
-(`claude`) runs execution, and architect, implementer, reviewer, and
-security all report to the COO (DES-064). No product lead, no QA
-engineer. Six seats, five edges.
+(`claude`) runs execution, and product, designer, architect,
+implementer, reviewer, and security all report to the COO (DES-064).
+Designer also collaborates with product. No QA engineer. Eight seats,
+eight edges.
 
 ### Personalities
 
@@ -642,16 +732,17 @@ without philosophy.
 Two writing styles:
 
 `foundation-clear.md`: Direct, minimal, data-over-adjectives.
-Used by architect and implementer.
+Used by the COO, product, designer, architect, and implementer.
 
 `foundation-reviewer.md`: Finding-oriented -- severity, file:line,
 one sentence per finding. Used by reviewer and security-reviewer.
 
 ### Talents
 
-Three talent files: `engineering.md`, `code-review.md`, and
-`security.md`. These reference the corresponding global talents
-from seed but can be overridden per-bundle.
+Five talent files. `engineering.md`, `code-review.md`, and
+`security.md` reference the corresponding global talents from seed but
+can be overridden per-bundle. `product-management.md` and
+`interface-design.md` ship only in this bundle.
 
 ### Pipeline Templates
 

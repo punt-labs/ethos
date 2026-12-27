@@ -1,0 +1,36 @@
+mission_id: m-2026-12-27-016
+status: closed
+type: design
+created_at: "2026-12-27T21:05:39Z"
+updated_at: "2026-12-27T22:05:30Z"
+closed_at: "2026-12-27T22:05:30Z"
+leader: claude
+worker: mcg
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-27T21:05:39Z"
+    hash: 4f19e7af8f9ecc8b31e4795d2db5b96c849831ddf97772ed2319d6eacef57590
+inputs:
+    ticket: PL-2684
+write_set:
+    - docs/ETHOS-SETUP.md
+    - internal/enable/setup/ETHOS-SETUP.md
+    - .punt-labs/ethos/ETHOS-SETUP.md
+    - docs/prfaq-onboarding.md
+success_criteria:
+    - The setup guide and its two synced copies describe the foundation team with its product and designer seats
+    - docs/prfaq-onboarding.md states the current roster
+    - go run ./cmd/validate-content passes (embed sync)
+    - make docs reports 0 issues
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Companion to m-2026-12-27-013, same worktree (<repo>/.claude/worktrees/w1-roles) and branch. These documents still state the old foundation roster. Correct them to the roster as it is now. Leave docs/ETHOS-ROADMAP.md alone. docs/agent-guide.md line 1304 is claimed by another open mission; the leader fixes it at merge. Same rules as m-2026-12-27-013.
+pipeline: quick-2026-12-27-1ba859
+depends_on:
+    - m-2026-12-27-013

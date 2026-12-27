@@ -17,8 +17,9 @@ up the repo config, and activates the team. The next time Claude Code
 starts, the agent knows who it is, who you are, and how to delegate.
 
 Ethos ships a new **foundation** bundle. Foundation
-is a general-purpose team of 4 specialists (foundation-architect,
-foundation-implementer, foundation-reviewer, foundation-security)
+is a general-purpose team of 6 specialists (foundation-product,
+foundation-designer, foundation-architect, foundation-implementer,
+foundation-reviewer, foundation-security)
 under a leadership pair: setup makes **you the CEO and `claude` the
 COO**, and every specialist reports to the COO (DES-064). It uses the
 global pipeline templates (`build`, `diagnose`, `conceive` and others) and works for any
@@ -55,13 +56,15 @@ One command. No YAML editing. No reading docs first.
 ### 2. What is the foundation bundle?
 
 **Foundation** is a general-purpose team designed to work on any
-codebase: you (CEO) and `claude` (COO) lead 4 specialists, each
+codebase: you (CEO) and `claude` (COO) lead 6 specialists, each
 reporting to the COO (DES-064):
 
 | Agent | Role | What it does |
 |-------|------|-------------|
 | you | ceo | Owns direction and outcomes (the human) |
 | claude | coo | Runs execution; specialists report here |
+| product | product | Defines the problem, outcome, and acceptance criteria |
+| designer | designer | Prototypes how it looks and behaves |
 | architect | architect | Reviews designs, evaluates tradeoffs |
 | implementer | implementer | Writes code, runs tests |
 | reviewer | reviewer | Reviews code, reports findings |
@@ -120,9 +123,10 @@ you set `active_bundle` in your config.
 ### 7. What languages and project types does the foundation bundle support?
 
 All of them. Foundation agents use language-agnostic roles and
-starter talents (code-review, engineering, security). The implementer
-role has no language-specific tools restricted -- it uses Read, Write,
-Edit, Bash, Grep, and Glob, which work on any codebase.
+starter talents (code-review, engineering, interface-design,
+product-management, security). The implementer role has no
+language-specific tools restricted -- it uses Read, Write, Edit, Bash,
+Grep, and Glob, which work on any codebase.
 
 For language-specific expertise, add talent files. Ethos ships 10
 starter talents including Go, Python, and TypeScript.
@@ -150,11 +154,13 @@ gets installed.
 
 A large team shaped around one working philosophy tells most users
 "this product is not for you" within the first minute. A solo developer
-working on a Django app does not need a product lead or a QA engineer.
+working on a Django app does not need a QA engineer or a release manager.
 
-Foundation is the 80% team: 4 specialists that cover the universal
-delegation patterns (design, build, review, secure) under the same
-CEO/COO leadership. The pipeline templates map to how most developers
+Foundation is the 80% team: 6 specialists that cover the universal
+delegation patterns (define, design, build, review, secure) under the
+same CEO/COO leadership. Product and designer are included because
+someone has to own the problem, and how the result looks and behaves,
+before anyone builds it. The pipeline templates map to how most developers
 already work. Users who want more build their own bundle.
 
 ### 3. How do we measure whether this worked?
@@ -187,7 +193,7 @@ and `GenerateAgentFiles`. No new packages. The foundation bundle is a
 new set of YAML/MD files following the bundle schema. The
 `--solo` flag is a subset of the full flow.
 
-Estimated scope: 1 new CLI command, 1 new embedded bundle (~20
+Estimated scope: 1 new CLI command, 1 new embedded bundle (~30
 files), updates to install.sh and README. The mechanism layer is
 already built -- this is product surface, not infrastructure.
 
@@ -210,7 +216,7 @@ seemed designed for a startup I don't work at. I did none of that.
 
 After the update, I ran `ethos setup` in my repo. It asked my name,
 offered the foundation team, and 40 seconds later
-I had 4 agents with real personalities showing up in my Claude Code
+I had 6 agents with real personalities showing up in my Claude Code
 session. That afternoon I ran `ethos mission pipeline instantiate
 build` on a bug fix and the reviewer agent caught a nil-pointer edge
 case I would have shipped. Total time from zero to catching a real

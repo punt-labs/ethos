@@ -470,6 +470,7 @@ See [Native OpenCode MCP identity pilot](opencode-mcp-identity.md).
 |---------|-------------|
 | `/ethos:enable` | Enable Ethos in this checkout |
 | `/ethos:disable` | Disable Ethos in this checkout |
+| `/ethos:pipeline` | Start work from a pipeline template -- list, show, pick, start |
 | `/ethos:team` | Manage teams -- list, show, create, delete, members, collaborations |
 
 ### Roster Structure
@@ -1319,7 +1320,8 @@ sets one: `docs/**` and `.tmp/**`.
 ## Foundation Starter Team
 
 Ethos ships with the `foundation` starter team: a CEO/COO leadership pair
-plus 4 specialists (architect, implementer, reviewer, security). The COO is
+plus 6 specialists (product, designer, architect, implementer, reviewer,
+security). The COO is
 the hub: every specialist reports to it, and it reports to the CEO
 (DES-064).
 

@@ -1,0 +1,7 @@
+name: Product Lead
+handle: foundation-product
+kind: agent
+personality: foundation-product
+writing_style: foundation-clear
+talents:
+  - product-management
