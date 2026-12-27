@@ -41,12 +41,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request, an updated tracker, a ruling or a release. Six mission types back
   the new stages: `decide`, `demo`, `git`, `prototype`, `tracker` and
   `write`. `ethos seed` deposits them. (PL-2680)
+- The guide `ethos enable` deposits carries a table that maps a situation
+  to the pipeline that fits it: one row per template with a `when` line.
+  A project-scope guide lists the templates the repository and a bundle it
+  carries hold; a personal guide adds the machine's own, unless the
+  repository resolves repo-only. `ethos enable --refresh` rebuilds the
+  table; a plain `ethos enable` leaves it as it is. A template that cannot
+  be read, or whose `name:` differs from its file name, makes the refresh
+  fail and name the file, and the existing guide is kept. (PL-2681)
 
 ### Changed
 
 - The MCP server's startup instructions no longer name any template. They
   point at the `pipeline` tool, which lists the templates the repository
   has. (PL-2680)
+- `ethos mission lint` no longer suggests a pipeline for a contract. The
+  table in the deposited guide and the `pipeline` tool's list are where a
+  template is chosen. (PL-2681)
 
 ### Removed
 
