@@ -383,7 +383,7 @@ bundles/foundation/
 ```
 
 No `pipelines/` directory. Foundation uses the global seed
-pipelines (`standard`, `quick`, `product`) which are already
+pipelines (`build`, `diagnose`, `conceive` and others), which are already
 deployed by `ethos seed`.
 
 ### Identities
@@ -656,15 +656,19 @@ from seed but can be overridden per-bundle.
 ### Pipeline Templates
 
 Foundation does not ship its own pipelines. The global seed
-deploys `standard`, `quick`, and `product` to
+deploys twelve templates (`conceive`, `groom`, `shape`, `prototype`,
+`design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`
+and `release`) to
 `~/.punt-labs/ethos/pipelines/`. These are language-agnostic and
 work with any team structure.
 
 Users invoke them the same way:
 
 ```bash
-ethos mission pipeline instantiate standard \
-  --var feature=auth --var target=internal/auth/
+ethos mission pipeline instantiate build \
+  --var feature=auth --var target=internal/auth/ --ticket PL-1 \
+  --leader claude --worker foundation-implementer \
+  --evaluator foundation-reviewer
 ```
 
 The pipeline's `archetype` fields map to roles via the archetype
