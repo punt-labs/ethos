@@ -5,7 +5,7 @@ description: The identity record shared by humans and agents, the markdown attri
 tags: [identity, attributes, extensions, resolution, whoami]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-b68fdc444c814a9b82482906
     resource: repo://.punt-labs/ethos/CLAUDE.md
@@ -17,9 +17,11 @@ sources:
     resource: repo://internal/identity/identity.go
   - id: openwiki-source-35aa1f122c9704fabb8935fa
     resource: repo://internal/identity/layered.go
+  - id: openwiki-source-a08014527a1db807bd36fb6a
+    resource: repo://internal/identity/overlay_relocate.go
   - id: openwiki-source-b8e5a9529362d2f7297aeb1e
     resource: repo://internal/resolve/resolve.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Identities, attributes and resolution
@@ -87,10 +89,17 @@ view, so a base write cannot copy an overlay value into the committable file.
 For a repository store, overlays live outside the record tree at
 `.punt-labs/local/ethos/identities/<handle>.ext/<namespace>.local.yaml`. Global
 and bundle stores keep the sibling layout. An overlay left beside the base file
-by an older ethos is moved to the local location automatically; when both
-exist with different content, the read fails with `OverlayConflictError`,
-which names paths only, never keys or values. Overlays are not a vault: their
-values can reach model context.
+by an older ethos is moved to the local location automatically by the storage
+upgrade (`RelocateLegacyOverlays`). When both copies exist, the keys only the
+old copy holds are written into the local copy, the local value wins every
+shared key, and the old copy is deleted only after the merged copy is
+confirmed durable. Both copies stay, as a reported residual, when either does
+not parse, when the old copy holds a key or value an extension write would
+refuse, or when the two together exceed the 64-key namespace limit. Until the
+upgrade has dealt with the pair, a read of divergent copies fails with
+`OverlayConflictError`, which names paths only, never keys or values, and a
+local write is refused while the old copy exists. Overlays are not a vault:
+their values can reach model context.
 
 ## Layered loading
 

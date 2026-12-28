@@ -278,7 +278,7 @@ func correctionDetails(c Correction) map[string]any {
 // corrupt event log still yields whatever corrections the readable
 // lines contain, plus one warning string per unreadable line, rather
 // than failing outright. A hard error here would block every caller
-// (CLI `mission show`/`results`, MCP, internal/ui) from reading
+// (CLI `mission show`/`results`, MCP) from reading
 // results.yaml or the contract over a single corrupt log line — the
 // same reasoning LoadEvents itself already applies to every other
 // consumer of the mission log.
@@ -311,16 +311,12 @@ func (s *Store) LoadCorrections(missionID string) ([]Correction, []string, error
 	if err != nil {
 		return nil, nil, err
 	}
-	return CorrectionsFromEvents(missionID, events), warnings, nil
+	return correctionsFromEvents(missionID, events), warnings, nil
 }
 
-// CorrectionsFromEvents extracts every "correct" event out of an
-// already-loaded event slice, in the same on-disk order LoadCorrections
-// returns. Split out so a caller that already paid for one LoadEvents
-// call (internal/ui's handleMission, which also renders the Events
-// section) can derive Corrections from that same slice instead of
-// calling LoadEvents a second time.
-func CorrectionsFromEvents(missionID string, events []Event) []Correction {
+// correctionsFromEvents extracts every "correct" event from events, in
+// their order.
+func correctionsFromEvents(missionID string, events []Event) []Correction {
 	out := []Correction{}
 	for _, e := range events {
 		if e.Event != EventCorrect {

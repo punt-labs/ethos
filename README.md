@@ -98,7 +98,6 @@ ethos doctor
 - **Audit trail** --- every tool call logged with its mission and delegation
 - **Commit trailers** --- `Mission:` and `Delegation:` on each commit, kept
   through squash merges with `ethos provenance`
-- **Local dashboard** --- `ethos ui` browses missions and delegations in a browser
 - **Preconditions** --- block a tool call until a required earlier step has
   happened, such as reading DESIGN.md before an edit
 - **Three ways in** --- command line, MCP server, and plain files other tools
@@ -176,7 +175,6 @@ its missions after showing you the plan.
 | `ethos mission close <id>` | Close a mission once its current round has a result |
 | `ethos find missions` | Search closed missions by date, worker and status |
 | `ethos audit show --delegation <id>` | Show every tool call made under a delegation |
-| `ethos ui` | Open the local dashboard |
 
 ## Setup
 

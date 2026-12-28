@@ -1040,7 +1040,7 @@ def main() -> int:
     report: dict[str, Any] = {"schema_version": 1, "status": "fail", "cases": [],
         "required_cases": [case.__name__ for case in CASES],
         "coverage_limits": ["Final walks do not prove transient placement; syscall/fault acceptance is separate.",
-                            "No crash/fsync/EXDEV injection, competing-index writer, live UI or external-consumer checks.",
+                            "No crash/fsync/EXDEV injection, competing-index writer or external-consumer checks.",
                             "The upgrade case replays the committed legacy corpus; it does not cover layouts absent from it."]}
     runner = Runner(directory / "setup", coverdir)
     tmp = directory / "build-tmp"

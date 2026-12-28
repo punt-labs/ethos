@@ -1,0 +1,48 @@
+results:
+    - mission: m-2026-12-28-054
+      round: 1
+      created_at: "2026-12-28T20:31:32Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: cmd/coverage-check/main.go
+          added: 44
+          removed: 5
+        - path: cmd/coverage-check/main_test.go
+          added: 59
+          removed: 0
+      evidence:
+        - name: TestAbsentPackage removed cases fail on unchanged code
+          status: pass
+        - name: go test -race ./cmd/coverage-check -count=1
+          status: pass
+        - name: go vet ./cmd/coverage-check
+          status: pass
+        - name: gofmt -l cmd/coverage-check prints nothing
+          status: pass
+        - name: go run ./cmd/coverage-check from the worktree root reports internal/ui removed
+          status: pass
+        - name: make check
+          status: skip
+      prose: |
+        Commit fae28740. A package measured at the merge base and absent from the head
+        profile is printed as removed when its directory under -root does not exist or
+        holds no .go files. With .go files left (test files included), or an
+        unreadable directory, it still fails. The overall and autorepair-floor rules
+        are unchanged.
+
+        One addition beyond the contract: -root must hold go.mod before any package
+        counts as removed. Without it a wrong -root would mark every absent package
+        removed. It also keeps TestMissingPackageInProfileFails unchanged.
+
+        Before the fix, TestAbsentPackage/directory_deleted: exit 1,
+        "FAIL internal/gone: measured at merge base but absent from head profile".
+        After: ok.
+
+        -root: Makefile:224 and .github/workflows/test.yml:336 pass none. Both run
+        from the head tree's root, so the default "." is right.
+
+        Not run: the gate on real profiles. The end-to-end run used hand-written
+        three- and four-line profiles. The removed package's statements still count in
+        the merge base's overall figure.

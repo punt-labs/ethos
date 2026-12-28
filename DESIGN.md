@@ -3117,7 +3117,7 @@ cannot silently repair malformed v1 authority. `Contract.Validate` enforces
 
 Generic Update rejects stale or changed decisions, current round, status/closed-at,
 budget and the complete evaluator tuple against the latest locked contract.
-CLI/MCP/UI reads distinguish decision present/absent/legacy-unknown/unreadable
+CLI and MCP reads distinguish decision present/absent/legacy-unknown/unreadable
 from detail present/absent/unavailable-here/unreadable, with pending preparation
 and diagnostics separate. Corrupt optional prose cannot erase a valid decision;
 unreadable authority cannot grant advancement. Equal detail copies deduplicate;
@@ -6787,12 +6787,10 @@ resolves each operation against the correct one.
 - **A consumer that does both a store op and a per-checkout op carries both
   roots** — the field is split, not reclassified. The mission `Store` routes
   records and repository-local trace to the store root; publication copies and
-  index effects target the checkout root;
-  `session start` reads config from the store and writes agent files to the
-  checkout; `doctor` reads team/agent config from the store while globbing
-  `.claude/agents` and checking the seal hook on the checkout; the traceability
-  UI reads missions/delegations and local audit from the store, published trace
-  and file-browse from the checkout; SubagentStart closes the skeleton on the store while
+  index effects target the checkout root; `session start` reads config from the
+  store and writes agent files to the checkout; `doctor` reads team/agent
+  config from the store while globbing `.claude/agents` and checking the seal
+  hook on the checkout; SubagentStart closes the skeleton on the store while
   walking the write-set on the checkout.
 - **`ETHOS_REPO_ROOT` override.** Forces the store root when auto-resolution
   is wrong or absent, reaching every store call site. It is validated: a
@@ -7811,7 +7809,7 @@ accompanying diagnosis was wrong — a stale worktree base, not the
 mechanism, the leader (`claude`) hand-edited `results.yaml`, appending a
 YAML comment outside the parsed schema. A later `code-reviewer` audit
 found the comment invisible to every mission-reading surface (`ethos
-mission show`/`results`, MCP, `ethos ui`) and non-durable: any future
+mission show`/`results`, MCP) and non-durable: any future
 `AppendResult` on that mission re-marshals the whole file via
 `yaml.Marshal` and silently drops it. Exactly the failure mode `ethos-11fy`
 predicted, reproduced by the very agent that predicted it.
@@ -7851,7 +7849,7 @@ Preserve author resolution, terminal-state and round guards, and layer refusal.
 Correct changes no lifecycle field: that frame argument, not “one event append
 only,” preserves `TerminalIsFinal`.
 
-CLI, MCP, UI, publication and export read shared corrections; local events remain
+CLI, MCP, publication and export read shared corrections; local events remain
 forensic detail. Default sealing is local; full-mode eligible copies are additional
 publication, not the authority. All repository locks, intents and staging belong
 under `S/.punt-labs/local/ethos/`; see [storage contract](docs/storage-layout.md).
@@ -7964,8 +7962,6 @@ migration on the log itself.
   tool needs a `format_output.go` formatter before shipping) — the
   original hand-edit was invisible specifically to the surfaces an agent
   reads, and MCP is the one this list would otherwise still miss.
-  `internal/ui` (`ethos ui`)'s mission detail view renders corrections
-  the same way it renders results and reflections today.
 - **Detecting the wrong path, not just providing the right one.**
   Shipping `Correct` makes a sanctioned mechanism available; it does not
   by itself stop the next hand-edit, which is what actually produced the
@@ -13317,7 +13313,7 @@ Three problems followed:
 
 ### What blame needs
 
-The traceability UI (`internal/ui`) must answer "who changed this line, under
+Blame must answer "who changed this line, under
 which mission, by which agent, asked to do what, with what verdict" from the
 following evidence, preserving genuine ambiguity (acceptance pending):
 
@@ -13328,7 +13324,7 @@ following evidence, preserving genuine ambiguity (acceptance pending):
 | intent | `missions/<id>/contract.yaml` |
 | outcome | `missions/<id>/results.yaml` |
 | workflow decisions and corrections (DES-034/072) | Inline `round_decisions` in the contract; shared `corrections.yaml`; local prose/events are optional forensic detail |
-| index, dashboard | `missions.jsonl` |
+| index | `missions.jsonl` |
 
 The prompt, reflections, event timeline and per-tool-call audit answer a
 different question — "exactly what happened, step by step". That is
@@ -13584,7 +13580,7 @@ runs as a plain `git config` from a neutral directory outside any
 repository, so included files and command-scope configuration apply
 and the working directory has no effect; with no checkout there is no
 origin. The CLI,
-every hook, `ethos serve` (per call), setup, doctor, the UI and the
+every hook, `ethos serve` (per call), setup, doctor and the
 mission, session, vendor and team commands use it. A command that
 needs the store exits 2 when any part cannot be read. Commands
 classified as global-only use the global stores; commands that handle
@@ -13914,8 +13910,8 @@ release claims until real entry-point acceptance passes.
 - Existing committed chunks stay in history (operator ruling 2026-10-23: no
   history rewrite); default blame stops automatic trace commits, while explicit
   sharing can add new published copies.
-- In the UI, the Corrections section reads `corrections.yaml`. The
-  timeline, prompt and audit views union local, published and supported legacy
+- Corrections are read from `corrections.yaml`. Timeline, prompt and audit
+  readers union local, published and supported legacy
   sources independent of current mode. Another machine's detail is available
   when previously shared; full mission export excludes session audits, while
   eligible full-mode publication includes them. Unavailable detail must be explicit.

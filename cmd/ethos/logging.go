@@ -19,8 +19,6 @@ var processUsage *diagnostic.Usage
 // usageCommands is the binary's command tree, kept for the MCP server's capture.
 var usageCommands []diagnostic.Command
 var finishProcess = func(int, error) {}
-var serverLogMu sync.Mutex
-var stopServerOnSignal func()
 
 func startLogging() {
 	command := rootCmd
@@ -44,8 +42,6 @@ func startLogging() {
 		role = "mcp"
 	case "hook":
 		role = "hook"
-	case "ui":
-		role = "ui"
 	}
 	logger, closeLog, err := diagnostic.Open(role)
 	if err != nil {
@@ -118,30 +114,11 @@ func logServerStop(logger *slog.Logger, started time.Time, err error) {
 	if err != nil {
 		reason = "failed"
 	}
-	recordServerStop(logger, started, reason, err)
-}
-
-func recordServerStop(logger *slog.Logger, started time.Time, reason string, err error) {
 	logger.Info("Server stopped", "reason", reason, "error_type", diagnostic.ErrorType(err), "duration_ms", time.Since(started).Milliseconds())
 }
 
 func beginServerLogging(logger *slog.Logger) func(error) {
-	serverLogMu.Lock()
-	defer serverLogMu.Unlock()
 	started := time.Now()
-	var once sync.Once
-	stopServerOnSignal = func() {
-		once.Do(func() { recordServerStop(logger, started, "signal", nil) })
-	}
 	logger.Info("Server started")
-	return func(err error) { once.Do(func() { logServerStop(logger, started, err) }) }
-}
-
-func logServerTermination() {
-	serverLogMu.Lock()
-	stop := stopServerOnSignal
-	serverLogMu.Unlock()
-	if stop != nil {
-		stop()
-	}
+	return func(err error) { logServerStop(logger, started, err) }
 }

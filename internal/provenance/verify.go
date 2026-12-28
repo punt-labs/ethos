@@ -49,23 +49,15 @@ func (r Repository) VerifyIndex(ctx context.Context, names []string) error {
 		return fmt.Errorf("index verification requires manifest references")
 	}
 	for _, name := range names {
-		if _, err := r.VerifiedManifest(ctx, ":", name); err != nil {
+		m, err := r.LoadManifest(ctx, ":", name)
+		if err != nil {
+			return err
+		}
+		if err := r.verifyManifest(ctx, ":", name, m); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// VerifiedManifest validates a historical snapshot before a UI displays it.
-func (r Repository) VerifiedManifest(ctx context.Context, ref, name string) (*Manifest, error) {
-	m, err := r.LoadManifest(ctx, ref, name)
-	if err != nil {
-		return nil, err
-	}
-	if err := r.verifyManifest(ctx, ref, name, m); err != nil {
-		return nil, err
-	}
-	return m, nil
 }
 
 // VerifyCommit checks explicit references in the REAL commit message, and every

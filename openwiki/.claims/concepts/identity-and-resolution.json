@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7028496fa6f5e374772f228cb894aa200eb5191d08404a1b92a6b09ab6adda74",
+  "pageVersion": "sha256:1c8a5ad0c100dbd0999f10bb14db12242e098546800f51eeb3c303e820d9d29b",
   "claims": [
     {
       "id": "claim_1079bd5cd4b742609fdf2d61fee241c1",
@@ -65,7 +65,7 @@
       "statement": "Resolve tries the session persona, then git user.name against github, then git user.email against email, then $USER against handle, and does not fall through to git or OS when an expected session is unreadable or its participant has no persona.",
       "evidence": [
         {
-          "resource": "repo://internal/resolve/resolve.go#L61-L144",
+          "resource": "repo://internal/resolve/resolve.go#L62-L145",
           "version": "repo-lines-v1:sha256:9edb4908f503aa26a4d66ec8309ff0a8effa47c1944a30bad21204ba135dde90:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWNjNWMwOTExNmIxYzQ2MjJjZWUyZWU0Y2QwZTA5MmM3NDdhNjkzNzBhNjA2OTM4NDdhNDA5ZWZkZWRhOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4YWM5ODQ4YTZlODQ2Y2UzZjBhNGJhZWU0ZGI5MWE0Njc1OGE0MGI5MWFkNGRlMDliODk2YWVhZTM5YTJlNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NmJjZjc1M2RlMWM2ODZiMjFkNjk1YjU1YmQxY2RkYTdjYWFiOTI2NTUxNmY2YmUzZGMwOTA0YTA3ZjRlNDgifQ"
         }
       ]
@@ -82,17 +82,35 @@
     },
     {
       "id": "claim_70caf277b3f0453d822163819f44ee10",
-      "statement": "An old repository overlay beside the base file is moved into the local destination by ethos, and overlays are not a vault and may reach model context.",
+      "statement": "An old repository overlay beside the base file is moved into the local destination by ethos; when both exist, keys only the old copy holds are merged into the local copy, the local value wins shared keys, and the old copy is then deleted. Overlays are not a vault and may reach model context.",
       "evidence": [
         {
-          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L94-L101",
-          "version": "repo-lines-v1:sha256:8bddf995d7c6bdfe837481781bf1bb2082fff883f5aec545a224dbbcc16754ae:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2MjA1ZmNkNzU1YjhkNmMwODA5YzVmMDZjYTc4YjEzNzBmZGE0NTQ0NmUxYzg3MGNmNjA4MTIxZDljN2Y5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzdkOTZhMjkwMzQ4MzI2ZWU1MTc2MmFlYmQ3ZDZiNDc5MzA1ZDQ5YjkxZjQyYmQwMmYzYTAwNGFlYzAxNmNlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzE0YTZmMmFmYzQwNzE4MmQxZjQ0YTNlZWE0ZDcwNWU2Y2ExZmQ1NGIwNzVkZTYxMGRiZTcwMDFlYTJhMTc0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTkzYzNhMWRmYWMzMGM4Zjk5ZDAzOGZlZDk0OGFhOTYxODBmYTRkYzUzYTk3NWMyNjExMzMxNWJhN2I2NGU4NyJ9"
+          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L191-L200",
+          "version": "repo-lines-v1:sha256:d3cc7077661daf5ca49f6fe80b3e2220e1873c8a8c4aca56e41249ad121103a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNjIwNWZjZDc1NWI4ZDZjMDgwOWM1ZjA2Y2E3OGIxMzcwZmRhNDU0NDZlMWM4NzBjZjYwODEyMWQ5YzdmOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ZDk2YTI5MDM0ODMyNmVlNTE3NjJhZWJkN2Q2YjQ3OTMwNWQ0OWI5MWY0MmJkMDJmM2EwMDRhZWMwMTZjZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNGE2ZjJhZmM0MDcxODJkMWY0NGEzZWVhNGQ3MDVlNmNhMWZkNTRiMDc1ZGU2MTBkYmU3MDAxZWEyYTE3NDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5M2MzYTFkZmFjMzBjOGY5OWQwMzhmZWQ5NDhhYTk2MTgwZmE0ZGM1M2E5NzVjMjYxMTMzMTViYTdiNjRlODcifQ"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L40-L52",
+          "version": "repo-lines-v1:sha256:bb229b5f1379ac21100fec3a78b803fdc8eba8bada8864807dcb095544f0bcad:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ZWNmNzBhMzgyNTcwNjI5YzI3MmUwMTBjNDhhOWViN2ZlOGIxZjVmNzNhMzM5NTJiODc3MDdhNjA1ZGIwMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkODE2YjQyNmRjOWVkMzIxZjZlZTBlOWE4N2E0YWRkOWUxNmJiNDdiODhjM2RiOWZhY2NkNjYzOGFmZTgyODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1YzUyNTk0MjBlNWVhNjBmYmQyYjBhMTY4YWYwOWI2ZjRlMzE4OTgwZDhjODk4MGU2ODMyZjVmYmQ0NTA1OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1NmNjMGM5ODAxYTE3OTJjOGY1ZjNjNzZkOTkyYWExMTY4OWU5OTFiZDc1NjhhNzg5ZjhmMzYwMGNlNDA3NjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b24e95c3f9c4706b416e28583547b30",
+      "statement": "Overlay relocation leaves both copies in place as a residual when the legacy and local overlays together exceed 64 keys or the legacy copy holds a key or value an extension write would refuse; the legacy copy is deleted only after the merged local copy is confirmed durable.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/ext.go#L21-L22",
+          "version": "repo-lines-v1:sha256:155a79bbd99d4be8fd7979653c8fca394b3064926f6b183f9630ac5f46e98455:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI2MGFmMjBkNzk2ODI4NDYxYzg4MmRlYzg0MzVlNDNmNWU4NDkzNzVjMzRmMzNhYzI4YzQ0ZDcwZTFmYTMyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU3Zjg3N2U4OWVhNGM0ZGQzOGZkOThlOTkzZDBhOWJjNzZhYTgyZDY5Y2QwODkzNTRiNWM3MTVlMmQ2OWMxNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA4OWJiYTZmZDQwMDJjN2IyMDFmZWE1MTVlNTllYTYwMzgxZDY0YTkwNTM4MTA4OTQwMDdjODVmZDk1ZWQ5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzRhODQxY2I3MzZkNWNlZTBiMWI0MzA1OTA2ZjVkZjE4MTY3MzlmN2VkMmRkZTBjN2VhYzRlYzMxZjQ2OGY4OSJ9"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L184-L233",
+          "version": "repo-lines-v1:sha256:680e5cecc521df0c83a39c6c54685d68ef86fcdc82ad1e4c3b7dd9f7ba27c1e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5N2MxMTcwZDVlNDY1Njk0NmI2MTZjNjk0MWI5NGVhYmE2MDI2YzE0NDY0NmFkMzhhM2RjNTlkNTMzYmUyYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlYjI0YjJiOThhNjI1ZGM1N2NhZGE1NDljZjZkOWQ3MjAxZTFmODlhYTViMTE5NjBmOWIxMTQxYjYyNjQwMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5M2Y5ZjIwNTFmYzYzNzM5OWFhNWYzZjEyMGNmNDgzNWFlOGJhY2JkN2M2YTEyOWQ5MmQwY2ZmY2JiMTA0NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwYzAyZTA2Mzg0ZWFhMWVlNDgyMzc4MTkyZWI1ZmRmMDEwZDhhYTg4ZjZmNzZjODUwODJkZTA5NGMwYTAxZDQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

@@ -292,8 +292,8 @@ func treePath(ref, p string) string {
 
 // BlameLine retains both coordinate systems, including historical rename paths.
 type BlameLine struct {
-	Commit, Path, Text, Author string
-	Original, Final            int
+	Commit, Path    string
+	Original, Final int
 }
 
 func ParseBlame(data []byte) ([]BlameLine, error) {
@@ -306,7 +306,6 @@ func ParseBlame(data []byte) ([]BlameLine, error) {
 			if cur.Commit == "" {
 				return nil, fmt.Errorf("blame content without header")
 			}
-			cur.Text = line[1:]
 			lines = append(lines, cur)
 			continue
 		}
@@ -318,8 +317,6 @@ func ParseBlame(data []byte) ([]BlameLine, error) {
 				return nil, fmt.Errorf("malformed blame coordinates")
 			}
 			cur = BlameLine{Commit: parts[0], Original: orig, Final: final}
-		} else if strings.HasPrefix(line, "author ") {
-			cur.Author = strings.TrimPrefix(line, "author ")
 		} else if strings.HasPrefix(line, "filename ") {
 			p := strings.TrimPrefix(line, "filename ")
 			if strings.HasPrefix(p, "\"") {

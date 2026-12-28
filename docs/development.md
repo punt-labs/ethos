@@ -39,7 +39,6 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos mission release                 # Clear active-mission binding
 ./ethos find missions                   # Query closed missions (--since, --worker, --status, --format)
 ./ethos audit show --delegation <id>    # Tool-call trace for a delegation
-./ethos ui                              # Open traceability dashboard in browser
 ./ethos mission dispatch --worker bwk --evaluator djb --write-set "..." --criteria "..."
 ./ethos pipeline list           # List available pipeline templates
 ./ethos pipeline pick           # Show which pipeline fits which situation
@@ -238,6 +237,11 @@ production code.
 
 Package coverage may drop by at most 0.1 percentage point; overall coverage
 must not drop. The independent 81.0% `internal/autorepair` floor remains.
+A package is removed when the head tree holds no `.go` files at its path; it
+is listed, and the merge base's overall figure leaves it out. When one
+comparison has both removed and new packages, the new ones together must
+reach the removed ones' combined coverage minus 0.1, so a rename cannot
+drop coverage.
 Missing, empty, malformed, or incompatible profiles fail the gate. CI uploads
 the complete head package profile as `coverage-out` before evaluating the
 ratchet (seven-day retention).
@@ -319,7 +323,6 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/bundle/` | Team bundle discovery, resolution, validation (three-layer: repo → bundle → global) |
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
-| `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
 | `internal/mcp/` | MCP tool definitions and handlers (15 tools, including `pipeline`) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 

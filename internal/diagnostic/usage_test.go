@@ -18,11 +18,10 @@ func TestUsageClosedSchemas(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("ETHOS_TELEMETRY", "on")
 	t.Setenv("PUNT_TELEMETRY", "on")
-	u := NewUsage(Discard(), []Command{"version", "mission create", "hook pre-tool-use", "ui"},
+	u := NewUsage(Discard(), []Command{"version", "mission create", "hook pre-tool-use"},
 		[]MCPTool{{Name: "identity", Actions: []string{"whoami", "list"}}, {Name: "doctor"}})
 	u.Invocation("cli", Invocation{Command: "version", Duration: time.Millisecond})
 	u.Invocation("hook", Invocation{Command: "hook pre-tool-use", ExitCode: 2})
-	u.Invocation("ui", Invocation{Command: "ui"})
 	u.ToolCall(ToolCall{Tool: "identity", Action: "list", Failed: true})
 	u.ToolCall(ToolCall{Tool: "doctor"})
 	u.Invocation("cli", Invocation{Command: "/private/content"})
@@ -37,7 +36,7 @@ func TestUsageClosedSchemas(t *testing.T) {
 	defer db.Close()
 	var count int
 	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM signals").Scan(&count))
-	require.Equal(t, 5, count, "unknown enums, empty commands and invalid durations must be dropped")
+	require.Equal(t, 4, count, "unknown enums, empty commands and invalid durations must be dropped")
 	var raw string
 	require.NoError(t, db.QueryRow("SELECT group_concat(attributes) FROM signals").Scan(&raw))
 	require.NotContains(t, raw, "private")

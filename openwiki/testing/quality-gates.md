@@ -5,7 +5,7 @@ description: What `make check` runs, the statement coverage ratchet, content val
 tags: [testing, make-check, coverage, ci, behavioral, opencode]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-780989c458d2b488bd9a8d1b
     resource: repo://cmd/coverage-check/main.go
@@ -17,7 +17,7 @@ sources:
     resource: repo://Makefile
   - id: openwiki-source-cbd647eee54921144f512eef
     resource: repo://TESTING.md
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Testing and quality gates
@@ -41,6 +41,7 @@ the source of truth for what each target does.
 | `check-opencode` | offline OpenCode configuration checks and their unit tests |
 | `check-storage` | storage acceptance through the real CLI, hook wrappers, MCP server and git hooks |
 | `check-plugin-cache` | Claude plugin cache switching |
+| `check-scripts` | tests that the test helper scripts refuse arguments outside what they expect |
 
 `make test` runs the package suite alone with race detection and writes
 `coverage.out`.
@@ -52,12 +53,23 @@ the source of truth for what each target does.
 at the merge base with the same Go toolchain and package selection.
 `cmd/coverage-check` compares the two profiles:
 
-- each package may drop by at most 0.1 percentage point;
+- each package measured in both profiles may drop by at most 0.1 percentage
+  point;
+- a package that only the merge base measured fails, unless the head tree no
+  longer has it (the directory is absent or holds no `.go` files). A removed
+  package is listed as `removed` and left out of the merge base's overall
+  figure, so the two overall figures compare the code head still has;
 - overall coverage must not drop;
+- when one comparison has both removed and new packages, the new packages
+  together must be covered at least as well as the removed ones, within 0.1
+  point. A rename looks like a removal plus a new package, and this rule is
+  what compares the two;
 - `internal/autorepair` must stay at or above 81.0%, independently of the
-  base.
+  base, whenever the package has test files.
 
-Missing, empty or malformed profiles fail the gate. CI shards the profiles
+`-root` names the head tree used to detect removed packages. It must hold the
+`go.mod` of the ethos module, and a profile block outside that module is an
+error. Missing, empty or malformed profiles fail the gate. CI shards the profiles
 and compares the PR merge result, head and merge base; a push to main
 compares with the first parent.
 
@@ -79,7 +91,11 @@ validators the product uses and reports every failure in one pass, one
 - README field tables equal the tables generated from `internal/schema`;
 - `docs/ETHOS-SETUP.md`, the embedded copy and the deposited copy are equal
   (`make sync-embed` repairs drift);
-- the deposited `.punt-labs/ethos/CLAUDE.md` equals the embedded guide;
+- the deposited `.punt-labs/ethos/CLAUDE.md` equals the embedded guide with
+  its pipeline table filled from the built-in templates and those of this
+  repository and its bundle;
+- talents, personalities and writing styles: valid slugs and non-empty
+  content;
 - doctor checks, where WARN counts as pass;
 - the MCP tool-name classification used by the verifier deny (see
   [Write-set and verifier enforcement](../missions/write-set-and-verifier-enforcement.md)).
@@ -98,6 +114,10 @@ isolated fixtures. Its cases include `default_seal`, `modes`,
 `audit_recovery`, `lifecycle`, `required_event_failure`,
 `worktree_retention`, `full_export`, `publish_squash`, `mcp_modes` and
 `upgrade`. Every case must execute.
+
+A separate workflow, `.github/workflows/provenance.yml`, runs
+`ethos provenance check` on every pull request to `main`; see
+[Provenance, publication and export](../operations/provenance-and-publication.md).
 
 `check-installed` builds an instrumented binary, installs it with
 `install.sh --no-plugin` into a temporary HOME outside the checkout with a
@@ -152,4 +172,5 @@ unlisted quarantined test and a listed test that still runs by default.
 ## Related pages
 
 - [Architecture overview](../architecture/overview.md)
+- [Provenance, publication and export](../operations/provenance-and-publication.md)
 - [Quickstart](../quickstart.md)

@@ -7,12 +7,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// removedCommands are the commands DES-084 deletes: ethos repairs its own
-// storage, so the user never runs a repair, migrate or purge command.
+// removedCommands are names the binary must refuse as usage errors, whether a
+// command or an alias would answer them: the repair, migrate and purge
+// commands (DES-084: ethos repairs its own storage), the old top-level
+// spellings, and the ui web dashboard.
 var removedCommands = [][]string{
 	{"repair"},
 	{"audit", "quarantine"},
@@ -32,6 +35,7 @@ var removedCommands = [][]string{
 	{"session", "write-current"},
 	{"session", "delete-current"},
 	{"session", "roster"},
+	{"ui"},
 }
 
 // keptCommands survive the removal on purpose.
@@ -135,6 +139,20 @@ func TestHiddenKeptCommands(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, c.Hidden, "%v must be hidden from help", args)
 	}
+}
+
+// TestNoCommandAnswersToUI walks the whole command tree: the dashboard must not
+// come back under a parent, as a name or as an alias.
+func TestNoCommandAnswersToUI(t *testing.T) {
+	var walk func(*cobra.Command)
+	walk = func(c *cobra.Command) {
+		assert.NotEqual(t, "ui", c.Name(), "%s is named ui", c.CommandPath())
+		assert.NotContains(t, c.Aliases, "ui", "%s is aliased ui", c.CommandPath())
+		for _, child := range c.Commands() {
+			walk(child)
+		}
+	}
+	walk(rootCmd)
 }
 
 func TestVendorHasNoPartialSnapshotFlags(t *testing.T) {

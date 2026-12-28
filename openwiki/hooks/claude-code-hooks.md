@@ -5,7 +5,7 @@ description: What each ethos Claude Code hook does — session start and end, su
 tags: [hooks, claude-code, persona, subagents, agents, plugin]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-c39e22c056ea1c26b2c319e5
     resource: repo://cmd/ethos/hook_precommit.go
@@ -13,17 +13,25 @@ sources:
     resource: repo://cmd/ethos/hook.go
   - id: openwiki-source-91c973417259b72c28ee4a0f
     resource: repo://internal/agentmark/agentmark.go
+  - id: openwiki-source-0a8366e69d2a39cbd0f46c1c
+    resource: repo://internal/hook/audit_paths.go
+  - id: openwiki-source-e1c824015d0a0e0e84f8a2cf
+    resource: repo://internal/hook/feature_use.go
   - id: openwiki-source-d481e97792745b163f7d5a3d
     resource: repo://internal/hook/generate_agents.go
   - id: openwiki-source-2bbb0a4cfe1112d002d25b95
     resource: repo://internal/hook/pre_compact.go
+  - id: openwiki-source-5b5a43e2f46167e742830fd6
+    resource: repo://internal/hook/pretooluse_dispatch.go
+  - id: openwiki-source-d8a5667e4f8a9eac5bf5be6b
+    resource: repo://internal/hook/pretooluse_inherit.go
   - id: openwiki-source-a76331e2866e8cbbbb5fa0cb
     resource: repo://internal/hook/session_end.go
   - id: openwiki-source-4274e582d6575f015b4f2037
     resource: repo://internal/hook/session_start.go
   - id: openwiki-source-b606110300f7102d8eb7dcf7
     resource: repo://internal/hook/subagent_start.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Claude Code lifecycle hooks and agent generation
@@ -43,6 +51,7 @@ the payload and pipes it to a hidden `ethos hook <name>` subcommand
 | PreToolUse (all tools) | `pre-tool-use.sh` | `pre-tool-use` | `pretooluse.go` |
 | PostToolUse (all tools) | `audit-log.sh` | `audit-log` | `HandleAuditLog` |
 | PostToolUse (ethos MCP tools) | `suppress-output.sh` | `format-output` | `format_output.go` |
+| UserPromptExpansion, PreToolUse (Skill tool) | `feature-use.sh` | `feature-use` | `HandleFeatureUse` |
 
 `ethos hook commit-trailers` is not a Claude Code hook; the `commit-msg` git
 hook calls it to add mission and delegation trailers to a commit message.
@@ -58,7 +67,8 @@ status. A handler can still return non-zero: that is the signal for a direct
 invocation or `ethos doctor`, not for Claude Code.
 
 In the binary, `dormantHook` exits 0 before any handler runs when ethos is not
-enabled in the current checkout. The kill switch also stops `subagent-stop`
+enabled in the current checkout. `feature-use` is exempt: it only measures,
+and `/ethos:enable` is typed where ethos is off. The kill switch also stops `subagent-stop`
 and `post-edit` inside the binary. Under the kill switch, `hook pre-commit`
 skips repair, sealing and verification, and changes nothing in the index: it
 lists any staged path under `.punt-labs/local/` with the `git rm --cached`
@@ -125,6 +135,27 @@ session is cleared, so a resumed session inherits no attribution.
 clearing fails, the roster is left in place so a later purge can retry. The
 hook logs the error and continues.
 
+## Feature use
+
+`ethos hook feature-use` counts the ethos slash commands and skills in use.
+It runs when a person types `/ethos:<name>` (UserPromptExpansion) and when the
+model invokes the Skill tool. `HandleFeatureUse` reads the payload so the
+private diagnostic log can name the command or skill, writes no output and
+never fails. Only names ethos ships are counted: slash commands from
+`internal/plugincommand` and skills from `internal/pluginskill`, both literal
+lists kept in step with the `plugin/` tree by tests. What a person typed after
+the command is not recorded.
+
+## Identifiers from the environment
+
+Session, mission and delegation IDs reach the hooks from the payload or the
+spawning process's environment. Each is validated before it names a path:
+`mission.CheckSessionID` before an audit path is built,
+`mission.CheckDelegationPathIDs` before a delegation's artifacts directory is
+created or a skeleton record is closed, and `mission.IsDelegationID` before a
+parent delegation is looked up. A malformed ID is refused, never reduced to
+its base name.
+
 ## PreToolUse and PostToolUse
 
 PreToolUse enforces the verifier file allowlist and the delegation-depth
@@ -159,7 +190,9 @@ Skills referenced from a generated agent are named through
 `internal/pluginskill`, the single list of skills ethos ships. Only those
 resolve as `ethos:<slug>` (or `ethos-dev:<slug>`); any other skill keeps its
 own name, because prefixing it would point at a skill ethos does not ship,
-which Claude Code then skips silently.
+which Claude Code then skips silently. A slug ethos has withdrawn
+(`pluginskill.Withdrawn`) is dropped, so a leftover bundle or an old identity
+cannot put a dead skill name in a generated agent.
 
 ## Related pages
 

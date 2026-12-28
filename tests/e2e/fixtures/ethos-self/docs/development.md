@@ -39,7 +39,6 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos mission release                 # Clear active-mission binding
 ./ethos find missions                   # Query closed missions (--since, --worker, --status, --format)
 ./ethos audit show --delegation <id>    # Tool-call trace for a delegation
-./ethos ui                              # Open traceability dashboard in browser
 ./ethos mission dispatch --worker bwk --evaluator djb --write-set "..." --criteria "..."
 ./ethos pipeline list           # List available pipeline templates
 ./ethos pipeline show <name>    # Show pipeline stages and defaults
@@ -208,7 +207,6 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/bundle/` | Team bundle discovery, resolution, validation (three-layer: repo → bundle → global) |
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
-| `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
 | `internal/mcp/` | MCP tool definitions and handlers (12 tools) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 

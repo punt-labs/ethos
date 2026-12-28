@@ -1,24 +1,28 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:187ee0268931d1461ebf3c47cd07759e2c6864378472b2cc7f4c3e8259df27ce",
+  "pageVersion": "sha256:422aeae7e3dece4581d9a7ba9ddbdfa2394090ec3ab4435cd457ef61aef8ab2a",
   "claims": [
     {
       "id": "claim_67ce62bed7bc449eab3343db590c6859",
-      "statement": "Pipelines load from repository, active bundle and global layers in that precedence, and loading rejects a non-slug name, an empty stage list, an empty stage name or archetype, and duplicate stage names.",
+      "statement": "Pipelines load from the repository, the active bundle, the set built into the binary and the machine store, in that precedence, and loading rejects a non-slug name, a name that differs from the file name, an empty stage list, an empty stage name or archetype, and duplicate stage names.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/pipeline.go#L39-L163",
-          "version": "repo-lines-v1:sha256:88cdddbdf3d33680a74704846e1ef7a0a802cfe1a7a0c29945a065d466f48ca2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkM2VhZWZhMDQ2ZDllYTBlZTJiMzllMzY0MDkyZDVhZWM3MWIzMjk4OWVhNDEzZWY0ZGQ0OGEzMDdiMDYzZjQ1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMDczYWJmYTUwMGJhZGY5MWQ0NDFiOTJiNjQyNzM3YWNkYjkxNzQ0OGU0MWJkZjE4NzJjNWRmZDRhZTYxNTRlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5YzRlYmY2NmMxM2Q1ZjQzY2EwNTEyZDlkYjAxZjBhYTY5Njg2MzMxZDQwNzUwODkyYmI3NmUyMzkzMjFjNWNlIn0"
+          "resource": "repo://internal/mission/pipeline.go#L212-L256",
+          "version": "repo-lines-v1:sha256:cadce2542e148f41edd082e76276dfd3c0eee0c52144509f4271bbe6567d60f5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2NTgxYWU1MGIxODliY2Q4YTBlNzFiY2JmOWU4ZWUxZGYzYWE5NmQ4MTE2OGE3ZDRhYmMyOWYzNzk1ZmUyYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkODNiMjIwMzRkNjBjNGUxNDU5NzczYWMwMmQwYmQwOTY5NTg1NDBmM2FlOWFiN2EwYWM4OTE4YjlhZDNjNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkZTRkNmNmMWRiZWNkYzA2YTBmZTU3NTdkNDM2ZjIwZDg3ODk2ODFjMzNhNWQ3Njk2ZjY1NjdkMDk2ZTE1ZjUifQ"
+        },
+        {
+          "resource": "repo://internal/mission/pipeline.go#L46-L114",
+          "version": "repo-lines-v1:sha256:2c7ebc10cb9179ad02caea77fd4e639ebff5654233c29a07029245a0a355274a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMTQ4NjJhMWViYzE4YTVkY2Y4NWMyYjA1YTQ1NTI4ZjVmYzY1ZjkwN2U0Y2UzMGExY2ZiMWI4MTAxZDA4NmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMDVjNDdiZjhlNmJjMjZlZTg0OGM4ODY3MGNmODc2YjEyY2I1YTczODBiNTM2YzhmMmQyZWM4YmI0ODdmNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkYjJjZmE5OTBlOWNlMzFiYjg4ZmJmODk0ZDhmM2Q0ZGI5MTNjOTc4YzM1NDY5YWJkMDBlOWYxNTdjMjY4YjgifQ"
         }
       ]
     },
     {
       "id": "claim_c4709c472b5f43f5b6393c96fdbc4e49",
-      "statement": "Instantiate requires a leader, resolves worker and evaluator from stage then option, expands template variables in write_set, context and success criteria, takes the budget from the stage or the archetype default, and derives depends_on from inputs_from.",
+      "statement": "Instantiate requires a leader, resolves worker and evaluator from stage then option, expands template variables in write_set, context and success criteria, takes the budget from the stage or the mission type's default, and derives depends_on from inputs_from.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/pipeline.go#L187-L315",
-          "version": "repo-lines-v1:sha256:a35e1b8624cf1b69e21bd3af5b22dbf00594ea3c42d2ec66d6e3618098d0885d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMmZkMTE2NjZlZjZhNWEwNjQ0ODJiZTYzYWNlZGYxNDViODY4NjM3NzkzZGI4MzQxODBlYWE3OThjM2M5YTY3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNWViMTlmZWVhZTJjMDY5ODc2YzUwNTA0ZDNhZWU5NWRjNDQ1ZGRjMzdjOWE0NzE0N2FmNTE2NGVlN2NlYzliIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhYmJlMThjMTY1ZDY0ZTYxOTE1ZGRiOWIwMzllNzk0ZjAzNzliYjI5MDU0Y2RkMTA3YzJjYWJjZmFkNTJhNGQyIn0"
+          "resource": "repo://internal/mission/pipeline.go#L269-L389",
+          "version": "repo-lines-v1:sha256:b6e2bcdd55de50cb4c86b740d1ec26df0a0ffd5b5d5e6f3d213ad94eb0f9d53b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4MWRjZjlkOWMxZjhlZjRiOTcwNmZkZDRlYzI3ODkwNjk5NjY4MzdhMjkyMGFmOGQxOTI1NjgyMjc0Y2U1ZTlhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5YmM2Njg3NmVmOGVlNDc5MzA1OWE3ZTVhZGMwNzE0YjE5ZWIzNWY2ZjE0ODVlNThjMjExZjQ1NjE0YTc3MmFjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhYmJlMThjMTY1ZDY0ZTYxOTE1ZGRiOWIwMzllNzk0ZjAzNzliYjI5MDU0Y2RkMTA3YzJjYWJjZmFkNTJhNGQyIn0"
         }
       ]
     },
@@ -27,18 +31,26 @@
       "statement": "An auto-generated pipeline ID has the form name-YYYY-MM-DD-6hex, and template expansion treats doubled braces as literals and rejects unknown or empty tokens.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/pipeline.go#L317-L359",
-          "version": "repo-lines-v1:sha256:0162f0311b3edcee571f1b4726fac686d03325867bc0fbd2202b902d50b90181:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1Y2U4OTFjM2I0ZGRkYzM2ODlmZGU2NmZjYzE5YWY4NWMzYjg0N2NhNzQ4OTVjMTcwYTljMWY1ZmRlYmQ4YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhY2M2ZGM2Y2QxMmUwMTg3MjJlNzI0MTY5OTk4YzFkOTJiMzg1NjA1YmI5OTBjOWM0NDYwNzg5NzVkYzZkM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5YmZlNDI5Y2I4MWMzYTc3Yzc4Njk2Njk2YjExNThiYjkwYTAyNTZmZmRiMzZjM2EwZmY5YjdjZDA3YjNkYjMifQ"
+          "resource": "repo://internal/mission/pipeline.go#L391-L453",
+          "version": "repo-lines-v1:sha256:e65d961b9afff76b85eabd6e72d40346dc8d3f3b6f92774cceeffdb07b324796:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1Y2U4OTFjM2I0ZGRkYzM2ODlmZGU2NmZjYzE5YWY4NWMzYjg0N2NhNzQ4OTVjMTcwYTljMWY1ZmRlYmQ4YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhY2M2ZGM2Y2QxMmUwMTg3MjJlNzI0MTY5OTk4YzFkOTJiMzg1NjA1YmI5OTBjOWM0NDYwNzg5NzVkYzZkM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2YjY0MjY4MDI5YzlkZGFlNjdjOWU2NGI0NDVjOGU0NGFiNzAwOWFlYjI2MWNlOWI3MWMxYWQwOWEyNDkzMzkifQ"
         }
       ]
     },
     {
       "id": "claim_bc456e972f3d4073aba80e1a345e62a4",
-      "statement": "The instantiate command checks every stage for a worker and evaluator before instantiation, then creates contracts one at a time with server-assigned IDs and re-derived depends_on, so a later failure leaves earlier stages created.",
+      "statement": "Pipeline start runs every create-path check for every stage before storing anything (evaluator resolution, contract validation, mission-type constraints, write-set overlap with open missions, ID capacity and run-ID reuse), so a refused stage creates no mission; it then stores contracts in stage order with server-assigned IDs and re-derived depends_on, and only a concurrent store or an I/O failure can leave earlier stages created.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/pipeline.go#L202-L289",
-          "version": "repo-lines-v1:sha256:1d5a1ea4fcc99bff58ca74ea18d6fe04da35f0d479f27a6631f5639ce0defd18:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhODhjNGJlYTI3YjkyMGQ3YWVjYTc2ZmZjNTUxYzk4ODlhMGQzYWI2NGJlZDI2OTAyZTI2Y2E5MjczNzUzZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxODAwMGIwOTU0MDZmOTgzZjc5OWZlMGVlMTYwOWY0OTMzMjVjMTgyNjExN2YzOTMyZWZlOGJhZDdiZWVjMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMjU4YTA0YTY1ZjQ3ZDllMjAxZTA5MTM4NTU1NGE5YWQ2MjU0ODNkMGZhZDhkOWJkOGIzNDJhMTgwNjY4ODMifQ"
+          "resource": "repo://cmd/ethos/pipeline.go#L237-L308",
+          "version": "repo-lines-v1:sha256:d493fdd5824f3c64f88780c7410e5f23a6f93ffecf846cf3086504922c921967:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlZTg0YTRiMTJjNzM4YWZhYmJkMWNkNzE3NWJhOWU2OTM1ZTU4NTM1NjcwZTY0ZTFkMDNmZDY0YWZkNjViODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlNjdkZTYwODZmMDkyOThhMjMxMmRjYWI2MzRhNTRiMzcyMGViNDc4MzkwOTZjNGY4MjI4ZTZiY2EzNjA4MWUifQ"
+        },
+        {
+          "resource": "repo://internal/mission/pipeline_create.go#L160-L215",
+          "version": "repo-lines-v1:sha256:48ed2bcadf0b46ac284fda00f3385dd252966d13c4d016b75dfabe7d9fa2915d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkZWFmZWY3YjUzMjU4OTk1NmVlYTA4YzYzMDNkZjVkNTEwNTllODk1YTlhMjE2ODViYTcyYWE4YWQ5OWU0MjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MTRhZTJiNDk4MTExNDA5OGEzMDE3ZjRmNmEzYTRmMWQ2MTZiZDIwNWY3YTlhOTgzM2E3OWUwZGQ0MGFhNWQifQ"
+        },
+        {
+          "resource": "repo://internal/mission/pipeline_create.go#L279-L323",
+          "version": "repo-lines-v1:sha256:0a39c615e196636b533533ac399644b3a41a00cfdf0bc81ef390f4c8f962ed12:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0Y2I3MTQ4ZjczYWZiZDlkNGY3NjhmMmRhNWM1OTRmZTU3YzU1YjU4M2EyZGRlOTMyMmExODc3ZTU4NzYyYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlZmJlZGE5ZDZkODM2ZjFhOTBiMzBmZWIyZjRiYTYzNzAzMmFmZDUyNjk0ZmM3MGFkNjJlODlhMzcwNzlhMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5NzEyNmEyYjE0ZmRhYzY2MGEzMTQ1ZjdhYTgxNzAyN2ZiNmE3YjU3MzkzODEwOTc5YTU1NWFlOGRlOWZhYjYifQ"
         }
       ]
     },
@@ -58,41 +70,127 @@
     },
     {
       "id": "claim_5f858907412e40bbb881e54ba6cf6e17",
-      "statement": "An archetype carries a budget default, an empty-write-set allowance, required fields, write-set and extract-into glob constraints, and require_delegated_worker, which forbids leader as worker for code archetypes.",
+      "statement": "A mission type (archetype) carries a budget default, an empty-write-set allowance, required fields, write-set and extract-into glob constraints, and require_delegated_worker, which forbids the leader being its own worker.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/archetype.go#L18-L50",
-          "version": "repo-lines-v1:sha256:7a1f6f784bcc0e2de7aa89cf278d306198dae44e38ca8f80613eabf3e0f5c6f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlN2Q5NDU5ZjcxMzhlODUwZmQ3OGM0ODNhMzkyYjEyMDc3OWE5N2M1Mzg1MDA1NGUzNGQwOGRiNDlhNGU5YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1NDMzMzA3NDZkYjM4MzExMWE1MmVhYmE4NDBkMTY3NzU2ZjdjNDFkMjE1YjE2MDIyYzZmZTQ3NjcxZTNlYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhMmJkMjAxZTk0YjIwYzdlMTc2OWQwMTE2MTI3OTYxZjc1YTk3NTFmZDAzZjViMmMzYzM5ZmY2ZjgwZDhhNDkifQ"
+          "resource": "repo://internal/mission/archetype.go#L19-L44",
+          "version": "repo-lines-v1:sha256:0bcc22f8e3696acf7ef81a3397b70bb2ebd9fda76d35440fc89ddf1443703d1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlN2Q5NDU5ZjcxMzhlODUwZmQ3OGM0ODNhMzkyYjEyMDc3OWE5N2M1Mzg1MDA1NGUzNGQwOGRiNDlhNGU5YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1NDMzMzA3NDZkYjM4MzExMWE1MmVhYmE4NDBkMTY3NzU2ZjdjNDFkMjE1YjE2MDIyYzZmZTQ3NjcxZTNlYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5OGQxZTIxZmM1NTM2N2VkZjRkZjIwY2VkMzE4MzM3NTI4MTQ4MzBlODJkY2M2N2Q2OGQyZDgwMjhhN2QwOTEifQ"
         }
       ]
     },
     {
       "id": "claim_a5c507d67de542dea6cdd2380bfe218e",
-      "statement": "Archetype lookup falls back to archetypes compiled into the binary when neither the repository nor the global store has the file.",
+      "statement": "Mission type lookup answers from the repository, then the active bundle, then the types compiled into the binary, and asks the machine store only for a name the binary does not ship, in any letter case.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/archetype.go#L100-L139",
-          "version": "repo-lines-v1:sha256:efac591e29c357712905fb22c745dc1daf94aa89ee77ab9250d65412da0392cc:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYWIzMWUwNzA4ZGI3MWYyN2FjMTY2MTUyOTk1ZWYxYzRjMWQ0MDBlZDVhZmJmYzkxMGEwZTU1MGJjMmY5YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhZDcwMjE1ZWEwMjk1NWRjZjc4M2U5ZjAxMWZkNjcwYjlmMmU3OWM5YjQxZWI0MzExNDIzZjUwZTk3ZmNiMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNTUxZDc0NjY1NDZjYTYyNGM4MTk2MGRmZGVjMDkxNWNiMjVjMDFiMTdkNjllMTA5YzcyZjVjZjk0ZmI2MTMifQ"
+          "resource": "repo://internal/mission/archetype.go#L83-L142",
+          "version": "repo-lines-v1:sha256:1e956673a8ca81139471cfd8341442525f827ee55566e1ef3b8673991cefc28c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZTdiZGU5OWZhYTc5ZTQyMzg5NmRlOWM1ZjllMThlMTc2NWVhMjU4YjZmMzBiMTAyNTc4MTZmMjgxZWE3MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyZmZhZThjOTg5Njc1ZWI3MWVjZTM5MzNmY2U3ZGZhMmI5MTI5NWVlMTI3ZTBhNDkyNjQ2YWEzMTRmZmJhNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyNzI3NmZkYjI5ODE0ODQzZGJjMzE4NGE2MDU5MDI4ODE4NWFkZTMyNmI5M2IzNGRlNWIwYjg2N2ZhNTk4OGEifQ"
+        },
+        {
+          "resource": "repo://internal/mission/layers.go#L179-L188",
+          "version": "repo-lines-v1:sha256:28699ae011842c92cc0a538e6179f142fe4a3d32c7d347a3c02628ec4f6c5ec4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YTEyOTdhZWRjMWI1ZDUzNGZhMTliYTVmZGQxZjFiNGFkNTYxMGRlMzY2NDQ2YmMyZGM3MmY0NzE5NWUzMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlMmJkZjA0NTY2N2NiMjExOTRlM2UyY2Q5YzFhMzA1YzFhNWRkYTI1NzU1MmRhZjdlYjA1YTM4ZTc0YzBkZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_a62164fdf63f4a618021edba71679e92",
-      "statement": "ValidateWithArchetype applies archetype constraints on top of the round_decisions check and the 20 numbered base rules, relaxing the non-empty write-set rule when the archetype allows an empty write set.",
+      "statement": "ValidateWithArchetype applies mission-type constraints on top of the round_decisions check and the 21 numbered base rules, relaxing the non-empty write-set rule when the type allows an empty write set.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/validate.go#L106-L115",
-          "version": "repo-lines-v1:sha256:e297650cd9497d251c6cb4d2fa3b9a29ee34f56736f48c749945d4aba23802db:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZDM0ZDBkY2FjZmZjZTdhZTI0M2U3ZWFmMWExNTZkMmY4MzllNDE3ZmRkYzNmNzhhNzMzNTBjNDI3ZWVmMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyNWEyMWM4MGJmMDkyYmU1OTM5ODFkYmMyYzY5YzMxODFhOGFmMzRhMjRhM2M3Yjk2ZmU1MWVmYTU2NDczMWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1ZTBmNWI2MWRiY2E4YzYzMDVmYzE4ZWM0MDkzN2UyNTIyMDZiMmZkMTdkNGRiOGQzM2NkOTk2NjA1MGQ2ZTQifQ"
+          "resource": "repo://internal/mission/validate.go#L140-L152",
+          "version": "repo-lines-v1:sha256:9147580f4b97103676f10926bbf95b0e2d694be5bb50a36a322136786a9f6fea:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDBhNzAxYTIxYmM4MDI2NjAzY2M1MGQ3MGY3NjI0MzE3MDBhMDYyNTE3NWM4MDllZTkyODM4NTcxZGE0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmMGEwMThmYWU1OGJjYTBjOWE5YzM0YjA3NTZlODJhOTcwMzVjODVmNzkzNjMwZGZlYzFmZjUwYmU2YjkwYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5Y2ViMzAwZWUwNDU0OGFkZGU0NjYwMWFjOGExNzU2NGFiODU4ZTgyOTgzOTdjMTg5ODJhMjg1YzY5NGMzOGMifQ"
         },
         {
-          "resource": "repo://internal/mission/validate.go#L62-L66",
-          "version": "repo-lines-v1:sha256:27482d6c0bd272b71bb6703e1f097433eb4c7462c9ad65038c0fef6a7cb0e714:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzYwZjMxOTRhZDAwNjU0NzZkZjY5YjNjY2FjODQ3MDk2OTBmMjFiMzdkZmM0MDg2Y2VmYWU1Njc0YTZmZjA4YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNmYmRkNGY2MWMyZWRlOWQzMThiYjQ0ZjAzODg0NTAwYzczNjE2Y2JhZTk1NzY2OTk3M2EyZDRiZGZiNjk5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmRjZTViZDQ5YTZhMDI3YTBmOGI5MzI2NTYzOTJiYjFkN2EzMjUyZGU2Yjk3MmI5OWI5ZTU0MmFhMTA3ZTc5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTk2NzllMmUxMTIzMTljZDc0NWU0NTBmZmM2Mjg0YmIxYjJiNmNmOWRkMDkxYjVhMWNhNTU5Y2U2NTRmNmJlZiJ9"
+          "resource": "repo://internal/mission/validate.go#L76-L80",
+          "version": "repo-lines-v1:sha256:5e8ff3a517e1dc2ce95ba2e74a9c3ac7c0f48195d2d786d43b9b11a598618f93:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzI1YzMyNTg2NzAxMDkzMzkzNmIwNzk5Y2QzNGVmYWRlNmU2MzI4Y2Y2MDQyZDkyNGY1NjI0MTc5MWUyNjFiYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA1Yzg5ZWUwMTQ0MmI2YTA2OWE0YTBkY2ExYmY1ZGU1ODZmNTlhNWY1ZTM0YzE3NTRlNmMxNjI1MGM2MzhiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjMyZWUyZWFlNDRiNDZjNzNhMThjZWZkY2YyYmRiM2U4ODZmNDAyYzIzZDllYTg1MWVlNzZjYTBjYzIwOGM1MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMxM2YzYTFmNTBjODgzNjViYTgzZTFlZGJjYzZmMDdlZmNmMGJjYmQzNjY2MmRjYzkxMzFjZGQ0ZTdhODYxOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c3449358cbc47db83e1aa161d445373",
+      "statement": "Twelve pipeline templates and sixteen mission types are embedded in the binary; five of the types (audit, design, orchestrate, report, test) are retired: Load still reads them for stored missions, while Exists and List exclude them so a new mission cannot use one unless the repository or active bundle holds its file.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/archetype.go#L198-L241",
+          "version": "repo-lines-v1:sha256:bf3f121b7966f662bf24b3fd51b3fa751a904a637c2fb26622ec79ec4d1b95b8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZmVhZTZmNWRiOTdhMGU4ZDcxMTQzZDM1ZTAzNmEzMWM1MmI3N2MyMTMxMmMyYWI5NDQ3M2ZlZTQyOTIyYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MTlkZTJmMjI0NDYxZjJiODBmYjEzNDU5ODMzNjk1ODNjMzlhZjM3MDI0MTU4MGQzYzdjODBhMTFhMzhjODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1YzY0ZTEyODkyY2JhYTVjNTJjMzUyNDE2NGIzN2FlM2UyMmQyZmE1ZGZlZjFmZmEzZmM1N2E3YWNiMTU2YjUifQ"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/archetypes.go",
+          "version": "repo-file-v1:sha256:e4c3fe5be43b6b7cb0e008b633a155f6fc40480910e76346a13620ca77516251"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/pipelines.go",
+          "version": "repo-file-v1:sha256:ca524d51829bac530342bdaea1bf160a0e92b42d48186d2236ef1bd62cf0360e"
+        }
+      ]
+    },
+    {
+      "id": "claim_87e73a29e4ad49ed8f683e9973fb3f94",
+      "statement": "A repository that resolves repo-only skips the machine store for templates and types, and a repository configuration that cannot be read or names an unknown resolution makes the lookup fail instead of falling through to the machine store.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/machine.go#L14-L58",
+          "version": "repo-lines-v1:sha256:13ffbc60c4d2560f83b434e0493f3b55ee5881561877c46b78c29d3e8fac9c81:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1OTVkYmRiMDM0YTA3M2VlYmFlNzA4ZDVmZDZkNWZkYWU3YzhhZWNjZmM2Y2ViZDUwNzBmMTg3YzZjYWMwNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NTA0ZDU0ZmQ1ZDBmODQ1ZTgxYzA4NjkxMzRiOTNjYWFlNjAzZTQxNmIxNTk5NGFkYWFjYmZlOTg4N2MwYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzYTI5Y2UwMGQwMTJjMWY4YTZhY2QzNmNiZWRhYzA5NDk4NGE5ODkyMzBhNmJjMGEyNmI1OTFmNWU5MjdkMjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e24ac4bb8c5a4fa09a24ce0efaf2a029",
+      "statement": "A template or type file a layer holds but will not read (a .yml file, a dangling symlink) is an error and no lower layer answers for it; List returns the names that load alongside the refused files.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/layers.go#L58-L152",
+          "version": "repo-lines-v1:sha256:a0ed5c6bc699c4ccba7954d5284f5aba15c4b6f1c94724c49e463e65c6551d3c:eyJzZWxlY3RlZExpbmVDb3VudCI6OTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiY2JlOWVhYWZiOGM4OWJmMWUzYTMzOTAyODM5MzI0NmYwNDc5N2RiNTQyYjAwMzVlMmViZjgwYjlmMzg0Y2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5ZTJiYTE3MzVjNjllYzU5ZjJmNzEzYmNjZmI0OWIyNmM5NDZjYzg2NTgxYTlkN2Q1ZDU5NWIzMjM0MGYwZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwYjYwYmNlMGRjNzQ3MzhjY2Y3Y2RmOGFhNDA2ZGI1MjZlMDc5NzY1MWVjOTZiNTZkN2VmYTk4NDVhYmQwYjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_12448a4ce97a4221a58f0a08f0af7777",
+      "statement": "Pipeline start accepts per-stage worker and evaluator overrides that win over the stage's own handle and the defaults, refuses an override naming an unknown stage or an empty handle, appends a shared context to each stage's own, and sets a ticket and a time box in minutes on every stage.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/pipeline_create.go#L10-L123",
+          "version": "repo-lines-v1:sha256:afa2e22530396a43f6acc3952acd9e67015fd0b07203ffa550e8e84abef6646e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlZDAzM2I1ZGM4OTQwY2Y5YjRjNzliNzhlMGY1ZDIxODYwYjJhYTNjNWE4MDY4OWRmNmIyMmMzZGY3ZjlmNDFjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3OWVkZDcyYmE2YjQwMDgzY2U5NTI2OWZhNTZmY2YzYWMxYmQ5ODIyMWFhNjYyMWE2ODNmN2Q1NjMyYmIyMWQ1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiZWM1NmUyZTQxYTQ2ZTc2MTZmMWRiZTk3ODUwYzUwYWU2ZjYwZTljZDMzOGRkZDE0ZGRiNWE4ZDMwZjU1OTg4In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_ec0c3a6364364f27a3e58ff021a92814",
+      "statement": "A write-set entry whose variable holds several paths expands to one entry per path with the rest of the entry repeated around each; an entry that expands to no path, or that references two multi-path variables, is an error.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/pipeline.go#L455-L555",
+          "version": "repo-lines-v1:sha256:b85810911f96c35365e9b90cdd27fed3a0c9f98feab810c995c3fa0c90b5e149:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0Mzc0M2E0NmVjMjY3NDk0ZDRmMWU5NTQ5NGY5NzdjMmIyOTc4ZjQ4Y2MwNDA4ZjRkYzRhYjVkNzE3OWE2YzkzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhYTFkODJjZTJiY2NjMmJkYzQ1YWUzZWZiOTkwNzZmZDIwZjM5YjM5NjQyYWZhMDI1N2EyODFjNTJkZDkwYzMxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxYzM0YjcxYTk3NDMwMTQ4MDZhZjJlZjA2MDZkZmU4Nzg3ZjBlMGVmN2UwMjc2YTU4MzI1ZDJjZmYxMTExYmJmIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_fe37657a95fb4995bb50308599bdcc63",
+      "statement": "The write-set overlap scan skips open missions that carry the same pipeline ID, so stages of one run never conflict with each other, while overlaps across runs are refused.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/store.go#L3818-L3840",
+          "version": "repo-lines-v1:sha256:e7910bdc26868362a4a767ac55fb20b069f479e8ba136abc48e8de8cc42e5d71:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhNDZlYTE3NmZjZDVlOWM0Mzc2MTc0ZGQxNjU2OGJhYWQzZDA5MzU5OGU2ZjNiZmZjMDI1YjdlYzJlNDk3MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwZjE4ZGQ0NzM1MWU0YTJiNDdiNzg4MGQ0M2U5ZDUzZTgzYTcyODMxMDBiNTg2Y2I3OTIxZWYyMjNjY2MzNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxODZkOGNkODE5ODY3MTljZjBiYTczODg4NWIwYjA2YjU0OWVhNDI2ZTRhZDUyY2FjMTkwZGIzOTBiNTY2NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNmI1OWQ3MjVjYThkMThkNjRhYWY3NGY4ZTY2NzIyNzMxN2ViYTE1OThmOWRhYWYwMmE0YWQ1ZTM5MTI5YzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7387aff9b06344f6a48229d2ad16e9ed",
+      "statement": "pipeline is a top-level command with list, pick, show and start; pick prints one row per template that states a when line, from the same layers as list.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/pipeline.go#L45-L169",
+          "version": "repo-lines-v1:sha256:9bdf8521b8d77d8368c9bc29c82acbb9e4183e368639512c1b144a6122418d54:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0M2M2NzdiMjdiYzI0NmY2ZDhhZmVlM2Y2NzRiZTUwNGIyYThjMzY2NWVmMGRjNWE3ZGY2OGE4NDJhMjU3OGExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MjE3ZWY3NDY1NTJmYzczMzNmOWU5NzUwMDI1ZTU2NzY5ZmVmMjExOTU3YmI1Yzk3OWRkYmQzZWUyNzdkMmM2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmMTE1YzY1ZDgxNzhiMDJlNDkxODM5YTU3ZTcwZmY5YzE2NmVhNDY0OTkxNDk5MzJjOTdmZDM4Zjc0YjlmMDM0In0"
+        },
+        {
+          "resource": "repo://cmd/ethos/pipeline_pick.go#L13-L53",
+          "version": "repo-lines-v1:sha256:e2f14a98d62a4e156457d9d89c6ab8552f79b95c77205efa309b51ea6e29b4b1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MzUyN2EyMTIyZWU1YzFhNjdmYmIyNGY3NmM3YWJjNDE4YjY2MTY0ZGNkZWY4NDY2YzcxN2U0NmU3ODdiYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

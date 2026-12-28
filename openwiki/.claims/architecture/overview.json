@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6c60e6f9526b2e784b1f731572acfbfbe65a98aa29ae21dd69d8a0fa8836f96f",
+  "pageVersion": "sha256:d475c2cdefa68dce1c62d196dee26f966115ef63a5448583bf57be026575434f",
   "claims": [
     {
       "id": "claim_b58d0de5e3174cefb82b71e4c3e38f46",
-      "statement": "An `ethos hook` subcommand exits 0 without running its handler when the current checkout does not have ethos enabled; help, --probe and stdin-watchdog are never short-circuited.",
+      "statement": "An `ethos hook` subcommand exits 0 without running its handler when the current checkout does not have ethos enabled; help, --probe, stdin-watchdog and feature-use are never short-circuited.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L146-L166",
-          "version": "repo-lines-v1:sha256:fc0d76ef0fd5b69bae698335db8934711f611a2afc535ce24cd0dd4d40b36dc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViNjUzNjhlMTExMjgxMWEyNTg3YTA1MDgxMDg2MDkxMzlhMmQyNzRjZWVjOTc3MDQ3ZWIwMDBmYzY2ZGY0OGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkYTIxOTQyNmFlNGZlYjdjZGY4YjhjYmQzMDQwN2U2YmY2YTJiYWM4MjBmZjg3NDgxNGM4YmNkOTQ3ZDUxNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhZGQ2MDViMGU5NTQzZWQ2ZmIwNjU5NzZkMmY5NGRkMmIwZjhiNjIwYmRhYzc2NjAwNzdiYjUwY2JjMThlMmYifQ"
+          "resource": "repo://cmd/ethos/hook.go#L165-L185",
+          "version": "repo-lines-v1:sha256:508cdd9182bca278a65a90d8a762d6aa3b9284d2bb2411d106606f0d1cbd0967:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViNjUzNjhlMTExMjgxMWEyNTg3YTA1MDgxMDg2MDkxMzlhMmQyNzRjZWVjOTc3MDQ3ZWIwMDBmYzY2ZGY0OGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkYTIxOTQyNmFlNGZlYjdjZGY4YjhjYmQzMDQwN2U2YmY2YTJiYWM4MjBmZjg3NDgxNGM4YmNkOTQ3ZDUxNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhZGQ2MDViMGU5NTQzZWQ2ZmIwNjU5NzZkMmY5NGRkMmIwZjhiNjIwYmRhYzc2NjAwNzdiYjUwY2JjMThlMmYifQ"
         },
         {
           "resource": "repo://cmd/ethos/main.go#L92-L98",
@@ -31,22 +31,22 @@
       "statement": "The MCP server re-locates the repository store on every tool call and rebuilds its handler when the location changes, so repository changes take effect without a server restart; when the store cannot be located, guarded tools refuse writes.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/serve.go#L100-L150",
-          "version": "repo-lines-v1:sha256:5d17a562ed2753d933c82e46c6c411c088e835d026016f1500f76bc0ef4c165d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZTFhMjI2MTNhMTFhMDI5NTU4ZTQ2ODRiODA3ODAwNjdhN2FiNDcwNWY4YzdhMzk2MThhNTE4NzhiNDUxODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzN2NiZTcxM2FkOWNjMGU2NjdkMWU3NzhhOGZlYzJiMzNkNTgwYzljMjU1NWExNWEyNDZjZDYwYzA0ZjhkYWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://cmd/ethos/serve.go#L104-L114",
+          "version": "repo-lines-v1:sha256:c17f9362b30a9890c718768dca6cdbac6bd71ad0cee16260d3ba2ae814af5cc2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0OWMwMmJkYWRmZWNkYmYyZjM5ZmE4NzI3OWI1ZTkzYTMyOTBlZGU3YTkyMWZkYTIxN2Q4NTgyMjEwMjAyMzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MWNlM2FmODU0YWU5NmVlNGM2Y2JlZTk1NjhiZTNiZWExMmQ5YTViYjkxZTMxZDgxNjZiYzYzNTBhN2QxNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3NmNlYTgyZWQzOTMwZGRjYzkxMGY0ZWE2ZDFkZjAyZmFlMGU1OTQwZDg2MTEwYzUzMGM0N2VkOTJkZmM3N2MifQ"
         },
         {
-          "resource": "repo://cmd/ethos/serve.go#L33-L49",
-          "version": "repo-lines-v1:sha256:f50cbd4a5a31c7e70fc1ad266b96088c0b15db84a2232b1eff94da3cfd442b4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViY2U2NjU5ZjZmODI1Mjc0MmIzNTdjMDc0ZTdjZmM0Yzg1ZDRjODBiNTg4ZTZjODcyM2ZjNDkzOTNiZmUzMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYTE2NGIzYzU1MjQxM2RkNWExYWMxMzY5M2JiMWFjYjQ2YmU4NjdiOWIwMzg3MDJkYzhlZGExZTFlZTk5ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlMTk4ZDg5YmRjZDI4MDZmN2FhYTdiNWMyZDM2ODViYWU3NGUzNDNlYThiOWU0YTkyMDk2ZmI0YzMyNWFlNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhYTE5YmZmODM3ZWZkNDAxOTA1NWVmZDBiOGJlNzJiNzRkMzFlOWYzYzQ4M2I4NDY2NTgzZTI4NzA4N2I1M2MifQ"
+          "resource": "repo://cmd/ethos/serve.go#L47-L52",
+          "version": "repo-lines-v1:sha256:62dc60e57a88586ba8b169f72f5acf98933c623792af5898dce58c9ab648e96c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ0YzNjNGRjODg3Y2JmMGQxZDZhYmZmZDk1MWE2ZDQ3YTdhYjFjOGZiZjVmZDI1Njc4YTc4MjFkZmZiOTliZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzdhOWI1ZTkwMTljOGRiODc4M2VjOWMzZmViYjBhMmM5ODYyZjYxYTA1YzMwOGZlODk1ZTRhOWJlZDAzZWRiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjZjMDIzMDZlODg4MWNlMGFmODZkYTU3MWJhYzk5YWJmZDEyMTM3MTMxN2Y0NjZkMjE5MmYzZTdjMTAyMGZkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzc2MmExMDFhMTIwZmI4YTZhOGZlZDhmNTUzMTRmNDcyMjFmYjMyYzMwNWI3Y2RmYTI1NzQyMmJhYzc5OTE1MiJ9"
         }
       ]
     },
     {
       "id": "claim_2f6f6564e9d842b28d3fbfaedd485249",
-      "statement": "Role, team, mission, ADR and vendor MCP tools are registered only when their stores are configured; identity, ext, session, doctor and attribute tools are always registered.",
+      "statement": "Role, team, mission, pipeline, ADR and vendor MCP tools are registered only when their stores are configured; enablement, identity, ext, session, doctor and attribute tools are always registered. The pipeline tool is registered with the mission tool and shares its store.",
       "evidence": [
         {
-          "resource": "repo://internal/mcp/tools.go#L139-L171",
-          "version": "repo-lines-v1:sha256:448cf094dcfb5fbbf35fa1217b13cb71b5620678b8f71bc3be1d19a0a02e3e52:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkYTUzOGZlMWIwOTFhYjY5YmIyNmM4NTY1NDkyMmFiMjdjMGZiNDZmYmZhNWUxYWQ3MTc3MTIzYmFlNTFmMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiOGJhZWMxZTg2ZTI4NjI1NWIzNzcwZGUxYzc0MGIwNDFkNWI4MDliNDdhNWIyZDI4YjE4ZWM1NGIwMGNlYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNmQzYjZlMWQyZjQzODA2YTVkNWFiYjBjNmJhNDlkMjUyOTY2MjA2NjhmOTg0ZTE2YjNhYjcxM2E4YTlkNmMifQ"
+          "resource": "repo://internal/mcp/tools.go#L139-L174",
+          "version": "repo-lines-v1:sha256:facb09fb439cd30e439aa01a0c8dae8e52691c35b6d488f3652a0cd19d1544ea:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkYTUzOGZlMWIwOTFhYjY5YmIyNmM4NTY1NDkyMmFiMjdjMGZiNDZmYmZhNWUxYWQ3MTc3MTIzYmFlNTFmMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiOGJhZWMxZTg2ZTI4NjI1NWIzNzcwZGUxYzc0MGIwNDFkNWI4MDliNDdhNWIyZDI4YjE4ZWM1NGIwMGNlYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNmQzYjZlMWQyZjQzODA2YTVkNWFiYjBjNmJhNDlkMjUyOTY2MjA2NjhmOTg0ZTE2YjNhYjcxM2E4YTlkNmMifQ"
         }
       ]
     },
@@ -83,14 +83,42 @@
           "version": "repo-lines-v1:sha256:043b3882c8da00b5362325bf09bdf8137a15e1add4f153e89e7c6ba3945e1d2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0YjBiNDM3N2I5MmY0Yzc3NGNkZWIwMGFkZTJlNDdlMDQyY2VhNzRmNDE1YTMwMWUyZjFjY2UxM2RjNDdmODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NTE3MTMzOWFlYzZjNjFkNDQzNTU0ZWFiNjc1NjAzNTZlMGZkNTM2OGUwNTAxY2MzMWRiOTcxZDlmZDQ0MDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhMmI4Y2MxZWFmZTdlMDRmMDJkYWJmZTBkOWZkZmY2ODM0MjFlMjc0ZGU4YTYzZjNkNDEzMjc4NDQ4OTgyMTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5MmJkNmM0YjQ2NzZiODBhYTFhMDIwNTFmOGE1Nzk2ZjFhZGI2NjQ5ODQzOTQ3YzkxZmVlNDRmZmVlNzY2NDcifQ"
         },
         {
-          "resource": "repo://internal/mcp/store_guard.go#L242-L275",
+          "resource": "repo://internal/mcp/store_guard.go#L244-L277",
           "version": "repo-lines-v1:sha256:5956a7d766389c0d5be7ee26d4e7ea2b85a12818a5c9a4e076f39e29497cd257:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1YWY0YjNiMjcxZmE0ZTQwYWJkZDUwZTE2YzQ0NjdkMzY1NDg0NzhiNzIyNjY0ZTVhYTI3YzIxYWY1ZTYwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5OGEyZmRlZGJkYzBiOWQ5Y2VkNjQ3NThmYzMwZTJkZDJlMmJlYjc4ZjhiNDYxNDNlNjY2OGYwZjQ3MmVhOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d10d51d906984a6eb964b0eecd0d62ea",
+      "statement": "`ethos serve` sends MCP server instructions chosen from the checkout's state at start-up: on, off without a marker, off by personal disable, off by committed opt-out, store unusable, or enablement unreadable. The on text is sent only when the tool guard would let a guarded tool run.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/serve_instructions.go#L11-L52",
+          "version": "repo-lines-v1:sha256:9cf9e1a10659d5a916725dabe46b85c9e4edaac226aabae4506091ae5708661d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyMTE3ZWUzYmQ3ZTRmZTlkNGY5NGY4ZTRiYjUwMWQ1ZmQwNzQ3ZjFjMmMxYTkwNTZiYTdjNjVmMWYwNTUyZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMjQwNGVmOTg3NWI3ZTYyMmU4OTlhZDRiODM1Y2EyNjVlMGY0N2IyZGVlNjliODFkZTNmZTE2MzIwYzM0OGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhMjJmMGQzNGQxMTA4YjA0NDQ2NTY0YWU5OWE5MDY1NzFmMjc0OGQ5Y2ZmODVhMDIxNTk4OThkZmQwODdhMGYifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/serve_instructions.go#L70-L110",
+          "version": "repo-lines-v1:sha256:764f0978def351126a297cd53163d512b07f9c20b75d137eb524e89e74eac932:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YjViNjNiZmM3MTllNjZhNjg5YjQwNjJhZjVjYTFjYzNlYTMyY2I0MDAzODk3NmFhNDUyNWJlOGY1YmIwNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3YzM5MjhjYmY4N2YzMGNmNzg1MjI4ODkyNjNkYTI4NmIwNTQ5ODg4NTZiNTJjZjQyMjk5Yjg1M2FmZTYxNTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c943335b06844340adf1510a060b9271",
+      "statement": "The plugin runs a feature-use hook on UserPromptExpansion and on PreToolUse of the Skill tool; it counts ethos slash commands and skills in use and produces no output.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L121-L138",
+          "version": "repo-lines-v1:sha256:d2e6426897a7f4025c0580c4fcb938f81c3da0d2d9558f901227751922211e95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYzZlYTc2NWY2M2Y1N2RmODk5MzUyNWRiMzUzMzU3YjM5OTRiYTZkOGVmMWU2ZDFhYzZiNWI5Njg2YTZjODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNTY4YzI3MWNkN2RhMWVkM2RjNmMwOTQ3ZWMzZmIxNTJlMjFhN2FiODY3YTAxYjE4M2IyYTI1ZDMzMjVhMWYifQ"
+        },
+        {
+          "resource": "repo://plugin/hooks/hooks.json#L55-L82",
+          "version": "repo-lines-v1:sha256:039547de4532cc9b55605945284ff0249ffd53d154843946259b2215db8b851b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NWI4YzViZjg2Mzc0MzY3MWRlZjNmNjMwZWIyMzJkNTlhN2E2MzRhMDcwZmM0MzZlZWMzN2E4Njc0ZTZjMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmZjUxOTEyM2RhZDY1MTllOWQ5NWRlNzJlNWU3OGJjZTE1ODcyZjg3ZjU1NjkyYWJjNzdhN2E0NTU3NzY5MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlYTQzOTczOTJkNzllOGQ5ZDEzZjUxZjQ2ZWRkOTM1MTM3ZjYxNzhiOTAwMDA1NDFmYzcxMWFlMzk5MzM5N2MifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

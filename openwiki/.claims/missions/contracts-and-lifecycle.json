@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2a6323556e37252328dcd2d3c9e8a574384a67577b190e14bb2f4537194e803d",
+  "pageVersion": "sha256:1bd3fba3e765fe9b7732027f4e76bd1d2c5963278bdbed671c45d96937d47ba1",
   "claims": [
     {
       "id": "claim_951b6c9493b34bb192fea7a1fb26ad1e",
@@ -14,11 +14,11 @@
     },
     {
       "id": "claim_05cd34d9099b466296ab688515a19659",
-      "statement": "The contract pins leader, worker, evaluator with a content hash, inputs, write_set, extract_into, tools, success criteria, budget, current round and round decisions; depends_on is advisory and not enforced by the store.",
+      "statement": "The contract pins leader, worker, evaluator with a content hash, inputs, write_set, extract_into, tools, success criteria, budget (rounds, reflection_after_each and an advisory minutes time box), current round and round decisions; depends_on is advisory and not enforced by the store.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/mission.go#L216-L259",
-          "version": "repo-lines-v1:sha256:f1e3b117a9baa0f029289c1d0721da39d91217b0b7d0607e77a624c188f81c0d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMjhlZDU3NTdhMzQ3NDA3MjU4Njc1MmM3ZDNjNzM2NTA3NjQ3MmYwMzI4NzYyNGJmYTlmZDE0YTQ1MWJjNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZWEzZmQ2OGUzNTA0MjMyN2Y2YzhkZTE1MDkxMjg0MzIzNDNiMjljOTY4NWViMDBlYWE1Y2E3MGRmYjEyMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5N2RiN2E2Y2IzN2Y1YzlhODhkMjY3ODI5NmQ2ZWUyMGFhNjNiY2UzOTk0Nzk1NjBiNjEyMWFjMGQ2ODIyM2QifQ"
+          "resource": "repo://internal/mission/mission.go#L219-L262",
+          "version": "repo-lines-v1:sha256:9d2adeabae080e624e9fa9a2198ce57212efacf379f5ceee743cefbc0541534f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNTEzNDVhZDlmZGZlMTBmYTg5NDE2MTdmM2ZlYjI0OWMyNzhmODRlMDUyYTgwMjU4YjE1MDczOTI4YjhlOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmNGIyYjBkOTRlN2Y5YTRmYjVhMWEwYjA2YTdjNWYyYWMzMDMwMDdmYWY0ZDc5YmRlYmRlYTNhY2Y3NThlNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5N2RiN2E2Y2IzN2Y1YzlhODhkMjY3ODI5NmQ2ZWUyMGFhNjNiY2UzOTk0Nzk1NjBiNjEyMWFjMGQ2ODIyM2QifQ"
         },
         {
           "resource": "repo://internal/mission/mission.go#L35-L127",
@@ -38,11 +38,11 @@
     },
     {
       "id": "claim_8b7a321791ab4ae6bcae6b40d737780f",
-      "statement": "Contract validation applies 20 numbered rules on create, update and every read, including the ID pattern, status set, closed_at invariant, relative write_set entries without .. segments, budget rounds in 1 to 10, and current_round within the budget; it does not check that handles resolve.",
+      "statement": "Contract validation applies 21 numbered rules on create, update and every read, including the ID pattern, status set, closed_at invariant, relative write_set entries without .. segments, budget rounds in 1 to 10, a non-negative budget.minutes, and current_round within the budget; it does not check that handles resolve.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/validate.go#L41-L104",
-          "version": "repo-lines-v1:sha256:24b89d463d637815b38a3739d5e90446ed8252b2c838ed3a7678d00b09af2e66:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3OWMzODVjMTliNGZhNDgwODlmZDQ5ZTkwMzQyMDg3NzAzOTg4NGYzYmE4OTBiZjVkZGZiNWJiM2E0YjUwYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3ZjhkYzE3NDdkOTEzMDdiOWEwMmZhYTdjMTZlNWNmOTA1MjMwZjk2ZTcyNzMyYjhlZDgzZWRmZjZkZWI4ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyOWY1MTk3ZDMwODYxNGFlMGMzOGQ2YTU5NzUwMTYyOGE0NzRkZTQ1ZTgzNzNjZjAxMWIxYzYwNGRhMzM1Y2UifQ"
+          "resource": "repo://internal/mission/validate.go#L74-L139",
+          "version": "repo-lines-v1:sha256:98ff45923002ac67d6938ca5005cbae2ede29fdafc9883b2e00140988d421ff6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNzI0ODAyMzkxN2VjNGU3NzA5YTBlYTA2ZDliZWE2MmI0MDJiOTA3MmY2NzUzZDZiY2ExNDBmYTQ3ZmMzMjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyOWY1MTk3ZDMwODYxNGFlMGMzOGQ2YTU5NzUwMTYyOGE0NzRkZTQ1ZTgzNzNjZjAxMWIxYzYwNGRhMzM1Y2UifQ"
         }
       ]
     },
@@ -51,8 +51,8 @@
       "statement": "A repository mission is stored in its own directory with contract.yaml, log.jsonl, results.yaml and reflections.yaml, while the legacy global layout uses per-mission files in one missions directory.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/paths.go#L237-L268",
-          "version": "repo-lines-v1:sha256:26594b16abbca6b4432648a172cf2253c834ea0d7cb8b9376a206301d1489b9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ZTRhYWM5Mjg3Nzk0ZjA2ZGNlNzBmZTk2ZDU3NzQ0ZTJjZGRkMjJhNTVkNmMxMjk3MmM5ZmFjMjY0ODlmMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMWViMWUyMzkyNTQ5OTBiNTllYThlZTI1MjM3YjdlNWFkYmY2YzQ4OGMyZjczYjE4NTNkODVlY2E2YjQ1MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlODY5YzBlOGVkM2FkMGJjNDEzZDE3MDg2MTEzZGJhMjc0MjRkNTcyYzEwNjg3NzgzMDU3YTZlNmNjYzY0MjUifQ"
+          "resource": "repo://internal/mission/paths.go#L358-L388",
+          "version": "repo-lines-v1:sha256:db00c3501f2eaceaac960f17cb8a8895cfb7e538dde8b5c7ada19ab432adbe25:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhYzUxMjkyMjhlM2ZmNjRhZWZkNjVjYWFjZmFlYjNhZWZlMjNkYzZiN2MyYTYxOTg1N2ZjNjJiZDAwZDliYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZjVjOTg1Yzg1YjgzZTliZjlmZmY2NTg1MTVkYWM1OGUzYmI2NjJiN2FiZTQzOGI1YjJhZjEzM2YwODI3ZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlODY5YzBlOGVkM2FkMGJjNDEzZDE3MDg2MTEzZGJhMjc0MjRkNTcyYzEwNjg3NzgzMDU3YTZlNmNjYzY0MjUifQ"
         }
       ]
     },
@@ -81,7 +81,7 @@
       "statement": "AdvanceRound refuses when the mission is not open, the current round has no reflection, the reflection recommended stop or escalate, or the advance would exceed the round budget.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L3326-L3346",
+          "resource": "repo://internal/mission/store.go#L3490-L3510",
           "version": "repo-lines-v1:sha256:8dfc07b99755a0244112681673bb181dbe112e2ccadd8a0defef20915035bee7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYTAzMTJlNDczOThhMjFiYmFjYzQxMjY0YjhlZmI4Yjk5YmJhZTdjOWIxZjhjMmRiZjBjMjU3NGEwMzcwMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMzJkMDk2MTNlZjFlMzY4M2FhMTZkMGY1OTI2OTVhNGMzM2UxMzEzNDhlMjJjNTk1OWZmOGJiZTM1Y2ZkNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NzljY2ZjZjBhZGM5MTdhNjIwYjIwNjQ3ZDAxYWQ3YjE5M2U0NWQ2NDQ2ZjgyYTgxYTk0YTUwNTRjOWMwMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNjM5MzI5ZThlOTQ2ZDI0MWJlMDU3MGM0YTk5YzU3OWZjMzJkMGQwNDNlYWFiMmY2NDE0OTc1NjgzYjBkNTYifQ"
         }
       ]
@@ -91,7 +91,7 @@
       "statement": "Close requires a result for the current round, enforced at the store boundary with no override, and restores the original contract if the close event append fails.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L1077-L1099",
+          "resource": "repo://internal/mission/store.go#L1224-L1246",
           "version": "repo-lines-v1:sha256:aedbd7f362d679abfa43b3cb82a4d928f8b203215bd3eb2a30de726e31c385f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4Y2M0Nzg0MDJlZTI1NmYxNTVlZjhlODRjOWIyM2NlM2JjODY0ZTA1YTkxNmU0ZWQxMzg5YjZmZjA1MGQyN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZTAzYmVkYTAzNWJhZDI4NGRjNTE1M2ExYjc0Y2QzNzQxMjFlZGFjZDcxMGQwYzcxMGMxZGFiZGRkM2IzMGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzYzhjODdlNTc4NGY3YmM2ZDRhNTJkNTQ5YTdkZjQ3MGY5MmExNGNiYTdkNzkxNWI5ZWFjZWM5M2Y2NjUxNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZGM5MTYzMzMwZWM5NWEwYmNkOTEwODIyM2YwY2M4ZDM0YTVlMDYwYmMyYjhlZDhiOTIzNWUwMTU2MjE5NjYifQ"
         }
       ]
@@ -101,7 +101,7 @@
       "statement": "Abandon refuses when any blocking delegation or any result exists; aborted delegations never block and disclaimed dispatch-sidecar delegations are excluded, and abandoning frees the write set because conflict checks consider only open missions.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L1420-L1468",
+          "resource": "repo://internal/mission/store.go#L1567-L1615",
           "version": "repo-lines-v1:sha256:81c7bfc318936b3169a925744ab004177ebd702fc92f18d0ed40214b154acfdc:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NjYwNDNkYjE0YjM2MTNhZDJmMWZlNzU2OTgyNmZmMzQ1MDU5YWExZmI3ZThmZDdhM2QzYjQ4M2M4YzA2ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyOGZmZGVjM2E4NDNmNzEyMjQ1MzA3ODVkOGFhY2VjZmQzYzU4YjIwNDA1MTk3MjU4NGUxNzI0OWRhZDRmMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxNzZkOWM1MTkwNzEwZDBkNDVhYTk3Mjc3MDA3MDFlMDlmODNhYmVkZjcwMTM1NTNlNzRmOTFjZDU2YzIyOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOGZkODEzNjgwN2QyZmQ3ZTM5ZDYwOTI4ZDk3OWRmZmQ0ZjBiZDE3M2JjNjE1NTkwODIwMzYwNzgyN2Q5MTQifQ"
         }
       ]
@@ -122,27 +122,65 @@
       "evidence": [
         {
           "resource": "repo://docs/spec-mission-lifecycle.tex#L581-L1435",
-          "version": "repo-lines-v1:sha256:e53e23199c6ea9b48d07f72113166aac347b1a7d4d8b695e7f96f59506c2ddd4:eyJzZWxlY3RlZExpbmVDb3VudCI6ODU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMGIyYWYyNWMzNjA5YjYwNWNkODYyNTAyMTgxYjA3NWEwZjJjNWYyZWI5YzkwYzkxOWRhZWE2YjZiNWUzMTMzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDg1NDA0OTczMzRkODNkOWI5NmY4ZTdjYzA0M2I0ZmViNjMzMTQwMWFlYzgxZjE1N2IyYmM2ZGZjNjc4MDQzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhZjc1Y2IyZjQzOGU4NWUyNjc4MDA5ZGFjYTE3ZTYxOTAxNzU4OTcyNmJkMGJmNGM3NDZmY2Y1NDVhYTM4ZWVkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhMGMyYzI3NDM2NDI4MjhjMzZiMTI1MDMzMGQwMDUzNmRkNzk5MDhmOTRjNjAyZmMyMTFlZjg5YWJkNmFmZmRlIn0"
+          "version": "repo-lines-v1:sha256:c89b61ac62f54e3a18821404c6c018e591b1e960772ac88d615268a919ec64c7:eyJzZWxlY3RlZExpbmVDb3VudCI6ODU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMGIyYWYyNWMzNjA5YjYwNWNkODYyNTAyMTgxYjA3NWEwZjJjNWYyZWI5YzkwYzkxOWRhZWE2YjZiNWUzMTMzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2ZDg1NDA0OTczMzRkODNkOWI5NmY4ZTdjYzA0M2I0ZmViNjMzMTQwMWFlYzgxZjE1N2IyYmM2ZGZjNjc4MDQzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhZjc1Y2IyZjQzOGU4NWUyNjc4MDA5ZGFjYTE3ZTYxOTAxNzU4OTcyNmJkMGJmNGM3NDZmY2Y1NDVhYTM4ZWVkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhMGMyYzI3NDM2NDI4MjhjMzZiMTI1MDMzMGQwMDUzNmRkNzk5MDhmOTRjNjAyZmMyMTFlZjg5YWJkNmFmZmRlIn0"
         }
       ]
     },
     {
       "id": "claim_bf19b9d1a0e4439ea1c4e1f0b7863d94",
-      "statement": "Contract validation checks the inline round_decisions block before the 20 numbered rules, and that check is not counted in the code comment's total of 20.",
+      "statement": "Contract validation checks the inline round_decisions block before the 21 numbered rules, and that check is not counted in the code comment's total of 21.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/validate.go#L109-L115",
-          "version": "repo-lines-v1:sha256:3a63b0d85ff4bac23286c0d1384d953b839424e3fed48c11be5c3cf5c9ca57be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYwNDVlZmYyYTI0ODAwZTVmZjE4YWQxOGY3NDhjMGQ0NDNlM2E3YTdmZWViZTFmYTQ3NmIyYTI0M2FhNjFjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE5ZDgzOTk5ODYwN2M1ZjI1YzkwOTkxNWViNGYwNWJkMGQ3YjhhZjMzZTQxMjFlNTFlOGEzMjZiYmVjYzFiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVlMGY1YjYxZGJjYThjNjMwNWZjMThlYzQwOTM3ZTI1MjIwNmIyZmQxN2Q0ZGI4ZDMzY2Q5OTY2MDUwZDZlNCJ9"
+          "resource": "repo://internal/mission/validate.go#L144-L152",
+          "version": "repo-lines-v1:sha256:66b62023b5efa21cf739f1575031403b63b018a9a3b6afc1a5d1cdf89f91c894:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYwNDVlZmYyYTI0ODAwZTVmZjE4YWQxOGY3NDhjMGQ0NDNlM2E3YTdmZWViZTFmYTQ3NmIyYTI0M2FhNjFjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwMGE3MDFhMjFiYzgwMjY2MDNjYzUwZDcwZjc2MjQzMTcwMGEwNjI1MTc1YzgwOWVlOTI4Mzg1NzFkYTQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE5ZDgzOTk5ODYwN2M1ZjI1YzkwOTkxNWViNGYwNWJkMGQ3YjhhZjMzZTQxMjFlNTFlOGEzMjZiYmVjYzFiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODljZWIzMDBlZTA0NTQ4YWRkZTQ2NjAxYWM4YTE3NTY0YWI4NThlODI5ODM5N2MxODk4MmEyODVjNjk0YzM4YyJ9"
         },
         {
-          "resource": "repo://internal/mission/validate.go#L45-L46",
-          "version": "repo-lines-v1:sha256:b54a027088612d4e5fa9af2c80645a589c6d195165267910e94d7cc86f24886e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ0NGIyY2QyYWZiYjFlYTQ3Yzg2YTFlMDU5ZmIzZTVhZmRhM2FlYjk1ODVmYzIzYTE0ZWNiY2E3NjliMzhmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA1Yzg5ZWUwMTQ0MmI2YTA2OWE0YTBkY2ExYmY1ZGU1ODZmNTlhNWY1ZTM0YzE3NTRlNmMxNjI1MGM2MzhiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdlODY1YjczNWZlYzljMjZmMjE1ZTI5MTEzMGNhZTc3NDdmNTk1NTY5ZDcxMGEyZTgxMTYyYjhhYzk3NDg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMxM2YzYTFmNTBjODgzNjViYTgzZTFlZGJjYzZmMDdlZmNmMGJjYmQzNjY2MmRjYzkxMzFjZGQ0ZTdhODYxOSJ9"
+          "resource": "repo://internal/mission/validate.go#L79-L80",
+          "version": "repo-lines-v1:sha256:f9e11cbe581e64586668a2d005340811dcf3f330968d6b72cd66c83c69f29f9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZkOTNjOGM3OTAwOTgwYTc0YjE0NWU2N2QxZmI2YzUyYjdhMThjNGU0MWI4YzNhZDQ0ZTkxZDc2NjhhMGEyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA1Yzg5ZWUwMTQ0MmI2YTA2OWE0YTBkY2ExYmY1ZGU1ODZmNTlhNWY1ZTM0YzE3NTRlNmMxNjI1MGM2MzhiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdlODY1YjczNWZlYzljMjZmMjE1ZTI5MTEzMGNhZTc3NDdmNTk1NTY5ZDcxMGEyZTgxMTYyYjhhYzk3NDg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMxM2YzYTFmNTBjODgzNjViYTgzZTFlZGJjYzZmMDdlZmNmMGJjYmQzNjY2MmRjYzkxMzFjZGQ0ZTdhODYxOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_66ca6d110aae40eebb707d457c59a9b0",
+      "statement": "Dispatch builds a contract from a flag-sized spec shared by the CLI and the MCP dispatch method, defaults the type to implement, and creates it through the same path as mission create; it refuses a pipeline ID no stored mission carries and a depends_on naming a mission that does not exist, before allocating an ID.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/dispatch.go#L10-L43",
+          "version": "repo-lines-v1:sha256:f7b400967edb6eb7f04a79fb98cb906317075fbea71712f6ebadf441211f64a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNDE3OGMzZjdhNzcyNTI5MTgxMDI1N2I1MjQyMGFlZTE3NDliMGRjMWFlMzNkNGI5MmRjZGQ1MjFjMGVmZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5ZWRkNzJiYTZiNDAwODNjZTk1MjY5ZmE1NmZjZjNhYzFiZDk4MjIxYWE2NjIxYTY4M2Y3ZDU2MzJiYjIxZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViZTE4NDY2YTFlNjI0NDE0NTE3NTM1NDhhMmM3YzkyZTI0NmU2MWJhMGQ1YWZlZTM4YzU3ZTE4NjBhMmViNDYifQ"
+        },
+        {
+          "resource": "repo://internal/mission/dispatch.go#L102-L140",
+          "version": "repo-lines-v1:sha256:3822a96acce28fdd1a4d2aa484bb7e85ab3b765b42486209afa2d51bf25c7a17:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ODZhYmRiMWZlNDUxNDczNWU4YzI1ZTFhZmM0YzdjNWYxYWFlODliZDBkZGM0ODJiNjFjMGQ1ZmVkZGEwYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0MTMwNmM5OTExNDU3NzExNGJjMTY1ZGI4OTRiNGUyNjRiYzMxYzRjYTUzYmRmMDE1MzkyNjY0ZTEzYmYxZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e8f0aa668a0d444fb958571cb2658203",
+      "statement": "Mission path builders refuse a mission ID that is not exactly m-YYYY-MM-DD-NNN: pathSetFor returns an error set with empty paths, and builders that cannot return an error substitute the segment _invalid, which no valid ID equals.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/paths.go#L225-L274",
+          "version": "repo-lines-v1:sha256:fd0947b6c1fbeadd8771195ae19a4cb0a0a4a06c276515c60f7d44cd0bf425f6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYmQ4Nzk4MjUwNjQ0MmEyMTE0YmE2NzIyNDAwZDYyYzE1NmNiNWZlOWE5NmM0ZWU1YmNlNmI5YzQyM2FjYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlMWM4M2NmNmEwOGY3OGJhOTRhZWUxZTY4ZjZhOTU5YWI5YmZlODM5Nzk5Zjc3OTMzN2QxYTc4NjU5YzY2ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlZDUzYmEwYWI2ZDA1OTc0MTk3NDNlNzZhZjJlMzdhY2Y5ZTc3NGMxY2QxMzZhMzlhYjkzNWEyNjA4ZTlkOGEifQ"
+        },
+        {
+          "resource": "repo://internal/mission/paths.go#L353-L361",
+          "version": "repo-lines-v1:sha256:ce1c964b5244632ddb16306e48669136174b1aa43d2db23db56a676e442378b5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxZWFkOTM2YTIyODFkNTNkY2MwNjRiN2UyYTJhYjBkNTNiOTJlZjNlZjdiMzRiNjY4NjczMDA3ODk1Yzg2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkzZDg2N2M1MmNiOTQ4NTZhM2UyM2E1MTA1ZmIyMTk4MTYzOGU2NzRmOTdhYmMzOTBiZDY1ZmY4NGEzYmM4ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2ZjNTI1NjBhZDliMWZmNzQ0NDZmYmQ4MjQzOGQ4MTlmMjU2NDVhMWU1ODk4N2VjYzhiNDA1ZTc3YzM0OGYyZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_60d09b1b105a4718b00654de1e68a763",
+      "statement": "A mission ID namespace issues at most 999 IDs per UTC day, and CheckIDCapacityAt reports whether n more fit without allocating any.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/id.go#L86-L109",
+          "version": "repo-lines-v1:sha256:512212e824730915fc4305496640f1ff54e202d571534b25d39e05b9ad5eb491:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3YWU1MjVkODk1MjQ4YTk2MTQ0Y2NlZTMyMDM3NmUwYTI2ZGZkOTY1YjY0ZTc0YzlkNDc5NDc2MGJiYTYxNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0MmYwNzE2ZjY5YTM1Yzk5ZTEwYWI3YjEzN2ZmNGUyNzAzNTE1NTUzNzNmZDlhZmU3MDVhNDIwNzg3ZjIxY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NWU5MTg1ZjJlY2Y5ZmQzZGUxZjFkMjYwMmFkNTYxZGFmODBjZmQ1MmZhZWE3NTJjNjk0YTU1M2Q0OTQxNGQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

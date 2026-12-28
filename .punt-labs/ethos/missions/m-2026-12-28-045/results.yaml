@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-28-045
+      round: 1
+      created_at: "2026-12-28T20:54:47Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: 'binary built at the branch head: ethos ui prints unknown command "ui" for "ethos", exit 2'
+          status: pass
+        - name: ethos --help lists no ui command
+          status: pass
+        - name: ethos mission show on the built binary reads a mission record, the replacement the changelog names
+          status: pass
+        - name: 'nice -n 10 make check on the branch: exit 0; coverage 81.7% against 81.7%, internal/ui reported as removed'
+          status: pass
+      prose: |
+        Ran through the built CLI. Two earlier gate runs failed and were fixed on the
+        branch: a duplicate Removed heading in CHANGELOG.md, and the coverage tool
+        refusing any deleted package (fixed under m-2026-12-28-054).

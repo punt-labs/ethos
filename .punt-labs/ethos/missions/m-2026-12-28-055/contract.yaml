@@ -1,0 +1,41 @@
+mission_id: m-2026-12-28-055
+status: closed
+type: implement
+created_at: "2026-12-28T21:00:22Z"
+updated_at: "2026-12-28T22:29:43Z"
+closed_at: "2026-12-28T22:29:43Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2026-12-28T21:00:22Z"
+    hash: e069a3b66a40f74daae4990e6376cf713fe38d98dfae7b87bd0f43fa39737866
+inputs:
+    ticket: PL-2451
+write_set:
+    - cmd/coverage-check/
+    - cmd/ethos/logging.go
+    - cmd/ethos/logging_signals_unix.go
+    - cmd/ethos/logging_signals_windows.go
+    - cmd/ethos/logging_test.go
+    - cmd/ethos/removed_commands_test.go
+    - internal/mission/correct_test.go
+    - scripts/storage_acceptance.py
+    - docs/development.md
+success_criteria:
+    - each numbered fix has a test that failed before and passes after, with both outputs recorded, or a stated reason it needs none
+    - the three reviewers' reproductions (rename with coverage loss, module-prefix mismatch, removal skewing overall both ways) now fail or pass as the context says
+    - on this branch's real case (internal/ui deleted, nothing new) the gate still passes
+    - go test ./cmd/coverage-check ./cmd/ethos ./internal/mission passes; go vet ./... and gofmt clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Local-review fixes for the ethos ui removal (PL-2451). Worktree: <repo>/.claude/worktrees/remove-ui, branch feat/remove-ui. Work only there, absolute paths (git -C, go -C). Three reviews found gaps in the removed-package rule that commit fae28740 added to cmd/coverage-check/main.go, plus leftovers. Fixes, failing test first: (1) a profile path that lacks modulePrefix is an error, not a removed package (a module major-version bump otherwise marks every base package removed). (2) Check -root once in run, before either mode: it must hold a go.mod whose module line matches modulePrefix; a wrong root exits 1 naming -root, also under -autorepair-floor-only. (3) A dangling symlink at the package path is not removed: Lstat first; it fails with the cause. (4) Overall rule: compute the merge-base overall figure over the packages that still exist at head (removed packages excluded, listed separately), so deleting a well-covered package causes no false failure and deleting a poorly covered one hides no drop. Reproductions: base a 50% and gone 100%, head a 50% must pass; base a 100% and gone 0%, head a 100% plus new n with 90 uncovered statements must fail. Update or replace TestRemovedPackageKeepsOverallRule and the comment near main.go:92. (5) Rename guard: when a comparison holds both removed and new packages, the combined statement coverage of the new packages must be at least the combined coverage of the removed packages minus the tolerance; otherwise fail, naming both sets. Reproduction: base oldpkg 100%, hook 0%, mission 100%; head renamedpkg 0%, hook 100%, mission 100% must fail. A pure deletion is unaffected. (6) Tests: rename the row called unreadable directory to what it tests, add a chmod 000 row (skip as root), assert the cannot-tell-whether-it-was-removed suffix, and make TestMissingPackageInProfileFails fail for the right reason (root with go.mod, package directory with a .go file). (7) docs/development.md, Statement coverage section: state the removed-package, overall and rename rules in two or three sentences. (8) cmd/ethos logging: with the dashboard gone, stopServerOnSignal, logServerTermination and the signal stop reason cannot fire (only serve calls beginServerLogging and the mcp role returns before the watcher starts). Confirm by reading and by search, then delete the dead code and its tests; if any of it can still fire, leave it and say why. (9) cmd/ethos/removed_commands_test.go: add a test that walks rootCmd and fails when any command at any depth is named or aliased ui. (10) internal/mission/correct_test.go: rename TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice to match the unexported function. (11) scripts/storage_acceptance.py line 1043: drop live UI from the coverage_limits text. Leave openwiki/ and .punt-labs/ alone. One plain command per Bash call; use Edit and Write for file changes. gofmt changed files. Commit explicit paths, one logical step per commit. Do not run make check; the leader runs it. First commit within 30 minutes.'
+pipeline: build-2026-12-28-ead8a0
+depends_on:
+    - m-2026-12-28-054

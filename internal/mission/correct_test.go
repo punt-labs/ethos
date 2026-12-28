@@ -214,7 +214,7 @@ func TestStore_Correct_RejectsRoundBeyondCurrent(t *testing.T) {
 
 // TestStore_Correct_RendersInShowAndLog asserts the correction event
 // carries everything a rendering surface (mission show, mission log,
-// mission results, the MCP formatter, internal/ui) needs to display
+// mission results, the MCP formatter) needs to display
 // it, and that LoadCorrections reconstructs the same fields from the
 // log after a JSON round-trip.
 func TestStore_Correct_RendersInShowAndLog(t *testing.T) {
@@ -275,7 +275,7 @@ func TestStore_Correct_RendersInShowAndLog(t *testing.T) {
 // returning the corrections its readable lines still contain — it
 // mirrors LoadEvents' own advisory shape instead of upgrading a
 // decode warning to a hard error. Every caller (CLI `mission
-// show`/`results`, MCP, internal/ui) needs the same readable-results,
+// show`/`results`, MCP) needs the same readable-results,
 // advisory-warning behavior LoadEvents already gives every other
 // consumer of the mission log; a hard error here would block reading
 // results.yaml entirely over a single corrupt log line.
@@ -314,13 +314,9 @@ func TestStore_LoadCorrections_SurfacesEventLogWarnings(t *testing.T) {
 	assert.Empty(t, warnings, "shared corrections do not depend on optional legacy events")
 }
 
-// TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice asserts
-// CorrectionsFromEvents extracts the same correction fields
-// LoadCorrections would, without performing its own LoadEvents call —
-// the split internal/ui's handleMission relies on to load the event
-// log once and derive both the Events and Corrections sections from
-// it.
-func TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
+// Test_correctionsFromEvents_DerivesFromAlreadyLoadedSlice asserts
+// correctionsFromEvents rebuilds a correction's fields from its event.
+func Test_correctionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
 	s, c := closedMission(t, "m-2026-08-22-108")
 
 	require.NoError(t, s.Correct(c.MissionID, Correction{
@@ -336,7 +332,7 @@ func TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, warnings)
 
-	corrections := CorrectionsFromEvents(c.MissionID, events)
+	corrections := correctionsFromEvents(c.MissionID, events)
 	require.Len(t, corrections, 1)
 	assert.Equal(t, c.MissionID, corrections[0].Mission)
 	assert.Equal(t, CorrectionFactual, corrections[0].Kind)

@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:395b520a1be5d16919cf3ddf918846a1a7c1bb22b5cbc53bc336e3ab1203d689",
+  "pageVersion": "sha256:5664d5edf649bd4a153d7984d559e8853526b780f834c13e3771f4e8498a4034",
   "claims": [
     {
       "id": "claim_59e895e005034478b269c38132f850ee",
-      "statement": "Repository configuration in .punt-labs/ethos.yaml carries agent, team, active_bundle, checks, resolution, record and max_delegation_depth; unset resolution means layered and unset record means blame.",
+      "statement": "Repository configuration in .punt-labs/ethos.yaml carries agent, team, active_bundle, checks, resolution, record, max_delegation_depth and tracker; unset resolution means layered and unset record means blame.",
       "evidence": [
         {
-          "resource": "repo://internal/resolve/resolve.go#L38-L59",
-          "version": "repo-lines-v1:sha256:f9091a769c0e49789c21253f4b5ca894734bed7f192631d6cbaf4e3bdb025570:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjg5Mjk1ZWI4MDg1ZGMwNjdmODYyMDY2Y2QxZjlhNWQxODczOGNhMzY1NzhmY2I1MjlhYWEwMDk1OGU4YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWFmODk0OWJlOWRhMzUwMjE3YmY3YTE0ZDMxN2RkZjhlZDVkYjJmZTAxOThkYTBlYTdlYmJhNDgzMjhhNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxYzY2MGI5MDhmODY4M2U1YzNmYTQxMGExNmYzNjVlMDc4ZjMxZTJiYWMyM2UyODVkYWIyNzIxNDFiYzM3YzAifQ"
+          "resource": "repo://internal/resolve/resolve.go#L38-L60",
+          "version": "repo-lines-v1:sha256:f8c66585edc86f448f6b314b8d4ebab255b1286ac3b1a93ed1222e9c2e013494:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjg5Mjk1ZWI4MDg1ZGMwNjdmODYyMDY2Y2QxZjlhNWQxODczOGNhMzY1NzhmY2I1MjlhYWEwMDk1OGU4YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWFmODk0OWJlOWRhMzUwMjE3YmY3YTE0ZDMxN2RkZjhlZDVkYjJmZTAxOThkYTBlYTdlYmJhNDgzMjhhNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxYzY2MGI5MDhmODY4M2U1YzNmYTQxMGExNmYzNjVlMDc4ZjMxZTJiYWMyM2UyODVkYWIyNzIxNDFiYzM3YzAifQ"
         }
       ]
     },
@@ -79,10 +79,24 @@
           "version": "repo-lines-v1:sha256:46ae3263581389fee028ea90c092101d1893e355f85b2ac4e518c292e5e97adf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5Y2UwMDg3MzlmMmQ5YjIwYzE4NjUzZjFmOTk0Nzk1YjMzMzQyYjg2Y2M0NDBiNDhkMTMxMjFiNmQxYWI0MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiNDZmZDdkYWVjZWIzMTkwYmU0MThlM2ZhZTliYjJlOTMwMTIwYjNjNWYyMmNiZDNhMzFiNWEyNTNmN2RiZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxNmFhMTkzMDJjYzI3OGU4NmUxOGQzNTUyNzA0N2QwMTFlYzU5N2QyNTNjYjM5YzA2MWFjNDlmMjk0M2UyNGMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_4dc5f353432245c8b114389c554160a7",
+      "statement": "The tracker setting is free text ethos stores and never interprets; loading and marshaling accept it only as a string with no line break.",
+      "evidence": [
+        {
+          "resource": "repo://internal/resolve/config.go#L102-L115",
+          "version": "repo-lines-v1:sha256:6c71e23a98d3697e20476bb384803e270343e51efd547ff2b05b6eac852c1b5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNjNjYzQ0ZmU0MzFiZDI1YTQ4M2ZjYWRkN2FhZjE3NzBhOTFhZGE1MTgzMzIxYmIzMjFkOGJiYmRjODY1NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZjlhZGRjNzBhODI4ZmIyZjMwMzM0Yzc5MzhmODFkNDU2OTU5ZjJkNjVmODQzYzYzMTMwZDM3NDM1Njc3ZDQifQ"
+        },
+        {
+          "resource": "repo://internal/resolve/config.go#L17-L52",
+          "version": "repo-lines-v1:sha256:4f035f4f183d54907c7c20ab088d2d07495f9d56ac08d2ff68b07d77e7ae7f0f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MGQyMWQ0ZWFmNjUxYzMxOWE4MGI1MjM0ZDlmZmUxZDY1ZjJjOTNiMTg2YzhiNjAyYTU0OTRjNzk0N2M1MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3ZDhjYjc2MDczOTMwMDg5N2ZlMjk3Nzc3OTZhNWU4YzlmMGJjZWJjNjEyMjFlNDkyZjAwZmM2MDI5ZGU5ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4MDU5NDUxOWQ5MzhjNjkxZmVmMzZlYTYyYTFiYzg2YTExZmM3MzdkZDJiZTYyNDI1MWQyZDJmNDhlMDFjNWEifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:031fed0a79ccccb7357717b68de9335ad84631160a7bd9d0e37d04dcac02b1b8",
+  "pageVersion": "sha256:032ca6d861bf052aa8838eef9156e5e10057d667791a6d0762ce7fdcfab63b35",
   "claims": [
     {
       "id": "claim_5c69936471f243e48d69766e8f453ee5",
@@ -14,11 +14,11 @@
     },
     {
       "id": "claim_bde7818e357246aa8151eb337f6a3495",
-      "statement": "The binary registers hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log and the hidden commit-trailers.",
+      "statement": "The binary registers hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log, feature-use and the hidden commit-trailers.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L131-L144",
-          "version": "repo-lines-v1:sha256:7629d4a83ef8d1adcae693fea995c29ad5a4f5010bdf7818504de9d626b2ce8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
+          "resource": "repo://cmd/ethos/hook.go#L149-L163",
+          "version": "repo-lines-v1:sha256:3ca56083a9d99d4ed632c23ff51b9256e91809b99a4d9f80722c8d6b24b1381c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
         }
       ]
     },
@@ -101,10 +101,56 @@
           "version": "repo-lines-v1:sha256:aa0c122144f13590d08d98dea28729d174e0c788985221794f6f5bdd06ebaafd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNjQxODBkMzhiY2NiZjUyMzJmMzA2YmQwZTlmZWY2MzEyMWQ4Y2E5NGRmY2Q2M2RhY2EwYzU1ZmExMzNiM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNmJlZWZiNzg3YzljMjQ1YmZiYTc0YzRhNmQwNWM1YWEzZjUwZTMwNDI3YzM1MmI3ZjlkNzA4ODFlNDJjZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_225658d2d19f4afbb42aca6c359ffad7",
+      "statement": "The feature-use hook runs on UserPromptExpansion and on PreToolUse of the Skill tool, records which ethos skill or slash command was used in the private diagnostic log, writes no output, never fails, and is not made dormant by a checkout where ethos is off.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L121-L138",
+          "version": "repo-lines-v1:sha256:d2e6426897a7f4025c0580c4fcb938f81c3da0d2d9558f901227751922211e95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYzZlYTc2NWY2M2Y1N2RmODk5MzUyNWRiMzUzMzU3YjM5OTRiYTZkOGVmMWU2ZDFhYzZiNWI5Njg2YTZjODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNTY4YzI3MWNkN2RhMWVkM2RjNmMwOTQ3ZWMzZmIxNTJlMjFhN2FiODY3YTAxYjE4M2IyYTI1ZDMzMjVhMWYifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook.go#L165-L169",
+          "version": "repo-lines-v1:sha256:a82c1d434982081fc207f240de00e42a7b4fc93c0a46fd79e16944602611a32f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI2NTM2OGUxMTEyODExYTI1ODdhMDUwODEwODYwOTEzOWEyZDI3NGNlZWM5NzcwNDdlYjAwMGZjNjZkZjQ4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWRhMjE5NDI2YWU0ZmViN2NkZjhiOGNiZDMwNDA3ZTZiZjZhMmJhYzgyMGZmODc0ODE0YzhiY2Q5NDdkNTE0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWVhZjYyMzg4MmJjN2U5NjdlNjI2M2MyYjRiMDlhZTUwNmFlODhhZWNjYjA3MTc0MDlhNmFjNzI4MmFiNmRmYSJ9"
+        },
+        {
+          "resource": "repo://internal/hook/feature_use.go#L8-L13",
+          "version": "repo-lines-v1:sha256:ef0754a843e5f633b7107f2934ef9500566f847867d3875147dc741d07b889e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI1MmQ4M2FkMWI5YTRmMWQ5NWUwNGU5YWI2MWVjMmIwYjBkMjRhYjk0NTM3MGUxNjVhYmY1OGJkODg1YjYwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmM3NDk1YThlMmE2MDAwMzU0MTk1MzlhNjk0NmU5NjAwYzJjOGJmNGU2ZDc1ODdiZTY3NDJiZDMwYWViNGRkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5481e84b3e8f46848d00019ae165d61d",
+      "statement": "Hooks validate session, mission and delegation IDs taken from the payload or environment before using them in a path, and refuse a malformed ID instead of reducing it to its base name.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/audit_paths.go#L40-L43",
+          "version": "repo-lines-v1:sha256:e5b7206ff41f746449a8dd66d8664b64f953176f78cb5af42ec5cd119cf11c98:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkYzkzYjA1MjZhNzYyYTllMjIwMzc3ODllNTFiMDVmOTg2ZjgzZDcyNTg1ZDA3YjE4OGIxNTkzMWI4Njc4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzg2ZThhMDZmMWZiMmUzY2ExM2U5Y2Y2MzMwZDIzZGVjYjEzZmIwZTc2Y2JhZDdlMzY5OGU5MDU1YWE2ZDliMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWQ5NGIzN2ZiNzEyNTU5MjE1MGNmNmNiMjk1OTAzMjk5MGQ2ZTQ2YWYwNDgyODM5ZGViY2Q3Yzk0MDc0ZWYwNSJ9"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go#L863-L867",
+          "version": "repo-lines-v1:sha256:92a87dc834697191b2224ef230ca28bbbef28ddc2f832412d7e20097570236f0:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjViNDJkMTM4NDVjZjdlOTg2NWJiYzJmMmQ4NGU4ZmM0MmY4OGY2OWM3ZDIxOTQ1MGY0N2I3YTVmNGVkOWJjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDY2OTNhOGZjYzgyNzJkNWRlZTBkMzVlNzU1NzdiMTg4ZGE5NzM1M2EzNDA3N2YyNDRkNjRjY2NiNjE2Njg0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGIxMGY2N2M0OTU4OTNmNmM0ZjlkYjJjMmFjNTU0OGMwOWYzYWJhNzZjMDJjMDJmNjE5NTRiY2MyYjM1M2Y5YSJ9"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_inherit.go#L188-L193",
+          "version": "repo-lines-v1:sha256:f267319e7f257d85f270c6415ce11be9862b4df75b78491d6095b2539b824a5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyNzcxNDY0Y2E5ODFlYmRmYmZlOTdlODA5OGJhYTRjMTdkOTkwNmIwZmUwZjk1M2ZiMzQzODhlMmYwZGM3OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGNkOTllYjIxNDFhMmJmZjNjYTYwM2RjYzAwNDRjMDE1OTc4NjUxYmMyNmNhNzg4NTJlYWZlN2ExNmYwNGE5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzM5ZTQyMDc3MGIzMmVjZTNlMjFlNGRjYmNmMTE5MjIyZjRiODdkNzhkMjc3ZTU5OWJlOTRkNDkzMTQxZWRiNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a4a0b9358a654087b6393b1d273eb55c",
+      "statement": "Agent generation drops a skill slug ethos has withdrawn, bare or under either plugin prefix, so it never appears in a generated agent file.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/generate_agents.go#L597-L608",
+          "version": "repo-lines-v1:sha256:ee14e0df6b70b6b54a6aa57ce626686f79ec3785c926537b81e76fd11ddaf4cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwMWVhZDkzNmEyMjgxZDUzZGNjMDY0YjdlMmEyYWIwZDUzYjkyZWYzZWY3YjM0YjY2ODY3MzAwNzg5NWM4NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxZjkwMmU1MDVhMTE4ZGRhODdjYzQ0MGE0ZmI4Yzc1YmRhMWUyMGM0YWE4YjE2NDJkZWI0NzBlYmIyNjE4YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MjIwZGI0ODA3ZTc5Yzg3MzlmZjEyNWUxMDYzZTg0NTllYzcyZjk1ODNhOTQ5MDVmYTJiYWEwODE1NTVmZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3NDM2OGRkZDlkMzQ2NzMyMWU5MTg5YTgzMzAxYWE3OTgyNTRhOWEzYjUzNTBhY2Y1ZDg2NTdhOWUxZGI0MmQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

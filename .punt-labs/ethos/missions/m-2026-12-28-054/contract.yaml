@@ -1,0 +1,33 @@
+mission_id: m-2026-12-28-054
+status: closed
+type: implement
+created_at: "2026-12-28T20:30:14Z"
+updated_at: "2026-12-28T20:31:42Z"
+closed_at: "2026-12-28T20:31:42Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2026-12-28T20:30:14Z"
+    hash: e069a3b66a40f74daae4990e6376cf713fe38d98dfae7b87bd0f43fa39737866
+inputs:
+    ticket: PL-2451
+write_set:
+    - cmd/coverage-check/
+success_criteria:
+    - 'a test fails before the change and passes after: a package measured at the merge base whose directory under -root holds no Go files is reported as removed and is not a failure'
+    - a package whose directory under -root still holds Go files and is absent from the head profile still fails, tested
+    - the overall and autorepair-floor rules are unchanged
+    - go test ./cmd/coverage-check passes; gofmt and go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'The coverage gate cannot pass a change that deletes a whole Go package. Worktree: <repo>/.claude/worktrees/remove-ui, branch feat/remove-ui, which deletes internal/ui (issue PL-2451). nice -n 10 make check there ends: FAIL internal/ui: measured at merge base but absent from head profile. The rule is in cmd/coverage-check/main.go, func check, case !have. The tool already takes -root (the head repository root). Change: when a package is absent from the head profile and its directory under root holds no .go files (or does not exist), print it with the marker removed and do not fail; when Go files remain there, keep the failure. Check how the Makefile coverage-check target and the CI workflow pass -root, and say so in your report if either passes none or a wrong one (do not edit files outside the write set; report the path). Failing test first; record both outputs. Work only in that worktree with absolute paths (git -C, go -C). One plain command per Bash call. gofmt changed files. Commit explicit paths. Do not run make check; the leader runs it. First commit within 30 minutes.'
+pipeline: build-2026-12-28-ead8a0
+depends_on:
+    - m-2026-12-28-052

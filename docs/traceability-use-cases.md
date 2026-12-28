@@ -40,13 +40,11 @@ quarry find "why detect project type at generation time"
 # → conversation section where the leader discussed the approach
 ```
 
-Or visually: `ethos ui` → Browse → click the file → click the
-agent link on the line → see prompt + audit trail.
-
-**Gaps:** Commits predating the trailer fix require the bead-ID
-fallback (parses commit subject). The model's internal
-chain-of-thought is not captured — only the prompt, the
-conversation transcript, and the resulting actions.
+**Gaps:** Commits predating the trailer fix carry no trailers, so the
+reader must take the bead ID from the commit subject and look up the
+mission by hand. The model's internal chain-of-thought is not
+captured — only the prompt, the conversation transcript, and the
+resulting actions.
 
 ---
 
@@ -247,13 +245,9 @@ grep '"agent_type":"bwk"' .punt-labs/ethos/sessions/*/audit.jsonl \
   | sort -u
 ```
 
-Or visually: `ethos ui` → Dashboard → filter by worker (future
-feature) → click each mission → see delegations + audit trails.
-
 **Gaps:** `ethos find missions` currently filters by worker but
 doesn't aggregate across missions. A dedicated `ethos find agent
-bwk --since 2026-05-19` command would streamline this. The UI
-dashboard doesn't have a per-agent view yet.
+bwk --since 2026-05-19` command would streamline this.
 
 ---
 
@@ -478,7 +472,7 @@ a tool call that bypassed hooks), the access would be unlogged.
 
 | Use Case | Key Artifacts | Fully Supported? |
 |----------|--------------|-----------------|
-| Why does this code look this way? | blame → trailer → contract → prompt → quarry | Yes (with trailer fallback for old commits) |
+| Why does this code look this way? | blame → trailer → contract → prompt → quarry | Yes (old commits need a manual ticket lookup) |
 | How did a bug get in? | blame → audit trail → results → event log | Mostly — tool OUTPUT not captured |
 | Did the agent stay in scope? | contract write_set vs audit file paths | Yes for Read/Edit/Write; Bash is a gap |
 | Are processes being followed? | missions.jsonl → event logs → contracts | Yes structurally; rubber-stamp detection is manual |

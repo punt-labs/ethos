@@ -1115,7 +1115,7 @@ func tierBMissionStore(roots tierBRoots) (*mission.Store, error) {
 	// store), but tierBRepoRoot accepts an override directory with no
 	// store, so it would re-accept the refused path. Pairing them unconditionally would let the audit zone
 	// resurrect a path the store already refused (PR #370 override-resurrection
-	// class, same guard as missionCheckoutRoot + runUI).
+	// class, same guard as missionCheckoutRoot).
 	if roots.store == "" {
 		return mission.NewStore(globalRoot).WithArchetypeStore(ArchetypeStore("", globalRoot)), nil
 	}
