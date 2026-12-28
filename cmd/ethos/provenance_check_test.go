@@ -92,6 +92,25 @@ func TestProvenanceCheckCLIUsage(t *testing.T) {
 	assert.Equal(t, 1, exit, stderr)
 }
 
+func TestProvenanceCheckCLIMergedMain(t *testing.T) {
+	se, base := checkFixtureCLI(t)
+	publicationGitCLI(t, se, "checkout", "-b", "feature")
+	publicationGitCLI(t, se, "checkout", "main")
+	manifest := provenance.Directory + "other-pr.yaml"
+	checkCommitCLI(t, se, manifest, "other change\n\nEthos-Provenance-Exempt: other PR's reason")
+	publicationGitCLI(t, se, "checkout", "feature")
+	checkCommitCLI(t, se, "feature.go", "feature")
+	publicationGitCLI(t, se, "merge", "--no-edit", "main")
+
+	stdout, stderr, exit := runCLI(t, se, "provenance", "check", "--base", base)
+	require.Equal(t, 1, exit, stdout+stderr)
+	assert.Contains(t, stderr, "older than history merged into HEAD")
+
+	stdout, stderr, exit = runCLI(t, se, "provenance", "check", "--base", "main")
+	require.Equal(t, 1, exit, stdout+stderr)
+	assert.Contains(t, stderr, "feature.go")
+}
+
 func TestProvenanceCheckCLINoCommits(t *testing.T) {
 	se, base := checkFixtureCLI(t)
 	stdout, stderr, exit := runCLI(t, se, "provenance", "check", "--base", base)
