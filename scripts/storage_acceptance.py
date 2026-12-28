@@ -287,7 +287,7 @@ class Fixture:
     def delegate(self, mid: str, agent: str, cwd: Path | None = None) -> str:
         out = self.wrapper("pre-tool-use.sh", {"session_id": "acceptance-dispatch", "tool_name": "Agent",
                            "tool_input": {"subagent_type": agent, "prompt": "retained-prompt-" + agent +
-                                          " password=acceptance-synthetic-credential"}},
+                                          " password=acceptance-synthetic-credential"}},  # NOSONAR: made-up text the redaction check must blank
                            cwd, {"MISSION_ID": mid})
         value = json.loads(out)
         extra = value["hookSpecificOutput"]["additionalEnv"]

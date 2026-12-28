@@ -11,7 +11,9 @@ from pathlib import Path
 def read_inventory(path):
     today = datetime.now(timezone.utc).date()
     seen = set()
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    # NOSONAR below: a developer or a test names the inventory, often in a temporary
+    # directory; it is read only, and every line must parse as six strict fields.
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):  # NOSONAR
         if not line.strip() or line.startswith("#"):
             continue
         fields = line.split("\t")

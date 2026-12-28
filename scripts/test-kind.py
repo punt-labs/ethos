@@ -6,13 +6,19 @@ import subprocess
 import sys
 from pathlib import Path
 
+KINDS = ("unit", "subprocess")
+
 
 def main() -> None:
-    kind, *go_args = sys.argv[1:]
+    kind, *go_args = sys.argv[1:] or [""]
     script = Path(__file__).resolve()
-    if kind == "exec":
+    if kind == "exec" and go_args and go_args[0] in KINDS:
         run_package(script.parent.parent, *go_args)
         return
+    # The kind is written into go test's -exec command line: only a known
+    # word may reach it.
+    if kind not in KINDS:
+        sys.exit(f"unknown test kind {kind!r}: expected one of {', '.join(KINDS)}")
     os.environ["ETHOS_TEST_KIND_SCRIPT"] = str(script)
     runner = (
         "python3 -c 'import os, runpy; "
