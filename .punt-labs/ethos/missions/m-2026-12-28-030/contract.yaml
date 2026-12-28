@@ -1,0 +1,74 @@
+mission_id: m-2026-12-28-030
+status: closed
+type: implement
+created_at: "2026-12-28T07:38:55Z"
+updated_at: "2026-12-28T08:06:33Z"
+closed_at: "2026-12-28T08:06:33Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-28T07:38:55Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2735
+write_set:
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/pipeline_builtin_test.go
+    - cmd/ethos/pipeline_warn_test.go
+    - cmd/ethos/pipeline_top_test.go
+    - cmd/ethos/pipeline_pick.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+    - cmd/ethos/mission_override_test.go
+    - cmd/ethos/store_refusal.go
+    - cmd/ethos/serve_instructions.go
+    - cmd/ethos/serve_instructions_test.go
+    - cmd/ethos/subprocess_test.go
+    - internal/mcp/
+    - internal/hook/
+    - internal/mission/
+    - internal/enable/
+    - internal/plugincommand/
+    - internal/mcpclass/
+    - internal/seed/seed.go
+    - plugin/
+    - tests/e2e/fixtures/ethos-self/
+    - docs/development.md
+    - docs/opencode-workflow.md
+    - docs/prfaq-onboarding.md
+    - docs/workflow.md
+    - docs/enable-disable.md
+    - docs/onboarding.md
+    - docs/user-guide.md
+    - docs/agent-guide.md
+    - docs/architecture.tex
+    - docs/ETHOS-ROADMAP.md
+    - docs/archetypes-and-pipelines.md
+    - docs/mission-archetypes.md
+    - docs/mission-pipelines.md
+    - README.md
+    - AGENTS.md
+    - DESIGN.md
+    - CHANGELOG.md
+    - prfaq.tex
+    - .punt-labs/ethos/CLAUDE.md
+success_criteria:
+    - 'both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code'
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Implement pipeline-cli in cmd/ethos/pipeline.go,cmd/ethos/pipeline_test.go,cmd/ethos/pipeline_builtin_test.go,cmd/ethos/pipeline_warn_test.go,cmd/ethos/pipeline_top_test.go,cmd/ethos/pipeline_pick.go,cmd/ethos/mission.go,cmd/ethos/mission_test.go,cmd/ethos/mission_override_test.go,cmd/ethos/store_refusal.go,cmd/ethos/serve_instructions.go,cmd/ethos/serve_instructions_test.go,cmd/ethos/subprocess_test.go,internal/mcp/,internal/hook/,internal/mission/,internal/enable/,internal/plugincommand/,internal/mcpclass/,internal/seed/seed.go,plugin/,tests/e2e/fixtures/ethos-self/,docs/development.md,docs/opencode-workflow.md,docs/prfaq-onboarding.md,docs/workflow.md,docs/enable-disable.md,docs/onboarding.md,docs/user-guide.md,docs/agent-guide.md,docs/architecture.tex,docs/ETHOS-ROADMAP.md,docs/archetypes-and-pipelines.md,docs/mission-archetypes.md,docs/mission-pipelines.md,README.md,AGENTS.md,DESIGN.md,CHANGELOG.md,prfaq.tex,.punt-labs/ethos/CLAUDE.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+    Worktree: <repo>/.claude/worktrees/pipeline-cli, branch feat/pipeline-cli. Work only there, with absolute paths. Issue PL-2735: ethos pipeline list, show, start, pick at the top level; ethos mission pipeline removed with no alias; MCP pipeline tool method instantiate renamed start with no alias. No compatibility code. One plain command per Bash call. Run make targets under nice -n 10. First commit within 30 minutes.
+pipeline: build-2026-12-28-acb88d
+depends_on:
+    - m-2026-12-28-029

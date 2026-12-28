@@ -195,7 +195,7 @@ Design reference: [mission-archetypes.md](mission-archetypes.md).
 
 A pipeline is a declaration of how archetype-typed stages compose. It
 is orchestration, not an archetype. The `write → review → decide →
-write` sequence becomes one YAML file; you instantiate it and get
+write` sequence becomes one YAML file; you start it and get
 four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
@@ -241,22 +241,22 @@ The files each stage may write:
 Inspect one:
 
 ```bash
-ethos mission pipeline show build
+ethos pipeline show build
 ```
 
 ### Running a pipeline
 
-`ethos mission pipeline instantiate` reads a pipeline YAML, expands
+`ethos pipeline start` reads a pipeline YAML, expands
 template variables, and creates one mission per stage. Each mission
 carries the pipeline ID and a `depends_on` edge pointing at the
 upstream stage.
 
 > **Built-in pipelines take up to two variables**: `{feature}`, a short
 > name with no spaces, and `{target}`, the files the run changes. Run
-> `ethos mission pipeline show <name>` to see which a template uses.
+> `ethos pipeline show <name>` to see which a template uses.
 >
 > ```bash
-> ethos mission pipeline instantiate build \
+> ethos pipeline start build \
 >   --leader claude --worker bwk --evaluator djb --ticket PL-1 \
 >   --var feature=walk-diff \
 >   --var target=internal/walk-diff/
@@ -287,7 +287,7 @@ A stage that needs a ticket reads it from the mission's ticket field, so
 pass `--ticket`. `{target}` may name several paths, separated by commas.
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --leader claude \
   --worker bwk \
   --evaluator djb \
@@ -321,7 +321,7 @@ ethos mission list --pipeline design-2026-04-13-a3f901
 Use `--dry-run` to preview generated contracts without creating them:
 
 ```bash
-ethos mission pipeline instantiate design --leader claude --worker bwk \
+ethos pipeline start design --leader claude --worker bwk \
   --evaluator djb --var feature=walk-diff --var target=docs/walk-diff.md --dry-run
 ```
 
@@ -347,10 +347,10 @@ stages:
     inputs_from: spec
 ```
 
-Instantiate:
+Start:
 
 ```bash
-ethos mission pipeline instantiate feature \
+ethos pipeline start feature \
   --leader claude --worker bwk --evaluator djb \
   --var feature=walk-diff
 ```
@@ -362,7 +362,7 @@ missing token.
 ### Choosing a template
 
 Match your situation to a template's `when` line, shown in the table
-above and by `ethos mission pipeline list`.
+above and by `ethos pipeline list`.
 
 ### Creating your own pipeline
 
@@ -407,10 +407,10 @@ stages:
       - recap email sent to the founder
 ```
 
-Instantiate:
+Start:
 
 ```bash
-ethos mission pipeline instantiate announce-release \
+ethos pipeline start announce-release \
   --leader claude --worker bwk --evaluator djb \
   --var version=3.4.0
 ```

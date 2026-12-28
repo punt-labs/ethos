@@ -103,7 +103,8 @@ The Go selectors split mixed packages by package directory and top-level test na
 [`tests/go-subprocess-tests.txt`](tests/go-subprocess-tests.txt). Add or update
 an entry whenever a test or any of its subtests starts a real child process,
 including Git processes started by fixture setup. An in-process mock does not
-count.
+count. An entry that names no existing test fails
+`TestSubprocessRegistryNamesExistingTests` in `cmd/ethos`, part of `make check`.
 
 Provision tools and module caches first (see [development guide]). The full
 `make test` suite requires `jq` on Linux and macOS for the offline Nightly

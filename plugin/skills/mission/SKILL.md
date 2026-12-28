@@ -46,7 +46,7 @@ Do not invent.
 
 Most work has more than one step: design then implement, implement
 then review. Start it from a pipeline, not from hand-written missions.
-The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
+The `pipeline` MCP tool (or `ethos pipeline`) does it:
 
 1. Pick the template by the situation you are in. Read the table under
    "Start work from a pipeline" in the deposited ethos guide
@@ -54,20 +54,20 @@ The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
    for a personal enable), or run `pipeline` list and compare the `when`
    lines. The table is as old as the guide, so list when in doubt. Then
    `pipeline` show the one you picked.
-2. `pipeline` instantiate with `dry_run` set, and read the contracts
+2. `pipeline` start with `dry_run` set, and read the contracts
    and any write-set overlap it reports. Pass the leader, the default
    worker and evaluator, a worker and evaluator per stage where the
    default does not fit (`stage_workers`, `stage_evaluators`; Step 1
    and Step 3 say how to pick them), the template variables (`feature`,
    `target`), the shared `context` (files to read first, tests, rules),
    the `ticket` and `budget_minutes`.
-3. Instantiate for real. Every mission carries the run's id in
+3. Start it for real. Every mission carries the run's id in
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.
 4. Spawn each stage's worker (Step 5) once the stages it depends on
    have passed and their work is merged into the unit's branch. Run
    `ethos mission claim <stage-mission-id>` just before each spawn:
-   instantiate, unlike `mission` dispatch, does not bind the next spawn
+   start, unlike `mission` dispatch, does not bind the next spawn
    to a mission, so without the claim the worker's delegation is not
    recorded under its stage. `ethos mission release` clears the
    binding. The seeded templates are straight chains, so stages run

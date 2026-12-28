@@ -47,12 +47,12 @@ func TestBundleOnlyRepoOnlyRepoDoesNotReadTheMachineStore(t *testing.T) {
 		return string(out), err
 	}
 
-	listed, err := run("mission", "pipeline", "list")
+	listed, err := run("pipeline", "list")
 	require.NoError(t, err, listed)
 	assert.Contains(t, listed, "typed", "the bundle's template is listed")
 	assert.NotContains(t, listed, "machine-only", "a machine template is listed")
 
-	started, err := run("mission", "pipeline", "instantiate", "typed",
+	started, err := run("pipeline", "start", "typed",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "rsc", "--dry-run")
 	assert.Error(t, err, "a machine mission type is accepted: %s", started)
 	assert.Contains(t, started, "machine-type")

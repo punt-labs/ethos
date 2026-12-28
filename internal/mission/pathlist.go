@@ -44,7 +44,7 @@ const globMeta = "*?"
 //
 // One splitter serves both surfaces that build a path list from text:
 // the CLI's `--write-set` / `--extract-into` flags and pipeline
-// template expansion. `ethos mission pipeline instantiate --var
+// template expansion. `ethos pipeline start --var
 // target="docs/a.md docs/b.md"` used to substitute the whole value
 // into one write_set entry, producing a single path that names no
 // file — every real edit then fell outside the write_set (ethos-t2lb).

@@ -1,0 +1,23 @@
+results:
+    - mission: m-2026-12-28-033
+      round: 1
+      created_at: "2026-12-28T08:30:56Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: 'branch binary at cf0a35e0: pipeline pick prints SITUATION and PIPELINE columns and twelve rows'
+          status: pass
+        - name: 'branch binary: mission pipeline list exits 2 with unknown command pipeline for ethos mission'
+          status: pass
+        - name: 'branch binary: pipeline start spike --dry-run with leader, worker, evaluator, ticket and feature prints three stages'
+          status: pass
+        - name: reviewer rop ran list, show, pick, pick --json, start --dry-run and both old paths in a fresh repository with an empty HOME
+          status: pass
+      prose: |
+        Demo run by the leader with the built binary in the repository. A dry run
+        prints two warnings per stage about missions m-2026-09-08-001 and
+        m-2026-09-10-001, whose summary rows say closed and whose folders are not
+        on disk. The warning exists on main and is not part of this change; it is
+        carried into the run record unit (PL-2736), which reworks that scan.

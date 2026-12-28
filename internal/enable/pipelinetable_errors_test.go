@@ -24,7 +24,7 @@ func TestProjectGuideFromNamesAnUnparseableTemplate(t *testing.T) {
 }
 
 // A template whose name line differs from its file name is refused: list
-// prints one and instantiate looks up the other, so no row could be right.
+// prints one and start looks up the other, so no row could be right.
 func TestProjectGuideFromRefusesANameThatDiffersFromTheFile(t *testing.T) {
 	root := t.TempDir()
 	writePipeline(t, root, "inside", "when: Fine\n")
@@ -38,7 +38,7 @@ func TestProjectGuideFromRefusesANameThatDiffersFromTheFile(t *testing.T) {
 }
 
 // The name check does not depend on the template having a row: one with no
-// when line is refused too, since list and instantiate disagree about it.
+// when line is refused too, since list and start disagree about it.
 func TestProjectGuideFromRefusesAMismatchedNameWithoutAWhenLine(t *testing.T) {
 	root := t.TempDir()
 	writePipeline(t, root, "inner", "")
@@ -59,21 +59,6 @@ func TestProjectGuideFromFailsWhenTheLayerCannotBeListed(t *testing.T) {
 	_, err := ProjectGuideFrom(root, "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "pipeline table")
-}
-
-// pipelineFile names the layer the store reads: repository, bundle, built-in,
-// then machine, skipping the empty ones.
-func TestPipelineFile(t *testing.T) {
-	bundleRoot, machine := t.TempDir(), t.TempDir()
-	writePipeline(t, machine, "mine", "")
-	writePipeline(t, machine, "build", "")
-
-	assert.Equal(t, filepath.Join(machine, "pipelines", "mine.yaml"), pipelineFile("mine", "", bundleRoot, machine))
-	assert.Equal(t, "built-in template build.yaml", pipelineFile("build", "", bundleRoot, machine))
-	assert.Equal(t, "missing.yaml", pipelineFile("missing", "", bundleRoot, machine))
-
-	writePipeline(t, bundleRoot, "build", "")
-	assert.Equal(t, filepath.Join(bundleRoot, "pipelines", "build.yaml"), pipelineFile("build", "", bundleRoot, machine))
 }
 
 // A guide without both table markers, in order, is returned unchanged.

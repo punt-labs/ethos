@@ -56,7 +56,7 @@ func TestExpandPipeline_StageOverrideSatisfiesDefault(t *testing.T) {
 func TestExpandPipeline_InstantiateFailureNamesPipeline(t *testing.T) {
 	_, err := ExpandPipeline(twoStagePipeline(), PipelineParams{Worker: "w", Evaluator: "e"}, nil, time.Now())
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "pipeline instantiate:")
+	assert.Contains(t, err.Error(), "pipeline start:")
 	assert.Contains(t, err.Error(), "leader is required")
 }
 

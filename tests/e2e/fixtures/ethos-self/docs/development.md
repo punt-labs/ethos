@@ -41,9 +41,9 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos audit show --delegation <id>    # Tool-call trace for a delegation
 ./ethos ui                              # Open traceability dashboard in browser
 ./ethos mission dispatch --worker bwk --evaluator djb --write-set "..." --criteria "..."
-./ethos mission pipeline list           # List available pipeline templates
-./ethos mission pipeline show <name>    # Show pipeline stages and defaults
-./ethos mission pipeline instantiate <name> --var key=value  # Create N missions from a pipeline template
+./ethos pipeline list           # List available pipeline templates
+./ethos pipeline show <name>    # Show pipeline stages and defaults
+./ethos pipeline start <name> --var key=value  # Create N missions from a pipeline template
 ```
 
 Use `.tmp/` for scratch files — `TMPDIR` is set via `.envrc` so subprocesses use it automatically.
@@ -61,7 +61,7 @@ design, implementation, review, documentation. Not just code.
 **Product design work** uses the `product` pipeline:
 
 ```bash
-ethos mission pipeline instantiate product \
+ethos pipeline start product \
   --var feature=<name> --var target=<path> \
   --leader claude --worker mcg --evaluator dna
 ```
@@ -88,7 +88,7 @@ before code starts.
 | Persona-animation (SessionStart, PreCompact) | `bwk` | `mdm` |
 | Z spec for the contract or session schemas | `jms` (Spivey) | `jra` (Abrial) |
 
-**Never solo-design in plan mode.** Instantiate a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
+**Never solo-design in plan mode.** Start a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
 
 **Dogfood before shipping.** Build the binary, run the commands, walk
 the user journey. `make check` passing is necessary but not sufficient.

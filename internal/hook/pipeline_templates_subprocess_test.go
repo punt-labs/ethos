@@ -27,7 +27,7 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 	out, err := run("seed")
 	require.NoError(t, err, out)
 
-	list, err := run("mission", "pipeline", "list")
+	list, err := run("pipeline", "list")
 	require.NoError(t, err, list)
 	t.Log(list)
 
@@ -46,7 +46,7 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 		{"release", "scope notes decide release tracker"},
 	} {
 		name := tc.name
-		out, err := run("mission", "pipeline", "instantiate", name, "--dry-run",
+		out, err := run("pipeline", "start", name, "--dry-run",
 			"--var", "feature=demo", "--var", "target=internal/demo/demo.go",
 			"--leader", "claude", "--worker", "bwk", "--evaluator", "test-agent")
 		assert.NoError(t, err, "%s: %s", name, out)

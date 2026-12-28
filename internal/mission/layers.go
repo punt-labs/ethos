@@ -83,6 +83,74 @@ func dangling(path string) error {
 	return nil
 }
 
+// yamlNames lists dir's name.yaml files by name. refused holds one error for
+// each YAML file the store will not read, a .yml file or a name checkFileName
+// rejects, so none is left out without a word. Directories and other files
+// are not templates. A directory that is absent holds nothing; err reports
+// one that cannot be listed. kind ("pipeline", "archetype") shapes the text.
+func yamlNames(kind, dir string) (names []string, refused []error, err error) {
+	if dir == "" {
+		return nil, nil, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading %ss directory %q: %w", kind, dir, err)
+	}
+	for _, e := range entries {
+		file := filepath.Join(dir, e.Name())
+		name, isYAML := strings.CutSuffix(e.Name(), ".yaml")
+		if !isYAML {
+			var isYml bool
+			if name, isYml = strings.CutSuffix(e.Name(), ".yml"); !isYml {
+				continue
+			}
+		}
+		if e.IsDir() {
+			continue
+		}
+		rule := checkFileName(kind, name)
+		if isYAML && rule == nil {
+			names = append(names, name)
+			continue
+		}
+		if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if rule != nil {
+			refused = append(refused, fmt.Errorf("%s: %w", file, rule))
+			continue
+		}
+		refused = append(refused, ymlError(file))
+	}
+	return names, refused, nil
+}
+
+// ymlError tells the author of a .yml file what to call it.
+func ymlError(file string) error {
+	return fmt.Errorf("%s: rename it to %s.yaml: only .yaml files are read",
+		file, strings.TrimSuffix(filepath.Base(file), ".yml"))
+}
+
+// ymlInstead is the error for dir holding name.yml where name.yaml was looked
+// for, so no lower layer answers for it, or nil when there is no such file.
+func ymlInstead(dir, name string) error {
+	file := filepath.Join(dir, name+".yml")
+	info, err := os.Stat(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("looking for %s: %w", file, err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil
+	}
+	return ymlError(file)
+}
+
 // builtinNames are the names of the .yaml files fsys holds in dir.
 func builtinNames(fsys fs.ReadDirFS, dir string) ([]string, error) {
 	entries, err := fsys.ReadDir(path.Clean(dir))

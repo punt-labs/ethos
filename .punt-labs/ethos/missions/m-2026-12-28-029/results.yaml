@@ -1,0 +1,15 @@
+results:
+    - mission: m-2026-12-28-029
+      round: 1
+      created_at: "2026-12-28T07:39:03Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: 'git worktree add .claude/worktrees/pipeline-cli -b feat/pipeline-cli origin/main: HEAD at 408aaad9'
+          status: pass
+        - name: issue PL-2735 filed under PL-2657 with acceptance criteria
+          status: pass
+      prose: |
+        Branch feat/pipeline-cli in its own worktree, from merged main.

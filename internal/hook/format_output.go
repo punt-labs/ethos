@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -848,26 +850,35 @@ var missionFormatters = map[string]func(io.Writer, string) error{
 
 // pipelineFormatters has one entry per method of the pipeline tool.
 var pipelineFormatters = map[string]func(io.Writer, string) error{
-	"list":        formatPipelineList,
-	"show":        formatPipelineShow,
-	"instantiate": formatPipelineInstantiate,
+	"list":  formatPipelineList,
+	"show":  formatPipelineShow,
+	"start": formatPipelineStart,
 }
 
-// MethodFormatted reports whether tool's method has its own formatter
-// rather than the 200-character fallback. It answers only for the tools
-// that dispatch on method through a table, mission and pipeline; a test
-// that reads the registered tools' method enums uses it to fail when a
-// method is added with no formatter.
-func MethodFormatted(tool, method string) bool {
+// methodFormatters is the table of a tool that dispatches on method, mission
+// or pipeline, and nil for any other.
+func methodFormatters(tool string) map[string]func(io.Writer, string) error {
 	switch tool {
 	case "mission":
-		_, ok := missionFormatters[method]
-		return ok
+		return missionFormatters
 	case "pipeline":
-		_, ok := pipelineFormatters[method]
-		return ok
+		return pipelineFormatters
 	}
-	return false
+	return nil
+}
+
+// MethodFormatted reports whether tool's method has its own formatter rather
+// than the 200-character fallback.
+func MethodFormatted(tool, method string) bool {
+	_, ok := methodFormatters(tool)[method]
+	return ok
+}
+
+// FormattedMethods returns the methods tool has a formatter for, sorted. With
+// MethodFormatted it lets a test hold a table and the tool's method enum to
+// each other: none missing, none left over.
+func FormattedMethods(tool string) []string {
+	return slices.Sorted(maps.Keys(methodFormatters(tool)))
 }
 
 // formatMissionLog renders the log method's payload as one bullet
@@ -1984,7 +1995,7 @@ func truncate(s string, maxLen int) string {
 //
 //	list        → {pipelines: [{name, description, stages}], warnings}
 //	show        → a Pipeline object {name, description, stages: [...]}
-//	instantiate → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
+//	start       → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
 func formatPipeline(w io.Writer, method, result string) error {
 	if f, ok := pipelineFormatters[method]; ok {
 		return f(w, result)
@@ -2035,7 +2046,7 @@ func formatPipelineList(w io.Writer, result string) error {
 }
 
 // formatPipelineShow renders a pipeline's header and one numbered block
-// per stage, matching `ethos mission pipeline show`.
+// per stage, matching `ethos pipeline show`.
 func formatPipelineShow(w io.Writer, result string) error {
 	var p map[string]any
 	if err := json.Unmarshal([]byte(result), &p); err != nil {
@@ -2103,9 +2114,9 @@ func jsonNestedStrings(raw any) []string {
 	return out
 }
 
-// formatPipelineInstantiate renders the created (or planned) missions as
+// formatPipelineStart renders the created (or planned) missions as
 // one row per stage, with write_set notes under Warnings.
-func formatPipelineInstantiate(w io.Writer, result string) error {
+func formatPipelineStart(w io.Writer, result string) error {
 	var payload struct {
 		Pipeline string           `json:"pipeline"`
 		DryRun   bool             `json:"dry_run"`
@@ -2115,14 +2126,14 @@ func formatPipelineInstantiate(w io.Writer, result string) error {
 	if err := json.Unmarshal([]byte(result), &payload); err != nil {
 		return emitSimple(w, truncate(result, 200))
 	}
-	warnings, err := checkWarnings("pipeline.instantiate", payload.Warnings)
+	warnings, err := checkWarnings("pipeline.start", payload.Warnings)
 	if err != nil {
 		return err
 	}
 	if len(payload.Missions) == 0 {
 		var ctx strings.Builder
 		fmt.Fprintf(&ctx, "pipeline: %s\ndry_run: %t", payload.Pipeline, payload.DryRun)
-		writeMissionWarnings(&ctx, warnings, "pipeline.instantiate")
+		writeMissionWarnings(&ctx, warnings, "pipeline.start")
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
 	summary := fmt.Sprintf("Created pipeline %s (%d missions)", payload.Pipeline, len(payload.Missions))
@@ -2142,7 +2153,7 @@ func formatPipelineInstantiate(w io.Writer, result string) error {
 	}
 	var ctx strings.Builder
 	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
-	writeMissionWarnings(&ctx, warnings, "pipeline.instantiate")
+	writeMissionWarnings(&ctx, warnings, "pipeline.start")
 	return emit(w, summary, ctx.String())
 }
 

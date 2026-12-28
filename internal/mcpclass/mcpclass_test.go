@@ -169,7 +169,7 @@ func TestEthosToolClassification(t *testing.T) {
 		if _, ok := WritesInRepo[tool]; !ok {
 			t.Errorf("%s is not in WritesInRepo", tool)
 		}
-		for _, method := range []string{"list", "show", "instantiate", "dispatch", "create"} {
+		for _, method := range []string{"list", "show", "start", "dispatch", "create"} {
 			name := "mcp__plugin_ethos_" + tool
 			if _, deny := DenyReason(name, map[string]any{"method": method}); !deny {
 				t.Errorf("DenyReason(%q, method=%q) allowed; want denial", name, method)

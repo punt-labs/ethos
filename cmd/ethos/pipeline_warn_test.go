@@ -10,7 +10,7 @@ import (
 // TestWarnWriteSetExpanded pins the pipeline half of the ethos-t2lb
 // visibility rule. A --var holding several paths expands one stage
 // entry into several, which is the fix — but it also widens the claim,
-// and the instantiate summary table prints mission IDs, not paths. The
+// and the start summary table prints mission IDs, not paths. The
 // growth is the exact signal: expansion can never shrink a list.
 func TestWarnWriteSetExpanded(t *testing.T) {
 	tests := []struct {

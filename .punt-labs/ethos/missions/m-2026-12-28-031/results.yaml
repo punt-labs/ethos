@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-28-031
+      round: 1
+      created_at: "2026-12-28T08:23:47Z"
+      author: rop
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: 'branch binary in a scratch repo and empty HOME: pipeline list, show, pick, pick --json, start --dry-run exit 0; mission pipeline and pipeline instantiate exit 2 with unknown command'
+          status: pass
+        - name: go test -count=1 on internal/mcp, mcpclass, hook, enable, mission and cmd/ethos
+          status: pass
+        - name: go vet ./... for linux and GOOS=windows
+          status: pass
+        - name: 'stdio MCP call: method instantiate returns unknown method, without listing start'
+          status: pass
+        - name: 'pick --help example run with build fails: no worker, no evaluator'
+          status: fail
+      prose: |
+        No blocker. Accept. Should-fix: (1) docs/ETHOS-ROADMAP.md lines 26, 35, 96
+        and 985 rewrite v3.4.0 history with the new verb; restore them. (2) the
+        example in cmd/ethos/pipeline_pick.go help omits --worker and --evaluator and
+        fails as written. Notes: old word in docs headings and prose, MCP error does
+        not list start, pick and the project guide table differ for machine-store
+        templates, two small test gaps. Findings are in .tmp/pipeline-cli-review.md
+        and .tmp/pipeline-cli/review.md.

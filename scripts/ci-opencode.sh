@@ -24,7 +24,7 @@ install_nightly() {
   sudo apt-get install -y --no-install-recommends bison build-essential direnv espeak-ng ffmpeg flex libgl1 libgl1-mesa-dri mpv xauth xvfb
 
   local archive="$state/opencode-linux-x64.tar.gz"
-  curl -fsSL --retry 3 -o "$archive" https://github.com/anomalyco/opencode/releases/download/v2.2.5/opencode-linux-x64.tar.gz
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$archive" https://github.com/anomalyco/opencode/releases/download/v2.2.5/opencode-linux-x64.tar.gz
   printf '%s  %s\n' 09f44302c10fd036912f59c81fd1aef5df45dd06f649197f9dfc9bbe2a79614e "$archive" | sha256sum --check
   tar -xzf "$archive" -C "$state/bin" opencode
   opencode --version
@@ -40,8 +40,8 @@ install_nightly() {
   # gained a required argument in typer 0.29.5; with it every punt command
   # crashes on import. Drop this pin once punt-kit releases its own (PL-2368).
   uv tool install --no-build 'punt-kit==0.20.0' --with 'typer==0.29.4'
-  uv tool install 'punt-vox==5.1.0'
-  uv tool install 'punt-lux[display]==0.33.1'
+  uv tool install --no-build 'punt-vox==5.1.0'
+  uv tool install --no-build 'punt-lux[display]==0.33.1'
   # Install quarry as its install.sh does: every dependency pinned by the
   # release's install-constraints.txt, and the GUI opencv build overridden
   # away so the headless one provides cv2. Unpinned, a fresh install takes

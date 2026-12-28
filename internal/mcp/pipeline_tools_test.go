@@ -84,7 +84,7 @@ func callVia(t *testing.T, c *client.Client, tool string, args map[string]any) (
 }
 
 // pipelineFixture is a handler whose HOME holds the test pipeline in the
-// global layer (the layer `ethos mission pipeline` reads outside a repo).
+// global layer (the layer `ethos pipeline` reads outside a repo).
 func pipelineFixture(t *testing.T) (*Handler, *client.Client) {
 	t.Helper()
 	home := t.TempDir()
@@ -183,8 +183,8 @@ func TestPipelineTool_UnknownMethod(t *testing.T) {
 	assert.Contains(t, text, "frobnicate")
 }
 
-// wireInstantiate is the wire shape of pipeline instantiate.
-type wireInstantiate struct {
+// wireStart is the wire shape of pipeline start.
+type wireStart struct {
 	Pipeline string `json:"pipeline"`
 	DryRun   bool   `json:"dry_run"`
 	Missions []struct {
@@ -196,9 +196,9 @@ type wireInstantiate struct {
 	Warnings []string `json:"warnings"`
 }
 
-func instantiateArgs(extra map[string]any) map[string]any {
+func startArgs(extra map[string]any) map[string]any {
 	args := map[string]any{
-		"method":    "instantiate",
+		"method":    "start",
 		"name":      "ship",
 		"leader":    "claude",
 		"worker":    "bwk",
@@ -211,11 +211,11 @@ func instantiateArgs(extra map[string]any) map[string]any {
 	return args
 }
 
-func TestPipelineTool_InstantiateCreatesMissions(t *testing.T) {
+func TestPipelineTool_StartCreatesMissions(t *testing.T) {
 	h, c := pipelineFixture(t)
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "ship-test-1"}))
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "ship-test-1"}))
 	require.False(t, isErr, text)
-	var got wireInstantiate
+	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	assert.Equal(t, "ship-test-1", got.Pipeline)
 	assert.False(t, got.DryRun)
@@ -238,11 +238,11 @@ func TestPipelineTool_InstantiateCreatesMissions(t *testing.T) {
 	assert.Equal(t, []string{"pkg/widget/build.go"}, first.WriteSet)
 }
 
-func TestPipelineTool_InstantiateDryRunCreatesNothing(t *testing.T) {
+func TestPipelineTool_StartDryRunCreatesNothing(t *testing.T) {
 	h, c := pipelineFixture(t)
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": true}))
 	require.False(t, isErr, text)
-	var got wireInstantiate
+	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	assert.True(t, got.DryRun)
 	require.Len(t, got.Missions, 2)
@@ -251,9 +251,9 @@ func TestPipelineTool_InstantiateDryRunCreatesNothing(t *testing.T) {
 	assert.Empty(t, ids, "dry_run must not create missions")
 }
 
-func TestPipelineTool_InstantiateMissingWorkerCreatesNothing(t *testing.T) {
+func TestPipelineTool_StartMissingWorkerCreatesNothing(t *testing.T) {
 	h, c := pipelineFixture(t)
-	args := instantiateArgs(nil)
+	args := startArgs(nil)
 	delete(args, "worker")
 	text, isErr := callVia(t, c, "pipeline", args)
 	assert.True(t, isErr)
@@ -263,23 +263,23 @@ func TestPipelineTool_InstantiateMissingWorkerCreatesNothing(t *testing.T) {
 	assert.Empty(t, ids)
 }
 
-func TestPipelineTool_InstantiateRequiresLeader(t *testing.T) {
+func TestPipelineTool_StartRequiresLeader(t *testing.T) {
 	_, c := pipelineFixture(t)
-	args := instantiateArgs(nil)
+	args := startArgs(nil)
 	delete(args, "leader")
 	text, isErr := callVia(t, c, "pipeline", args)
 	assert.True(t, isErr)
 	assert.Contains(t, text, "leader")
 }
 
-func TestPipelineTool_InstantiateRejectsBadID(t *testing.T) {
+func TestPipelineTool_StartRejectsBadID(t *testing.T) {
 	_, c := pipelineFixture(t)
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "Bad ID!"}))
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "Bad ID!"}))
 	assert.True(t, isErr)
 	assert.Contains(t, text, "id")
 }
 
-func TestPipelineTool_InstantiateRefusesWriteSetOverlap(t *testing.T) {
+func TestPipelineTool_StartRefusesWriteSetOverlap(t *testing.T) {
 	h, c := pipelineFixture(t)
 	// An existing open mission already claims the first stage's file.
 	_, isErr := callVia(t, c, "mission", map[string]any{
@@ -293,7 +293,7 @@ func TestPipelineTool_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 	before, err := h.missionStore.List()
 	require.NoError(t, err)
 
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(nil))
+	text, isErr := callVia(t, c, "pipeline", startArgs(nil))
 	assert.True(t, isErr, text)
 	assert.Contains(t, text, "build.go")
 	after, err := h.missionStore.List()
@@ -493,8 +493,8 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 	assert.Equal(t, "Pipeline ship (2 stages)", summary)
 	assert.Contains(t, ctx, "inputs_from: build")
 
-	plan, _ := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
-	summary, ctx = formatWire(t, "pipeline", "instantiate", plan)
+	plan, _ := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": true}))
+	summary, ctx = formatWire(t, "pipeline", "start", plan)
 	assert.Contains(t, summary, "Dry run pipeline")
 	assert.Contains(t, ctx, "verify")
 
@@ -516,7 +516,7 @@ func TestPipelineTool_NotRegisteredWithoutMissionStore(t *testing.T) {
 	}
 }
 
-func TestPipelineTool_InstantiateRejectsMalformedVars(t *testing.T) {
+func TestPipelineTool_StartRejectsMalformedVars(t *testing.T) {
 	tests := []struct {
 		name string
 		vars any
@@ -529,7 +529,7 @@ func TestPipelineTool_InstantiateRejectsMalformedVars(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, c := pipelineFixture(t)
-			text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"vars": tt.vars}))
+			text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"vars": tt.vars}))
 			assert.True(t, isErr, text)
 			assert.Contains(t, text, tt.want)
 			ids, err := h.missionStore.List()
@@ -564,9 +564,9 @@ func TestPipelineTool_ReadsTheRepoLayer(t *testing.T) {
 	require.False(t, isErr, text)
 	assert.Contains(t, text, `"ship"`, "a pipeline in the repo's .punt-labs/ethos/pipelines must list")
 
-	text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": true}))
+	text, isErr = callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": true}))
 	require.False(t, isErr, text)
-	var got wireInstantiate
+	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	assert.Len(t, got.Missions, 2)
 }
@@ -577,9 +577,9 @@ func TestPipelineTool_ReadsTheRepoLayer(t *testing.T) {
 func TestPipelineTool_UnreadableRepoConfig(t *testing.T) {
 	_, c, _ := repoPipelineFixture(t, "agent: [unclosed\n")
 	for name, args := range map[string]map[string]any{
-		"list":        {"method": "list"},
-		"show":        {"method": "show", "name": "ship"},
-		"instantiate": instantiateArgs(nil),
+		"list":  {"method": "list"},
+		"show":  {"method": "show", "name": "ship"},
+		"start": startArgs(nil),
 	} {
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "%s: %s", name, text)
@@ -617,8 +617,8 @@ func TestPipelineTool_RefusesTraversalNames(t *testing.T) {
 	for _, bad := range []string{"../canary", "../../../../../../../../tmp/x"} {
 		text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": bad})
 		assert.True(t, isErr, "show %q: %s", bad, text)
-		text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"name": bad}))
-		assert.True(t, isErr, "instantiate %q: %s", bad, text)
+		text, isErr = callVia(t, c, "pipeline", startArgs(map[string]any{"name": bad}))
+		assert.True(t, isErr, "start %q: %s", bad, text)
 		text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{"type": bad}))
 		assert.True(t, isErr, "dispatch type %q: %s", bad, text)
 	}

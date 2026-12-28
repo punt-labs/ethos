@@ -4549,7 +4549,7 @@ func TestMissionDispatch_JoinsPipelineRun(t *testing.T) {
 	assert.Contains(t, err.Error(), `pipeline "run-1"`)
 	assert.Contains(t, err.Error(), "no stored mission carries it")
 
-	// A stage of run-1, stored as instantiate stores it.
+	// A stage of run-1, stored as start stores it.
 	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	require.NoError(t, err)

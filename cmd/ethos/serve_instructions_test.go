@@ -25,7 +25,7 @@ import (
 const (
 	stale = " This reflects the state when the server started; call status for the current state."
 
-	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists the templates with the situation each one fits, shows their stages, and instantiates one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." + stale
+	wantOn = "Ethos records who did the work, under which mission, and why. Use these tools instead of running the ethos command line. Start delegated work from a pipeline: the pipeline tool lists the templates with the situation each one fits, shows their stages, and starts one mission per stage. Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." + stale
 
 	wantOff = "Ethos is off in this checkout because it has no enablement marker, so its tools refuse repository work; only enablement, status and doctor run. Run ethos enable, or call the enablement tool, to turn it on." + stale
 
@@ -214,7 +214,7 @@ func TestServeInstructionsNameRegisteredTools(t *testing.T) {
 		}
 		return out
 	}
-	require.Subset(t, methods("pipeline"), []string{"list", "show", "instantiate"})
+	require.Subset(t, methods("pipeline"), []string{"list", "show", "start"})
 	require.Subset(t, methods("mission"), []string{"dispatch", "show", "list", "result", "reflect", "advance", "close"})
 }
 

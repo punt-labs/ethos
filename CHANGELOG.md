@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A pipeline template may carry `when`, the situation it fits, and
-  `ends_with`, the deliverable a run ends in. `ethos mission pipeline list`
+  `ends_with`, the deliverable a run ends in. `ethos pipeline list`
   and `show`, and the `pipeline` MCP tool's list and show, print both when
   set. A template without them prints as before. A description, `when` or
   `ends_with` written as a YAML block is shown on one line. (PL-2679)
@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the pipeline commands are top level:
+  `ethos pipeline list|show|start`, where `start` creates one mission per
+  stage. `ethos mission pipeline` and its `instantiate` verb are removed,
+  with no alias; scripts must use the new names. The `pipeline` MCP tool's
+  method is `start`, and `instantiate` is an unknown method. The new
+  `ethos pipeline pick` prints which template fits which situation, one row
+  per template with a `when` line. (PL-2735)
 - The pipeline templates and mission types ethos ships are built into the
   binary and need no `ethos seed`. They are looked up in the repository, then
   the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
@@ -72,6 +79,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ethos mission lint` no longer suggests a pipeline for a contract. The
   table in the deposited guide and the `pipeline` tool's list are where a
   template is chosen. (PL-2681)
+- Behaviour change: a pipeline template whose `name:` differs from its file
+  name no longer loads. `list`, `pick`, `show`, `start` and the `pipeline` MCP
+  tool refuse it with one message naming the file. A file such as
+  `quick_fix.yaml` holding `name: quick-fix` must be renamed
+  `quick-fix.yaml`. (PL-2735)
 
 ### Removed
 
@@ -114,6 +126,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both copies in place and are reported, never named or printed.
 - `ethos mission publish` accepts a mission with an empty write set when its
   type allows one. It refused every such mission. (PL-2714)
+- `ethos pipeline list` exits 1 when it cannot read a template, after
+  printing the others, and names each such file. (PL-2735)
+- A `.yml` template or mission-type file, or a `.yaml` file whose name starts
+  with a dot, is named in an error instead of being skipped. (PL-2735)
 
 ## [5.6.0] - 2026-12-25
 

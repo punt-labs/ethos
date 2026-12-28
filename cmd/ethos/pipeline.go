@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,15 +40,16 @@ func repoLayerForStores() string {
 	return filepath.Join(root, ".punt-labs", "ethos")
 }
 
-// --- mission pipeline (bare command) ---
+// --- pipeline (bare command) ---
 
 var pipelineCmd = &cobra.Command{
-	Use:   "pipeline",
-	Short: "Manage mission pipelines",
-	Args:  cobra.NoArgs,
+	Use:     "pipeline",
+	Short:   "Run multi-stage work from templates",
+	GroupID: "mission",
+	Args:    cobra.NoArgs,
 }
 
-// --- mission pipeline list ---
+// --- pipeline list ---
 
 var pipelineListCmd = &cobra.Command{
 	Use:   "list",
@@ -64,6 +66,9 @@ not ship. Under resolution: repo-only it is not read.
 A template's optional when (the situation it fits) and ends_with (the
 deliverable a run ends in) print under its row.
 
+A template that cannot be read is named on stderr and the exit status
+is 1; the others are still printed.
+
 Use --json for a machine-readable array of pipeline summaries.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -71,7 +76,7 @@ Use --json for a machine-readable array of pipeline summaries.`,
 	},
 }
 
-// --- mission pipeline show ---
+// --- pipeline show ---
 
 var pipelineShowCmd = &cobra.Command{
 	Use:   "show <name>",
@@ -86,25 +91,25 @@ Use --json for the full pipeline object.`,
 	},
 }
 
-// --- mission pipeline instantiate ---
+// --- pipeline start ---
 
 var (
-	pipelineInstVars      []string
-	pipelineInstLeader    string
-	pipelineInstEvaluator string
-	pipelineInstWorker    string
-	pipelineInstID        string
-	pipelineInstDryRun    bool
+	pipelineStartVars      []string
+	pipelineStartLeader    string
+	pipelineStartEvaluator string
+	pipelineStartWorker    string
+	pipelineStartID        string
+	pipelineStartDryRun    bool
 
-	pipelineInstStageWorkers    []string
-	pipelineInstStageEvaluators []string
-	pipelineInstContext         string
-	pipelineInstTicket          string
-	pipelineInstBudgetMinutes   int
+	pipelineStartStageWorkers    []string
+	pipelineStartStageEvaluators []string
+	pipelineStartContext         string
+	pipelineStartTicket          string
+	pipelineStartBudgetMinutes   int
 )
 
-var pipelineInstantiateCmd = &cobra.Command{
-	Use:   "instantiate <name>",
+var pipelineStartCmd = &cobra.Command{
+	Use:   "start <name>",
 	Short: "Generate mission contracts from a pipeline template",
 	Long: `Generate mission contracts from a pipeline template.
 
@@ -124,48 +129,75 @@ stage's worker and evaluator must differ. --context, --ticket and
 --budget-minutes apply to every stage; --context is added after the
 stage's own context.
 
-Use --json for machine-readable output.`,
+Use --json for machine-readable output.
+
+Example (check the seven stages of build, creating nothing):
+  ethos pipeline start build --leader <leader> --worker <worker> --evaluator <evaluator> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runPipelineInstantiate(args[0])
+		return runPipelineStart(args[0])
 	},
 }
 
 func init() {
-	pipelineInstantiateCmd.Flags().StringArrayVar(&pipelineInstVars, "var", nil,
+	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartVars, "var", nil,
 		"Template variable as key=value (repeatable)")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstLeader, "leader", "",
+	pipelineStartCmd.Flags().StringVar(&pipelineStartLeader, "leader", "",
 		"Leader handle for all stages (required)")
-	_ = pipelineInstantiateCmd.MarkFlagRequired("leader")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstEvaluator, "evaluator", "",
+	_ = pipelineStartCmd.MarkFlagRequired("leader")
+	pipelineStartCmd.Flags().StringVar(&pipelineStartEvaluator, "evaluator", "",
 		"Default evaluator handle (stage.evaluator overrides)")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstWorker, "worker", "",
+	pipelineStartCmd.Flags().StringVar(&pipelineStartWorker, "worker", "",
 		"Default worker handle (stage.worker overrides)")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstID, "id", "",
+	pipelineStartCmd.Flags().StringVar(&pipelineStartID, "id", "",
 		"Pipeline ID (auto-generated if omitted)")
-	pipelineInstantiateCmd.Flags().BoolVar(&pipelineInstDryRun, "dry-run", false,
+	pipelineStartCmd.Flags().BoolVar(&pipelineStartDryRun, "dry-run", false,
 		"Check every stage and print the contracts without saving")
-	pipelineInstantiateCmd.Flags().StringArrayVar(&pipelineInstStageWorkers, "stage-worker", nil,
+	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartStageWorkers, "stage-worker", nil,
 		"Worker for one stage as stage=handle (repeatable); wins over the stage's worker and --worker")
-	pipelineInstantiateCmd.Flags().StringArrayVar(&pipelineInstStageEvaluators, "stage-evaluator", nil,
+	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartStageEvaluators, "stage-evaluator", nil,
 		"Evaluator for one stage as stage=handle (repeatable); wins over the stage's evaluator and --evaluator")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstContext, "context", "",
+	pipelineStartCmd.Flags().StringVar(&pipelineStartContext, "context", "",
 		"Context added to every stage, after the stage's own")
-	pipelineInstantiateCmd.Flags().StringVar(&pipelineInstTicket, "ticket", "",
+	pipelineStartCmd.Flags().StringVar(&pipelineStartTicket, "ticket", "",
 		"Ticket every stage serves")
-	pipelineInstantiateCmd.Flags().IntVar(&pipelineInstBudgetMinutes, "budget-minutes", 0,
+	pipelineStartCmd.Flags().IntVar(&pipelineStartBudgetMinutes, "budget-minutes", 0,
 		"Time box in minutes for every stage (positive; recorded and shown, not enforced)")
 
-	pipelineCmd.AddCommand(pipelineListCmd, pipelineShowCmd, pipelineInstantiateCmd)
-	missionCmd.AddCommand(pipelineCmd)
+	pipelineCmd.AddCommand(pipelineListCmd, pipelinePickCmd, pipelineShowCmd, pipelineStartCmd)
+	rootCmd.AddCommand(pipelineCmd)
 }
 
+// runPipelineList prints every template that loads. It then fails, naming
+// each file that did not, so a short list is never read as a complete one.
 func runPipelineList() error {
 	ps := pipelineStore()
-	names, err := ps.List()
-	if err != nil {
+	// Names come back beside an error about a file List will not read.
+	names, listErr := ps.List()
+	if names == nil && listErr != nil {
+		return fmt.Errorf("pipeline list: %w", listErr)
+	}
+	var loaded []*mission.Pipeline
+	failed := []error{listErr}
+	for _, name := range names {
+		p, loadErr := ps.Load(name)
+		if loadErr != nil {
+			failed = append(failed, loadErr)
+			continue
+		}
+		loaded = append(loaded, p)
+	}
+	if err := printPipelines(loaded); err != nil {
 		return fmt.Errorf("pipeline list: %w", err)
 	}
+	if err := errors.Join(failed...); err != nil {
+		return fmt.Errorf("pipeline list: %w", err)
+	}
+	return nil
+}
+
+// printPipelines writes the list as a table, or as JSON under --json.
+func printPipelines(pipelines []*mission.Pipeline) error {
 	if jsonOutput {
 		type entry struct {
 			Name        string `json:"name"`
@@ -175,12 +207,7 @@ func runPipelineList() error {
 			Stages      int    `json:"stages"`
 		}
 		entries := []entry{}
-		for _, name := range names {
-			p, loadErr := ps.Load(name)
-			if loadErr != nil {
-				fmt.Fprintf(os.Stderr, "ethos: warning: %s: %v\n", name, loadErr)
-				continue
-			}
+		for _, p := range pipelines {
 			entries = append(entries, entry{
 				Name:        p.Name,
 				Description: p.Description,
@@ -192,20 +219,9 @@ func runPipelineList() error {
 		printJSON(entries)
 		return nil
 	}
-	// Load each pipeline for the description column. A load failure
-	// degrades to a warning row rather than aborting the entire list.
-	var rows []*mission.Pipeline
-	for _, name := range names {
-		p, loadErr := ps.Load(name)
-		if loadErr != nil {
-			fmt.Fprintf(os.Stderr, "ethos: warning: %s: %v\n", name, loadErr)
-			continue
-		}
-		rows = append(rows, p)
-	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "NAME\tSTAGES\tDESCRIPTION\n")
-	for _, r := range rows {
+	for _, r := range pipelines {
 		fmt.Fprintf(tw, "%s\t%d\t%s\n", r.Name, len(r.Stages), r.Description)
 		// Empty leading cells put these under DESCRIPTION without
 		// moving any column.
@@ -219,33 +235,33 @@ func runPipelineList() error {
 	return tw.Flush()
 }
 
-func runPipelineInstantiate(name string) error {
+func runPipelineStart(name string) error {
 	ps := pipelineStore()
 	p, err := ps.Load(name)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
 
-	if err := mission.CheckPipelineID("--", pipelineInstID); err != nil {
+	if err := mission.CheckPipelineID("--", pipelineStartID); err != nil {
 		return err
 	}
 
-	vars, err := parseVarFlags(pipelineInstVars)
+	vars, err := parseVarFlags(pipelineStartVars)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
-	stageWorkers, err := parseStageFlags("--stage-worker", pipelineInstStageWorkers)
+	stageWorkers, err := parseStageFlags("--stage-worker", pipelineStartStageWorkers)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
-	stageEvaluators, err := parseStageFlags("--stage-evaluator", pipelineInstStageEvaluators)
+	stageEvaluators, err := parseStageFlags("--stage-evaluator", pipelineStartStageEvaluators)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
 
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: cannot determine home directory: %w", err)
+		return fmt.Errorf("pipeline start: cannot determine home directory: %w", err)
 	}
 
 	repoRoot := repoLayerForStores()
@@ -253,18 +269,18 @@ func runPipelineInstantiate(name string) error {
 
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
-		Leader:    pipelineInstLeader,
-		Worker:    pipelineInstWorker,
-		Evaluator: pipelineInstEvaluator,
-		ID:        pipelineInstID,
+		Leader:    pipelineStartLeader,
+		Worker:    pipelineStartWorker,
+		Evaluator: pipelineStartEvaluator,
+		ID:        pipelineStartID,
 		Vars:      vars,
 		ArgPrefix: "--",
 
 		StageWorkers:    stageWorkers,
 		StageEvaluators: stageEvaluators,
-		Context:         pipelineInstContext,
-		Ticket:          pipelineInstTicket,
-		BudgetMinutes:   pipelineInstBudgetMinutes,
+		Context:         pipelineStartContext,
+		Ticket:          pipelineStartTicket,
+		BudgetMinutes:   pipelineStartBudgetMinutes,
 	}, as, now)
 	if err != nil {
 		return err
@@ -276,18 +292,18 @@ func runPipelineInstantiate(name string) error {
 	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
-	if pipelineInstDryRun {
+	if pipelineStartDryRun {
 		if err := mission.CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 			return err
 		}
-		return printInstantiateResult(p.Stages, contracts, true)
+		return printStartResult(p.Stages, contracts, true)
 	}
 	if err := mission.CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return err
 	}
-	return printInstantiateResult(p.Stages, contracts, false)
+	return printStartResult(p.Stages, contracts, false)
 }
 
 // warnWriteSetExpanded prints mission.WriteSetNotes on stderr.
@@ -336,9 +352,9 @@ func parseStageFlags(flag string, values []string) (map[string]string, error) {
 	return out, nil
 }
 
-// printInstantiateResult outputs the table or JSON for instantiate.
+// printStartResult outputs the table or JSON for start.
 // stages provides the stage names from the pipeline template.
-func printInstantiateResult(stages []mission.Stage, contracts []*mission.Contract, dryRun bool) error {
+func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dryRun bool) error {
 	if len(contracts) == 0 {
 		fmt.Println("No stages in pipeline.")
 		return nil

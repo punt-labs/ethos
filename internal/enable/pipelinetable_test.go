@@ -78,7 +78,7 @@ func runEthos(t *testing.T, bin, home, dir string, args ...string) string {
 func listedNames(t *testing.T, bin, home, dir string) []string {
 	t.Helper()
 	var entries []struct{ Name, When string }
-	require.NoError(t, json.Unmarshal([]byte(runEthos(t, bin, home, dir, "mission", "pipeline", "list", "--json")), &entries))
+	require.NoError(t, json.Unmarshal([]byte(runEthos(t, bin, home, dir, "pipeline", "list", "--json")), &entries))
 	var names []string
 	for _, e := range entries {
 		if e.When != "" {
@@ -343,7 +343,7 @@ func TestGuideSaysWhatToDoWhenNoRowFits(t *testing.T) {
 	assert.Contains(t, after, "single `mission` dispatch")
 }
 
-// A linked worktree's table lists what list and instantiate read there: the
+// A linked worktree's table lists what list and start read there: the
 // main checkout's templates, not the branch's own.
 func TestLinkedWorktreeTableReadsTheMainCheckout(t *testing.T) {
 	bin := builtEthos(t)

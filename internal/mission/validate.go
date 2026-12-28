@@ -27,9 +27,9 @@ func PipelineIDValid(s string) bool {
 
 // checkFileName refuses a name that could leave the directory it is joined
 // onto: empty, "." or "..", a leading dot, a path separator, or NUL. It
-// refuses nothing else, because a file named quick_fix.yaml or Report.yaml
-// is the author's choice and loaded before this check existed. kind
-// ("pipeline", "archetype") only shapes the error text.
+// refuses nothing else: whether a safe name is a good one is for the reader
+// of the file, so quick_fix.yaml is found and then judged. kind ("pipeline",
+// "archetype") only shapes the error text.
 func checkFileName(kind, name string) error {
 	var why string
 	switch {

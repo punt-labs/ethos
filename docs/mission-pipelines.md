@@ -1,6 +1,6 @@
 # Mission Pipelines
 
-`ethos mission pipeline instantiate` is implemented. See
+`ethos pipeline start` is implemented. See
 [archetypes-and-pipelines.md](archetypes-and-pipelines.md) for the
 user-facing guide.
 
@@ -63,7 +63,7 @@ when: "A small feature that needs a written specification first"
 ends_with: "A demonstrated change"
 
 # Ordered list of stages. Execution proceeds left to right.
-# Each stage becomes a mission when the pipeline is instantiated.
+# Each stage becomes a mission when the pipeline is started.
 stages:
   - name: spec
     archetype: write
@@ -100,7 +100,7 @@ stages:
 | `stages[].name` | yes | Stage label, unique within the pipeline |
 | `stages[].archetype` | yes | Archetype name (must exist in the archetype store) |
 | `stages[].description` | no | One-line stage label |
-| `stages[].write_set` | no | Write set template; `{key}` is expanded at instantiation |
+| `stages[].write_set` | no | Write set template; `{key}` is expanded at start |
 | `stages[].worker` | no | Default worker handle; `--stage-worker` overrides it |
 | `stages[].inputs_from` | no | Name of the upstream stage this stage depends on |
 | `stages[].evaluator` | no | Default evaluator handle; `--stage-evaluator` overrides it |
@@ -112,10 +112,10 @@ stages:
 
 Write set entries, context strings and success criteria may contain
 `{feature}` (or any `{key}`) placeholders. The leader supplies values
-at instantiation time:
+when the pipeline starts:
 
 ```bash
-ethos mission pipeline instantiate feature --var feature=walk-diff \
+ethos pipeline start feature --var feature=walk-diff \
   --leader claude --evaluator djb
 ```
 
@@ -200,10 +200,10 @@ and block stages at execution time.
 
 ## Pipeline Lifecycle
 
-### Instantiation
+### Starting
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --var feature=walk-diff --var target=docs/walk-diff.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -319,10 +319,10 @@ create the issues that build it.
 | land | git | `{target}` | Commit and merge the approved design |
 | tracker | tracker | none | Create the issues that build it |
 
-### Instantiation
+### Starting
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --var feature=walk-diff --var target=docs/walk-diff.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -387,10 +387,10 @@ stages:
       - "Email contains correct time, location, and agenda"
 ```
 
-### Instantiation
+### Starting
 
 ```bash
-ethos mission pipeline instantiate schedule-meeting \
+ethos pipeline start schedule-meeting \
   --var organizer=jim \
   --var date_range=2026-04-14..2026-04-18 \
   --var duration=30m \
@@ -419,7 +419,7 @@ The PR/FAQ forces product thinking before a line of code is written.
 | tracker | tracker | none | Create issues for what was approved |
 
 ```bash
-ethos mission pipeline instantiate conceive \
+ethos pipeline start conceive \
   --var feature=auto-suggest --var target=docs/auto-suggest-prfaq.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -441,7 +441,7 @@ fixing, and a demonstration before merging.
 | land | git | none | Merge, verify, record the cause and close the issue |
 
 ```bash
-ethos mission pipeline instantiate diagnose \
+ethos pipeline start diagnose \
   --var feature=stale-cache --var target=internal/cache/ \
   --ticket PL-1 --leader claude --worker bwk --evaluator djb
 ```
@@ -508,6 +508,6 @@ ethos mission pipeline instantiate diagnose \
   pipeline declares the happy path.
 
 - **Not stored in the mission store.** The pipeline YAML file is a
-  declaration template. Instantiated pipelines are a set of
+  declaration template. Started pipelines are a set of
   missions sharing a `pipeline` field value. There is no separate
   pipeline state file -- the state is derived from the missions.
