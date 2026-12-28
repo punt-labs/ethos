@@ -1,0 +1,39 @@
+mission_id: m-2026-12-28-053
+status: closed
+type: implement
+created_at: "2026-12-28T19:20:02Z"
+updated_at: "2026-12-28T19:29:49Z"
+closed_at: "2026-12-28T19:29:49Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-28T19:20:02Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2624
+write_set:
+    - internal/provenance/check.go
+    - internal/provenance/check_test.go
+    - cmd/ethos/provenance.go
+    - cmd/ethos/provenance_check_test.go
+    - cmd/ethos/provenance_check_inprocess_test.go
+    - .github/workflows/provenance.yml
+    - docs/example/07-pr-and-merge.md
+success_criteria:
+    - a test reproduces the false pass (feature merges a main that holds another change's manifest and exempt trailer, base is the older main commit) and fails before the fix, passes after; both outputs recorded
+    - the check refuses a base that is older than history merged into HEAD, with a message naming the remedy
+    - the workflow passes the base branch's tip, not the event's base SHA
+    - a renamed or deleted manifest does not satisfy the check; tested
+    - 'shallow history is refused with a message naming fetch-depth: 0; malformed diff output is an error; a base with no commits beyond it says so'
+    - classification tests cover nested .punt-labs, nested docs, docs.go and README.MD
+    - go test ./internal/provenance ./cmd/ethos passes; gofmt and go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Review fixes for ethos provenance check (PL-2624) before its pull request. Worktree: <repo>/.claude/worktrees/provenance-check, branch feat/provenance-check. Work only there with absolute paths (git -C, go -C). Three local reviews found the check passes falsely when HEAD contains a merge of a main newer than --base: git diff Base...Head and git log Base..Head then include main''s own commits, so another change''s manifest or Ethos-Provenance-Exempt trailer counts. Reproduced with the built binary. Fixes, failing test first for each behaviour change: (1) in Check, refuse when Base..Head holds commits that are not on HEAD''s first-parent chain (git rev-list Base..Head compared with git rev-list --first-parent Base..Head): the base is older than history merged into HEAD; message tells the user to pass the base branch''s current tip. (2) .github/workflows/provenance.yml: pass origin/<base_ref> through an env var (BASE_REF from github.base_ref), not pull_request.base.sha; fix the comment. (3) an added manifest counts only when the range deletes no file under the provenance directory (git mv of an old manifest shows as A plus D under --no-renames). (4) refuse a shallow repository (git rev-parse --is-shallow-repository) with a message naming actions/checkout fetch-depth: 0. (5) the -z parser returns an error on an empty or multi-letter status or an unpaired field. (6) when Base..Head has no commits, print that HEAD has no commits beyond the base instead of no code changed. (7) tests for nested .punt-labs, nested docs, docs.go, README.MD, deleted manifest, renamed manifest, plain code deletion. (8) docs/example/07-pr-and-merge.md: say pull requests targeting main, and update help text in cmd/ethos/provenance.go to match the new refusals. Keep the subprocess and in-process test pattern already in cmd/ethos. One plain command per Bash call. gofmt changed files. Commit explicit paths; never stage .punt-labs. The leader runs make check; do not run it. First commit within 30 minutes.'
