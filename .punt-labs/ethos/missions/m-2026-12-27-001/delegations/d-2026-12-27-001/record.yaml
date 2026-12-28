@@ -1,0 +1,10 @@
+id: d-2026-12-27-001
+tier: B
+mission: m-2026-12-27-001
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: mdm
+created_at: "2026-12-27T05:50:21Z"
+closed_at: "2026-12-28T19:15:08Z"
+verdict: pass
+prompt_hash: 6b48a44ae169bce05b96b15e2b5fbc4ffd7e6bcdc2a1ef55d7114ed7ecdeec4f
+bound_via: active_mission_sidecar_claim

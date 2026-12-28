@@ -1,0 +1,40 @@
+results:
+    - mission: m-2026-12-27-001
+      round: 1
+      created_at: "2026-12-28T19:15:05Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .github/workflows/provenance.yml
+          added: 30
+          removed: 0
+        - path: cmd/ethos/provenance.go
+          added: 78
+          removed: 0
+        - path: cmd/ethos/provenance_check_test.go
+          added: 93
+          removed: 0
+        - path: docs/example/07-pr-and-merge.md
+          added: 7
+          removed: 0
+        - path: internal/provenance/check.go
+          added: 71
+          removed: 0
+        - path: internal/provenance/check_test.go
+          added: 130
+          removed: 0
+      evidence:
+        - name: 'nice -n 10 make check on the branch head before the last merge of main: exit 0'
+          status: pass
+        - name: 'built binary, ethos provenance check --base origin/main, before records are published: exit 1, lists the seven changed code paths'
+          status: pass
+        - name: 'in-process tests of runProvenanceCheck: 3 functions, 5 cases pass'
+          status: pass
+      prose: |
+        The worker (mdm) wrote the command, its package and the workflow in commits
+        b63e6274, 178587ce and 0c8a53f2 and submitted no result. The leader finished
+        the gate: an error string without a trailing period, the command's entry in
+        cmd/ethos/store_refusal.go, and in-process tests in
+        cmd/ethos/provenance_check_inprocess_test.go to hold the coverage ratchet.
+        Those two files are outside this mission's write set; they are leader fixes.

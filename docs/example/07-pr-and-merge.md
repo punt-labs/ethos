@@ -40,6 +40,19 @@ Bead: ethos-db7 | Mission: m-2026-04-10-003"
 
 Actual PR: punt-labs/ethos#212
 
+CI runs `ethos provenance check --base origin/main` on pull requests
+targeting `main`. It fails a PR that changes code without adding a manifest
+under `.punt-labs/ethos/provenance/`; see the
+[squash route](#des-079-squash-route). Code is anything but the top-level
+`.punt-labs/` and `docs/` directories and `*.md` files. An added manifest does
+not count when the PR also deletes or renames one. A trivial change with no
+mission opts out with a commit trailer, `Ethos-Provenance-Exempt: <reason>`,
+which the check prints in its log.
+
+The base must be the current tip of the base branch. The check refuses a base
+older than history merged into the head, a branch that merged another unmerged
+branch, and a shallow clone.
+
 ## CI Results
 
 ```text

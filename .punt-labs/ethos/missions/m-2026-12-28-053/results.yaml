@@ -1,0 +1,58 @@
+results:
+    - mission: m-2026-12-28-053
+      round: 1
+      created_at: "2026-12-28T19:28:53Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/provenance/check.go
+          added: 107
+          removed: 21
+        - path: internal/provenance/check_test.go
+          added: 149
+          removed: 0
+        - path: cmd/ethos/provenance.go
+          added: 23
+          removed: 6
+        - path: cmd/ethos/provenance_check_test.go
+          added: 40
+          removed: 0
+        - path: cmd/ethos/provenance_check_inprocess_test.go
+          added: 20
+          removed: 0
+        - path: .github/workflows/provenance.yml
+          added: 7
+          removed: 4
+        - path: docs/example/07-pr-and-merge.md
+          added: 12
+          removed: 6
+      evidence:
+        - name: false-pass test before the fix (passed=true, other PR's exemption and manifest counted)
+          status: fail
+        - name: false-pass test after the fix
+          status: pass
+        - name: go test ./internal/provenance ./cmd/ethos -count=1
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: gofmt -l cmd internal
+          status: pass
+        - name: built binary provenance check --base origin/main in the worktree
+          status: pass
+        - name: make check (leader runs it)
+          status: skip
+        - name: provenance workflow run on GitHub
+          status: skip
+      prose: |
+        All eight review fixes are in. Check refuses a base older than history merged
+        into HEAD and a shallow repository; a deleted or renamed manifest stops an
+        added one from counting; malformed diff output is an error; an empty range
+        says so. The workflow measures from origin/<base_ref>.
+
+        Before the fix, TestCheckRefusesBaseOlderThanMergedHistory failed with
+        "passed=true exemptions=[other PR's reason] manifests=[...other-pr.yaml]".
+
+        Not covered: a branch rebased onto a main newer than a stale --base is a
+        linear history, so the check cannot detect it. CI passes the tip, so this
+        affects only a local run with an outdated ref.
