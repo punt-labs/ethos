@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2815f14e17e834657e35ff116343679e4feee79325ceaf7649b7bf6b58f080f9",
+  "pageVersion": "sha256:8ec498d964724bbb2e2f16dd419ee681ccb08bd50f5ee245d03117faaa639ea0",
   "claims": [
     {
       "id": "claim_21b2e3155c0b4c75a95ce57af8aed547",
@@ -117,7 +117,7 @@
       "statement": "Session start calls autorepair.SessionStart after taking the global repair lock without waiting, skipping on a busy lock, and runs the sessions step then corrupt-chunks when a repository is located.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L201-L227",
+          "resource": "repo://cmd/ethos/hook.go#L220-L246",
           "version": "repo-lines-v1:sha256:0897145e8aa4a742a943944914fd0656bda5071c87ccce42448769d1f02b6c6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNjU0MjE5NDRhNWE3YTM1OTU2ZWNjZDAxZDE4YWYzOWMzOWYwNTVkOTAxYjU1NjEwMzA5NDAzMjBkZTY2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2N2RlMGFmYmU3ZWVkMWY0ZjdhZDE3MWM2ZmM3NzY0MzY2NTM1NzU2NGZjODlhYjExM2FhYWJlZmQxNTY5M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1Y2IwNDljY2U0Y2I3OTc3ODI5NGRhZGU2Y2QxMDMzZWIxZmI5MjM5MGFkZDQwN2M4OGM5MGVkMjkwNTM2YmIifQ"
         },
         {
@@ -145,7 +145,7 @@
       "statement": "CheapPass has no production caller; its doc comment naming the hooks is stale.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L201-L227",
+          "resource": "repo://cmd/ethos/hook.go#L220-L246",
           "version": "repo-lines-v1:sha256:0897145e8aa4a742a943944914fd0656bda5071c87ccce42448769d1f02b6c6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNjU0MjE5NDRhNWE3YTM1OTU2ZWNjZDAxZDE4YWYzOWMzOWYwNTVkOTAxYjU1NjEwMzA5NDAzMjBkZTY2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2N2RlMGFmYmU3ZWVkMWY0ZjdhZDE3MWM2ZmM3NzY0MzY2NTM1NzU2NGZjODlhYjExM2FhYWJlZmQxNTY5M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1Y2IwNDljY2U0Y2I3OTc3ODI5NGRhZGU2Y2QxMDMzZWIxZmI5MjM5MGFkZDQwN2M4OGM5MGVkMjkwNTM2YmIifQ"
         },
         {
@@ -153,10 +153,72 @@
           "version": "repo-lines-v1:sha256:eebf784c85eadc1d36c92015775c437b95e61ac6ce33d09378964e96f1564542:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlYTcwY2VlMjQ4OGQwOGRmNWIzYWUwYzMxOWM2ZGIwZWNkZDNkZTFhZGM1ZTczN2M3ZjA4MzgyNTQyYTU0Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlNjAwZDcyNzc3MjAzNjhhZDdiZDVlN2M3NWNiZTIyYTNjYzA4MGVmZGY0NTQ0ZTRiNzQ5MzFiOGIxMWYwMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiZTAzNDVmOTExOTI3Yzc5NjUzNjcwMmQxMzNkNGEzZmZhODExZjNmZDdjMjRmN2IyNGRlYjhmNzZjNzhmYzYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_1982338f4fdf4eaa8633c804ef07ec3c",
+      "statement": "Repair steps read missions through a mission type store that resolves the active bundle from the repository config, so a mission whose type exists only in an active bundle is read under its own type; round-decisions and record-tree-trace both rely on it.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/bundle_types_test.go#L44-L64",
+          "version": "repo-lines-v1:sha256:32555fcbe0a978b622b0ec1c2130efec6ebdc273949df3846d025336ac2398ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlOTI2NDhhMmE0YTFiMGRmZmQxYzU0NGMwOTNhN2E2NDI2ZjAwYmEwZDU1ZDU1Mjk0YWZhMDAzNjA1MjBkYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3MWRlNTA4YzM2OTI1MzQ0YjczNzI3NGQ0MTM2MDVjODA0MDhlYmUyNjdmZGU2YjI4NjRlN2YzNTQ5OWJiNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/types.go#L12-L28",
+          "version": "repo-lines-v1:sha256:e466c3854331b4a9ba1c8a5bf2647efdd80b149ebdd1941100ee213c1054977f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhNjQyYjIxM2FjMTJjNGQzNDAyZDE0ZDE4OTVhMTM5NGFlZWMwYjk1MTNhZTk0NjVmMzM4YzZmZTQ1NWRjNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMjQwNGVmOTg3NWI3ZTYyMmU4OTlhZDRiODM1Y2EyNjVlMGY0N2IyZGVlNjliODFkZTNmZTE2MzIwYzM0OGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5ef46aac721640d59012faf2a8909c61",
+      "statement": "round-decisions imports shared round decisions and corrections authority for pre-v4.21.0 repository missions under a non-blocking record lock (busy defers); missions with incomplete or damaged legacy history are left fenced and reported as settled or actionable residuals, with nothing fabricated.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/step_round_decisions.go#L14-L98",
+          "version": "repo-lines-v1:sha256:5aef43c383691fe7f6e85cffe8857e6ea089934af556fcf8a1bab3ed1145a3b1:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyNjZiZmYzNDA2YTVlNjZlYTM5NDYwNzIyOTM3ZDVjZjkxOTJmMDg1ZjNlMzJmYTgyZDgyZmMzZGI5ZDkxMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_030e91f147f44420bc3c088b3fb89e93",
+      "statement": "record-tree-trace archives obsolete record-tree trace as redacted local copies and deletes each original only under the writer's lock, after a matching inventory digest, UTF-8 check and byte-equal read-back; collisions or failures leave the original and record an actionable residual.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/step_record_tree_trace.go#L262-L400",
+          "version": "repo-lines-v1:sha256:5fdf5b75694d584ec6f046f3a2f70789c98b64bd62ea3742e6937e72a2d8a662:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjZjlkMGY2ZTdhYWMxYWQ0Y2IzZDdmNTkxNGI1YThkNTg2ZjUyMGU3NTdkOWI2YzU0ODIyZGMzZDAxZDdjMDQ1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MWZhNmYyM2NlZmEyYTk1NjVhNTc4MmFlOTBlMjBlYzM5ZTVhNDMxZDRjN2MxNjc5NzNjNzAwZGQ0YWFkMjA0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3NDc3MGQ2YjM1YjVkN2NhMjZlOWQzNjYyZjI4ZTE2MGJmNzhlYTU2MTI5ZDUwMDRmNGFmODllZGIwOGYxNTlhIn0"
+        },
+        {
+          "resource": "repo://internal/autorepair/step_record_tree_trace.go#L28-L130",
+          "version": "repo-lines-v1:sha256:9e55d06d2181b1ed883228ae704328e21e7bb77773825fc58c0834c8fb2441de:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2YWM0ZjY2YWZmZDU4ZDVlYjA2MTVkYWM4ZjAxNjJlNTVjNTZlNDQ0YmZiODJlN2UzOWY5Nzc2OGY2YjZkMzhlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwNDE5MzA1NTQ0NTZiOGQxMWIyZjI2YmNlYzE3NWQzNmVhZDM3YmRhZTk4NDBmODRkZTI4ZGU4M2RjMDNhMzgwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiNDA2MWFhOTc4MmY4ZDNlYWYwZjJmMDI0OTE4NjRkZGRlNzkzZWU4ODEyYTk5NzQxMDcyY2E1MDJkMWNlYjE5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3ZWM3ZTE1NDg3MzQzZDVkMmYwOGJiNzgyZDRiZmRmN2JkMmU0ZjA4YmFmMGY2ZDNjMzdlODIxZjY3NDViYWE3In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b34cc6b3e75447c94c2e2e3d3f54009",
+      "statement": "A mission's reflections.yaml is kept as round authority until round-decisions has installed round_decisions in the contract; afterwards it becomes per-round local envelopes and is deleted, except a current publication (classified by repair.ClassifyReflections or a live-reflect envelope), which is kept silently.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/step_record_tree_trace.go#L132-L190",
+          "version": "repo-lines-v1:sha256:128b3e45164317e1b8a43aa39851bdab2e6268c49e684e0b415b3ecdc1dab1de:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlNDIxZjJmZjlhNTY5YzE5NmY4Y2U1Y2Q3MjNhNmNkNjI3YTAyYTljYmZlMjA2YTVlNzg5MWE4MTRhY2RjZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3MjA2NWRmNGU0MDMzY2M3NmVhMDc2MDQ1M2RiOTgxMjNiYTlhYzc2OGIxOWRlOWM5NzNmZWIzMjczZWNkNDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyYTI2NTkyZTI4M2M5ZDFlNTAyMzUwZmI2YjMyMDgwYmU4ZTAwZGFmYzE3Y2M2ZjE4MjE0MzgxMWE0ZmJkYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1OTFlYWJjNTYxN2Y2ZmRkNjBhNWJiMTdiZThkMDRiZTM3ZjY1Mzk5MjU1M2ZjYTYwNzcwZDlkODNhNDQ1NDYifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/step_record_tree_trace.go#L400-L470",
+          "version": "repo-lines-v1:sha256:a7d93c23e23520f9dc706c3889fcd16170d5f3eba97dc28c3e1fbb8d9ae6aef9:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmOWQwZjZlN2FhYzFhZDRjYjNkN2Y1OTE0YjVhOGQ1ODZmNTIwZTc1N2Q5YjZjNTQ4MjJkYzNkMDFkN2MwNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNTViOTM4OWIxNzlhYmE3MDlkZDNlMTI4NmMxNmY1YWQzN2VjYzQzZTczM2IwMThiN2Y1OGEwODEyZDEwNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YTE1NDM5YWEwMWY5NDY1ODI2N2UyM2QwYmQ4NTE3MDNjNTBjNWY3ZGM4NjU2NjJkNDliMGJhZDc0NWE5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4MTFiMGVjYzMyOGZiZDA1ODU3NWY3YzNhNjdmODUwNDk2NDU4ZjgzN2I3YWViOTU0ZGQzZmY2MjU4YTg5ZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f108b4ec90c4912a83d357256bea095",
+      "statement": "overlays moves legacy identity overlays into the local zone only after proving git ignores the zone in the same pass, lets an existing destination win shared keys while merging old-only keys, leaves git-tracked overlays in place with a residual, and logs only paths and key names.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/step_overlays.go#L16-L122",
+          "version": "repo-lines-v1:sha256:f162508e1e441172b9365f01e87672a80656595cfb340fa4999b8bb1003c3788:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1YTUyZmFhOTZjMjdjNGM1MDM0MTA5ZGVmN2JmNDk2MmZkM2NiMDRiMzMwMWQzNzA3NTVkNGM2OGUzNmJmNDE1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7028496fa6f5e374772f228cb894aa200eb5191d08404a1b92a6b09ab6adda74",
+  "pageVersion": "sha256:ff0cd872fa152a29e3f8ef91508cbc26626d699d4828edaea279a9c1ec5c1b3f",
   "claims": [
     {
       "id": "claim_1079bd5cd4b742609fdf2d61fee241c1",
@@ -65,7 +65,7 @@
       "statement": "Resolve tries the session persona, then git user.name against github, then git user.email against email, then $USER against handle, and does not fall through to git or OS when an expected session is unreadable or its participant has no persona.",
       "evidence": [
         {
-          "resource": "repo://internal/resolve/resolve.go#L61-L144",
+          "resource": "repo://internal/resolve/resolve.go#L62-L145",
           "version": "repo-lines-v1:sha256:9edb4908f503aa26a4d66ec8309ff0a8effa47c1944a30bad21204ba135dde90:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWNjNWMwOTExNmIxYzQ2MjJjZWUyZWU0Y2QwZTA5MmM3NDdhNjkzNzBhNjA2OTM4NDdhNDA5ZWZkZWRhOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4YWM5ODQ4YTZlODQ2Y2UzZjBhNGJhZWU0ZGI5MWE0Njc1OGE0MGI5MWFkNGRlMDliODk2YWVhZTM5YTJlNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NmJjZjc1M2RlMWM2ODZiMjFkNjk1YjU1YmQxY2RkYTdjYWFiOTI2NTUxNmY2YmUzZGMwOTA0YTA3ZjRlNDgifQ"
         }
       ]
@@ -82,17 +82,81 @@
     },
     {
       "id": "claim_70caf277b3f0453d822163819f44ee10",
-      "statement": "An old repository overlay beside the base file is moved into the local destination by ethos, and overlays are not a vault and may reach model context.",
+      "statement": "Overlays are not a vault and may reach model context; repository overlays live under the local zone, and an old repository sibling overlay is moved there by ethos's storage upgrade rather than by ordinary reads or writes.",
       "evidence": [
         {
-          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L94-L101",
-          "version": "repo-lines-v1:sha256:8bddf995d7c6bdfe837481781bf1bb2082fff883f5aec545a224dbbcc16754ae:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2MjA1ZmNkNzU1YjhkNmMwODA5YzVmMDZjYTc4YjEzNzBmZGE0NTQ0NmUxYzg3MGNmNjA4MTIxZDljN2Y5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzdkOTZhMjkwMzQ4MzI2ZWU1MTc2MmFlYmQ3ZDZiNDc5MzA1ZDQ5YjkxZjQyYmQwMmYzYTAwNGFlYzAxNmNlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzE0YTZmMmFmYzQwNzE4MmQxZjQ0YTNlZWE0ZDcwNWU2Y2ExZmQ1NGIwNzVkZTYxMGRiZTcwMDFlYTJhMTc0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTkzYzNhMWRmYWMzMGM4Zjk5ZDAzOGZlZDk0OGFhOTYxODBmYTRkYzUzYTk3NWMyNjExMzMxNWJhN2I2NGU4NyJ9"
+          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L191-L200",
+          "version": "repo-lines-v1:sha256:d3cc7077661daf5ca49f6fe80b3e2220e1873c8a8c4aca56e41249ad121103a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNjIwNWZjZDc1NWI4ZDZjMDgwOWM1ZjA2Y2E3OGIxMzcwZmRhNDU0NDZlMWM4NzBjZjYwODEyMWQ5YzdmOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ZDk2YTI5MDM0ODMyNmVlNTE3NjJhZWJkN2Q2YjQ3OTMwNWQ0OWI5MWY0MmJkMDJmM2EwMDRhZWMwMTZjZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNGE2ZjJhZmM0MDcxODJkMWY0NGEzZWVhNGQ3MDVlNmNhMWZkNTRiMDc1ZGU2MTBkYmU3MDAxZWEyYTE3NDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5M2MzYTFkZmFjMzBjOGY5OWQwMzhmZWQ5NDhhYTk2MTgwZmE0ZGM1M2E5NzVjMjYxMTMzMTViYTdiNjRlODcifQ"
+        },
+        {
+          "resource": "repo://internal/autorepair/step_overlays.go#L51-L51",
+          "version": "repo-lines-v1:sha256:21faa0c4aa849bcbb40c675f89216d65af378e592d75a9e8b350e91dbe733068:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjFmYWEwYzRhYTg0OWJjYmI0MGM2NzVmODkyMTZkNjVhZjM3OGU1OTJkNzVhOWU4YjM1MGU5MWRiZTczMzA2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjFmYWEwYzRhYTg0OWJjYmI0MGM2NzVmODkyMTZkNjVhZjM3OGU1OTJkNzVhOWU4YjM1MGU5MWRiZTczMzA2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Q1ODNiMmJiNGMyNmY3OGYzMzYyZjhlYmZlYjgyYmQ1NTY3OTgyNmEzZDM5OTQ0MzBlOWQxNmIzN2ZmYTMyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODlkMDcxYzljZGFiNDIwYWFmMTU3NDEwMmM0NTQ1ZjYyMjdjNzA0YWNiOWI5MzYxYWRlYjZhN2Y0MTIzZjFmYyJ9"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L44-L53",
+          "version": "repo-lines-v1:sha256:84e6cea8659b5ff204dbd834ed94392061ea01e3291e7b7f006f2f367e71e82c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiOGJlZmVlMDE0NjI2Njg3YjAwMjkxZDQ1N2EzMDZiNTI5OWFmODNjYzVjNGYzNjk5NWQ4MWNkMmU2ZmM5ZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNmU0N2YxMjVhMjc4ODJjYmRlZWQ3NWY1YzFlYjk2MzdkMTg1NWNlODEzMWMzZTg0NGYzODU1MGI5YmE4OTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwMTY4YTE2NzI0M2Y4MzY2YmE1M2Q2ZDA5ZDA4YmJkMDBkMDc4YjU1N2ZiNDdkODg2MTVhZjQ2YWJhMjU1MjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllOGFiYzc0NzUxNDUyZDRkZDNiYjdmODg4ZDQ3ODZjZDRhNjljNmY4YzA1NjRkZGE2ZDkzNGRmNDJkMjc5MWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_72c9621b868a48619729f4f37d4b33ec",
+      "statement": "When the local overlay already exists with keys, RelocateLegacyOverlays merges the keys only the legacy copy holds into the local copy (local value wins shared keys), confirms durability, and only then deletes the legacy copy; an empty local copy is replaced by the legacy file and a move keeps bytes at mode 0600.",
+      "evidence": [
+        {
+          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L191-L200",
+          "version": "repo-lines-v1:sha256:d3cc7077661daf5ca49f6fe80b3e2220e1873c8a8c4aca56e41249ad121103a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNjIwNWZjZDc1NWI4ZDZjMDgwOWM1ZjA2Y2E3OGIxMzcwZmRhNDU0NDZlMWM4NzBjZjYwODEyMWQ5YzdmOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ZDk2YTI5MDM0ODMyNmVlNTE3NjJhZWJkN2Q2YjQ3OTMwNWQ0OWI5MWY0MmJkMDJmM2EwMDRhZWMwMTZjZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNGE2ZjJhZmM0MDcxODJkMWY0NGEzZWVhNGQ3MDVlNmNhMWZkNTRiMDc1ZGU2MTBkYmU3MDAxZWEyYTE3NDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5M2MzYTFkZmFjMzBjOGY5OWQwMzhmZWQ5NDhhYTk2MTgwZmE0ZGM1M2E5NzVjMjYxMTMzMTViYTdiNjRlODcifQ"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L150-L230",
+          "version": "repo-lines-v1:sha256:634640171db45fafc5d44b785d76af8d9867c832cb5d3076770b044ab2e70daf:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNzVlM2QwODI2MTU3YThhMmU5YTVjMTU4ODhiMzg4NWViMTgyNTRkMWZjNjhiMmI2YWFlNzE0OWVjZmRiM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ODA2ZjE1NWM1YWMxYWUyNzIyY2EwNmYyYWM5Y2FkY2I4ODFiOTEyM2NiNjI0YTNjMTA0NzViNDQ0OWRjMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwOGZjNGQ2ZTNmNWRhNTg3MTAwOTczZDRjZWQ2Mjc2MTlkOTVjMDFiNDkxNTNjN2E2NTkxMTE3YWVhYmIwYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjYTkxNmQ1MGQ3OTA0NzdjYzQ0MWZmMmZlODBhYTk4NWEzYzk2NjIyZGM4ODNlODNjMjNiMDVjNmQ3MjAwYzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee6fbfa2698342e2abcf2fb30e31a9a5",
+      "statement": "Overlay relocation leaves both files in place and reports a residual without exposing keys or values when either copy is unparsable, a key or value is invalid, a path is refused, or the union exceeds MaxKeysPerNS; a handle with a busy lock is skipped and reported as busy.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L150-L200",
+          "version": "repo-lines-v1:sha256:30220538add293f6bdb1a36e772876135337104451dca24b52e3625157021ea4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNzVlM2QwODI2MTU3YThhMmU5YTVjMTU4ODhiMzg4NWViMTgyNTRkMWZjNjhiMmI2YWFlNzE0OWVjZmRiM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmI5NTRkMDNiMGE5NGY1MmY0MDc2YTE5MGZiNmIwNzk1YjVlNDU4MTJmNjA1N2FjMTFjNWRkZmY5NDc5YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwOGZjNGQ2ZTNmNWRhNTg3MTAwOTczZDRjZWQ2Mjc2MTlkOTVjMDFiNDkxNTNjN2E2NTkxMTE3YWVhYmIwYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkMmNlMGFmYzA1ODg5MDA1YWQzYmYwZTg1YmY4NjA2NGQ4M2I3OWFlMzA2NDg3YWQ0YjRjMTEyMmFhYTIyYTQifQ"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L53-L130",
+          "version": "repo-lines-v1:sha256:611307bc7187195e46ca0e69e35a662fe5da9d98be08d1624988018eb3ab62ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNmU0N2YxMjVhMjc4ODJjYmRlZWQ3NWY1YzFlYjk2MzdkMTg1NWNlODEzMWMzZTg0NGYzODU1MGI5YmE4OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwZDZmMGEwMzhmODM1YzkzNzI1YzNmNzU2YzMyNGQxOGNkOGNkMzU0NjNhNzEwZGJjODgxOGIzZmYyN2Y1YmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3NjUyMWUxNWVlMzI3NGY5OGZlYzdlYmIzODE5OTk3OThkNGJmN2RkNzgxZjhmOWRlODY0MGY1NTI0MGU2YjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d2ff31c4aaba4e49836ee90026f1441b",
+      "statement": "Until the legacy overlay is relocated, reads of a namespace with differing legacy and local overlays fail with OverlayConflictError (paths only), and --local writes are refused while a legacy copy remains.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/ext.go#L63-L125",
+          "version": "repo-lines-v1:sha256:0b1942fac2c9c7a13e601b2e54534b0b02d4873d56e23e57cdcd343e1c2e42d5:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNGQyMmM0MjAwMmQ4Y2UzMmY0NDIxYzQwZjhiOWQwMTk4ZDFkOGJmMGU1ODI1ZGZkNTY0MDQ0YzJmMDhmNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0Yjg3ODJkNGRiODAxMmYyYjRjZDdjYzQwMDYyNDhlMTY5MTA4ZTdmMTc2MjlkZTA4M2I3YzA2OTAyZWE5NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1NzM1N2M4ZjdlNGE0NjljMDgyMDNkYmQ0MGM1YzIzZmJhMGFjZWMwMjk2ZTNiYzkzNzhiN2NiMmQ0NzI3NGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_00a7893818934b418d8da89d2726a718",
+      "statement": "The tracker field in .punt-labs/ethos.yaml is free text stored but never interpreted by ethos; it must be a single-line string, and non-string values (number, bool, null) or line breaks are rejected on load and marshal.",
+      "evidence": [
+        {
+          "resource": "repo://.punt-labs/ethos/CLAUDE.md#L42-L53",
+          "version": "repo-lines-v1:sha256:c8ca5614915711327cd6857b6ad3e23195a8f6dba1a740f109a5a59c4df3fb0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYmE4ZGY4NTk3MmE3YjhlMGFlMTE5ZTFhYzQ0MWZkNmViMzE2MTJlOTljNmRkYjRkNTVkNWZiYTg2ZTE4YTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkYWZiMWQxNTQzZDYwZTA4NDdmZWE1MTQ4MTVjMDlhMDI5MTAxNDhhYjAxZWYyZDM1MGVkMzU2Y2E0MThlOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0OTUzNTYxZDg3ZGRkYTg3OWYzYzUyOGI0OWYxMDVmM2YzMGM3M2NkZTFiM2VlM2UwN2ExM2M2ZmUzYTA5ZWEifQ"
+        },
+        {
+          "resource": "repo://internal/resolve/config.go#L100-L143",
+          "version": "repo-lines-v1:sha256:dc82ccb7a3a5d9b4403ff103fcd6e6827a26171d6ade1ebb3760a7c0d87e9f34:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExOGI2NjE0ZGVhNjI3YTJlOGQwYTg3ZjQxMjlkMzk4ZGJiZmM4Yzc4ZjRmM2NhZGU0M2RjZjQwNzA5MmI0ZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/resolve/config.go#L17-L51",
+          "version": "repo-lines-v1:sha256:a480a9f0387cfeb40a552eb037f83faf1bd7f6372ed9cc4f42fc4351d45ad442:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MGQyMWQ0ZWFmNjUxYzMxOWE4MGI1MjM0ZDlmZmUxZDY1ZjJjOTNiMTg2YzhiNjAyYTU0OTRjNzk0N2M1MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllZWY3YjkxOGRiOTRhMmZlNzBlMDNkZDBkMmVhYmZjMGNlZjBlYjY2NWYxYjRkNzBhZTA2YTI1ZjVkZTFiNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3ZDhjYjc2MDczOTMwMDg5N2ZlMjk3Nzc3OTZhNWU4YzlmMGJjZWJjNjEyMjFlNDkyZjAwZmM2MDI5ZGU5ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5MTY2NjE2YmYyOWIzMWNiZmM3Y2M5ZmFmYzk1MGExNWZlY2FlOTMzNzNhMzM4NDI5ZjA0NDJkYmZkMTQzY2EifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

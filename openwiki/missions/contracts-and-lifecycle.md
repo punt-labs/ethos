@@ -1,11 +1,11 @@
 ---
 type: concept
 title: Mission contracts and lifecycle
-description: The mission contract that pins leader, worker, evaluator, write set, success criteria and round budget for one delegated unit of work; its 20 validation rules, storage layout, results, reflections and round decisions, and the guards on advance, close and abandon, with the Z specification that models them.
+description: The mission contract that pins leader, worker, evaluator, write set, success criteria and round budget for one delegated unit of work; its 21 validation rules, storage layout, results, reflections and round decisions, and the guards on advance, close and abandon, with the Z specification that models them.
 tags: [mission, contract, lifecycle, results, reflections, abandon, z-spec]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-f322ddb1aa3530420a0824e7
     resource: repo://docs/spec-mission-lifecycle.tex
@@ -23,7 +23,7 @@ sources:
     resource: repo://internal/mission/store.go
   - id: openwiki-source-d43836e6c22007a9e8ed3a91
     resource: repo://internal/mission/validate.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Mission contracts and lifecycle
@@ -47,7 +47,7 @@ appends an event to an append-only log. `ethos mission dispatch` or
 | `extract_into` | directories where the worker may create new files but not modify existing ones (DES-052) |
 | `tools` | tools the worker may use |
 | `success_criteria` | at least one non-empty criterion |
-| `budget` | `rounds` (1–10) and `reflection_after_each` |
+| `budget` | `rounds` (1–10), `reflection_after_each`, and optional `minutes`, an advisory time box that is shown but never enforced |
 | `current_round` | 1-based round the worker is in |
 | `round_decisions` | the accepted decision for each round; shared workflow authority |
 | `pipeline`, `depends_on` | pipeline grouping and ordering; `depends_on` is advisory and not enforced by the store |
@@ -57,15 +57,18 @@ appends an event to an append-only log. `ethos mission dispatch` or
 
 ## Validation
 
-`Contract.Validate` applies 20 numbered rules on create, update and every
+`Contract.Validate` applies 21 numbered rules on create, update and every
 read. Before the numbered rules it validates the inline `round_decisions`
-block, a check the code comment's count of 20 does not include. Among them: the ID pattern; the status set; `closed_at` empty exactly
+block, a check the code comment's count of 21 does not include. Among them: the ID pattern; the status set; `closed_at` empty exactly
 when the status is `open`; non-empty leader, worker and evaluator without
 control characters; a non-empty write set whose entries are relative, have no
 `..` segment and no control characters; `budget.rounds` in 1–10;
-`current_round` in 1–`budget.rounds`; `extract_into` entries must be
+`budget.minutes` positive when set; `current_round` in 1–`budget.rounds`;
+`depends_on` entries must be well-formed mission IDs other than the mission
+itself (their status is never checked); `extract_into` entries must be
 directories, not files with code extensions; preconditions need a message;
-spawn patterns must compile as anchored regular expressions. An archetype may
+spawn patterns must compile as anchored regular expressions;
+`write_set_released_at` must be RFC3339 when set. An archetype may
 allow an empty write set. Validation does not check that handles name real
 identities.
 
@@ -77,7 +80,12 @@ In a repository, each mission has a directory
 blame records selected for git are described in
 [Storage layout](../storage/storage-layout.md); the live event log is local.
 A legacy single-root layout under the global store
-(`missions/<id>.yaml`, `<id>.jsonl`, `<id>.results.yaml`) is still read.
+(`missions/<id>.yaml`, `<id>.jsonl`, `<id>.results.yaml`,
+`<id>.reflections.yaml`) is still read. The store resolves a mission
+repository-first, then globally, and operates on a legacy mission in place
+rather than migrating it; new missions are written to the repository tree
+when the store is in repository (two-tree) mode with a repository root, and
+to the global tree otherwise.
 
 Every mutation holds the per-mission lock and writes through a temp file and
 rename. A mutation that writes the contract then fails to append its required

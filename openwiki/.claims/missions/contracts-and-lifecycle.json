@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2a6323556e37252328dcd2d3c9e8a574384a67577b190e14bb2f4537194e803d",
+  "pageVersion": "sha256:9efb8b57a7dab684a23ae14d3b064f67766de4238b32f0da998d9776a27be3f9",
   "claims": [
     {
       "id": "claim_951b6c9493b34bb192fea7a1fb26ad1e",
@@ -14,15 +14,19 @@
     },
     {
       "id": "claim_05cd34d9099b466296ab688515a19659",
-      "statement": "The contract pins leader, worker, evaluator with a content hash, inputs, write_set, extract_into, tools, success criteria, budget, current round and round decisions; depends_on is advisory and not enforced by the store.",
+      "statement": "The contract pins leader, worker, evaluator with a content hash, inputs, write_set, extract_into, tools, success criteria, budget (rounds, reflection flag, advisory minutes), current round and round decisions; depends_on is advisory and not enforced by the store.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/mission.go#L216-L259",
-          "version": "repo-lines-v1:sha256:f1e3b117a9baa0f029289c1d0721da39d91217b0b7d0607e77a624c188f81c0d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhMjhlZDU3NTdhMzQ3NDA3MjU4Njc1MmM3ZDNjNzM2NTA3NjQ3MmYwMzI4NzYyNGJmYTlmZDE0YTQ1MWJjNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZWEzZmQ2OGUzNTA0MjMyN2Y2YzhkZTE1MDkxMjg0MzIzNDNiMjljOTY4NWViMDBlYWE1Y2E3MGRmYjEyMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5N2RiN2E2Y2IzN2Y1YzlhODhkMjY3ODI5NmQ2ZWUyMGFhNjNiY2UzOTk0Nzk1NjBiNjEyMWFjMGQ2ODIyM2QifQ"
+          "resource": "repo://internal/mission/mission.go#L224-L230",
+          "version": "repo-lines-v1:sha256:e79e7de3b19fb6bd55c44a71ac08c6622aa33efd51b7cbba79f2a61fefcafce4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk2M2YwNmQ0MDBhYmM1NDA0MjRiY2I4NzA4MTM2MWZiZDgwMDk5MDQzNGYyNjZkZDE0NDUyZTU2ZWFiZTNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWU4NmM5ZmI3N2UwODI1YTU1ZGE3ODhhYmJmMTk5ZTVlMWI1NDU3MjJlYmRlNzQxZmRmZGNhNTUxYTYwMDU2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOThjZjVlNzIxZmM2ZmQ1ZjRlMDc0NzNkZjVlM2U5ZTBjYjQwMWJhYmI0MjgzZWEzMjIzMTZhOTNjZTA0YTRkMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDBiYTA4ZjhhZjYxZjc3YTIzNjUzYjM2NDhiMDJkZTYxZmYxNTY4MDY4MTU1YTc4NDY3MDdlYjg1MWRlMTUzYyJ9"
         },
         {
-          "resource": "repo://internal/mission/mission.go#L35-L127",
-          "version": "repo-lines-v1:sha256:bdfd9cded0e51b2079fe0a5d536a77170c3507ee0fd3ad370a367518c79d7ffc:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MGJhNzFhZWVlNzJlYTIzZjM3ZmVmMGJiZjU5YjRhMjQyZGQ3ZDFmMmZkMjkyMGI2ZmYxOTdlY2FiZjI2MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4Y2JhZDU4NDI2M2IxZDAxMTBhNTcyOWQ4NjE0ZTYyZmQ1NDljMTYzMDZjOTVlNjUzMjAxNTA5NGQxY2M3NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MjM2NDkxMWY3NjY3OWVlZDEwZjAwYmM3YThjODJmZTg5ZTVhYzRiYThjOGRlN2ViYmExYjNhMDRiYjlhOGEifQ"
+          "resource": "repo://internal/mission/mission.go#L258-L264",
+          "version": "repo-lines-v1:sha256:a187c4de56293d26f680c94c3ccedd8a93047bf5290f90bcb67f70d0357abd8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTNmYjEyOGVkOTIzODhhODMzYTlhYjAwMjUxNDllNDM2NGVjZTQ5MWU2MzBkOGRlN2EzMGQxN2QxZmMzMDkxNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTM1NzIyNmVkNjNkNWE5NWMwMmRhYmFiOTRmOTVmN2M0Yjk5N2YyYTlmNGY2NDg3YTZmOTBhNWQzOGVkODkzYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2RlNjFmZDM0ZDczNDUyYTBhN2E4NmI4MWFmZDg3YzFlYzkyMjRhN2FjZjVkNmU1ZGEyZWVjMTkwM2JhN2FlNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDAwYzI2YzQ3NTI1NGIzNTI5YWYxMGQzZGJlMjExNGM0ZmMyNDM2M2EyMDhmNWM3Y2E4MzY4MTU4MzE3NzZkZSJ9"
+        },
+        {
+          "resource": "repo://internal/mission/mission.go#L35-L189",
+          "version": "repo-lines-v1:sha256:f4aba5393944545a34c83446b71542de5bb8e5714805a81fb19695fb7dd044a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3ODBiYTcxYWVlZTcyZWEyM2YzN2ZlZjBiYmY1OWI0YTI0MmRkN2QxZjJmZDI5MjBiNmZmMTk3ZWNhYmYyNjBiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhZjNlOWJiMWI2M2UyN2FiNWIxNTRhNWZkYjc2NTRhNDE3Zjg3OGRkZTNmZGExMjIzZjAzNDBmMDkzZGI0YWUyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5OGNiYWQ1ODQyNjNiMWQwMTEwYTU3MjlkODYxNGU2MmZkNTQ5YzE2MzA2Yzk1ZTY1MzIwMTUwOTRkMWNjNzRiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhMmUzMzFhMzEyYTllZjJjZDMwZWNiMmEwNTFhNzlhNjM3MTY0NDUxZjI0YWFhOTA3ODU5ZGQ5ZWQ3Y2QxMzFkIn0"
         }
       ]
     },
@@ -38,21 +42,29 @@
     },
     {
       "id": "claim_8b7a321791ab4ae6bcae6b40d737780f",
-      "statement": "Contract validation applies 20 numbered rules on create, update and every read, including the ID pattern, status set, closed_at invariant, relative write_set entries without .. segments, budget rounds in 1 to 10, and current_round within the budget; it does not check that handles resolve.",
+      "statement": "Contract validation applies 21 numbered rules on create, update and every read, including the ID pattern, status set, closed_at invariant, relative write_set entries without .. segments, budget rounds in 1 to 10, optional positive budget minutes, depends_on mission-ID shape without self-reference, and current_round within the budget; it does not check that handles resolve.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/validate.go#L41-L104",
-          "version": "repo-lines-v1:sha256:24b89d463d637815b38a3739d5e90446ed8252b2c838ed3a7678d00b09af2e66:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3OWMzODVjMTliNGZhNDgwODlmZDQ5ZTkwMzQyMDg3NzAzOTg4NGYzYmE4OTBiZjVkZGZiNWJiM2E0YjUwYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3ZjhkYzE3NDdkOTEzMDdiOWEwMmZhYTdjMTZlNWNmOTA1MjMwZjk2ZTcyNzMyYjhlZDgzZWRmZjZkZWI4ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyOWY1MTk3ZDMwODYxNGFlMGMzOGQ2YTU5NzUwMTYyOGE0NzRkZTQ1ZTgzNzNjZjAxMWIxYzYwNGRhMzM1Y2UifQ"
+          "resource": "repo://internal/mission/validate.go#L350-L350",
+          "version": "repo-lines-v1:sha256:ada1d7914809e3499d4573e8bfe5826ae082ea2e2a14db7cc14172577c6a735a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRhMWQ3OTE0ODA5ZTM0OTlkNDU3M2U4YmZlNTgyNmFlMDgyZWEyZTJhMTRkYjdjYzE0MTcyNTc3YzZhNzM1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRhMWQ3OTE0ODA5ZTM0OTlkNDU3M2U4YmZlNTgyNmFlMDgyZWEyZTJhMTRkYjdjYzE0MTcyNTc3YzZhNzM1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjJmMmZmNWZlZWM2MGY1ODdjOGZhZTRlODdmODA5YTY2MWNmZmVkNmI0N2FhZTVmNmQ2YTI2NTNhYTg5NTJlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzA0MDA1ZjM4M2RiNWRhNDBhYmUzYWIyMzhmMDVmMWE3OWI0MGExNTY0NjY2MTRhZDczZjZjZGRmYTNmNjkwZCJ9"
+        },
+        {
+          "resource": "repo://internal/mission/validate.go#L79-L137",
+          "version": "repo-lines-v1:sha256:ce009cb1cd6e5ce0227118f16db413f07560a9b0f5a3af003f7a39722b3ed0bc:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmZDkzYzhjNzkwMDk4MGE3NGIxNDVlNjdkMWZiNmM1MmI3YTE4YzRlNDFiOGMzYWQ0NGU5MWQ3NjY4YTBhMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2ZGFmMDhkYjVjODI2MTVhYTlmNWZiZWUzMzA4Njk5MzQ1YzA4YmU0YjZiMGVmNTRkNGQ5Mjk1MDhkYzc5MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3ZTg2NWI3MzVmZWM5YzI2ZjIxNWUyOTExMzBjYWU3NzQ3ZjU5NTU2OWQ3MTBhMmU4MTE2MmI4YWM5NzQ4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyNWEyMWM4MGJmMDkyYmU1OTM5ODFkYmMyYzY5YzMxODFhOGFmMzRhMjRhM2M3Yjk2ZmU1MWVmYTU2NDczMWQifQ"
         }
       ]
     },
     {
       "id": "claim_d5a93f51b1b74f6abc3747dc59f4ef30",
-      "statement": "A repository mission is stored in its own directory with contract.yaml, log.jsonl, results.yaml and reflections.yaml, while the legacy global layout uses per-mission files in one missions directory.",
+      "statement": "A repository mission is stored in its own directory with contract.yaml, log.jsonl, results.yaml and reflections.yaml, while the legacy global layout uses per-mission files (yaml, jsonl, results, reflections, lock) in one missions directory; reads resolve repository-first then global, legacy missions are operated on in place, and new missions go to the repository tree only in two-tree mode with a repo root.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/paths.go#L237-L268",
-          "version": "repo-lines-v1:sha256:26594b16abbca6b4432648a172cf2253c834ea0d7cb8b9376a206301d1489b9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ZTRhYWM5Mjg3Nzk0ZjA2ZGNlNzBmZTk2ZDU3NzQ0ZTJjZGRkMjJhNTVkNmMxMjk3MmM5ZmFjMjY0ODlmMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMWViMWUyMzkyNTQ5OTBiNTllYThlZTI1MjM3YjdlNWFkYmY2YzQ4OGMyZjczYjE4NTNkODVlY2E2YjQ1MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlODY5YzBlOGVkM2FkMGJjNDEzZDE3MDg2MTEzZGJhMjc0MjRkNTcyYzEwNjg3NzgzMDU3YTZlNmNjYzY0MjUifQ"
+          "resource": "repo://internal/mission/paths.go#L357-L392",
+          "version": "repo-lines-v1:sha256:296573c3ddbe37e8c4a6f4059c25740857c64cce3b5e65c4a6002e63265db55a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZDk4M2Q5NGVmOWY2MGNjMjk5ZDBkZTZhYTg4MzgxOWQzNDMyOTEwNTFhOWE0MDE3ZTI0ODdiNDI5YjU4MTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllOTQ1ODgxYTdiYjMxNjJkMzQ0ODdjZmU1NWIyZjYyNmNmMDFjNzI2ZGRmZWUwMzFkNjY0MDQwY2M0MTg4MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzZTdjMTBlNjhkMzIyZGFjODgxZTU1YWZmODRjNjYwOTg2NWExNDQyYjdiZmExYmRjYWFhNzgyYmUwYzQ1YTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5ZjhjZTIyY2NlZjg5MGYzZjQzZmI1MmUwZWFlYzBiMjAyODg1ZTMwYjlmMWM2NGM4OTQ3YWEyMDc3YzE4NjcifQ"
+        },
+        {
+          "resource": "repo://internal/mission/paths.go#L394-L445",
+          "version": "repo-lines-v1:sha256:50902c37e083626546c5f2ced1c0b51d3972cf2657b7413073bb3587c65b10c6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyNzhmOGY1ZmRjOGI5ZGViNmMyM2NmZTYzMDk4YTAxMmM5NzA1YzliYzg4YjBiOTM5YjMxODM5NjRiMThlMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhN2IwNGE4NjlkOTdjMmIxN2U1OGUwMzJlMmQ5NTg3MzIwM2JjNjBiMmZmNTRmNmU4MmVmYmIxOTYzMzEzMDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYTJlYTk0NDI0YzMzZjBhZDcwNDJjYTk5ZjhhMTUwNzVjN2QwMGUwMmFlOWZhODAxMzEwODcyZTQ4ODRhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNzEyZjRmYThlODQxYzUzYzMyOGQ3NjJlNjY5ZDJmMjBlNjhmOGY0YjA4OWU0Y2YwZGIxMGQwYzkxYWU4MWMifQ"
         }
       ]
     },
@@ -81,7 +93,7 @@
       "statement": "AdvanceRound refuses when the mission is not open, the current round has no reflection, the reflection recommended stop or escalate, or the advance would exceed the round budget.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L3326-L3346",
+          "resource": "repo://internal/mission/store.go#L3490-L3510",
           "version": "repo-lines-v1:sha256:8dfc07b99755a0244112681673bb181dbe112e2ccadd8a0defef20915035bee7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYTAzMTJlNDczOThhMjFiYmFjYzQxMjY0YjhlZmI4Yjk5YmJhZTdjOWIxZjhjMmRiZjBjMjU3NGEwMzcwMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMzJkMDk2MTNlZjFlMzY4M2FhMTZkMGY1OTI2OTVhNGMzM2UxMzEzNDhlMjJjNTk1OWZmOGJiZTM1Y2ZkNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NzljY2ZjZjBhZGM5MTdhNjIwYjIwNjQ3ZDAxYWQ3YjE5M2U0NWQ2NDQ2ZjgyYTgxYTk0YTUwNTRjOWMwMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNjM5MzI5ZThlOTQ2ZDI0MWJlMDU3MGM0YTk5YzU3OWZjMzJkMGQwNDNlYWFiMmY2NDE0OTc1NjgzYjBkNTYifQ"
         }
       ]
@@ -91,7 +103,7 @@
       "statement": "Close requires a result for the current round, enforced at the store boundary with no override, and restores the original contract if the close event append fails.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L1077-L1099",
+          "resource": "repo://internal/mission/store.go#L1224-L1246",
           "version": "repo-lines-v1:sha256:aedbd7f362d679abfa43b3cb82a4d928f8b203215bd3eb2a30de726e31c385f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4Y2M0Nzg0MDJlZTI1NmYxNTVlZjhlODRjOWIyM2NlM2JjODY0ZTA1YTkxNmU0ZWQxMzg5YjZmZjA1MGQyN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZTAzYmVkYTAzNWJhZDI4NGRjNTE1M2ExYjc0Y2QzNzQxMjFlZGFjZDcxMGQwYzcxMGMxZGFiZGRkM2IzMGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzYzhjODdlNTc4NGY3YmM2ZDRhNTJkNTQ5YTdkZjQ3MGY5MmExNGNiYTdkNzkxNWI5ZWFjZWM5M2Y2NjUxNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZGM5MTYzMzMwZWM5NWEwYmNkOTEwODIyM2YwY2M4ZDM0YTVlMDYwYmMyYjhlZDhiOTIzNWUwMTU2MjE5NjYifQ"
         }
       ]
@@ -101,7 +113,7 @@
       "statement": "Abandon refuses when any blocking delegation or any result exists; aborted delegations never block and disclaimed dispatch-sidecar delegations are excluded, and abandoning frees the write set because conflict checks consider only open missions.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/store.go#L1420-L1468",
+          "resource": "repo://internal/mission/store.go#L1567-L1615",
           "version": "repo-lines-v1:sha256:81c7bfc318936b3169a925744ab004177ebd702fc92f18d0ed40214b154acfdc:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NjYwNDNkYjE0YjM2MTNhZDJmMWZlNzU2OTgyNmZmMzQ1MDU5YWExZmI3ZThmZDdhM2QzYjQ4M2M4YzA2ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyOGZmZGVjM2E4NDNmNzEyMjQ1MzA3ODVkOGFhY2VjZmQzYzU4YjIwNDA1MTk3MjU4NGUxNzI0OWRhZDRmMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxNzZkOWM1MTkwNzEwZDBkNDVhYTk3Mjc3MDA3MDFlMDlmODNhYmVkZjcwMTM1NTNlNzRmOTFjZDU2YzIyOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOGZkODEzNjgwN2QyZmQ3ZTM5ZDYwOTI4ZDk3OWRmZmQ0ZjBiZDE3M2JjNjE1NTkwODIwMzYwNzgyN2Q5MTQifQ"
         }
       ]
@@ -128,21 +140,21 @@
     },
     {
       "id": "claim_bf19b9d1a0e4439ea1c4e1f0b7863d94",
-      "statement": "Contract validation checks the inline round_decisions block before the 20 numbered rules, and that check is not counted in the code comment's total of 20.",
+      "statement": "Contract validation checks the inline round_decisions block before the 21 numbered rules, and that check is not counted in the code comment's total of 21.",
       "evidence": [
         {
-          "resource": "repo://internal/mission/validate.go#L109-L115",
-          "version": "repo-lines-v1:sha256:3a63b0d85ff4bac23286c0d1384d953b839424e3fed48c11be5c3cf5c9ca57be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYwNDVlZmYyYTI0ODAwZTVmZjE4YWQxOGY3NDhjMGQ0NDNlM2E3YTdmZWViZTFmYTQ3NmIyYTI0M2FhNjFjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE5ZDgzOTk5ODYwN2M1ZjI1YzkwOTkxNWViNGYwNWJkMGQ3YjhhZjMzZTQxMjFlNTFlOGEzMjZiYmVjYzFiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVlMGY1YjYxZGJjYThjNjMwNWZjMThlYzQwOTM3ZTI1MjIwNmIyZmQxN2Q0ZGI4ZDMzY2Q5OTY2MDUwZDZlNCJ9"
+          "resource": "repo://internal/mission/validate.go#L146-L150",
+          "version": "repo-lines-v1:sha256:fbd5c1ddc0f84d1336330fd8f445245f22aac6c50c415bb3ee7cfd2c85ce4c63:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTlkMGE1MmFhYTQ0MjU3MWM4OWE5NzVlY2Y2ZmNkM2I5ZjE2NWM4ODExMGZmYmY3MWFjM2FmYzY0M2Y0MjllYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRjZmZlZjJjOGE3MGZjN2E4Yzk0Y2IyZjYzYzMzMzBhODQwM2FlNjg2YzM2MTE3NWFlYzA5YTMxNjIxYjIzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVlMGY1YjYxZGJjYThjNjMwNWZjMThlYzQwOTM3ZTI1MjIwNmIyZmQxN2Q0ZGI4ZDMzY2Q5OTY2MDUwZDZlNCJ9"
         },
         {
-          "resource": "repo://internal/mission/validate.go#L45-L46",
-          "version": "repo-lines-v1:sha256:b54a027088612d4e5fa9af2c80645a589c6d195165267910e94d7cc86f24886e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ0NGIyY2QyYWZiYjFlYTQ3Yzg2YTFlMDU5ZmIzZTVhZmRhM2FlYjk1ODVmYzIzYTE0ZWNiY2E3NjliMzhmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA1Yzg5ZWUwMTQ0MmI2YTA2OWE0YTBkY2ExYmY1ZGU1ODZmNTlhNWY1ZTM0YzE3NTRlNmMxNjI1MGM2MzhiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdlODY1YjczNWZlYzljMjZmMjE1ZTI5MTEzMGNhZTc3NDdmNTk1NTY5ZDcxMGEyZTgxMTYyYjhhYzk3NDg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMxM2YzYTFmNTBjODgzNjViYTgzZTFlZGJjYzZmMDdlZmNmMGJjYmQzNjY2MmRjYzkxMzFjZGQ0ZTdhODYxOSJ9"
+          "resource": "repo://internal/mission/validate.go#L79-L79",
+          "version": "repo-lines-v1:sha256:dfd93c8c7900980a74b145e67d1fb6c52b7a18c4e41b8c3ad44e91d7668a0a26:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZkOTNjOGM3OTAwOTgwYTc0YjE0NWU2N2QxZmI2YzUyYjdhMThjNGU0MWI4YzNhZDQ0ZTkxZDc2NjhhMGEyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZkOTNjOGM3OTAwOTgwYTc0YjE0NWU2N2QxZmI2YzUyYjdhMThjNGU0MWI4YzNhZDQ0ZTkxZDc2NjhhMGEyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdlODY1YjczNWZlYzljMjZmMjE1ZTI5MTEzMGNhZTc3NDdmNTk1NTY5ZDcxMGEyZTgxMTYyYjhhYzk3NDg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODE4NjkyMDNlMzUwMDA3Njc2NGExZTRhZDBjMTMwZTI0YjljYjdlMzY5NWE4NTdmNmMyZWIwY2IwNzdkMTM4MiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

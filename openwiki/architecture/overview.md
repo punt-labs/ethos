@@ -5,23 +5,31 @@ description: How ethos is built — one Go binary reached through a CLI, a stdio
 tags: [architecture, cli, mcp, hooks, plugin, packages]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
+  - id: openwiki-source-ca6cb4b1a14fd7969dfae3ec
+    resource: repo://CHANGELOG.md
   - id: openwiki-source-f5f9e0f70b695c3010a39564
     resource: repo://cmd/ethos/hook.go
   - id: openwiki-source-ad218db1ae0e9357829c0aa1
     resource: repo://cmd/ethos/main.go
   - id: openwiki-source-f47a285494a2732f0960f8d8
     resource: repo://cmd/ethos/serve.go
+  - id: openwiki-source-f2e16e824aa1f6d11ac21be5
+    resource: repo://cmd/ethos/subprocess_test.go
+  - id: openwiki-source-8eee8043a10df1edb093a337
+    resource: repo://internal/mcp/enablement_tools.go
   - id: openwiki-source-44648b4bdfb46f41414b914b
     resource: repo://internal/mcp/store_guard.go
   - id: openwiki-source-a874da3f164c6c2a74d8a23a
     resource: repo://internal/mcp/tools.go
   - id: openwiki-source-983ee1e3d7bec6683235a129
     resource: repo://plugin/.claude-plugin/plugin.json
+  - id: openwiki-source-397e0f2a43dbd2bbd39358d0
+    resource: repo://plugin/hooks/hooks.json
   - id: openwiki-source-12548b8b50cd343fe2724e86
     resource: repo://plugin/hooks/session-start.sh
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Architecture overview
@@ -48,8 +56,11 @@ ethos's files directly (see `docs/development.md`, "Design Invariants").
 1. `hook.RunHandoffSandbox()` and `startLogging()`.
 2. `dormantHook(os.Args[1:])`: if the command is an `ethos hook …` subcommand
    and the current checkout does not have ethos enabled, the process exits 0
-   without running the handler. Help, `--probe` and `stdin-watchdog` are never
-   short-circuited.
+   without running the handler. Help, `--probe`, `stdin-watchdog` and
+   `feature-use` are never short-circuited (usage counting must work where
+   `/ethos:enable` is typed while ethos is off). When the operator kill switch
+   (`~/.punt-hooks-kill`) exists, `subagent-stop` and `post-edit` also skip the
+   dormant exit and handle the kill themselves.
 3. `unknownGroupCommand` turns a stray word after a command group into a usage
    error, because cobra would otherwise print help and exit 0.
 4. `rootCmd.Execute()`. The root command's `PersistentPreRunE` is
@@ -74,9 +85,24 @@ from the global store only. Two exceptions refuse reads too: the `identity`
 and `adr` tools refuse every method, and a bundle or policy configuration
 that cannot be honoured makes every guarded method refuse.
 
-`Handler.RegisterTools` registers enablement, identity, ext, session, doctor
-and the attribute tools unconditionally, and role, team, mission, ADR and
-vendor tools only when their stores are configured. The plugin manifest
+`Handler.RegisterTools` registers the enablement tools (`enablement` and
+`status`), identity, ext, session, doctor and the attribute tools
+unconditionally, and the role, team, mission (plus its `pipeline` companion),
+ADR and vendor tools only when their stores or runner are configured. `ethos
+serve` supplies all of them, so a served handler exposes the full set. The
+old standalone `enable` and `disable` MCP tools are gone: one `enablement` tool
+takes `action` `enable` or `disable` (with `scope` `project` or `local`, and
+the project-only `opt_out` / `clear_opt_out` flags), and `status` reports the
+checkout's effective state. When a call changes that state, the result carries
+a notice that the startup instructions no longer describe the checkout.
+
+Every registered tool goes through `addLocatedTool`, which locates the store
+once per call and then gates the call. Unless the tool is `enablement`,
+`status` or `doctor` (they run while ethos is off), the gate returns the
+checkout's state as an error when ethos is off there, runs the repair gate
+(`ensure`, which can convert a legacy layout and appends a one-line report),
+and then requires ethos to be enabled. `session` and `doctor` are exempt from
+the store-failure guard; every other tool is guarded. The plugin manifest
 (`plugin/.claude-plugin/plugin.json`) declares the server as
 `{"command": "ethos", "args": ["serve"]}`, so it runs whichever `ethos` is on
 `PATH`. Installing a new binary does not restart a running server.
@@ -84,13 +110,26 @@ vendor tools only when their stores are configured. The plugin manifest
 ### Claude Code hooks
 
 `plugin/hooks/hooks.json` wires SessionStart, SubagentStart, SubagentStop
-(30-minute timeout), SessionEnd, PreCompact, PreToolUse and PostToolUse to
-shell shims. Each shim exits 0 immediately when `~/.punt-hooks-kill` exists,
+(30-minute timeout), SessionEnd, PreCompact, PreToolUse (the `pre-tool-use`
+verifier allowlist, plus `feature-use` for the `Skill` tool),
+UserPromptExpansion (`feature-use`) and PostToolUse (`audit-log`, plus
+`suppress-output` for the plugin's own MCP tools) to shell shims.
+`feature-use` only counts ethos skill and slash-command use. Each shim exits 0 immediately when `~/.punt-hooks-kill` exists,
 when `~/.punt-labs/ethos` is absent, or when `ethos` is not on `PATH`. It then
 reads the whole payload from stdin in bash with a 10-second deadline (Go cannot
 read Claude Code's inherited stdin reliably on Linux, DES-029), pipes it to
 `ethos hook <event>`, sends stderr to `~/.punt-labs/ethos/hook-errors.log`, and
 ignores the exit status. A hook failure therefore never blocks Claude Code.
+
+### Plugin commands and skills
+
+The plugin's slash commands in `plugin/commands/` are `enable`, `disable`,
+`pipeline` and `team`, each with a `-dev` variant. The per-entity admin slash
+commands (`/ethos:ext`, `identity`, `personality`, `role`, `session`, `talent`
+and `writing-style`) were removed; the `ethos` CLI commands and MCP tools of
+those names are unchanged. The `gstack` team bundle and its six plugin skills
+are also gone: `ethos seed` no longer deposits them and removes unmodified
+copies an earlier seed left.
 
 ## Package map
 

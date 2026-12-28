@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6334746c74ad0972873941d32f20a51c72d5d87b91927d919f4a4b34c01aee40",
+  "pageVersion": "sha256:b7685f6f11a8ebcc5f740ba3240f03d437015950c261fec37a7e45ec24353baa",
   "claims": [
     {
       "id": "claim_b08a2ebbb3714298892cec29dfad9c9c",
@@ -17,7 +17,7 @@
       "statement": "Session rosters are stored at ~/.punt-labs/ethos/sessions/<session-id>.yaml with a per-session lock file and PID-keyed pointer files under sessions/current/.",
       "evidence": [
         {
-          "resource": "repo://docs/development.md#L339-L339",
+          "resource": "repo://docs/development.md#L364-L364",
           "version": "repo-lines-v1:sha256:411e29f6057ff88e411882363be6d712e34692ef0afa4f9052f8cdc8288906ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDExZTI5ZjYwNTdmZjg4ZTQxMTg4MjM2M2JlNmQ3MTJlMzQ2OTJlZjBhZmE0ZjkwNTJmOGNkYzgyODg5MDZlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDExZTI5ZjYwNTdmZjg4ZTQxMTg4MjM2M2JlNmQ3MTJlMzQ2OTJlZjBhZmE0ZjkwNTJmOGNkYzgyODg5MDZlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWM3NDEzOWJlNDUzMDBjZWE0MTA4OGE0ODUzNmI4OTVjNmYwMDI5ZDg0YjRmMTg2NmFlMzAzNGQ5NWVjZGJhYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjY0OTk0YjlmNmQyMzMyYzViNWU4NWIyN2EyMmE4YWM2MDMxMjhkN2VlZTRmYjRkMDQ4NTcwZDcxY2U0NDIzMyJ9"
         },
         {
@@ -89,10 +89,116 @@
           "version": "repo-lines-v1:sha256:138f603bd3db6b012c24c32b8fc6aab46d7db96b8f962d2e59cb5531fa536d2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYTFhNTcxOWRhMWI1NDk1ODhmMjBmZjA0OTU2ZmQ0Zjk0NDM3OGNhZjUzYTFkYjQxYTBkOTg5NDQwOGQxM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlMTQ4MGM4MjY2YTdmYWZjZjE5NDRmYzkyYmRlOGM1N2JmM2MzNjI3NmFhMTcyZjJhYWZkODM3YzI2NmQ3MDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3ZTI4YjkyZTk3YmRiNzRjMDJkZTExNWZhODljYmY3ZWM5ZTU5M2NmZDFlZTA4YjFjZDkzYWJjNGFiNGM5NTgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_a39ac20d6d054f5dbf2c8edd378ea9fb",
+      "statement": "`ethos session start` mints a 32-hex crypto/rand session id, validates --persona against the identity store before writing any roster, re-attaches without minting a second session when ETHOS_SESSION names a loadable roster, fails rather than minting over an unreadable roster, creates the roster via Store.CreateInCheckout, and writes no current-pointer file.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/session.go#L205-L345",
+          "version": "repo-lines-v1:sha256:9f6f02cf1321d8d4e02575c72fdce02b1d313d76a41a7a32711fe05c6e562b5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MjlkNWRiYjg0ZmU5M2VjN2I5ODdlNTY5NTY3ZjMwNjdiZjlmMzQwNzVmNzg5YzhiZWM1MDcxNTVkZjcwZmFlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2N2NkYTgyZGE2MDYyMzhlMDVlNjIzOTk1NjljNWVlMDM5OTM0MTk2NDhhZTVkNDNhMmJmOGNkNjM0N2Y4MjYzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2YTdlMzM3MDE1ODJmMTY5ZWVmZWY4Zjg0NjMyYWYwOWE4MGU0MGQ3ZjI3MWE0MGRmZGIyMzg3MGJkYmY0ZDYyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxYzk1ZjYxZWQ2MjY5MTQ4ZmQyYmRlZWI4ZTFkN2RmNzZmMTViYjQ4ZjliNjRjYjUwM2RhMWUwYjk2N2NiZTZhIn0"
+        },
+        {
+          "resource": "repo://internal/session/store.go#L70-L90",
+          "version": "repo-lines-v1:sha256:b115c283bc4bf753c92171104416f96a28e4184bdda56cc369cb4eb0c9eaf103:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkYTVhNjJkYmM5NDBhN2Q1Zjc1MWNkMDY3YjhiYjg1Yjk4Y2ZmODNjYzBkYjI4M2ZiMjVjZjZlMThjMDQ5NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmMmJkM2I1YTI3OTdjYWZhMDc1Y2FmODIyMTFhYWVlOTNmY2NlZTI3MzA5ZWYxODQwOGRkNDBkNGViMzFmMTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlYjZlMTBmZjg5NTBlM2ViMDM5OTA0N2M0ZDZmZmM5N2I3YWM3YWM5NWFmZmUyZTYzOTRmNmY4MjdmYTA0YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b30bd7a29f04feb9f82748d855635ce",
+      "statement": "session start prints only shell-quoted `export ETHOS_SESSION=<id>` (and ETHOS_AGENT_ID when --persona is given) on stdout, with confirmation on stderr, and refuses to echo ids containing characters outside [A-Za-z0-9._-].",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/session.go#L347-L395",
+          "version": "repo-lines-v1:sha256:796085e6e001b4e73c50e917cbe9937c31a3ed0fef77a57654da9fb74d46d0dc:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2YzMyNmZiZDQ4MTFhMzNiNjQyZmU5MTRlM2RjZDcxZGMwNWEyNWY2ZTQ3YjMzYTgwMjIyMzZkNDVlZmM4M2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5N2ZlNzNiN2QzMzQzZTUwYTBmNTEyOThhNzRhZDk0OWEwYTcwYzgwN2JjZmUwOTUwN2ExYWFkZDE1MmU4MDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmMTgzOTdiM2U2N2MzY2ExN2Y2ZTFjYmUzMmYzYjZiYjRlOTA0MDE1MmI0MjlmZjUxNDlmNDJiMjQ2Zjg0M2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljZmY0ZTcxMTU2NzQ2MzIyYjBhNDI5MTMxM2M0ZDQyMTNjZThjMjhhZGI3ZTg5YjhmNDFlNTk2ZTg4NGNkZTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e50f170ee53d414e8a0aa6053f5ac96c",
+      "statement": "session start resolves the root participant through the identity chain only (skipping the ambient session) and the primary from --persona, then ETHOS_AGENT_ID, then the repository default agent, then the human; it fails and writes no roster when the repository cannot be resolved.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/session.go#L290-L345",
+          "version": "repo-lines-v1:sha256:005e6db959aaecb606f20a480f9fb29b0c25f109552985e7de57254daa28b7d8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjODZkNGIxY2RmYTg4Mzg2NGE2NzQ4NDFlOTA4Zjc2ODRhMTA1OWIzYTBlMjE0ZmMzNjBjZmQ3NDExMDk4YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5MGM2ZjhlOTc2MWJhY2RhZDg3NGI3MTIzYmE0NDkxOTBlMzBhYmU4ZTRjMTk0OTE1MzNiNjY0MGZhNDIwN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjOTVmNjFlZDYyNjkxNDhmZDJiZGVlYjhlMWQ3ZGY3NmYxNWJiNDhmOWI2NGNiNTAzZGExZTBiOTY3Y2JlNmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b16ea68d66fc453e89fae31f7142861d",
+      "statement": "session end is idempotent: no session, an unidentifiable session or a missing roster is a no-op with a note, an unreadable roster is refused and left in place, and the Claude PID current-pointer is removed only when it names the ended session.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/session.go#L460-L560",
+          "version": "repo-lines-v1:sha256:6c10b453a9e88a9d1803b8a6be25aeead54dafaa790886faf29c42e6127319b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxN2RhMDFhNGY0MmU2YTJlODcwMDBhNTJlOWRlYTZiZjY0Njc0YTRkYzIxMzhiMDY1NGQxNTk3NzA1MjU4OWE1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNjRiMDc5YWI4ZjNhODNiYzA0YTQ4YzU3MWY3YTEzNTFlZDM2NzE0ZjRkYmI3YmI1YTc2NGVmN2ZhNGNkN2RiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0NWZiNzAyMTUxNTRhZGY1MTlmZTMwMDU4MmY2YmE2YTRmNzMyZWU2ZjljMTFiNzcxNzI5ZDFkNmRjY2EzZDE4In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_94c27da9b33649238bb3aed0d601ac04",
+      "statement": "Session resolution is an ordered chain: explicit --session (full id or unique prefix) first, then ETHOS_SESSION, then under Claude Code the pointer file keyed on the corroborated CLAUDE_PID; state-writing consumers verify an env-sourced id names a real roster, errNoSession names `ethos session start`, and resolve.ErrNoSession (a session was expected but not identified) is returned as-is rather than collapsed.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/iam.go#L56-L138",
+          "version": "repo-lines-v1:sha256:57985c5ed510218a90690a77973cb696b2105bbbefbbb1e689031d45a13910f7:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkOTM5YTk4MWMwZmVjZTJjNGE2Yjg1YmJiMzg3NWRjZWZiYzc1YTNkYWJkNjYwYWYzMDAwZmI1OTU5YjA4OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyM2Q0MjRkY2Q4ZWY4MDM2M2QxZDgyMzU2ZTA3ZmQxNjYyMTBmYjdiYTc5YTNlYzA1NjU1MTRkMDE5Y2ZmZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/resolve/resolve.go#L297-L380",
+          "version": "repo-lines-v1:sha256:d039f55a5b840f1dc3031f5abdd9affd183e6d292a21736001fcd0dbfce42ca2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzYjI5MWM3ZWZkMzgyM2Q4M2UzZGEzZDU1Y2MyYjUyZjIxZTU2ZjI0NGM1NzU0YzgzNmZlNjFjYTQ0YmIzYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyZGEzMjg0NmIzM2U0Zjc3ZDJlY2E1ZmNiNjZlYzUwN2QwNmY5YjZhMjBmOWEzNzIyMmZkZDM1OGJmMzY5MGEifQ"
+        },
+        {
+          "resource": "repo://internal/session/match.go#L5-L33",
+          "version": "repo-lines-v1:sha256:8788c29defbbe1b9771958587af0efeffac554d309bbd6ab8a475df8cef2825f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NjY0MWZmMDA5YTE2YzBlZjBiYTIxZTA5YzdjN2JmNDFhYjJlODRmZjQ3YWMwZWFiYzYxNDFmMGE0ODY2NGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4N2I5NWI2ODk2OWExMzI3M2M5YTA3YjA0ZDEwM2FmOGI0YTgzZThlNWU4ZGVlZjIzN2VjMjA4YjkzMGUyZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_76a45d2a6997410bafdbc50d0de7a985",
+      "statement": "The MCP session tools resolve the session through the same harness-neutral chain and, outside Claude Code, tell the caller to run `ethos session start` or pass session_id.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mcp/tools.go#L557-L610",
+          "version": "repo-lines-v1:sha256:7fb092e3a1d2e6713567e8666083df81722a632a7e9e262020e62d64542d443a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZTQwY2IyNzkxOWRjYTgxOTMxODY3YjI5OTcyOGZjMjhjYmM3ZTYzY2Q2YTg0MTE0ZjcyMDdmMmIyMDIxZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhZTcxN2NiZmJjNWNlY2RlMGQyM2M5MmY0YzU1NWE0MjZjYWJhMmQ1OTg1YWU4MTI4MjJlMjNiOTQyNzkyMjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4ZmIzNjc1N2UyNjBiYzg1ZjkwN2I0NWQ1NWI4Y2U2NGNiYzJjNTc5N2VmYzQ4NTBkMzk3ODEzMTJmZWU1NjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd01f2f128e741c0ac43f8a527c52fbd",
+      "statement": "Store.create collapses root and primary into a single participant when they have the same agent id, keeping agent ids unique in a roster.",
+      "evidence": [
+        {
+          "resource": "repo://internal/session/store.go#L95-L135",
+          "version": "repo-lines-v1:sha256:2d4005302731f75143d1e583de33898d4d30933ade1d8425f354d12c1d624a15:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlY2MxMzBkNDJjMjY0OTkwOTAxMzZmNjI5NGQ5YTFkOTU3Yzg2MDIxM2EwYTNiZTI4MTk4MDdmOTMwOGJiNTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3ODhkZGY0Y2U0NzJhYjI3NTY0ZDgxZGVmMjgzZWY1Mjc3NGIzMDU2NWJmMTJjOGJjNzg2Yjk1N2JmOTIxZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhZjY1ODRlNDY1MmZmNTNjODg5OTNjODQ4Yzk4NjVjOTY0ODJmYzZlOGUzMDhkYjVlMzEyYjhhMzNmN2YzZjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8550c431140a4c9fb9b8c3887c2570ad",
+      "statement": "Session ids used as path components under sessions/<id>/ must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$; mission sidecar writers refuse others with 'invalid session id' and create nothing, while readers and clearers are no-ops, and harness UUIDs and 32-hex mints are accepted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/paths.go#L270-L300",
+          "version": "repo-lines-v1:sha256:a50363f6ab4ca51dcf79132a548a84d397ad2b7c13f48ab078403393536dc726:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkOGM1NTA5ZDhhNTZlYjU5ZTUzMGRhOTY4NGY0NWM3N2Q4Y2I5ZGJkOWNiMDA0NjQyNDlmMjc3YmE3YWMzMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxN2U5YjUxNmFmYjhkMjMxZDA5NTM1MzM0MzRmZmYzZDg5ZjJjMDQxY2Y2YmFhYmJlNTYzNzg3YTBhODMwM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0NTVhN2E0YzdhOTdjNWQ3OWZjMTQzZmFlZWM5MGQ1ZDUwNDE4YmNkODY4ZGM0MmIwMDZkM2U3Mzc4ZWJhMzcifQ"
+        },
+        {
+          "resource": "repo://internal/mission/session_id_test.go#L1-L72",
+          "version": "repo-lines-v1:sha256:56e540d36bbc719ae06771e0522dcd906dc0f8b7d1b09699fdfbc7c40251bf94:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZTFiNGY3ZGU3MTYzNWNjODFhYmMxYWVkYWJmMDE2YTI3M2JhNDE0OWM4NzUwM2ViMzY4YzI5YzEzMjk1NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e0bf6ced161142da99d96087174f604a",
+      "statement": "iam keys the caller's participant on ETHOS_AGENT_ID with a plain Join when set, otherwise on the Claude PID via JoinSelf, which also tolerates a participant filed under the legacy walk-derived PID to avoid duplicates.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/iam.go#L15-L55",
+          "version": "repo-lines-v1:sha256:873863be586740f759cd1cf3cbf4a6f12e5126686f01e73153c4b4cd82e2105e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3NTE4MzkxZWM2N2Q1ZmY4MWQxZjhhNjc0ZjEzZWY1Mzk3OTIxZDk1NjM1YmNiMmUzNGZlY2QyODNiZGRjM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMTZmOTQ0YTA5Zjk5ODkxZGU2ZjgwMWU5OGI5MGY4NzJiMjYyMTcxY2NhZjRlMjNiZTZkNzE1OGE5ZmEwYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZjY3MTk2NGJjODlkYThiZTVjOTk0YWVmOWIyMzI5MjQwYWQxM2YwZDhhNjFiZWMwNTMyYTI2ZTc0M2Y3MzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxYjFiMThlZmVjNGViYWYyMDRkOWNkMDRjMTU4YjE2ZWE3ZDNhOGRiODViZWEwYTgzNWFkMjhmMzRmMjA4YjUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

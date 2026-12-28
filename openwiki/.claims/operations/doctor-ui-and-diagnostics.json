@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:eaf29ce6363df90c6291e4a7dd54acc6e28544b1f51827487971b681a5affb27",
+  "pageVersion": "sha256:46efa6a568f091e44add1ace86b69c9421a44ac4508401fb2cf779705cf4d715",
   "claims": [
     {
       "id": "claim_ccf11abc23c5411abdf9df206351d2f2",
@@ -28,11 +28,15 @@
     },
     {
       "id": "claim_36e9c4905678481aa00e7408978f55af",
-      "statement": "Doctor checks enablement, store location, identities, default agent, agent file currency, team members, git hook presence and currency, hook binary, repo-only completeness, tracked extension files, credential-like extension keys, hand-edited mission files, delegated-worker archetypes, and file class and placement.",
+      "statement": "Doctor's runAll emits, in order: effective enablement (only when a checkout was located), a Repository store FAIL row when the store is unlocated, identity directory, human identity, default agent, a Check-set reference FAIL row only when the reference is invalid, duplicate identity fields, orphaned agent files, agent file currency, team members, per-hook presence and currency, hook binary, repo-only completeness, tracked extension files, credential-like extension keys, hand-edited mission files, the delegated-worker archetype guard, and file class and placement (plus a shared-store placement row in linked worktrees); the Storage row is appended after these and a Repository configuration FAIL is prepended when a bundle or policy cannot be honoured.",
       "evidence": [
         {
           "resource": "repo://internal/doctor/doctor.go#L133-L232",
-          "version": "repo-lines-v1:sha256:b69160cf656715157dcb2df0bccb98cb58807ad8f5cf0516319e3905a742ba96:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MzhmODFiN2UyZTNlZDdjY2QzY2YzNWFkNzViYjk3MjZmY2M0OGFhYzdiM2MxODNiZjlmYTU5OTI3M2I5NWU3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1OWQzMTdjZGViY2I3YjU3YzcyNDgzMThmNzQ2MTU4YTUxOWI0ZGM1NmNhY2VlNWNmNGVlZDFiNWMyMTQyNjFiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NTU1YjgyZjRkNTQ0Nzg5YTI1Njc5MDkwYTAzYWE3MGJmNzM0NWMyNjBiZTI0MmVmNDJmM2MxMDhhOGFlYzYwIn0"
+          "version": "repo-lines-v1:sha256:acf09e5489d2221e1ca3554369a75880b8c872be780dd2ebc3fce6b2b2ea021d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MzhmODFiN2UyZTNlZDdjY2QzY2YzNWFkNzViYjk3MjZmY2M0OGFhYzdiM2MxODNiZjlmYTU5OTI3M2I5NWU3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1OWQzMTdjZGViY2I3YjU3YzcyNDgzMThmNzQ2MTU4YTUxOWI0ZGM1NmNhY2VlNWNmNGVlZDFiNWMyMTQyNjFiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NTU1YjgyZjRkNTQ0Nzg5YTI1Njc5MDkwYTAzYWE3MGJmNzM0NWMyNjBiZTI0MmVmNDJmM2MxMDhhOGFlYzYwIn0"
+        },
+        {
+          "resource": "repo://internal/doctor/doctor.go#L72-L99",
+          "version": "repo-lines-v1:sha256:4bfec5e4283a4b8327503005d38316026d445b6070579320a2e77363660b8c56:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxNWMxZmM3ZmM0ZjllMTBmYjg0YzAzMThlNDhlOTdhNWIyMWE2YTJlNDQzODY0Mjc4NmZkMmMxNTM5NGZlMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2OGY0NmI0ZDBkMTg0ZDRjOGE1ZTg3MzBmOTg3ZGZhZDI4OTA1MmJiYzJlMDI5MGIxNTJjNzJmMDM2OTYzMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4OTA1MWFkZDJlOTI0NGRmZjVjNzdiM2VhZDYzMGE2ZTliZGVkMzI2ZDhlOTJlN2ZmOTkyNDA4NjA2ZDhlNmIifQ"
         }
       ]
     },
@@ -75,7 +79,7 @@
       "statement": "The UI reads missions and delegations from the store root and browses, blames and reads audits from the checkout root, with routes for the dashboard, missions, delegations and file browsing.",
       "evidence": [
         {
-          "resource": "repo://internal/ui/browse.go#L179-L191",
+          "resource": "repo://internal/ui/browse.go#L210-L222",
           "version": "repo-lines-v1:sha256:c5a3272cbb7afb038521f85a34bcc549842b9d9919d7d7666890e774b166b1b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwMTgyYWNiOTZhNjZkZjRhODI0NjkwMzk3YmRmZWQyZTVhMjM5NDNjNDgxMjgyYzg1YWIzOWNkOTMwOTA0NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxY2M1ZTE1ZmJiNDVmYzU3YzZkODA1ZmFjMmVmNzFkYmRiNWI4MGEyMWE5MzM4MTAwYTViZDlhZjkyZTkyOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkN2Y5ZmQ0NDc5ODJkZDAyN2ZhNmM2MDE4MDYyNTFlZDc4Y2I5MmQ3ODJhMTM4ZmQ3YWJjZGVjZWM3ODI5ZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkNTUxMmRjZmE2NDk1YzJkMzIwOWIwNjA3OTZlNGRkYzZjN2VhNzdiNDM1YTg5MTUxMDdjZTUyOTkwMTk1YzgifQ"
         },
         {
@@ -100,11 +104,15 @@
     },
     {
       "id": "claim_b74bdbafd98e4e5187c0cef4348b54f6",
-      "statement": "Every ethos process except the stdin watchdog and live-approval commands opens a private log by role, falls back to discarding with a stderr notice, and records command, outcome, exit code, duration and only the innermost error's Go type.",
+      "statement": "Every ethos process except the stdin watchdog and live-approval commands opens a private log whose role (cli, mcp, hook, ui) comes from the top-level command; if opening fails ethos prints a stderr notice and uses a discarding logger, and in a test run whose HOME is outside the temp dir logging is silently discarded. CLI and hook processes log one invocation line with command, outcome, exit code, duration and only the innermost error's Go type; on Windows the logger is always discarding.",
       "evidence": [
         {
           "resource": "repo://cmd/ethos/logging.go#L22-L96",
-          "version": "repo-lines-v1:sha256:f43cf2d6578e8531dab15437bd87d7a5284f181d738ffa403ce0247ad5fc11de:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjYWYzMWJmZjQzNjQ1Yjk3MDUxZGJhNWFlMWFjZjkxMWQ1ZTg0ODExYjhhMDVlYTA4OWZmYWQzNWJjOTllY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhZTNmNGRkMmI2Yjg0NWVhM2Y1ZWYxMTZmNWE2YTE4YTY4ZjYzMDBkMGFjNTIyZWM5YTc0NjQ1OThmMmZhYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNGE0OWE0N2QwNTdhY2U3YWU1YjVmMjY1MGUxZDRkODQ3ZTVhNmE2N2Y3ZTA0NTFlNjRjNTJlYWVkZDRiYTEifQ"
+          "version": "repo-lines-v1:sha256:1c8420728ede49202be42bd33302c311e079085cb59bf9dd7beadee3e57b9620:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5MTlkMmI5ODFiMDEwYmMyMmI2NTMxMjU5M2E5NTNhZDljNjkxMzIxNTE3Yzk1Yjc5YTZlY2NlNzBmMzM0MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYjUyNjcyMjExZWQwZjdiMmNmMjg3MGFhY2QxMzhlYmMwY2RkMWI1YTEzMzVjNTA4N2M1MGYwYzU5ZDM0ZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxMzc3MDI1NTEwMzM2NTE0ZDJmMmVlYTU3YjI4ZjI0M2I3N2VhODMzMmRjNzQ2YTQzNGVlOWUyY2ZhZGE4NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlMDFiODRiNjMyNWZkMmM4NTczMWRhNmQ5NjA4ZDNiYjI0ODkzNzMyNGNmNDM1ZjgyYzNhNzEzODFmOGIxMzUifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/backend_windows.go#L9-L12",
+          "version": "repo-lines-v1:sha256:e674e0958f4a171cba4ff1c7825dcfc7eb83851480083e8b787ca89da75aa994:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTVhYTliM2E5Zjk5ZTM4YmVhODg2MGYwODc1MzQxMDRlMzg2MGMzOGRlODZjN2YzMTNiMTMwY2UwNjc2MWJlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzllZGQ3MmJhNmI0MDA4M2NlOTUyNjlmYTU2ZmNmM2FjMWJkOTgyMjFhYTY2MjFhNjgzZjdkNTYzMmJiMjFkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjIyZDk2ZTBlNjRhNTQwMTZjNGEzZDEwZGRhYWZiOTExNjUzZGQzMmY0ZDQ5ZDgxZTYwZjBjZWQ3OTAxYmUzZSJ9"
         },
         {
           "resource": "repo://internal/diagnostic/diagnostic.go#L30-L39",
@@ -112,27 +120,87 @@
         },
         {
           "resource": "repo://internal/diagnostic/open_unix.go#L11-L18",
-          "version": "repo-lines-v1:sha256:ca4969be5fe4f9e34aebf39961167dc65de344463f2c9c0744bae2239820752c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ2MDcwYjdlNWVlZjQ3YWZhY2E1YzY1NzA1NzlmNDU5MDk1M2IyZTBlN2RiMTVmMDJjMjAxMGViOGI2M2FhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTViYWVkOWMyZTVlN2QxNDI5YzVmMTk1MGRlMWYyZDE1OGE5NTQwYThiMTc2OTA0MjhlZTZjN2M5MDdjMmUzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "version": "repo-lines-v1:sha256:2549ffe66ba894ad13ef1307480740a38ed93eadaef46adcc4add563b562dcdb:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ2MDcwYjdlNWVlZjQ3YWZhY2E1YzY1NzA1NzlmNDU5MDk1M2IyZTBlN2RiMTVmMDJjMjAxMGViOGI2M2FhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTcxZjI3MWUxZDFiODJiOGRiZjBlNTgwZjk2NjkyZGVmZDcxZTg3Yzk5OTAwZTVjOGZhMTcwOGQ1YmViYjU0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTViYWVkOWMyZTVlN2QxNDI5YzVmMTk1MGRlMWYyZDE1OGE5NTQwYThiMTc2OTA0MjhlZTZjN2M5MDdjMmUzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTM1ZmYyYTlkZjk1YTNmNmY0YjAzOWM4NTQ5MTA4OGNlYWNlZGM5Y2Q0NzA1YmNjMDY5ZGE0NDM5MTM0YzdjMyJ9"
+        },
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L55-L68",
+          "version": "repo-lines-v1:sha256:7f4095f225dbd3f5d7846cc46548e1495aa4199644f599ab1d1c5f00438a83dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyYzVjZjA4N2I3ODQ0YTM4MGIzYmU2ZWMyMzAzNzc1ZmYyMjMwOGM1NTNmOGYzNTY4OTI2MjVmMWE5NGY4MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkM2Y3NzY0ZTY4ODk3OTU3YjA5MjVjNGY3ZjI2NGY3ZTQ0YmIwMWQ1ZjNmMzU2Mzc4NGVjYjk5MjcwMjZhOGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0OWZjMzk1NGMwZGQwNWJmZTI0MmE5ZWI0YzNiY2Q2NmYyOWI5OThiMmQ5NzY1MGQzODlmZWMxNGE3NWRiNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmNDg4NDRkZTQzMzczODZlZTZlNWJiNzY2MjhkNzZlYjViNDQzZjJmNTE2ODE5NWRmNjNjNTExZWE1OGU1ZGEifQ"
         }
       ]
     },
     {
       "id": "claim_6819e355896946ec9804ae16d0deb9c6",
-      "statement": "Hook diagnostics record allowlisted identifiers and project names, never tool inputs, outputs or absolute checkout paths, and usage capture is local only with no network exporter.",
+      "statement": "Hook diagnostics record only allowlisted, format-validated identifiers (session, agent, tool name) and redacted base names for the project and checkout, never tool inputs, outputs or absolute checkout paths; usage capture is local only with no network exporter.",
       "evidence": [
         {
-          "resource": "repo://internal/diagnostic/hook.go#L30-L73",
-          "version": "repo-lines-v1:sha256:e2457d0aeb5c27ede7a58fdaec601688947f45ab9f67626249a74271a107d223:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNDk3Yzc1MWFlODgzODgwZWI3NWU1ZjYzOGRkNjA4ODc0Y2RlNDJhMGRiMGU5MTZmZmQxMTk1M2IyYzEyMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MmZkZDJiNzIwNTc3NTAyMGY1ZDYzOTlhZDc3MWY3ZjdkMWQ5NThmOTVlYjkyZjY2OWM3NDA2N2I3ODc5MTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmMzI3MTVkYmVjZTI5YTg3Zjk1ZTMyNzEwNDM0ZjAwYjFmYTkxMmQzMTJkYTRkZWM1MDdiOWY5NWNjZWUxMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5ZTkyM2UzM2ExOGZmNTJjM2Q1MzI4OWI4YWYxM2U1MTVhYTFjZWRmMjY2ZjQ1NDNmMTMwZjkxYmU4OTE1NDcifQ"
+          "resource": "repo://internal/diagnostic/hook.go#L1-L233",
+          "version": "repo-lines-v1:sha256:923c8546f01942091733e441540c11fe70e980f33faa8d62313462fdad8dc65b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNmEwOTgyYjZjMzgwNjdmMWFmZGEwOTU1MDFiZTMxZDVhNjM5OTE5OTU3NTcyY2I2NDkwNjhhNTI5MzI5ZTQ3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
           "resource": "repo://internal/diagnostic/usage.go#L14-L59",
-          "version": "repo-lines-v1:sha256:68a3b73488a0a62f8e6d50606499d85e1fb457e574750bec33d0283e1715aa19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwYzVhMDRiZDM3NmJlYTg4Y2MwNmU0MWYzZmU0NDI5ZDg5MzkwMWEzYjdlMTE4NTMwNGRjODNkZWY1ODAwYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2NDQ3ZjA2OWU1NWU1ZGRkOTQyZWM0ZjY4ZTRmMzBjZTA5N2M5N2YzMzVmN2E2N2QzYjllNzdmNmUzY2MyYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzODc0Y2U5ZjIwYzkwNjI3MzRkODgyOTlhNzg1NWUyOWM5ZmRhNTBjZDZiMjg2NmRkY2E2MWE2NTIyZjlmMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlYmNjNGViOWE3OGRhMjZkMWQyMWY5MjJlODBkMjIxOTUxZWFhODEwMGJlYmE2YjVhYTY0ZTljZGI3YTk4ZjIifQ"
+          "version": "repo-lines-v1:sha256:8cec395d8d3958595405dff7f54beb5c437a29894ada6cd996e84156a62897d9:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ZDMxYzU3MjNlMGZjNjg4ODg3YWRjMTdkNzJlYzE3Mjg4MThmNmI2Nzk3YTczNDc5YzA2YmY4ZDBmZWFlNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxMGJkODFmMDUxNDE1MTM0Zjc2OGI0OTIzZjFjNjliMjQ5MTQ5ZDZmZmE4MjkzYzg4NDI1MGVjYmMzY2I4ZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxZGU4NTdjN2Q3ZTA4YzFmYmE4N2VmNzhkZTUxNGJiZGFkNDk2MjUwYTAyZmI4ZDUyNzE5YTQ2OTMyMzI5ZmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0bebf1af4dc54124b11f8dadfc71e40f",
+      "statement": "The delegated-worker archetype guard derives its monitored set from the embedded seed archetypes that set require_delegated_worker, then loads each through the layered repository/bundle/built-in archetype store and FAILs when the effective copy lacks the flag or cannot be loaded, naming layer and file; failures to read config, machine root, bundle or embed are FAILs rather than passes.",
+      "evidence": [
+        {
+          "resource": "repo://internal/doctor/archetype_check.go#L18-L150",
+          "version": "repo-lines-v1:sha256:9e30f13ead39c2c11a85993db040dc5194766fd4ac22bacecc26fb963d4f750e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYWZiYTA1MjdjMzk1M2M0YjZlMGU1YjU3MzliYTgzNjEyZjgwNTNiY2RjOTQ2NjczMDE5M2NkMWQ1OTBiNDA4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjNzViODMxYjkxOGY1NDgyZDRmOGI3M2IyYjQ0NWNhNzUzZTRlNzg5Y2ViMWIwOGU2ZDkwMDAxNzFiMjczMzYyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2ZmU0MjJhMTYyZWYzZThkY2Q5Mzk2OTdhNmY5NjA4YjY0ZGNhMWRmZjk2NTJkMGI4MzIxYjZiYWU4NTdkNTc3In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d606a3cf88b4291b4fb5061103c7dbd",
+      "statement": "Usage capture compiles closed enum schemas from the shipped command tree, registered MCP tools and shipped skill/command slugs, drops out-of-enum values, and feature use is derived from a hook payload's Skill PreToolUse or slash-command UserPromptExpansion name for ethos namespaces and counted only in the hook feature-use process to avoid double counting.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/logging.go#L88-L93",
+          "version": "repo-lines-v1:sha256:9545da298d61aa31e25be1221c865b62058dd958da0e5a12293bb668a395a297:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTVjYTdkOWRjOWUzM2RjYjI1MGU4YzJiMmQyMzM0ZjY4NGQ3NjNkZDdhYTgwMmFkMGUzODA3ZDM5Mzk3YzNjYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRjNzYwMjBiYWU3MDU3N2U2NGIzMzBkY2E4M2ZkZjI0ZjNkNzU5M2EwMTU0ZDhhYmVjNmRjNjNmNTg5N2ZkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTk0ZmZkMzg2YTM1MjY3MTJiYjJkMjhhZGZiYjFkZGJkNmY5YzU5OTk2MDcwM2FkZTRhM2Y4M2NmZGI4MDVhYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDUyOGVhY2QyM2U3OGVhNTNmMWI5OWE1OGVlY2IxZjUzMmRkNjYxY2Y3MTZjNDVhYWNiYzg5YjNmNDE3MGViNyJ9"
+        },
+        {
+          "resource": "repo://internal/diagnostic/hook.go#L103-L168",
+          "version": "repo-lines-v1:sha256:23bed37f6c8ab7b025b02b79bf02ea719b5316f7ac809356682d9186bbcd9871:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4ZmM1NmUzOWRlNjQ0ZWM0NDdhZDM2NWYxMTI1YTM5NTBmMTA1MTM3NzZkMDU5NWM3OGFkMzEzNDc3ZGIyMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjZjVhNDQ3MzY5NDk1ZTI4MGNjYjA5OWM5MjAwZGM0MzY5YzIyMzljOGU5NzQ4OWNhNTJjY2ZhM2Y4MTk5YzEifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L72-L131",
+          "version": "repo-lines-v1:sha256:8d05b031163c93f7f2bcbf42b48aa68982da309671c0742fb5bc431ff5dab966:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjZmVhZDJmZDlkYTM0NDBiOTQ4OTcxOTExYTY2MGFkYjJlZjRlODM4OTQyYzI4MDQ2Mjg1YTIxMDJmYTUzZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2OWJmN2YwMWYzM2UzNmM3NjI2NDc4NmIyNTY0MTg4Y2RlY2IxYTUzNjk0YjkzMWJkN2NlZWExMGM5OWYyMDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiYTk4MjRkNDU0YTA1Mjk5NzMwMjEyYTJhZDcyOTZiNDFlNTI4OTg5MDk4NDUyYjllZTUwZDg2YTNiODc4ZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad1c195a4d3343d2be809ff18ce3e3a6",
+      "statement": "Usage capture and diagnostic logs are disabled in test runs whose HOME is not inside the temporary directory, so tests never write to a developer's real records.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L55-L68",
+          "version": "repo-lines-v1:sha256:7f4095f225dbd3f5d7846cc46548e1495aa4199644f599ab1d1c5f00438a83dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyYzVjZjA4N2I3ODQ0YTM4MGIzYmU2ZWMyMzAzNzc1ZmYyMjMwOGM1NTNmOGYzNTY4OTI2MjVmMWE5NGY4MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkM2Y3NzY0ZTY4ODk3OTU3YjA5MjVjNGY3ZjI2NGY3ZTQ0YmIwMWQ1ZjNmMzU2Mzc4NGVjYjk5MjcwMjZhOGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0OWZjMzk1NGMwZGQwNWJmZTI0MmE5ZWI0YzNiY2Q2NmYyOWI5OThiMmQ5NzY1MGQzODlmZWMxNGE3NWRiNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmNDg4NDRkZTQzMzczODZlZTZlNWJiNzY2MjhkNzZlYjViNDQzZjJmNTE2ODE5NWRmNjNjNTExZWE1OGU1ZGEifQ"
+        },
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L84-L90",
+          "version": "repo-lines-v1:sha256:7c6bb8968dd9b5cb6550e2496a5b74c43a50d50e490da674df004703b96ba036:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDMxYjExZWEyOGQ4YTJhYWFkNGNiMGU5N2VlMjljZWExNTNjMmE3ZDczYjg0ZWRhYTU5ZjYyMTZmMzA5YmIxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhmY2Y3MzI3N2QwYzNhY2Y4NDU5Y2I0YTQzN2NlNGFmNjAxZGNmNDU2MGQ5MGEwNzhkNGYyZmY4ODU3MjYzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTZiYmEyOGIzYzlhMDE1ODIxMzEzZDgxNDA4M2U3NDI3NDEwZTI1OGQ3ZjhjOGViMWQ2NTM4ODU1YjU5YzBhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzFkOTU2NWZhZjk4N2JlNTcwMmQyMDc2YzYzYjNkN2M0YjE5OTMyZDZhZmM2YzVkYzAxMzJhYmU5ZDNjM2NmOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_361d36d0a9374c0098d3b6010a382896",
+      "statement": "UI handlers surface unreadable data as page notices or error fields rather than hiding it (unparseable missions.jsonl lines, unreadable delegations, failed audit queries, results/events/reflection/corrections errors), return 404 for a missing record and 500 for an unreadable one, and only accept well-formed mission and delegation IDs.",
+      "evidence": [
+        {
+          "resource": "repo://internal/ui/handlers.go#L157-L392",
+          "version": "repo-lines-v1:sha256:f993c445fbd614113b86c11dbc207c03698b1791a0bdd4c2210947f8fcc3e27c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMjQ3OTc1MTcxODhjMjE2MzQzNWQ5MjllYTRhYTMyOTgxZGMwMTIzNDg0NWIzNTI3ZmY2MDE4NjIwYjNjZGRjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwZDk1NzExMWViNDU0NjBhZmJlOGZjZTA4ODg0ZmI3OTJmNmJhNzhkMDAxNTI4YWJmMzQ5OWQxOGM5NmQ4ODQyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://internal/ui/handlers.go#L72-L134",
+          "version": "repo-lines-v1:sha256:9a8b8480114b8ca310098a884f4c3271e8a6c723a0d6b97ca8f3d38ed382dc84:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjZTBiOWQ3MjI1ZGMyMTMyNzE1ZTBhMzM0NTc2MDM1YmJlYzU3NWQxM2FkMTBkZGZkNTlhNDljZGI1MTdjM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1MDNiZTdkY2I3MmFlM2ZjODE0MWE2ZDMwYjM5ZWZmODFkZDYxN2EwZTM0YTNhYmJhNzIwODM3ZjJkZDM0YTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxMWIwNTg5NDJhZTBhOGQ5Yjg1MzkxNTYyMDVmYzcyMGQ3NmMyOTA5OGY4MDFkMGM5ZDhiZWY2NTdjZDliZDIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

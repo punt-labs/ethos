@@ -5,7 +5,7 @@ description: How ethos records every tool call into a per-session live audit fil
 tags: [audit, sealing, redaction, hooks, storage, git-hooks]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-70991026f1538e8215a8789e
     resource: repo://docs/development.md
@@ -17,11 +17,17 @@ sources:
     resource: repo://internal/audit/seal.go
   - id: openwiki-source-14cd3ee85c313574cdbc620b
     resource: repo://internal/hook/audit_log.go
+  - id: openwiki-source-6caca87780222b1dbf71633f
+    resource: repo://internal/hook/audit_paths_session_test.go
+  - id: openwiki-source-0a8366e69d2a39cbd0f46c1c
+    resource: repo://internal/hook/audit_paths.go
+  - id: openwiki-source-2a4de7e84322d2e912205a63
+    resource: repo://internal/mission/log.go
   - id: openwiki-source-1b12bdfadc53a77fea7a7fec
     resource: repo://internal/redact/redact.go
   - id: openwiki-source-e5431c17ff6d6dbcb3557c88
     resource: repo://plugin/hooks/pre-commit.sh
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Audit log, sealing and redaction
@@ -47,6 +53,21 @@ Inside a repository the line goes to the machine-local live file
 per-session flock beside it. Outside a repository the hook falls back to the
 legacy global file `<globalSessionsDir>/<session-id>.audit.jsonl`, so cron jobs
 and ad-hoc sessions still record something.
+
+### Session directory resolution
+
+`internal/hook/audit_paths.go` resolves where a session's directory lives and
+is shared by the writer and the reader. Every entry point first runs
+`mission.CheckSessionID`; a malformed id (`..`, `/abs`, an embedded NUL, `_invalid`,
+empty) is refused before any directory is created. The tracked per-session
+directory is `.punt-labs/ethos/sessions/<YYYY-MM-DD>-<session-id>/`, where the
+date is the UTC session-start date. `findSessionDir` reuses an existing
+directory with any date prefix, so a session that crosses midnight keeps
+resolving to one place; it matches through `audit.SessionDirMatches`, the same
+structural matcher the sealed-tree resolver uses, so an id like `abc` never
+collides with `x-abc`. Outside a repository `resolveAuditWritePath` creates the
+global sessions directory (mode 0700) and returns
+`<globalSessionsDir>/<session-id>.audit.jsonl`.
 
 Building the entry follows a fixed order: extract the raw `tool_input`, rewrite
 `$HOME/…` and repository paths to portable tokens, apply the per-tool content
@@ -112,6 +133,19 @@ the chunk name (`WriteChunkAtomic`). It refuses to overwrite an existing chunk.
 A corrupt chunk is salvaged by ethos on its next run (`audit.SalvageChunk`,
 `RecoverHeldQuarantine`); a chunk whose content the redaction check would
 change is withheld and its original bytes kept in the local quarantine zone.
+
+## Mission event log writes
+
+`mission.Store.appendEventLocked` redacts each event before writing, so both
+the live log and the tracked log are covered. In the two-tree repository
+layout every event append, including a sessionless one, goes to the
+machine-local per-(mission, session) live log with a monotonic timestamp, so
+the tracked tree stays clean between seals. Outside that layout the event is
+appended as one JSON line to the mission's `log.jsonl` under the per-mission
+flock, and any partial write is truncated back to the pre-write length.
+`LoadEvents` unions sealed chunks and live tails for a repository mission,
+and for a legacy mission reads the single log with a 16 MiB cap, decoding
+each line strictly and reporting undecodable lines as warnings.
 
 ## Where sealed history lives
 

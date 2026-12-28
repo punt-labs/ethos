@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6f4e590feb144e3d7dfcd98180cdfdb7ecb9c634f00e9882a582a11cfadb6785",
+  "pageVersion": "sha256:d231b5ba0f9020d7107ec4c1ca00d2422994913271c13a6e2b5183bf16f9692e",
   "claims": [
     {
       "id": "claim_ff3a19a61f104fa8b36c3b3a78b6c37c",
       "statement": "write_set is enforced mechanically only for verifier spawns and only for Write and Edit; worker writes, Bash and MCP write methods are outside the mechanical gate.",
       "evidence": [
         {
-          "resource": "repo://docs/workflow.md#L115-L123",
+          "resource": "repo://docs/workflow.md#L132-L140",
           "version": "repo-lines-v1:sha256:acaa6ef9c1e2b0686041f82afec1bd1c811267fddad509623621902d9121c50c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFlYmUwNGRiYTRiOTc2ZWU4YTE2N2VmYTBkMjhjZTBlMWU2MTQ0MTJkYWFlODBmMWRiMjViNzE4YjViNzRhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzVlZDM0Njg3NWRjODhmNGU0OTliZmE4MDUwODU0NzA0ODUwOGYzNTRhNDQwYWI1YjU2ZTRmMjY1ZTVkOWU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWVhN2NlN2RhNDJjMDFmYjcwMWE1MTNhY2U3ODEwODZlYTZjMDE5MWExMjFjMjUwODE5M2E4OTU4YTJjNjQ1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjk0Zjg0ZWFlYTJjNGNjMzM2NmVkNWU3NmQ5Y2E1ZGQxZDUzOWUzNmQ3MDdkOTE3MDRkZDk2NzExM2JmMDQzNiJ9"
         },
         {
@@ -61,7 +61,7 @@
       "statement": "Delegation depth is enforced against max_delegation_depth (default 16), refusing on a configuration error, a broken ancestor chain, or excessive depth, and every refusal closes the delegation as aborted.",
       "evidence": [
         {
-          "resource": "repo://internal/hook/pretooluse_dispatch.go#L941-L992",
+          "resource": "repo://internal/hook/pretooluse_dispatch.go#L946-L997",
           "version": "repo-lines-v1:sha256:d6638f0336dec41989a433097c66d79a6242c1bce73aeba2e40bfb022fe47cd6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjgxM2UwN2E3ZDdjMDI0MzVlNjFkMzc4NjE1MmFjY2RlNDI4M2U2MDZhOTkxZjQzNDA3MjEwNGMxMjJiZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwY2UzMWRhYjg3MWJhNTA0OGYyNDYyOWYwNDllZTIwNDJiOTYwOGI3ZmIwMDA2OTY0MWIzMWRlNjI2NWY5Y2QifQ"
         },
         {
@@ -92,11 +92,11 @@
     },
     {
       "id": "claim_75ea38b244b848aca07a391f5a3ca0bb",
-      "statement": "mcpclass classifies plugin MCP tools as read-only, writes-outside-repo or writes-in-repo; DenyReason denies in-repo writers (identity only for create) and fails closed for unclassified mcp__ tools.",
+      "statement": "mcpclass classifies plugin MCP tools by their <server>__<tool> suffix into ReadOnly, WritesOutsideRepo and WritesInRepo maps; DenyReason denies WritesInRepo tools (self__identity only for method create) and fails closed for any unclassified mcp__ tool, including direct non-plugin MCP tools.",
       "evidence": [
         {
-          "resource": "repo://internal/mcpclass/mcpclass.go#L1-L127",
-          "version": "repo-lines-v1:sha256:6c01d8a1cbd8460d6531154984c3d427991ac233ddf146f318dec2f48bac376f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwODNlYTNlZjM3M2ZiMDMwYmZjNDg1MzIxYTZiNmU1MGQ4YTBmMGQ5MTU0ZjIxN2UwMTNhMDJjNjFiYjk5ZjdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://internal/mcpclass/mcpclass.go#L1-L141",
+          "version": "repo-lines-v1:sha256:e704df3fd695e6f1984a5c11c4f529810d3c37a24b7efc746ab96c70f6e52ac7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwODNlYTNlZjM3M2ZiMDMwYmZjNDg1MzIxYTZiNmU1MGQ4YTBmMGQ5MTU0ZjIxN2UwMTNhMDJjNjFiYjk5ZjdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
@@ -113,10 +113,130 @@
           "version": "repo-lines-v1:sha256:cb94b1ee111d24c570170a6cc22ff9b5cff04d70ea9fae2bf1d57b883dfc35e6:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2OGVjZTc1OGEyMzUzMTY1MDFhZmJiODQ3MzgzNWYyMjJlNjBlNmNkZjlkOTVlMTI5Zjk2MDdhNDFhNDhmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAyNjgwZWQ0ODNiZGE2Y2QxNTZjYTFkY2MwYWY0NzYyNjYwYzdlMWE3YWRiODg3ZTI1YzRjM2EyMTFjMjBkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjc4YjRkMTVjOGQ0Mjk2NmQ5ODUxODY1OTc1NDUzYzU2NDhiYjVhYjI1YjA5YzY2OTEyYmU2ZTZmNGEwMGQwZiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_b0072ed741ce4ad6aba0af39c94834b1",
+      "statement": "Whole self__* tools that mix read and write methods (mission, role, team, adr, enablement, doctor and others) are classified WritesInRepo and denied entirely for verifier spawns; self__identity is the exception, denied only for method create.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mcpclass/mcpclass.go#L77-L141",
+          "version": "repo-lines-v1:sha256:5531184520e33163c64c839cbe8d365e43fa1624c30ba68bbb3f802c6dd77af0:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhOGY4YWMyNzE0MjJhMDUyNzg3YzFmZDk4MjFiYTQyODdkNjNkNDU1ZTgwODIwNzI0YTFiZTczZmJmNjIxZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiMDYwMmMwNjA3ODllMGIxYTRhYmRkNTcyYzNkZDI1YzkxZTJiYTdmZDMwYTVkMDUyZjU5MTg5YjUyN2JkMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f0a0286ef875451ca37098f1d79827b1",
+      "statement": "validate-content also fails the build when a granted MCP tool is classified in more than one mcpclass set, not only when it is unclassified or unparseable.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/validate-content/mcp_classification.go#L23-L80",
+          "version": "repo-lines-v1:sha256:443050787e122ebe543456353ae778a84dcf2b44fc6d48eb838c5ad1d8d985ef:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3OGMxZjBiYmYxNTlkNmFiN2Y2MzRmNWMwMjU4MWZkNDRiZDRiYmQ5NzgzMjhjYzljZjNmZTY0NzUyOWZkMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiMGUyNTcxOTI5M2FmZTI2ZjYzZGI3NTUxOTE5NzM5NzAwMjA0ZTM5M2UyNWQwNzU0Mzc0N2VjNmZjMTRkMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_80e4a25977f94f5a9e1af7c474a06245",
+      "statement": "Store.Create applies archetype constraints after base validation: write_set and extract_into entries must match archetype glob patterns (directory write_set entries exempt), required fields must be non-empty, and code archetypes require leader != worker.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/archetype_enforce.go#L1-L183",
+          "version": "repo-lines-v1:sha256:e2c2e093d609fee7bbaac6da557c821ba5ff0991998bb162fd8fa5a6486d50c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlZGUxYjRmN2RlNzE2MzVjYzgxYWJjMWFlZGFiZjAxNmEyNzNiYTQxNDljODc1MDNlYjM2OGMyOWMxMzI5NTU3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://internal/mission/store.go#L830-L842",
+          "version": "repo-lines-v1:sha256:b8d5d0186a013ab4dfc7e27506a568aa454a84d1fa359d7cb3c103b9d0f69b21:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZDM2MDllMDA0N2IxZjMxOTYzN2UzZDJiZWQ3Mjk4NDIxNmFjYTZjZmZhZGQxMmVkZjE2Y2Y1NDUzZGZiYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiMmQ0NjJjMzYzYTEyNzRmYzI3Y2ZiYTI3NzU3ODgyY2NkMzFkYTM3ZDc2ZTE5N2VhNWY4NzhiZTc3Yzk1MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ODMwMjg0NWQ4ZGYwNDE1YTY4Nzg5NGFiM2IwYjk0OWU2M2NiNTY1YmI4NzU3OThhM2FmOWVjODYzZDY2OGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_87d7df78078f45e4b39e1043eeea46ca",
+      "statement": "Cross-mission write-set admission runs under the create lock and compares the new contract's write_set and extract_into with other open missions under the DES-052 six-rule relation (extract_into pairs never conflict; files conflict with dirs only by prefix; other pairs by segment-prefix overlap), skipping self, released claims and same-pipeline missions, and reports one error line per blocking mission naming the source field.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/conflict.go#L160-L215",
+          "version": "repo-lines-v1:sha256:47b027fe7a93964f90aa4189af25816420f9d0b04a186e6d9ea55246b137f2a7:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYjgzZGQ1ZWM1ZTNkNzE5ZTBjNDgzZjY2NjZhYmViOTE2MjhmNmM1MDFhZTkyYzI0YTVjMzU5YzNkZDZkMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjNjlhMGMzNWFjYWVmNjIzZWM3NTJkOWRhMDMwNzIwODE4N2JlY2M0NWQzY2FiYmQ1MDZlNjczOTFiMzc4MzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmN2IxMmUyYWUwN2YzMjc1ODg0NGU2ODE3NGQ4YjJlODgyZTQ5NjIzNjhiNTlmMGU0NjJjOWI5ZTcwZTk4MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        },
+        {
+          "resource": "repo://internal/mission/conflict.go#L51-L135",
+          "version": "repo-lines-v1:sha256:65df3122f3369dcebfd4636bfbfc0262733967f94ea64c756a5ee7962d5396b1:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyOThlZTJjZmI4OTFjNWY0ZjRkMDMyZmUwMjU3YzcxOTQ5ZmMzNTIwYjg4ZGZjMzBjNmQ0ZDgyMDkxYTU0MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjMWNlNjFlMWM0MTFkZmE4MGQ1NjU4MGRjYTY2ZGZjYWNmYjVjMDgxYzJlMmQxZTQxN2Y5NDJiN2Y1OTU4MGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3ZGQ0ZTkzMGEyZTE2ZTUyOWRhOWE2MWJjOGU5ZDgxY2I3ZjQ0NzliN2M1NWNkOTIwNThlMmM4NjZmMTE4MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzMzUxMzU2YjBkMTIyNzFmNTQ4YjBhZDI3ZTMyNzNkNzA4YzQ5Y2E0YTQyMjAzMGZkODhlMmZhOWU1Nzk2Y2YifQ"
+        },
+        {
+          "resource": "repo://internal/mission/store.go#L3796-L3846",
+          "version": "repo-lines-v1:sha256:3ce3300fad0394201d676b23412abe912446eb0e351a1737127b81885783b03e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNDYxNGFjNTM5MzdlOTllOGM1YTVjM2JlOTk4NmM2OTMzNzU3YjI2NWI5Yjc5NmVmMmZlMmI2NDkyOTBlMGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZWU0MGEzZTQ3ZTgzMTkxMDVmODY2NjNkNjg0MjNlMzIyZTc2MDc0ZWNiNzBmMGYyNDg2MGUxZTBkYjBmZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1ZmI0NDJhMzJhNzM2NDU5ZjEzNjczMDJlYTM2YjU4N2NhNGNmMzdiZWE5YWE2ZWZmZWY0NjJiZWMxYzE2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyY2FjM2NiODIxMDZlYTRmODk5YjQ1YjkwNzM3YTMwYWUzMzdiY2FmYTllMTFmZjk3MDcwNDBjMmZiNDM5YWEifQ"
+        },
+        {
+          "resource": "repo://internal/mission/store.go#L862-L880",
+          "version": "repo-lines-v1:sha256:2e3d2402a97e5697583597f3d7682270adead5040bc138170b80b9ce74bf0d51:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5MTEyMWIxODgzZjcxZjRmZTU1ZDllNzUxNmY1NGExMmUzMGYxZTgwMGViZGI2ZTc2OWE2M2NjNWFmYTg5MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYmJjYjhjOWQxYjhmYmVmOGFhODEzZjU3OTZjNDgwMmY0YjNmODZjOWE5Mjg2NGMwODc1ODNiMWQ1NjQwYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlMGE0YmJmZmQxODg0YTI5ODk4ZmI3M2UxMGVhYzU2MzIzZDA1NjY1NDA5ZGEyYTZmMDM3MjFkYjFlYWU5NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhMjMxNThmMTU4ZWFmNjUwZDY3MzQ0YWQ5YjQwNWRjM2M1OGI1YWRhODE2ODAxZmY2NGZkYjU5OWYxNGI0ZjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b3143405f5547fa899d5e86b72f9c81",
+      "statement": "Overlap comparison truncates glob entries at their first glob segment and treats a first-segment glob as overlapping everything, so admission over-reports rather than under-reports conflicts.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/conflict.go#L218-L316",
+          "version": "repo-lines-v1:sha256:973e51df35f370be207b10314726a7dd8cd7a3b08b094e7804226057c788f4f3:eyJzZWxlY3RlZExpbmVDb3VudCI6OTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NGQyMjM3YzFjNjMxYmFlZjVlODk1YTk5ZGZmOWMwOTY2ZWE2Nzg3ZjUwYjljZDBjZGVkNWU4MmY2MGYxNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0YTY2ZTc0NGQwOGVlOWZhMjU3M2Q5MzVjZWYxNDNkZDE2NzM1MGRhYjNkZWM1ZDU1NGIxMzFlYzJkYmNlMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4ZWJiNmM2YjFjMThiYWEyNjhjZDBkMWNkZmU2OTczNGRkMjJjMjNiN2RiZjE2OGZlYmUzMDlkYzQ4NmJjNTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f2c86df8a2f4dcc8c2d1f01f3cb9797",
+      "statement": "mission.PathContainedBy is the single directional containment predicate shared by result containment and the PreToolUse verifier allowlist; it supports * ? and ** segments, rejects files containing .., rejects parent claims, and requires file and entry to agree on absoluteness (including Windows drive-letter and UNC forms).",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L440-L460",
+          "version": "repo-lines-v1:sha256:efc180f53aebcc1a63040e279631d4435b8fa177177bc4ac3ec22cf01cb53445:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzViMjUzYWZjNWI1YmI0ZmZiYjdjYTZkYjM4ZjVhZmExMzFhZTNiNDRhMzk5MWU4NzQ5MmI4ZDE2MDQ2NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4ODkzNjhhMTFhNjJkZWZkNGJiNDI0NTUzYWY2NWNmYjZiMDVkNDhkNTYxYjQwNWNiYWI4MjlkNDI4NDEzMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyMzhiZmIyN2JjNDgyYTEzZGJiZWUwMzQ3ODE4NGU4MjhmMWQ4YjY5MTc0NjcyMjViMDEyM2QxMzJiMTQ5ODEifQ"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse.go#L515-L585",
+          "version": "repo-lines-v1:sha256:0be185876e41017ddf1cc56030c6a5a22f4fc842c5fffa5a7edf374f027fcef3:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2MDBkYjM1ZGQ3YTBjZWUwN2ViMzJlNmJmZTE5ZjgyOWE5MjU4NzI2MmRkZTQ3NTA0NTIwMDUyYTRjNDBlZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1YmQ3M2VkY2YxMzcwZmVmMDNmZGM3NDI1OGIxY2VjOWNiMDE3ZTcxYjliODM4ZDkwMTEwZjI0MjUyZmU3MjcifQ"
+        },
+        {
+          "resource": "repo://internal/mission/conflict.go#L318-L420",
+          "version": "repo-lines-v1:sha256:d0f224b0aa5d5d8b2b9430cedc012239947c521b3e8e0bcfc637a6c0a8679464:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2N2NkYTgyZGE2MDYyMzhlMDVlNjIzOTk1NjljNWVlMDM5OTM0MTk2NDhhZTVkNDNhMmJmOGNkNjM0N2Y4MjYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyODM5NjhmMzE2YzgxMmM1ZGVjZTc1M2I2YjJlMjE4NzFhZjE0NzBlY2Q5ZGZhMDY5OTQ5NDdlYTVmZDMyM2YzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2ZDA2ZTRkZjM1YmZhYzYzMjc1OTE3NmMyMTBkMGIxZjU3MzAxZDNjM2U1NTEyYzM5N2VkZTEyZTgwY2I2OTViIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwODE3NjAyMjU5Nzc3YjkyMTU1NDQ1OGFmOTlkMzVlNjA2MjBlNjMyNDY0YTYxNjlkYTNlNTUyY2Q2NTg5ZjgyIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_9f5402b6b9594af4926d5e52c35a9f7d",
+      "statement": "Every mission-tree writer passes its bytes through guardWrite and writes the returned canonical bytes: content naming a home directory, invalid UTF-8, unpaired surrogate escapes, undecodable or multi-document structured files and empty list records are refused with an ErrGuardRefused error that never quotes the value, and structured files are decoded and re-encoded so comments, anchors and tags never reach disk.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/guard.go#L265-L275",
+          "version": "repo-lines-v1:sha256:bdd8db19fd38c91460f471c75aecb18066e7bf483ebb921a1917acadb7d6f729:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxYmJiOWE3NTdjNjVhMjRjODNlMDVhNmNjMjE3OTg5YWQ3ODk5OTdiNWFhY2Y4NmUxMTQ3NWI5NjBhNzVlMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjYjYyZDYzN2Q3MDYxYjllNzAyMjkyNmQxZDNmMzFmN2JmYWNlMGJjYjEzOTNiMDE3NjM2YWNmODA3ZGE3ZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyNDYwZmI5ZGFhMzIyNTIxOWVkMzkyMzY2NGI4OWM0MDdhY2ZhNTk1MDE2NzI4MjZiMGVkMGYxNTI0M2Q1ZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmY2U1YzY0NzYwY2E2NDRiYzFmY2E2OTM0YmU2MWUyYzcyNGNkODlhNTFjNGY4ODljNDc0MTAyOWVlMmRlNzYifQ"
+        },
+        {
+          "resource": "repo://internal/mission/guard.go#L88-L150",
+          "version": "repo-lines-v1:sha256:415860a8129428a96ac4108c0cb3b069fe236331d28a34e242a9260ab3ec24ed:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3M2ZkMmViMGVlZmI1MWUxZjFiNDljZDYzMzNhYzIyYzQzNDY3NDg0ZTNkNTNkMTAxMWViOGQ0OWM5ZGE4MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzODg3MjkyYTZmMzg2ZDgwOTBlNmI1OTBjNjA3ZGVlZTcxZWMxNWI3YmI2OTI4NWM1YjFmNTliN2VkMzc4MjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlNzZlMjBmMDkxYTE5ZWQyMzhmYmVmOGJjNTA1MzgxMWQyMWQyY2Q4YzNmYTM0M2FmZTU0NGUwOWJiNzFjMTcifQ"
+        },
+        {
+          "resource": "repo://internal/mission/log.go#L129-L131",
+          "version": "repo-lines-v1:sha256:eb40ec6df4520a7c18e8cbb1c85cb259999a107781327d0293d071f03266d827:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY3M2RmN2UxODgwZDg3NTM2OTc1OWI4MDU2ZjE5NGQ4OWYyMzczNzRkYmE1YzE3NDNjNTRiZGZjY2IyZTM1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAzNGRkMzk4ZjBlOWQ3MWI0YzMxMGQ1OTg3ZTU4OTQ0YzAzMGUzZWNjMjY1MDFkYTU3NDdkNmMzMDk4MWE4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzYzNjM3MzQ5Y2UzNzdkZjA1MDhlNmVhMDQyYmQ1NjJlODNjYzgwOWZkMjRlYWJjOWY2Y2Q0MjkwNmY1ZjFmYSJ9"
+        },
+        {
+          "resource": "repo://internal/mission/store.go#L2787-L2790",
+          "version": "repo-lines-v1:sha256:8b1d5a6e1557f4a41ad9db9c050d2e8ce0476804a913c14a74b7bd6d6c6c1942:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg5MmI2NTFkMWYxMjUxZDMxYmNmNDY5ZGRkN2Y5NGIxM2IxMjkwZDRhNmI0OGY4NmI3YzBiNTYwOGE2NTBmNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIyNGU2OTNiODBlZWM4ZjNiNGU2MmViNDU1NWY1MTBmNWNkYzA5NjkzOGJhMDAxOTI2YjIwZTA1NjE3ZGJkMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDkxZGJiNDdhZDdkZjllNmE0NTUwMDY2Y2QzNzgzMDYyYTNjYWU4ZTA1ZTQ5NDI1ZjUwNTg4N2RlZGI3MmUwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTA3NDZjZDU1YjhlNjA5MzY0ZDdlZmE5MjAwNTlhNzZjMWYzZmFiMDE3Y2E1N2IzNTlhMTJlOGEyY2U5NGZhYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0bcc4eb44a884329a3a3293bbd19188e",
+      "statement": "Inherited Tier B dispatch (PARENT_DELEGATION_ID set, MISSION_ID unset) walks the parent-delegation chain looking for an ancestor contract delegation entry with inherits_contract matching the child agent type; it is non-blocking, so a missing record, depth overflow, cycle or config error warns on stderr and falls through to Tier A, while a contract load failure only skips that ancestor.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_inherit.go#L14-L145",
+          "version": "repo-lines-v1:sha256:de3cadf2007a9f08ae9720624c29494d16ae2e593ad0cbb903a80057b3efeac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMDkwMjljOGM5MGZhZDI1N2I1ZGI2NmU1ZjQ4ODQ5ZjQzYzZkZDYzOTk0ZGNkMWE4NDNlOWJhZWM5NTY0MmEzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkNDgxYzNhMDZjMmQzNDdkMjkxYWJhYzk1N2NlOTM2Y2Q1YzhmMWMxMWYzMmE1MTczODg1ODI2N2MzOWZhZmZmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlOTlkMmRkNjg4ZDM3MWYwNmNkM2I3NTQyNWIxYzdhNDc2Mzg1YzllYzllMzBhYjBlNTA5YTNhNGFhZjc2MWM1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmMWVhYjhmYmE3YTFmODA5ZWI0MzlmMDNlNDgxYzVkZjc5ZjhiZDJkYmJmMmM2MTliODc5ZGEzOGM5YWI0YzI2In0"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_inherit.go#L240-L276",
+          "version": "repo-lines-v1:sha256:7b69088a7285441c8dac450ceb4f19f47af46064347b1d1b9a10660b9f89735d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxNDNiOGRjMjQ1OGFkMDg3OTM5NjA4NmU0ZDA3ODdjNGNkYmI1MzBjM2U4MmE1MWM1YjExNzE2ZTQxYmJhZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3ODc2NjRhNTUxOWQ5ZDU4M2NkYzJmZWE2ZTIzNjc2MmY5NmZjMzJmZjc2ODFiMjU2Mjc1MGQwZjQ4Y2U4NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

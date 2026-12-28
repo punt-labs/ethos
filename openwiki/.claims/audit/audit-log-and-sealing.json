@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ba36228b8053ff5b2cbc794b734c150e1799c0032b52d8de4c2a5d82619d3957",
+  "pageVersion": "sha256:fe2772a16e9295f0662c642ebe2c69e1770621377ab8c63c10f925b41541f588",
   "claims": [
     {
       "id": "claim_1e09d6f563a54b74986024bda5f5866f",
@@ -113,14 +113,42 @@
       "statement": "Sealed mission and session chunks are retained locally under .punt-labs/local/ethos/trace/ in both record modes.",
       "evidence": [
         {
-          "resource": "repo://docs/development.md#L333-L334",
+          "resource": "repo://docs/development.md#L358-L359",
           "version": "repo-lines-v1:sha256:1d2296931b465a126af2699b24021be0cbdbef8d1655c3bda599fbb0c16faa57:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJjMDQ4ZTNhMmM4ZjBkZmNmMTU0ZDdkZGIzOWIyNDgxNDg3ODQ2MjI4YWI4ZmM3MWE5Yjk1OTM1ZmUyNzUxNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlhNDRmYTEyZDczZDMzZTJhYmQ1YjUyMTEyYTczOTRmMmZhZTE5MzYwYjkzYjBkMjQ4MTc2ZjFmM2JlYjRhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFiNzRmYTI4N2NiMzg4ODI3MGRhNzg1ZDFkNzc2OWFhNDM0NWU0MGExMWMwODFhNzA3MmE1MDllYTFlZjIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGIxMzI3NGU3MWFlMTMwNjVkYmQzMjY0Mzc2ODc0Y2ZjMzlkZjU2YTIzM2M5ODU4YWUxZGJmODY0OTQ0NzNmNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_01e06ea5123f41c88faae04cfbde1b0e",
+      "statement": "Session audit paths are resolved by one shared helper: every entry point validates the session id first, the tracked session directory is .punt-labs/ethos/sessions/<YYYY-MM-DD>-<session-id>/ with an existing directory of any date prefix reused (matched via audit.SessionDirMatches), and outside a repo the path is <globalSessionsDir>/<session-id>.audit.jsonl.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/audit_paths.go#L40-L130",
+          "version": "repo-lines-v1:sha256:c8d7f5e8de6788538c683b5daab265958971f7c4c6d633b8ecb89d3140de0b4f:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0ZGM5M2IwNTI2YTc2MmE5ZTIyMDM3Nzg5ZTUxYjA1Zjk4NmY4M2Q3MjU4NWQwN2IxODhiMTU5MzFiODY3ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4NmU4YTA2ZjFmYjJlM2NhMTNlOWNmNjMzMGQyM2RlY2IxM2ZiMGU3NmNiYWQ3ZTM2OThlOTA1NWFhNmQ5YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/hook/audit_paths_session_test.go#L12-L46",
+          "version": "repo-lines-v1:sha256:d98d6f643fb5e01e41b52a97390ee9eb701922bf9616ec0a853ea593778eaebe:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMDA4NzIyZTA0MGUwYzM4OTJjNmViODExZDlkOTBmYTRlMThjNDNiNGJmYjNmM2U4YTI0YjU3YjFmNjAxYTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0MTI0MWI5Y2RhMjBkMzkzMzgwNWEwMmM5NWYxMmE2Y2E4ZmE3NThkY2JiM2YyMDk5YTk4YTk5NDRlYmFkMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b9aedaeb85994ab4b2f4088ffd2786bc",
+      "statement": "Mission event appends are redacted first; in the two-tree repo layout every append (even sessionless) goes to a machine-local live log, otherwise it appends one line to log.jsonl under the mission flock with truncate-on-partial-write rollback; LoadEvents unions chunks and live tails for repo missions and caps legacy log reads at 16 MiB with strict per-line decoding and warnings.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/log.go#L228-L290",
+          "version": "repo-lines-v1:sha256:9986314bcc15056b5402482fae5f1dadcf4e248f5e5ea1903bfc581a8d62fb7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwMWVhZDkzNmEyMjgxZDUzZGNjMDY0YjdlMmEyYWIwZDUzYjkyZWYzZWY3YjM0YjY2ODY3MzAwNzg5NWM4NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmM2E0ZTdjOGY2YWY2ZDhkNjVjYmY0MDc2ZTI1MGQ0MWU5NjU4MzE3ODFhZmI4YjljMjVmZjAwM2VlODU4MWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiNDFmYjJkMzE3YTljMzcwMTVmZTkzNjIzNDA0MzVlZmYyM2QxNmI0MzgzZTA5OTY3YzVhNWNkMmZjNjQ1ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZGUzNjBlZjkyYjJlYTUxMTMxYTM0NGExMjZiZmY4YWYyN2VkZjc2MjcyNWNmMmZlYzU0YjMzNzU0ZWJhYmUifQ"
+        },
+        {
+          "resource": "repo://internal/mission/log.go#L77-L175",
+          "version": "repo-lines-v1:sha256:7819efdb5a00c2af5535429156843507bbdafac75f97e6404d39ebb95931e1db:eyJzZWxlY3RlZExpbmVDb3VudCI6OTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiMTA5YmVkYjdmYjJkNjMzYjNkZGUyZTQ5NDU3M2JlMDhkNTllYjAzYjNlOTYzZTVjMjZjZWQ4NGRkOGZjMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhODYxYzkzY2Y1YmViMDY4ZDM3NjhiMzlmNDhkNWU0ZWNkMGEyYjI3NWIxZWNiZjQ3OGIzYjI0NjBmNTQ3YzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjN2I5MzU1MjFiNTA5Njg5Y2Q3YWNlZjJiMWNhMjlmYzAzM2JiZTI1ZTlmZDRmYmUyYjhjNmFhMzM2ZTZlMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxYTFkNDNiMGY2MGIxNzlhNzEyMWQ1NTk3YjNmM2RjNWEwOTlhZmUxZmYwMmNkMjIwY2MwNDY4OWUyZjIxYjcifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }
