@@ -165,8 +165,8 @@ func repoOnlyWithOtherTeam(t *testing.T) *cliSubprocessEnv {
 	se := setupCLISubprocessEnv(t)
 	setResolution(t, se, "repo-only")
 	require.NoError(t, os.WriteFile(
-		filepath.Join(se.repo, ".punt-labs", "ethos", "identities", "gstack-impl.yaml"),
-		[]byte("name: Impl\nhandle: gstack-impl\nkind: agent\n"), 0o644))
+		filepath.Join(se.repo, ".punt-labs", "ethos", "identities", "sample-impl.yaml"),
+		[]byte("name: Impl\nhandle: sample-impl\nkind: agent\n"), 0o644))
 	return se
 }
 

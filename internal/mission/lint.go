@@ -25,7 +25,7 @@ type Warning struct {
 // warnings. It does not require a store round-trip. All checks are
 // non-blocking — callers should print warnings but not fail on them.
 //
-// Twelve heuristics:
+// Eleven heuristics:
 //  1. write_set contains a .go file but not the adjacent _test.go
 //  2. write_set contains production code but no CHANGELOG.md entry
 //  3. success_criteria mention README/docs but README.md is not in write_set
@@ -35,10 +35,9 @@ type Warning struct {
 //  7. context references another repo but no cross-repo collaboration noted
 //  8. design mission has no user-visible impact criterion
 //  9. docs write-set with a generalist evaluator
-//  10. pipeline selector: suggests quick/standard/full based on contract size
-//  11. monolith pressure (DES-052): file-only write_set + empty
+//  10. monolith pressure (DES-052): file-only write_set + empty
 //     extract_into + decomposition mention in success_criteria
-//  12. extract_into file entries (DES-052): extract_into entry that
+//  11. extract_into file entries (DES-052): extract_into entry that
 //     looks like a file (has a code-file extension)
 func Lint(c *Contract) []Warning {
 	if c == nil {
@@ -54,7 +53,6 @@ func Lint(c *Contract) []Warning {
 	ws = lintCrossRepoContext(c, ws)
 	ws = lintDesignImpact(c, ws)
 	ws = lintDocsEvaluator(c, ws)
-	ws = lintPipelineSelector(c, ws)
 	ws = lintMonolithPressure(c, ws)
 	ws = lintExtractIntoFileEntries(c, ws)
 	return ws
@@ -355,104 +353,6 @@ func isProductionCode(p string) bool {
 	return false
 }
 
-// lintPipelineSelector suggests a pipeline template based on the
-// nature and size of the contract. Nature-based detection (from
-// context and write_set patterns) takes priority over size-based
-// fallback. Skips when the contract already specifies a pipeline.
-func lintPipelineSelector(c *Contract, ws []Warning) []Warning {
-	if hasPipeline(c) {
-		return ws
-	}
-
-	ctx := strings.ToLower(c.Context)
-
-	// Nature-based selection — priority order.
-	if name, reason := detectNature(ctx, c.WriteSet); name != "" {
-		return append(ws, Warning{
-			Field:    "pipeline",
-			Message:  "consider pipeline: " + name + " (" + reason + ")",
-			Severity: SeverityInfo,
-		})
-	}
-
-	// Size-based fallback.
-	nFiles := len(c.WriteSet)
-	nCriteria := len(c.SuccessCriteria)
-
-	switch {
-	case nFiles > 10 || hasMultipleRepoRefs(c.Context, c.WriteSet):
-		return append(ws, Warning{
-			Field:    "pipeline",
-			Message:  "consider pipeline: full (" + pipelineReason(nFiles, nCriteria, c.Context, c.WriteSet) + ")",
-			Severity: SeverityInfo,
-		})
-	case nFiles >= 4 || nCriteria >= 3:
-		return append(ws, Warning{
-			Field:    "pipeline",
-			Message:  "consider pipeline: standard (" + pipelineReason(nFiles, nCriteria, c.Context, c.WriteSet) + ")",
-			Severity: SeverityInfo,
-		})
-	case nFiles >= 1 && nFiles <= 3 && nCriteria >= 1 && nCriteria <= 2:
-		return append(ws, Warning{
-			Field:    "pipeline",
-			Message:  "consider pipeline: quick (" + pipelineReason(nFiles, nCriteria, c.Context, c.WriteSet) + ")",
-			Severity: SeverityInfo,
-		})
-	}
-	return ws
-}
-
-// detectNature checks context and write_set patterns for nature-based
-// pipeline selection. Returns the pipeline name and reason, or empty
-// strings if no nature match is found.
-func detectNature(ctx string, writeSet []string) (string, string) {
-	// product: context mentions product validation AND write_set is non-empty
-	if len(writeSet) > 0 {
-		productKeywords := []string{"prfaq", "pr/faq", "working backwards", "product validation"}
-		if kw, ok := contextContainsAny(ctx, productKeywords); ok {
-			return "product", "context mentions " + kw
-		}
-	}
-
-	// formal
-	formalKeywords := []string{"z-spec", "zspec", "formal spec", "model check", "invariant", "state machine"}
-	if kw, ok := contextContainsAny(ctx, formalKeywords); ok {
-		return "formal", "context mentions " + kw
-	}
-
-	// coe
-	coeKeywords := []string{"cause of error", "recurring bug", "data corruption", "fixed before", "postmortem"}
-	if kw, ok := contextContainsAny(ctx, coeKeywords); ok {
-		return "coe", "context mentions " + kw
-	}
-
-	// docs: ALL write_set entries match doc patterns
-	if allDocPaths(writeSet) {
-		return "docs", "write_set is all documentation files"
-	}
-
-	// coverage
-	coverageKeywords := []string{"test gap"}
-	if kw, ok := contextContainsAny(ctx, coverageKeywords); ok {
-		return "coverage", "context mentions " + kw
-	}
-
-	return "", ""
-}
-
-// contextContainsAny reports whether ctx contains any of the keywords.
-// The caller must lowercase ctx before calling; keywords are expected to
-// be lowercase. Returns the first matched keyword and true, or empty
-// string and false.
-func contextContainsAny(ctx string, keywords []string) (string, bool) {
-	for _, kw := range keywords {
-		if strings.Contains(ctx, kw) {
-			return kw, true
-		}
-	}
-	return "", false
-}
-
 // isDocPathCanonical reports whether a canonicalized path matches a
 // documentation file pattern: *.md, *.tex, docs/*, *.pdf.
 func isDocPathCanonical(cp string) bool {
@@ -490,50 +390,6 @@ func allDocPaths(writeSet []string) bool {
 		}
 	}
 	return true
-}
-
-// hasPipeline reports whether the contract already specifies a pipeline.
-func hasPipeline(c *Contract) bool {
-	return c != nil && c.Pipeline != ""
-}
-
-// hasMultipleRepoRefs reports whether s contains two or more distinct
-// external repo references (owner/repo patterns not matching write_set
-// path prefixes).
-func hasMultipleRepoRefs(s string, writeSet []string) bool {
-	if s == "" {
-		return false
-	}
-	matches := repoNamePattern.FindAllString(s, -1)
-	seen := make(map[string]bool)
-	for _, m := range matches {
-		if !isWriteSetPrefix(m, writeSet) {
-			seen[m] = true
-		}
-	}
-	return len(seen) >= 2
-}
-
-// pipelineReason returns a short explanation for the suggested
-// pipeline tier.
-func pipelineReason(nFiles, nCriteria int, ctx string, writeSet []string) string {
-	parts := make([]string, 0, 2)
-	if nFiles > 10 {
-		parts = append(parts, "11+ files in write_set")
-	} else if nFiles >= 4 {
-		parts = append(parts, "4+ files in write_set")
-	} else {
-		parts = append(parts, "1-3 files in write_set")
-	}
-	if nCriteria >= 3 {
-		parts = append(parts, "3+ success criteria")
-	} else {
-		parts = append(parts, "1-2 success criteria")
-	}
-	if hasMultipleRepoRefs(ctx, writeSet) {
-		parts = append(parts, "multiple repos in context")
-	}
-	return strings.Join(parts, ", ")
 }
 
 // decompositionKeywords are the success-criteria phrases that

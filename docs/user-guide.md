@@ -47,22 +47,39 @@ Details: [Enable / Disable](enable-disable.md).
 
 ## Start Work From a Pipeline
 
-A pipeline is a template of stages, such as design, implement, test, review
-and document. Instantiating it creates one mission per stage. Each mission
-records the run's ID and the stage it depends on.
+A pipeline is a template of stages, such as implement, review, demo and merge.
+Instantiating it creates one mission per stage. Each mission records the run's
+ID and the stage it depends on.
+
+Pick the template whose situation fits yours:
+
+| Template | When to use it | What a run ends in |
+|----------|----------------|--------------------|
+| `conceive` | A new product or feature idea that nobody has decided to pursue | A PR/FAQ ruled on and merged, and issues for what was approved |
+| `groom` | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
+| `shape` | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |
+| `prototype` | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
+| `design` | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
+| `spike` | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
+| `iterate` | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `build` | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
+| `diagnose` | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
+| `document` | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
+| `accept` | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
+| `release` | Merged work is ready to publish as a version | A published release and its issues closed |
 
 ```bash
 ethos mission pipeline list
 ```
 
 ```bash
-ethos mission pipeline show quick
+ethos mission pipeline show build
 ```
 
 Preview the missions before creating them:
 
 ```bash
-ethos mission pipeline instantiate quick --var feature=login --var target=internal/login --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 ```
 
 The handles come from the starter team that `ethos setup` installs;
@@ -193,7 +210,7 @@ ethos enable --agents-only
 
 `ethos setup` works on the current repository; run it from inside the
 project. It creates your identity, an agent identity named `claude` for your
-Claude Code session, and the starter team (`--bundle gstack` picks another,
+Claude Code session, and the starter team (`--bundle <name>` picks another,
 `--solo` skips the team). The installer has already copied the starter roles,
 talents and teams into `~/.punt-labs/ethos/`.
 

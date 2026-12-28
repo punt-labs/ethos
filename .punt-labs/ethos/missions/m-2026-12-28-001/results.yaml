@@ -1,0 +1,17 @@
+results:
+    - mission: m-2026-12-28-001
+      round: 1
+      created_at: "2026-12-28T02:49:35Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: branch feat/builtin-templates created from origin/main at 616c8ec9, in its own worktree
+          status: pass
+        - name: Linear issue PL-2714 set to In Progress, with the mission-type finding added
+          status: pass
+      prose: |
+        Branch: feat/builtin-templates, worktree .claude/worktrees/builtin-templates.
+        The tracker line is present in .punt-labs/ethos.yaml; Linear, team PL,
+        label repo:ethos. No file was changed.

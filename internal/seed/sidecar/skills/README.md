@@ -11,9 +11,6 @@ This holds for all three kinds:
 - `baseline-ops` — operational discipline preloaded into every generated
   agent. Referenced in agent frontmatter as `skills: [ethos:baseline-ops]`
   (`internal/hook/generate_agents.go`).
-- The gstack bundle skills (`gstack-plan`, `gstack-design`, `gstack-debug`,
-  `gstack-qa`, `gstack-review`, `gstack-ship`) — the role-based pipeline
-  skills, referenced as `ethos:<skill>`.
 - The discoverable skills a human or agent invokes by name (`optimize-team`,
   `mission`, `create-from-project`).
 

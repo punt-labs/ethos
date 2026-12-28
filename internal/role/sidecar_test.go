@@ -71,8 +71,8 @@ func TestSidecarRolesLoad(t *testing.T) {
 }
 
 // TestBundleRolesHaveModel verifies every bundle-seeded role carries a
-// model tier. Bundle roles ship as an alternative starter set (gstack,
-// foundation) alongside the top-level sidecar roles; a role missing
+// model tier. Bundle roles ship as an alternative starter set
+// (foundation) alongside the top-level sidecar roles; a role missing
 // model here means a repo seeded from that bundle gets no cost tiering
 // at all, silently, until someone notices the bill.
 func TestBundleRolesHaveModel(t *testing.T) {

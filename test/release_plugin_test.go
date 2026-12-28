@@ -51,8 +51,8 @@ func newPluginReleaseRepo(t *testing.T, commands bool) *pluginReleaseRepo {
 	r.manifest(t, "ethos-dev", "1.0.0")
 	r.write(t, "unrelated.txt", "original\n")
 	if commands {
-		r.write(t, "plugin/commands/identity.md", "production command\n")
-		r.write(t, "plugin/commands/identity-dev.md", "original dev command\n")
+		r.write(t, "plugin/commands/team.md", "production command\n")
+		r.write(t, "plugin/commands/team-dev.md", "original dev command\n")
 	}
 	r.git(t, "add", ".")
 	r.git(t, "commit", "-m", "initial development snapshot")
@@ -150,8 +150,8 @@ func TestReleasePluginCommitHooks(t *testing.T) {
 			r.assertManifest(t, "ethos", "1.0.0")
 			assert.Equal(t, "hook\n", r.read(t, ".git/hook-runs"))
 			if tc.commands {
-				assert.NoFileExists(t, filepath.Join(r.root, "plugin/commands/identity-dev.md"))
-				assert.Equal(t, "production command\n", r.read(t, "plugin/commands/identity.md"))
+				assert.NoFileExists(t, filepath.Join(r.root, "plugin/commands/team-dev.md"))
+				assert.Equal(t, "production command\n", r.read(t, "plugin/commands/team.md"))
 			}
 		})
 	}
@@ -161,7 +161,7 @@ func TestRestoreDevPluginAfterSquash(t *testing.T) {
 	r := newPluginReleaseRepo(t, true)
 	// A command-only commit must be selected even though plugin.json is unchanged.
 	devCommand := "plugin/commands/nested/author's command\nnew-dev.md"
-	r.git(t, "rm", "plugin/commands/identity-dev.md")
+	r.git(t, "rm", "plugin/commands/team-dev.md")
 	r.write(t, devCommand, "latest development command\n")
 	r.git(t, "add", "plugin/commands")
 	r.git(t, "commit", "-m", "refresh development commands only")
@@ -170,9 +170,9 @@ func TestRestoreDevPluginAfterSquash(t *testing.T) {
 	r.git(t, "rm", devCommand)
 	r.git(t, "add", pluginManifest)
 	r.git(t, "commit", "-m", "chore: release v2.0.0 (#42)")
-	r.write(t, "plugin/commands/identity.md", "updated production command\n")
+	r.write(t, "plugin/commands/team.md", "updated production command\n")
 	r.write(t, "unrelated.txt", "intervening README-style update\n")
-	r.git(t, "add", "plugin/commands/identity.md", "unrelated.txt")
+	r.git(t, "add", "plugin/commands/team.md", "unrelated.txt")
 	r.git(t, "commit", "-m", "pin installer after release")
 	head := r.git(t, "rev-parse", "HEAD")
 	count := r.git(t, "rev-list", "--count", "HEAD")
@@ -185,8 +185,8 @@ func TestRestoreDevPluginAfterSquash(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(r.root, ".git/hook-runs"))
 	r.assertManifest(t, "ethos-dev", "2.0.0")
 	assert.Equal(t, "latest development command\n", r.read(t, devCommand))
-	assert.NoFileExists(t, filepath.Join(r.root, "plugin/commands/identity-dev.md"))
-	assert.Equal(t, "updated production command\n", r.read(t, "plugin/commands/identity.md"))
+	assert.NoFileExists(t, filepath.Join(r.root, "plugin/commands/team-dev.md"))
+	assert.Equal(t, "updated production command\n", r.read(t, "plugin/commands/team.md"))
 	assert.Equal(t, "intervening README-style update\n", r.read(t, "unrelated.txt"))
 	assert.Empty(t, r.git(t, "diff", "--name-only"))
 	assert.Equal(t, pluginManifest+"\x00"+devCommand+"\x00",
@@ -232,7 +232,7 @@ func TestRestoreDevPluginFirstParent(t *testing.T) {
 	r.git(t, "commit", "-m", "side branch development")
 	r.git(t, "checkout", "main")
 	r.manifest(t, "ethos", "2.0.0")
-	r.git(t, "rm", "plugin/commands/identity-dev.md")
+	r.git(t, "rm", "plugin/commands/team-dev.md")
 	r.git(t, "add", pluginManifest)
 	r.git(t, "commit", "-m", "squashed release")
 	r.git(t, "merge", "--no-ff", "-m", "merge tooling after release", "side")
@@ -240,7 +240,7 @@ func TestRestoreDevPluginFirstParent(t *testing.T) {
 	out, err := r.script(t, "restore-dev")
 	require.NoError(t, err, out)
 	assert.Equal(t, head, r.git(t, "rev-parse", "HEAD"))
-	assert.Equal(t, "original dev command\n", r.read(t, "plugin/commands/identity-dev.md"))
+	assert.Equal(t, "original dev command\n", r.read(t, "plugin/commands/team-dev.md"))
 	assert.NoFileExists(t, filepath.Join(r.root, "plugin/commands/side-dev.md"))
 	assert.Equal(t, "D\tplugin/commands/side-dev.md",
 		r.git(t, "diff", "--cached", "--name-status", "--", "plugin/commands/side-dev.md"))

@@ -7,6 +7,104 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A pipeline template may carry `when`, the situation it fits, and
+  `ends_with`, the deliverable a run ends in. `ethos mission pipeline list`
+  and `show`, and the `pipeline` MCP tool's list and show, print both when
+  set. A template without them prints as before. A description, `when` or
+  `ends_with` written as a YAML block is shown on one line. (PL-2679)
+- `.punt-labs/ethos.yaml` accepts a `tracker` line: one line of free text
+  saying where the repo tracks work, for example
+  `tracker: "Linear team PL, label repo:ethos"`. Ethos stores it and never
+  interprets it; there is no per-tracker code. The deposited guide tells an
+  agent to read the line, or to work the tracker out from the repo and record
+  it when absent. A bare `tracker:` with no value, a value that spans several
+  lines, or one that is not text makes the whole config invalid, with an
+  error naming the field. (PL-2682)
+- The `foundation` starter team gains a product seat and a designer seat.
+  Product defines the problem and writes the PR/FAQ, user stories,
+  acceptance criteria and backlog order, and checks finished work against
+  the criteria. Designer prototypes and critiques how the product looks and
+  behaves; the screenshots the owner approves are the specification. Both
+  report to the COO. `ethos seed` deposits them. (PL-2684)
+- `/ethos:pipeline` in the Claude Code plugin: `list` shows the templates
+  with the situation each fits, `show <name>` its stages, `pick` helps
+  choose one for the work at hand, and `start <name>` asks for the values a
+  run needs, shows a dry run, then creates one mission per stage. The
+  template names are data, so the command takes any template the repository
+  can list. (PL-2683)
+- Twelve pipeline templates, each with the situation it fits and the
+  deliverable it ends in: `conceive`, `groom`, `shape`, `prototype`,
+  `design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`
+  and `release`. Every run ends in a named deliverable: a merged pull
+  request, an updated tracker, a ruling or a release. Six mission types back
+  the new stages: `decide`, `demo`, `git`, `prototype`, `tracker` and
+  `write`. (PL-2680)
+- The guide `ethos enable` deposits carries a table that maps a situation
+  to the pipeline that fits it: one row per template with a `when` line.
+  A project-scope guide lists the templates the repository and a bundle it
+  carries hold, and the built-in ones; a personal guide adds the machine's
+  own, unless the repository resolves repo-only. `ethos enable --refresh` rebuilds the
+  table; a plain `ethos enable` leaves it as it is. A template that cannot
+  be read, or whose `name:` differs from its file name, makes the refresh
+  fail and name the file, and the existing guide is kept. (PL-2681)
+
+### Changed
+
+- The pipeline templates and mission types ethos ships are built into the
+  binary and need no `ethos seed`. They are looked up in the repository, then
+  the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
+  `~/.punt-labs/ethos/` no longer replaces a shipped name, including one an
+  earlier seed wrote: to change a shipped template or type, put a file of
+  that name in the repository or a bundle. Mission types are now also read
+  from the active bundle. Under `resolution: repo-only`,
+  `~/.punt-labs/ethos/` is not read for either. A name that differs from a
+  shipped one only in letter case is not read from `~/.punt-labs/ethos/`.
+  (PL-2714)
+- `ethos seed` no longer writes mission types or pipeline templates. It
+  removes the copies an earlier seed wrote and nobody edited, and keeps the
+  rest. Its additive repair of seeded mission types is gone with them.
+  (PL-2714)
+- The MCP server's startup instructions no longer name any template. They
+  point at the `pipeline` tool, which lists the templates the repository
+  has. (PL-2680)
+- `ethos mission lint` no longer suggests a pipeline for a contract. The
+  table in the deposited guide and the `pipeline` tool's list are where a
+  template is chosen. (PL-2681)
+
+### Removed
+
+- The pipeline templates `coe`, `coverage`, `docs`, `formal`, `full`,
+  `product`, `quick` and `standard`, and the mission types `audit`,
+  `design`, `orchestrate`, `report` and `test`. `ethos seed` removes the
+  unmodified copies an earlier seed left and keeps a file you edited. Once a
+  type's file is gone, a new mission of that type is refused with `unknown mission type`; stored
+  missions of those types still list and show. There are no aliases: use
+  `build` where you used `quick` or `standard`, `diagnose` for `coe`,
+  `document` for `docs`, and `conceive` for `product`. (PL-2680)
+
+- The gstack team bundle and its six plugin skills (`gstack-debug`,
+  `gstack-design`, `gstack-plan`, `gstack-qa`, `gstack-review`,
+  `gstack-ship`). `ethos seed` no longer deposits the bundle and removes the
+  unmodified flat skill copies an earlier seed left; a bundle directory left
+  on disk is not touched. `ethos disable` still withdraws the permission
+  rules older versions wrote for the skills. A repo whose
+  `.punt-labs/ethos.yaml` still says `active_bundle: gstack` keeps working
+  where the bundle directory is still on disk; on a machine without it, team
+  and pipeline commands fail and `ethos seed` says so. The remedy is
+  `ethos team activate foundation`, or vendoring the team into the repo.
+  Generated agents no longer list a gstack skill. `ethos seed` now names each
+  flat skill copy it removes. (PL-2654)
+- The slash commands `/ethos:ext`, `/ethos:identity`, `/ethos:personality`,
+  `/ethos:role`, `/ethos:session`, `/ethos:talent` and `/ethos:writing-style`.
+  The `ethos` command line and the MCP tools of the same names are unchanged.
+  `/ethos:enable`, `/ethos:disable` and `/ethos:team` remain. `ethos disable`
+  still withdraws the permission rules older versions wrote for the removed
+  commands. (PL-2655)
+- The MCP tools `enable` and `disable`. Use `enablement` with `action`
+  `enable` or `disable`. (PL-2655)
+
 ### Fixed
 
 - The storage upgrade no longer loses credentials when a repository overlay
@@ -14,6 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copied into the new one (whose values win a shared key) before the old copy
   is deleted. Invalid legacy keys and unions over the namespace key limit leave
   both copies in place and are reported, never named or printed.
+- `ethos mission publish` accepts a mission with an empty write set when its
+  type allows one. It refused every such mission. (PL-2714)
 
 ## [5.6.0] - 2026-12-25
 

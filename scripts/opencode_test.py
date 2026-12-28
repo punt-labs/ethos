@@ -738,7 +738,7 @@ class ResultTests(unittest.TestCase):
                          [self.message] if messages is None else messages,
                          "ses_child", "ses_parent", "ethos-t1uy", 1, "rsc")
 
-    def test_newest_completed_not_array_order_and_no_gstack_restriction(self):
+    def test_newest_completed_wins_over_array_order(self):
         old = copy.deepcopy(self.message)
         old.update(id="msg_old", time={"completed": 10})
         old["content"][0]["text"] = "older result without header"

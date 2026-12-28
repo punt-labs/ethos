@@ -192,7 +192,7 @@ func TestBootstrapContentControls(t *testing.T) {
 		for _, initial := range []string{"absent", "guide-only", "setup-only", "equal", "different", "valid-manifest"} {
 			t.Run(api+"/"+initial, func(t *testing.T) {
 				_, checkout, store := manifestBoundaryRoots(t, api == "EnableTo-linked")
-				guide, setup := Guide, Setup
+				guide, setup := builtinGuide(t), Setup
 				if api == "deposit" {
 					guide, setup = []byte("guide\n"), []byte("setup\n")
 				}

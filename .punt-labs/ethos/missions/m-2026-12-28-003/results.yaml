@@ -1,0 +1,40 @@
+results:
+    - mission: m-2026-12-28-003
+      round: 1
+      created_at: "2026-12-28T03:44:54Z"
+      author: rsc
+      verdict: fail
+      confidence: 0.92
+      files_changed: []
+      evidence:
+        - name: 'probe: layered repo, pre-#793 machine review.yaml, instantiate build --dry-run on head 4790e9d5'
+          status: fail
+        - name: new mission and CLI tests run against origin/main production code fail as expected
+          status: pass
+        - name: 'go test -race head export: mission, seed, mcp, cmd/ethos, validate-content, doctor'
+          status: pass
+        - name: 'go test -race head export: enable (only TestCheckoutIgnoresPersonalIntegrationArtifacts fails, export is not a git repo)'
+          status: skip
+        - name: 'probe: repo-only without ethos dir, dangling, unknown and malformed config all refused by the CLI'
+          status: pass
+      prose: |
+        Findings, most severe first.
+        1. HIGH, internal/mission/archetype.go:83 and internal/mission/pipeline.go:83. In a layered repo an old
+        seeded machine file still shadows the built-in one. With a pre-#793 review.yaml on the machine,
+        instantiate build --dry-run exits 1: 'stage "review": archetype "review" constraint: required field
+        "inputs.files" is empty'. An upgraded, unseeded host has this file, so the bug that started the work
+        remains. Smallest fix: skip a machine file whose hash equals its seed manifest entry when the binary
+        ships the same name; or rank built-in above machine for shipped names (discards deliberate edits).
+        Add a stale-HOME test.
+        2. LOW, docs/archetypes-and-pipelines.md:263. Advises 'ethos seed' for editable copies; those copies
+        shadow later built-ins and are ignored under repo-only. Delete the sentence.
+        3. LOW, CHANGELOG.md. No entry. Add one.
+        4. LOW, stale text: plugin/commands/pipeline.md:22, pipeline-dev.md:22, docs/mission-pipelines.md:39-44,
+        docs/mission-archetypes.md:40-46 and :127, internal/mcp/pipeline_tools.go:86-88,
+        internal/mission/archetype.go:47-48, :71-72, :77-78.
+        5. LOW, internal/mission/store.go:796 discards the List error; archetype.go:204 treats any stat error as
+        absent. Return the errors.
+        6. LOW, internal/mission/machine.go:34-39 disagrees with internal/resolve on a dangling symlink and an
+        unknown resolution value. The CLI refuses first, so no fix is required.
+        7. LOW, no MCP repo-only test; builtin_test.go:44 omits "design" from the retired names.
+        Verdict: finding 1 must change before merge.

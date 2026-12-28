@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func writeArchetypeFile(t *testing.T, dir, name, content string) {
 	}
 }
 
-const designYAML = `name: design
+const designYAML = `name: blueprint
 description: "Design mission"
 budget_default:
   rounds: 2
@@ -32,20 +33,31 @@ write_set_constraints:
   - "docs/**"
 `
 
-const implementYAML = `name: implement
+const implementYAML = `name: assemble
 description: "Implementation mission"
 budget_default:
   rounds: 3
   reflection_after_each: true
 `
 
-const inboxYAML = `name: inbox
+const inboxYAML = `name: mailbox
 description: "Process unread email"
 budget_default:
   rounds: 1
   reflection_after_each: false
 allow_empty_write_set: true
 `
+
+// withoutBuiltins drops the built-in types from a listing, leaving the ones
+// the test's own layers supply.
+func withoutBuiltins(t *testing.T, names []string) []string {
+	t.Helper()
+	shipped, err := shippedArchetypes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.DeleteFunc(names, func(n string) bool { return slices.Contains(shipped, n) })
+}
 
 func TestArchetypeStore_Load(t *testing.T) {
 	tests := []struct {
@@ -63,28 +75,28 @@ func TestArchetypeStore_Load(t *testing.T) {
 			name:      "load from global",
 			setupRepo: func(t *testing.T, dir string) {},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
-			loadName:   "design",
-			wantName:   "design",
+			loadName:   "blueprint",
+			wantName:   "blueprint",
 			wantDesc:   "Design mission",
 			wantRounds: 2,
 		},
 		{
 			name: "load from repo",
 			setupRepo: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
 			setupGlob:  func(t *testing.T, dir string) {},
-			loadName:   "design",
-			wantName:   "design",
+			loadName:   "blueprint",
+			wantName:   "blueprint",
 			wantDesc:   "Design mission",
 			wantRounds: 2,
 		},
 		{
 			name: "repo overrides global",
 			setupRepo: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", `name: design
+				writeArchetypeFile(t, dir, "blueprint", `name: blueprint
 description: "Repo design"
 budget_default:
   rounds: 4
@@ -92,10 +104,10 @@ budget_default:
 `)
 			},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
-			loadName:   "design",
-			wantName:   "design",
+			loadName:   "blueprint",
+			wantName:   "blueprint",
 			wantDesc:   "Repo design",
 			wantRounds: 4,
 		},
@@ -120,14 +132,14 @@ budget_default:
 			name:      "name defaults to filename",
 			setupRepo: func(t *testing.T, dir string) {},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "review", `description: "Review mission"
+				writeArchetypeFile(t, dir, "critique", `description: "Review mission"
 budget_default:
   rounds: 1
   reflection_after_each: false
 `)
 			},
-			loadName:   "review",
-			wantName:   "review",
+			loadName:   "critique",
+			wantName:   "critique",
 			wantDesc:   "Review mission",
 			wantRounds: 1,
 		},
@@ -135,10 +147,10 @@ budget_default:
 			name:      "allow_empty_write_set true",
 			setupRepo: func(t *testing.T, dir string) {},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "inbox", inboxYAML)
+				writeArchetypeFile(t, dir, "mailbox", inboxYAML)
 			},
-			loadName:   "inbox",
-			wantName:   "inbox",
+			loadName:   "mailbox",
+			wantName:   "mailbox",
 			wantDesc:   "Process unread email",
 			wantRounds: 1,
 		},
@@ -181,10 +193,10 @@ budget_default:
 
 func TestArchetypeStore_Load_Fields(t *testing.T) {
 	global := t.TempDir()
-	writeArchetypeFile(t, global, "design", designYAML)
+	writeArchetypeFile(t, global, "blueprint", designYAML)
 
 	s := NewArchetypeStore("", global)
-	a, err := s.Load("design")
+	a, err := s.Load("blueprint")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -220,29 +232,29 @@ func TestArchetypeStore_List(t *testing.T) {
 			name:      "global only",
 			setupRepo: func(t *testing.T, dir string) {},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
-				writeArchetypeFile(t, dir, "implement", implementYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
+				writeArchetypeFile(t, dir, "assemble", implementYAML)
 			},
-			want: []string{"design", "implement"},
+			want: []string{"blueprint", "assemble"},
 		},
 		{
 			name: "repo only",
 			setupRepo: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
 			setupGlob: func(t *testing.T, dir string) {},
-			want:      []string{"design"},
+			want:      []string{"blueprint"},
 		},
 		{
 			name: "merged deduplicated",
 			setupRepo: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
-				writeArchetypeFile(t, dir, "inbox", inboxYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
+				writeArchetypeFile(t, dir, "mailbox", inboxYAML)
 			},
-			want: []string{"design", "inbox"},
+			want: []string{"blueprint", "mailbox"},
 		},
 	}
 
@@ -258,6 +270,7 @@ func TestArchetypeStore_List(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
+			got = withoutBuiltins(t, got)
 
 			if len(got) != len(tc.want) {
 				t.Fatalf("List() = %v, want %v", got, tc.want)
@@ -289,18 +302,18 @@ func TestArchetypeStore_Exists(t *testing.T) {
 			name:      "exists in global",
 			setupRepo: func(t *testing.T, dir string) {},
 			setupGlob: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
-			query: "design",
+			query: "blueprint",
 			want:  true,
 		},
 		{
 			name: "exists in repo",
 			setupRepo: func(t *testing.T, dir string) {
-				writeArchetypeFile(t, dir, "design", designYAML)
+				writeArchetypeFile(t, dir, "blueprint", designYAML)
 			},
 			setupGlob: func(t *testing.T, dir string) {},
-			query:     "design",
+			query:     "blueprint",
 			want:      true,
 		},
 		{
@@ -320,7 +333,7 @@ func TestArchetypeStore_Exists(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewArchetypeStore(repo, global)
-			got := s.Exists(tc.query)
+			got := exists(t, s, tc.query)
 			if got != tc.want {
 				t.Errorf("Exists(%q) = %v, want %v", tc.query, got, tc.want)
 			}
@@ -330,15 +343,15 @@ func TestArchetypeStore_Exists(t *testing.T) {
 
 func TestArchetypeStore_EmptyRepoRoot(t *testing.T) {
 	global := t.TempDir()
-	writeArchetypeFile(t, global, "design", designYAML)
+	writeArchetypeFile(t, global, "blueprint", designYAML)
 
 	s := NewArchetypeStore("", global)
 
-	a, err := s.Load("design")
+	a, err := s.Load("blueprint")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if a.Name != "design" {
+	if a.Name != "blueprint" {
 		t.Errorf("Name = %q, want design", a.Name)
 	}
 
@@ -346,12 +359,13 @@ func TestArchetypeStore_EmptyRepoRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(names) != 1 || names[0] != "design" {
-		t.Errorf("List = %v, want [design]", names)
+	names = withoutBuiltins(t, names)
+	if len(names) != 1 || names[0] != "blueprint" {
+		t.Errorf("List = %v, want [blueprint]", names)
 	}
 
-	if !s.Exists("design") {
-		t.Error("Exists(design) = false, want true")
+	if !exists(t, s, "blueprint") {
+		t.Error("Exists(blueprint) = false, want true")
 	}
 }
 
@@ -363,7 +377,7 @@ func TestArchetypeStore_EmptyRepoRoot(t *testing.T) {
 // unmarshaled archetype drives enforceArchetypeConstraints — and that an
 // archetype omitting the field defaults to false (backward compatible).
 func TestArchetype_RequireDelegatedWorkerYAML(t *testing.T) {
-	const codeYAML = `name: implement
+	const codeYAML = `name: assemble
 description: "Implementation mission"
 budget_default:
   rounds: 3
@@ -372,13 +386,13 @@ require_delegated_worker: true
 `
 
 	global := t.TempDir()
-	writeArchetypeFile(t, global, "implement", codeYAML)
-	writeArchetypeFile(t, global, "design", designYAML)
+	writeArchetypeFile(t, global, "assemble", codeYAML)
+	writeArchetypeFile(t, global, "blueprint", designYAML)
 	s := NewArchetypeStore("", global)
 
-	code, err := s.Load("implement")
+	code, err := s.Load("assemble")
 	if err != nil {
-		t.Fatalf("Load implement: %v", err)
+		t.Fatalf("Load assemble: %v", err)
 	}
 	if !code.RequireDelegatedWorker {
 		t.Fatal("RequireDelegatedWorker = false, want true after YAML unmarshal")
@@ -398,9 +412,9 @@ require_delegated_worker: true
 	}
 
 	// An archetype omitting the field defaults to false.
-	design, err := s.Load("design")
+	design, err := s.Load("blueprint")
 	if err != nil {
-		t.Fatalf("Load design: %v", err)
+		t.Fatalf("Load blueprint: %v", err)
 	}
 	if design.RequireDelegatedWorker {
 		t.Error("RequireDelegatedWorker = true, want false when field omitted")
@@ -420,15 +434,16 @@ func TestArchetypeStore_NonYAMLIgnored(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(arcDir, "subdir"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	writeArchetypeFile(t, global, "design", designYAML)
+	writeArchetypeFile(t, global, "blueprint", designYAML)
 
 	s := NewArchetypeStore("", global)
 	names, err := s.List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(names) != 1 || names[0] != "design" {
-		t.Errorf("List = %v, want [design]", names)
+	names = withoutBuiltins(t, names)
+	if len(names) != 1 || names[0] != "blueprint" {
+		t.Errorf("List = %v, want [blueprint]", names)
 	}
 }
 
@@ -439,34 +454,34 @@ func TestArchetypeStore_NonYAMLIgnored(t *testing.T) {
 func TestArchetypeStore_LoadLayer(t *testing.T) {
 	repo := t.TempDir()
 	global := t.TempDir()
-	writeArchetypeFile(t, repo, "implement", implementYAML)
-	writeArchetypeFile(t, global, "implement", implementYAML)
-	writeArchetypeFile(t, global, "design", designYAML)
+	writeArchetypeFile(t, repo, "assemble", implementYAML)
+	writeArchetypeFile(t, global, "assemble", implementYAML)
+	writeArchetypeFile(t, global, "blueprint", designYAML)
 	s := NewArchetypeStore(repo, global)
 
 	t.Run("repo-local shadows global and is reported as repo-local", func(t *testing.T) {
-		a, layer, err := s.LoadLayer("implement")
+		a, layer, err := s.LoadLayer("assemble")
 		if err != nil {
 			t.Fatalf("LoadLayer: %v", err)
 		}
 		if layer != "repo-local" {
 			t.Errorf("layer = %q, want %q", layer, "repo-local")
 		}
-		if a.Name != "implement" {
-			t.Errorf("Name = %q, want %q", a.Name, "implement")
+		if a.Name != "assemble" {
+			t.Errorf("Name = %q, want %q", a.Name, "assemble")
 		}
 	})
 
 	t.Run("global-only archetype is reported as global", func(t *testing.T) {
-		a, layer, err := s.LoadLayer("design")
+		a, layer, err := s.LoadLayer("blueprint")
 		if err != nil {
 			t.Fatalf("LoadLayer: %v", err)
 		}
 		if layer != "global" {
 			t.Errorf("layer = %q, want %q", layer, "global")
 		}
-		if a.Name != "design" {
-			t.Errorf("Name = %q, want %q", a.Name, "design")
+		if a.Name != "blueprint" {
+			t.Errorf("Name = %q, want %q", a.Name, "blueprint")
 		}
 	})
 
@@ -484,35 +499,35 @@ func TestArchetypeStore_LoadLayer(t *testing.T) {
 	})
 
 	t.Run("Load still returns just the archetype, unaffected by the new layer return", func(t *testing.T) {
-		a, err := s.Load("implement")
+		a, err := s.Load("assemble")
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
-		if a.Name != "implement" {
-			t.Errorf("Name = %q, want %q", a.Name, "implement")
+		if a.Name != "assemble" {
+			t.Errorf("Name = %q, want %q", a.Name, "assemble")
 		}
 	})
 }
 
-// An archetype file named Report.yaml loaded before the name check existed.
+// An archetype file named Survey.yaml loaded before the name check existed.
 func TestArchetypeStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
 	global := t.TempDir()
-	writeArchetypeFile(t, global, "Report", reportYAMLForName)
+	writeArchetypeFile(t, global, "Survey", surveyYAML)
 	s := NewArchetypeStore("", global)
 
-	a, err := s.Load("Report")
+	a, err := s.Load("Survey")
 	if err != nil {
-		t.Fatalf("Load(Report): %v", err)
+		t.Fatalf("Load(Survey): %v", err)
 	}
 	if !a.AllowEmptyWriteSet {
-		t.Errorf("Load(Report) did not read the file")
+		t.Errorf("Load(Survey) did not read the file")
 	}
-	if !s.Exists("Report") {
-		t.Error("Exists(Report) = false for a file that loads")
+	if !exists(t, s, "Survey") {
+		t.Error("Exists(Survey) = false for a file that loads")
 	}
 }
 
-const reportYAMLForName = `name: Report
+const surveyYAML = `name: Survey
 description: "Upper-case file name"
 budget_default:
   rounds: 1
@@ -539,17 +554,18 @@ func TestArchetypeStore_RefusedNameIsNotReportedNotFound(t *testing.T) {
 
 func TestArchetypeStore_ListNamesAllLoad(t *testing.T) {
 	global := t.TempDir()
-	writeArchetypeFile(t, global, "Report", reportYAMLForName)
-	writeArchetypeFile(t, global, ".hidden", reportYAMLForName)
-	writeArchetypeFile(t, global, "implement", implementYAML)
+	writeArchetypeFile(t, global, "Survey", surveyYAML)
+	writeArchetypeFile(t, global, ".hidden", surveyYAML)
+	writeArchetypeFile(t, global, "assemble", implementYAML)
 	s := NewArchetypeStore("", global)
 
 	names, err := s.List()
 	if err != nil {
 		t.Fatal(err)
 	}
+	names = withoutBuiltins(t, names)
 	if len(names) != 2 {
-		t.Fatalf("List() = %v, want Report and implement only", names)
+		t.Fatalf("List() = %v, want Survey and assemble only", names)
 	}
 	for _, n := range names {
 		if _, err := s.Load(n); err != nil {

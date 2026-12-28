@@ -120,10 +120,12 @@ func TestPipelineTool_List(t *testing.T) {
 		Warnings []string `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 1)
-	assert.Equal(t, "ship", got.Pipelines[0].Name)
-	assert.Equal(t, 2, got.Pipelines[0].Stages)
-	assert.Contains(t, got.Pipelines[0].Description, "Build then verify")
+	require.Len(t, got.Pipelines, 13, "the fixture and the built-in ones")
+	// The machine's own templates follow the built-in ones.
+	last := got.Pipelines[len(got.Pipelines)-1]
+	assert.Equal(t, "ship", last.Name)
+	assert.Equal(t, 2, last.Stages)
+	assert.Contains(t, last.Description, "Build then verify")
 	assert.Empty(t, got.Warnings)
 }
 
@@ -143,7 +145,7 @@ func TestPipelineTool_ListReportsBrokenPipeline(t *testing.T) {
 		Warnings  []string                `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 1, "the good pipeline still lists")
+	require.Len(t, got.Pipelines, 13, "the good and built-in pipelines still list")
 	require.Len(t, got.Warnings, 1, "the broken one is named, not dropped silently")
 	assert.Contains(t, got.Warnings[0], "broken")
 }
@@ -483,7 +485,7 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 
 	list, _ := callVia(t, c, "pipeline", map[string]any{"method": "list"})
 	summary, ctx := formatWire(t, "pipeline", "list", list)
-	assert.Equal(t, "1 pipeline", summary)
+	assert.Equal(t, "13 pipelines", summary)
 	assert.Contains(t, ctx, "ship")
 
 	show, _ := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
@@ -623,4 +625,76 @@ func TestPipelineTool_RefusesTraversalNames(t *testing.T) {
 	ids, err := h.missionStore.List()
 	require.NoError(t, err)
 	assert.Empty(t, ids, "a refused name must create nothing")
+}
+
+// guidedFixture adds a pipeline with when and ends_with beside ship, which
+// has neither.
+func guidedFixture(t *testing.T) *client.Client {
+	t.Helper()
+	_, c := pipelineFixture(t)
+	path := filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "pipelines", "guided.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(`name: guided
+description: Guided pipeline
+when: A bug whose cause is known
+ends_with: A merged fix
+stages:
+  - name: build
+    archetype: implement
+`), 0o644))
+	return c
+}
+
+func TestPipelineTool_ListWhenAndEndsWith(t *testing.T) {
+	c := guidedFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	var got struct {
+		Pipelines []map[string]any `json:"pipelines"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Pipelines, 14)
+	// guided and ship are the machine's own, listed after the built-in ones.
+	guided, ship := got.Pipelines[12], got.Pipelines[13]
+	require.Equal(t, "guided", guided["name"])
+	require.Equal(t, "ship", ship["name"])
+	assert.Equal(t, "A bug whose cause is known", guided["when"])
+	assert.Equal(t, "A merged fix", guided["ends_with"])
+	assert.NotContains(t, ship, "when")
+	assert.NotContains(t, ship, "ends_with")
+}
+
+func TestPipelineTool_ShowWhenAndEndsWith(t *testing.T) {
+	c := guidedFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "guided"})
+	require.False(t, isErr, text)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "A bug whose cause is known", got["when"])
+	assert.Equal(t, "A merged fix", got["ends_with"])
+
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	require.False(t, isErr, text)
+	assert.NotContains(t, text, `"when"`)
+	assert.NotContains(t, text, `"ends_with"`)
+}
+
+// A repo-only repository that holds only a bundle reads neither a template
+// nor a mission type from the machine store.
+func TestPipelineTool_RepoOnlyDoesNotReadTheMachineStore(t *testing.T) {
+	h, c := pipelineFixture(t)
+	repo := t.TempDir()
+	h.missionStore = h.missionStore.WithRepoRoot(repo)
+	write := func(path, body string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	}
+	write(filepath.Join(repo, ".punt-labs", "ethos.yaml"), "resolution: repo-only\nactive_bundle: ops\n")
+	write(filepath.Join(repo, ".punt-labs", "ethos-bundles", "ops", "bundle.yaml"), "name: ops\nversion: 1\n")
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	assert.NotContains(t, text, `"ship"`, "a machine template is listed")
+
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	assert.True(t, isErr, "a machine template is shown: %s", text)
 }

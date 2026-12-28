@@ -66,22 +66,37 @@ The seeded templates are straight chains; independent units run at once,
 each in its own worktree. Before editing shared files, list the open missions
 and the files their write sets claim.
 
-**Product design work** uses the `product` pipeline:
+Pick the template whose `when` line fits the work; `ethos mission pipeline
+list` shows them.
+
+**Product design work** uses `conceive`, for a new product or feature idea that
+nobody has decided to pursue:
 
 ```bash
-ethos mission pipeline instantiate product \
-  --var feature=<name> --var target=<path> \
+ethos mission pipeline instantiate conceive \
+  --var feature=<name> --var target=<prfaq-file> \
   --leader claude --worker bwk --evaluator rsc \
   --stage-worker prfaq=mcg --stage-evaluator prfaq=dna \
-  --stage-worker design=dna --stage-evaluator design=mdm \
-  --ticket PL-<n> --budget-minutes 60 --context "<files to read, rules>"
+  --budget-minutes 60 --context "<files to read, rules>"
 ```
 
 `--worker` and `--evaluator` set the default for every stage;
-`--stage-worker` and `--stage-evaluator` override one stage. Design is
-reviewed before code starts.
+`--stage-worker` and `--stage-evaluator` override one stage.
 
-**Engineering work** uses `standard` or `quick` pipelines. Two specialists per domain — within each row, the worker and evaluator must be distinct handles. Across rows, `bwk` and `rsc` trade worker/evaluator on Go internals vs. module/dependency work — bringing complementary perspectives without ever putting a handle in conflict with itself on a single task.
+**Technical design** uses `design`, when how it should work inside is
+undecided: architecture, a protocol or a state machine. Its document is
+critiqued and ruled on by a person before it is merged.
+
+```bash
+ethos mission pipeline instantiate design \
+  --var feature=<name> --var target=<document-file> \
+  --leader claude --worker bwk --evaluator rsc \
+  --stage-worker design=dna --stage-evaluator design=mdm \
+  --budget-minutes 60 --context "<files to read, rules>"
+```
+
+**Engineering work** uses `build` when what to change is known, and `diagnose`
+for a bug whose cause is unknown. Both need `--ticket PL-<n>`. Two specialists per domain — within each row, the worker and evaluator must be distinct handles. Across rows, `bwk` and `rsc` trade worker/evaluator on Go internals vs. module/dependency work — bringing complementary perspectives without ever putting a handle in conflict with itself on a single task.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
@@ -304,7 +319,7 @@ and are inert there; Claude Code ignores files it does not recognize.
 | `internal/seed/` | Embedded starter content (roles, talents, archetypes, pipelines, bundles) deployed by `ethos seed` |
 | `internal/adr/` | ADR model and storage backing the `adr` MCP tool |
 | `internal/ui/` | Localhost web UI for traceability data (`ethos ui`). Embedded Go HTTP server + html/template + Tailwind CDN. DES-079 requires shared authority plus local/published/legacy trace reads; acceptance pending. |
-| `internal/mcp/` | MCP tool definitions and handlers (17 tools, including `pipeline`; two of them are deprecated aliases) |
+| `internal/mcp/` | MCP tool definitions and handlers (15 tools, including `pipeline`) |
 | `internal/mcpclass/` | MCP tool-name classification (read-only / writes-outside-repo / writes-in-repo); single source of truth shared by the DES-069 verifier deny (`internal/hook`) and the build-time grant check (`cmd/validate-content`) |
 
 ### Storage Layout

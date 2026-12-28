@@ -13,14 +13,13 @@ tools (shell, editor, ethos CLI, Claude Code). A new user must:
 6. `mkdir -p .punt-labs`
 7. Hand-write `.punt-labs/ethos.yaml` with `agent: <handle>`
 8. Decide whether to activate a team
-9. Discover that `gstack` exists and what it assumes
-10. `ethos team activate gstack`
+9. Discover which bundles exist and what they assume
+10. `ethos team activate <name>`
 11. Restart Claude Code
 12. Verify the agent loaded its identity
 
 Steps 3-9 require knowledge the user does not yet have. The
-personality picker lists slugs with no preview. The gstack bundle
-assumes a startup philosophy most users do not share. Most users
+personality picker lists slugs with no preview. Most users
 abandon after step 3 and use Claude Code anonymous.
 
 The installer cannot run the wizard because piped scripts have no
@@ -59,7 +58,6 @@ Flags:
 Examples:
   ethos setup                           # interactive wizard
   ethos setup --solo                    # identity only, no team
-  ethos setup --bundle gstack           # use gstack instead of foundation
   ethos setup --file config.yaml        # non-interactive, from file
 ```
 
@@ -258,7 +256,6 @@ Overrides the default bundle. The named bundle must be discoverable
 ```text
 ethos: setup: bundle "foo" not found; available bundles:
   - foundation (embedded)
-  - gstack (embedded)
 ```
 
 ### `--json` Output
@@ -273,7 +270,9 @@ Emits a JSON object summarizing what was created:
   "bundle": "foundation",
   "agent_files": [
     ".claude/agents/foundation-architect.md",
+    ".claude/agents/foundation-designer.md",
     ".claude/agents/foundation-implementer.md",
+    ".claude/agents/foundation-product.md",
     ".claude/agents/foundation-reviewer.md",
     ".claude/agents/foundation-security.md"
   ],
@@ -317,7 +316,6 @@ ethos: setup: name is required
 ethos: setup: handle "BAD" must be lowercase alphanumeric with hyphens
 ethos: setup: bundle "foo" not found; available bundles:
   - foundation (embedded)
-  - gstack (embedded)
 ethos: setup: not in a git repository (identity created, skipping repo config)
 ethos: setup requires a terminal (use --file for non-interactive mode)
 ethos: setup: writing repo config: permission denied
@@ -359,11 +357,15 @@ bundles/foundation/
   identities/
     foundation-ceo.yaml
     foundation-coo.yaml
+    foundation-product.yaml
+    foundation-designer.yaml
     foundation-architect.yaml
     foundation-implementer.yaml
     foundation-reviewer.yaml
     foundation-security.yaml
   personalities/
+    foundation-product.md
+    foundation-designer.md
     foundation-architect.md
     foundation-implementer.md
     foundation-reviewer.md
@@ -374,6 +376,8 @@ bundles/foundation/
   roles/
     ceo.yaml
     coo.yaml
+    product.yaml
+    designer.yaml
     architect.yaml
     implementer.yaml
     reviewer.yaml
@@ -381,15 +385,16 @@ bundles/foundation/
   talents/
     code-review.md
     engineering.md
+    interface-design.md
+    product-management.md
     security.md
   teams/
     foundation.yaml
 ```
 
 No `pipelines/` directory. Foundation uses the global seed
-pipelines (`standard`, `quick`, `product`) which are already
-deployed by `ethos seed`. This is a structural difference from
-gstack, which ships its own pipeline variants.
+pipelines (`build`, `diagnose`, `conceive` and others), which are already
+deployed by `ethos seed`.
 
 ### Identities
 
@@ -416,6 +421,30 @@ personality: foundation-architect
 writing_style: foundation-clear
 talents:
   - engineering
+```
+
+`foundation-product.yaml`:
+
+```yaml
+name: Product Lead
+handle: foundation-product
+kind: agent
+personality: foundation-product
+writing_style: foundation-clear
+talents:
+  - product-management
+```
+
+`foundation-designer.yaml`:
+
+```yaml
+name: Designer
+handle: foundation-designer
+kind: agent
+personality: foundation-designer
+writing_style: foundation-clear
+talents:
+  - interface-design
 ```
 
 `foundation-architect.yaml`:
@@ -468,15 +497,13 @@ talents:
   - security
 ```
 
-Naming convention: `foundation-<role>`. Matches gstack's pattern
-(`gstack-<role>`). Single-word agent names (Architect, Implementer)
+Naming convention: `foundation-<role>`. Functional agent names (Architect, Product Lead)
 -- no themed names. Foundation is utilitarian.
 
 ### Roles
 
-Six roles: two leadership roles plus four specialists, reusing the
-same names as gstack where applicable. Leadership roles carry no
-`output_format` — they direct and delegate, they do not emit
+Eight roles: two leadership roles plus six specialists. Leadership roles
+carry no `output_format` — they direct and delegate, they do not emit
 FINDINGS (DES-064).
 
 `ceo.yaml`:
@@ -504,6 +531,46 @@ tools:
   - Grep
   - Glob
   - Bash
+```
+
+`product.yaml`:
+
+```yaml
+name: product
+responsibilities:
+  - problem definition and measurable outcomes
+  - PR/FAQ, user stories, and acceptance criteria
+  - backlog ranking with a stated reason for the order
+  - check finished work against the acceptance criteria
+permissions:
+  - write-docs
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
+```
+
+`designer.yaml`:
+
+```yaml
+name: designer
+responsibilities:
+  - working prototypes of how the product looks and behaves
+  - design critique against the user's task
+  - screenshots, approved by the owner, as the specification
+  - compare finished screens with the approved screenshots
+permissions:
+  - edit-code
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
 ```
 
 `architect.yaml`:
@@ -579,7 +646,9 @@ tools:
 
 Reviewer and security-reviewer have no Write/Edit tools. They
 report findings; they do not fix code. Security-reviewer gets Bash
-for running scanning tools.
+for running scanning tools. Product and designer have Write/Edit:
+product writes the PR/FAQ, stories, and acceptance criteria, and
+designer builds prototypes and captures screenshots.
 
 ### Team Definition
 
@@ -592,6 +661,10 @@ members:
     role: ceo
   - identity: foundation-coo
     role: coo
+  - identity: foundation-product
+    role: product
+  - identity: foundation-designer
+    role: designer
   - identity: foundation-architect
     role: architect
   - identity: foundation-implementer
@@ -604,6 +677,15 @@ collaborations:
   - from: coo
     to: ceo
     type: reports_to
+  - from: product
+    to: coo
+    type: reports_to
+  - from: designer
+    to: coo
+    type: reports_to
+  - from: designer
+    to: product
+    type: collaborates_with
   - from: architect
     to: coo
     type: reports_to
@@ -619,9 +701,10 @@ collaborations:
 ```
 
 The COO is the hub. The CEO (human owner) is the apex; the COO
-(`claude`) runs execution, and architect, implementer, reviewer, and
-security all report to the COO (DES-064). No product lead, no QA
-engineer. Six seats, five edges.
+(`claude`) runs execution, and product, designer, architect,
+implementer, reviewer, and security all report to the COO (DES-064).
+Designer also collaborates with product. No QA engineer. Eight seats,
+eight edges.
 
 ### Personalities
 
@@ -642,37 +725,41 @@ Writes production code from design documents and specs.
 ```
 
 Foundation personalities are 10-20 lines each. They define behavior
-without philosophy. Contrast with gstack, which embeds "Boil the
-Lake" and "Search Before Building" as first principles.
+without philosophy.
 
 ### Writing Styles
 
 Two writing styles:
 
 `foundation-clear.md`: Direct, minimal, data-over-adjectives.
-Used by architect and implementer.
+Used by the COO, product, designer, architect, and implementer.
 
 `foundation-reviewer.md`: Finding-oriented -- severity, file:line,
 one sentence per finding. Used by reviewer and security-reviewer.
 
 ### Talents
 
-Three talent files: `engineering.md`, `code-review.md`, and
-`security.md`. These reference the corresponding global talents
-from seed but can be overridden per-bundle.
+Five talent files. `engineering.md`, `code-review.md`, and
+`security.md` reference the corresponding global talents from seed but
+can be overridden per-bundle. `product-management.md` and
+`interface-design.md` ship only in this bundle.
 
 ### Pipeline Templates
 
 Foundation does not ship its own pipelines. The global seed
-deploys `standard`, `quick`, and `product` to
+deploys twelve templates (`conceive`, `groom`, `shape`, `prototype`,
+`design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`
+and `release`) to
 `~/.punt-labs/ethos/pipelines/`. These are language-agnostic and
 work with any team structure.
 
 Users invoke them the same way:
 
 ```bash
-ethos mission pipeline instantiate standard \
-  --var feature=auth --var target=internal/auth/
+ethos mission pipeline instantiate build \
+  --var feature=auth --var target=internal/auth/ --ticket PL-1 \
+  --leader claude --worker foundation-implementer \
+  --evaluator foundation-reviewer
 ```
 
 The pipeline's `archetype` fields map to roles via the archetype
@@ -716,14 +803,6 @@ a TTY exists, adding interactive prompts to a piped install script
 breaks the user's mental model -- they expect the pipe to finish,
 not to ask questions. Identity creation belongs in a separate
 command that the user runs intentionally.
-
-### Use gstack as the default bundle
-
-Gstack embeds a specific philosophy (Boil the Lake, Search Before
-Building, User Sovereignty) and a 6-agent team with product lead
-and QA engineer. A solo developer working on a Django app does not
-need a product lead. Shipping gstack as default tells most users
-"this product is not for you" within the first minute.
 
 ### Config file generator instead of a wizard
 
@@ -776,11 +855,11 @@ by modifying git history (deinit + rm + submodule add); it was a
 one-time internal-fleet tool and was removed post-ship (see
 DESIGN.md's DES-051 reversal note).
 
-### Existing users with gstack active
+### Existing users with another bundle active
 
 `ethos setup` sees an active bundle and skips bundle activation.
 It creates missing identities (if any) and fills in missing config
-keys. It does not switch the bundle from gstack to foundation.
+keys. It does not switch the active bundle to foundation.
 
 ### Backwards compatibility
 
@@ -802,10 +881,9 @@ These are constraints for the implementer, not design decisions.
 - `ethos setup` is a new file `cmd/ethos/setup.go`. It registers
   under the `admin` group alongside `seed` and `doctor`.
 - The foundation bundle lives at
-  `internal/seed/sidecar/bundles/foundation/` with the same
-  structure as `internal/seed/sidecar/bundles/gstack/`.
+  `internal/seed/sidecar/bundles/foundation/`.
 - `ethos seed` deploys the foundation bundle to
-  `~/.punt-labs/ethos/bundles/foundation/` alongside gstack.
+  `~/.punt-labs/ethos/bundles/foundation/`.
 - The `--file` flag reuses the same validation as interactive mode.
   The YAML schema is a setup config, not an identity file.
 - The wizard writes prompts to stderr (same pattern as `create.go`).

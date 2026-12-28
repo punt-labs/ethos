@@ -1,0 +1,47 @@
+mission_id: m-2026-12-27-013
+status: closed
+type: implement
+created_at: "2026-12-27T20:57:28Z"
+updated_at: "2026-12-27T22:05:30Z"
+closed_at: "2026-12-27T22:05:30Z"
+leader: claude
+worker: mcg
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-27T20:57:28Z"
+    hash: 4f19e7af8f9ecc8b31e4795d2db5b96c849831ddf97772ed2319d6eacef57590
+inputs:
+    ticket: PL-2684
+write_set:
+    - internal/seed/sidecar/bundles/foundation/
+    - internal/seed/seed_test.go
+    - cmd/ethos/seed_test.go
+    - cmd/ethos/subprocess_test.go
+    - cmd/ethos/team_bundle_snapshot_test.go
+    - cmd/ethos/setup_snapshot_test.go
+    - cmd/ethos/testdata/
+    - docs/onboarding.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement foundation-product-designer in internal/seed/sidecar/bundles/foundation/ internal/seed/seed_test.go cmd/ethos/seed_test.go cmd/ethos/subprocess_test.go cmd/ethos/team_bundle_snapshot_test.go cmd/ethos/setup_snapshot_test.go cmd/ethos/testdata/ docs/onboarding.md
+
+    Worktree: <repo>/.claude/worktrees/w1-roles, branch feat/foundation-product-designer. Work only there.
+
+    Goal: the `foundation` starter team (internal/seed/sidecar/bundles/foundation/) gains a product role and a designer role. Today it has ceo, coo, architect, implementer, reviewer and security-reviewer. The planning pipelines coming next need someone who owns the problem and the outcome (product: PR/FAQ, user stories, acceptance criteria, backlog ranking) and someone who owns how it looks and behaves (designer: prototypes, critique, screenshots as the specification). For each: a role YAML, an identity (foundation-product, foundation-designer), a personality, any talent it needs, and membership in teams/foundation.yaml with sensible collaborations. Match the existing files' shape, length and plain tone exactly; no real people's names.
+
+    Read first: every file under internal/seed/sidecar/bundles/foundation/, then the seed and snapshot tests that count or list foundation files.
+
+    Prove it through the built binary: `HOME=<scratch> ethos seed` deposits the new files, `ethos team show foundation` (with the bundle active) lists both roles, and `go run ./cmd/validate-content` style validation of the bundle passes. Update counts and snapshots that the new files change.
+
+    Rules: write the failing test first and record its failing output, then the passing output, in the result. First commit within 30 minutes. Commit explicit paths, one logical step per commit. Do not edit CHANGELOG.md (the leader adds the entry). One plain command per Bash call: no &&, ||, ;, pipes, $(), loops, or a `bash`/`sh` prefix; use `git -C` and `go -C` or cd in its own call. Never run `make install` or `make dev`. If a needed file is outside the write set, stop and report it.
+pipeline: quick-2026-12-27-1ba859

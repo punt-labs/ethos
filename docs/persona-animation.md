@@ -69,7 +69,7 @@ You are Claude Agento (claude), COO / VP Engineering for Punt Labs.
 <contents of writing-styles/direct-with-quips.md>
 
 ## Talents
-<list of talent slugs -- content available via /ethos:talent show>
+<list of talent slugs -- content available via ethos talent show>
 ```
 
 This replaces the current one-line message with a structured persona block.
@@ -175,7 +175,7 @@ How do you know the persona is being followed?
 
 - Vox: the voice matches the ext/vox config
 - Git: commits are attributed to the identity's git config
-- Session roster: `/ethos:session` shows correct persona assignments
+- Session roster: `ethos session` shows correct persona assignments
 
 **Active verification (future):**
 

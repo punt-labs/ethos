@@ -144,14 +144,14 @@ func TestResolveActive_MissingBundle(t *testing.T) {
 func TestResolveActive_ManifestName(t *testing.T) {
 	repo := t.TempDir()
 	global := t.TempDir()
-	writeRepoConfig(t, repo, "active_bundle: gstack\n")
-	// Directory is "gstack" but manifest uses the same name.
-	mkGlobalBundle(t, global, "gstack", "name: gstack\ndescription: starter\n")
+	writeRepoConfig(t, repo, "active_bundle: sample\n")
+	// Directory is "sample" but manifest uses the same name.
+	mkGlobalBundle(t, global, "sample", "name: sample\ndescription: starter\n")
 
 	b, err := ResolveActive(repo, global)
 	require.NoError(t, err)
 	require.NotNil(t, b)
-	assert.Equal(t, "gstack", b.Name)
+	assert.Equal(t, "sample", b.Name)
 	assert.Equal(t, "starter", b.Manifest.Description)
 }
 
@@ -244,11 +244,11 @@ func TestLoadBundle_DefaultSkills(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-bundle")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 	writeFile(t, filepath.Join(dir, "bundle.yaml"),
-		"name: my-bundle\ndefault_skills: [gstack-plan, gstack-ship]\n")
+		"name: my-bundle\ndefault_skills: [sample-plan, sample-ship]\n")
 
 	b, err := LoadBundle(dir)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"gstack-plan", "gstack-ship"}, b.Manifest.DefaultSkills)
+	assert.Equal(t, []string{"sample-plan", "sample-ship"}, b.Manifest.DefaultSkills)
 
 	noSkills := filepath.Join(t.TempDir(), "plain-bundle")
 	require.NoError(t, os.MkdirAll(noSkills, 0o755))
@@ -296,9 +296,9 @@ func TestLoadBundle_MalformedManifest(t *testing.T) {
 
 func TestValidate_OK(t *testing.T) {
 	dir := t.TempDir()
-	bundleDir := filepath.Join(dir, "gstack")
+	bundleDir := filepath.Join(dir, "sample")
 	require.NoError(t, os.MkdirAll(bundleDir, 0o755))
-	writeFile(t, filepath.Join(bundleDir, "bundle.yaml"), "name: gstack\n")
+	writeFile(t, filepath.Join(bundleDir, "bundle.yaml"), "name: sample\n")
 
 	b, err := LoadBundle(bundleDir)
 	require.NoError(t, err)
@@ -315,7 +315,7 @@ func TestValidate_NoManifest(t *testing.T) {
 
 func TestValidate_NameMismatch(t *testing.T) {
 	dir := t.TempDir()
-	bundleDir := filepath.Join(dir, "gstack")
+	bundleDir := filepath.Join(dir, "sample")
 	require.NoError(t, os.MkdirAll(bundleDir, 0o755))
 	writeFile(t, filepath.Join(bundleDir, "bundle.yaml"), "name: other\n")
 
@@ -382,10 +382,10 @@ func TestValidateName(t *testing.T) {
 		ok   bool
 	}{
 		{"empty", "", false},
-		{"valid slug", "gstack", true},
+		{"valid slug", "sample", true},
 		{"with digits", "team-2", true},
 		{"starts with digit", "9to5", true},
-		{"uppercase", "Gstack", false},
+		{"uppercase", "Sample", false},
 		{"space", "bad name", false},
 		{"slash", "a/b", false},
 		{"backslash", `a\b`, false},

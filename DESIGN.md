@@ -823,7 +823,7 @@ identities (typically < 20).
 
 ---
 
-## DES-012: Namespaced slash commands — no top-level deployment (SETTLED)
+## DES-012: Namespaced slash commands — no top-level deployment (SETTLED; AMENDED 2026-12-27, PL-2655)
 
 ### Decision
 
@@ -831,16 +831,38 @@ All ethos slash commands use the plugin namespace (`/ethos:*`). No
 commands are deployed to `~/.claude/commands/`. Every MCP tool has a
 corresponding slash command.
 
+### Amendment 2026-12-27 (PL-2655)
+
+The last sentence of the decision is withdrawn. The namespace decision
+stands.
+
+**Was:** every MCP tool has a slash command. The plugin shipped
+`/ethos:identity`, `/ethos:talent`, `/ethos:personality`,
+`/ethos:writing-style`, `/ethos:ext`, `/ethos:session` and `/ethos:role`
+beside `/ethos:team`, `/ethos:enable` and `/ethos:disable`.
+
+**Now:** a slash command exists only for what a person types during a
+session. The plugin ships three: `/ethos:enable`, `/ethos:disable` and
+`/ethos:team`. Every other MCP tool (`identity`, `role`, `session`,
+`talent`, `personality`, `writing_style`, `ext`, `adr`, `doctor`,
+`mission`, `pipeline`, `status`, `vendor`) has no slash command; it is
+reached through the MCP tool or the `ethos` command line. The MCP tools
+`enable` and `disable`, older names for `enablement`, are removed with no
+alias.
+
+**Why:** the seven removed commands were administration. In a year of use
+the owner typed none of them, and each was a second way to make a call an
+agent already makes through the MCP tool. This is the considered exception
+that punt-kit `standards/plugins.md` allows to its rule that every MCP tool
+has a slash-command equivalent.
+
 ### Commands
 
 | Command | MCP Tool | Description |
 |---------|----------|-------------|
-| `/ethos:identity` | `identity` | Manage identities (whoami, list, get, create, iam) |
-| `/ethos:talent` | `talent` | Manage talents (create, list, show, delete, add, remove) |
-| `/ethos:personality` | `personality` | Manage personalities (create, list, show, delete, set) |
-| `/ethos:writing-style` | `writing_style` | Manage writing styles (create, list, show, delete, set) |
-| `/ethos:ext` | `ext` | Manage extensions (get, set, del, list) |
-| `/ethos:session` | `session` | Manage session roster (roster, join, leave) |
+| `/ethos:enable` | `enablement` | Enable Ethos in this checkout |
+| `/ethos:disable` | `enablement` | Disable Ethos in this checkout |
+| `/ethos:team` | `team` | Manage teams (list, show, create, delete, members, collaborations) |
 
 Dev variants use `/ethos-dev:*` automatically via the plugin name in
 `plugin.json`.
@@ -1843,7 +1865,7 @@ longer need manual `ethos show` instructions.
 SessionStart and PreCompact also emit extension `session_context` values from all extension namespaces (per DES-022). This is separate from the persona block — each tool provides its own context (quarry provides memory instructions, beadle provides email config, biff provides messaging config). Ethos iterates extensions and appends session_context values after the persona block, with zero consumer-specific code.
 
 Talent slugs are listed but not expanded inline — full talent content
-is available on demand via `/ethos:talent show <slug>`. This keeps the
+is available on demand via `ethos talent show <slug>`. This keeps the
 persona block within context budget (~100–150 lines for personality +
 writing style, ~600 lines with team context).
 
@@ -4275,6 +4297,10 @@ definition on the filesystem. Archetypes are YAML files under
 `.punt-labs/ethos/archetypes/` (repo-local). 7 archetypes ship as seed
 content: design, implement, test, review, inbox, task, report.
 
+*Amendment 2026-12-28 (PL-2714):* `ethos seed` no longer writes mission
+types. The binary carries them; a name is looked up in the repository, then
+the active bundle, then the binary, then `~/.punt-labs/ethos/`.
+
 Each archetype declares budget defaults (`rounds`, `reflection_after_each`),
 write-set constraints (open vs restricted), and required contract fields.
 The mission store applies archetype defaults at create time when the
@@ -4297,6 +4323,21 @@ contracts.
 - Archetype embedded in the contract with no external definition --
   duplicates defaults across every contract and loses the single source
   of truth for what "design" or "review" means.
+
+### Amendment 2026-12-27 (PL-2680): stage types named by output
+
+A type is named for what its stage produces. Seed writes eleven: `write`,
+`prototype`, `implement`, `investigate`, `review`, `demo`, `decide`,
+`tracker`, `git`, `task` and `inbox`. None restricts `write_set` by file
+pattern, so a single file is accepted wherever a directory is. Twelve
+pipeline templates, built from these types, replace the earlier eight.
+
+`audit`, `design`, `orchestrate`, `report` and `test` are retired. Seed no
+longer writes them, and removes an unmodified copy it wrote earlier. Their
+files stay compiled into the binary: a stored mission loads by the rules of
+its type (DES-084), and a new mission cannot use one, because create accepts
+only a type found in the repository or global tree
+(`TestSubprocess_RetiredMissionTypes`).
 
 ## DES-046: Mission pipelines as workflow composition (SETTLED)
 
@@ -4446,11 +4487,11 @@ pipeline.
 ## DES-051: Team bundle activation (SETTLED)
 
 **Context**: The `punt-labs/team` submodule at `.punt-labs/ethos/`
-conflates two independent concerns: the generic gstack content that
+conflates two independent concerns: the generic starter content that
 ships with ethos (archetypes, pipelines, starter personalities) and
 the Punt Labs internal team registry (identities, roles,
 collaborations). A first-time user outside Punt Labs cannot adopt
-gstack without cloning a submodule whose identity content is wrong
+the starter content without cloning a submodule whose identity content is wrong
 for them. A user with a private team has no mechanism to switch the
 active team — the repo-local layer is a single submodule.
 
@@ -4462,7 +4503,7 @@ that uses the current submodule layout.
 **Decision**: Introduce **team bundles** — self-contained
 directories of ethos content keyed by a `bundle.yaml` manifest at
 their root. Bundles ship three ways: embedded in ethos and seeded
-to `~/.punt-labs/ethos/bundles/<name>` (gstack); added as git
+to `~/.punt-labs/ethos/bundles/<name>`; added as git
 submodules under `.punt-labs/ethos-bundles/<name>` (punt-labs,
 private teams); or authored locally as plain directories.
 
@@ -4477,7 +4518,7 @@ is byte-identical to the current two-layer implementation. A new
 
 **Reasoning**:
 
-- Separates generic ethos content (gstack) from team registries
+- Separates generic ethos content from team registries
   (punt-labs), so non-Punt-Labs users can adopt ethos without
   cloning the wrong submodule.
 - Config-driven activation is observable in `git diff`, portable
@@ -4494,7 +4535,7 @@ is byte-identical to the current two-layer implementation. A new
 
 **Rejected alternatives**:
 
-- **Symlink-based activation** (`active -> bundles/gstack`): not
+- **Symlink-based activation** (`active -> bundles/<name>`): not
   portable to Windows, breaks `go:embed` tests, produces no audit
   trail in git diffs, and risks drift between symlink and config.
 - **Replace the repo layer with the bundle**: breaks every repo
@@ -4518,9 +4559,9 @@ is byte-identical to the current two-layer implementation. A new
   `internal/role`, `internal/attribute`) gains a
   `NewLayeredStoreWithBundle(repoRoot, bundleRoot, globalRoot)`
   constructor alongside the existing two-argument form.
-- `internal/seed/` deploys the embedded gstack bundle to
-  `~/.punt-labs/ethos/bundles/gstack/` on `ethos seed`.
-- `punt-labs/team` keeps gstack content for one release with a
+- `internal/seed/` deploys each embedded bundle to
+  `~/.punt-labs/ethos/bundles/<name>/` on `ethos seed`.
+- `punt-labs/team` keeps the starter content for one release with a
   deprecation warning, then removes it after the migration ships.
 - Downstream consumers (Biff, Vox, Beadle) that read
   `~/.punt-labs/ethos/identities/` directly must be audited; any
@@ -6579,7 +6620,7 @@ Fix the contradiction as belt-and-suspenders, both parts shipped together:
 
 The uniform chain makes a global identity's resolved persona *content*
 bundle-dependent: `claude`'s `engineering` talent reads foundation's text
-in a foundation repo, gstack's in a gstack repo, and the global-seed copy
+in a foundation repo, another bundle's text where one is active, and the global-seed copy
 only with no bundle active. This is precisely the property the bug's
 symptom raised as questionable, and it is ratified: global-identity content
 follows the active bundle by design, and the global seed is load-bearing
@@ -6907,18 +6948,18 @@ unchanged.
 ## DES-064: Default team shape — human = CEO, claude = COO (SETTLED)
 
 **Status**: Settled. Operator-ratified 2026-07-25. Applies to every seeded
-bundle (`foundation`, `gstack`), the `sprint` seed team, `ethos setup`, and
+bundle, the `sprint` seed team, `ethos setup`, and
 `ethos team activate`.
 
 ### Problem
 
-Out of the box, every seeded team made the **architect** the apex: `foundation`
-and `gstack` both wired every specialist (implementer, reviewer, qa,
-security-reviewer, and — in gstack — product-lead) to `reports_to: architect`
+Out of the box, every seeded team made the **architect** the apex: the
+bundles wired every specialist (implementer, reviewer, qa,
+security-reviewer, and product-lead) to `reports_to: architect`
 (product-lead via `collaborates_with`), and the global `sprint` team did the
 same. There was no leadership layer. A real org is a human owner directing an
 agent that runs execution; the architect is a specialist role, not the org head.
-New users hit this immediately — activating `gstack` produced an org where they
+New users hit this immediately — activating a bundle produced an org where they
 had to hand-edit `.punt-labs/ethos/teams/` to put themselves (CEO) and `claude`
 (COO) on top and re-point every collaboration edge. The default modeled the
 wrong mental model (Norman: the system's structure should match the user's).
@@ -7062,6 +7103,17 @@ already tracks; an untracked file keeps today's no-clobber skip.
 - **Three-way merge** (unwarranted for content nobody hand-edits).
 - **A separate `ethos seed --upgrade` command** (splits the mental model; plain
   seed should do the right thing by default).
+
+### Amendments
+
+- **2026-09-19 (GH #525).** `ethos seed` repaired an untracked archetype whose
+  only difference from the shipped one was missing top-level keys. Superseded
+  2026-12-28 (PL-2714): the additive repair is removed.
+- **2026-12-28 (PL-2714).** `ethos seed` writes neither mission types nor
+  pipeline templates. The binary carries them; a name is looked up in the
+  repository, then the active bundle, then the binary, then
+  `~/.punt-labs/ethos/`. Seed removes the copies an earlier seed wrote that
+  still match the manifest hash, and keeps the rest.
 
 ## DES-066: Entity schema command — reflect-plus-overlay registry (SETTLED)
 
@@ -7604,7 +7656,7 @@ audience.
   tier C.
 - **`internal/enable/setup/ETHOS-SETUP.md`** (embed source, planned) —
   tier-C. Setup playbook: `ethos seed`, `ethos enable`, `ethos setup`,
-  bundle choices (foundation vs gstack), troubleshooting. Deposited
+  bundle choices, troubleshooting. Deposited
   alongside the guide but NOT `@`-imported. Referenced from the guide
   by relative path (`./ETHOS-SETUP.md`) once deposited, and by absolute
   GitHub URL for pre-enable discovery.
@@ -8058,22 +8110,9 @@ b.WriteString("  - baseline-ops\n")
 Every generated agent gets exactly `baseline-ops` and nothing else,
 regardless of which identity, role, team, or bundle it belongs to. The
 `internal/identity` struct has no `Skills` field. Bundle directories
-(`internal/seed/sidecar/bundles/foundation/`,
-`internal/seed/sidecar/bundles/gstack/`) carry no `skills/` subdirectory
-either. Bundles that would naturally want workflow skills (gstack's
-`ship`, `plan`, `design`, `review`, `qa`, `debug` — a direct mapping from
-the `garrytan/gstack` open-source project this bundle draws from) have no
-way to declare and deliver them.
-
-Research validated this is the missing piece: the source `garrytan/gstack`
-project (129K ⭐) is a Claude Code **skills package** first, with 35+
-skill directories each containing a `SKILL.md`. Users invoke `/ship`,
-`/plan-ceo-review`, `/qa` etc. directly. Ethos's gstack bundle borrowed
-the role names, tagline, and workflow spirit but discarded the skill
-mechanism entirely, delivering only identities + pipelines. The result:
-an ethos gstack consumer has no discoverable slash-command or preloaded-
-skill surface — they have to know the ethos mission-dispatch vocabulary
-to reach gstack workflows.
+(`internal/seed/sidecar/bundles/`) carry no `skills/` subdirectory
+either. A bundle that wants workflow skills has no way to declare and
+deliver them.
 
 Claude Code docs confirm skills work identically in the sub-agent
 interaction model ethos uses:
@@ -8100,10 +8139,9 @@ Concretely:
 2. **Bundle schema** may optionally carry a `default_skills` list applied
    additively to every identity in the bundle. Merged as a union with
    each identity's own `Skills`, then deduplicated — not an override.
-   Same slug-resolution rule. (A gstack identity whose own `Skills`
-   already lists `gstack-plan` and whose bundle `default_skills` also
-   lists `gstack-plan` gets one entry, not two, in the generated
-   frontmatter.)
+   Same slug-resolution rule. (An identity whose own `Skills`
+   already lists a slug that its bundle's `default_skills` also lists
+   gets one entry, not two, in the generated frontmatter.)
 3. **Bundle directories** may carry a `skills/<slug>/SKILL.md` subtree
    (same shape as sidecar top-level `skills/`). `ethos seed` deploys
    bundle-scoped skills to `~/.claude/skills/` alongside the sidecar
@@ -8112,23 +8150,14 @@ Concretely:
    with a computed slug list: `baseline-ops` (always) + identity's
    `Skills` + bundle's `default_skills`, deduplicated, deterministic
    order.
-5. **`gstack` bundle** ships six skills at
-   `internal/seed/sidecar/bundles/gstack/skills/`: `gstack-plan`,
-   `gstack-design`, `gstack-ship`, `gstack-review`, `gstack-qa`,
-   `gstack-debug`. Each is a distilled `SKILL.md` derived from the
-   corresponding `garrytan/gstack` skill (respecting MIT license,
-   attributing origin in the skill metadata). `default_skills` on the
-   bundle preloads the ones every gstack sub-agent benefits from
-   (`gstack-plan`, `gstack-ship`); role-specific skills preload only
-   where relevant (`gstack-qa` on the QA agent, etc.).
-6. **`foundation` bundle** ships no skills initially — foundation is the
+5. **`foundation` bundle** ships no skills initially — foundation is the
    minimal starter and stays minimal. Skill authoring for foundation is
    a follow-up if usage patterns warrant it.
 
 **Wire-cost consequences.** Skills are cheap per session:
 
 - Skill DESCRIPTIONS ride the per-session skill index (~200 B per skill).
-  A gstack consumer picks up ~1.2 KB of index cost for six skills.
+  Six skills cost ~1.2 KB of index.
 - Skill BODIES ride the wire ONLY when a sub-agent that preloads them is
   spawned, and only into that sub-agent's context. Main-loop payload
   does not grow by skill body bytes.
@@ -8153,8 +8182,7 @@ requires user vocabulary to invoke).
 - **Leave skills hardcoded to `baseline-ops`, deliver bundle workflows
   via pipelines only.** Rejected: pipelines require the user (or main
   Claude) to know the mission-dispatch vocabulary. Discoverability gap.
-  Original `garrytan/gstack` succeeds because skills are directly
-  invocable and self-describing; matching that UX matters.
+  Skills are directly invocable and self-describing.
 - **Deliver workflows as agent-file body prose in the generated
   `.claude/agents/*.md`.** Rejected: bloats per-session wire (agent
   bodies always ride the wire). Same content as skills but wire-costs
@@ -8184,9 +8212,11 @@ requires user vocabulary to invoke).
 **Implementation status.** Implementation shipped in PR #481 (stacked on
 PR #480, which introduced this ADR). `Identity.Skills`,
 `bundle.Manifest.DefaultSkills`, the generator merge, `ethos seed`'s
-bundle-skill deploy, and the gstack bundle's six skills all landed
-together; see `internal/hook/generate_agents.go`'s `mergeSkills` and
+and bundle-skill deploy all landed together; see `internal/hook/generate_agents.go`'s `mergeSkills` and
 `internal/seed/seed.go`'s `seedBundleSkills` for the mechanics.
+
+**Amendment.** No embedded bundle ships skills. The mechanism stands for
+bundles that carry their own.
 
 ---
 
@@ -12153,6 +12183,10 @@ error-swallow was the first). Fixed by deriving the list from
 seed` deploys from and the same pattern `checklistAgentNames` already
 uses a few functions below it in `doctor.go`.
 
+*Amendment 2026-12-28 (PL-2714):* `ethos seed` no longer deploys archetypes.
+The embedded files are `sidecar.Archetypes`, and they are read from the
+binary.
+
 **P3 — the two "real hook" tests in `TestHookInvocationObserved`
 asserted against independent literals instead of the spec's own
 fields**, so a wrong edit to `sealHookSpec`/`trailerHookSpec` would
@@ -14855,6 +14889,7 @@ What the implementation settled beyond the decision above. Each item is enforced
 - **Global audit import (step 2).** Every session audit the import succeeds on is deleted from the global store: the import is its redacted archive, and a session another checkout owns never reaches the importer.
 - **Messages.** `TestNoMessageTellsTheUserToRepair` and `TestMessagesStateOnlyWhatThisCodeDid` (`cmd/ethos`) fail a product message that tells the user to run a command or promises what a later run will do; messages state what ethos found or did.
 - **Shipped archetypes are the last resolution layer.** A contract loads by the rules its type carried when it was created: `mission.ArchetypeStore.LoadLayer` tries repo-local, global, then the archetypes compiled into the binary, and `validateContract` consults the embedded layer when no store resolves the type. A closed report mission with no `write_set` therefore loads on a host whose trees never seeded the report archetype, instead of fencing `round-decisions` on every run. `cmd/ethos` registers `seed.Archetypes` into `mission` at init, because `internal/seed` and `internal/mission` each have tests that import the other, so neither may import the other in production (`TestLoadReportContractWithoutWriteSetOnAHostWithoutTheArchetype`).
+  - *Amendment 2026-12-28 (PL-2714):* built-in archetypes are no longer the last layer and need no registration: `mission` reads `sidecar.Archetypes` itself. A name is looked up in the repository, then the active bundle, then the binary, then `~/.punt-labs/ethos/`, and `ethos seed` writes no archetypes.
 - **Legacy session files archive under their own date.** The repair's `sessionArchiveDir` builds the archive path from the legacy directory's own name; `audit.ArchiveDir` keeps its contract of preferring a session's existing directory, which the seal relies on, and would otherwise route a July file to a November directory and refuse it there as a collision (`TestRecordTreeTraceArchivesLegacySessionUnderItsOwnDate`).
 - **Every unresolvable condition is a residual.** A condition a step cannot change on a later run is recorded once in the stamp so the stamp lands, never deferred so the whole repair re-runs on each command: a global audit file a whole budget cannot finish (and a file that fails fast does not shield the next one from that rule), a roster the filesystem will not hand over, an undecodable live line, a file named like a chunk that is not one. A deferral is reserved for a condition that changes between runs: a busy lock, a budget spent on other files, a commit in progress.
 - **Acceptance.** `scripts/storage_acceptance.py` (`make check-storage`) runs the `upgrade` case over nine corpus snapshots from v3.11.0 to v4.22.1 (`scripts/legacy-corpus.sh`, test tooling that never ships) through the built binary, plus `audit_recovery` and the eight DES-079 cases; `cmd/coverage-check` holds `internal/autorepair` at 81.0 % and the suite at its baseline.

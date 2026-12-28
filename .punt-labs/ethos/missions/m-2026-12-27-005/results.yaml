@@ -1,0 +1,279 @@
+results:
+    - mission: m-2026-12-27-005
+      round: 1
+      created_at: "2026-12-27T18:37:17Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/ethos/ETHOS-SETUP.md
+          added: 1
+          removed: 3
+        - path: DESIGN.md
+          added: 28
+          removed: 50
+        - path: cmd/ethos/repo_only_subprocess_test.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/seed_test.go
+          added: 14
+          removed: 24
+        - path: cmd/ethos/setup.go
+          added: 0
+          removed: 1
+        - path: cmd/ethos/setup_journey_subprocess_test.go
+          added: 11
+          removed: 8
+        - path: cmd/ethos/setup_test.go
+          added: 42
+          removed: 18
+        - path: cmd/ethos/subprocess_test.go
+          added: 68
+          removed: 14
+        - path: cmd/ethos/team_bundle_test.go
+          added: 37
+          removed: 37
+        - path: docs/ETHOS-ROADMAP.md
+          added: 10
+          removed: 10
+        - path: docs/ETHOS-SETUP.md
+          added: 1
+          removed: 3
+        - path: docs/agent-guide.md
+          added: 21
+          removed: 30
+        - path: docs/archetypes-and-pipelines.md
+          added: 6
+          removed: 4
+        - path: docs/build-plan-bundles.md
+          added: 20
+          removed: 21
+        - path: docs/gstack-getting-started.md
+          added: 0
+          removed: 156
+        - path: docs/onboarding.md
+          added: 12
+          removed: 29
+        - path: docs/optimize-team.md
+          added: 3
+          removed: 4
+        - path: docs/prfaq-onboarding.md
+          added: 11
+          removed: 23
+        - path: docs/setup-consistency.md
+          added: 14
+          removed: 15
+        - path: docs/team-setup.md
+          added: 4
+          removed: 4
+        - path: docs/testing-roadmap.md
+          added: 1
+          removed: 1
+        - path: docs/testing-strategy.tex
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 1
+          removed: 1
+        - path: internal/bundle/resolve_test.go
+          added: 11
+          removed: 11
+        - path: internal/enable/permissions.go
+          added: 0
+          removed: 6
+        - path: internal/enable/setup/ETHOS-SETUP.md
+          added: 1
+          removed: 3
+        - path: internal/hook/generate_agents_test.go
+          added: 18
+          removed: 18
+        - path: internal/pluginskill/pluginskill.go
+          added: 0
+          removed: 6
+        - path: internal/pluginskill/pluginskill_test.go
+          added: 1
+          removed: 1
+        - path: internal/resolve/resolve_test.go
+          added: 3
+          removed: 3
+        - path: internal/role/sidecar_test.go
+          added: 2
+          removed: 2
+        - path: internal/schema/registry.go
+          added: 1
+          removed: 1
+        - path: internal/seed/embed.go
+          added: 1
+          removed: 1
+        - path: internal/seed/seed.go
+          added: 4
+          removed: 4
+        - path: internal/seed/seed_test.go
+          added: 35
+          removed: 55
+        - path: internal/seed/sidecar/bundles/gstack/bundle.yaml
+          added: 0
+          removed: 7
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-architect.yaml
+          added: 0
+          removed: 11
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-ceo.yaml
+          added: 0
+          removed: 3
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-coo.yaml
+          added: 0
+          removed: 7
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-implementer.yaml
+          added: 0
+          removed: 9
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-product.yaml
+          added: 0
+          removed: 9
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-qa.yaml
+          added: 0
+          removed: 9
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-reviewer.yaml
+          added: 0
+          removed: 9
+        - path: internal/seed/sidecar/bundles/gstack/identities/gstack-security.yaml
+          added: 0
+          removed: 8
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-architect.md
+          added: 0
+          removed: 36
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-implementer.md
+          added: 0
+          removed: 36
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-product.md
+          added: 0
+          removed: 37
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-qa.md
+          added: 0
+          removed: 36
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-reviewer.md
+          added: 0
+          removed: 34
+        - path: internal/seed/sidecar/bundles/gstack/personalities/gstack-security.md
+          added: 0
+          removed: 36
+        - path: internal/seed/sidecar/bundles/gstack/pipelines/gstack-debug.yaml
+          added: 0
+          removed: 56
+        - path: internal/seed/sidecar/bundles/gstack/pipelines/gstack-design.yaml
+          added: 0
+          removed: 75
+        - path: internal/seed/sidecar/bundles/gstack/pipelines/gstack-plan.yaml
+          added: 0
+          removed: 74
+        - path: internal/seed/sidecar/bundles/gstack/pipelines/gstack-review.yaml
+          added: 0
+          removed: 76
+        - path: internal/seed/sidecar/bundles/gstack/pipelines/gstack-ship.yaml
+          added: 0
+          removed: 91
+        - path: internal/seed/sidecar/bundles/gstack/roles/architect.yaml
+          added: 0
+          removed: 14
+        - path: internal/seed/sidecar/bundles/gstack/roles/ceo.yaml
+          added: 0
+          removed: 11
+        - path: internal/seed/sidecar/bundles/gstack/roles/coo.yaml
+          added: 0
+          removed: 12
+        - path: internal/seed/sidecar/bundles/gstack/roles/implementer.yaml
+          added: 0
+          removed: 15
+        - path: internal/seed/sidecar/bundles/gstack/roles/product-lead.yaml
+          added: 0
+          removed: 14
+        - path: internal/seed/sidecar/bundles/gstack/roles/qa-engineer.yaml
+          added: 0
+          removed: 14
+        - path: internal/seed/sidecar/bundles/gstack/roles/reviewer.yaml
+          added: 0
+          removed: 13
+        - path: internal/seed/sidecar/bundles/gstack/roles/security-reviewer.yaml
+          added: 0
+          removed: 13
+        - path: internal/seed/sidecar/bundles/gstack/talents/engineering.md
+          added: 0
+          removed: 26
+        - path: internal/seed/sidecar/bundles/gstack/talents/product-development.md
+          added: 0
+          removed: 29
+        - path: internal/seed/sidecar/bundles/gstack/teams/gstack.yaml
+          added: 0
+          removed: 42
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-builder.md
+          added: 0
+          removed: 27
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-decisive.md
+          added: 0
+          removed: 27
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-product.md
+          added: 0
+          removed: 24
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-reviewer.md
+          added: 0
+          removed: 23
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-security.md
+          added: 0
+          removed: 23
+        - path: internal/seed/sidecar/bundles/gstack/writing-styles/gstack-tester.md
+          added: 0
+          removed: 23
+        - path: internal/seed/sidecar/identities/README.md
+          added: 1
+          removed: 1
+        - path: internal/seed/sidecar/skills/README.md
+          added: 0
+          removed: 3
+        - path: plugin/skills/gstack-debug/SKILL.md
+          added: 0
+          removed: 58
+        - path: plugin/skills/gstack-design/SKILL.md
+          added: 0
+          removed: 59
+        - path: plugin/skills/gstack-plan/SKILL.md
+          added: 0
+          removed: 71
+        - path: plugin/skills/gstack-qa/SKILL.md
+          added: 0
+          removed: 61
+        - path: plugin/skills/gstack-review/SKILL.md
+          added: 0
+          removed: 59
+        - path: plugin/skills/gstack-ship/SKILL.md
+          added: 0
+          removed: 57
+        - path: plugin/skills/optimize-team/SKILL.md
+          added: 4
+          removed: 4
+        - path: prfaq.bib
+          added: 0
+          removed: 9
+        - path: prfaq.tex
+          added: 4
+          removed: 5
+        - path: scripts/opencode_test.py
+          added: 1
+          removed: 1
+        - path: tests/e2e/fixtures/ethos-self/.punt-labs/ethos/ETHOS-SETUP.md
+          added: 1
+          removed: 3
+        - path: tests/e2e/fixtures/ethos-self/docs/ETHOS-SETUP.md
+          added: 1
+          removed: 3
+      evidence:
+        - name: TestCLI_SeedShipsNoGstack failed before the removal (2e6fbce3) and passed after it
+          status: pass
+        - name: go test ./cmd/ethos and internal seed, pluginskill, schema, bundle, role, resolve, hook, enable (no race)
+          status: pass
+        - name: 'built binary: seed into an empty HOME, setup --help, mission pipeline list show no gstack'
+          status: pass
+        - name: make check is run by the leader, not claimed here
+          status: skip
+        - name: 'worker''s own make check exited 2 in coverage-check: TestSlowCleanScanDoesNotSpendTheArchivalBudget hit its deadline; alone with -race -count=3 it passed'
+          status: fail
+      open_questions:
+        - prfaq.pdf is tracked and outside the write set; prfaq.tex compiles but the PDF was not rebuilt

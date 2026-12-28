@@ -11,16 +11,10 @@ package plugincommand
 // development plugin's <name>-dev.md files are the same commands under the
 // ethos-dev: prefix and are not separate names.
 var commands = map[string]bool{
-	"disable":       true,
-	"enable":        true,
-	"ext":           true,
-	"identity":      true,
-	"personality":   true,
-	"role":          true,
-	"session":       true,
-	"talent":        true,
-	"team":          true,
-	"writing-style": true,
+	"disable":  true,
+	"enable":   true,
+	"pipeline": true,
+	"team":     true,
 }
 
 // Is reports whether name is a slash command ethos ships through its plugin.

@@ -161,10 +161,9 @@ encoding of all nine operator principles.
 | 9 | — | — | its reviewer | opus (hard-to-review domain) |
 | 9 | — | none | prune | — |
 
-The reference rosters the skill reads for "what seat maps to what work" are
-`.punt-labs/ethos/teams/engineering.yaml` (the full 20-seat team) and the
-`gstack` bundle's role-based pipeline. These are the superset the skill
-prunes *down* from, never a floor it adds *up* to.
+The reference roster the skill reads for "what seat maps to what work" is
+`.punt-labs/ethos/teams/engineering.yaml` (the full 20-seat team). It is the
+superset the skill prunes *down* from, never a floor it adds *up* to.
 
 ### How each operator principle is encoded
 

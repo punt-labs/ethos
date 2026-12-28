@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-27-017
+      round: 1
+      created_at: "2026-12-27T21:55:54Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: plugin/commands/pipeline.md
+          added: 50
+          removed: 0
+        - path: plugin/commands/pipeline-dev.md
+          added: 50
+          removed: 0
+      evidence:
+        - name: go test ./internal/plugincommand failed before the command existed (TestIs), passed after
+          status: pass
+        - name: go test ./internal/plugincommand ./internal/diagnostic ./test/...
+          status: pass
+        - name: 'markdownlint-cli2 on both command files, README.md and docs/agent-guide.md: 0 issues'
+          status: pass
+        - name: 'make check: not run, the leader runs it'
+          status: skip
+        - name: 'typing /ethos:pipeline in a live Claude Code session: not run'
+          status: skip
+      open_questions:
+        - internal/mcp/admin_removal_test.go fails with the two new files; it is outside both write sets and needs a grant
+      prose: |
+        Commit 25ff5539 on feat/pipeline-slash-command.

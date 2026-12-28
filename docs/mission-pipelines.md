@@ -39,42 +39,51 @@ connects to adjacent stages.
 | Scope | Path | Git-tracked? |
 |-------|------|-------------|
 | Repo pipelines | `.punt-labs/ethos/pipelines/<name>.yaml` | Yes |
-| Global pipelines | `~/.punt-labs/ethos/pipelines/<name>.yaml` | No |
+| Bundle pipelines | `<active bundle>/pipelines/<name>.yaml` | As the bundle is |
+| Built-in pipelines | compiled into the `ethos` binary | — |
+| Machine pipelines | `~/.punt-labs/ethos/pipelines/<name>.yaml` | No |
 
-Repo-local overrides global, same as every other layered store.
+The layers are searched in that order. The machine store supplies only
+names the binary does not ship: to change a shipped template, put a file of
+that name in the repository or a bundle. Under `resolution: repo-only` the
+machine store is not read.
 
 ### YAML Schema
 
 ```yaml
 # name must match the filename (without .yaml extension).
 # Lowercase, hyphenated.
-name: sprint
+name: feature
 
 # One-line summary for help text and pipeline list output.
-description: "Design, implement, and test a feature"
+description: "Specify, implement, and demonstrate a feature"
+
+# The situation the template fits, and what a run ends in.
+when: "A small feature that needs a written specification first"
+ends_with: "A demonstrated change"
 
 # Ordered list of stages. Execution proceeds left to right.
 # Each stage becomes a mission when the pipeline is instantiated.
 stages:
-  - name: design
-    archetype: design
+  - name: spec
+    archetype: write
     write_set:
       - "docs/{feature}.md"
+    context: "Specify {feature}"
     worker: mdm
 
   - name: implement
     archetype: implement
     write_set:
       - "internal/{feature}/"
+    context: "Implement docs/{feature}.md"
     worker: bwk
-    # inputs_from names the stage whose result feeds this stage's
-    # inputs.files. When omitted, the stage has no automatic inputs.
-    inputs_from: design
+    # inputs_from names the upstream stage this one depends on.
+    inputs_from: spec
 
-  - name: test
-    archetype: test
-    write_set:
-      - "internal/{feature}/"
+  - name: demo
+    archetype: demo
+    context: "Run {feature} through its real entry point"
     worker: bwk
     inputs_from: implement
 ```
@@ -85,116 +94,85 @@ stages:
 |-------|----------|-------------|
 | `name` | yes | Pipeline name, matches filename |
 | `description` | yes | One-line summary |
-| `stages` | yes | Ordered list, at least 2 entries |
+| `when` | no | The situation the template fits |
+| `ends_with` | no | What a run ends in |
+| `stages` | yes | Ordered list, at least 1 entry |
 | `stages[].name` | yes | Stage label, unique within the pipeline |
 | `stages[].archetype` | yes | Archetype name (must exist in the archetype store) |
-| `stages[].write_set` | no | Write set template; `{feature}` is expanded at instantiation |
-| `stages[].worker` | no | Default worker handle; leader can override at instantiation |
-| `stages[].inputs_from` | no | Name of the upstream stage whose result feeds this stage |
-| `stages[].evaluator` | no | Default evaluator handle; leader can override |
+| `stages[].description` | no | One-line stage label |
+| `stages[].write_set` | no | Write set template; `{key}` is expanded at instantiation |
+| `stages[].worker` | no | Default worker handle; `--stage-worker` overrides it |
+| `stages[].inputs_from` | no | Name of the upstream stage this stage depends on |
+| `stages[].evaluator` | no | Default evaluator handle; `--stage-evaluator` overrides it |
 | `stages[].budget` | no | Override for the archetype's budget default |
-| `stages[].success_criteria` | no | Stage-specific criteria; merged with archetype defaults |
+| `stages[].success_criteria` | no | Stage-specific criteria |
 | `stages[].context` | no | Stage-specific context template |
 
 ### Template Variables
 
-Write set entries and context strings may contain `{feature}` (or
-any `{key}`) placeholders. The leader supplies values at
-instantiation time:
+Write set entries, context strings and success criteria may contain
+`{feature}` (or any `{key}`) placeholders. The leader supplies values
+at instantiation time:
 
 ```bash
-ethos mission pipeline instantiate sprint --var feature=walk-diff
+ethos mission pipeline instantiate feature --var feature=walk-diff \
+  --leader claude --evaluator djb
 ```
 
 This creates one mission per stage, expanding `{feature}` to
-`walk-diff` in every write set entry and context string. The
-missions share a `pipeline` field and carry `depends_on` edges
-matching the `inputs_from` declarations.
+`walk-diff`. The missions share a `pipeline` field and carry
+`depends_on` edges matching the `inputs_from` declarations.
 
-## Pipeline Selection
+## Pipeline Templates
 
-The `ethos mission lint` H10 heuristic recommends a pipeline
-template based on the contract's context and write set. Detection
-is nature-based, with a size-based fallback.
+Pick the template whose `when` line fits the situation.
 
-### Decision Tree
-
-```text
-Contract context and write_set
-  |
-  +--> mentions "prfaq", "pr/faq", "working backwards",
-  |    "product validation" AND write_set non-empty?
-  |      yes --> product (6 stages)
-  |
-  +--> mentions "z-spec", "zspec", "formal spec", "model check",
-  |    "invariant", "state machine"?
-  |      yes --> formal (7 stages)
-  |
-  +--> mentions "cause of error", "recurring bug",
-  |    "data corruption", "fixed before", "postmortem"?
-  |      yes --> coe (5 stages)
-  |
-  +--> ALL write_set entries match doc patterns
-  |    (*.md, *.tex, docs/*, *.pdf)?
-  |      yes --> docs (2 stages)
-  |
-  +--> mentions "test gap"?
-  |      yes --> coverage (3 stages)
-  |
-  +--> size fallback:
-       11+ files or multi-repo  --> full (9 stages)
-       4+ files or 3+ criteria  --> standard (5 stages)
-       1-3 files, 1-2 criteria  --> quick (2 stages)
-```
-
-Nature-based rules are evaluated in priority order. The first match
-wins. Size-based fallback fires only when no nature rule matches.
-
-### Template Summary
-
-| Template | Stages | When to use |
-|----------|--------|-------------|
-| quick | implement, review (2) | Well-understood, small changes |
-| standard | design, implement, test, review, document (5) | Default feature work |
-| full | prfaq, spec, design, implement, test, coverage, review, document, retro (9) | Large/cross-cutting/ambiguous |
-| product | prfaq, design, implement, test, review, document (6) | New user-facing features |
-| formal | spec, design, implement, test, coverage, review, document (7) | Stateful systems, protocols |
-| docs | design, review (2) | Docs-only changes |
-| coe | investigate, root-cause, test, fix, document (5) | Recurring bugs, incidents |
-| coverage | measure, test, verify (3) | Targeted coverage improvement |
+| Template | Stages | When to use | Ends with |
+|----------|--------|-------------|-----------|
+| conceive | research, prfaq, critique, decide, revise, land, tracker (7) | A new product or feature idea that nobody has decided to pursue | A PR/FAQ ruled on and merged, and issues for what was approved |
+| groom | enumerate, assess, decide, tracker (4) | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
+| shape | story, decide, tracker (3) | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |
+| prototype | prototype, critique, decide, tracker (4) | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
+| design | design, critique, decide, revise, land, tracker (6) | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
+| spike | question, investigate, tracker (3) | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
+| iterate | close, propose, decide, split, tracker (5) | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| build | open, implement, review, fix, demo, pr, land (7) | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
+| diagnose | open, investigate, implement, review, fix, demo, pr, land (8) | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
+| document | open, write, review, fix, pr, land (6) | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
+| accept | evidence, decide, tracker (3) | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
+| release | scope, notes, decide, release, tracker (5) | Merged work is ready to publish as a version | A published release and its issues closed |
 
 ## How Stages Connect
 
-The connection between stages is the result artifact. This is the
-pipe. No special runtime machinery -- just the existing `Result`
-type and the existing `inputs` field on `Contract`.
+Each stage's `context` says where to read what earlier stages left:
+
+- a committed document named by `{target}`;
+- a file under `.tmp/{feature}/`, in the same checkout;
+- an earlier mission's result, read with `ethos mission results <id>`.
 
 ```text
-Stage 1 (design)
-  result: { verdict: pass, files_changed: [docs/walk-diff.md] }
-      |
-      | leader reads result, scaffolds next contract
-      v
-Stage 2 (implement)
-  inputs.files: [docs/walk-diff.md]       <- from stage 1 result
-  result: { verdict: pass, files_changed: [internal/walk-diff/diff.go, ...] }
+Stage 1 (design)    writes docs/walk-diff.md
       |
       v
-Stage 3 (test)
-  inputs.files: [internal/walk-diff/diff.go, ...]  <- from stage 2 result
+Stage 2 (critique)  reads it, writes .tmp/walk-diff/critique.md
+      |
+      v
+Stage 3 (decide)    a person rules; the result records the ruling
+      |
+      v
+Stage 4 (revise)    reads the ruling and the critique
 ```
 
 The leader (or daemon) performs the connection:
 
-1. Wait for stage N to reach a terminal status
-2. Read stage N's result via `ethos mission show <id> --json`
-3. Extract `files_changed[].path` from the result
-4. Populate stage N+1's `inputs.files` with those paths
-5. Advance stage N+1 to `open` status (or create it if deferred)
+1. Wait for stage N to close with a pass.
+2. Merge stage N's work into the run's branch.
+3. Start stage N+1's worker.
 
-This is explicit. The leader sees the data flowing between stages
-and can inspect, modify, or halt the pipeline at any point. No
-implicit wiring, no hidden state.
+A stage checks with `ethos mission show` that the mission it depends on
+closed with a pass, and stops if it did not. The leader sees the data
+flowing between stages and can inspect, modify or halt the pipeline at
+any point.
 
 ## Contract Fields
 
@@ -225,33 +203,32 @@ and block stages at execution time.
 ### Instantiation
 
 ```bash
-ethos mission pipeline instantiate sprint \
-  --var feature=walk-diff \
-  --leader claude \
-  --evaluator bwk
+ethos mission pipeline instantiate design \
+  --var feature=walk-diff --var target=docs/walk-diff.md \
+  --leader claude --worker bwk --evaluator djb
 ```
 
-This reads `sprint.yaml`, expands templates, and creates one mission
+This reads `design.yaml`, expands templates, and creates one mission
 per stage. The pipeline identifier is generated from the pipeline
-name and date: `sprint-walk-diff-2026-04-12`. Each mission carries
-this value in its `pipeline` field.
+name, the date and six hex digits: `design-2026-04-12-a3f901`. Each
+mission carries this value in its `pipeline` field.
 
 Stage ordering maps to `depends_on`:
 
 ```text
-design    -> (no dependency)
-implement -> depends_on: [m-2026-04-12-030]   (the design mission)
-test      -> depends_on: [m-2026-04-12-031]   (the implement mission)
+design   -> (no dependency)
+critique -> depends_on: [m-2026-04-12-030]   (the design mission)
+decide   -> depends_on: [m-2026-04-12-031]   (the critique mission)
 ```
 
 ### Query
 
 ```bash
 # List all missions in a pipeline
-ethos mission list --pipeline sprint-walk-diff-2026-04-12
+ethos mission list --pipeline design-2026-04-12-a3f901
 
 # JSON output for scripting
-ethos mission list --pipeline sprint-walk-diff-2026-04-12 --json
+ethos mission list --pipeline design-2026-04-12-a3f901 --json
 ```
 
 The `--pipeline` filter returns missions ordered by their
@@ -259,13 +236,11 @@ dependency chain, with status, type, and current round.
 
 ### Advancement
 
-The leader advances the pipeline by connecting results to inputs.
-When stage N closes:
+When stage N closes with a pass:
 
-1. Leader reads `ethos mission show <stage-N-id> --json`
-2. Extracts `results[].files_changed` paths
-3. Updates stage N+1's inputs (or creates stage N+1 if deferred)
-4. Worker begins stage N+1
+1. Leader reads `ethos mission results <stage-N-id>`
+2. Leader merges stage N's work into the run's branch
+3. Leader claims stage N+1's mission and spawns its worker
 
 Beadle automates this for daemon-driven pipelines: it watches for
 mission close events and triggers the next stage's worker.
@@ -298,14 +273,14 @@ separately:
 
 ```bash
 # See pipeline status at a glance
-ethos mission list --pipeline sprint-walk-diff-2026-04-12
+ethos mission list --pipeline design-2026-04-12-a3f901
 ```
 
 ```text
-Pipeline: sprint-walk-diff-2026-04-12  (in progress)
+Pipeline: design-2026-04-12-a3f901  (in progress)
   1. design     m-2026-04-12-030  closed   round 2/2  pass
-  2. implement  m-2026-04-12-031  open     round 1/3  ---
-  3. test       m-2026-04-12-032  open     round 0/2  ---
+  2. critique   m-2026-04-12-031  open     round 1/1  ---
+  3. decide     m-2026-04-12-032  open     round 0/2  ---
 ```
 
 ### No Automatic Retry
@@ -321,181 +296,45 @@ Each event includes a `pipeline` field in `details` when the mission
 belongs to a pipeline.
 
 ```json
-{"ts":"2026-04-12T09:00:00Z","event":"create","actor":"claude","details":{"pipeline":"sprint-walk-diff-2026-04-12","stage":"design","depends_on":[]}}
-{"ts":"2026-04-12T09:30:00Z","event":"close","actor":"claude","details":{"pipeline":"sprint-walk-diff-2026-04-12","stage":"design","verdict":"pass"}}
-```
-
-Stage advancement (when the leader connects stage N's output to
-stage N+1's input) is logged as an `advance` event on the
-downstream mission:
-
-```json
-{"ts":"2026-04-12T09:31:00Z","event":"advance","actor":"claude","details":{"pipeline":"sprint-walk-diff-2026-04-12","stage":"implement","inputs_from":"design","inputs_files":["docs/walk-diff.md"]}}
+{"ts":"2026-04-12T09:00:00Z","event":"create","actor":"claude","details":{"pipeline":"design-2026-04-12-a3f901","stage":"design","depends_on":[]}}
+{"ts":"2026-04-12T09:30:00Z","event":"close","actor":"claude","details":{"pipeline":"design-2026-04-12-a3f901","stage":"design","verdict":"pass"}}
 ```
 
 These events allow reconstruction of the full pipeline execution
 history from the individual mission logs.
 
-## Worked Example: Sprint Pipeline
+## Worked Example: Design Pipeline
 
-A feature lifecycle: design the doc, implement the code, test it.
+A technical design: write it, critique it, rule on it, merge it and
+create the issues that build it.
 
-### Pipeline Declaration
+### Stages
 
-```yaml
-# .punt-labs/ethos/pipelines/sprint.yaml
-name: sprint
-description: "Design, implement, and test a feature"
-
-stages:
-  - name: design
-    archetype: design
-    write_set:
-      - "docs/{feature}.md"
-    worker: mdm
-    success_criteria:
-      - "Design doc covers problem, decision, and migration path"
-      - "Before/after showing user-visible change"
-
-  - name: implement
-    archetype: implement
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: design
-    success_criteria:
-      - "All design decisions from the doc are implemented"
-      - "make check passes"
-
-  - name: test
-    archetype: test
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: implement
-    success_criteria:
-      - "Integration tests cover the new behavior"
-      - "Coverage does not decrease"
-```
+| Stage | Archetype | Write set | What it does |
+|-------|-----------|-----------|--------------|
+| design | write | `{target}` | Write the decision record or specification |
+| critique | review | `.tmp/{feature}/critique.md` | Review the design against the code |
+| decide | decide | none | A person rules: accept, accept with changes, revise or reject |
+| revise | write | `{target}` | Apply the ruling and record status, person and date |
+| land | git | `{target}` | Commit and merge the approved design |
+| tracker | tracker | none | Create the issues that build it |
 
 ### Instantiation
 
 ```bash
-$ ethos mission pipeline instantiate sprint \
-    --var feature=walk-diff \
-    --leader claude \
-    --evaluator bwk
-
-Created pipeline sprint-walk-diff-2026-04-12:
-  design     m-2026-04-12-030  open  (no dependencies)
-  implement  m-2026-04-12-031  open  depends_on: [m-2026-04-12-030]
-  test       m-2026-04-12-032  open  depends_on: [m-2026-04-12-031]
+ethos mission pipeline instantiate design \
+  --var feature=walk-diff --var target=docs/walk-diff.md \
+  --leader claude --worker bwk --evaluator djb
 ```
 
-### Generated Contracts
-
-Stage 1 (design):
-
-```yaml
-mission_id: m-2026-04-12-030
-type: design
-pipeline: sprint-walk-diff-2026-04-12
-leader: claude
-worker: mdm
-evaluator:
-  handle: bwk
-write_set:
-  - docs/walk-diff.md
-success_criteria:
-  - "Design doc covers problem, decision, and migration path"
-  - "Before/after showing user-visible change"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-Stage 2 (implement):
-
-```yaml
-mission_id: m-2026-04-12-031
-type: implement
-pipeline: sprint-walk-diff-2026-04-12
-depends_on:
-  - m-2026-04-12-030
-leader: claude
-worker: bwk
-evaluator:
-  handle: bwk
-inputs:
-  files:
-    # populated when design stage closes:
-    # - docs/walk-diff.md
-write_set:
-  - internal/walk-diff/
-success_criteria:
-  - "All design decisions from the doc are implemented"
-  - "make check passes"
-budget:
-  rounds: 3
-  reflection_after_each: true
-```
-
-Stage 3 (test):
-
-```yaml
-mission_id: m-2026-04-12-032
-type: test
-pipeline: sprint-walk-diff-2026-04-12
-depends_on:
-  - m-2026-04-12-031
-leader: claude
-worker: bwk
-evaluator:
-  handle: bwk
-inputs:
-  files:
-    # populated when implement stage closes
-write_set:
-  - internal/walk-diff/
-success_criteria:
-  - "Integration tests cover the new behavior"
-  - "Coverage does not decrease"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-### Execution Flow
-
-```text
-1. Leader creates pipeline. Three missions exist, stages 2-3 blocked.
-
-2. Worker mdm executes design stage.
-   Result: { verdict: pass, files_changed: [docs/walk-diff.md] }
-
-3. Leader reads design result, populates implement inputs:
-   inputs.files: [docs/walk-diff.md]
-   Worker bwk begins implement stage.
-
-4. Worker bwk produces code.
-   Result: { verdict: pass, files_changed: [internal/walk-diff/diff.go,
-             internal/walk-diff/diff_test.go] }
-
-5. Leader reads implement result, populates test inputs:
-   inputs.files: [internal/walk-diff/diff.go, internal/walk-diff/diff_test.go]
-   Worker bwk begins test stage.
-
-6. Worker bwk writes integration tests.
-   Result: { verdict: pass, files_changed: [internal/walk-diff/diff_integration_test.go] }
-
-7. All stages closed. Pipeline complete.
-```
+The pipeline ID is the template name, the date and six hex digits, such
+as `design-2026-04-12-a3f901`.
 
 ## Worked Example: Beadle Email Pipeline
 
 Beadle schedules a meeting by email: check the calendar, find
-a free slot, reserve it, notify participants. Four stages, each
-a different archetype.
+a free slot, reserve it, notify participants. This is a custom
+pipeline, built from shipped archetypes.
 
 ### Pipeline Declaration
 
@@ -506,16 +345,20 @@ description: "Check calendar, find slot, reserve, and notify"
 
 stages:
   - name: check-schedule
-    archetype: report
+    archetype: task
     worker: beadle
+    write_set:
+      - ".tmp/calendar/{meeting_id}-availability.md"
     context: "Read {organizer}'s calendar for {date_range}"
     success_criteria:
       - "Calendar availability retrieved for the date range"
 
   - name: find-slot
-    archetype: report
+    archetype: task
     worker: beadle
     inputs_from: check-schedule
+    write_set:
+      - ".tmp/calendar/{meeting_id}-slot.md"
     context: "Find a {duration} slot when all participants are free"
     success_criteria:
       - "At least one viable slot identified"
@@ -547,440 +390,60 @@ stages:
 ### Instantiation
 
 ```bash
-$ ethos mission pipeline instantiate schedule-meeting \
-    --var organizer=jim \
-    --var date_range=2026-04-14..2026-04-18 \
-    --var duration=30m \
-    --var meeting_id=standup-q2 \
-    --leader beadle \
-    --evaluator claude
-
-Created pipeline schedule-meeting-standup-q2-2026-04-12:
-  check-schedule  m-2026-04-12-040  open  (no dependencies)
-  find-slot       m-2026-04-12-041  open  depends_on: [m-2026-04-12-040]
-  reserve         m-2026-04-12-042  open  depends_on: [m-2026-04-12-041]
-  notify          m-2026-04-12-043  open  depends_on: [m-2026-04-12-042]
+ethos mission pipeline instantiate schedule-meeting \
+  --var organizer=jim \
+  --var date_range=2026-04-14..2026-04-18 \
+  --var duration=30m \
+  --var meeting_id=standup-q2 \
+  --leader beadle \
+  --evaluator claude
 ```
 
-### Generated Contracts
+Four missions are created, each depending on the one before. Beadle
+starts each stage when its dependency closes, and replies to the
+original email when all have closed.
 
-Stage 1 (check-schedule):
+## Worked Example: Conceive Pipeline
 
-```yaml
-mission_id: m-2026-04-12-040
-type: report
-pipeline: schedule-meeting-standup-q2-2026-04-12
-leader: beadle
-worker: beadle
-evaluator:
-  handle: claude
-context: "Read jim's calendar for 2026-04-14..2026-04-18"
-success_criteria:
-  - "Calendar availability retrieved for the date range"
-budget:
-  rounds: 1
-  reflection_after_each: true
-```
-
-Stage 2 (find-slot):
-
-```yaml
-mission_id: m-2026-04-12-041
-type: report
-pipeline: schedule-meeting-standup-q2-2026-04-12
-depends_on:
-  - m-2026-04-12-040
-leader: beadle
-worker: beadle
-evaluator:
-  handle: claude
-context: "Find a 30m slot when all participants are free"
-success_criteria:
-  - "At least one viable slot identified"
-  - "All participant conflicts checked"
-budget:
-  rounds: 1
-  reflection_after_each: true
-```
-
-Stage 3 (reserve):
-
-```yaml
-mission_id: m-2026-04-12-042
-type: task
-pipeline: schedule-meeting-standup-q2-2026-04-12
-depends_on:
-  - m-2026-04-12-041
-leader: beadle
-worker: beadle
-evaluator:
-  handle: claude
-write_set:
-  - ".tmp/calendar/standup-q2.ics"
-context: "Reserve the chosen slot on jim's calendar"
-success_criteria:
-  - "Calendar event created"
-  - "ICS file written with correct attendees and time"
-budget:
-  rounds: 3
-  reflection_after_each: true
-```
-
-Stage 4 (notify):
-
-```yaml
-mission_id: m-2026-04-12-043
-type: task
-pipeline: schedule-meeting-standup-q2-2026-04-12
-depends_on:
-  - m-2026-04-12-042
-leader: beadle
-worker: beadle
-evaluator:
-  handle: claude
-write_set:
-  - ".tmp/email/standup-q2-invite.eml"
-context: "Send meeting invitation to all participants"
-success_criteria:
-  - "Invitation email sent to each participant"
-  - "Email contains correct time, location, and agenda"
-budget:
-  rounds: 3
-  reflection_after_each: true
-```
-
-### Execution Flow
-
-```text
-1. Beadle daemon creates pipeline from inbound email trigger.
-
-2. check-schedule executes (report archetype, read-only).
-   Result: { verdict: pass, evidence: [{name: "calendar-api", status: "pass"}] }
-   Result artifact contains availability data.
-
-3. Beadle reads result, populates find-slot inputs.
-   find-slot executes (report archetype, read-only).
-   Result: { verdict: pass, evidence: [{name: "slot-search", status: "pass"}] }
-   Result artifact identifies Tuesday 10:00-10:30.
-
-4. Beadle reads result, populates reserve inputs.
-   reserve executes (task archetype, writes ICS file).
-   Result: { verdict: pass, files_changed: [.tmp/calendar/standup-q2.ics] }
-
-5. Beadle reads result, populates notify inputs.
-   notify executes (task archetype, sends email).
-   Result: { verdict: pass, files_changed: [.tmp/email/standup-q2-invite.eml] }
-
-6. All stages closed. Pipeline complete.
-   Beadle replies to the original email: "Meeting scheduled."
-```
-
-## Worked Example: Product Pipeline
-
-A new user-facing feature: Working Backwards before engineering.
+A new product or feature idea: Working Backwards before engineering.
 The PR/FAQ forces product thinking before a line of code is written.
 
-### Pipeline Declaration
-
-```yaml
-# .punt-labs/ethos/pipelines/product.yaml
-name: product
-description: "New feature with product validation — Working Backwards before engineering"
-
-stages:
-  - name: prfaq
-    archetype: design
-    description: "Working Backwards — press release, FAQs, meeting personas"
-    worker: claude
-    success_criteria:
-      - "Press release is one page, customer-facing"
-      - "External FAQ answers 'why now' and 'what if it fails'"
-      - "Internal FAQ covers cost, timeline, and dependencies"
-
-  - name: design
-    archetype: design
-    description: "Produce the technical design document"
-    worker: mdm
-    inputs_from: prfaq
-    success_criteria:
-      - "Design doc covers problem, decision, and migration path"
-      - "Before/after showing user-visible change"
-
-  - name: implement
-    archetype: implement
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: design
-    success_criteria:
-      - "All design decisions from the doc are implemented"
-      - "make check passes"
-
-  - name: test
-    archetype: test
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: implement
-    success_criteria:
-      - "Integration tests cover the new behavior"
-      - "Coverage does not decrease"
-
-  - name: review
-    archetype: review
-    worker: djb
-    inputs_from: test
-    success_criteria:
-      - "No HIGH or MEDIUM findings"
-
-  - name: document
-    archetype: design
-    write_set:
-      - "DESIGN.md"
-      - "README.md"
-      - "CHANGELOG.md"
-    worker: mdm
-    inputs_from: review
-    success_criteria:
-      - "DESIGN.md has ADR for key decisions"
-      - "README documents new user-facing behavior"
-```
-
-### Instantiation
+| Stage | Archetype | Write set | What it does |
+|-------|-----------|-----------|--------------|
+| research | investigate | `{target}` | Gather evidence on the users and the problem |
+| prfaq | write | `{target}` | Write the PR/FAQ above the evidence |
+| critique | review | `.tmp/{feature}/critique.md` | Review the PR/FAQ |
+| decide | decide | none | A person rules: pursue, narrow, revise or stop |
+| revise | write | `{target}` | Apply the ruling |
+| land | git | `{target}` | Merge the approved PR/FAQ |
+| tracker | tracker | none | Create issues for what was approved |
 
 ```bash
-$ ethos mission pipeline instantiate product \
-    --var feature=auto-suggest \
-    --leader claude \
-    --evaluator bwk
-
-Created pipeline product-auto-suggest-2026-04-12:
-  prfaq      m-2026-04-12-050  open  (no dependencies)
-  design     m-2026-04-12-051  open  depends_on: [m-2026-04-12-050]
-  implement  m-2026-04-12-052  open  depends_on: [m-2026-04-12-051]
-  test       m-2026-04-12-053  open  depends_on: [m-2026-04-12-052]
-  review     m-2026-04-12-054  open  depends_on: [m-2026-04-12-053]
-  document   m-2026-04-12-055  open  depends_on: [m-2026-04-12-054]
+ethos mission pipeline instantiate conceive \
+  --var feature=auto-suggest --var target=docs/auto-suggest-prfaq.md \
+  --leader claude --worker bwk --evaluator djb
 ```
 
-### Generated Contracts
+## Worked Example: Diagnose Pipeline
 
-Stage 1 (prfaq):
+A bug whose cause is unknown. The pipeline forces investigation before
+fixing, and a demonstration before merging.
 
-```yaml
-mission_id: m-2026-04-12-050
-type: design
-pipeline: product-auto-suggest-2026-04-12
-leader: claude
-worker: claude
-evaluator:
-  handle: bwk
-success_criteria:
-  - "Press release is one page, customer-facing"
-  - "External FAQ answers 'why now' and 'what if it fails'"
-  - "Internal FAQ covers cost, timeline, and dependencies"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-Stage 2 (design):
-
-```yaml
-mission_id: m-2026-04-12-051
-type: design
-pipeline: product-auto-suggest-2026-04-12
-depends_on:
-  - m-2026-04-12-050
-leader: claude
-worker: mdm
-evaluator:
-  handle: bwk
-inputs:
-  files:
-    # populated when prfaq stage closes
-write_set:
-  - docs/auto-suggest.md
-success_criteria:
-  - "Design doc covers problem, decision, and migration path"
-  - "Before/after showing user-visible change"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-### Execution Flow
-
-```text
-1. Leader creates pipeline. Six missions exist, stages 2-6 blocked.
-
-2. Worker claude executes prfaq stage (Working Backwards).
-   Result: { verdict: pass, files_changed: [docs/auto-suggest-prfaq.md] }
-
-3. Leader reads prfaq result, populates design inputs:
-   inputs.files: [docs/auto-suggest-prfaq.md]
-   Worker mdm begins design stage.
-
-4. Worker mdm produces design doc.
-   Result: { verdict: pass, files_changed: [docs/auto-suggest.md] }
-
-5. Leader reads design result, populates implement inputs.
-   Worker bwk writes the code.
-
-6. Worker bwk writes tests. Worker djb reviews. Worker mdm documents.
-
-7. All stages closed. Pipeline complete.
-```
-
-## Worked Example: COE Pipeline
-
-A recurring bug: the same class of failure has appeared before.
-The COE pipeline forces investigation before fixing, and
-documentation before closing.
-
-### Pipeline Declaration
-
-```yaml
-# .punt-labs/ethos/pipelines/coe.yaml
-name: coe
-description: "Cause of Error investigation — recurring bugs, data corruption, incidents"
-
-stages:
-  - name: investigate
-    archetype: report
-    description: "Reproduce the issue, gather data, build a timeline"
-    worker: bwk
-    success_criteria:
-      - "Issue reproduced with steps"
-      - "Timeline of when the bug first appeared"
-      - "Data gathered: logs, stack traces, git blame"
-
-  - name: root-cause
-    archetype: report
-    description: "Analyze data, determine root cause with evidence"
-    worker: bwk
-    inputs_from: investigate
-    success_criteria:
-      - "Root cause identified with evidence, not theory"
-      - "Equivalence class enumerated — all siblings found"
-
-  - name: test
-    archetype: test
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: root-cause
-    success_criteria:
-      - "Regression test fails on the unfixed code, failing output recorded"
-      - "Siblings in the equivalence class listed"
-
-  - name: fix
-    archetype: implement
-    write_set:
-      - "internal/{feature}/"
-    worker: bwk
-    inputs_from: test
-    success_criteria:
-      - "Fix addresses root cause, not symptom"
-      - "Regression test passes with the fix, passing output recorded"
-      - "All siblings in equivalence class fixed"
-
-  - name: document
-    archetype: design
-    write_set:
-      - "docs/coe-{feature}.md"
-    worker: mdm
-    inputs_from: fix
-    success_criteria:
-      - "COE doc has: timeline, root cause, fix, prevention"
-      - "Linked to the PR that ships the fix"
-```
-
-### Instantiation
+| Stage | Archetype | Write set | What it does |
+|-------|-----------|-----------|--------------|
+| open | git | none | Claim the issue and open the branch |
+| investigate | investigate | `.tmp/{feature}/cause.md` | Reproduce the bug, find the cause, list siblings |
+| implement | implement | `{target}` | Write a failing regression test, then fix |
+| review | review | `.tmp/{feature}/review.md` | Review the change |
+| fix | implement | `{target}` | Fix what the review found |
+| demo | demo | none | Run the change through its real entry point |
+| pr | git | `{target}` | Open the pull request and clear its review |
+| land | git | none | Merge, verify, record the cause and close the issue |
 
 ```bash
-$ ethos mission pipeline instantiate coe \
-    --var feature=stale-cache \
-    --leader claude \
-    --evaluator djb
-
-Created pipeline coe-stale-cache-2026-04-12:
-  investigate  m-2026-04-12-060  open  (no dependencies)
-  root-cause   m-2026-04-12-061  open  depends_on: [m-2026-04-12-060]
-  test         m-2026-04-12-062  open  depends_on: [m-2026-04-12-061]
-  fix          m-2026-04-12-063  open  depends_on: [m-2026-04-12-062]
-  document     m-2026-04-12-064  open  depends_on: [m-2026-04-12-063]
-```
-
-### Generated Contracts
-
-Stage 1 (investigate):
-
-```yaml
-mission_id: m-2026-04-12-060
-type: report
-pipeline: coe-stale-cache-2026-04-12
-leader: claude
-worker: bwk
-evaluator:
-  handle: djb
-success_criteria:
-  - "Issue reproduced with steps"
-  - "Timeline of when the bug first appeared"
-  - "Data gathered: logs, stack traces, git blame"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-Stage 2 (root-cause):
-
-```yaml
-mission_id: m-2026-04-12-061
-type: report
-pipeline: coe-stale-cache-2026-04-12
-depends_on:
-  - m-2026-04-12-060
-leader: claude
-worker: bwk
-evaluator:
-  handle: djb
-inputs:
-  files:
-    # populated when investigate stage closes
-success_criteria:
-  - "Root cause identified with evidence, not theory"
-  - "Equivalence class enumerated — all siblings found"
-budget:
-  rounds: 2
-  reflection_after_each: true
-```
-
-### Execution Flow
-
-```text
-1. Leader creates pipeline. Five missions exist, stages 2-5 blocked.
-
-2. Worker bwk executes investigate stage (report archetype, read-only).
-   Result: { verdict: pass, evidence: [{name: "reproduction", status: "pass"},
-             {name: "timeline", status: "pass"}] }
-
-3. Leader reads investigation result, populates root-cause inputs.
-   Worker bwk analyzes the data.
-   Result: { verdict: pass, evidence: [{name: "root-cause-proof", status: "pass"},
-             {name: "sibling-scan", status: "pass"}] }
-
-4. Leader reads root-cause result, populates test inputs.
-   Worker bwk writes a regression test that fails on the current code.
-   Result: { verdict: pass, files_changed: [internal/stale-cache/cache_test.go],
-             evidence: [{name: "fails-before-fix", status: "pass"}] }
-
-5. Worker bwk writes the fix; the regression test now passes.
-   Result: { verdict: pass, files_changed: [internal/stale-cache/cache.go] }
-   Worker mdm writes COE document.
-
-6. All stages closed. Pipeline complete.
-   COE document at docs/coe-stale-cache.md.
+ethos mission pipeline instantiate diagnose \
+  --var feature=stale-cache --var target=internal/cache/ \
+  --ticket PL-1 --leader claude --worker bwk --evaluator djb
 ```
 
 ## Design Invariants

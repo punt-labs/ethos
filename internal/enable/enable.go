@@ -31,8 +31,8 @@ import (
 )
 
 // Guide is the vendored agent-facing user guide deposited at
-// .punt-labs/ethos/CLAUDE.md. It is static content shipped with the binary,
-// the same everywhere.
+// .punt-labs/ethos/CLAUDE.md, as shipped with the binary. Enable fills the
+// pipeline table in it from the repository's templates before depositing.
 //
 //go:embed guide/CLAUDE.md
 var Guide []byte
@@ -190,7 +190,21 @@ func enableTo(repoRoot, storeRoot string, io gitignoreIO, options ...Options) (_
 	tx := fileTransaction{p: p}
 	defer tx.finish(&resultErr)
 	refresh := len(options) > 0 && options[0].Refresh
-	depositWarns, written, err := depositVendoredTo(repoRoot, Guide, Setup, refresh, &tx, p)
+	// A guide that stays as it is needs no table, so a source that cannot be
+	// read only stops a run that would write one.
+	_, statErr := os.Lstat(filepath.Join(repoRoot, guideRel))
+	exists := !errors.Is(statErr, fs.ErrNotExist)
+	writes := refresh || !exists
+	guide, tableWarns, err := renderGuide(storeRoot, false, exists)
+	switch {
+	case err != nil && writes:
+		return rep, err
+	case err != nil:
+		guide = Guide
+	case writes:
+		rep.Warnings = append(rep.Warnings, tableWarns...)
+	}
+	depositWarns, written, err := depositVendoredTo(repoRoot, guide, Setup, refresh, &tx, p)
 	if err != nil {
 		return rep, err
 	}

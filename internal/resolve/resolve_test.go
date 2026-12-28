@@ -857,11 +857,11 @@ func TestLoadRepoConfig(t *testing.T) {
 				require.NoError(t, os.MkdirAll(dir, 0o755))
 				require.NoError(t, os.WriteFile(
 					filepath.Join(dir, "ethos.yaml"),
-					[]byte("agent: claude\nteam: engineering\nactive_bundle: gstack\n"), 0o644))
+					[]byte("agent: claude\nteam: engineering\nactive_bundle: sample\n"), 0o644))
 			},
 			wantAgent:  "claude",
 			wantTeam:   "engineering",
-			wantBundle: "gstack",
+			wantBundle: "sample",
 		},
 		{
 			name: "old path only",
@@ -1140,7 +1140,7 @@ func TestResolveActiveBundle(t *testing.T) {
 		yaml     string
 		wantName string
 	}{
-		{"set", "active_bundle: gstack\n", "gstack"},
+		{"set", "active_bundle: sample\n", "sample"},
 		{"empty", "agent: claude\n", ""},
 		{"with other fields", "agent: claude\nteam: eng\nactive_bundle: punt-labs\n", "punt-labs"},
 	}

@@ -1,0 +1,34 @@
+mission_id: m-2026-12-28-003
+status: closed
+type: review
+created_at: "2026-12-28T02:49:17Z"
+updated_at: "2026-12-28T03:45:31Z"
+closed_at: "2026-12-28T03:45:31Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-28T02:49:17Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2714
+write_set:
+    - .tmp/builtin-templates/review.md
+success_criteria:
+    - every finding has a severity and names the file:line, section, screenshot or state
+    - 'the findings end with a verdict: accept, or what must change'
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the change for builtin-templates: the diff of the branch against the default branch, in internal/mission/ internal/seed/ cmd/ethos/pipeline.go cmd/ethos/pipeline_test.go cmd/ethos/ensure.go internal/mcp/ internal/enable/ .punt-labs/ethos/pipelines/ docs/archetypes-and-pipelines.md. Write the findings to .tmp/builtin-templates/review.md. Do not change the reviewed files.
+
+    Work only in the worktree <repo>/.claude/worktrees/builtin-templates (branch feat/builtin-templates). Target state is settled; code first. PROBLEM, proven on 2026-12-28: after upgrading the binary without running ethos seed, every new pipeline failed with: unknown mission type "git"; available archetypes: audit, design, ... The cause: ArchetypeStore.Load in internal/mission/archetype.go falls back to the types compiled into the binary, but Exists and List read only the repo and machine folders, and stageForCreate in internal/mission/store.go calls Exists first. A stale machine copy of review.yaml also shadowed the built-in one. Pipeline templates have no built-in fallback at all (cmd/ethos/pipeline.go pipelineStore, mission.NewPipelineStoreWithBundle). REQUIRED: (1) mission types: Exists and List include the built-in set as the last layer, consistent with Load. (2) pipeline templates: the twelve files in internal/seed/sidecar/pipelines compiled into the binary are the last layer for list, show and instantiate, in the CLI and the MCP tool (internal/mcp). (3) Under resolution: repo-only in .punt-labs/ethos.yaml, the machine store (~/.punt-labs/ethos) is not consulted for templates or mission types; the order is repo, active bundle, built-in. See repoAuthoritativeMode in the identity code and how internal/enable/pipelinetable.go already honors repo-only. (4) Remove this repo copies in .punt-labs/ethos/pipelines and TestRepoCarriesTheShippedTemplates in internal/seed/repo_templates_test.go; the guide table in .punt-labs/ethos/CLAUDE.md must still list twelve rows, built from the built-in set. No backward-compatibility code. RULES: write the failing test first and record its failing and passing output in the result; first commit within 30 minutes; one plain command per Bash call (no &&, pipes, redirects, bash -c, no bash prefix); use git -C and go -C, never make -C; Go only; commit explicit paths, never git add -A; no error message may name an ethos command as a remedy (TestNoMessageTellsTheUserToRepair). Tests that run the CLI must use isolatedRepo(t) and a temp HOME. DONE WHEN: in an empty git repo with an empty HOME, ethos mission pipeline list shows twelve templates and a build dry run passes; in a repo-only repo a template or type present only in the machine store is not listed and cannot be instantiated; go test ./internal/mission ./internal/seed ./internal/enable ./internal/mcp ./cmd/ethos passes.
+pipeline: build-2026-12-28-092f0e
+depends_on:
+    - m-2026-12-28-002

@@ -143,6 +143,11 @@ func runCLI(t *testing.T, se *cliSubprocessEnv, args ...string) (stdout, stderr 
 	cmd := exec.Command(ethosBinary, args...)
 	if se != nil {
 		cmd.Dir = se.repo
+		if cmd.Dir == "" {
+			// No repo named: run in an empty one, never in the repository
+			// these tests live in, whose own store would leak into the result.
+			cmd.Dir = isolatedRepo(t)
+		}
 		cmd.Env = withForcedNotUnderClaudeCode(se.env)
 	}
 
@@ -316,7 +321,7 @@ func TestCLI_MissingActiveBundle(t *testing.T) {
 }
 
 // TestCLI_BundleFlow exercises the end-to-end user story for team
-// bundles: seed gstack → list → activate → show active → show team →
+// bundles: seed foundation → list → activate → show active → show team →
 // deactivate. It uses a fresh temp HOME and a git-init'd repo so the
 // resolver stops at the test fixture rather than a real ancestor.
 func TestCLI_BundleFlow(t *testing.T) {
@@ -351,34 +356,36 @@ func TestCLI_BundleFlow(t *testing.T) {
 
 	se := &cliSubprocessEnv{home: home, repo: repo, env: env}
 
-	// 1. seed — deploys embedded gstack bundle to ~/.punt-labs/ethos/bundles/gstack.
+	// 1. seed — deploys embedded foundation bundle to ~/.punt-labs/ethos/bundles/foundation.
 	_, stderr, code := runCLI(t, se, "seed")
 	assert.Equal(t, 0, code, "seed stderr: %s", stderr)
-	bundlePath := filepath.Join(home, ".punt-labs", "ethos", "bundles", "gstack")
+	bundlePath := filepath.Join(home, ".punt-labs", "ethos", "bundles", "foundation")
 	info, err := os.Stat(bundlePath)
-	require.NoError(t, err, "gstack bundle missing at %s", bundlePath)
+	require.NoError(t, err, "foundation bundle missing at %s", bundlePath)
 	assert.True(t, info.IsDir())
 
-	// 2. team available — gstack listed with source=global.
+	// 2. team available — foundation listed with source=global.
 	stdout, stderr, code := runCLI(t, se, "team", "available")
 	assert.Equal(t, 0, code, "available stderr: %s", stderr)
-	assert.Contains(t, stdout, "gstack")
+	assert.Contains(t, stdout, "foundation")
 	assert.Contains(t, stdout, "global")
 
-	// 3. team activate gstack.
-	stdout, stderr, code = runCLI(t, se, "team", "activate", "gstack")
+	// 3. team activate foundation.
+	stdout, stderr, code = runCLI(t, se, "team", "activate", "foundation")
 	assert.Equal(t, 0, code, "activate stderr: %s", stderr)
-	assert.Contains(t, stdout, "activated: gstack")
+	assert.Contains(t, stdout, "activated: foundation")
 
-	// 4. team active — reports gstack.
+	// 4. team active — reports foundation.
 	stdout, stderr, code = runCLI(t, se, "team", "active")
 	assert.Equal(t, 0, code, "active stderr: %s", stderr)
-	assert.Contains(t, stdout, "gstack")
+	assert.Contains(t, stdout, "foundation")
 
-	// 5. team show gstack — lists team members.
-	stdout, stderr, code = runCLI(t, se, "team", "show", "gstack")
+	// 5. team show foundation — lists team members.
+	stdout, stderr, code = runCLI(t, se, "team", "show", "foundation")
 	assert.Equal(t, 0, code, "show stderr: %s", stderr)
-	assert.Contains(t, stdout, "gstack")
+	assert.Contains(t, stdout, "foundation")
+	assert.Contains(t, stdout, "foundation-product")
+	assert.Contains(t, stdout, "foundation-designer")
 
 	// 6. team deactivate.
 	stdout, stderr, code = runCLI(t, se, "team", "deactivate")
@@ -389,6 +396,81 @@ func TestCLI_BundleFlow(t *testing.T) {
 	stdout, _, code = runCLI(t, se, "team", "active")
 	assert.Equal(t, 0, code)
 	assert.Contains(t, stdout, "(none)")
+}
+
+// TestCLI_SeedShipsNoGstack proves gstack has left the product: seeding an
+// empty HOME deposits no path naming it, and no gstack pipeline is listed,
+// either by default or with any seeded bundle active.
+func TestCLI_SeedShipsNoGstack(t *testing.T) {
+	require.NotEmpty(t, ethosBinary)
+	se := setupCLISubprocessEnv(t)
+
+	_, stderr, code := runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+
+	var deposited []string
+	require.NoError(t, filepath.WalkDir(se.home, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(d.Name(), "gstack") {
+			return nil
+		}
+		rel, err := filepath.Rel(se.home, path)
+		if err != nil {
+			return err
+		}
+		deposited = append(deposited, rel)
+		if d.IsDir() {
+			return filepath.SkipDir
+		}
+		return nil
+	}))
+	assert.Empty(t, deposited, "seed deposited gstack paths")
+
+	assertNoGstackPipeline := func(bundle string) {
+		stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "list")
+		require.Zero(t, code, "pipeline list stderr: %s", stderr)
+		assert.NotContains(t, stdout, "gstack-", "pipeline list with bundle %q", bundle)
+	}
+	assertNoGstackPipeline("")
+
+	entries, err := os.ReadDir(filepath.Join(se.home, ".punt-labs", "ethos", "bundles"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries, "seed deployed no bundles")
+	// A bundle cannot be activated over the fixture's legacy repo layer.
+	require.NoError(t, os.RemoveAll(filepath.Join(se.repo, ".punt-labs", "ethos")))
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		_, stderr, code := runCLI(t, se, "team", "activate", e.Name())
+		require.Zero(t, code, "activate %s stderr: %s", e.Name(), stderr)
+		assertNoGstackPipeline(e.Name())
+		_, stderr, code = runCLI(t, se, "team", "deactivate")
+		require.Zero(t, code, "deactivate %s stderr: %s", e.Name(), stderr)
+	}
+}
+
+// A repo whose config still names the removed gstack bundle, on a machine
+// with no copy of it: seed cannot put it there, so it says so and names the
+// remedy. It also reports each flat skill copy it removes.
+func TestCLI_SeedWarnsWhenTheActiveBundleIsNotShipped(t *testing.T) {
+	require.NotEmpty(t, ethosBinary)
+	se := setupCLISubprocessEnv(t)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: gstack\n"), 0o600))
+
+	_, stderr, code := runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+	assert.Contains(t, stderr, `active_bundle "gstack"`)
+	assert.Contains(t, stderr, "ethos team activate foundation")
+
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: foundation\n"), 0o600))
+	_, stderr, code = runCLI(t, se, "seed")
+	require.Zero(t, code, "seed stderr: %s", stderr)
+	assert.NotContains(t, stderr, "active_bundle", "a shipped bundle needs no warning")
 }
 
 func TestCLI_Doctor(t *testing.T) {

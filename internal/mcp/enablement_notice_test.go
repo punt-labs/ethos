@@ -75,7 +75,6 @@ const (
 // startup instructions are stale; a call that changes nothing stays quiet.
 func TestEnablementCallsNoticeAStateChange(t *testing.T) {
 	c := noticeClient(t)
-	local := map[string]any{"scope": "local"}
 	enable := map[string]any{"action": "enable", "scope": "local"}
 	disable := map[string]any{"action": "disable", "scope": "local"}
 
@@ -95,14 +94,6 @@ func TestEnablementCallsNoticeAStateChange(t *testing.T) {
 	assert.NotContains(t, out, noticeSkip, "disable on a disabled checkout changed nothing")
 	assert.NotContains(t, out, noticeStaleIn)
 
-	out = callAll(t, c, "enable", local)
-	assert.Contains(t, out, noticeLive, "the enable alias says so too")
-	assert.Contains(t, out, noticeStaleIn)
-
-	out = callAll(t, c, "disable", local)
-	assert.Contains(t, out, noticeSkip, "the disable alias says so too")
-	assert.Contains(t, out, noticeStaleIn)
-
 	out = callAll(t, c, "status", nil)
 	assert.NotContains(t, out, noticeStaleIn, "status changes nothing")
 }
@@ -119,8 +110,8 @@ func TestEnablementNoticeFollowsEffectiveState(t *testing.T) {
 	}{
 		{"enable local under the committed opt-out", []string{resolve.ProjectOptOutFile}, "enablement", map[string]any{"action": "enable", "scope": "local"}},
 		{"enable project under a personal disable", []string{resolve.LocalDisabledFile}, "enablement", map[string]any{"action": "enable", "scope": "project"}},
-		{"enable project on a markerless checkout", nil, "enable", map[string]any{"scope": "project"}},
-		{"disable local over a project enable", []string{resolve.ProjectEnabledFile}, "disable", map[string]any{"scope": "local"}},
+		{"enable project on a markerless checkout", nil, "enablement", map[string]any{"action": "enable", "scope": "project"}},
+		{"disable local over a project enable", []string{resolve.ProjectEnabledFile}, "enablement", map[string]any{"action": "disable", "scope": "local"}},
 		{"disable project over a project enable", []string{resolve.ProjectEnabledFile}, "enablement", map[string]any{"action": "disable", "scope": "project"}},
 	}
 	for _, tt := range tests {

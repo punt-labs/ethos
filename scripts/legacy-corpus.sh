@@ -46,11 +46,11 @@ DO_README=1
 die() { echo "legacy-corpus: $*" >&2; exit 1; }
 note() { echo "legacy-corpus: $*" >&2; }
 
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case $1 in
-    --out) [ $# -ge 2 ] || die "--out needs a directory"; OUT=$2; shift 2 ;;
-    --work) [ $# -ge 2 ] || die "--work needs a directory"; WORK=$2; shift 2 ;;
-    --versions) [ $# -ge 2 ] || die "--versions needs a list"; VERSIONS=$2; shift 2 ;;
+    --out) [[ $# -ge 2 ]] || die "--out needs a directory"; OUT=$2; shift 2 ;;
+    --work) [[ $# -ge 2 ]] || die "--work needs a directory"; WORK=$2; shift 2 ;;
+    --versions) [[ $# -ge 2 ]] || die "--versions needs a list"; VERSIONS=$2; shift 2 ;;
     --no-damage) DO_DAMAGE=0; shift ;;
     --no-readme) DO_README=0; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 0 ;;
@@ -58,7 +58,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ -z "$WORK" ]; then
+if [[ -z "$WORK" ]]; then
   WORK=${TMPDIR:-$REPO_ROOT/.tmp}
   WORK=${WORK%/}/legacy-corpus
 fi
@@ -84,8 +84,8 @@ sha256() {
 # purge_dir removes a directory this script created, and only under $WORK or $OUT.
 purge_dir() {
   local d=$1
-  [ -n "$d" ] || die "purge_dir: empty path"
-  [ -e "$d" ] || return 0
+  [[ -n "$d" ]] || die "purge_dir: empty path"
+  [[ -e "$d" ]] || return 0
   case $d in
     "$WORK"/*|"$OUT"/*) ;;
     *) die "purge_dir: refusing to remove $d (outside $WORK and $OUT)" ;;
@@ -110,7 +110,7 @@ build_tag() {
     note "$tag: tag not found (a shallow clone lacks it?)"
     return 1
   fi
-  if [ -x "$bin/ethos" ] && [ "$(cat "$bin/sha" 2>/dev/null || true)" = "$sha" ]; then
+  if [[ -x "$bin/ethos" ]] && [[ "$(cat "$bin/sha" 2>/dev/null || true)" = "$sha" ]]; then
     return 0
   fi
   src=$WORK/src/$tag
@@ -121,7 +121,7 @@ build_tag() {
     return 1
   fi
   tc=$(awk '$1=="toolchain"{print $2}' "$src/go.mod")
-  [ -n "$tc" ] || tc=go$(awk '$1=="go"{print $2}' "$src/go.mod")
+  [[ -n "$tc" ]] || tc=go$(awk '$1=="go"{print $2}' "$src/go.mod")
   echo "$tc" >"$bin/toolchain"
   if ! ( cd "$src" && GOTOOLCHAIN=$tc CGO_ENABLED=0 go build -ldflags "-X main.version=${tag#v}" -o "$bin/ethos" ./cmd/ethos ) >"$log" 2>&1; then
     note "$tag: build failed with $tc:"
@@ -171,7 +171,7 @@ step() {
   "$@" >>"$LOG" 2>&1
   rc=$?
   set -e
-  if [ $rc -eq 0 ]; then record "$name" ok; else record "$name" "failed rc=$rc (see scenario log)"; fi
+  if [[ $rc -eq 0 ]]; then record "$name" ok; else record "$name" "failed rc=$rc (see scenario log)"; fi
   return 0
 }
 
@@ -184,7 +184,7 @@ help_of() { eth "$@" --help 2>&1 || true; }
 has_sub() {
   local out
   # shellcheck disable=SC2086 # $1 is a command path such as "mission create": the words must split.
-  if [ -z "$1" ]; then out=$(eth --help 2>&1 || true); else out=$(eth $1 --help 2>&1 || true); fi
+  if [[ -z "$1" ]]; then out=$(eth --help 2>&1 || true); else out=$(eth $1 --help 2>&1 || true); fi
   printf '%s\n' "$out" | grep -Eq "^  $2( |$)"
 }
 
@@ -358,7 +358,7 @@ run_scenario() {
   step "identity create evaluator" eth identity create -f "$W/in/evaluator.yaml"
   step "identity create voice" eth identity create -f "$W/in/voice.yaml"
   idfile=$(find "$HOME_DIR/.punt-labs/ethos/identities" "$REPO/.punt-labs/ethos/identities" -name vperson.yaml 2>/dev/null | head -n 1 || true)
-  if [ -n "$idfile" ] && grep -q '^voice:' "$idfile"; then
+  if [[ -n "$idfile" ]] && grep -q '^voice:' "$idfile"; then
     record "voice field" "kept in the identity file"
   else
     record "voice field" "skipped: this version moves a top-level voice field into the vox extension on write, so no top-level voice: reaches disk (see damage/top-level-voice-field)"
@@ -420,7 +420,7 @@ run_scenario() {
     skip "mission dispatch" "this version has no mission dispatch"
   fi
 
-  if [ -n "$mid1" ]; then
+  if [[ -n "$mid1" ]]; then
     fill_mission "$W/in/result-1.yaml" "$W/in/result-1.filled.yaml" "$mid1"
     fill_mission "$W/in/result-2.yaml" "$W/in/result-2.filled.yaml" "$mid1"
     step "mission result r1" eth mission result "$mid1" --file "$W/in/result-1.filled.yaml"
@@ -445,7 +445,7 @@ run_scenario() {
 
   # Delegation: a PreToolUse Agent payload. Where the version can claim a
   # mission the spawn is governed; otherwise it is an ad-hoc spawn.
-  if [ -n "$mid2" ] && has_sub "mission" claim; then
+  if [[ -n "$mid2" ]] && has_sub "mission" claim; then
     step "mission claim" eth mission claim "$mid2"
   else
     skip "mission claim" "this version has no mission claim, or no mission was dispatched"
@@ -488,9 +488,9 @@ subs_for_run() {
   host=$(hostname 2>/dev/null || true)
   short=$(hostname -s 2>/dev/null || true)
   user=$(id -un 2>/dev/null || true)
-  [ -n "$host" ] && printf '%s\t%s\n' "$host" "@HOST@"
-  [ -n "$short" ] && [ "$short" != "$host" ] && printf '%s\t%s\n' "$short" "@HOST@"
-  if [ "${#user}" -ge 5 ]; then printf '%s\t%s\n' "re:\\b$user\\b" "@USER@"; fi
+  [[ -n "$host" ]] && printf '%s\t%s\n' "$host" "@HOST@"
+  [[ -n "$short" ]] && [[ "$short" != "$host" ]] && printf '%s\t%s\n' "$short" "@HOST@"
+  if [[ "${#user}" -ge 5 ]]; then printf '%s\t%s\n' "re:\\b$user\\b" "@USER@"; fi
   return 0
 }
 
@@ -511,7 +511,7 @@ rewrite_tree() {
 copy_files() {
   local src=$1 dst=$2 list=$3 f
   while IFS= read -r f; do
-    [ -n "$f" ] || continue
+    [[ -n "$f" ]] || continue
     mkdir -p "$dst/$(dirname "$f")"
     cp -pP "$src/$f" "$dst/$f"
   done <"$list"
@@ -553,8 +553,8 @@ snapshot() {
   # hold the scratch paths. Re-materialize the repository from the rewritten
   # tree: the same tracked path set, the original commit message, a fixed date.
   local msg=$W/commit-msg.txt have_commit=0
-  if [ -s "$W/tracked.z" ] && gitc rev-parse --verify -q HEAD >/dev/null 2>&1; then have_commit=1; fi
-  if [ "$have_commit" -eq 1 ]; then
+  if [[ -s "$W/tracked.z" ]] && gitc rev-parse --verify -q HEAD >/dev/null 2>&1; then have_commit=1; fi
+  if [[ "$have_commit" -eq 1 ]]; then
     local mat=$W/materialize
     purge_dir "$mat"
     mkdir -p "$mat"
@@ -573,16 +573,16 @@ snapshot() {
         ' sh "$W/tracked.z" "$msg" "$stage/git/repo.bundle" "$stage/git/index" "$stage/git/HEAD" ) \
       || note "$tag: could not re-materialize the git state"
     # The git hooks the version's enable installed (rewritten like everything else).
-    if [ -d "$REPO/.git/hooks" ]; then
+    if [[ -d "$REPO/.git/hooks" ]]; then
       for f in "$REPO"/.git/hooks/*; do
         case $f in *.sample) continue ;; esac
-        [ -f "$f" ] && cp -p "$f" "$stage/git/hooks/$(basename "$f")"
+        [[ -f "$f" ]] && cp -p "$f" "$stage/git/hooks/$(basename "$f")"
       done
       rewrite_tree "$stage/git/hooks"
     fi
   fi
   # The tracked path set in plain text, so a test can rebuild an index without git.
-  if [ -s "$W/tracked.z" ]; then tr '\0' '\n' <"$W/tracked.z" >"$stage/git/tracked-files.txt"; fi
+  if [[ -s "$W/tracked.z" ]]; then tr '\0' '\n' <"$W/tracked.z" >"$stage/git/tracked-files.txt"; fi
   cp "$W/seed-omitted.txt" "$stage/seed-omitted.txt"
   rewrite_tree "$stage/git"
   # Every file under repo/, sorted and relative, so a test sees the loss of an
@@ -604,21 +604,21 @@ privacy_scan() {
   local tag=$1 dir=$2 bad=0 hits user
   user=$(id -un 2>/dev/null || true)
   hits=$(grep -rIlE '/(Users|home)/[A-Za-z][A-Za-z0-9._-]*' "$dir" 2>/dev/null || true)
-  if [ -n "$hits" ]; then note "$tag: privacy scan: absolute home path in: $hits"; bad=1; fi
-  if [ -n "$REAL_HOME" ]; then
+  if [[ -n "$hits" ]]; then note "$tag: privacy scan: absolute home path in: $hits"; bad=1; fi
+  if [[ -n "$REAL_HOME" ]]; then
     hits=$(grep -rIlF "$REAL_HOME" "$dir" 2>/dev/null || true)
-    if [ -n "$hits" ]; then note "$tag: privacy scan: real HOME in: $hits"; bad=1; fi
+    if [[ -n "$hits" ]]; then note "$tag: privacy scan: real HOME in: $hits"; bad=1; fi
   fi
-  if [ "${#user}" -ge 5 ]; then
+  if [[ "${#user}" -ge 5 ]]; then
     hits=$(grep -rIlw "$user" "$dir" 2>/dev/null || true)
-    if [ -n "$hits" ]; then note "$tag: privacy scan: user name in: $hits"; bad=1; fi
+    if [[ -n "$hits" ]]; then note "$tag: privacy scan: user name in: $hits"; bad=1; fi
   fi
   hits=$(grep -rIhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$dir" 2>/dev/null | LC_ALL=C sort -u | grep -Ev '@example\.com$' || true)
-  if [ -n "$hits" ]; then note "$tag: privacy scan: non-example email(s): $(echo "$hits" | tr '\n' ' ')"; bad=1; fi
+  if [[ -n "$hits" ]]; then note "$tag: privacy scan: non-example email(s): $(echo "$hits" | tr '\n' ' ')"; bad=1; fi
   hits=$(grep -rIlE '(gh[pousr]_[A-Za-z0-9]{36,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY)' "$dir" 2>/dev/null | while IFS= read -r f; do
     if grep -E 'gh[pousr]_[A-Za-z0-9]{36,}' "$f" | grep -qv "$FAKE_TOKEN"; then echo "$f"; fi
   done || true)
-  if [ -n "$hits" ]; then note "$tag: privacy scan: secret-shaped string other than the fake token in: $hits"; bad=1; fi
+  if [[ -n "$hits" ]]; then note "$tag: privacy scan: secret-shaped string other than the fake token in: $hits"; bad=1; fi
   return $bad
 }
 
@@ -867,7 +867,7 @@ write_readme() {
     echo "|---|---|---|"
     for d in "$OUT"/corpus/*/; do
       t=$(basename "$d")
-      [ -f "$d/PROVENANCE.txt" ] || continue
+      [[ -f "$d/PROVENANCE.txt" ]] || continue
       echo "| $t | $(sed -n 's/^commit: //p' "$d/PROVENANCE.txt") | $(sed -n 's/^go_toolchain: //p' "$d/PROVENANCE.txt") |"
     done
     echo
@@ -878,7 +878,7 @@ write_readme() {
     echo
     for d in "$OUT"/corpus/*/; do
       t=$(basename "$d")
-      [ -f "$d/PROVENANCE.txt" ] || continue
+      [[ -f "$d/PROVENANCE.txt" ]] || continue
       echo "- $t"
       grep -E '^  [^:]+: (skipped|failed)' "$d/PROVENANCE.txt" | perl -pe 's/^  /  - /' || true
     done
@@ -889,7 +889,7 @@ write_readme() {
     echo "them) with one defect each. \`README\` in each directory states the shape."
     echo
     for d in "$OUT"/damage/*/; do
-      [ -f "$d/README" ] || continue
+      [[ -f "$d/README" ]] || continue
       echo "- \`$(basename "$d")\`: $(cat "$d/README")"
     done
     echo
@@ -906,10 +906,10 @@ corpus_size() {
   echo "$bytes bytes in $files files under \`corpus/\` and \`damage/\` (target: under 2 MB = 2097152 bytes)."
 }
 
-if [ "$DO_DAMAGE" -eq 1 ]; then write_damage; fi
-if [ "$DO_README" -eq 1 ]; then write_readme; fi
+if [[ "$DO_DAMAGE" -eq 1 ]]; then write_damage; fi
+if [[ "$DO_README" -eq 1 ]]; then write_readme; fi
 
-if [ -n "$FAILED" ]; then
+if [[ -n "$FAILED" ]]; then
   note "FAILED:$FAILED"
   exit 1
 fi

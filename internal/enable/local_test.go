@@ -87,6 +87,8 @@ func TestExcludeLocalZoneChecksTheDirectoryNotADotFile(t *testing.T) {
 }
 
 func TestPersonalEnablementPreservesSharedIntegration(t *testing.T) {
+	// The personal guide lists this machine's templates; give it none.
+	t.Setenv("HOME", t.TempDir())
 	root := gitRepo(t)
 	path := func(rel string) string { return filepath.Join(root, rel) }
 	require.NoError(t, os.WriteFile(path(".gitignore"), []byte(".punt-labs/local/\nCLAUDE.local.md\n.claude/settings.local.json\n"), 0o644))
@@ -108,7 +110,7 @@ func TestPersonalEnablementPreservesSharedIntegration(t *testing.T) {
 	require.NoError(t, err)
 	got, err = os.ReadFile(path(localGuide))
 	require.NoError(t, err)
-	assert.Equal(t, Guide, got)
+	assert.Equal(t, builtinGuide(t), got)
 
 	_, err = DisableLocal(root)
 	require.NoError(t, err)

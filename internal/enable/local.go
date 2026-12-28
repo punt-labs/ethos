@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/claudemd"
 	"github.com/punt-labs/ethos/v4/internal/claudesettings"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
@@ -79,10 +80,24 @@ func EnableLocal(root string, refresh bool) (_ *Report, resultErr error) {
 		return rep, err
 	}
 	old := tx.files[len(tx.files)-1]
-	if !old.exists || refresh && !bytes.Equal(old.data, Guide) {
-		werr := writeVendored(guide, Guide, p)
+	var want []byte
+	var tableWarns []string
+	if !old.exists || refresh {
+		// The table reads the templates of the store, which a linked worktree
+		// shares with the main checkout.
+		storeRoot, err := audit.StoreRootOf(root)
+		if err != nil {
+			return rep, err
+		}
+		if want, tableWarns, err = renderGuide(storeRoot, true, old.exists); err != nil {
+			return rep, err
+		}
+	}
+	if !old.exists || refresh && !bytes.Equal(old.data, want) {
+		rep.Warnings = append(rep.Warnings, tableWarns...)
+		werr := writeVendored(guide, want, p)
 		if landed(werr) {
-			tx.wroteFile(guide, Guide, 0o644)
+			tx.wroteFile(guide, want, 0o644)
 		}
 		if werr != nil {
 			return rep, werr

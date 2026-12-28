@@ -1,0 +1,130 @@
+results:
+    - mission: m-2026-12-27-007
+      round: 1
+      created_at: "2026-12-27T18:34:59Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: cmd/ethos/telemetry_features_test.go
+          added: 3
+          removed: 3
+        - path: docs/agent-identity-spec.tex
+          added: 3
+          removed: 3
+        - path: docs/build-plan-persona.md
+          added: 1
+          removed: 1
+        - path: docs/development.md
+          added: 1
+          removed: 1
+        - path: docs/go-projection-standard.md
+          added: 18
+          removed: 15
+        - path: docs/persona-animation.md
+          added: 2
+          removed: 2
+        - path: internal/diagnostic/feature_test.go
+          added: 5
+          removed: 5
+        - path: internal/mcp/admin_removal_test.go
+          added: 51
+          removed: 0
+        - path: internal/mcp/classification_test.go
+          added: 2
+          removed: 2
+        - path: internal/mcp/enablement_flags_test.go
+          added: 1
+          removed: 4
+        - path: internal/mcp/enablement_notice_test.go
+          added: 2
+          removed: 11
+        - path: internal/mcp/enablement_tools.go
+          added: 0
+          removed: 20
+        - path: internal/mcp/integration_test.go
+          added: 0
+          removed: 16
+        - path: internal/mcp/store_guard.go
+          added: 2
+          removed: 2
+        - path: internal/mcp/store_guard_test.go
+          added: 13
+          removed: 22
+        - path: internal/mcpclass/mcpclass.go
+          added: 0
+          removed: 2
+        - path: internal/plugincommand/plugincommand.go
+          added: 3
+          removed: 10
+        - path: internal/plugincommand/plugincommand_test.go
+          added: 4
+          removed: 3
+        - path: plugin/commands/ext-dev.md
+          added: 0
+          removed: 17
+        - path: plugin/commands/ext.md
+          added: 0
+          removed: 17
+        - path: plugin/commands/identity-dev.md
+          added: 0
+          removed: 19
+        - path: plugin/commands/identity.md
+          added: 0
+          removed: 19
+        - path: plugin/commands/personality-dev.md
+          added: 0
+          removed: 18
+        - path: plugin/commands/personality.md
+          added: 0
+          removed: 18
+        - path: plugin/commands/role-dev.md
+          added: 0
+          removed: 20
+        - path: plugin/commands/role.md
+          added: 0
+          removed: 20
+        - path: plugin/commands/session-dev.md
+          added: 0
+          removed: 20
+        - path: plugin/commands/session.md
+          added: 0
+          removed: 20
+        - path: plugin/commands/talent-dev.md
+          added: 0
+          removed: 19
+        - path: plugin/commands/talent.md
+          added: 0
+          removed: 19
+        - path: plugin/commands/writing-style-dev.md
+          added: 0
+          removed: 18
+        - path: plugin/commands/writing-style.md
+          added: 0
+          removed: 18
+        - path: test/release_plugin_test.go
+          added: 11
+          removed: 11
+        - path: test/restore_plugin_collision_test.go
+          added: 4
+          removed: 4
+      evidence:
+        - name: new tests failed before the removal
+          status: pass
+        - name: make check (fails on this branch alone; see prose)
+          status: fail
+        - name: validate-content fuzz-check check-opencode check-storage check-plugin-cache
+          status: pass
+        - name: tool list from .tmp/ethos serve (15 tools, no enable or disable)
+          status: pass
+        - name: package statement coverage ratchet (never compared)
+          status: skip
+      prose: |
+        Four changed files are absent from files_changed because ethos refuses paths outside the contract: cmd/ethos/serve_instructions.go and serve_instructions_test.go, which the leader widened the write set to cover.
+        The other two, one expected name each, are not yet approved by
+        the leader: internal/diagnostic/usage_test.go and
+        cmd/ethos/telemetry_features_inprocess_test.go.
+        make check ran once on 47b320fe and failed on three tests: the expected
+        TestPermissionRulesCoverCLIMCPAndEveryShippedCommand (internal/enable is held
+        by another mission); the in-process command count test, fixed in 16c40471;
+        and TestSlowCleanScanDoesNotSpendTheArchivalBudget, which passed 3 of 3 alone.

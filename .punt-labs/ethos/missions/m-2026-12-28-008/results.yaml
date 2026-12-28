@@ -1,0 +1,51 @@
+results:
+    - mission: m-2026-12-28-008
+      round: 1
+      created_at: "2026-12-28T03:35:21Z"
+      author: bwk
+      verdict: escalate
+      confidence: 0.95
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 5
+          removed: 3
+        - path: cmd/validate-content/main.go
+          added: 4
+          removed: 4
+        - path: cmd/validate-content/main_test.go
+          added: 28
+          removed: 17
+        - path: internal/enable/guide/CLAUDE.md
+          added: 5
+          removed: 3
+      evidence:
+        - name: go test ./cmd/validate-content passes, expected guides from enable.ProjectGuideFrom
+          status: pass
+        - name: guide wording corrected and deposited guide regenerated from a build of this branch
+          status: pass
+        - name: bundle-only repo-only repo does not read the machine store
+          status: fail
+        - name: go test ./... (all packages ok, without the uncommitted failing bundle-only test)
+          status: pass
+        - name: go vet ./...
+          status: pass
+      prose: |
+        Commits cbe57846 and 4790e9d5. All ten validate-content failures were the
+        stale expected guide, not a regression.
+
+        The bundle-only case is not fixed. It needs cmd/ethos/pipeline.go,
+        cmd/ethos/mission.go and internal/mcp/pipeline_tools.go, which are outside
+        the write set: those callers pass an empty ethos directory when the folder is
+        absent, so internal/mission cannot know there is a repository. The failing
+        test is kept, uncommitted, at
+        .tmp/claude-1000/s/175532894593/scratchpad/bundleonly_test.go. Through the
+        real CLI it shows a machine template listed and a machine mission type
+        accepted.
+
+        The two config paths in machine.go and resolve could move to a small shared
+        leaf package without a cycle, under 30 lines, but it changes internal/resolve,
+        outside the write set.
+
+        ethos enable run in the scratch clone resolved to the main checkout and wrote
+        its .punt-labs/ethos/CLAUDE.md. That file was copied to the worktree and the
+        main checkout's copy restored with git restore.

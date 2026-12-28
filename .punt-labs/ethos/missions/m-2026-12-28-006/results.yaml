@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-28-006
+      round: 1
+      created_at: "2026-12-28T06:54:37Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: 'nice -n 10 make check on 38b63f1e: exit 0; internal/seed 90.1 percent against merge base 85.4; overall 81.7 against 81.6'
+          status: pass
+        - name: ten mission records published with the branch binary and committed as a0a8f054; the installed main binary refused them with write_set must contain at least one entry
+          status: pass
+        - name: pull request 798 opened against main from feat/builtin-templates
+          status: pass
+      prose: |
+        Pull request: https://github.com/punt-labs/ethos/pull/798
+        Three earlier gate runs stopped on an unused function, a duplicate
+        changelog heading and a coverage drop in internal/seed; each was fixed in
+        the branch before this run. The branch binary was installed on this
+        machine so the commit hook could verify the publication manifest.

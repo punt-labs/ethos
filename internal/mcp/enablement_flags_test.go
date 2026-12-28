@@ -36,8 +36,7 @@ func callWith(t *testing.T, srv *server.MCPServer, tool string, args map[string]
 	return resultText(t, res), res.IsError
 }
 
-// A flag that belongs to the other action is refused, by the tool and by
-// the deprecated aliases that forward to it.
+// A flag that belongs to the other action is refused.
 func TestEnablementRefusesAFlagOfTheOtherAction(t *testing.T) {
 	srv := serverAt(t, t.TempDir(), nil)
 	for _, tc := range []struct {
@@ -48,8 +47,6 @@ func TestEnablementRefusesAFlagOfTheOtherAction(t *testing.T) {
 	}{
 		{"opt_out with enable", "enablement", map[string]any{"action": "enable", "scope": "project", "opt_out": true}, "opt_out belongs to action disable"},
 		{"clear_opt_out with disable", "enablement", map[string]any{"action": "disable", "scope": "project", "clear_opt_out": true}, "clear_opt_out belongs to action enable"},
-		{"alias enable keeps its arguments", "enable", map[string]any{"scope": "project", "opt_out": true}, "opt_out belongs to action disable"},
-		{"alias disable keeps its arguments", "disable", map[string]any{"scope": "project", "clear_opt_out": true}, "clear_opt_out belongs to action enable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			text, isErr := callWith(t, srv, tc.tool, tc.args)

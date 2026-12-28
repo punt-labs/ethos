@@ -60,14 +60,14 @@ func missionStore() *mission.Store {
 
 func missionStoreAtCurrentRoots(repoRoot, globalRoot string) *mission.Store {
 	if repoRoot == "" {
-		return mission.NewStore(globalRoot)
+		return mission.NewStore(globalRoot).WithArchetypeStore(hook.ArchetypeStore("", globalRoot))
 	}
 	p, err := currentRoots().Layout()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission: invalid repository policy: %v\n", err)
 		exitProcess(1, err)
 	}
-	return mission.NewRepositoryStore(p, globalRoot)
+	return mission.NewRepositoryStore(p, globalRoot).WithArchetypeStore(hook.ArchetypeStore(repoRoot, globalRoot))
 }
 
 // missionCheckoutRoot returns the per-checkout root for the DES-058 audit
@@ -193,9 +193,9 @@ func missionStoreForCreate() *mission.Store {
 			"ethos: mission: cannot wire role overlap check: %v\n", err)
 		exitProcess(1, err)
 	}
-	repoRoot := ethosRootForStores()
-	as := mission.NewArchetypeStore(repoRoot, root)
-	return ms.WithRoleLister(sources.Roles).WithArchetypeStore(as)
+	// A broken bundle is this command's to report before it writes.
+	resolveBundleRoot()
+	return ms.WithRoleLister(sources.Roles)
 }
 
 // --- mission (bare command) ---

@@ -4,6 +4,10 @@ members:
     role: ceo
   - identity: foundation-coo
     role: coo
+  - identity: foundation-product
+    role: product
+  - identity: foundation-designer
+    role: designer
   - identity: foundation-architect
     role: architect
   - identity: foundation-implementer
@@ -16,6 +20,15 @@ collaborations:
   - from: coo
     to: ceo
     type: reports_to
+  - from: product
+    to: coo
+    type: reports_to
+  - from: designer
+    to: coo
+    type: reports_to
+  - from: designer
+    to: product
+    type: collaborates_with
   - from: architect
     to: coo
     type: reports_to

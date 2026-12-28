@@ -89,7 +89,8 @@ step starts from a pipeline:
 ```text
 0. Standards → COO consults punt-kit/standards/* for the work type
 1. Pipeline  → `pipeline` MCP tool (or `ethos mission pipeline`): pick the
-               template, instantiate with dry_run, then for real, setting
+               template whose `when` line fits, instantiate with dry_run,
+               then for real, setting
                per-stage workers and evaluators, the shared context
                (files to read, tests, rules), the ticket and the time box;
                one mission per stage. One-step work: `mission` dispatch.
@@ -306,8 +307,9 @@ COE principles:
 - **Consult standards before specifying work.** Shipped team/role MCP
   tools without PostToolUse formatters (DES-018 violation). Standards
   check is now Step 0 in the delegation loop.
-- **Every MCP tool needs a slash command.** CLI, MCP, and slash commands
-  must ship together — never leave one channel missing.
+- **Every capability ships in the CLI and MCP together.** A slash command
+  is added only for what a person types during a session; administration
+  has none (DES-012).
 
 ### What to improve
 

@@ -29,7 +29,7 @@ func runRoundDecisions(ctx context.Context, env Env) (Outcome, error) {
 	if err != nil {
 		return out, fmt.Errorf("listing missions: %w", err)
 	}
-	store := mission.NewRepositoryStore(env.Policy, env.Global)
+	store := mission.NewRepositoryStore(env.Policy, env.Global).WithArchetypeStore(missionTypes(repoStore(env), env.Global))
 	for _, id := range ids {
 		if ctx.Err() != nil {
 			out.Deferred = true

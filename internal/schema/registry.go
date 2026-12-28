@@ -32,7 +32,7 @@ var Identity = Entity{
 		"writing_style": {Type: "string (slug)", Description: "Slug referencing writing-styles/; e.g. concise-quantified."},
 		"personality":   {Type: "string (slug)", Description: "Slug referencing personalities/; e.g. principal-engineer."},
 		"talents":       {Type: "list of string (slug)", Description: "Slugs referencing talents/; e.g. engineering."},
-		"skills":        {Type: "list of string (slug)", Description: "Slugs referencing Claude Code skills preloaded into this identity's generated agent frontmatter, on top of baseline-ops; e.g. gstack-plan."},
+		"skills":        {Type: "list of string (slug)", Description: "Slugs referencing Claude Code skills preloaded into this identity's generated agent frontmatter, on top of baseline-ops; e.g. mission."},
 	},
 }
 
@@ -130,6 +130,7 @@ var RepoConfig = Entity{
 		"record":               {Type: "enum", Enum: []string{"blame", "full"}, Description: "Recording mode."},
 		"max_delegation_depth": {Type: "integer", Description: "Delegation depth ceiling; zero inherits the default."},
 		"checks":               {Type: "string (slug)", Pattern: slugPattern, Description: "Project check-set slug, or none; absent uses advisory marker defaults."},
+		"tracker":              {Type: "string (one line)", Pattern: resolve.TrackerPattern, Description: "Free text naming the issue tracker, for agents to read; ethos never interprets it."},
 	},
 }
 

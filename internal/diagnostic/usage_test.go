@@ -68,7 +68,7 @@ func TestUsageRecordsFeatureUse(t *testing.T) {
 	t.Setenv("PUNT_TELEMETRY", "on")
 	u := NewUsage(Discard(), []Command{"version"}, nil)
 	u.FeatureUse("skill:optimize-team")
-	u.FeatureUse("command:identity")
+	u.FeatureUse("command:team")
 	u.FeatureUse("skill:private-content")
 	u.FeatureUse("")
 	u.Close()

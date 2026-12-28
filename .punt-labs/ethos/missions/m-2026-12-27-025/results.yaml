@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-27-025
+      round: 1
+      created_at: "2026-12-27T22:27:37Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: internal/doctor/archetype_check_test.go
+          added: 17
+          removed: 3
+        - path: internal/doctor/doctor.go
+          added: 2
+          removed: 2
+      evidence:
+        - name: TestCheckDelegatedWorkerArchetypes_IgnoresRetiredTest and TestCodeArchetypeNames_Real failed before, pass after
+          status: pass
+        - name: go test ./internal/doctor ./internal/seed -count=1
+          status: pass
+        - name: make check (not run; the leader runs it)
+          status: skip
+      prose: doctor monitors implement only; require_delegated_worker dropped from the retired test.yaml.

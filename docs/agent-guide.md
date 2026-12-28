@@ -162,7 +162,7 @@ active bundle, global `~/.punt-labs/ethos/`.
 
 ```bash
 ethos seed                     # deploys bundles + starter attributes to global
-ethos team activate gstack     # writes active_bundle: gstack
+ethos team activate foundation # writes active_bundle: foundation
 ```
 
 Run by an agent, `ethos team activate` skips the CEO/COO leadership
@@ -331,7 +331,7 @@ machine-readable form.
 
 ### MCP Tools
 
-When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 17 tools (two are deprecated aliases). Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enable` and `disable` are deprecated aliases of `enablement`, kept for older plugins; `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
+When running as a Claude Code plugin, ethos registers an MCP server (named `ethos`, plugin key `self` -- tool names follow the pattern `mcp__plugin_ethos_self__<tool>`) with 15 tools. Most use method-dispatch; `vendor`, `doctor`, `status` and `enablement` are single-action tools. `enablement` takes `action` (`enable` or `disable`) and `scope` (`project` or `local`, default `local`), like `ethos enable` and `ethos disable`.
 
 **All tools use a consolidated `method` parameter:**
 
@@ -373,11 +373,12 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
 **Example — instantiate a pipeline:**
 
 ```text
-Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="standard",
-  leader="claude", worker="bwk", evaluator="djb", vars={"target": "internal/widget"}
+Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="build",
+  leader="claude", worker="bwk", evaluator="djb",
+  vars={"feature": "widget", "target": "internal/widget"}, ticket="PL-123"
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
@@ -467,14 +468,10 @@ See [Native OpenCode MCP identity pilot](opencode-mcp-identity.md).
 
 | Command | Description |
 |---------|-------------|
-| `/ethos:identity` | Manage identities -- whoami, list, get, create |
-| `/ethos:session` | Manage session roster -- roster, join, leave, iam |
-| `/ethos:ext` | Manage tool-scoped extensions -- get, set, del, list |
-| `/ethos:talent` | Manage talents -- create, list, show, delete, add, remove |
-| `/ethos:personality` | Manage personalities -- create, list, show, delete, set |
-| `/ethos:writing-style` | Manage writing styles -- create, list, show, delete, set |
+| `/ethos:enable` | Enable Ethos in this checkout |
+| `/ethos:disable` | Disable Ethos in this checkout |
+| `/ethos:pipeline` | Start work from a pipeline template -- list, show, pick, start |
 | `/ethos:team` | Manage teams -- list, show, create, delete, members, collaborations |
-| `/ethos:role` | Manage roles -- list, show, create, delete |
 
 ### Roster Structure
 
@@ -1224,20 +1221,34 @@ Each stage becomes a mission with dependency ordering.
 ### Listing and Showing
 
 ```bash
-ethos mission pipeline list                   # All 13 templates
+ethos mission pipeline list                   # All 12 templates
 ethos mission pipeline list --json
-ethos mission pipeline show gstack-debug      # Stages, archetypes, defaults
-ethos mission pipeline show gstack-debug --json
+ethos mission pipeline show diagnose          # Stages, archetypes, defaults
+ethos mission pipeline show diagnose --json
 ```
+
+A template file may set two optional one-line fields. `when` is the situation
+the template fits, and `ends_with` is the deliverable a run ends in:
+
+```yaml
+name: fix
+description: Fix a bug with a known cause
+when: A bug whose cause is known
+ends_with: A merged fix with its test
+```
+
+`list` and `show` print both when set, in text and in `--json`.
 
 ### Instantiating
 
 ```bash
-ethos mission pipeline instantiate gstack-debug \
+ethos mission pipeline instantiate diagnose \
+  --var feature=session-leak \
   --var target=internal/session/ \
-  --leader gstack-coo \
-  --worker gstack-implementer \
-  --evaluator gstack-reviewer
+  --ticket PL-1 \
+  --leader foundation-coo \
+  --worker foundation-implementer \
+  --evaluator foundation-reviewer
 ```
 
 Creates one mission per stage with `depends_on` references linking
@@ -1263,72 +1274,67 @@ every stage).
 
 ### Available Templates
 
-| Template | Stages | Purpose |
-|----------|--------|---------|
-| `quick` | 2 | Minimal implement + review |
-| `standard` | 5 | Implement, test, review, document, coverage |
-| `full` | 9 | PR/FAQ through coverage |
-| `product` | 6 | PR/FAQ before engineering |
-| `formal` | 7 | Z-Spec before implementation |
-| `docs` | 2 | Documentation-only |
-| `coe` | 5 | Cause of error investigation |
-| `coverage` | 3 | Targeted test improvement |
-| `gstack-plan` | 4 | Idea validation to architecture lock |
-| `gstack-ship` | 5 | Code review to released and documented |
-| `gstack-design` | 4 | Design system to production HTML/CSS |
-| `gstack-debug` | 3 | Root cause investigation to verified fix |
-| `gstack-review` | 4 | Multi-perspective review pipeline |
+| Template | Stages | When to use | Ends with |
+|----------|--------|-------------|-----------|
+| `accept` | 3 | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
+| `build` | 7 | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
+| `conceive` | 7 | A new product or feature idea that nobody has decided to pursue | A PR/FAQ ruled on and merged, and issues for what was approved |
+| `design` | 6 | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
+| `diagnose` | 8 | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
+| `document` | 6 | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
+| `groom` | 4 | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
+| `iterate` | 5 | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `prototype` | 4 | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
+| `release` | 5 | Merged work is ready to publish as a version | A published release and its issues closed |
+| `shape` | 3 | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |
+| `spike` | 3 | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
 
 ## Archetypes
 
-Archetypes are typed subtypes for missions. Each defines default
-constraints: whether an empty write-set is allowed, write-set glob
-patterns, and required fields.
+Archetypes are typed subtypes for missions, each named for what its stage
+produces. Each defines default constraints: whether an empty write-set is
+allowed, the round budget, and required fields.
 
 | Archetype | Empty write-set | Typical use |
 |-----------|-----------------|-------------|
-| `implement` | No | Code changes, feature work |
-| `design` | No | Architecture, system design |
-| `review` | No | Code review, findings reports |
-| `test` | No | Test writing, coverage improvement |
-| `report` | Yes | Status reports, audit summaries |
-| `task` | No | Generic bounded tasks |
-| `inbox` | Yes | Triage, email-triggered work |
-| `investigate` | No | Root cause analysis, debugging |
-| `audit` | No | Security audits, compliance checks |
-| `orchestrate` | No | Multi-agent coordination |
+| `write` | No | Prose: a story, PR/FAQ, design, specification or documentation |
+| `prototype` | No | Something to look at, plus screenshots of it |
+| `implement` | No | Code changes; the worker cannot be the leader |
+| `investigate` | No | Reproduce, trace, and fix with evidence |
+| `review` | No | Critique or code review; the reviewed files are not changed |
+| `demo` | Yes | What the real entry point printed, with the tested commit |
+| `decide` | Yes | The agent prepares the question and options; only a person rules |
+| `tracker` | Yes | Propose issue-tracker changes, get one approval, write them |
+| `git` | Yes | Branch, pull request and merge steps |
+| `task` | No | Execute a specific instruction |
+| `inbox` | Yes | Process unread email, read-only |
 
 Set the archetype via `--type` on dispatch or the `type` field in
 contract YAML. Defaults to `implement`.
 
-Each archetype also carries `extract_into_constraints` — a glob
+An archetype may also carry `extract_into_constraints` — a glob
 allowlist that bounds the directories a leader may name in
-`extract_into` (DES-052). For example, `design` constrains
-extraction to `docs/**`; `investigate` permits `docs/**` and
-`.tmp/**`. The default table lives in DESIGN.md under DES-052.
+`extract_into` (DES-052). Of the shipped archetypes, only `investigate`
+sets one: `docs/**` and `.tmp/**`.
 
-## Gstack Starter Team
+## Foundation Starter Team
 
-Ethos ships with a gstack starter team: a CEO/COO leadership pair
-plus 6 specialists (architect, implementer, reviewer, qa, security,
-product) with personalities ported from the gstack builder
-framework's principles -- Boil the Lake, Search Before Building, User
-Sovereignty. The COO is the hub — every specialist reports to it, and
-it reports to the CEO (DES-064). 5 pipeline templates (gstack-plan,
-gstack-ship, gstack-design, gstack-debug, gstack-review) and 3
-archetypes (investigate, audit, orchestrate) support the team's
-workflows.
+Ethos ships with the `foundation` starter team: a CEO/COO leadership pair
+plus 6 specialists (product, designer, architect, implementer, reviewer,
+security). The COO is
+the hub: every specialist reports to it, and it reports to the CEO
+(DES-064).
 
-Configure your repo to use the gstack team:
+Configure your repo to use it:
 
 ```yaml
 # .punt-labs/ethos.yaml
 agent: claude
-team: gstack
+active_bundle: foundation
+team: foundation
 ```
 
-See [Gstack starter team](gstack-getting-started.md) for the
-full setup guide.
+See [team setup](team-setup.md) for the full guide.
 
 ## Repo Configuration
 
@@ -1337,7 +1343,7 @@ Ethos reads per-repo configuration from S's `.punt-labs/ethos.yaml`:
 ```yaml
 agent: claude             # handle of the primary agent identity
 team: engineering         # team name for session context
-active_bundle: gstack     # optional: bundle for layer 2 resolution
+active_bundle: foundation # optional: bundle for layer 2 resolution
 record: blame             # DES-079: default when omitted; full opts in prospectively
 ```
 
@@ -1383,7 +1389,7 @@ Three ways to provide team data:
 - **Repo-local files** (layer 1) — check project-specific identities
   directly into `.punt-labs/ethos/`. For teams unique to one project.
 - **Bundle** (layer 2) — set `active_bundle` in `.punt-labs/ethos.yaml`.
-  Ethos ships starter bundles (foundation, gstack) for new orgs. Custom
+  Ethos ships the `foundation` starter bundle for new orgs. Custom
   bundles added via `ethos team add-bundle <git-url>`.
 
 These compose: a repo can override bundle identities with repo-local
@@ -1455,7 +1461,7 @@ Three hooks inject persona content automatically:
 
 3. **SubagentStart** — when a subagent spawns, ethos auto-matches its `agent_type` to an identity handle. If a match is found, the subagent's personality and writing style content are injected into its context at spawn time.
 
-Talent slugs are listed but not expanded inline — full talent content is available on demand via `/ethos:talent show <slug>`.
+Talent slugs are listed but not expanded inline — full talent content is available on demand via `ethos talent show <slug>`.
 
 ### Creating an Agent with Persona
 

@@ -1,0 +1,30 @@
+name: shape
+description: "Turn a thin issue into a story with criteria and an estimate. Needs a ticket; feature: a short name with no spaces"
+when: "One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them"
+ends_with: "An issue with a story, criteria and an estimate"
+stages:
+  - name: story
+    archetype: write
+    description: "Write the story, criteria and estimate"
+    write_set:
+      - ".tmp/{feature}/story.md"
+    context: "Read the issue named in this mission's ticket field; if there is none, stop and ask. Read the code it concerns for {feature}. Write to .tmp/{feature}/story.md: the user story, testable acceptance criteria, what is out of scope, an estimate and its basis."
+    success_criteria:
+      - "each acceptance criterion can be checked by running something"
+      - "the estimate states its basis"
+  - name: decide
+    archetype: decide
+    description: "A person rules on the story, criteria and estimate"
+    inputs_from: story
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Prepare the ruling on the story, criteria and estimate for {feature}. Read .tmp/{feature}/story.md. Put one question to the person, with your recommendation first. Options: accept; change named criteria; split; drop. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the question, the options and a recommendation were put to the person"
+      - "the result gives the person's name, the date, where they answered and their exact words"
+  - name: tracker
+    archetype: tracker
+    description: "Update the issue with the approved story, criteria and estimate"
+    inputs_from: decide
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Update the issue with the approved story, criteria and estimate for {feature}. Read .tmp/{feature}/story.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is split, record the ruling on the issue and write nothing else: the leader runs this pipeline again for each part. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the proposed changes were listed and approved by the person before any write"
+      - "each written issue is named in the mission result by identifier and title"

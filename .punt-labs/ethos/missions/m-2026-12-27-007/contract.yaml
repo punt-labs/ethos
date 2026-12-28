@@ -1,0 +1,44 @@
+mission_id: m-2026-12-27-007
+status: closed
+type: implement
+created_at: "2026-12-27T16:17:26Z"
+updated_at: "2026-12-27T19:05:36Z"
+closed_at: "2026-12-27T19:05:36Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T16:17:26Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2655
+write_set:
+    - plugin/commands/
+    - internal/mcp/
+    - internal/mcpclass/
+    - internal/plugincommand/
+    - test/release_plugin_test.go
+    - test/restore_plugin_collision_test.go
+    - cmd/ethos/telemetry_features_test.go
+    - internal/diagnostic/feature_test.go
+    - docs/development.md
+    - docs/go-projection-standard.md
+    - docs/persona-animation.md
+    - docs/build-plan-persona.md
+    - docs/agent-identity-spec.tex
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 90
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement remove-admin-commands in plugin/commands/, internal/mcp/, internal/mcpclass/, internal/plugincommand/, test/release_plugin_test.go, test/restore_plugin_collision_test.go, cmd/ethos/telemetry_features_test.go, internal/diagnostic/feature_test.go, docs/development.md, docs/go-projection-standard.md, docs/persona-animation.md, docs/build-plan-persona.md, docs/agent-identity-spec.tex
+
+    Remove the seven admin slash commands and the two deprecated MCP aliases (Linear PL-2655). Work only in the worktree <repo>/.claude/worktrees/rm-admin-commands on branch chore/remove-admin-commands. Delete plugin/commands/ ext, identity, personality, role, session, talent, writing-style and each -dev twin; keep enable, disable, team. Remove the MCP tools named enable and disable in internal/mcp/enablement_tools.go (deprecated aliases of enablement); plugin/commands/enable.md and disable.md (and -dev twins) must call enablement. Keep every CLI command and the MCP tools identity, role, session, talent, personality, writing_style, ext. Fix the tests and tooling that list the removed commands (test/release_plugin_test.go, test/restore_plugin_collision_test.go, usage-counting tests) and correct the MCP tool count in docs/development.md. No alias or stub. Three files are held by a parallel mission and are outside your write set: internal/enable/permissions.go, DESIGN.md, docs/agent-guide.md. Do not edit them; list in your result the exact edits each needs and the leader applies them. First commit: a failing Go test (plugin/commands holds exactly enable, disable, team and their -dev twins; the MCP server lists no tool named enable or disable) with the failing output recorded, then the removal. First commit within 30 minutes. make check must pass; if it fails only because of the three held files, say so with the output. Each Bash call is one plain command: no &&, ||, ;, pipes, $(), or bash -c; use git -C and go -C. Never stage .punt-labs/ethos in bulk; commit intended paths explicitly.
+pipeline: quick-2026-12-27-9af121

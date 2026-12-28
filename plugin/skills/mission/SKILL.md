@@ -48,13 +48,12 @@ Most work has more than one step: design then implement, implement
 then review. Start it from a pipeline, not from hand-written missions.
 The `pipeline` MCP tool (or `ethos mission pipeline`) does it:
 
-1. `pipeline` list, then show, to pick the template by the nature of
-   the change: `quick` (implement, review) for a bug fix or a change
-   whose design is settled, `standard` for feature work whose design is
-   open, `product` for a new user-facing feature, `formal` for anything
-   model-checked, `coe` for a recurring bug, `docs`, `coverage`, `full`
-   for an epic's unit. `ethos mission lint <contract.yaml>` suggests a
-   template for a drafted contract.
+1. Pick the template by the situation you are in. Read the table under
+   "Start work from a pipeline" in the deposited ethos guide
+   (`.punt-labs/ethos/CLAUDE.md`, or `.punt-labs/local/ethos/CLAUDE.md`
+   for a personal enable), or run `pipeline` list and compare the `when`
+   lines. The table is as old as the guide, so list when in doubt. Then
+   `pipeline` show the one you picked.
 2. `pipeline` instantiate with `dry_run` set, and read the contracts
    and any write-set overlap it reports. Pass the leader, the default
    worker and evaluator, a worker and evaluator per stage where the

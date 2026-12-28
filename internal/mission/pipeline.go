@@ -4,11 +4,15 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"gopkg.in/yaml.v3"
 )
 
@@ -31,49 +35,47 @@ type Stage struct {
 
 // Pipeline is a named sequence of stages loaded from a YAML file.
 type Pipeline struct {
-	Name        string  `yaml:"name" json:"name"`
-	Description string  `yaml:"description" json:"description"`
-	Stages      []Stage `yaml:"stages" json:"stages"`
+	Name        string `yaml:"name" json:"name"`
+	Description string `yaml:"description" json:"description"`
+	// When is the situation the template fits; EndsWith is the
+	// deliverable a run ends in. Both are optional single lines.
+	When     string  `yaml:"when,omitempty" json:"when,omitempty"`
+	EndsWith string  `yaml:"ends_with,omitempty" json:"ends_with,omitempty"`
+	Stages   []Stage `yaml:"stages" json:"stages"`
 }
 
-// PipelineStore discovers pipeline YAML files from three directories
-// (repo-local, active bundle, and global), with repo overriding bundle
-// and bundle overriding global.
+// PipelineStore discovers pipeline YAML files in the repository, the active
+// bundle, the binary's built-in set and the machine store, in that order.
+// The machine store supplies only names the binary does not ship.
 type PipelineStore struct {
-	repo   string // repo pipelines dir, may be empty
-	bundle string // active bundle pipelines dir, may be empty
-	global string // global pipelines dir
+	layers
 }
 
-// NewPipelineStore creates a two-layer pipeline store (repo + global).
+// NewPipelineStore creates a pipeline store with no bundle layer.
 // Equivalent to NewPipelineStoreWithBundle(repoRoot, "", globalRoot).
 func NewPipelineStore(repoRoot, globalRoot string) *PipelineStore {
 	return NewPipelineStoreWithBundle(repoRoot, "", globalRoot)
 }
 
-// NewPipelineStoreWithBundle creates a three-layer pipeline store: repo
-// first, then bundle, then global. Any root may be empty, in which case
-// that layer is skipped. The bundle layer is read-only by convention.
+// NewPipelineStoreWithBundle creates a pipeline store: repo first, then
+// bundle, then built-in, then global. Any root may be empty, in which case
+// that layer is skipped, and a repo-only repository skips the global one.
+// The bundle layer is read-only by convention.
 func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *PipelineStore {
-	var repo, bun, global string
-	if repoRoot != "" {
-		repo = filepath.Join(repoRoot, "pipelines")
-	}
-	if bundleRoot != "" {
-		bun = filepath.Join(bundleRoot, "pipelines")
-	}
-	if globalRoot != "" {
-		global = filepath.Join(globalRoot, "pipelines")
-	}
-	return &PipelineStore{repo: repo, bundle: bun, global: global}
+	return &PipelineStore{layers{sub: "pipelines", repoRoot: repoRoot, bundleRoot: bundleRoot, globalRoot: globalRoot}}
 }
 
-// Load reads a pipeline by name. Checks repo, then bundle, then global.
+// Load reads a pipeline by name. Checks repo, then bundle, then the built-in
+// set, then global.
 func (s *PipelineStore) Load(name string) (*Pipeline, error) {
 	if err := checkFileName("pipeline", name); err != nil {
 		return nil, err
 	}
-	for _, dir := range []string{s.repo, s.bundle, s.global} {
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, fmt.Errorf("pipeline %q: %w", name, err)
+	}
+	for _, dir := range []string{s.repoDir(), bundleDir} {
 		if dir == "" {
 			continue
 		}
@@ -85,58 +87,125 @@ func (s *PipelineStore) Load(name string) (*Pipeline, error) {
 			return nil, err
 		}
 	}
-	return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
+	data, err := fs.ReadFile(sidecar.Pipelines, builtinPipeline(name))
+	if err == nil {
+		pl, err := parsePipeline(name, data)
+		if err != nil {
+			return nil, fmt.Errorf("built-in template: %w", err)
+		}
+		return pl, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("reading built-in pipeline %q: %w", name, err)
+	}
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, fmt.Errorf("pipeline %q: %w", name, err)
+	}
+	if global == "" {
+		return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
+	}
+	shipped, err := shippedPipelines()
+	if err != nil {
+		return nil, err
+	}
+	return fromMachine("pipeline", name, shipped, ErrPipelineNotFound, func(n string) (*Pipeline, error) {
+		return loadPipeline(global, n)
+	})
 }
 
-// List returns the names of all discovered pipelines. Higher-precedence
-// layers (repo > bundle > global) override lower ones with the same slug.
+// shippedPipelines names the templates compiled into the binary.
+func shippedPipelines() ([]string, error) {
+	return builtinNames(sidecar.Pipelines, "pipelines")
+}
+
+// builtinPipeline is the path of a template inside sidecar.Pipelines.
+func builtinPipeline(name string) string {
+	return path.Join("pipelines", name+".yaml")
+}
+
+// List returns the names of all discovered pipelines, each once: repo,
+// bundle, the built-in ones, then global.
 func (s *PipelineStore) List() ([]string, error) {
-	seen := make(map[string]bool)
-	var merged []string
-	for _, dir := range []string{s.repo, s.bundle, s.global} {
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, err
+	}
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, err
+	}
+	var all []string
+	for _, dir := range []string{s.repoDir(), bundleDir} {
 		names, err := listPipelineDir(dir)
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range names {
-			if !seen[n] {
-				seen[n] = true
-				merged = append(merged, n)
-			}
-		}
+		all = append(all, names...)
 	}
-	return merged, nil
+	shipped, err := shippedPipelines()
+	if err != nil {
+		return nil, err
+	}
+	machine, err := listPipelineDir(global)
+	if err != nil {
+		return nil, err
+	}
+	machine = slices.DeleteFunc(machine, func(n string) bool {
+		_, ok := shippedAs(n, shipped)
+		return ok
+	})
+	return unique(slices.Concat(all, shipped, machine)), nil
 }
 
 // Exists reports whether a pipeline with the given name exists in any layer.
-func (s *PipelineStore) Exists(name string) bool {
+// A layer that cannot be examined is an error.
+func (s *PipelineStore) Exists(name string) (bool, error) {
 	if checkFileName("pipeline", name) != nil {
-		return false
+		return false, nil
 	}
-	for _, dir := range []string{s.repo, s.bundle, s.global} {
-		if dir == "" {
-			continue
-		}
-		p := filepath.Join(dir, name+".yaml")
-		if _, err := os.Stat(p); err == nil {
-			return true
-		}
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return false, err
 	}
-	return false
+	found, err := hasFile(name, s.repoDir(), bundleDir)
+	if found || err != nil {
+		return found, err
+	}
+	shipped, err := shippedPipelines()
+	if err != nil {
+		return false, err
+	}
+	if real, ok := shippedAs(name, shipped); ok {
+		return real == name, nil
+	}
+	global, err := s.machineDir()
+	if err != nil {
+		return false, err
+	}
+	return hasFile(name, global)
 }
 
 // loadPipeline reads and parses a single pipeline YAML file from dir.
-// Validates that the pipeline name is slug-safe and that stage names are
-// unique within the pipeline.
 func loadPipeline(dir, name string) (*Pipeline, error) {
 	p := filepath.Join(dir, name+".yaml")
-	data, err := os.ReadFile(p)
+	data, err := readLayerFile(p)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
 		}
 		return nil, fmt.Errorf("reading pipeline %q: %w", name, err)
 	}
+	pl, err := parsePipeline(name, data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	return pl, nil
+}
+
+// parsePipeline parses the template file name.yaml, and validates that the
+// pipeline name is slug-safe and that stage names are unique within it.
+func parsePipeline(name string, data []byte) (*Pipeline, error) {
 	var pl Pipeline
 	if err := yaml.Unmarshal(data, &pl); err != nil {
 		return nil, fmt.Errorf("parsing pipeline %q: %w", name, err)
@@ -144,6 +213,12 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 	if pl.Name == "" {
 		pl.Name = name
 	}
+	// Every surface prints these on one line, so a YAML block scalar is
+	// folded here. The description shares the list table with the other
+	// two, and a newline in it splits the row.
+	pl.Description = strings.Join(strings.Fields(pl.Description), " ")
+	pl.When = strings.Join(strings.Fields(pl.When), " ")
+	pl.EndsWith = strings.Join(strings.Fields(pl.EndsWith), " ")
 	if !pipelineIDPattern.MatchString(pl.Name) {
 		return nil, fmt.Errorf("pipeline %q (file %s): name is not a valid slug: must match ^[a-z0-9][a-z0-9-]*$", pl.Name, name+".yaml")
 	}
@@ -294,9 +369,12 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		if stage.Budget != nil {
 			budget = *stage.Budget
 		} else if opts.Archetypes != nil {
-			a, loadErr := opts.Archetypes.Load(stage.Archetype)
-			if loadErr == nil {
+			a, err := opts.Archetypes.Load(stage.Archetype)
+			switch {
+			case err == nil:
 				budget = a.BudgetDefault
+			case !errors.Is(err, ErrArchetypeNotFound):
+				return nil, fmt.Errorf("instantiate %q stage %q: %w", p.Name, stage.Name, err)
 			}
 		}
 

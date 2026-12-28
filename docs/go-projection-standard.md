@@ -8,7 +8,7 @@ implementation.
 
 Every capability in the system exists as a Go function first. The CLI, MCP
 tool, and slash command are projections of that function onto different
-interfaces. They share the same verbs, the same parameters (modulo
+interfaces. Not every capability needs a slash command. They share the same verbs, the same parameters (modulo
 idiomatic conventions), and the same behavior.
 
 ```text
@@ -19,8 +19,11 @@ Go Function (source of truth)
 └── Go API         (other Go programs)
 ```
 
-The CLI is the complete product. MCP tools mirror CLI capabilities. Slash
-commands are 1:1 wrappers around MCP tools. The Go API is the superset —
+The CLI is the complete product. MCP tools mirror CLI capabilities. A slash
+command is a thin wrapper around an MCP tool, shipped only for what a person
+types during a session: `/ethos:enable`, `/ethos:disable`, `/ethos:team` and
+`/ethos:pipeline`.
+Administration has no slash command. The Go API is the superset —
 it includes internal functions that don't need external surface area.
 
 ## Naming Conventions
@@ -57,14 +60,14 @@ attribute `show` to `get`.
 
 ### Resource Names
 
-| Resource | CLI command | MCP tool name | Go package | Slash command |
-|----------|-----------|--------------|-----------|--------------|
-| Identity | `identity` (canonical), `whoami`/`list`/`show` (shortcuts) | `identity` | `identity` | `/ethos:identity` |
-| Talent | `talent` | `talent` | `attribute` (kind=Talents) | `/ethos:talent` |
-| Personality | `personality` | `personality` | `attribute` (kind=Personalities) | `/ethos:personality` |
-| Writing style | `writing-style` | `writing_style` | `attribute` (kind=WritingStyles) | `/ethos:writing-style` |
-| Extension | `ext` | `ext` | `identity` (ext methods) | `/ethos:ext` |
-| Session | `session` | `session` | `session` | `/ethos:session` |
+| Resource | CLI command | MCP tool name | Go package |
+|----------|-----------|--------------|-----------|
+| Identity | `identity` (canonical), `whoami`/`list`/`show` (shortcuts) | `identity` | `identity` |
+| Talent | `talent` | `talent` | `attribute` (kind=Talents) |
+| Personality | `personality` | `personality` | `attribute` (kind=Personalities) |
+| Writing style | `writing-style` | `writing_style` | `attribute` (kind=WritingStyles) |
+| Extension | `ext` | `ext` | `identity` (ext methods) |
+| Session | `session` | `session` | `session` |
 
 **Convention clash**: CLI uses hyphens (`writing-style`), MCP tool names
 use underscores (`writing_style`). This is unavoidable — CLI conventions
@@ -93,7 +96,7 @@ whoami, list_identities, get_identity, create_identity
 identity { method: whoami | list | get | create | iam }
 ```
 
-This applies to MCP tools and slash commands. Method names are not
+This applies to MCP tools. Method names are not
 restricted to CRUD verbs — action verbs (`speak`, `send`, `search`,
 `purge`, `iam`) are valid method names when they describe the operation
 accurately.
@@ -135,9 +138,10 @@ canonical resource group is the primary form.
 
 ### Slash Commands
 
-- 1:1 wrapper around MCP tools
+- Only for what a person types during a session, not administration
+- Thin wrapper around an MCP tool
 - Parse `$ARGUMENTS` to extract method and parameters
-- Default method when no argument provided (e.g., `whoami` for identity)
+- Default argument when none is provided
 - `allowed-tools` in frontmatter scopes to the exact MCP tool
 - Dev variants (`-dev.md`) reference dev plugin MCP namespace
 
@@ -183,7 +187,7 @@ For every new capability:
 - [ ] Go function exists in the appropriate package
 - [ ] CLI command registered in cobra with Args validation and help text
 - [ ] MCP tool method added (or new tool if new resource)
-- [ ] Slash command `.md` file created (prod + dev variants)
+- [ ] If a person types it during a session: slash command `.md` files (prod + dev)
 - [ ] Two-channel display formatter added for list/show operations
 - [ ] `make check` passes
 - [ ] Verb matches across all surfaces (or mapping documented)

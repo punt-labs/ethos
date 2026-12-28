@@ -39,31 +39,44 @@ plugin, and both write the same records.
 | Architecture decisions | `adr` | `ethos adr` |
 | Health | `doctor`, `status` | `ethos doctor` |
 
+## Issue tracker
+
+The `tracker` line in `.punt-labs/ethos.yaml` is free text saying where this
+repo tracks work. Ethos stores it and never interprets it. Read it before you
+pick up or record work. When it is absent, work out the tracker from the repo
+(its instructions, an issue-tracker MCP server, a `.beads` directory, the git
+remote) and record it as one double-quoted line:
+`tracker: "<system, project or label>"`. Keep the quotes: without them a
+colon breaks the file and a `#` cuts the line short. The file is tracked:
+commit the line with your change, so every checkout gets it.
+Then use that tracker's own tools.
+
 ## Start work from a pipeline
 
 A pipeline is a template of stages. Instantiating it makes one mission per
 stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
-nature of the change, not its size:
+situation you are in, not by the size of the change. This table lists the
+built-in templates and those of this repository and its active bundle that
+state their situation (their `when` line); a repository template replaces the
+built-in one of the same name. Run the `pipeline` tool's list for any others
+installed on this machine. In a linked worktree the table is built from the
+main checkout's templates. A plain
+`ethos enable` keeps the table as it is; `ethos enable --refresh`, with the
+scope this checkout was enabled with, rebuilds it.
 
-- `quick` — implement, review: a bug fix, or a change whose design is
-  already settled (an accepted ADR).
-- `standard` — design, implement, test, review, document: feature work whose
-  design is still open.
-- `product` — prfaq, design, implement, test, review, document: a new
-  user-facing feature with product uncertainty.
-- `formal` — spec, design, implement, test, coverage, review, document:
-  state machines, protocols, anything model-checked.
-- `coe` — investigate, root-cause, test, fix, document: a recurring bug; the
-  failing test comes before the fix.
-- `docs` — design, review: documentation only.
-- `coverage` — measure, test, verify: a targeted test gap.
-- `full` — prfaq, spec, design, implement, test, coverage, review, document,
-  retro: an epic.
+<!-- pipeline-table:begin -->
+| Situation | Pipeline |
+|-----------|----------|
+| A typo or a one-line fix | none: commit it without a pipeline |
+<!-- pipeline-table:end -->
+
+If no row fits, or the table holds only the typo row, run the `pipeline`
+tool's list and compare the `when` lines. One-step work is a single `mission`
+dispatch.
 
 Every worker writes its failing test first; a `test` stage after
-`implement` adds coverage beyond that. `ethos mission lint <contract.yaml>`
-suggests a template for a drafted contract.
+`implement` adds coverage beyond that.
 
 To start a run:
 

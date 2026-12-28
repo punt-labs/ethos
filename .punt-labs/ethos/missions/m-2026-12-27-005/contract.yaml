@@ -1,0 +1,67 @@
+mission_id: m-2026-12-27-005
+status: closed
+type: implement
+created_at: "2026-12-27T16:17:15Z"
+updated_at: "2026-12-27T19:24:37Z"
+closed_at: "2026-12-27T19:24:37Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-27T16:17:15Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2654
+write_set:
+    - internal/seed/
+    - internal/pluginskill/
+    - internal/schema/
+    - internal/bundle/
+    - internal/role/
+    - internal/resolve/
+    - internal/hook/generate_agents_test.go
+    - internal/enable/
+    - cmd/ethos/setup.go
+    - cmd/ethos/setup_test.go
+    - cmd/ethos/seed_test.go
+    - cmd/ethos/subprocess_test.go
+    - cmd/ethos/repo_only_subprocess_test.go
+    - cmd/ethos/setup_journey_subprocess_test.go
+    - cmd/ethos/team_bundle_test.go
+    - plugin/skills/
+    - scripts/opencode_test.py
+    - tests/e2e/fixtures/
+    - DESIGN.md
+    - prfaq.tex
+    - prfaq.bib
+    - .punt-labs/ethos/ETHOS-SETUP.md
+    - docs/gstack-getting-started.md
+    - docs/user-guide.md
+    - docs/onboarding.md
+    - docs/prfaq-onboarding.md
+    - docs/optimize-team.md
+    - docs/ETHOS-ROADMAP.md
+    - docs/archetypes-and-pipelines.md
+    - docs/testing-strategy.tex
+    - docs/setup-consistency.md
+    - docs/team-setup.md
+    - docs/ETHOS-SETUP.md
+    - docs/agent-guide.md
+    - docs/testing-roadmap.md
+    - docs/build-plan-bundles.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement remove-gstack in internal/seed/, internal/pluginskill/, internal/schema/, internal/bundle/, internal/role/, internal/resolve/, internal/hook/generate_agents_test.go, internal/enable/, cmd/ethos/setup.go, cmd/ethos/setup_test.go, cmd/ethos/seed_test.go, cmd/ethos/subprocess_test.go, cmd/ethos/repo_only_subprocess_test.go, cmd/ethos/setup_journey_subprocess_test.go, cmd/ethos/team_bundle_test.go, plugin/skills/, scripts/opencode_test.py, tests/e2e/fixtures/, DESIGN.md, prfaq.tex, prfaq.bib, .punt-labs/ethos/ETHOS-SETUP.md, docs/gstack-getting-started.md, docs/user-guide.md, docs/onboarding.md, docs/prfaq-onboarding.md, docs/optimize-team.md, docs/ETHOS-ROADMAP.md, docs/archetypes-and-pipelines.md, docs/testing-strategy.tex, docs/setup-consistency.md, docs/team-setup.md, docs/ETHOS-SETUP.md, docs/agent-guide.md, docs/testing-roadmap.md, docs/build-plan-bundles.md
+
+    Remove gstack from ethos (Linear PL-2654, read it first with the Linear tools or take this as the spec). Work only in the worktree <repo>/.claude/worktrees/rm-gstack on branch chore/remove-gstack. gstack is a seeded bundle (internal/seed/sidecar/bundles/gstack/) plus six plugin skills (plugin/skills/gstack-*). Remove the bundle, its embed/seed/schema-example references, the skills and their entries in internal/pluginskill/pluginskill.go and internal/enable/permissions.go, the help line in cmd/ethos/setup.go, docs/gstack-getting-started.md, and every gstack mention in current docs, ETHOS-SETUP.md (internal/enable/setup source and deposited copies), DESIGN.md and prfaq.tex. Tests that exist only for gstack go; tests that use gstack as an example bundle move to foundation or a test-local bundle. Keep untouched: CHANGELOG.md, closed mission records, internal/autorepair/testdata/corpus/. No alias, stub or migration code. First commit: a failing Go test (ethos seed into an empty dir deposits no path containing gstack; pipeline list prints no gstack- pipeline) with its failing output recorded, then the removal. First commit within 30 minutes. make check must pass; run the built binary (.tmp/ethos seed, setup --help, mission pipeline list) and record the output. Each Bash call is one plain command: no &&, ||, ;, pipes, $(), or bash -c; use git -C and go -C. Never stage .punt-labs/ethos in bulk; commit intended paths explicitly.
+pipeline: quick-2026-12-27-f06e90

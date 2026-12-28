@@ -7,11 +7,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/punt-labs/ethos/v4/internal/seed"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
+
+	"github.com/stretchr/testify/require"
 )
 
 func writePipelineFile(t *testing.T, dir, name, content string) {
@@ -323,7 +326,7 @@ func TestPipelineStore_List(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewPipelineStore(repo, global)
-			got, err := s.List()
+			got, err := listSeeded(s)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -388,7 +391,7 @@ func TestPipelineStore_Exists(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewPipelineStore(repo, global)
-			got := s.Exists(tc.query)
+			got := exists(t, s, tc.query)
 			if got != tc.want {
 				t.Errorf("Exists(%q) = %v, want %v", tc.query, got, tc.want)
 			}
@@ -410,7 +413,7 @@ func TestPipelineStore_EmptyRepoRoot(t *testing.T) {
 		t.Errorf("Name = %q, want standard", p.Name)
 	}
 
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -418,7 +421,7 @@ func TestPipelineStore_EmptyRepoRoot(t *testing.T) {
 		t.Errorf("List = %v, want [standard]", names)
 	}
 
-	if !s.Exists("standard") {
+	if !exists(t, s, "standard") {
 		t.Error("Exists(standard) = false, want true")
 	}
 }
@@ -438,7 +441,7 @@ func TestPipelineStore_NonYAMLIgnored(t *testing.T) {
 	writePipelineFile(t, global, "standard", standardPipelineYAML)
 
 	s := NewPipelineStore("", global)
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -525,7 +528,7 @@ func TestPipelineStoreWithBundle_ListMergesThreeLayers(t *testing.T) {
 	writePipelineFile(t, global, "sprint", sprintPipelineYAML)
 
 	s := NewPipelineStoreWithBundle(repo, bundle, global)
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -549,10 +552,10 @@ func TestPipelineStoreWithBundle_ExistsChecksBundle(t *testing.T) {
 	writePipelineFile(t, bundle, "quick", quickPipelineYAML)
 
 	s := NewPipelineStoreWithBundle(repo, bundle, global)
-	if !s.Exists("quick") {
+	if !exists(t, s, "quick") {
 		t.Error("Exists(quick) = false, want true (bundle layer)")
 	}
-	if s.Exists("nonexistent") {
+	if exists(t, s, "nonexistent") {
 		t.Error("Exists(nonexistent) = true, want false")
 	}
 }
@@ -1391,8 +1394,8 @@ func seedBuiltInContent(t *testing.T) string {
 		dir  string
 		ext  string
 	}{
-		{seed.Pipelines, "sidecar/pipelines", "pipelines", ".yaml"},
-		{seed.Archetypes, "sidecar/archetypes", "archetypes", ".yaml"},
+		{sidecar.Pipelines, "pipelines", "pipelines", ".yaml"},
+		{sidecar.Archetypes, "archetypes", "archetypes", ".yaml"},
 	} {
 		dest := filepath.Join(root, item.dir)
 		if err := os.MkdirAll(dest, 0o700); err != nil {
@@ -1445,80 +1448,79 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 	archetypes := NewArchetypeStore("", root)
 	now := time.Date(2026, 4, 13, 10, 0, 0, 0, time.UTC)
 
-	allNames := []string{
-		"quick", "standard", "full", "product",
-		"formal", "docs", "coe", "coverage",
+	names, err := pipelines.List()
+	if err != nil {
+		t.Fatalf("List: %v", err)
 	}
-
-	for _, name := range allNames {
-		t.Run(name, func(t *testing.T) {
-			p, err := pipelines.Load(name)
-			if err != nil {
-				t.Fatalf("Load(%q): %v", name, err)
-			}
-
-			vars := map[string]string{
-				"feature": "test-feature",
-				"target":  "internal/foo/",
-			}
-			opts := InstantiateOptions{
-				Vars:       vars,
-				Leader:     "claude",
-				Worker:     "bwk",
-				Evaluator:  "djb",
-				Now:        now,
-				Archetypes: archetypes,
-			}
-
-			contracts, err := Instantiate(p, opts)
-			if err != nil {
-				t.Fatalf("Instantiate(%q): %v", name, err)
-			}
-			if len(contracts) != len(p.Stages) {
-				t.Fatalf("got %d contracts, want %d", len(contracts), len(p.Stages))
-			}
-
-			patchPlaceholderIDs(contracts, now)
-
-			for i, c := range contracts {
-				if err := c.Validate(); err != nil {
-					t.Errorf("stage %d (%s) Validate: %v", i, p.Stages[i].Name, err)
+	shipped, err := shippedPipelines()
+	require.NoError(t, err)
+	require.NotEmpty(t, shipped)
+	require.Equal(t, shipped, names, "seeded content lists more or less than the binary ships")
+	// A file and a directory target are equally good to every stage.
+	targets := []string{"internal/foo/", "internal/foo", "internal/foo/foo.go"}
+	for _, name := range names {
+		for _, target := range targets {
+			t.Run(name+"/"+target, func(t *testing.T) {
+				p, err := pipelines.Load(name)
+				if err != nil {
+					t.Fatalf("Load(%q): %v", name, err)
 				}
-			}
+				contracts, err := Instantiate(p, InstantiateOptions{
+					Vars:       map[string]string{"feature": "test-feature", "target": target},
+					Leader:     "claude",
+					Worker:     "bwk",
+					Evaluator:  "djb",
+					Now:        now,
+					Archetypes: archetypes,
+				})
+				if err != nil {
+					t.Fatalf("Instantiate(%q): %v", name, err)
+				}
+				if len(contracts) != len(p.Stages) {
+					t.Fatalf("got %d contracts, want %d", len(contracts), len(p.Stages))
+				}
 
-			// Lint should not fire H10 (pipeline selector) on
-			// pipeline-instantiated contracts — Pipeline is set.
-			for i, c := range contracts {
-				ws := Lint(c)
-				for _, w := range ws {
-					if w.Field == "pipeline" {
-						t.Errorf("stage %d (%s) Lint: unexpected pipeline warning: %s",
-							i, p.Stages[i].Name, w.Message)
+				patchPlaceholderIDs(contracts, now)
+
+				for i, c := range contracts {
+					a, err := archetypes.Load(c.Type)
+					if err != nil {
+						t.Fatalf("stage %d (%s): %v", i, p.Stages[i].Name, err)
+					}
+					if err := c.ValidateWithArchetype(a); err != nil {
+						t.Errorf("stage %d (%s) Validate: %v", i, p.Stages[i].Name, err)
+					}
+					if err := enforceArchetypeConstraints(c, a); err != nil {
+						t.Errorf("stage %d (%s) constraints: %v", i, p.Stages[i].Name, err)
+					}
+					// Lint must not suggest a pipeline for a contract that
+					// already belongs to one.
+					for _, w := range Lint(c) {
+						if w.Field == "pipeline" {
+							t.Errorf("stage %d (%s) Lint: unexpected pipeline warning: %s",
+								i, p.Stages[i].Name, w.Message)
+						}
 					}
 				}
-			}
-		})
+			})
+		}
 	}
 
-	// Pipelines with code-touching stages require {target}.
-	targetPipelines := []string{
-		"quick", "standard", "full", "product", "formal", "coe", "coverage",
-	}
-	for _, name := range targetPipelines {
+	// A template that writes to {target} refuses to instantiate without it.
+	for _, name := range []string{"conceive", "prototype", "design", "build", "diagnose", "document", "release"} {
 		t.Run(name+"/missing-target", func(t *testing.T) {
 			p, err := pipelines.Load(name)
 			if err != nil {
 				t.Fatalf("Load(%q): %v", name, err)
 			}
-			opts := InstantiateOptions{
+			_, err = Instantiate(p, InstantiateOptions{
 				Vars:       map[string]string{"feature": "test-feature"},
 				Leader:     "claude",
 				Worker:     "bwk",
 				Evaluator:  "djb",
 				Now:        now,
 				Archetypes: archetypes,
-			}
-			_, err = Instantiate(p, opts)
+			})
 			if err == nil {
 				t.Fatal("expected error for missing {target}")
 			}
@@ -1527,32 +1529,6 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 			}
 		})
 	}
-
-	// docs pipeline only needs {feature} — no {target} variable.
-	t.Run("docs/feature-only", func(t *testing.T) {
-		p, err := pipelines.Load("docs")
-		if err != nil {
-			t.Fatalf("Load(docs): %v", err)
-		}
-		opts := InstantiateOptions{
-			Vars:       map[string]string{"feature": "test-feature"},
-			Leader:     "claude",
-			Worker:     "bwk",
-			Evaluator:  "djb",
-			Now:        now,
-			Archetypes: archetypes,
-		}
-		contracts, err := Instantiate(p, opts)
-		if err != nil {
-			t.Fatalf("Instantiate(docs) with feature-only: %v", err)
-		}
-		patchPlaceholderIDs(contracts, now)
-		for i, c := range contracts {
-			if err := c.Validate(); err != nil {
-				t.Errorf("stage %d Validate: %v", i, err)
-			}
-		}
-	})
 }
 
 const underscoredPipelineYAML = `name: %s
@@ -1578,7 +1554,7 @@ func TestPipelineStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
 		if p.Name == "" {
 			t.Errorf("Load(%q): empty pipeline name", file)
 		}
-		if !s.Exists(file) {
+		if !exists(t, s, file) {
 			t.Errorf("Exists(%q) = false for a file that loads", file)
 		}
 	}
@@ -1603,6 +1579,37 @@ func TestPipelineStore_RefusedNameIsNotReportedNotFound(t *testing.T) {
 	}
 }
 
+// listSeeded is List without the built-in names, which every store adds
+// after its layers. No fixture here reuses a built-in name.
+func listSeeded(s *PipelineStore) ([]string, error) {
+	names, err := s.List()
+	return slices.DeleteFunc(names, func(n string) bool {
+		_, err := fs.Stat(sidecar.Pipelines, builtinPipeline(n))
+		return err == nil
+	}), err
+}
+
+// A store with no layer at all lists the built-in templates, and loads each.
+func TestPipelineStore_Builtins(t *testing.T) {
+	s := NewPipelineStore("", "")
+	names, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shipped, err := shippedPipelines()
+	require.NoError(t, err)
+	require.NotEmpty(t, shipped)
+	require.Equal(t, shipped, names)
+	for _, n := range names {
+		if !exists(t, s, n) {
+			t.Errorf("Exists(%q) = false", n)
+		}
+		if _, err := s.Load(n); err != nil {
+			t.Errorf("Load(%q): %v", n, err)
+		}
+	}
+}
+
 // Whatever List prints, Load must be able to show.
 func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	global := t.TempDir()
@@ -1611,7 +1618,7 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	writePipelineFile(t, global, "plain", fmt.Sprintf(underscoredPipelineYAML, "plain"))
 	s := NewPipelineStore("", global)
 
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1622,5 +1629,39 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 		if _, err := s.Load(n); err != nil {
 			t.Errorf("listed %q does not load: %v", n, err)
 		}
+	}
+}
+
+func TestPipelineStore_Load_WhenAndEndsWith(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFile(t, dir, "fix", `name: fix
+description: >
+  Fix a
+  bug
+when: >
+  A bug whose cause
+  is known
+ends_with: |
+  A merged
+  fix
+stages:
+  - name: implement
+    archetype: implement
+`)
+
+	p, err := NewPipelineStore(dir, "").Load("fix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A folded block scalar loads as one line: every surface prints one line.
+	if want := "A bug whose cause is known"; p.When != want {
+		t.Errorf("When = %q, want %q", p.When, want)
+	}
+	if want := "A merged fix"; p.EndsWith != want {
+		t.Errorf("EndsWith = %q, want %q", p.EndsWith, want)
+	}
+	// The description shares the list table with them, so it folds too.
+	if want := "Fix a bug"; p.Description != want {
+		t.Errorf("Description = %q, want %q", p.Description, want)
 	}
 }

@@ -1,0 +1,31 @@
+results:
+    - mission: m-2026-12-27-014
+      round: 1
+      created_at: "2026-12-27T21:08:22Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/review-foundation-product-designer.md
+          added: 97
+          removed: 0
+      evidence:
+        - name: 'TestSeedFoundationTeam on c8ff0511, unmodified: 8 seats pass'
+          status: pass
+        - name: 'designer seat removed in a scratch clone: TestSeedFoundationTeam and TestCLI_BundleFlow both fail as they should'
+          status: pass
+        - name: 'product talent removed in a scratch clone: TestSeedFoundationTeam/product fails as it should'
+          status: pass
+        - name: 'only the designer-to-product edge removed: both tests still pass, so the edge is unpinned (finding 8)'
+          status: fail
+        - name: 'built binary: seed, setup, team show foundation lists both seats and both agent files are generated'
+          status: pass
+        - name: 'make check: not run, excluded by the brief'
+          status: skip
+      prose: |
+        The review is complete; pass refers to the review, not to a clean change.
+        Recommendation: approve after findings 1 and 2 are fixed.
+        0 high, 3 medium, 5 low. Medium: the agent descriptions do not say when to
+        use either seat; "approved screenshots" names no approver; no seat checks
+        finished work against the acceptance criteria or approved screenshots.
+        Docs commit e7d3240b landed during the review and was not reviewed.

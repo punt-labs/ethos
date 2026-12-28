@@ -87,15 +87,25 @@ func checkSetupSync(repoRoot string) result {
 // enables itself, so the deposited copy is `ethos enable`'s own output on this
 // repo: whenever the two differ, this repo is reading guidance no consumer
 // would receive. Re-running `ethos enable` closes any drift this check finds.
-func checkGuideSync(repoRoot string) result {
+//
+// ethosRoot is the store's record tree and repoBundle the active bundle's
+// directory when the repo carries it, else empty: the two places a
+// project-scope table takes templates from besides the built-in ones.
+func checkGuideSync(repoRoot, ethosRoot, repoBundle string) result {
 	label := "enable: CLAUDE.md guide embed sync"
 	path := filepath.Join(repoRoot, ".punt-labs", "ethos", "CLAUDE.md")
 	onDisk, err := os.ReadFile(path)
 	if err != nil {
 		return fail(label, fmt.Sprintf("reading %s: %v", path, err))
 	}
-	if !bytes.Equal(onDisk, enable.Guide) {
-		return fail(label, ".punt-labs/ethos/CLAUDE.md and internal/enable/guide/CLAUDE.md have drifted — the two files must be identical")
+	// The deposit is the embedded guide with a table row per built-in, repo
+	// and bundle pipeline template, so it is compared with a fresh render.
+	want, err := enable.ProjectGuideFrom(ethosRoot, repoBundle)
+	if err != nil {
+		return fail(label, fmt.Sprintf("rendering the guide from %s: %v", ethosRoot, err))
+	}
+	if !bytes.Equal(onDisk, want) {
+		return fail(label, ".punt-labs/ethos/CLAUDE.md and the project-scope guide have drifted — the file must equal internal/enable/guide/CLAUDE.md with its table filled from the built-in pipeline templates and those of this repo and its bundle")
 	}
 	return pass(label)
 }
@@ -333,7 +343,11 @@ func runFor(loc resolve.Located, globalRoot string) (report, error) {
 	// is dogfooding content no consumer gets. The shared store may be a
 	// different checkout with different factory sources and deposits.
 	results = append(results, checkSetupSync(loc.Checkout))
-	results = append(results, checkGuideSync(loc.Checkout))
+	repoBundle := ""
+	if rel, err := filepath.Rel(filepath.Join(repoRoot, ".punt-labs", "ethos-bundles"), bundleRoot); bundleRoot != "" && err == nil && filepath.IsLocal(rel) {
+		repoBundle = bundleRoot
+	}
+	results = append(results, checkGuideSync(loc.Checkout, ethosRoot, repoBundle))
 
 	// Check 5: agent file path resolution.
 	agentFails := 0

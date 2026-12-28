@@ -27,6 +27,14 @@ func buildValidateContent(t *testing.T) string {
 	return bin
 }
 
+// guideFor is the guide the product renders for the record tree at ethosRoot.
+func guideFor(t *testing.T, ethosRoot string) []byte {
+	t.Helper()
+	guide, err := enable.ProjectGuideFrom(ethosRoot, "")
+	require.NoError(t, err)
+	return guide
+}
+
 // minimalRepo writes the smallest ethos tree validate-content will accept:
 // an identity, and empty directories for every content kind it scans.
 // resolution, if non-empty, is written to .punt-labs/ethos.yaml.
@@ -41,7 +49,7 @@ func minimalRepo(t *testing.T, resolution string) (repoRoot, ethosRoot string) {
 	}
 	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, "docs"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, "docs", "ETHOS-SETUP.md"), enable.Setup, 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), enable.Guide, 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), guideFor(t, ethosRoot), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "ETHOS-SETUP.md"), enable.Setup, 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "identities", "alice.yaml"), []byte(
 		"name: Alice\nhandle: alice\nkind: human\n"), 0o644))
@@ -172,20 +180,64 @@ func TestValidateContent_LayeredModeConsultsGlobal(t *testing.T) {
 // check existed. A sync check never observed failing is worth little, so the
 // drift and missing cases are exercised explicitly.
 func TestCheckGuideSync(t *testing.T) {
+	// base is the deposit of a repository that adds no template. The added
+	// one sorts first, so its row is the table's first.
+	base := guideFor(t, "")
 	cases := []struct {
 		name     string
 		deposit  []byte // nil means write no file at all
+		template string // a repo pipeline template to write, when set
+		broken   bool   // write the template as invalid YAML
 		wantPass bool
 		wantWord string // substring the failure detail must name
 	}{
 		{
 			name:     "in sync",
-			deposit:  enable.Guide,
+			deposit:  base,
 			wantPass: true,
 		},
 		{
+			name:     "the row enable writes for a template the repo adds",
+			template: "aaa-mine",
+			deposit: bytes.Replace(base,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\n| A ready task | `aaa-mine` |\n"), 1),
+			wantPass: true,
+		},
+		{
+			name:     "the repo adds a template and the table lacks its row",
+			template: "aaa-mine",
+			deposit:  base,
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name: "a row for a template that does not exist",
+			deposit: bytes.Replace(base,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\n| A ready task | `aaa-mine` |\n"), 1),
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name: "a hand edit inside the generated table",
+			deposit: bytes.Replace(base,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\nUse build for everything.\n"), 1),
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name:     "a template that cannot be read",
+			template: "aaa-mine",
+			broken:   true,
+			deposit:  base,
+			wantPass: false,
+			wantWord: "aaa-mine.yaml",
+		},
+		{
 			name:     "one byte of drift",
-			deposit:  append(bytes.Clone(enable.Guide), '!'),
+			deposit:  append(bytes.Clone(base), '!'),
 			wantPass: false,
 			wantWord: "drifted",
 		},
@@ -202,11 +254,20 @@ func TestCheckGuideSync(t *testing.T) {
 			repoRoot := t.TempDir()
 			ethosRoot := filepath.Join(repoRoot, ".punt-labs", "ethos")
 			require.NoError(t, os.MkdirAll(ethosRoot, 0o755))
+			if tc.template != "" {
+				body := "name: " + tc.template + "\ndescription: fixture\nwhen: A ready task\nstages:\n  - name: one\n    archetype: implement\n"
+				if tc.broken {
+					body = "when: [\n"
+				}
+				dir := filepath.Join(ethosRoot, "pipelines")
+				require.NoError(t, os.MkdirAll(dir, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, tc.template+".yaml"), []byte(body), 0o644))
+			}
 			if tc.deposit != nil {
 				require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), tc.deposit, 0o644))
 			}
 
-			got := checkGuideSync(repoRoot)
+			got := checkGuideSync(repoRoot, ethosRoot, "")
 			require.Equal(t, tc.wantPass, got.pass, "detail: %s", got.detail)
 			if !tc.wantPass {
 				require.Contains(t, got.detail, tc.wantWord)
