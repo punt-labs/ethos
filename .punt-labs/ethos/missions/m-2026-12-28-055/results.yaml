@@ -1,0 +1,78 @@
+results:
+    - mission: m-2026-12-28-055
+      round: 1
+      created_at: "2026-12-28T22:05:55Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: cmd/coverage-check/main.go
+          added: 94
+          removed: 21
+        - path: cmd/coverage-check/main_test.go
+          added: 235
+          removed: 22
+        - path: cmd/coverage-check/ratchet_test.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/logging.go
+          added: 1
+          removed: 22
+        - path: cmd/ethos/logging_signals_unix.go
+          added: 0
+          removed: 1
+        - path: cmd/ethos/removed_commands_test.go
+          added: 15
+          removed: 0
+        - path: docs/development.md
+          added: 5
+          removed: 0
+        - path: internal/mission/correct_test.go
+          added: 2
+          removed: 2
+        - path: scripts/storage_acceptance.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'fix 1: TestProfilePathOutsideModuleFails failed then passed (faab26ba; restored in 2259e2b7)'
+          status: pass
+        - name: 'fix 2: TestRootMustBeThisModule failed all four rows (exit 0) then passed (a9eeb0c4)'
+          status: pass
+        - name: 'fix 3: TestAbsentPackage/dangling_symlink failed (reported removed) then passed (e5a452b4)'
+          status: pass
+        - name: 'fix 4: TestOverallExcludesRemovedPackages failed both directions then passed (4e6144f8)'
+          status: pass
+        - name: 'fix 5: TestRenameGuard/rename_that_loses_coverage failed (ok) then passed (35e36854)'
+          status: pass
+        - name: 'fix 6: TestMissingPackageInProfileFails failed once given a valid root, then passed with package source present (a9eeb0c4); rows for chmod 000 and the cannot-tell suffix (e5a452b4)'
+          status: pass
+        - name: 'fix 7: docs only, no test (ee399a60)'
+          status: pass
+        - name: 'fix 8: deletion of unreachable code; live logging and termination tests pass before and after (939e06cb)'
+          status: pass
+        - name: 'fix 9: TestNoCommandAnswersToUI failed against a temporary probe adding a ui name and a ui alias, passed without it (64892486)'
+          status: pass
+        - name: 'fix 10: test rename only, passes (31ab842d); fix 11: report text only, no test (cfa7341b)'
+          status: pass
+        - name: 'reviewer profiles: rename and module-prefix cases printed ok before, fail after'
+          status: pass
+        - name: go vet ./... and gofmt -l cmd internal clean
+          status: pass
+        - name: go test ./cmd/ethos ./internal/mission ./cmd/coverage-check
+          status: pass
+        - name: 'make coverage-check on 2259e2b7 against merge base 5d91996d: ok, internal/ui removed, overall 81.8 vs 81.7'
+          status: pass
+        - name: make check
+          status: skip
+      open_questions:
+        - 'Fix 4 as specified: renaming a package that is covered below the repository average can now fail the overall rule even with its coverage unchanged, because it leaves the merge-base figure and re-enters head. Accept, or change the rule?'
+        - A module major-version bump fails the gate on the base profile's old paths until the gate is handled for that PR. Intended by fix 1; no migration path is built.
+      prose: |
+        All eleven fixes are committed, faab26ba through 2259e2b7.
+
+        The fix 4 test rewrite in 4e6144f8 also deleted the fix 1 test by mistake.
+        2259e2b7 restores it and adds tests for the usage errors, which the package
+        ratchet needed (95.1% without them, 97.0% at merge base, 99.1% now).
+
+        One addition: when every merge-base package is removed, there is no overall
+        merge-base figure, so it prints "-" and is not compared.
