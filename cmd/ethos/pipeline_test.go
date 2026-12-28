@@ -5,14 +5,17 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -223,7 +226,7 @@ func TestPipelineHandler_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 2)
+	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -563,7 +566,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 2)
+	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -573,7 +576,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 	assert.Equal(t, 1, names["docs-test"])
 }
 
-func TestPipelineCLI_ListEmpty(t *testing.T) {
+func TestPipelineCLI_ListBuiltinsOnly(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -584,7 +587,7 @@ func TestPipelineCLI_ListEmpty(t *testing.T) {
 	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
-	assert.Contains(t, stdout, "No pipelines found.")
+	assert.Regexp(t, `(?m)^build +7 `, stdout)
 }
 
 // --- pipeline show ---
@@ -1165,21 +1168,25 @@ func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
 
 	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
 	require.NoError(t, err)
-	assert.Equal(t, "NAME    STAGES  DESCRIPTION\n"+
-		"guided  1       Guided pipeline\n"+
-		"                when: A bug whose cause is known\n"+
-		"                ends_with: A merged fix\n"+
-		"plain   1       Plain pipeline\n", stdout)
+	assert.Regexp(t, "guided +1 +Guided pipeline\n"+
+		" +when: A bug whose cause is known\n"+
+		" +ends_with: A merged fix\n"+
+		"plain +1 +Plain pipeline\n", stdout)
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "list", "--json")
 	require.NoError(t, err)
 	var entries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	require.Len(t, entries, 2)
-	assert.Equal(t, "A bug whose cause is known", entries[0]["when"])
-	assert.Equal(t, "A merged fix", entries[0]["ends_with"])
-	assert.NotContains(t, entries[1], "when")
-	assert.NotContains(t, entries[1], "ends_with")
+	builtin := len(shippedTemplates(t))
+	require.Len(t, entries, builtin+2)
+	// guided and plain are the machine's own, listed after the built-in ones.
+	guided, plain := entries[builtin], entries[builtin+1]
+	require.Equal(t, "guided", guided["name"])
+	require.Equal(t, "plain", plain["name"])
+	assert.Equal(t, "A bug whose cause is known", guided["when"])
+	assert.Equal(t, "A merged fix", guided["ends_with"])
+	assert.NotContains(t, plain, "when")
+	assert.NotContains(t, plain, "ends_with")
 }
 
 // A template without the two fields prints exactly as it did before them.
@@ -1189,7 +1196,7 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 
 	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
 	require.NoError(t, err)
-	assert.Equal(t, "NAME   STAGES  DESCRIPTION\nplain  1       Plain pipeline\n", stdout)
+	assert.Regexp(t, "\nplain +1 +Plain pipeline\n$", stdout, "no when or ends_with line under the last row")
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain")
 	require.NoError(t, err)
@@ -1202,4 +1209,79 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, stdout, "when")
 	assert.NotContains(t, stdout, "ends_with")
+}
+
+// A host that upgraded the binary and never ran seed has every shipped
+// template and can instantiate one, its built-in mission types included.
+func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	root := filepath.Join(se.home, ".punt-labs", "ethos")
+	seedEvaluator(t, root)
+	// The fixture's stub implement type would shadow the built-in one.
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "archetypes")))
+
+	stdout, stderr, code := runCLI(t, se, "--json", "mission", "pipeline", "list")
+	require.Equal(t, 0, code, stderr)
+	var list []struct {
+		Name string `json:"name"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &list))
+	var listed []string
+	for _, p := range list {
+		listed = append(listed, p.Name)
+	}
+	require.Equal(t, shippedTemplates(t), listed)
+
+	for _, name := range listed {
+		_, stderr, code = runCLI(t, se, "mission", "pipeline", "show", name)
+		assert.Equal(t, 0, code, "show %s: %s", name, stderr)
+		_, stderr, code = runCLI(t, se, "mission", "pipeline", "instantiate", name, "--dry-run",
+			"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
+			"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
+		assert.Equal(t, 0, code, "instantiate %s: %s", name, stderr)
+	}
+}
+
+// shippedTemplates names the templates built into the binary.
+func shippedTemplates(t *testing.T) []string {
+	t.Helper()
+	entries, err := sidecar.Pipelines.ReadDir("pipelines")
+	require.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+	}
+	require.NotEmpty(t, names)
+	return names
+}
+
+// In a repo-only repository a template or mission type that only the machine
+// store holds is not listed and cannot be instantiated.
+func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	repoEthos := filepath.Join(se.repo, ".punt-labs", "ethos")
+	seedEvaluator(t, repoEthos)
+	// The fixture's stub implement type would shadow the built-in one.
+	require.NoError(t, os.RemoveAll(filepath.Join(repoEthos, "archetypes")))
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("agent: test-agent\nresolution: repo-only\n"), 0o644))
+	stage := "stages:\n  - name: one\n    archetype: %s\n    write_set: [a.md]\n    success_criteria: [done]\n"
+	seedPipelineYAML(t, se.home, "machine-only", fmt.Sprintf("name: machine-only\n"+stage, "implement"))
+	seedArchetypeYAML(t, se.home, "machine-type", "name: machine-type\nbudget_default:\n  rounds: 1\n")
+	require.NoError(t, os.MkdirAll(filepath.Join(repoEthos, "pipelines"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoEthos, "pipelines", "wants-type.yaml"),
+		[]byte(fmt.Sprintf("name: wants-type\n"+stage, "machine-type")), 0o644))
+	args := []string{"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb", "--dry-run"}
+
+	stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "list")
+	require.Equal(t, 0, code, stderr)
+	assert.NotContains(t, stdout, "machine-only")
+
+	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "machine-only"}, args...)...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "pipeline not found")
+
+	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "wants-type"}, args...)...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, `unknown mission type "machine-type"`)
 }

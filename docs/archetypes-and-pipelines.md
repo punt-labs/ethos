@@ -76,8 +76,8 @@ real entry point printed.
 
 ### Built-in archetypes
 
-Eleven archetypes ship in the box, each named for what its stage
-produces. All live as YAML at `~/.punt-labs/ethos/archetypes/`.
+Eleven archetypes are built into the `ethos` binary, each named for what
+its stage produces, so they are available without any installed file.
 
 | Archetype | Output | Budget default | Write-set | Required fields |
 |-----------|--------|----------------|-----------|-----------------|
@@ -98,18 +98,24 @@ file is accepted wherever a directory is. `implement` requires a
 worker other than the leader. In a `decide` mission only the person
 rules; a message from an agent is never a ruling.
 
-List them:
+### Where a type or template comes from
 
-```bash
-ethos mission pipeline list    # pipelines
-ls ~/.punt-labs/ethos/archetypes/   # archetypes live here
-```
+Mission types and pipeline templates are looked up by name in this order,
+and the first file found wins:
 
-Read a specific one:
+1. the repository: `.punt-labs/ethos/archetypes/` or `pipelines/`
+2. the active bundle's `archetypes/` or `pipelines/`
+3. the ones built into the binary
+4. the machine store: `~/.punt-labs/ethos/archetypes/` or `pipelines/`
 
-```bash
-cat ~/.punt-labs/ethos/archetypes/write.yaml
-```
+The machine store supplies only names the binary does not ship. To change a
+shipped type or template, put a file of that name in the repository or in a
+bundle. A name that differs from a shipped one only in letter case is not
+read from the machine store either. Under `resolution: repo-only` the machine
+store is not read.
+
+`ethos seed` does not write mission types or templates. It removes the copies
+an earlier seed wrote and nobody edited.
 
 ### Declaring an archetype
 
@@ -137,9 +143,9 @@ fit, for example if `context` is empty.
 ### Creating your own archetype
 
 An archetype is a YAML file. Put it in
-`~/.punt-labs/ethos/archetypes/<name>.yaml` (global) or
-`.punt-labs/ethos/archetypes/<name>.yaml` (repo-local; overrides
-global):
+`.punt-labs/ethos/archetypes/<name>.yaml` (repo-local), in a bundle's
+`archetypes/` directory, or, for a name the binary does not ship, in
+`~/.punt-labs/ethos/archetypes/<name>.yaml`:
 
 ```yaml
 # .punt-labs/ethos/archetypes/security-review.yaml
@@ -181,8 +187,7 @@ Rules:
   match at least one pattern.
 - Archetypes are extensible without modifying ethos — add a YAML file
   under `archetypes/` and it is available for use from any contract's
-  `type:` field. There is no CLI listing for archetypes today; inspect
-  them via `ls ~/.punt-labs/ethos/archetypes/`.
+  `type:` field. There is no CLI listing for archetypes today.
 
 Design reference: [mission-archetypes.md](mission-archetypes.md).
 
@@ -195,8 +200,11 @@ four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
 
-Twelve pipelines ship in the box. Each states the situation it fits and
-what a run ends in:
+Twelve pipelines are built into the `ethos` binary, so they are available
+without `ethos seed`. See
+[Where a type or template comes from](#where-a-type-or-template-comes-from)
+for how to change one. Each template states the situation it fits and what a
+run ends in:
 
 | Pipeline | Stages | Use when | Ends with |
 |----------|--------|----------|-----------|
@@ -359,8 +367,9 @@ above and by `ethos mission pipeline list`.
 ### Creating your own pipeline
 
 A pipeline is a YAML file. Put it in
-`~/.punt-labs/ethos/pipelines/<name>.yaml` or
-`.punt-labs/ethos/pipelines/<name>.yaml`:
+`.punt-labs/ethos/pipelines/<name>.yaml`, in a bundle's `pipelines/`
+directory, or, for a name the binary does not ship, in
+`~/.punt-labs/ethos/pipelines/<name>.yaml`:
 
 ```yaml
 # .punt-labs/ethos/pipelines/announce-release.yaml

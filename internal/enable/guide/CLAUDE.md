@@ -57,9 +57,11 @@ A pipeline is a template of stages. Instantiating it makes one mission per
 stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
 situation you are in, not by the size of the change. This table lists the
-templates this repository carries that state their situation (their `when`
-line); run the `pipeline` tool's list for any others installed on this
-machine. In a linked worktree it lists the main checkout's templates. A plain
+built-in templates and those of this repository and its active bundle that
+state their situation (their `when` line); a repository template replaces the
+built-in one of the same name. Run the `pipeline` tool's list for any others
+installed on this machine. In a linked worktree the table is built from the
+main checkout's templates. A plain
 `ethos enable` keeps the table as it is; `ethos enable --refresh`, with the
 scope this checkout was enabled with, rebuilds it.
 

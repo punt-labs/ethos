@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
+	"github.com/punt-labs/ethos/v4/internal/hook"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/provenance"
@@ -44,7 +45,8 @@ Ethos makes no remote calls and does not report merge success itself.`,
 			if err != nil {
 				return fmt.Errorf("mission publish: home directory: %w", err)
 			}
-			store := mission.NewRepositoryStore(policy, globalRoot)
+			store := mission.NewRepositoryStore(policy, globalRoot).
+				WithArchetypeStore(hook.ArchetypeStore(roots.storeRoot(), globalRoot))
 			snapshot, err := store.SnapshotSelection(cmd.Context(), args, adrs)
 			if err != nil {
 				return err

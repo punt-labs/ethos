@@ -27,6 +27,14 @@ func buildValidateContent(t *testing.T) string {
 	return bin
 }
 
+// guideFor is the guide the product renders for the record tree at ethosRoot.
+func guideFor(t *testing.T, ethosRoot string) []byte {
+	t.Helper()
+	guide, err := enable.ProjectGuideFrom(ethosRoot, "")
+	require.NoError(t, err)
+	return guide
+}
+
 // minimalRepo writes the smallest ethos tree validate-content will accept:
 // an identity, and empty directories for every content kind it scans.
 // resolution, if non-empty, is written to .punt-labs/ethos.yaml.
@@ -41,7 +49,7 @@ func minimalRepo(t *testing.T, resolution string) (repoRoot, ethosRoot string) {
 	}
 	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, "docs"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, "docs", "ETHOS-SETUP.md"), enable.Setup, 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), enable.Guide, 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), guideFor(t, ethosRoot), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "ETHOS-SETUP.md"), enable.Setup, 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "identities", "alice.yaml"), []byte(
 		"name: Alice\nhandle: alice\nkind: human\n"), 0o644))
@@ -172,6 +180,9 @@ func TestValidateContent_LayeredModeConsultsGlobal(t *testing.T) {
 // check existed. A sync check never observed failing is worth little, so the
 // drift and missing cases are exercised explicitly.
 func TestCheckGuideSync(t *testing.T) {
+	// base is the deposit of a repository that adds no template. The added
+	// one sorts first, so its row is the table's first.
+	base := guideFor(t, "")
 	cases := []struct {
 		name     string
 		deposit  []byte // nil means write no file at all
@@ -182,35 +193,35 @@ func TestCheckGuideSync(t *testing.T) {
 	}{
 		{
 			name:     "in sync",
-			deposit:  enable.Guide,
+			deposit:  base,
 			wantPass: true,
 		},
 		{
-			name:     "the row enable writes for a template the repo carries",
-			template: "build",
-			deposit: bytes.Replace(enable.Guide,
+			name:     "the row enable writes for a template the repo adds",
+			template: "aaa-mine",
+			deposit: bytes.Replace(base,
 				[]byte("|-----------|----------|\n"),
-				[]byte("|-----------|----------|\n| A ready task | `build` |\n"), 1),
+				[]byte("|-----------|----------|\n| A ready task | `aaa-mine` |\n"), 1),
 			wantPass: true,
 		},
 		{
-			name:     "the repo carries a template and the table lacks its row",
-			template: "build",
-			deposit:  enable.Guide,
+			name:     "the repo adds a template and the table lacks its row",
+			template: "aaa-mine",
+			deposit:  base,
 			wantPass: false,
 			wantWord: "drifted",
 		},
 		{
-			name: "a row for a template the repo does not carry",
-			deposit: bytes.Replace(enable.Guide,
+			name: "a row for a template that does not exist",
+			deposit: bytes.Replace(base,
 				[]byte("|-----------|----------|\n"),
-				[]byte("|-----------|----------|\n| A ready task | `build` |\n"), 1),
+				[]byte("|-----------|----------|\n| A ready task | `aaa-mine` |\n"), 1),
 			wantPass: false,
 			wantWord: "drifted",
 		},
 		{
 			name: "a hand edit inside the generated table",
-			deposit: bytes.Replace(enable.Guide,
+			deposit: bytes.Replace(base,
 				[]byte("|-----------|----------|\n"),
 				[]byte("|-----------|----------|\nUse build for everything.\n"), 1),
 			wantPass: false,
@@ -218,15 +229,15 @@ func TestCheckGuideSync(t *testing.T) {
 		},
 		{
 			name:     "a template that cannot be read",
-			template: "build",
+			template: "aaa-mine",
 			broken:   true,
-			deposit:  enable.Guide,
+			deposit:  base,
 			wantPass: false,
-			wantWord: "build.yaml",
+			wantWord: "aaa-mine.yaml",
 		},
 		{
 			name:     "one byte of drift",
-			deposit:  append(bytes.Clone(enable.Guide), '!'),
+			deposit:  append(bytes.Clone(base), '!'),
 			wantPass: false,
 			wantWord: "drifted",
 		},

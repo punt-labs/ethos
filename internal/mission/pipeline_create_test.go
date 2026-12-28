@@ -347,12 +347,12 @@ func TestStores_RefuseTraversalNames(t *testing.T) {
 	for _, name := range []string{"../canary", "../../" + filepath.Base(root) + "/canary", "a/b", `a\b`, "", "Upper", ".hidden"} {
 		_, err := ps.Load(name)
 		require.Error(t, err, "pipeline Load(%q)", name)
-		assert.False(t, ps.Exists(name), "pipeline Exists(%q)", name)
+		assert.False(t, exists(t, ps, name), "pipeline Exists(%q)", name)
 		_, err = as.Load(name)
 		require.Error(t, err, "archetype Load(%q)", name)
 		_, _, err = as.LoadLayer(name)
 		require.Error(t, err, "archetype LoadLayer(%q)", name)
-		assert.False(t, as.Exists(name), "archetype Exists(%q)", name)
+		assert.False(t, exists(t, as, name), "archetype Exists(%q)", name)
 	}
 }
 

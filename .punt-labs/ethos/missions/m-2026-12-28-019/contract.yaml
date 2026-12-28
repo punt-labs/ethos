@@ -1,0 +1,50 @@
+mission_id: m-2026-12-28-019
+status: closed
+type: implement
+created_at: "2026-12-28T03:45:46Z"
+updated_at: "2026-12-28T04:36:55Z"
+closed_at: "2026-12-28T04:36:55Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-28T03:45:46Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2714
+write_set:
+    - internal/mission/
+    - internal/seed/
+    - internal/mcp/
+    - internal/enable/
+    - internal/doctor/
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/pipeline_builtin_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/ensure.go
+    - cmd/validate-content/
+    - plugin/commands/pipeline.md
+    - plugin/commands/pipeline-dev.md
+    - docs/archetypes-and-pipelines.md
+    - docs/mission-pipelines.md
+    - docs/mission-archetypes.md
+    - CHANGELOG.md
+    - .punt-labs/ethos/CLAUDE.md
+success_criteria:
+    - 'in a layered repo, a machine-store type or template with the same name as one the binary ships does not replace it: a test with the old seeded review.yaml in a temp HOME fails before and passes after, and a build dry run passes there'
+    - in a repo-only repo that has only a bundle and no .punt-labs/ethos folder, a template or type present only in the machine store is not listed and cannot be instantiated, through the real CLI
+    - review findings 2 to 7 are each fixed or answered in the result
+    - go test ./... and go vet ./... pass and the summary lines are in the result
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Fix stage for PL-2714 on branch feat/builtin-templates. Read the review at .tmp/builtin-templates/review.md in the unit worktree. RULING on finding 1 (leader): the lookup order is repo, active bundle, built-in, machine. A name the binary ships is never taken from the machine store; the machine store supplies only names the binary does not ship, and only in a layered repo. To change a shipped type or template, put a file of that name in the repo or a bundle. No hash or manifest check, no compatibility code. Apply to mission types and pipeline templates, for Load, Exists and List. Update the docs to state this order. Finding for the bundle-only repo: the callers in cmd/ethos/pipeline.go, cmd/ethos/mission.go and internal/mcp/pipeline_tools.go pass an empty ethos directory when the folder is absent; pass the repo path anyway; the failing test is at the scratchpad path bundleonly_test.go named in the review hand-off. Rules: failing test first with both outputs recorded; one plain command per Bash call; git -C and go -C; Go only; commit explicit paths; no message may name an ethos command as a remedy.'
+pipeline: build-2026-12-28-092f0e
+depends_on:
+    - m-2026-12-28-003

@@ -4297,6 +4297,10 @@ definition on the filesystem. Archetypes are YAML files under
 `.punt-labs/ethos/archetypes/` (repo-local). 7 archetypes ship as seed
 content: design, implement, test, review, inbox, task, report.
 
+*Amendment 2026-12-28 (PL-2714):* `ethos seed` no longer writes mission
+types. The binary carries them; a name is looked up in the repository, then
+the active bundle, then the binary, then `~/.punt-labs/ethos/`.
+
 Each archetype declares budget defaults (`rounds`, `reflection_after_each`),
 write-set constraints (open vs restricted), and required contract fields.
 The mission store applies archetype defaults at create time when the
@@ -7099,6 +7103,17 @@ already tracks; an untracked file keeps today's no-clobber skip.
 - **Three-way merge** (unwarranted for content nobody hand-edits).
 - **A separate `ethos seed --upgrade` command** (splits the mental model; plain
   seed should do the right thing by default).
+
+### Amendments
+
+- **2026-09-19 (GH #525).** `ethos seed` repaired an untracked archetype whose
+  only difference from the shipped one was missing top-level keys. Superseded
+  2026-12-28 (PL-2714): the additive repair is removed.
+- **2026-12-28 (PL-2714).** `ethos seed` writes neither mission types nor
+  pipeline templates. The binary carries them; a name is looked up in the
+  repository, then the active bundle, then the binary, then
+  `~/.punt-labs/ethos/`. Seed removes the copies an earlier seed wrote that
+  still match the manifest hash, and keeps the rest.
 
 ## DES-066: Entity schema command — reflect-plus-overlay registry (SETTLED)
 
@@ -12168,6 +12183,10 @@ error-swallow was the first). Fixed by deriving the list from
 seed` deploys from and the same pattern `checklistAgentNames` already
 uses a few functions below it in `doctor.go`.
 
+*Amendment 2026-12-28 (PL-2714):* `ethos seed` no longer deploys archetypes.
+The embedded files are `sidecar.Archetypes`, and they are read from the
+binary.
+
 **P3 — the two "real hook" tests in `TestHookInvocationObserved`
 asserted against independent literals instead of the spec's own
 fields**, so a wrong edit to `sealHookSpec`/`trailerHookSpec` would
@@ -14870,6 +14889,7 @@ What the implementation settled beyond the decision above. Each item is enforced
 - **Global audit import (step 2).** Every session audit the import succeeds on is deleted from the global store: the import is its redacted archive, and a session another checkout owns never reaches the importer.
 - **Messages.** `TestNoMessageTellsTheUserToRepair` and `TestMessagesStateOnlyWhatThisCodeDid` (`cmd/ethos`) fail a product message that tells the user to run a command or promises what a later run will do; messages state what ethos found or did.
 - **Shipped archetypes are the last resolution layer.** A contract loads by the rules its type carried when it was created: `mission.ArchetypeStore.LoadLayer` tries repo-local, global, then the archetypes compiled into the binary, and `validateContract` consults the embedded layer when no store resolves the type. A closed report mission with no `write_set` therefore loads on a host whose trees never seeded the report archetype, instead of fencing `round-decisions` on every run. `cmd/ethos` registers `seed.Archetypes` into `mission` at init, because `internal/seed` and `internal/mission` each have tests that import the other, so neither may import the other in production (`TestLoadReportContractWithoutWriteSetOnAHostWithoutTheArchetype`).
+  - *Amendment 2026-12-28 (PL-2714):* built-in archetypes are no longer the last layer and need no registration: `mission` reads `sidecar.Archetypes` itself. A name is looked up in the repository, then the active bundle, then the binary, then `~/.punt-labs/ethos/`, and `ethos seed` writes no archetypes.
 - **Legacy session files archive under their own date.** The repair's `sessionArchiveDir` builds the archive path from the legacy directory's own name; `audit.ArchiveDir` keeps its contract of preferring a session's existing directory, which the seal relies on, and would otherwise route a July file to a November directory and refuse it there as a collision (`TestRecordTreeTraceArchivesLegacySessionUnderItsOwnDate`).
 - **Every unresolvable condition is a residual.** A condition a step cannot change on a later run is recorded once in the stamp so the stamp lands, never deferred so the whole repair re-runs on each command: a global audit file a whole budget cannot finish (and a file that fails fast does not shield the next one from that rule), a roster the filesystem will not hand over, an undecodable live line, a file named like a chunk that is not one. A deferral is reserved for a condition that changes between runs: a busy lock, a budget spent on other files, a commit in progress.
 - **Acceptance.** `scripts/storage_acceptance.py` (`make check-storage`) runs the `upgrade` case over nine corpus snapshots from v3.11.0 to v4.22.1 (`scripts/legacy-corpus.sh`, test tooling that never ships) through the built binary, plus `audit_recovery` and the eight DES-079 cases; `cmd/coverage-check` holds `internal/autorepair` at 81.0 % and the suite at its baseline.

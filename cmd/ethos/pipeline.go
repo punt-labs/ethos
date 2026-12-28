@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -12,19 +13,30 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelineStore returns a three-layer PipelineStore: repo-local, active
-// bundle, then user-global. Mirrors identityStore() — repo layer comes
-// from EthosRootIfAny, bundle from resolveBundleRoot, global from
-// ~/.punt-labs/ethos.
+// pipelineStore returns a PipelineStore over repo-local, active bundle,
+// built-in and user-global templates: repo layer from repoLayerForStores,
+// bundle from resolveBundleRoot, global from ~/.punt-labs/ethos.
 func pipelineStore() *mission.PipelineStore {
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline: cannot determine home directory: %v\n", err)
 		exitProcess(1, err)
 	}
-	repoRoot := ethosRootForStores()
+	repoRoot := repoLayerForStores()
 	bundleRoot := resolveBundleRoot()
 	return mission.NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot)
+}
+
+// repoLayerForStores is the repository's .punt-labs/ethos for the type and
+// template stores, whether or not the directory exists, or "" outside a
+// repository. The stores read the repository's resolution through it: a
+// repository with only a bundle may be repo-only.
+func repoLayerForStores() string {
+	root := storeRootForStores()
+	if root == "" {
+		return ""
+	}
+	return filepath.Join(root, ".punt-labs", "ethos")
 }
 
 // --- mission pipeline (bare command) ---
@@ -42,10 +54,12 @@ var pipelineListCmd = &cobra.Command{
 	Short: "List available pipelines",
 	Long: `List available pipelines.
 
-Discovers pipeline YAML files from three layers: repo-local
+Discovers pipeline YAML files from four layers: repo-local
 (.punt-labs/ethos/pipelines/), the active bundle's pipelines/
-directory, and user-global (~/.punt-labs/ethos/pipelines/).
-Repo-local overrides bundle; bundle overrides global.
+directory, the templates built into this binary, and user-global
+(~/.punt-labs/ethos/pipelines/). The first layer that has a name
+wins, so the user-global layer supplies only names the binary does
+not ship. Under resolution: repo-only it is not read.
 
 A template's optional when (the situation it fits) and ends_with (the
 deliverable a run ends in) print under its row.
@@ -178,10 +192,6 @@ func runPipelineList() error {
 		printJSON(entries)
 		return nil
 	}
-	if len(names) == 0 {
-		fmt.Println("No pipelines found.")
-		return nil
-	}
 	// Load each pipeline for the description column. A load failure
 	// degrades to a warning row rather than aborting the entire list.
 	var rows []*mission.Pipeline
@@ -192,10 +202,6 @@ func runPipelineList() error {
 			continue
 		}
 		rows = append(rows, p)
-	}
-	if len(rows) == 0 {
-		fmt.Println("No pipelines found.")
-		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "NAME\tSTAGES\tDESCRIPTION\n")
@@ -242,8 +248,8 @@ func runPipelineInstantiate(name string) error {
 		return fmt.Errorf("pipeline instantiate: cannot determine home directory: %w", err)
 	}
 
-	repoRoot := ethosRootForStores()
-	as := mission.NewArchetypeStore(repoRoot, globalRoot)
+	repoRoot := repoLayerForStores()
+	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), globalRoot)
 
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{

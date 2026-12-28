@@ -190,8 +190,8 @@ func TestEnableProducesGuideAndSetupContent(t *testing.T) {
 	if _, err := Enable(dir); err != nil {
 		t.Fatalf("Enable: %v", err)
 	}
-	if got := readFile(t, filepath.Join(dir, guideRel)); got != string(Guide) {
-		t.Error("deposited guide content does not match the embedded Guide")
+	if got := readFile(t, filepath.Join(dir, guideRel)); got != string(builtinGuide(t)) {
+		t.Error("deposited guide content does not match the embedded Guide with the built-in rows")
 	}
 	if got := readFile(t, filepath.Join(dir, setupRel)); got != string(Setup) {
 		t.Error("deposited setup content does not match the embedded Setup")

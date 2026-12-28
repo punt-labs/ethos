@@ -16,8 +16,12 @@ import (
 var seedForce bool
 
 var seedCmd = &cobra.Command{
-	Use:          "seed",
-	Short:        "Deploy starter roles, talents, and skills to global directories",
+	Use:   "seed",
+	Short: "Deploy starter roles, talents, and skills to global directories",
+	Long: `Deploy starter roles, talents, and skills to global directories.
+
+Mission types and pipeline templates are built into the binary and are not
+written. Copies an earlier seed wrote are removed unless you edited them.`,
 	GroupID:      "admin",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
@@ -98,15 +102,14 @@ func runSeed(cmd *cobra.Command, args []string) error {
 				// but the bundle isn't on disk yet (nothing for
 				// bundle.ResolveActive to find in either repo or global
 				// scope) — this seed run is what's supposed to put it there.
-				// Fall back to the config's bundle NAME with no resolved dir,
-				// so SeedVersionWithBundleDir's embedded-fallback path
-				// deploys the embedded skills for it instead of no-op'ing.
-				// A copy that is on disk but cannot be loaded is its own
+				// Fall back to the config's bundle NAME with no resolved dir.
+				// No shipped bundle carries skills, so none are deployed for
+				// it. A copy that is on disk but cannot be loaded is its own
 				// failure, reported as such and never as a missing bundle.
 				unloadable := bErr != nil && !errors.Is(bErr, bundle.ErrActiveNotFound)
 				switch {
 				case unloadable && seed.ShipsBundle(name):
-					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; using the embedded skills for %q\n", bErr, name)
+					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; the copy of %q on disk was not read, so no bundle-scoped skills will be deployed\n", bErr, name)
 				case unloadable:
 					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; ethos does not ship %q, so no bundle-scoped skills will be deployed\n", bErr, name)
 				}
@@ -165,14 +168,6 @@ func fprintSeedResult(w io.Writer, result *seed.Result) {
 		fmt.Fprintf(w, "  unchanged: %s\n", u)
 	}
 	for _, s := range result.Skipped {
-		// A reason means additiveMerge actually looked at this file and
-		// declined for a specific cause — surfacing it closes the GH #525
-		// shape one level down, where a bare "skipped (exists)" left no way
-		// to tell "needs a hand-edit" from "seed is stuck".
-		if reason, ok := result.SkipReasons[s]; ok {
-			fmt.Fprintf(w, "  skipped (exists; beyond additive repair: %s): %s\n", reason, s)
-			continue
-		}
 		fmt.Fprintf(w, "  skipped (exists): %s\n", s)
 	}
 	for _, e := range result.Edited {
@@ -181,17 +176,13 @@ func fprintSeedResult(w io.Writer, result *seed.Result) {
 	for _, rp := range result.Repaired {
 		fmt.Fprintf(w, "  repaired (was empty): %s\n", rp)
 	}
-	for _, rp := range result.RepairedFields {
-		fmt.Fprintf(w, "  repaired (missing fields added): %s\n", rp)
-	}
 	for _, rt := range result.Retired {
-		fmt.Fprintf(w, "  removed (no longer shipped flat): %s\n", rt)
+		fmt.Fprintf(w, "  removed (no longer seeded): %s\n", rt)
 	}
 
 	// The "wrote" count is every file seed put on disk this run: new, updated,
-	// and repaired (either repair kind). Unchanged/skipped/edited files were
-	// not written.
-	repaired := len(result.Repaired) + len(result.RepairedFields)
+	// and repaired. Unchanged/skipped/edited files were not written.
+	repaired := len(result.Repaired)
 	fmt.Fprintf(w, "\nSeeded %d files: %d new, %d updated, %d repaired, %d unchanged, %d skipped, %d local edit(s)\n",
 		len(result.Deployed)+len(result.Updated)+repaired,
 		len(result.Deployed), len(result.Updated), repaired,

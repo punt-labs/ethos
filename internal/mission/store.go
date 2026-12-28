@@ -277,30 +277,36 @@ func (s *Store) RepoRoot() string { return s.repoRoot }
 // wired; the audit zone then falls back to RepoRoot).
 func (s *Store) CheckoutRoot() string { return s.checkoutRoot }
 
-// validateContract resolves the archetype from the contract's Type
-// (if an archetype store is wired) and runs ValidateWithArchetype.
-// When no archetype store is set, falls back to Validate() (all rules).
+// readTypes is the type store a stored contract is validated against: the
+// wired one, else the repository's own types over the built-in and machine
+// ones, so no store reads a repository's mission under the built-in rules
+// of a type the repository replaced.
+func (s *Store) readTypes() *ArchetypeStore {
+	if s.archetypes != nil {
+		return s.archetypes
+	}
+	var ethosRoot string
+	if s.repoRoot != "" {
+		ethosRoot = filepath.Join(s.repoRoot, ".punt-labs", "ethos")
+	}
+	return NewArchetypeStore(ethosRoot, s.root)
+}
+
+// validateContract runs ValidateWithArchetype with the rules of the
+// contract's Type, and Validate (all rules) when no layer knows the type.
 func (s *Store) validateContract(c *Contract) error {
 	if c.Type == "" {
 		return c.Validate()
 	}
-	if s.archetypes != nil {
-		arch, err := s.archetypes.Load(c.Type)
-		switch {
-		case err == nil:
-			return c.ValidateWithArchetype(arch)
-		case !errors.Is(err, ErrArchetypeNotFound):
-			// The archetype file exists (or the name is unsafe) but cannot
-			// be used. Validating against another archetype's rules, or
-			// none, would swap the rules without a word.
-			return fmt.Errorf("archetype %q cannot be used: %w", c.Type, err)
-		}
-	}
-	// No archetype store, or none of its layers knows the type: the
-	// archetypes ethos ships still apply, so a contract keeps the rules its
-	// type carried when it was created (a report mission has no write_set).
-	if arch, err := loadEmbeddedArchetype(c.Type); err == nil {
+	arch, err := s.readTypes().Load(c.Type)
+	switch {
+	case err == nil:
 		return c.ValidateWithArchetype(arch)
+	case !errors.Is(err, ErrArchetypeNotFound):
+		// The archetype file exists (or the name is unsafe) but cannot
+		// be used. Validating against another archetype's rules, or
+		// none, would swap the rules without a word.
+		return fmt.Errorf("archetype %q cannot be used: %w", c.Type, err)
 	}
 	return c.Validate()
 }
@@ -792,8 +798,15 @@ func (s *Store) stageForCreate(c *Contract) (*Contract, error) {
 	// Validate Type against discovered archetypes and enforce constraints.
 	var arch *Archetype
 	if s.archetypes != nil {
-		if !s.archetypes.Exists(staged.Type) {
-			available, _ := s.archetypes.List()
+		ok, err := s.archetypes.Exists(staged.Type)
+		if err != nil {
+			return nil, fmt.Errorf("checking mission type %q: %w", staged.Type, err)
+		}
+		if !ok {
+			available, err := s.archetypes.List()
+			if err != nil {
+				return nil, fmt.Errorf("unknown mission type %q; listing the available ones: %w", staged.Type, err)
+			}
 			return nil, fmt.Errorf(
 				"unknown mission type %q; available archetypes: %s",
 				staged.Type, strings.Join(available, ", "),

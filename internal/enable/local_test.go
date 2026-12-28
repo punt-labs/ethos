@@ -110,7 +110,7 @@ func TestPersonalEnablementPreservesSharedIntegration(t *testing.T) {
 	require.NoError(t, err)
 	got, err = os.ReadFile(path(localGuide))
 	require.NoError(t, err)
-	assert.Equal(t, Guide, got)
+	assert.Equal(t, builtinGuide(t), got)
 
 	_, err = DisableLocal(root)
 	require.NoError(t, err)

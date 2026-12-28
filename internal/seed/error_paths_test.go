@@ -14,7 +14,7 @@ import (
 // emptyFS is an embed.FS declared without a //go:embed directive.
 // Per the embed docs it is an empty file system: every Read call
 // returns a not-found error. Used to exercise the error branches in
-// seedFS, seedFile, and seedReadmes that cannot be reached through
+// seedFS and seedReadmes that cannot be reached through
 // the real package-level Roles/Talents/Readmes FSes.
 var emptyFS embed.FS
 
@@ -57,7 +57,7 @@ func TestPlace_ForceCreateTempFails(t *testing.T) {
 	}
 
 	s := testSeeder(parent, "", true)
-	s.place(scopeEthos, filepath.Join(dir, "out.txt"), []byte("x"), notRepairCandidate)
+	s.place(scopeEthos, filepath.Join(dir, "out.txt"), []byte("x"))
 	require.NotEmpty(t, s.r.Errors)
 	assert.Contains(t, s.r.Errors[0], "writing")
 }
@@ -74,7 +74,7 @@ func TestPlace_NonForceCreateFails(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(dir, 0o700) })
 
 	s := testSeeder(parent, "", false)
-	s.place(scopeEthos, filepath.Join(dir, "out.txt"), []byte("x"), notRepairCandidate)
+	s.place(scopeEthos, filepath.Join(dir, "out.txt"), []byte("x"))
 	require.NotEmpty(t, s.r.Errors)
 }
 
@@ -86,7 +86,7 @@ func TestPlace_MkdirFails(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocker, []byte("not a dir"), 0o600))
 
 	s := testSeeder(parent, "", false)
-	s.place(scopeEthos, filepath.Join(blocker, "child", "out.txt"), []byte("x"), notRepairCandidate)
+	s.place(scopeEthos, filepath.Join(blocker, "child", "out.txt"), []byte("x"))
 	require.NotEmpty(t, s.r.Errors)
 	assert.Contains(t, s.r.Errors[0], "mkdir")
 }
@@ -97,7 +97,7 @@ func TestPlace_FreshDeploy(t *testing.T) {
 	dir := t.TempDir()
 	s := testSeeder(dir, "", false)
 	dest := filepath.Join(dir, "out.txt")
-	s.place(scopeEthos, dest, []byte("hello"), notRepairCandidate)
+	s.place(scopeEthos, dest, []byte("hello"))
 	require.Empty(t, s.r.Errors)
 	assert.Contains(t, s.r.Deployed, dest)
 
@@ -120,7 +120,7 @@ func TestPlace_UntrackedDifferingFileSkips(t *testing.T) {
 	require.NoError(t, os.WriteFile(dest, []byte("preexisting"), 0o600))
 
 	s := testSeeder(dir, "", false)
-	s.place(scopeEthos, dest, []byte("new"), notRepairCandidate)
+	s.place(scopeEthos, dest, []byte("new"))
 	require.Empty(t, s.r.Errors)
 	assert.Contains(t, s.r.Skipped, dest)
 
@@ -137,7 +137,7 @@ func TestPlace_UntrackedDifferingFileSkips(t *testing.T) {
 func TestSeedFS_SkipsDirAndWrongExtension(t *testing.T) {
 	dest := t.TempDir()
 	s := testSeeder(dest, "", false)
-	s.seedFS(mixedFS, "testdata/mixed", dest, ".md", notRepairCandidate)
+	s.seedFS(mixedFS, "testdata/mixed", dest, ".md")
 	require.Empty(t, s.r.Errors)
 	// keep.md was deployed.
 	assert.FileExists(t, filepath.Join(dest, "keep.md"))
@@ -151,18 +151,10 @@ func TestSeedFS_SkipsDirAndWrongExtension(t *testing.T) {
 func TestSeedFS_ReadDirError(t *testing.T) {
 	dir := t.TempDir()
 	s := testSeeder(dir, "", false)
-	s.seedFS(emptyFS, "nonexistent", dir, ".yaml", notRepairCandidate)
+	s.seedFS(emptyFS, "nonexistent", dir, ".yaml")
 	require.NotEmpty(t, s.r.Errors)
 	assert.Contains(t, s.r.Errors[0], "reading")
 	assert.Contains(t, s.r.Errors[0], "nonexistent")
-}
-
-func TestSeedFile_ReadError(t *testing.T) {
-	dir := t.TempDir()
-	s := testSeeder(dir, dir, false)
-	s.seedFile(emptyFS, "nonexistent/file.md", filepath.Join(dir, "out.md"))
-	require.NotEmpty(t, s.r.Errors)
-	assert.Contains(t, s.r.Errors[0], "reading")
 }
 
 func TestSeedReadmes_WalkError(t *testing.T) {
@@ -254,9 +246,9 @@ func TestSeed_ForceReadOnlyDest(t *testing.T) {
 	assert.NotEmpty(t, result.Errors)
 }
 
-// TestSeed_DestPathBlocked exercises the seedFile error surface by making
-// the dest root unwritable: seedFile reads an embedded file (a role/talent)
-// successfully, then place fails to mkdir under a regular file. (Skills no
+// TestSeed_DestPathBlocked makes the dest root
+// unwritable: seed reads an embedded file (a role/talent) successfully,
+// then place fails to mkdir under a regular file. (Skills no
 // longer seed to the flat skills dir — PL-532 — so this now blocks dest,
 // where roles/talents still deploy, to hit the same place/mkdir path.)
 func TestSeed_DestPathBlocked(t *testing.T) {
@@ -267,7 +259,7 @@ func TestSeed_DestPathBlocked(t *testing.T) {
 
 	result, err := Seed(dest, skills, false)
 	require.Error(t, err)
-	// seedFile reads an embedded source file, then place's MkdirAll fails
+	// Seed reads an embedded source file, then place's MkdirAll fails
 	// with ENOTDIR because the dest root is a regular file, not a
 	// directory. The wrapper in place prefixes "mkdir".
 	var sawMkdirError bool

@@ -170,7 +170,7 @@ func (s *Server) missionStore() (*mission.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return mission.NewRepositoryStore(p, s.globalRoot), nil
+	return mission.NewRepositoryStore(p, s.globalRoot).WithArchetypeStore(hook.ArchetypeStore(s.storeRoot, s.globalRoot)), nil
 }
 
 func (s *Server) handleMission(w http.ResponseWriter, r *http.Request) {

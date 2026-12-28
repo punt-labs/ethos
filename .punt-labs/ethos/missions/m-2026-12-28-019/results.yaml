@@ -1,0 +1,106 @@
+results:
+    - mission: m-2026-12-28-019
+      round: 1
+      created_at: "2026-12-28T04:36:43Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 11
+          removed: 0
+        - path: cmd/ethos/mission.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/pipeline.go
+          added: 22
+          removed: 10
+        - path: cmd/ethos/pipeline_builtin_test.go
+          added: 67
+          removed: 0
+        - path: cmd/ethos/pipeline_test.go
+          added: 10
+          removed: 6
+        - path: docs/archetypes-and-pipelines.md
+          added: 24
+          removed: 25
+        - path: docs/mission-archetypes.md
+          added: 18
+          removed: 15
+        - path: docs/mission-pipelines.md
+          added: 8
+          removed: 3
+        - path: internal/doctor/archetype_check.go
+          added: 33
+          removed: 71
+        - path: internal/doctor/archetype_check_test.go
+          added: 41
+          removed: 57
+        - path: internal/doctor/doctor.go
+          added: 3
+          removed: 3
+        - path: internal/mcp/pipeline_tools.go
+          added: 9
+          removed: 4
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 34
+          removed: 7
+        - path: internal/mission/archetype.go
+          added: 112
+          removed: 52
+        - path: internal/mission/archetype_test.go
+          added: 3
+          removed: 3
+        - path: internal/mission/builtin_test.go
+          added: 101
+          removed: 5
+        - path: internal/mission/bundleonly_test.go
+          added: 59
+          removed: 0
+        - path: internal/mission/machine.go
+          added: 28
+          removed: 15
+        - path: internal/mission/pipeline.go
+          added: 49
+          removed: 41
+        - path: internal/mission/pipeline_create_test.go
+          added: 2
+          removed: 2
+        - path: internal/mission/pipeline_test.go
+          added: 6
+          removed: 6
+        - path: internal/mission/repoonly_test.go
+          added: 2
+          removed: 3
+        - path: internal/mission/store.go
+          added: 9
+          removed: 2
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'go test ./... at 38f85727: exit 0, every package ok; cmd/ethos 268.906s, internal/mission 215.618s, internal/mcp 69.195s, internal/doctor 16.366s'
+          status: pass
+        - name: 'go vet ./... : no output'
+          status: pass
+        - name: 'finding 1 before fix: old seeded review.yaml gave: stage "review": archetype "review" constraint: required field "inputs.files" is empty; machine build.yaml replaced the built-in one. After: TestMachineStoreDoesNotReplaceShippedNames passes'
+          status: pass
+        - name: 'bundle-only repo-only before fix: machine-only listed and machine-type accepted in a dry run. After: TestBundleOnlyRepoOnlyRepoDoesNotReadTheMachineStore passes (real CLI)'
+          status: pass
+        - name: MCP repo-only test fails with the old pipeline_tools.go (go test -overlay) and passes with the new one
+          status: pass
+        - name: 'bundle override of a shipped type before wiring: dry run succeeded; after: refused'
+          status: pass
+        - name: 'built binary, temp repo, temp HOME with the pre-793 review.yaml: build --dry-run exit 0, seven stages'
+          status: pass
+      prose: |
+        Commits: 60126bfc (lookup order, findings 5 and 6), e39f4108 (bundle-only repo-only), 38f85727 (docs).
+        2: seed sentence deleted and the order stated in the three docs. 3: CHANGELOG entry added.
+        4: plugin command text, help text and comments updated. 5: List and stat errors are returned.
+        6: machine.go errors on a dangling, unreadable or unparseable config and an unknown resolution;
+        the config reader was not moved to a leaf package. 7: MCP repo-only test added, "design" added.
+        The guide text did not change, so .punt-labs/ethos/CLAUDE.md was not regenerated.
+        Not done: ethos seed still writes shipped types into the machine store, where they are no longer read.

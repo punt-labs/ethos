@@ -16,9 +16,8 @@ import (
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/client/transport"
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/require"
-
-	"github.com/punt-labs/ethos/v4/internal/seed"
 )
 
 // The texts are repeated here on purpose: the test pins the wording clients
@@ -223,7 +222,7 @@ func TestServeInstructionsNameRegisteredTools(t *testing.T) {
 // ON text names none of them, so it cannot go stale; the pipeline tool's list
 // is where an agent learns the names.
 func TestServeInstructionsNameNoTemplate(t *testing.T) {
-	entries, err := seed.Pipelines.ReadDir("sidecar/pipelines")
+	entries, err := sidecar.Pipelines.ReadDir("pipelines")
 	require.NoError(t, err)
 	require.NotEmpty(t, entries)
 	for _, e := range entries {

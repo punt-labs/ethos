@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/bundle"
@@ -83,7 +84,7 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 }
 
 // pipelineStores builds the pipeline and archetype stores the way the CLI
-// does: repo layer, then the active bundle, then global. The repo root is
+// does: repo layer, the active bundle, built-in, then global. The repo root is
 // the mission store's own, so the pipeline tool reads the repository the
 // mission tool writes to.
 func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, error) {
@@ -93,10 +94,14 @@ func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeSt
 	}
 	var repoEthos, bundleRoot string
 	if repo := h.missionStore.RepoRoot(); repo != "" {
-		var err error
-		if repoEthos, err = resolve.EthosDirOf(repo); err != nil {
+		// EthosDirOf refuses a directory ethos cannot read. The stores take
+		// the path even when it is absent: they read the repository's
+		// resolution through it, and a bundle-only repository may be
+		// repo-only.
+		if _, err := resolve.EthosDirOf(repo); err != nil {
 			return nil, nil, fmt.Errorf("locating .punt-labs/ethos: %w", err)
 		}
+		repoEthos = filepath.Join(repo, ".punt-labs", "ethos")
 		cfg, err := resolve.ConfigOf(repo)
 		if err != nil {
 			return nil, nil, fmt.Errorf("reading repository config: %w", err)
@@ -106,7 +111,7 @@ func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeSt
 		}
 	}
 	return mission.NewPipelineStoreWithBundle(repoEthos, bundleRoot, global),
-		mission.NewArchetypeStore(repoEthos, global), nil
+		mission.NewArchetypeStoreWithBundle(repoEthos, bundleRoot, global), nil
 }
 
 // pipelineListEntry is one row of list.

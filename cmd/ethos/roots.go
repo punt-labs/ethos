@@ -158,7 +158,6 @@ func (r *repoRoots) checkoutForGit() (string, error) {
 }
 
 func storeRootForStores() string    { return currentRoots().storeRoot() }
-func ethosRootForStores() string    { return currentRoots().ethosRoot() }
 func checkoutRootForStores() string { return currentRoots().checkoutRoot() }
 
 // requireCheckout is the checkout root for a command that must run inside a

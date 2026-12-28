@@ -17,12 +17,6 @@ var Personalities embed.FS
 //go:embed sidecar/writing-styles/*.md
 var WritingStyles embed.FS
 
-//go:embed sidecar/archetypes/*.yaml
-var Archetypes embed.FS
-
-//go:embed sidecar/pipelines/*.yaml
-var Pipelines embed.FS
-
 //go:embed sidecar/agents/*.md
 var Agents embed.FS
 

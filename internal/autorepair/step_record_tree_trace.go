@@ -74,7 +74,7 @@ func runRecordTreeTrace(ctx context.Context, env Env) (Outcome, error) {
 	}
 	a.sessionGuard = lineguard.SessionLineGuardFor(a.repo)
 	a.missionGuard = lineguard.MissionLineGuardFor(a.repo)
-	a.store = mission.NewStoreWithRoots(store, env.Global)
+	a.store = mission.NewStoreWithRoots(store, env.Global).WithArchetypeStore(missionTypes(store, env.Global))
 	for _, path := range plan.Unreadable {
 		rel, _, ok := a.relative(path)
 		if !ok {

@@ -15,6 +15,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
 // The guide's generated section lies between these two lines. The embedded
@@ -32,11 +33,10 @@ var errRepoConfig = errors.New("reading the repository configuration")
 
 // renderGuide returns Guide with its table filled from the when lines of the
 // pipelines the repository at storeRoot carries: its own, then its active
-// bundle's. With machine set, the personal guide, it adds the global layer of
+// bundle's, then those built into this binary. With machine set, the personal guide, it adds the global layer of
 // this machine unless the repository resolves repo-only. Without it the home
 // directory is never asked for: a project guide is tracked and must not differ
-// between machines. Templates built into this binary are not listed, because
-// instantiate cannot find them until `ethos seed` installs them.
+// between machines.
 //
 // The configuration, a layer or a template that cannot be read is an error
 // naming it: a table built from what is left would drop rows. The exception is
@@ -73,7 +73,7 @@ func ProjectGuide(repoRoot string) ([]byte, error) {
 // ProjectGuideFrom is ProjectGuide for a caller that has already resolved the
 // repository: repoEthosRoot is its .punt-labs/ethos directory and bundleRoot
 // the directory of the active bundle it carries, or "" for none. It reads only
-// the pipeline files under the two.
+// the pipeline files under the two and the built-in ones.
 func ProjectGuideFrom(repoEthosRoot, bundleRoot string) ([]byte, error) {
 	return guideFrom(repoEthosRoot, bundleRoot, "")
 }
@@ -136,7 +136,7 @@ func pipelineRows(repo, bundleRoot, global string) (string, error) {
 		file := pipelineFile(name, repo, bundleRoot, global)
 		p, err := store.Load(name)
 		if err != nil {
-			return "", fmt.Errorf("%s: %w", file, err)
+			return "", err
 		}
 		// instantiate finds a template by its file name and list prints its
 		// name: line, so the two must agree, with or without a row. Load
@@ -152,17 +152,29 @@ func pipelineRows(repo, bundleRoot, global string) (string, error) {
 	return b.String(), nil
 }
 
-// pipelineFile is the file the store reads for name: the first layer root that
-// holds one.
-func pipelineFile(name string, roots ...string) string {
-	for _, root := range roots {
+// pipelineFile names what the store reads for name: the repository's file,
+// else the bundle's, else the built-in template, else the machine's.
+func pipelineFile(name, repo, bundleRoot, global string) string {
+	in := func(root string) string {
 		if root == "" {
-			continue
+			return ""
 		}
 		file := filepath.Join(root, "pipelines", name+".yaml")
-		if _, err := os.Lstat(file); err == nil {
+		if _, err := os.Lstat(file); err != nil {
+			return ""
+		}
+		return file
+	}
+	for _, root := range []string{repo, bundleRoot} {
+		if file := in(root); file != "" {
 			return file
 		}
+	}
+	if _, err := fs.Stat(sidecar.Pipelines, "pipelines/"+name+".yaml"); err == nil {
+		return "built-in template " + name + ".yaml"
+	}
+	if file := in(global); file != "" {
+		return file
 	}
 	return name + ".yaml"
 }

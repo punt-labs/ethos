@@ -1,0 +1,37 @@
+mission_id: m-2026-12-28-022
+status: closed
+type: implement
+created_at: "2026-12-28T05:45:38Z"
+updated_at: "2026-12-28T05:56:20Z"
+closed_at: "2026-12-28T05:56:20Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-28T05:45:38Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2714
+write_set:
+    - internal/mission/publication_snapshot.go
+    - internal/mission/publication_snapshot_type_test.go
+    - internal/seed/seed.go
+    - cmd/ethos/mission_override_test.go
+    - CHANGELOG.md
+success_criteria:
+    - 'mission publish accepts a mission whose type allows an empty write set, for a built-in type and for a repo override: a test on the snapshot fails before and passes after, and one real-CLI test publishes such a mission'
+    - both plain Validate calls in publication_snapshot.go use the store's type-aware validation, or the result says why one must not
+    - the atomicWriteMode comment in internal/seed/seed.go no longer names the removed repair
+    - go test ./internal/mission ./cmd/ethos ./internal/seed, go vet ./... and golangci-lint pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'PL-2714, branch feat/builtin-templates. internal/mission/publication_snapshot.go lines 146 and 532 validate a contract with no mission type, so a mission with an empty write set (types git, demo, tracker, decide and others allow it) cannot be published. Use the store''s validateContract. Rules: failing test first with both outputs recorded; one plain command per Bash call; git -C and go -C with the worktree path; commit explicit paths; put any CHANGELOG line under the existing Fixed heading of Unreleased.'
+pipeline: build-2026-12-28-092f0e
+depends_on:
+    - m-2026-12-28-021

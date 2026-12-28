@@ -40,18 +40,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `release`. Every run ends in a named deliverable: a merged pull
   request, an updated tracker, a ruling or a release. Six mission types back
   the new stages: `decide`, `demo`, `git`, `prototype`, `tracker` and
-  `write`. `ethos seed` deposits them. (PL-2680)
+  `write`. (PL-2680)
 - The guide `ethos enable` deposits carries a table that maps a situation
   to the pipeline that fits it: one row per template with a `when` line.
   A project-scope guide lists the templates the repository and a bundle it
-  carries hold; a personal guide adds the machine's own, unless the
-  repository resolves repo-only. `ethos enable --refresh` rebuilds the
+  carries hold, and the built-in ones; a personal guide adds the machine's
+  own, unless the repository resolves repo-only. `ethos enable --refresh` rebuilds the
   table; a plain `ethos enable` leaves it as it is. A template that cannot
   be read, or whose `name:` differs from its file name, makes the refresh
   fail and name the file, and the existing guide is kept. (PL-2681)
 
 ### Changed
 
+- The pipeline templates and mission types ethos ships are built into the
+  binary and need no `ethos seed`. They are looked up in the repository, then
+  the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
+  `~/.punt-labs/ethos/` no longer replaces a shipped name, including one an
+  earlier seed wrote: to change a shipped template or type, put a file of
+  that name in the repository or a bundle. Mission types are now also read
+  from the active bundle. Under `resolution: repo-only`,
+  `~/.punt-labs/ethos/` is not read for either. A name that differs from a
+  shipped one only in letter case is not read from `~/.punt-labs/ethos/`.
+  (PL-2714)
+- `ethos seed` no longer writes mission types or pipeline templates. It
+  removes the copies an earlier seed wrote and nobody edited, and keeps the
+  rest. Its additive repair of seeded mission types is gone with them.
+  (PL-2714)
 - The MCP server's startup instructions no longer name any template. They
   point at the `pipeline` tool, which lists the templates the repository
   has. (PL-2680)
@@ -98,6 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copied into the new one (whose values win a shared key) before the old copy
   is deleted. Invalid legacy keys and unions over the namespace key limit leave
   both copies in place and are reported, never named or printed.
+- `ethos mission publish` accepts a mission with an empty write set when its
+  type allows one. It refused every such mission. (PL-2714)
 
 ## [5.6.0] - 2026-12-25
 

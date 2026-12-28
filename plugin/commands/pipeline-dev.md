@@ -19,7 +19,7 @@ Parse $ARGUMENTS: the first word is the subcommand. If no argument is provided, 
 
 Templates are data and differ between repositories. Never assume a template name: take names from `method: list`.
 
-If `show` or `start` has no name, list the templates and ask which one. If the list is empty, say that no templates are installed and that `ethos seed` installs the starter ones.
+If `show` or `start` has no name, list the templates and ask which one.
 
 ## list
 

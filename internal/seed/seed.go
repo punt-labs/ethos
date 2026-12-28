@@ -7,12 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/pluginskill"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
 // scope names the destination root a seeded path resolves against. It is
@@ -23,24 +23,8 @@ const (
 	scopeAgents = "agents"
 )
 
-// repairCandidate/notRepairCandidate name the bool every seedFS/place/
-// classifyExisting/decide call threads through, so a call site reads as
-// "archetypes ARE a repair candidate" rather than an unexplained `true`.
-// Only the archetypes category passes repairCandidate — see its seedFS
-// call site for why the additive-repair path (GH #525) is scoped this
-// narrowly rather than applying to every category decide() handles.
-const (
-	repairCandidate    = true
-	notRepairCandidate = false
-)
-
-// retiredArchetypes are the mission types Seed no longer writes. Their files
-// stay embedded: mission reads them there, so a stored mission of one of these
-// types still loads by its rules. A new mission cannot use one, because create
-// accepts only a type found in the repository or global tree.
-var retiredArchetypes = []string{"audit", "design", "orchestrate", "report", "test"}
-
-// retiredPipelines are the templates Seed no longer ships.
+// retiredPipelines are templates an earlier release seeded and this binary no
+// longer carries.
 var retiredPipelines = []string{"coe", "coverage", "docs", "formal", "full", "product", "quick", "standard"}
 
 // Result tracks what was seeded. Applied repository installs remain in their
@@ -49,23 +33,16 @@ var retiredPipelines = []string{"coe", "coverage", "docs", "formal", "full", "pr
 // Matching-file retries remain Unchanged (no new write), with Errors if their
 // directory durability still cannot be confirmed.
 type Result struct {
-	Deployed       []string // new files written (were absent)
-	Updated        []string // tracked shipped files upgraded to this release's content
-	Unchanged      []string // already at this release's content
-	Skipped        []string // untracked existing files left as-is (no-clobber)
-	Edited         []string // tracked and locally edited — differ from the manifest
-	Repaired       []string // zero-byte files overwritten (partial from an interrupted seed)
-	RepairedFields []string // untracked files with only seed-added keys appended (see additiveMerge)
-	// SkipReasons explains a Skipped entry that additiveMerge actually
-	// evaluated and declined — keyed by the same path Skipped carries, value
-	// is the reason (e.g. "conflicting value for key \"foo\""). A Skipped
-	// path with no entry here was never a candidate for additive repair
-	// (e.g. non-YAML content).
-	SkipReasons map[string]string
-	Errors      []string // files that failed
+	Deployed  []string // new files written (were absent)
+	Updated   []string // tracked shipped files upgraded to this release's content
+	Unchanged []string // already at this release's content
+	Skipped   []string // untracked existing files left as-is (no-clobber)
+	Edited    []string // tracked and locally edited — differ from the manifest
+	Repaired  []string // zero-byte files overwritten (partial from an interrupted seed)
+	Errors    []string // files that failed
 	// Retired lists previously-seeded files Seed removed: flat copies of
-	// skills ethos now ships through its plugin, and retired mission types
-	// and pipelines. Each still matched the manifest's recorded hash.
+	// skills ethos now ships through its plugin, and mission types and
+	// pipelines, which are read from the binary. Each still matched the manifest's recorded hash.
 	Retired []string
 }
 
@@ -85,9 +62,8 @@ func SeedVersion(destRoot, skillsRoot, agentsRoot, version string, force bool, o
 
 // SeedVersionWithBundle deploys embedded sidecar content with an active
 // bundle NAME but no resolved on-disk override. It is
-// SeedVersionWithBundleDir with an empty activeBundleDir, so a caller
-// that only knows the bundle's name (not where it resolves to on disk)
-// still gets the embedded skill content for that name.
+// SeedVersionWithBundleDir with an empty activeBundleDir, which deploys no
+// bundle skills.
 func SeedVersionWithBundle(destRoot, skillsRoot, agentsRoot, activeBundle, version string, force bool, opts ...Option) (*Result, error) {
 	return SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, "", version, force, opts...)
 }
@@ -101,17 +77,12 @@ func SeedVersionWithBundle(destRoot, skillsRoot, agentsRoot, activeBundle, versi
 // Claude Code subagent definitions local to a repo's own checkout. An empty
 // agentsRoot skips this category entirely — a caller with no repo in scope
 // (e.g. a bare global seed) leaves it unseeded rather than guessing a path.
-// activeBundle names the repo's active_bundle (DES-073); when non-empty and
-// the bundle ships a skills/ tree, each skill there is deployed to
-// skillsRoot alongside the sidecar top-level skills. activeBundleDir is
-// the resolved on-disk path of that bundle — the SAME path
-// bundle.ResolveActive gives the generator (a repo-local override under
-// .punt-labs/ethos-bundles/<name>/, or a global one under
-// ~/.punt-labs/ethos/bundles/<name>/) — so a caller that has customized
-// the bundle on disk gets ITS skills deployed, not stale embedded ones.
-// Empty falls back to the embedded sidecar copy for activeBundle, which
-// is also what bootstraps a fresh machine's global bundle store before
-// any on-disk copy exists to resolve to. version stamps each manifest
+// activeBundle names the repo's active_bundle (DES-073) and activeBundleDir
+// is its resolved on-disk path — the SAME path bundle.ResolveActive gives
+// the generator (a repo-local override under .punt-labs/ethos-bundles/<name>/,
+// or a global one under ~/.punt-labs/ethos/bundles/<name>/). Each skill in
+// that directory's skills/ tree is deployed to skillsRoot; an empty
+// activeBundleDir deploys none. version stamps each manifest
 // entry as provenance.
 //
 // New upgrade behavior applies only to files the manifest already tracks: a
@@ -146,33 +117,19 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 	}
 
 	// Roles (skip README.md — handled separately)
-	s.seedFS(Roles, "sidecar/roles", filepath.Join(destRoot, "roles"), ".yaml", notRepairCandidate)
+	s.seedFS(Roles, "sidecar/roles", filepath.Join(destRoot, "roles"), ".yaml")
 
 	// Talents (skip README.md — handled separately)
-	s.seedFS(Talents, "sidecar/talents", filepath.Join(destRoot, "talents"), ".md", notRepairCandidate)
+	s.seedFS(Talents, "sidecar/talents", filepath.Join(destRoot, "talents"), ".md")
 
 	// Personalities and writing-styles: the conventional attributes that
 	// setup-created identities reference, plus starter sidecar content.
 	// A fresh machine resolves these from global when no bundle is active.
-	s.seedFS(Personalities, "sidecar/personalities", filepath.Join(destRoot, "personalities"), ".md", notRepairCandidate)
-	s.seedFS(WritingStyles, "sidecar/writing-styles", filepath.Join(destRoot, "writing-styles"), ".md", notRepairCandidate)
+	s.seedFS(Personalities, "sidecar/personalities", filepath.Join(destRoot, "personalities"), ".md")
+	s.seedFS(WritingStyles, "sidecar/writing-styles", filepath.Join(destRoot, "writing-styles"), ".md")
 
-	// Archetypes — the ONLY category eligible for additive repair
-	// (2026-09-19 ruling, GH #525): the doctor guard, the operator ruling,
-	// and the #525 bug itself are all archetype-specific, so the code
-	// narrows to match rather than silently repairing every other
-	// category too. Without this, a user who deliberately deleted a
-	// shipped top-level key from an untracked role, pipeline, or
-	// bundle-scoped identity would find it silently re-added forever —
-	// additiveMerge cannot distinguish "the operator never touched this"
-	// from "the operator removed this on purpose," so scope is enforced
-	// one level up, by category, not by guessing from content shape.
-	s.seedFS(Archetypes, "sidecar/archetypes", filepath.Join(destRoot, "archetypes"), ".yaml", repairCandidate)
-
-	// Pipelines
-	s.seedFS(Pipelines, "sidecar/pipelines", filepath.Join(destRoot, "pipelines"), ".yaml", notRepairCandidate)
-
-	// Remove what an earlier release seeded and this one retired.
+	// Mission types and pipeline templates are read from the binary, so none
+	// are written; remove what an earlier release seeded.
 	s.seedRetiredContent(destRoot)
 
 	// Review-checklist agents (DES-070): personaless Claude Code subagent
@@ -190,7 +147,7 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 
 	// Bundle-scoped skills (DES-073): a bundle may still ship its OWN skills
 	// flat (pluginskill.Is slugs excepted — those belong to the plugin).
-	s.seedBundleSkills(Bundles, s.activeBundle, s.activeBundleDir)
+	s.seedBundleSkills(s.activeBundle, s.activeBundleDir)
 
 	// READMEs
 	s.seedReadmes(Readmes, destRoot)
@@ -225,15 +182,15 @@ type seeder struct {
 	agentPolicy     *layout.Policy
 }
 
-func (s *seeder) seedFS(fsys embed.FS, root, destDir, ext string, repairCandidate bool) {
-	s.seedScopedFS(fsys, root, destDir, ext, repairCandidate, scopeEthos)
+func (s *seeder) seedFS(fsys embed.FS, root, destDir, ext string) {
+	s.seedScopedFS(fsys, root, destDir, ext, scopeEthos)
 }
 
 func (s *seeder) seedAgents() {
-	s.seedScopedFS(Agents, "sidecar/agents", s.agentsRoot, ".md", notRepairCandidate, scopeAgents)
+	s.seedScopedFS(Agents, "sidecar/agents", s.agentsRoot, ".md", scopeAgents)
 }
 
-func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, repairCandidate bool, scope string) {
+func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, scope string) {
 	entries, err := fs.ReadDir(fsys, root)
 	if err != nil {
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", root, err))
@@ -246,26 +203,14 @@ func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, repairCa
 		if e.Name() == "README.md" {
 			continue
 		}
-		if root == "sidecar/archetypes" && slices.Contains(retiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
-			continue
-		}
 		src := root + "/" + e.Name()
 		data, err := fs.ReadFile(fsys, src)
 		if err != nil {
 			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", e.Name(), err))
 			continue
 		}
-		s.place(scope, filepath.Join(destDir, e.Name()), data, repairCandidate)
+		s.place(scope, filepath.Join(destDir, e.Name()), data)
 	}
-}
-
-func (s *seeder) seedFile(fsys embed.FS, src, dest string) {
-	data, err := fs.ReadFile(fsys, src)
-	if err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", src, err))
-		return
-	}
-	s.place(scopeSkills, dest, data, notRepairCandidate)
 }
 
 // seedRetiredSkills removes a previously-seeded flat copy of each skill ethos
@@ -290,14 +235,24 @@ func (s *seeder) seedRetiredSkills(skillsRoot string) {
 	}
 }
 
-// seedRetiredContent removes the retired mission types and pipelines an
-// earlier seed wrote under destRoot, on the same terms as retireSkill.
+// seedRetiredContent removes the mission types and pipelines an earlier seed
+// wrote under destRoot, on the same terms as retireSkill.
 func (s *seeder) seedRetiredContent(destRoot string) {
 	for _, name := range retiredPipelines {
 		s.retireFile(scopeEthos, filepath.Join(destRoot, "pipelines", name+".yaml"), "pipeline")
 	}
-	for _, name := range retiredArchetypes {
-		s.retireFile(scopeEthos, filepath.Join(destRoot, "archetypes", name+".yaml"), "archetype")
+	for _, c := range []struct {
+		fsys      fs.ReadDirFS
+		dir, kind string
+	}{{sidecar.Pipelines, "pipelines", "pipeline"}, {sidecar.Archetypes, "archetypes", "archetype"}} {
+		entries, err := c.fsys.ReadDir(c.dir)
+		if err != nil {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("listing built-in %s: %v", c.dir, err))
+			continue
+		}
+		for _, e := range entries {
+			s.retireFile(scopeEthos, filepath.Join(destRoot, c.dir, e.Name()), c.kind)
+		}
 	}
 }
 
@@ -329,6 +284,18 @@ func (s *seeder) retireFile(scope, dest, kind string) bool {
 		return false
 	}
 
+	// Seed writes regular files. A link at dest was put there by someone
+	// else and is theirs, whatever it leads to.
+	info, err := os.Lstat(dest)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s for retirement: %v", dest, err))
+		}
+		return false
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return false
+	}
 	data, err := os.ReadFile(dest)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -351,27 +318,16 @@ func (s *seeder) retireFile(scope, dest, kind string) bool {
 }
 
 func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
-	err := fs.WalkDir(fsys, "sidecar", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("walking %s: %v", path, walkErr))
-			return nil
+	err := fs.WalkDir(fsys, "sidecar", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "README.md" {
+			return err
 		}
-		if d.IsDir() || d.Name() != "README.md" {
-			return nil
+		data, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
 		}
-		// path is like "sidecar/roles/README.md"
-		// rel becomes "roles/README.md"
-		rel, relErr := filepath.Rel("sidecar", path)
-		if relErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("computing relative path for %s: %v", path, relErr))
-			return nil
-		}
-		data, readErr := fs.ReadFile(fsys, path)
-		if readErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", path, readErr))
-			return nil
-		}
-		s.place(scopeEthos, filepath.Join(destRoot, rel), data, notRepairCandidate)
+		// "sidecar/roles/README.md" lands at <destRoot>/roles/README.md.
+		s.place(scopeEthos, filepath.Join(destRoot, strings.TrimPrefix(path, "sidecar/")), data)
 		return nil
 	})
 	if err != nil {
@@ -385,29 +341,15 @@ func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
 // <destBundlesRoot>/foundation/teams/foundation.yaml.
 func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	const root = "sidecar/bundles"
-	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("walking %s: %v", path, walkErr))
-			return nil
+	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
-		if d.IsDir() {
-			return nil
+		data, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
 		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("computing relative path for %s: %v", path, relErr))
-			return nil
-		}
-		data, readErr := fs.ReadFile(fsys, path)
-		if readErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", path, readErr))
-			return nil
-		}
-		// Bundle content never includes archetypes today (no
-		// sidecar/bundles/*/archetypes/ exists), so notRepairCandidate is
-		// always correct here — not a special case, just what every
-		// bundle-shipped file actually is.
-		s.place(scopeEthos, filepath.Join(destBundlesRoot, rel), data, notRepairCandidate)
+		s.place(scopeEthos, filepath.Join(destBundlesRoot, strings.TrimPrefix(path, root+"/")), data)
 		return nil
 	})
 	if err != nil {
@@ -415,39 +357,39 @@ func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	}
 }
 
-// seedBundleSkills deploys bundleName's skills/<slug>/SKILL.md tree (if
-// any) to skillsRoot (DES-073).
-// bundleName empty is a no-op — no active bundle, nothing to deploy. A
-// bundle with no skills/ subtree is also a silent no-op: not every
-// bundle ships skills.
+// seedBundleSkills deploys the skills/<slug>/SKILL.md tree of the bundle at
+// bundleDir to skillsRoot (DES-073).
 //
-// bundleDir, when non-empty, is the bundle's resolved on-disk path — the
-// SAME path bundle.ResolveActive gives the generator for computing
-// default_skills. Reading from bundleDir rather than always the embedded
-// fsys means a repo-local (or global) bundle a user has customized on
-// disk gets ITS skills deployed, not the stale embedded copy shipped in
-// this ethos binary. bundleDir empty falls back to the embedded fsys —
-// the only source available before a fresh machine's global bundle
-// store exists on disk at all.
+// bundleDir is the bundle's resolved on-disk path — the SAME path
+// bundle.ResolveActive gives the generator for computing default_skills.
+// Empty means no bundle is active, or its copy is not on disk yet; no bundle
+// this binary ships carries skills, so there is nothing to deploy then. A
+// bundle with no skills/ subtree is also a silent no-op.
 //
 // Namespacing: a bundle-scoped slug keeps its name as-is, EXCEPT a slug
 // ethos ships through its own plugin (pluginskill.Is). Those never deploy
 // flat — they ship as ethos:<slug> through plugin/skills/ — so a stale
 // on-disk copy of an older bundle that still carries one is skipped (with a
 // stderr note), not re-deposited flat where it would undo seedRetiredSkills
-// on every run. Ethos itself no longer seeds any sidecar skill flat, so a
-// bundle's own non-plugin skills are the only thing this method deploys.
-func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
-	if bundleName == "" {
+// on every run.
+func (s *seeder) seedBundleSkills(bundleName, bundleDir string) {
+	if bundleDir == "" {
 		return
 	}
-	slugs, read, err := bundleSkillReader(fsys, bundleName, bundleDir)
+	root := filepath.Join(bundleDir, "skills")
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return // this bundle ships no skills — not every bundle does
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return // this bundle ships no skills — not every bundle does
-		}
 		s.r.Errors = append(s.r.Errors, err.Error())
 		return
+	}
+	var slugs []string
+	for _, e := range entries {
+		if e.IsDir() {
+			slugs = append(slugs, e.Name())
+		}
 	}
 	for _, slug := range slugs {
 		// An ethos-plugin skill (pluginskill.Is) ships through the plugin
@@ -469,66 +411,26 @@ func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
 				bundleName, slug)
 			continue
 		}
-		data, readErr := read(slug)
+		data, readErr := os.ReadFile(filepath.Join(root, slug, "SKILL.md"))
 		if readErr != nil {
 			s.r.Errors = append(s.r.Errors, readErr.Error())
 			continue
 		}
 		dest := filepath.Join(s.skillsRoot, slug, "SKILL.md")
-		s.place(scopeSkills, dest, data, notRepairCandidate)
+		s.place(scopeSkills, dest, data)
 	}
-}
-
-// bundleSkillReader resolves where a bundle's skills/<slug>/SKILL.md tree
-// lives — bundleDir on disk when given, else the embedded fsys — and
-// returns the slugs found there plus a reader for each slug's SKILL.md.
-// A missing skills/ subtree (either source) returns an os.IsNotExist
-// error, which the caller treats as "this bundle ships no skills."
-func bundleSkillReader(fsys embed.FS, bundleName, bundleDir string) (slugs []string, read func(slug string) ([]byte, error), err error) {
-	if bundleDir != "" {
-		root := filepath.Join(bundleDir, "skills")
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				slugs = append(slugs, e.Name())
-			}
-		}
-		return slugs, func(slug string) ([]byte, error) {
-			return os.ReadFile(filepath.Join(root, slug, "SKILL.md"))
-		}, nil
-	}
-
-	root := "sidecar/bundles/" + bundleName + "/skills"
-	entries, err := fs.ReadDir(fsys, root)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, e := range entries {
-		if e.IsDir() {
-			slugs = append(slugs, e.Name())
-		}
-	}
-	return slugs, func(slug string) ([]byte, error) {
-		return fs.ReadFile(fsys, root+"/"+slug+"/SKILL.md")
-	}, nil
 }
 
 // place deploys data to dest under the given scope, deciding by content hash
 // and the install manifest whether to write, skip, or leave it unchanged.
-// repairCandidate names whether dest's category is eligible for the
-// additive-repair exception (currently archetypes only) if it turns out to
-// be untracked and differing — see decide.
-func (s *seeder) place(scope, dest string, data []byte, repairCandidate bool) {
+func (s *seeder) place(scope, dest string, data []byte) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("mkdir %s: %v", filepath.Dir(dest), err))
 		return
 	}
 
 	cur := hashBytes(data)
-	if handled := s.classifyExisting(scope, dest, data, cur, repairCandidate); handled {
+	if handled := s.classifyExisting(scope, dest, data, cur); handled {
 		return
 	}
 
@@ -544,7 +446,7 @@ func (s *seeder) place(scope, dest string, data []byte, repairCandidate bool) {
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("writing %s: %v", dest, err))
 	case errors.Is(err, os.ErrExist):
 		// A file appeared in the race window. Re-decide against it once.
-		if handled := s.classifyExisting(scope, dest, data, cur, repairCandidate); !handled {
+		if handled := s.classifyExisting(scope, dest, data, cur); !handled {
 			s.r.Errors = append(s.r.Errors,
 				fmt.Sprintf("writing %s: file appeared and vanished during install", dest))
 		}
@@ -557,7 +459,7 @@ func (s *seeder) place(scope, dest string, data []byte, repairCandidate bool) {
 // error, a zero-byte file is repaired, a non-empty file is passed to the
 // content-hash decision. It returns true when dest existed (action taken or
 // error recorded), false when dest is absent and the caller should create it.
-func (s *seeder) classifyExisting(scope, dest string, data []byte, cur string, repairCandidate bool) bool {
+func (s *seeder) classifyExisting(scope, dest string, data []byte, cur string) bool {
 	info, err := os.Stat(dest)
 	switch {
 	case err == nil && info.IsDir():
@@ -581,7 +483,7 @@ func (s *seeder) classifyExisting(scope, dest string, data []byte, cur string, r
 		s.r.Repaired = append(s.r.Repaired, dest)
 		return true
 	case err == nil:
-		s.decide(scope, dest, data, cur, repairCandidate)
+		s.decide(scope, dest, data, cur)
 		return true
 	case !os.IsNotExist(err):
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("stat %s: %v", dest, err))
@@ -592,14 +494,9 @@ func (s *seeder) classifyExisting(scope, dest string, data []byte, cur string, r
 
 // decide handles a non-empty existing file. It reports a file already at the
 // current content as unchanged; upgrades a tracked file unchanged since seed
-// last wrote it; preserves a tracked file the user has edited; and for an
-// untracked file in a repair-candidate category, additively repairs it when
-// the shipped content adds new top-level keys the file lacks (see
-// additiveMerge), falling back to the original no-clobber skip for anything
-// else — including every untracked file OUTSIDE the repair-candidate
-// category, which never attempts a repair at all. Under force, every
-// differing file is overwritten.
-func (s *seeder) decide(scope, dest string, data []byte, cur string, repairCandidate bool) {
+// last wrote it; preserves a tracked file the user has edited; and skips an
+// untracked file. Under force, every differing file is overwritten.
+func (s *seeder) decide(scope, dest string, data []byte, cur string) {
 	onDisk, err := os.ReadFile(dest)
 	if err != nil {
 		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", dest, err))
@@ -634,31 +531,10 @@ func (s *seeder) decide(scope, dest string, data []byte, cur string, repairCandi
 	entry, tracked := s.mf.Entries[key]
 	switch {
 	case !tracked:
-		var handled bool
-		var reason string
-		if repairCandidate {
-			handled, reason = s.repairAdditive(dest, onDisk, data)
-		}
-		if handled {
-			return
-		}
-		// An untracked existing file that differs, and is not a purely
-		// additive stale schema (or is outside the repair-candidate
-		// category entirely, e.g. a role or pipeline — GH #525's fix is
-		// archetype-scoped, not a general untracked-file upgrade path), is
-		// left untouched — the original no-clobber contract. It enters the
-		// manifest era only when seed writes it (a fresh deploy, a repair,
-		// or a one-time `--force`). reason names why additiveMerge
-		// declined, so the skip line can say more than "exists" — see
-		// SkipReasons. reason is always "" outside the repair-candidate
-		// category, since repairAdditive is never even attempted there.
+		// An untracked existing file that differs is left untouched. It
+		// enters the manifest only when seed writes it (a fresh deploy, a
+		// repair of a zero-byte file, or a one-time --force).
 		s.r.Skipped = append(s.r.Skipped, dest)
-		if reason != "" {
-			if s.r.SkipReasons == nil {
-				s.r.SkipReasons = map[string]string{}
-			}
-			s.r.SkipReasons[dest] = reason
-		}
 	case local != entry.Hash:
 		// Tracked but changed since seed last wrote it — a user edit; preserve.
 		s.r.Edited = append(s.r.Edited, dest)
@@ -667,65 +543,6 @@ func (s *seeder) decide(scope, dest string, data []byte, cur string, repairCandi
 		// something newer — upgrade.
 		s.write(scope, dest, data, cur, &s.r.Updated)
 	}
-}
-
-// repairAdditive attempts additiveMerge on an untracked, differing dest and,
-// on success, writes the merged content and records it as repaired. It
-// returns handled=true when it dealt with dest itself — either by repairing
-// it or by recording a write error — so the caller must not also fall
-// through to the ordinary skip. It returns handled=false, with reason
-// naming why additiveMerge declined, when the diff is not purely additive;
-// the caller's no-clobber skip still applies, with reason to explain it.
-//
-// Deliberately NOT recorded in the manifest (2026-09-19 operator ruling,
-// GH #525): additiveMerge's own safety net — decode the merge and require
-// DeepEqual against the shipped content — is blind to comments, key order,
-// and formatting by construction, since DeepEqual compares decoded Go
-// values, not bytes. Recording this write as "tracked, matches cur" would
-// make the very NEXT seed run see local == cur fail (repaired bytes ≠
-// canonical shipped bytes), read the repair as a user edit or an upgrade
-// candidate depending on entry state, and either re-marshal the file to
-// the canonical layout or drop it as "edited" — overwriting the exact
-// formatting the additive merge went out of its way to preserve, just one
-// run later than a naive re-marshal would have. Leaving dest untracked
-// keeps it in the same category it started in: a later seed re-evaluates
-// it fresh, finds every key already present, and additiveMerge declines
-// with its deliberately benign "all shipped keys present" reason (not the
-// generic no-clobber skip line) — the field is already there, so doctor
-// is satisfied, and the file's bytes are never touched again.
-func (s *seeder) repairAdditive(dest string, onDisk, data []byte) (handled bool, reason string) {
-	// os.Stat (used below for mode preservation, and by decide's earlier
-	// os.ReadFile) follows a symlink to its target — but atomicWriteMode's
-	// os.Rename operates on dest's own path, replacing whatever is there,
-	// symlink included. Renaming a regular file over a symlink destroys the
-	// link itself, not the file it pointed to — a destination the
-	// no-clobber path would otherwise never touch at all. Lstat, which does
-	// NOT follow the link, catches this before any read or write is even
-	// attempted; a symlink is never a repair candidate.
-	if info, err := os.Lstat(dest); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		return false, ""
-	}
-	merged, reason, ok := additiveMerge(onDisk, data)
-	if !ok {
-		return false, reason
-	}
-	// Preserve dest's own mode rather than atomicWrite's usual 0644: this
-	// is the one atomicWrite caller writing to a destination the
-	// no-clobber path would otherwise never touch AT ALL, so an operator's
-	// deliberately tightened permissions (e.g. a 0600 archetype) must not
-	// loosen just because a shipped key was missing. A missing or
-	// unstatable dest — should not happen, since decide already read it —
-	// falls back to the same 0644 every other atomicWrite caller uses.
-	mode := os.FileMode(0o644)
-	if info, err := os.Stat(dest); err == nil {
-		mode = info.Mode().Perm()
-	}
-	if err := atomicWriteMode(dest, merged, mode); err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("repairing %s: %v", dest, err))
-		return true, ""
-	}
-	s.r.RepairedFields = append(s.r.RepairedFields, dest)
-	return true, ""
 }
 
 // write overwrites dest with data, records the manifest entry, and appends dest
@@ -782,6 +599,11 @@ func escapes(rel string) bool {
 	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// seedFileMode is the mode of every file seed writes. Seed content is the
+// starter set the binary ships: roles, talents, styles and READMEs, readable
+// by every user of the machine by design. It holds no secret.
+const seedFileMode os.FileMode = 0o644
+
 // linkInstall stages locally with a policy (adjacent for global callers), then hard-links
 // it to dest. os.Link fails with os.ErrExist if dest already exists, giving
 // an atomic no-clobber create. The temp file is always removed.
@@ -797,7 +619,7 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) > 0 {
-		if err := tmp.Chmod(0o644); err != nil {
+		if err := tmp.Chmod(seedFileMode); err != nil {
 			tmp.Close()
 			return err
 		}
@@ -809,7 +631,7 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) == 0 {
-		if err := os.Chmod(tmpPath, 0o644); err != nil {
+		if err := os.Chmod(tmpPath, seedFileMode); err != nil {
 			return err
 		}
 	}
@@ -824,13 +646,6 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 // complete one — never a partial file at dest. The new file gets mode
 // 0644, the default for every seed-managed file.
 func atomicWrite(dest string, data []byte, policies ...layout.Policy) error {
-	return atomicWriteMode(dest, data, 0o644, policies...)
-}
-
-// atomicWriteMode is atomicWrite with an explicit mode for the new file,
-// for the one caller (repairAdditive) that must not silently overwrite
-// dest's existing permissions with the 0644 default — see its call site.
-func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...layout.Policy) error {
 	tmp, err := createTemp(dest, policies...)
 	if err != nil {
 		return err
@@ -842,7 +657,7 @@ func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...lay
 		return err
 	}
 	if len(policies) > 0 {
-		if err := tmp.Chmod(mode); err != nil {
+		if err := tmp.Chmod(seedFileMode); err != nil {
 			tmp.Close()
 			return err
 		}
@@ -854,7 +669,7 @@ func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...lay
 		return err
 	}
 	if len(policies) == 0 {
-		if err := os.Chmod(tmpPath, mode); err != nil {
+		if err := os.Chmod(tmpPath, seedFileMode); err != nil {
 			return err
 		}
 	}

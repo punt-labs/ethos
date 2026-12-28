@@ -130,17 +130,6 @@ func TestSeedEmptyDir(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(skills, "baseline-ops", "SKILL.md"),
 		"baseline-ops ships via the plugin now, not the flat skills dir")
 
-	// Should have deployed every shipped pipeline at the top level.
-	for name := range shippedPipelines {
-		assert.FileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
-	}
-	for _, name := range retiredPipelines {
-		assert.NoFileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
-	}
-	for _, name := range retiredArchetypes {
-		assert.NoFileExists(t, filepath.Join(dest, "archetypes", name+".yaml"))
-	}
-
 	// Foundation bundle: manifest plus representative content from every
 	// subdirectory.
 	bundle := filepath.Join(dest, "bundles", "foundation")
