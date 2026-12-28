@@ -1,0 +1,37 @@
+mission_id: m-2026-12-27-001
+status: closed
+type: implement
+created_at: "2026-12-27T05:50:03Z"
+updated_at: "2026-12-28T19:15:07Z"
+closed_at: "2026-12-28T19:15:07Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T05:50:03Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2624
+write_set:
+    - cmd/ethos/provenance.go
+    - cmd/ethos/provenance_check_test.go
+    - internal/provenance/check.go
+    - internal/provenance/check_test.go
+    - .github/workflows/provenance.yml
+    - docs/example/07-pr-and-merge.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement provenance-check in cmd/ethos/provenance.go cmd/ethos/provenance_check_test.go internal/provenance/check.go internal/provenance/check_test.go .github/workflows/provenance.yml docs/example/07-pr-and-merge.md
+
+    Goal: CI fails an ethos PR that changes code but adds no file under .punt-labs/ethos/provenance/. Read first: cmd/ethos/provenance.go, internal/provenance/provenance.go, cmd/ethos/mission_publish.go, .github/workflows/ (existing CI), docs/example/07-pr-and-merge.md. Design (decided): a new `ethos provenance check --base <ref>` subcommand, so consuming repos can run it too. It lists the paths changed in <base>...HEAD. Paths under .punt-labs/ (the record tree and tool deposits), *.md files, and docs/** are exempt; every other path is code. If code changed and no file was added under .punt-labs/ethos/provenance/, exit 1 and print which code paths changed and the fix: ethos mission publish <id>..., commit, then ethos provenance message <head> as the squash body. Opt-out for a trivial chore with no mission: a commit trailer `Ethos-Provenance-Exempt: <reason>` on any commit in the range (not `Ethos-Provenance`, which provenance verify already parses); the check prints the reason so the opt-out is visible in CI logs. --json output per DES-020 conventions. Add a workflow job .github/workflows/provenance.yml that builds ethos and runs the check on pull_request against the base SHA (fetch-depth 0). Add one line about the check to docs/example/07-pr-and-merge.md. Go only; the workflow YAML and the doc line are the non-Go files. Write the failing test first and record its output. Verify through the built binary in a scratch repo. First commit within 30 minutes.
+pipeline: quick-2026-12-27-5d5fca
