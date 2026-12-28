@@ -253,6 +253,16 @@ func TestMissionTool_DispatchReplaces(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, build, stored.Replaces)
 
+	// The next stage's refusal reaches the tool's caller with the next step.
+	text, isErr = callVia(t, c, "mission", map[string]any{
+		"method":     "result",
+		"mission_id": run.Missions[1].ID,
+		"result": "mission: " + run.Missions[1].ID + "\nround: 1\nauthor: bwk\nverdict: pass\n" +
+			"confidence: 0.9\nfiles_changed: []\nevidence:\n  - name: proof\n    status: pass\n",
+	})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, `its replacement "`+got.MissionID+`" is open`)
+
 	replacement["replaces"] = 7
 	text, isErr = callVia(t, c, "mission", replacement)
 	assert.True(t, isErr, text)

@@ -138,6 +138,24 @@ func TestStore_DependsOn(t *testing.T) {
 			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
 			runMission(t, s, alt, "run-1", "")
 		}, nil},
+		{"a sibling with the same inputs does not disturb a replacement", func(t *testing.T, s *Store) {
+			failed(t, s)
+			runMission(t, s, alt, "run-1", "")
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
+		}, nil},
+		{"replacement waits on a different mission", func(t *testing.T, s *Store) {
+			failed(t, s)
+			up := runMission(t, s, alt, "run-1", "")
+			finish(t, s, up, VerdictPass, StatusClosed)
+			finish(t, s, runMission(t, s, next, "run-1", dep, up.MissionID), VerdictPass, StatusClosed)
+		}, nil},
+		{"closed with no result", func(t *testing.T, s *Store) {
+			c := runMission(t, s, dep, "run-1", "")
+			// Close refuses this; a hand edit or an old record can carry it.
+			c.Status = StatusClosed
+			c.ClosedAt = c.CreatedAt
+			require.NoError(t, s.writeContract(c))
+		}, []string{`is closed with no result for round 1`, dispatchHint(dep)}},
 		{"replacement open", func(t *testing.T, s *Store) {
 			failed(t, s)
 			runMission(t, s, next, "run-1", dep)
