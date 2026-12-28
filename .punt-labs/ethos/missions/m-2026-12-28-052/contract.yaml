@@ -1,0 +1,47 @@
+mission_id: m-2026-12-28-052
+status: closed
+type: implement
+created_at: "2026-12-28T19:11:46Z"
+updated_at: "2026-12-28T19:30:34Z"
+closed_at: "2026-12-28T19:30:34Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-28T19:11:46Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2451
+write_set:
+    - cmd/ethos/logging_test.go
+    - cmd/ethos/removed_commands_test.go
+    - internal/gitenv/guard_test.go
+    - internal/resolve/roots.go
+    - internal/provenance/verify.go
+    - internal/provenance/provenance.go
+    - internal/provenance/provenance_test.go
+    - internal/mission/correct.go
+    - internal/mission/correct_test.go
+    - docs/spec-mission-lifecycle.tex
+    - docs/traceability-data-assets.md
+    - docs/storage-layout.md
+    - docs/traceability-use-cases.md
+    - DESIGN.md
+success_criteria:
+    - each of the eight review findings is fixed, or answered with evidence in the result
+    - internal/gitenv/guard_test.go no longer lists cmd/ethos/ui.go and TestNoUnaccountedProcessStarts passes
+    - docs/traceability-data-assets.md and docs/storage-layout.md no longer describe the dashboard
+    - the removed-command test fails when a command named or aliased ui is registered, shown by output
+    - go test ./... passes in the worktree
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Fix stage of run build-2026-12-28-ead8a0. Worktree: <repo>/.claude/worktrees/remove-ui, branch feat/remove-ui. Work only there, with absolute paths (git -C, go -C). Issue PL-2451: remove the ethos ui web dashboard, no alias, no deprecation notice. Read the review at <worktree>/.tmp/remove-ui/review.md and fix findings 1 to 8. Finding 1: delete TestRootHasNoUICommand and add ui to removedCommands in cmd/ethos/removed_commands_test.go, rewording its comment; show the test fails with a scratch command aliased ui, then passes. Findings 5 and 6: remove or unexport only if nothing else reads the symbol; say what you found. Finding 8: check the code; correct the sentence to what the code does. Also the three known files: drop the cmd/ethos/ui.go line from internal/gitenv/guard_test.go (line 83); remove dashboard and UI blame view text from docs/traceability-data-assets.md (near 261, 355, 429, 550, 553) and docs/storage-layout.md (near 486, 490). Documents read correctly now, with no was-removed commentary. Leave openwiki/ alone; it is generated. The leader runs make check; do not run it. One plain command per Bash call. gofmt changed Go files. Commit explicit paths. First commit within 30 minutes.'
+pipeline: build-2026-12-28-ead8a0
+depends_on:
+    - m-2026-12-28-051

@@ -1,0 +1,32 @@
+mission_id: m-2026-12-28-051
+status: closed
+type: review
+created_at: "2026-12-28T19:07:03Z"
+updated_at: "2026-12-28T19:11:35Z"
+closed_at: "2026-12-28T19:11:35Z"
+leader: claude
+worker: rop
+evaluator:
+    handle: bwk
+    pinned_at: "2026-12-28T19:07:03Z"
+    hash: e069a3b66a40f74daae4990e6376cf713fe38d98dfae7b87bd0f43fa39737866
+inputs:
+    ticket: PL-2451
+write_set:
+    - .tmp/remove-ui/review.md
+success_criteria:
+    - every finding has a severity and names the file:line or section
+    - the review lists every remaining mention of the dashboard anywhere in the tree, including files the implement stage could not touch
+    - 'the findings end with a verdict: accept, or what must change'
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Review stage of run build-2026-12-28-ead8a0, replacing m-2026-12-28-043. Worktree: <repo>/.claude/worktrees/remove-ui, branch feat/remove-ui; read with absolute paths and git -C. Issue PL-2451: remove the ethos ui web dashboard, with no alias, no deprecation notice and no compatibility code. Review git diff origin/main...HEAD (commits 5052120f, 69b078a2). Check: nothing still imports or names internal/ui or ethos ui; helpers left unused by the deletion are gone; documents read correctly now with no was-removed commentary outside one CHANGELOG entry; registries (store_refusal.go, tests/go-subprocess-tests.txt) are consistent; go.mod has no dependency only the dashboard used. Known and already assigned to the fix stage: internal/gitenv/guard_test.go line 83, docs/traceability-data-assets.md, docs/storage-layout.md. Write findings to <worktree>/.tmp/remove-ui/review.md. Change no reviewed file. Do not run make check. One plain command per Bash call.'
+pipeline: build-2026-12-28-ead8a0
+depends_on:
+    - m-2026-12-28-042

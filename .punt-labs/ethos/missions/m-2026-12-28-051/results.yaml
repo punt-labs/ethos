@@ -1,0 +1,30 @@
+results:
+    - mission: m-2026-12-28-051
+      round: 1
+      created_at: "2026-12-28T19:11:24Z"
+      author: rop
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: .tmp/remove-ui/review.md
+          added: 115
+          removed: 0
+      evidence:
+        - name: go vet ./... prints nothing
+          status: pass
+        - name: go mod tidy -diff prints nothing
+          status: pass
+        - name: go run ./cmd/ethos ui is an unknown command, exit 2
+          status: pass
+        - name: 'go test ./internal/gitenv: stale ui.go allow-list entry, assigned to the fix stage'
+          status: fail
+        - name: go test diagnostic, cmd/ethos, mission, provenance, hook selections
+          status: pass
+        - name: TestRootHasNoUICommand passes under an overlay that gives a command the alias ui
+          status: fail
+      prose: |
+        Review complete. Verdict on the change: changes required.
+        Should-fix: the new test misses aliases (use removedCommands);
+        spec-mission-lifecycle.tex:1174, roots.go:37 and verify.go:59 still name a UI.
+        Known and assigned: guard_test.go:83 (failing), traceability-data-assets.md,
+        storage-layout.md. Four nits. Detail in .tmp/remove-ui/review.md.

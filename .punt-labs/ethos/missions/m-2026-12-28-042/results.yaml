@@ -1,0 +1,155 @@
+results:
+    - mission: m-2026-12-28-042
+      round: 1
+      created_at: "2026-12-28T19:06:07Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 6
+          removed: 0
+        - path: DESIGN.md
+          added: 9
+          removed: 13
+        - path: README.md
+          added: 0
+          removed: 2
+        - path: cmd/ethos/logging.go
+          added: 0
+          removed: 2
+        - path: cmd/ethos/logging_signals_unix.go
+          added: 1
+          removed: 5
+        - path: cmd/ethos/logging_test.go
+          added: 7
+          removed: 9
+        - path: cmd/ethos/store_refusal.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/ui.go
+          added: 0
+          removed: 103
+        - path: cmd/ethos/ui_test.go
+          added: 0
+          removed: 26
+        - path: docs/agent-guide.md
+          added: 0
+          removed: 13
+        - path: docs/development.md
+          added: 0
+          removed: 2
+        - path: docs/traceability-use-cases.md
+          added: 1
+          removed: 8
+        - path: docs/user-guide.md
+          added: 2
+          removed: 3
+        - path: internal/diagnostic/usage.go
+          added: 2
+          removed: 2
+        - path: internal/diagnostic/usage_test.go
+          added: 2
+          removed: 3
+        - path: internal/hook/pretooluse_dispatch.go
+          added: 1
+          removed: 1
+        - path: internal/mission/correct.go
+          added: 2
+          removed: 5
+        - path: internal/mission/correct_test.go
+          added: 3
+          removed: 6
+        - path: internal/ui/browse.go
+          added: 0
+          removed: 401
+        - path: internal/ui/browse_signed_test.go
+          added: 0
+          removed: 176
+        - path: internal/ui/browse_test.go
+          added: 0
+          removed: 133
+        - path: internal/ui/git_timeout_test.go
+          added: 0
+          removed: 100
+        - path: internal/ui/gitisolation_test.go
+          added: 0
+          removed: 36
+        - path: internal/ui/handlers.go
+          added: 0
+          removed: 392
+        - path: internal/ui/handlers_bundle_type_test.go
+          added: 0
+          removed: 44
+        - path: internal/ui/handlers_independent_history_test.go
+          added: 0
+          removed: 238
+        - path: internal/ui/handlers_legacy_unknown_test.go
+          added: 0
+          removed: 88
+        - path: internal/ui/handlers_reflection_archive_identity_test.go
+          added: 0
+          removed: 111
+        - path: internal/ui/handlers_storage_test.go
+          added: 0
+          removed: 171
+        - path: internal/ui/handlers_test.go
+          added: 0
+          removed: 430
+        - path: internal/ui/handlers_traversal_test.go
+          added: 0
+          removed: 78
+        - path: internal/ui/notices_test.go
+          added: 0
+          removed: 270
+        - path: internal/ui/pathinjection_test.go
+          added: 0
+          removed: 141
+        - path: internal/ui/server.go
+          added: 0
+          removed: 91
+        - path: internal/ui/templates/browse.html
+          added: 0
+          removed: 38
+        - path: internal/ui/templates/dashboard.html
+          added: 0
+          removed: 45
+        - path: internal/ui/templates/delegation.html
+          added: 0
+          removed: 72
+        - path: internal/ui/templates/layout.html
+          added: 0
+          removed: 57
+        - path: internal/ui/templates/mission.html
+          added: 0
+          removed: 221
+        - path: tests/e2e/fixtures/ethos-self/docs/development.md
+          added: 0
+          removed: 2
+        - path: tests/go-subprocess-tests.txt
+          added: 0
+          removed: 13
+      evidence:
+        - name: 'commit 5052120f: remove the ethos ui command, internal/ui and code references'
+          status: pass
+        - name: 'commit 69b078a2: remove the dashboard from documents and add the changelog entry'
+          status: pass
+        - name: 'before deletion: TestRootHasNoUICommand FAIL, Should not be: "ui" (logging_test.go:118)'
+          status: pass
+        - name: 'after deletion: TestRootHasNoUICommand PASS'
+          status: pass
+        - name: 'built binary, ethos ui: exit 2, ethos: unknown command "ui" for "ethos"; --help lists no ui command'
+          status: pass
+        - name: 'go test -count=1 ./... : every package with tests passes except internal/gitenv'
+          status: fail
+        - name: 'internal/gitenv TestNoUnaccountedProcessStarts (expected): cmd/ethos/ui.go is allowlisted but starts nothing: remove it from the list'
+          status: fail
+      open_questions:
+        - make check has not been run on feat/remove-ui by this worker; the leader runs it
+      prose: |
+        Left undone, outside the write set:
+        - internal/gitenv/guard_test.go line 83 still lists cmd/ethos/ui.go.
+        - docs/traceability-data-assets.md lines 261, 355, 429, 550, 553 still describe the dashboard.
+        - docs/storage-layout.md lines 486, 490 still name the UI.
+        go.mod and go.sum are unchanged: go mod tidy dropped nothing.
+        A make check of mine ran by mistake in the sonar-sec3 worktree; I stopped it and git status there was clean.
