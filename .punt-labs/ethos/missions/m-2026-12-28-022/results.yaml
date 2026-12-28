@@ -1,0 +1,54 @@
+results:
+    - mission: m-2026-12-28-022
+      round: 1
+      created_at: "2026-12-28T05:56:11Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/mission/publication_snapshot.go
+          added: 5
+          removed: 2
+        - path: internal/mission/publication_snapshot_type_test.go
+          added: 52
+          removed: 0
+        - path: cmd/ethos/mission_override_test.go
+          added: 56
+          removed: 0
+        - path: internal/seed/seed.go
+          added: 2
+          removed: 9
+        - path: CHANGELOG.md
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'snapshot test on unfixed code: built-in and override cases fail with write_set must contain at least one entry'
+          status: fail
+        - name: 'real-CLI publish test with the bdb378f7 publication_snapshot.go: both cases fail at publish with the same error'
+          status: fail
+        - name: go test ./internal/mission ./cmd/ethos ./internal/seed -count=1 after the fix
+          status: pass
+        - name: go test ./internal/provenance -count=1 after the fix
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: golangci-lint run ./..., 0 issues
+          status: pass
+      prose: |
+        Commits 849a1956 (fix and snapshot test) and 7046e57f (CLI test, seed.go, changelog).
+
+        Line 146 (snapshotMission) now uses the store's validateContract.
+
+        Line 532 (ValidatePublicationSnapshot) does not use it: the function has no store,
+        and provenance verify calls it with no type files. It now accepts an empty write set
+        and still applies every other contract rule. The type rule is enforced at snapshot
+        time. Consequence: verify no longer refuses a hand-made publication whose empty
+        write set its type forbids.
+
+        Not covered: a type that allows an empty write set only through a bundle override.
+        cmd/ethos/mission_publish.go builds its store without WithArchetypeStore, so the
+        snapshot reads repository, built-in and machine types but no bundle. The file is
+        outside the write set.
+
+        The worktree holds uncommitted edits to internal/autorepair/bundle_types_test.go
+        and internal/ui/handlers_bundle_type_test.go that this worker did not make.

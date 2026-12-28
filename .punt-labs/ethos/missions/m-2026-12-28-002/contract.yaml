@@ -1,0 +1,42 @@
+mission_id: m-2026-12-28-002
+status: closed
+type: implement
+created_at: "2026-12-28T02:49:17Z"
+updated_at: "2026-12-28T03:25:22Z"
+closed_at: "2026-12-28T03:25:22Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-28T02:49:17Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2714
+write_set:
+    - internal/mission/
+    - internal/seed/
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/ensure.go
+    - internal/mcp/
+    - internal/enable/
+    - .punt-labs/ethos/pipelines/
+    - docs/archetypes-and-pipelines.md
+success_criteria:
+    - 'both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code'
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Implement builtin-templates in internal/mission/ internal/seed/ cmd/ethos/pipeline.go cmd/ethos/pipeline_test.go cmd/ethos/ensure.go internal/mcp/ internal/enable/ .punt-labs/ethos/pipelines/ docs/archetypes-and-pipelines.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+    Work only in the worktree <repo>/.claude/worktrees/builtin-templates (branch feat/builtin-templates). Target state is settled; code first. PROBLEM, proven on 2026-12-28: after upgrading the binary without running ethos seed, every new pipeline failed with: unknown mission type "git"; available archetypes: audit, design, ... The cause: ArchetypeStore.Load in internal/mission/archetype.go falls back to the types compiled into the binary, but Exists and List read only the repo and machine folders, and stageForCreate in internal/mission/store.go calls Exists first. A stale machine copy of review.yaml also shadowed the built-in one. Pipeline templates have no built-in fallback at all (cmd/ethos/pipeline.go pipelineStore, mission.NewPipelineStoreWithBundle). REQUIRED: (1) mission types: Exists and List include the built-in set as the last layer, consistent with Load. (2) pipeline templates: the twelve files in internal/seed/sidecar/pipelines compiled into the binary are the last layer for list, show and instantiate, in the CLI and the MCP tool (internal/mcp). (3) Under resolution: repo-only in .punt-labs/ethos.yaml, the machine store (~/.punt-labs/ethos) is not consulted for templates or mission types; the order is repo, active bundle, built-in. See repoAuthoritativeMode in the identity code and how internal/enable/pipelinetable.go already honors repo-only. (4) Remove this repo copies in .punt-labs/ethos/pipelines and TestRepoCarriesTheShippedTemplates in internal/seed/repo_templates_test.go; the guide table in .punt-labs/ethos/CLAUDE.md must still list twelve rows, built from the built-in set. No backward-compatibility code. RULES: write the failing test first and record its failing and passing output in the result; first commit within 30 minutes; one plain command per Bash call (no &&, pipes, redirects, bash -c, no bash prefix); use git -C and go -C, never make -C; Go only; commit explicit paths, never git add -A; no error message may name an ethos command as a remedy (TestNoMessageTellsTheUserToRepair). Tests that run the CLI must use isolatedRepo(t) and a temp HOME. DONE WHEN: in an empty git repo with an empty HOME, ethos mission pipeline list shows twelve templates and a build dry run passes; in a repo-only repo a template or type present only in the machine store is not listed and cannot be instantiated; go test ./internal/mission ./internal/seed ./internal/enable ./internal/mcp ./cmd/ethos passes.
+pipeline: build-2026-12-28-092f0e
+depends_on:
+    - m-2026-12-28-001

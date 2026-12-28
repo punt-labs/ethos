@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-28-024
+      round: 1
+      created_at: "2026-12-28T06:24:03Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: internal/seed/seed.go
+          added: 46
+          removed: 119
+        - path: internal/seed/error_paths_test.go
+          added: 5
+          removed: 13
+        - path: internal/seed/failures_test.go
+          added: 189
+          removed: 0
+      evidence:
+        - name: 'go test -count=1 -cover ./internal/seed at afb7187d: 90.1 percent (was 84.1, needed 85.4)'
+          status: pass
+        - name: go vet ./internal/seed, native and GOOS=windows
+          status: pass
+        - name: 'golangci-lint run ./internal/seed/...: 0 issues'
+          status: pass
+        - name: go vet ./cmd/ethos ./internal/layout (callers compile)
+          status: pass
+        - name: make check
+          status: skip
+      prose: 'Deleted: seedFile and its test (no production caller); bundleSkillReader and the embedded-bundle skills fallback (no embedded bundle ships skills, now pinned by TestNoEmbeddedBundleShipsSkills); the relative-path, per-file and after-walk error branches in seedReadmes and seedBundles. Left in place: embed read errors in seedScopedFS and seedRetiredContent, unreachable in a built binary. Open, outside the write set: cmd/ethos/seed.go lines 101-119 still say seed uses embedded skills for an unloadable shipped bundle; there are none.'

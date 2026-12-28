@@ -1,0 +1,56 @@
+mission_id: m-2026-12-28-020
+status: closed
+type: implement
+created_at: "2026-12-28T04:43:37Z"
+updated_at: "2026-12-28T05:35:26Z"
+closed_at: "2026-12-28T05:35:26Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-28T04:43:37Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2714
+write_set:
+    - internal/mission/
+    - internal/seed/
+    - internal/mcp/
+    - internal/enable/
+    - internal/doctor/
+    - internal/hook/
+    - internal/resolve/
+    - internal/repoconfig/
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/pipeline_builtin_test.go
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_override_test.go
+    - cmd/ethos/ensure.go
+    - cmd/ethos/serve.go
+    - cmd/ethos/hook.go
+    - cmd/ethos/seed.go
+    - cmd/ethos/roots.go
+    - cmd/validate-content/
+    - docs/archetypes-and-pipelines.md
+    - docs/mission-pipelines.md
+    - docs/mission-archetypes.md
+    - CHANGELOG.md
+success_criteria:
+    - 'a mission created under a repo override of a shipped type is shown and listed by the real CLI: the test fails before and passes after'
+    - a store built before the repo config changes follows the changed config on its next lookup
+    - built-in mission types need no registration call; SetEmbeddedArchetypes is gone
+    - every item in sections A to E of .tmp/pl2714-round2-findings.md is fixed, with its failing and passing output for code changes; section F is done or stated undone
+    - go test ./..., go vet ./... and golangci-lint run ./... pass and their summaries are in the result
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Second fix round for PL-2714 on branch feat/builtin-templates. The findings file is in the main checkout at .tmp/pl2714-round2-findings.md; it is the specification, in order A to F. Lookup order stays repo, active bundle, built-in, machine; a shipped name never comes from the machine store; repo-only never reads it. No compatibility code. Rules: failing test first with both outputs recorded; commit after each section; one plain command per Bash call; git -C and go -C with the worktree path; Go only; commit explicit paths; no message may name an ethos command as a remedy; no duplicate headings in CHANGELOG.md.'
+pipeline: build-2026-12-28-092f0e
+depends_on:
+    - m-2026-12-28-019
