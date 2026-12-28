@@ -3,6 +3,7 @@ package provenance
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -33,6 +34,9 @@ func (r Repository) Check(ctx context.Context, base string) (CheckResult, error)
 	if res.Head, err = r.Resolve(ctx, "HEAD"); err != nil {
 		return res, fmt.Errorf("resolving HEAD: %w", err)
 	}
+	if _, err = r.checkRange(ctx, res.Base, res.Head); err != nil {
+		return res, err
+	}
 	// Without rename detection, code moved to an exempt name still shows as a
 	// deleted code path.
 	out, err := r.git(ctx, "diff", "--name-status", "--no-renames", "-z", res.Base+"..."+res.Head, "--")
@@ -62,6 +66,40 @@ func (r Repository) Check(ctx context.Context, base string) (CheckResult, error)
 	}
 	res.Passed = len(res.CodePaths) == 0 || len(res.Manifests) > 0 || len(res.Exemptions) > 0
 	return res, nil
+}
+
+// checkRange returns the number of commits in base..head. It refuses a base
+// older than history merged into head: the diff and the trailers would then
+// include that history's manifests and exemptions. Against a current base,
+// every commit in the range is on head's first-parent chain. A branch that
+// merged another unmerged branch is refused too.
+func (r Repository) checkRange(ctx context.Context, base, head string) (int, error) {
+	all, err := r.countCommits(ctx, base+".."+head)
+	if err != nil {
+		return 0, err
+	}
+	firstParent, err := r.countCommits(ctx, "--first-parent", base+".."+head)
+	if err != nil {
+		return 0, err
+	}
+	if all != firstParent {
+		return 0, fmt.Errorf("base %s is older than history merged into HEAD: %d commit(s) since it arrived by a merge; "+
+			"pass the base branch's current tip (git fetch, then --base origin/<branch>). "+
+			"A branch that merged another unmerged branch is refused too", base, all-firstParent)
+	}
+	return all, nil
+}
+
+func (r Repository) countCommits(ctx context.Context, args ...string) (int, error) {
+	out, err := r.git(ctx, append(append([]string{"rev-list", "--count"}, args...), "--")...)
+	if err != nil {
+		return 0, fmt.Errorf("counting commits: %w", err)
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return 0, fmt.Errorf("counting commits: %w", err)
+	}
+	return n, nil
 }
 
 // isCode reports whether a change to p needs provenance. The record tree and

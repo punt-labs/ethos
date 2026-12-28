@@ -128,3 +128,33 @@ func TestCheckRefusesUnknownBase(t *testing.T) {
 		assert.Error(t, err, "base %q", base)
 	}
 }
+
+// A base older than a main that HEAD merged would count main's own manifest
+// and trailer for this change.
+func TestCheckRefusesBaseOlderThanMergedHistory(t *testing.T) {
+	r, base := checkRepo(t)
+	gitTest(t, r, "checkout", "main")
+	writeTest(t, r.Root, Directory+"other-pr.yaml", []byte("other: true\n"))
+	commitCheck(t, r, "other change\n\nEthos-Provenance-Exempt: other PR's reason")
+	gitTest(t, r, "checkout", "feature")
+	writeTest(t, r.Root, "feature.go", []byte("package main\n"))
+	commitCheck(t, r, "feature")
+
+	got, err := r.Check(context.Background(), base)
+	require.NoError(t, err)
+	require.False(t, got.Passed, "before the merge")
+
+	gitTest(t, r, "merge", "--no-edit", "main")
+	got, err = r.Check(context.Background(), base)
+	require.Error(t, err, "passed=%v exemptions=%v manifests=%v", got.Passed, got.Exemptions, got.Manifests)
+	assert.Contains(t, err.Error(), "older than history merged into HEAD")
+	assert.Contains(t, err.Error(), "current tip")
+	assert.False(t, got.Passed)
+
+	got, err = r.Check(context.Background(), "main")
+	require.NoError(t, err)
+	assert.False(t, got.Passed)
+	assert.Equal(t, []string{"feature.go"}, got.CodePaths)
+	assert.Empty(t, got.Manifests)
+	assert.Empty(t, got.Exemptions)
+}
