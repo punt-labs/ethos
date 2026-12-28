@@ -799,8 +799,7 @@ is not a pass. A dependency that names no stored mission is unmet.
 [MISSIONID, RUN]
 \end{zed}
 
-\field{noRun} stands for an empty \field{pipeline}. Times are the
-contract's \field{created\_at} and \field{closed\_at}.
+\field{noRun} stands for an empty \field{pipeline}.
 
 \begin{axdef}
 noRun : RUN
@@ -810,57 +809,50 @@ noRun : RUN
 status : Status \\
 passVerdict : ZBOOL \\
 run : RUN \\
-dependsOn : \finset MISSIONID \\
-created, closed : \nat
-\where
-status \neq stOpen \implies created \leq closed
+dependsOn : \finset MISSIONID
 \end{schema}
 
-An abandoned dependency is satisfied by its replacement, read from
-contract fields that already exist. The \field{slot} of a mission is
-every mission with the same pipeline and the same \field{depends\_on}
-set, which is what the replacement procedure reuses. One member
-\field{precedes} another when it was abandoned no later than the other
-was created, and the two were not created at the same time (the stages
-of one pipeline start share \field{created\_at}). The slot is a
-succession when every two members are so ordered. Only then does a
-member that closed with a pass stand for the abandoned ones before it.
-Two members that were open together are sibling stages, which no
-contract field tells apart from a replacement, so nothing stands in
-for either.
+A dependency that ended without a pass is satisfied by a replacement.
+The contract field \field{replaces} names the mission this one stands in
+for. A dependency is satisfied when it closed with a pass, or when a
+mission that replaces it is satisfied, so chains are followed. No
+timestamp and no \field{depends\_on} set takes part.
 
 \begin{schema}{Dependencies}
 records : MISSIONID \pfun Record \\
 passed : \finset MISSIONID \\
-slot : MISSIONID \pfun \finset MISSIONID \\
-precedes : MISSIONID \rel MISSIONID \\
+replaces : MISSIONID \pfun MISSIONID \\
+standsFor : MISSIONID \rel MISSIONID \\
 satisfied : \power MISSIONID
 \where
 passed = \{ m : \dom records | (records~m).status = stClosed
   \land (records~m).passVerdict = ztrue \} \\
-\dom slot = \dom records \\
-\forall m : \dom records @ slot~m =
-  \{ n : \dom records | (records~n).run = (records~m).run
-  \land (records~n).dependsOn = (records~m).dependsOn \} \\
-precedes = \{ a, b : \dom records |
-  (records~a).status = stAbandoned
-  \land (records~a).closed \leq (records~b).created
-  \land (records~a).created \neq (records~b).created \} \\
-satisfied = passed \cup \{ d : \dom records |
-  (records~d).status = stAbandoned
-  \land (records~d).run \neq noRun
-  \land (\forall a, b : slot~d | a \neq b @
-    a \mapsto b \in precedes \lor b \mapsto a \in precedes)
-  \land (\exists r : slot~d \cap passed @
-    \forall a : slot~d \setminus \{ r \} @ a \mapsto r \in precedes) \}
+\dom replaces \subseteq \dom records \\
+standsFor = \{ r, d : \dom records |
+  r \mapsto d \in replaces
+  \land (records~d).status \neq stOpen
+  \land (records~r).run = (records~d).run
+  \land (records~d).run \neq noRun \} \\
+satisfied = standsFor \star \limg passed \rimg
 \end{schema}
 
 \field{dependsMet?} is \field{ztrue} for mission \field{m} exactly when
-$(records~m).dependsOn \subseteq satisfied$. Closed and abandoned are
-final, so a dependency read without its lock cannot turn a refusal into
-an acceptance. \field{Abandon} carries no dependency guard: a blocked
-mission can still be retired, subject to its other gates. \field{Create}
-and dispatch carry none either.
+$(records~m).dependsOn \subseteq satisfied$.
+
+\field{Create} refuses a \field{replaces} whose target does not exist, is
+not in the new mission's pipeline run, is still open, or closed with a
+pass (\field{checkReplaces}). \field{Create} carries no dependency guard.
+
+A dependency is read without its lock. \field{Close} and \field{Abandon}
+write the terminal contract before they append the event and restore the
+old contract if the append fails, so a concurrent check can accept or
+name a state that is then undone. A lock on the dependency would nest one
+mission lock inside another, which the lock order does not allow.
+
+\field{Abandon} carries no dependency guard of its own. When the guard
+refuses a mission, \field{Abandon} ignores its delegation records: such a
+mission can never record a result, so no work is recoverable through
+\field{Close}. The result gate still applies.
 
 \subsection{SubmitResult}
 
@@ -1028,6 +1020,32 @@ worker' = worker \\
 evaluatorHandle' = evaluatorHandle \\
 evaluatorHash' = evaluatorHash \\
 blockingDelegationCount' = blockingDelegationCount \\
+resultRounds' = resultRounds \\
+reflected' = reflected \\
+repoRootSet' = repoRootSet
+\end{schema}
+
+A mission the dependency guard refuses (\S\ref{sec:depends}) may be
+abandoned with delegations on record. It can never record a result, so
+none of them blocks: the operation takes their count to zero, and the
+other gates stand. A dependency that cannot be read is not a refusal,
+and the count then stands.
+
+\begin{schema}{AbandonBlocked}
+\Delta Mission \\
+dependsMet? : ZBOOL
+\where
+dependsMet? = zfalse \\
+status = stOpen \\
+repoRootSet = ztrue \\
+resultRounds = \emptyset \\
+status' = stAbandoned \\
+currentRound' = currentRound \\
+budgetRounds' = budgetRounds \\
+worker' = worker \\
+evaluatorHandle' = evaluatorHandle \\
+evaluatorHash' = evaluatorHash \\
+blockingDelegationCount' = 0 \\
 resultRounds' = resultRounds \\
 reflected' = reflected \\
 repoRootSet' = repoRootSet
@@ -1397,7 +1415,8 @@ discharged by proof:
   \field{blockingDelegationCount} = 0 \land \field{resultRounds} =
   \emptyset$) holds in \field{Init}'s image and is preserved by every
   operation in the correct set: \field{Abandon} because its guard
-  entails the consequent directly; \field{DelegateAborted} because it
+  entails the consequent directly, as does that of
+  \field{AbandonBlocked}; \field{DelegateAborted} because it
   leaves \field{blockingDelegationCount} unchanged by definition
   ($\Xi \field{Mission}$); \field{DisclaimDelegation} because it only
   ever decreases \field{blockingDelegationCount}, never increases it;
@@ -1829,6 +1848,8 @@ as settled.
   \S\ref{sec:depends} \\
 \field{Close} & \field{Store.Close} (store.go:956--1187) via
   \field{checkResultGateLocked} (store.go:3516--3533) & \\
+\field{AbandonBlocked} & \field{Store.Abandon} with
+  \field{checkDependsOn} refusing & see \S\ref{sec:depends} \\
 \field{Abandon} & \field{Store.Abandon} (store.go:1290--1487) &
   post-repoRoot-fix and post-DES-076; see abandon\_test.go:151--179
   and DESIGN.md's DES-076 entry \\

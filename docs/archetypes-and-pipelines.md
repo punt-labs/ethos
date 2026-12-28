@@ -438,10 +438,16 @@ Rules:
 
 - Stage order in the YAML is the execution order. Each stage can only
   reference upstream stages via `inputs_from`.
-- `depends_on` is advisory — the store does not block `create` on
-  dependency status. The leader enforces ordering.
-- Every stage is an independent mission. Re-run, skip, or replace one
-  stage without affecting the rest.
+- `depends_on` is binding. A mission takes no result and does not close
+  until each dependency has closed with a pass, or a mission replacing it
+  has. `create` is not blocked.
+- A stage cannot be skipped: every stage after it waits for it.
+- To replace a stage that ended without a pass (failed, escalated,
+  abandoned, or closed with another verdict), dispatch a mission into the
+  same run that names it in `replaces`. The `mission` tool's `dispatch`
+  takes `pipeline` and `replaces`; a contract file takes the same fields.
+- A blocked mission can be abandoned even after its worker was spawned,
+  as long as it has no result.
 - Pipelines are extensible without modifying ethos — same pattern as
   archetypes.
 
