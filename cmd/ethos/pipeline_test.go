@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -1227,4 +1228,35 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 		"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
 		"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
 	assert.Equal(t, 0, code, stderr)
+}
+
+// In a repo-only repository a template or mission type that only the machine
+// store holds is not listed and cannot be instantiated.
+func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	repoEthos := filepath.Join(se.repo, ".punt-labs", "ethos")
+	seedEvaluator(t, repoEthos)
+	// The fixture's stub implement type would shadow the built-in one.
+	require.NoError(t, os.RemoveAll(filepath.Join(repoEthos, "archetypes")))
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("agent: test-agent\nresolution: repo-only\n"), 0o644))
+	stage := "stages:\n  - name: one\n    archetype: %s\n    write_set: [a.md]\n    success_criteria: [done]\n"
+	seedPipelineYAML(t, se.home, "machine-only", fmt.Sprintf("name: machine-only\n"+stage, "implement"))
+	seedArchetypeYAML(t, se.home, "machine-type", "name: machine-type\nbudget_default:\n  rounds: 1\n")
+	require.NoError(t, os.MkdirAll(filepath.Join(repoEthos, "pipelines"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoEthos, "pipelines", "wants-type.yaml"),
+		[]byte(fmt.Sprintf("name: wants-type\n"+stage, "machine-type")), 0o644))
+	args := []string{"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb", "--dry-run"}
+
+	stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "list")
+	require.Equal(t, 0, code, stderr)
+	assert.NotContains(t, stdout, "machine-only")
+
+	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "machine-only"}, args...)...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "pipeline not found")
+
+	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "wants-type"}, args...)...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, `unknown mission type "machine-type"`)
 }

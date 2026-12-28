@@ -61,9 +61,11 @@ func NewPipelineStore(repoRoot, globalRoot string) *PipelineStore {
 
 // NewPipelineStoreWithBundle creates a pipeline store: repo first, then
 // bundle, then global, then built-in. Any root may be empty, in which case
-// that layer is skipped. The bundle layer is read-only by convention.
+// that layer is skipped, and a repo-only repository skips the global one.
+// The bundle layer is read-only by convention.
 func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *PipelineStore {
 	var repo, bun, global string
+	globalRoot = machineLayer(repoRoot, globalRoot)
 	if repoRoot != "" {
 		repo = filepath.Join(repoRoot, "pipelines")
 	}

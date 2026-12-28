@@ -53,9 +53,11 @@ type ArchetypeStore struct {
 // NewArchetypeStore creates a layered archetype store. repoRoot is the
 // ethos root within the repo (e.g. ".punt-labs/ethos"); globalRoot is
 // the user-global ethos root (e.g. "~/.punt-labs/ethos"). Either may
-// be empty, in which case that layer is skipped.
+// be empty, in which case that layer is skipped. A repo-only repository
+// skips the global layer.
 func NewArchetypeStore(repoRoot, globalRoot string) *ArchetypeStore {
 	var repo, global string
+	globalRoot = machineLayer(repoRoot, globalRoot)
 	if repoRoot != "" {
 		repo = filepath.Join(repoRoot, "archetypes")
 	}
