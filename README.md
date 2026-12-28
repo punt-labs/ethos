@@ -8,8 +8,8 @@
 [![Working Backwards](https://img.shields.io/badge/Working_Backwards-hypothesis-lightgrey)](./prfaq.pdf)
 
 Ethos is for developers who hand work to AI coding agents in a Git
-repository. Each agent gets a named identity and role. Each piece of delegated
-work runs under a written contract, and a second agent reviews the work. Every
+repository. Each agent gets a named identity and role, and each piece of
+delegated work runs under a written contract that a second agent reviews. Every
 tool call is logged and linked to the commits it produced. Ethos is one Go
 binary with a command line, an MCP (Model Context Protocol) server and a
 Claude Code plugin, and it runs entirely on your machine.
@@ -87,69 +87,6 @@ ethos doctor
 
 </details>
 
-## How It Fits Together
-
-```mermaid
-flowchart LR
-    subgraph people["1. Who does the work"]
-        direction TB
-        identity["Identity<br/>name, personality,<br/>writing style, talents"]
-        role["Role<br/>model, tools,<br/>responsibilities"]
-        team["Team<br/>who fills which role"]
-        agents["Agent definitions<br/>.claude/agents/"]
-        identity --> team
-        role --> team
-        team -- "generates" --> agents
-    end
-
-    subgraph work["2. How work is planned and run"]
-        direction TB
-        leader["Leader<br/>your Claude Code session"]
-        pipeline["Pipeline<br/>template of stages"]
-        mission["Mission contract<br/>write set, success criteria,<br/>review rounds"]
-        worker["Worker agent"]
-        result["Result<br/>one per round"]
-        evaluator["Evaluator agent"]
-        leader -- "instantiates" --> pipeline
-        pipeline -- "one mission per stage" --> mission
-        mission -- "names" --> worker
-        mission -- "names" --> evaluator
-        leader -- "spawns" --> worker
-        worker -- "submits" --> result
-        evaluator -- "reviews" --> result
-        leader -- "continues or closes" --> mission
-    end
-
-    subgraph record["3. What is recorded"]
-        direction TB
-        delegation["Delegation<br/>one agent spawn"]
-        audit["Audit trail<br/>every tool call"]
-        commits["Commits with<br/>Mission: and Delegation:<br/>trailers"]
-        delegation --> audit
-        delegation --> commits
-    end
-
-    people -- "agents serve as<br/>worker and evaluator" --> work
-    work -- "each spawn is<br/>recorded" --> record
-```
-
-- An **identity** is a person or an agent. A **role** sets an agent's model,
-  tools and responsibilities, and a **team** puts identities in roles. Ethos
-  turns the team into Claude Code agent definitions.
-- The **leader** is your Claude Code session, which acts as the identity
-  `claude`. It starts missions, spawns the worker, and decides after each
-  round whether to continue or close.
-- A **pipeline** is a template of stages, such as implement, review and demo.
-  Instantiating it creates one **mission** per stage.
-- A mission's **contract** names a **worker** and an **evaluator**, the files
-  the worker may change, the success criteria and the number of review rounds.
-  The worker submits a **result** each round, and the evaluator reviews it.
-- A pipeline's `review` stage is a mission of its own, with its own worker.
-  It is separate from the evaluator that every mission has.
-- Each agent spawn under a mission is a **delegation**. Its tool calls go to
-  the **audit trail**. With `ethos enable --scope project`, its commits also
-  carry trailers naming the mission.
-
 ## Features
 
 - **Pipelines** --- twelve built-in templates, from `conceive` (a new idea,
@@ -169,48 +106,23 @@ flowchart LR
 
 ## What It Looks Like
 
-The pipeline templates:
+A preview of the `build` pipeline. Nothing is created:
 
 ```text
-$ ethos mission pipeline list
-NAME       STAGES  DESCRIPTION
-accept     3       Show each acceptance criterion met, then close or reopen the story. Needs a ticket; feature: a short name with no spaces
-                   when: A story split into several tasks, all of them merged
-                   ends_with: Each acceptance criterion shown met, and the story closed or reopened
-build      7       Implement, review, fix, demo and merge. Needs a ticket; feature: a short name with no spaces; target: every file or directory the change touches, tests included
-                   when: What to change is known: a ready task, or a bug whose cause is known
-                   ends_with: A verified merge and a closed issue
-conceive   7       Research, PR/FAQ, critique, ruling and issues for a new idea. feature: a short name with no spaces; target: the PR/FAQ file
-                   when: A new product or feature idea that nobody has decided to pursue
-                   ends_with: A PR/FAQ ruled on and merged, and issues for what was approved
-design     6       Write a decision record or specification, critique it, rule on it and merge it. feature: a short name with no spaces; target: the document file
-                   when: How it should work inside is undecided: architecture, a protocol or a state machine
-                   ends_with: An accepted, merged decision record or specification, and issues to build it
-diagnose   8       Find a bug's cause, then fix, demo and merge. Needs a ticket; feature: a short name with no spaces; target: a first guess at every file or directory to change, tests included
-                   when: A bug whose cause is unknown
-                   ends_with: The cause recorded, the fix merged, the issue closed
-document   6       Write documentation, review it, fix it and merge it. Needs a ticket; feature: a short name with no spaces; target: every document to change
-                   when: Documentation of what already exists; no behaviour changes and nothing is being decided
-                   ends_with: Merged documentation
-groom      4       Check, assess and rank every open issue. feature: a short name with no spaces
-                   when: The whole backlog is stale or unranked, at any time
-                   ends_with: Every open issue checked, ranked and updated in the tracker
-iterate    5       Close the last iteration and prepare the next. feature: the iteration, with no spaces
-                   when: One iteration is ending and the next must be chosen
-                   ends_with: The last iteration closed and the next one's issues ready
-prototype  4       Build something to look at, rule on it and attach it as the specification. feature: a short name with no spaces; target: the prototype directory
-                   when: How it should look or behave is undecided, and a person must see it to rule
-                   ends_with: Approved screenshots attached to issues as the specification
-release    5       Scope, note, rule on and publish a release. feature: the version, with no spaces; target: the one release notes file
-                   when: Merged work is ready to publish as a version
-                   ends_with: A published release and its issues closed
-shape      3       Turn a thin issue into a story with criteria and an estimate. Needs a ticket; feature: a short name with no spaces
-                   when: One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them
-                   ends_with: An issue with a story, criteria and an estimate
-spike      3       Answer one question that blocks an estimate or a decision. Needs a ticket; feature: a short name with no spaces
-                   when: One factual question blocks an estimate or a decision, and evidence can answer it
-                   ends_with: The answer recorded on the issue
+$ ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+Dry run pipeline build-2026-12-28-f02715 (mission IDs are placeholders, not allocated):
+STAGE      MISSION_ID         TYPE       DEPENDS_ON
+open       m-placeholder-001  git        (none)
+implement  m-placeholder-002  implement  m-placeholder-001
+review     m-placeholder-003  review     m-placeholder-002
+fix        m-placeholder-004  implement  m-placeholder-003
+demo       m-placeholder-005  demo       m-placeholder-004
+pr         m-placeholder-006  git        m-placeholder-005
+land       m-placeholder-007  git        m-placeholder-006
 ```
+
+`ethos mission pipeline list` prints every template with when to use it;
+[Pipelines](docs/archetypes-and-pipelines.md) describes each one.
 
 A finished mission from this repository (excerpt):
 
@@ -277,6 +189,69 @@ identities in the repository, and worktrees.
 Ethos keeps private usage records in `~/.punt-labs/ethos/telemetry.db` and
 sends nothing over the network. Set `ETHOS_TELEMETRY=off` or
 `PUNT_TELEMETRY=off` to stop them.
+
+## How It Fits Together
+
+```mermaid
+flowchart LR
+    subgraph people["1. Who does the work"]
+        direction TB
+        identity["Identity<br/>name, personality,<br/>writing style, talents"]
+        role["Role<br/>model, tools,<br/>responsibilities"]
+        team["Team<br/>who fills which role"]
+        agents["Agent definitions<br/>.claude/agents/"]
+        identity --> team
+        role --> team
+        team -- "generates" --> agents
+    end
+
+    subgraph work["2. How work is planned and run"]
+        direction TB
+        leader["Leader<br/>your Claude Code session"]
+        pipeline["Pipeline<br/>template of stages"]
+        mission["Mission contract<br/>write set, success criteria,<br/>review rounds"]
+        worker["Worker agent"]
+        result["Result<br/>one per round"]
+        evaluator["Evaluator agent"]
+        leader -- "instantiates" --> pipeline
+        pipeline -- "one mission per stage" --> mission
+        mission -- "names" --> worker
+        mission -- "names" --> evaluator
+        leader -- "spawns" --> worker
+        worker -- "submits" --> result
+        evaluator -- "reviews" --> result
+        leader -- "continues or closes" --> mission
+    end
+
+    subgraph record["3. What is recorded"]
+        direction TB
+        delegation["Delegation<br/>one agent spawn"]
+        audit["Audit trail<br/>every tool call"]
+        commits["Commits with<br/>Mission: and Delegation:<br/>trailers"]
+        delegation --> audit
+        delegation --> commits
+    end
+
+    people -- "agents serve as<br/>worker and evaluator" --> work
+    work -- "each spawn is<br/>recorded" --> record
+```
+
+- An **identity** is a person or an agent. A **role** sets an agent's model,
+  tools and responsibilities, and a **team** puts identities in roles. Ethos
+  turns the team into Claude Code agent definitions.
+- The **leader** is your Claude Code session, which acts as the identity
+  `claude`. It starts missions, spawns the worker, and decides after each
+  round whether to continue or close.
+- A **pipeline** is a template of stages, such as implement, review and demo.
+  Instantiating it creates one **mission** per stage.
+- A mission's **contract** names a **worker** and an **evaluator**, the files
+  the worker may change, the success criteria and the number of review rounds.
+  The worker submits a **result** each round, and the evaluator reviews it.
+- A pipeline's `review` stage is a mission of its own, with its own worker.
+  It is separate from the evaluator that every mission has.
+- Each agent spawn under a mission is a **delegation**. Its tool calls go to
+  the **audit trail**. With `ethos enable --scope project`, its commits also
+  carry trailers naming the mission.
 
 ## How This Is Different
 
