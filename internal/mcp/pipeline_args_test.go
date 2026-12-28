@@ -223,6 +223,42 @@ func TestMissionTool_DispatchJoinsPipelineRun(t *testing.T) {
 	assert.Contains(t, text, "write_set conflict")
 }
 
+// TestMissionTool_DispatchReplaces: a dispatch may stand in for an ended
+// stage of its run, and is refused for one that is still open.
+func TestMissionTool_DispatchReplaces(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	var run wireStart
+	require.NoError(t, json.Unmarshal([]byte(text), &run))
+	build := run.Missions[0].ID
+
+	replacement := dispatchArgs(map[string]any{
+		"write_set": []any{"pkg/widget/build.go"},
+		"pipeline":  "run-1",
+		"replaces":  build,
+	})
+	text, isErr = callVia(t, c, "mission", replacement)
+	require.True(t, isErr, text)
+	assert.Contains(t, text, "is still open")
+
+	_, err := h.missionStore.WithRepoRoot(t.TempDir()).Abandon(build, "starting over")
+	require.NoError(t, err)
+	text, isErr = callVia(t, c, "mission", replacement)
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, build, got.Replaces)
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, build, stored.Replaces)
+
+	replacement["replaces"] = 7
+	text, isErr = callVia(t, c, "mission", replacement)
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "replaces")
+}
+
 func TestMissionTool_DispatchRejectsBadPipelineAndDependsOn(t *testing.T) {
 	for name, extra := range map[string]map[string]any{
 		"pipeline type":     {"pipeline": 7},
