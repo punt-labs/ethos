@@ -16,10 +16,10 @@ mkdir -p "$runtime/bin" "$runtime/cache/"{go-mod,uv} "$runtime/licenses" \
 
 go_tool=$(command -v go)
 toolchain=$(awk '$1 == "toolchain" {print $2}' "$repo/go.mod")
-test -n "$toolchain"
+[[ -n "$toolchain" ]]
 go_home=$(GOTOOLCHAIN=$toolchain GOENV=off "$go_tool" env GOROOT)
 cp -R -P "$go_home" "$runtime/go"
-test "$(GOTOOLCHAIN=local "$runtime/go/bin/go" env GOVERSION)" = "$toolchain"
+[[ "$(GOTOOLCHAIN=local "$runtime/go/bin/go" env GOVERSION)" == "$toolchain" ]]
 
 uv_tool=$(command -v uv)
 node_tool=$(node -p 'process.execPath')
