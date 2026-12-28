@@ -130,7 +130,24 @@ func handoffRuntimeHTTPClient() *http.Client {
 	}
 }
 
-var handoffCarrierNAT = netip.MustParsePrefix("100.64.0.0/10")
+// handoffNonPublicPrefixes are the ranges that netip counts as global unicast
+// and not private, but that are not public destinations. 198.18.0.0/15 (RFC
+// 2544) is absent on purpose: some local proxies answer DNS from it.
+var handoffNonPublicPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),       // RFC 791: this network
+	netip.MustParsePrefix("100.64.0.0/10"),   // RFC 6598: carrier-grade NAT
+	netip.MustParsePrefix("192.0.0.0/24"),    // RFC 6890: IETF protocol assignments
+	netip.MustParsePrefix("192.0.2.0/24"),    // RFC 5737: documentation
+	netip.MustParsePrefix("198.51.100.0/24"), // RFC 5737: documentation
+	netip.MustParsePrefix("203.0.113.0/24"),  // RFC 5737: documentation
+	netip.MustParsePrefix("240.0.0.0/4"),     // RFC 1112: reserved
+	netip.MustParsePrefix("64:ff9b::/96"),    // RFC 6052: NAT64 well-known prefix
+	netip.MustParsePrefix("64:ff9b:1::/48"),  // RFC 8215: NAT64 local use
+	netip.MustParsePrefix("2001::/32"),       // RFC 4380: Teredo
+	netip.MustParsePrefix("2001:db8::/32"),   // RFC 3849: documentation
+	netip.MustParsePrefix("2002::/16"),       // RFC 3056: 6to4
+	netip.MustParsePrefix("fec0::/10"),       // RFC 3879: site-local, deprecated
+}
 
 func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
@@ -148,8 +165,17 @@ func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
 }
 
 func publicHandoffRuntimeIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !handoffCarrierNAT.Contains(ip)
+	// Prefix.Contains never matches an address that carries a zone.
+	ip = ip.Unmap().WithZone("")
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return false
+	}
+	for _, prefix := range handoffNonPublicPrefixes {
+		if prefix.Contains(ip) {
+			return false
+		}
+	}
+	return true
 }
 
 func (b handoffRuntime) fetch(ctx context.Context, client *http.Client) error {

@@ -243,7 +243,7 @@ func TestHandoffRuntimeFetchRefusesLoopback(t *testing.T) {
 }
 
 func TestHandoffRuntimeProxyConnect(t *testing.T) {
-	const target = "[2001:db8::1]:443"
+	const target = "[2606:50c0:8000::154]:443"
 	for _, scheme := range []string{"http", "https"} {
 		t.Run(scheme, func(t *testing.T) {
 			var calls atomic.Int32
@@ -297,12 +297,12 @@ func TestHandoffRuntimeProxyConnect(t *testing.T) {
 }
 
 func TestHandoffRuntimeProxyFallsBackToNextPublicAddress(t *testing.T) {
-	first := netip.MustParseAddr("2001:db8::1")
-	second := netip.MustParseAddr("192.0.2.1")
+	first := netip.MustParseAddr("2606:50c0:8000::154")
+	second := netip.MustParseAddr("140.82.112.3")
 	calls := make(chan string, 2)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		calls <- req.Host
-		if req.Method != http.MethodConnect || req.Host != "192.0.2.1:443" {
+		if req.Method != http.MethodConnect || req.Host != "140.82.112.3:443" {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
@@ -321,8 +321,8 @@ func TestHandoffRuntimeProxyFallsBackToNextPublicAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, conn.Close())
 	require.Len(t, calls, 2)
-	require.Equal(t, "[2001:db8::1]:443", <-calls)
-	require.Equal(t, "192.0.2.1:443", <-calls)
+	require.Equal(t, "[2606:50c0:8000::154]:443", <-calls)
+	require.Equal(t, "140.82.112.3:443", <-calls)
 }
 
 func TestHandoffRuntimeProxyClosesStalledConnectAndRetries(t *testing.T) {
@@ -331,7 +331,7 @@ func TestHandoffRuntimeProxyClosesStalledConnectAndRetries(t *testing.T) {
 	stalled := make(chan error, 1)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch req.Host {
-		case "[2001:db8::1]:443":
+		case "[2606:50c0:8000::154]:443":
 			conn, rw, err := http.NewResponseController(w).Hijack()
 			if err == nil {
 				defer conn.Close()
@@ -341,7 +341,7 @@ func TestHandoffRuntimeProxyClosesStalledConnectAndRetries(t *testing.T) {
 				}
 			}
 			stalled <- err
-		case "192.0.2.1:443":
+		case "140.82.112.3:443":
 			w.Header().Set("Content-Length", "0")
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -352,7 +352,7 @@ func TestHandoffRuntimeProxyClosesStalledConnectAndRetries(t *testing.T) {
 	endpoint, err := url.Parse(proxy.URL)
 	require.NoError(t, err)
 	lookup := func(context.Context, string, string) ([]netip.Addr, error) {
-		return []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("192.0.2.1")}, nil
+		return []netip.Addr{netip.MustParseAddr("2606:50c0:8000::154"), netip.MustParseAddr("140.82.112.3")}, nil
 	}
 	start := time.Now()
 	ctx, cancel := context.WithDeadline(context.Background(), start.Add(budget))
@@ -370,7 +370,7 @@ func TestHandoffRuntimeProxyClosesStalledConnectAndRetries(t *testing.T) {
 }
 
 func TestHandoffRuntimeProxyRejectsBrokenConnections(t *testing.T) {
-	const target = "192.0.2.1:443"
+	const target = "140.82.112.3:443"
 	ctx := context.Background()
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		conn, _, err := http.NewResponseController(w).Hijack()
