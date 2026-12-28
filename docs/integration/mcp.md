@@ -84,7 +84,7 @@ Call mcp__plugin_ethos_self__mission with:
       reflection_after_each: true
 ```
 
-## Example: Dispatch a Mission and Instantiate a Pipeline
+## Example: Dispatch a Mission and Start a Pipeline
 
 ```text
 Call mcp__plugin_ethos_self__mission with:
