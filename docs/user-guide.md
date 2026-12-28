@@ -172,9 +172,8 @@ A squash merge replaces the branch's commits with one commit. To keep the
 trailers through it, use `ethos mission publish`, `ethos provenance message`
 and `ethos provenance verify`; see the [merge example](example/07-pr-and-merge.md).
 
-`ethos ui` opens a local web page for browsing the same missions and
-delegations. [Traceability Use Cases](traceability-use-cases.md) walks through
-ten questions you can answer this way.
+[Traceability Use Cases](traceability-use-cases.md) walks through ten questions
+you can answer from these records.
 
 ## Choose What Gets Committed
 

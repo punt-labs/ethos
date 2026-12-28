@@ -40,9 +40,6 @@ quarry find "why detect project type at generation time"
 # → conversation section where the leader discussed the approach
 ```
 
-Or visually: `ethos ui` → Browse → click the file → click the
-agent link on the line → see prompt + audit trail.
-
 **Gaps:** Commits predating the trailer fix require the bead-ID
 fallback (parses commit subject). The model's internal
 chain-of-thought is not captured — only the prompt, the
@@ -247,13 +244,9 @@ grep '"agent_type":"bwk"' .punt-labs/ethos/sessions/*/audit.jsonl \
   | sort -u
 ```
 
-Or visually: `ethos ui` → Dashboard → filter by worker (future
-feature) → click each mission → see delegations + audit trails.
-
 **Gaps:** `ethos find missions` currently filters by worker but
 doesn't aggregate across missions. A dedicated `ethos find agent
-bwk --since 2026-05-19` command would streamline this. The UI
-dashboard doesn't have a per-agent view yet.
+bwk --since 2026-05-19` command would streamline this.
 
 ---
 

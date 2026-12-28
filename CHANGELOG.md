@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The `ethos ui` command and its local web dashboard. Use
+  `ethos mission show`, `ethos find missions` and `ethos audit show` to read
+  the same records. (PL-2451)
+
 ### Added
 
 - A pipeline template may carry `when`, the situation it fits, and
