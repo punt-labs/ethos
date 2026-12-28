@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -32,7 +33,7 @@ var shippedPipelines = map[string]string{
 // Each template ships its stages in order, each taking its input from the
 // one before, and says when to use it and what a run ends in.
 func TestShippedPipelines(t *testing.T) {
-	entries, err := fs.ReadDir(Pipelines, "sidecar/pipelines")
+	entries, err := fs.ReadDir(sidecar.Pipelines, "pipelines")
 	require.NoError(t, err)
 	var names []string
 	for _, e := range entries {
@@ -42,7 +43,7 @@ func TestShippedPipelines(t *testing.T) {
 
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
-			data, err := Pipelines.ReadFile("sidecar/pipelines/" + name + ".yaml")
+			data, err := sidecar.Pipelines.ReadFile("pipelines/" + name + ".yaml")
 			require.NoError(t, err)
 			var p struct {
 				Name        string `yaml:"name"`
@@ -118,7 +119,7 @@ func TestSeedRetiresTemplatesAndTypes(t *testing.T) {
 // stagesOf returns the stages of a shipped template by name, with the order.
 func stagesOf(t *testing.T, name string) (map[string]shippedStage, []string) {
 	t.Helper()
-	data, err := Pipelines.ReadFile("sidecar/pipelines/" + name + ".yaml")
+	data, err := sidecar.Pipelines.ReadFile("pipelines/" + name + ".yaml")
 	require.NoError(t, err)
 	var p struct {
 		Stages []shippedStage `yaml:"stages"`

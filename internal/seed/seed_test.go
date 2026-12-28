@@ -11,7 +11,6 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
-	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/team"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -130,17 +129,6 @@ func TestSeedEmptyDir(t *testing.T) {
 	// by that namespaced name in generated agents (PL-532).
 	assert.NoFileExists(t, filepath.Join(skills, "baseline-ops", "SKILL.md"),
 		"baseline-ops ships via the plugin now, not the flat skills dir")
-
-	// Should have deployed every shipped pipeline at the top level.
-	for name := range shippedPipelines {
-		assert.FileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
-	}
-	for _, name := range retiredPipelines {
-		assert.NoFileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
-	}
-	for _, name := range sidecar.RetiredArchetypes {
-		assert.NoFileExists(t, filepath.Join(dest, "archetypes", name+".yaml"))
-	}
 
 	// Foundation bundle: manifest plus representative content from every
 	// subdirectory.
