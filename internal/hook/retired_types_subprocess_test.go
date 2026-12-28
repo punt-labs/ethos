@@ -111,7 +111,7 @@ context: new work
 		}
 	}
 
-	pipelines, err := run("mission", "pipeline", "list")
+	pipelines, err := run("pipeline", "list")
 	require.NoError(t, err, pipelines)
 	for _, name := range []string{"coe", "coverage", "docs", "formal", "full", "product", "quick", "standard"} {
 		assert.NotRegexp(t, `(?m)^`+name+`\s`, pipelines, "retired template listed")

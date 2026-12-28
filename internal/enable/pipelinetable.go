@@ -124,32 +124,54 @@ func guideFrom(repoEthosRoot, bundleRoot, global string) ([]byte, error) {
 }
 
 func pipelineRows(repo, bundleRoot, global string) (string, error) {
+	rows, err := PipelineRows(repo, bundleRoot, global)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, r := range rows {
+		fmt.Fprintf(&b, "| %s | `%s` |\n", cell(r.When), r.Pipeline)
+	}
+	return b.String(), nil
+}
+
+// PipelineRow pairs the situation a template states with the template's name.
+type PipelineRow struct {
+	When     string `json:"when"`
+	Pipeline string `json:"pipeline"`
+}
+
+// PipelineRows returns one row per pipeline with a when line, sorted by name,
+// from the repository's .punt-labs/ethos, the active bundle, the built-in
+// templates and the global root. An empty root is skipped. A template that
+// cannot be read, or whose name: differs from its file name, is an error.
+func PipelineRows(repo, bundleRoot, global string) ([]PipelineRow, error) {
 	store := mission.NewPipelineStoreWithBundle(repo, bundleRoot, global)
 
 	names, err := store.List()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	slices.Sort(names)
-	var b strings.Builder
+	rows := []PipelineRow{}
 	for _, name := range names {
 		file := pipelineFile(name, repo, bundleRoot, global)
 		p, err := store.Load(name)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		// instantiate finds a template by its file name and list prints its
+		// start finds a template by its file name and list prints its
 		// name: line, so the two must agree, with or without a row. Load
 		// holds name: to a slug, which also keeps the row whole.
 		if p.Name != name {
-			return "", fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
+			return nil, fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
 		}
 		if p.When == "" {
 			continue
 		}
-		fmt.Fprintf(&b, "| %s | `%s` |\n", cell(p.When), name)
+		rows = append(rows, PipelineRow{When: p.When, Pipeline: name})
 	}
-	return b.String(), nil
+	return rows, nil
 }
 
 // pipelineFile names what the store reads for name: the repository's file,

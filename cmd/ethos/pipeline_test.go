@@ -118,17 +118,17 @@ func pipelineInProcessEnv(t *testing.T) string {
 func resetPipelineFlags(t *testing.T) {
 	t.Helper()
 	jsonOutput = false
-	pipelineInstVars = nil
-	pipelineInstLeader = ""
-	pipelineInstEvaluator = ""
-	pipelineInstWorker = ""
-	pipelineInstID = ""
-	pipelineInstDryRun = false
-	pipelineInstStageWorkers = nil
-	pipelineInstStageEvaluators = nil
-	pipelineInstContext = ""
-	pipelineInstTicket = ""
-	pipelineInstBudgetMinutes = 0
+	pipelineStartVars = nil
+	pipelineStartLeader = ""
+	pipelineStartEvaluator = ""
+	pipelineStartWorker = ""
+	pipelineStartID = ""
+	pipelineStartDryRun = false
+	pipelineStartStageWorkers = nil
+	pipelineStartStageEvaluators = nil
+	pipelineStartContext = ""
+	pipelineStartTicket = ""
+	pipelineStartBudgetMinutes = 0
 	missionListStatus = "open"
 	missionListPipeline = ""
 	missionCreateFile = ""
@@ -138,18 +138,18 @@ func resetPipelineFlags(t *testing.T) {
 	missionResultBase = "main"
 	missionExportDir = ""
 	t.Cleanup(func() {
-		pipelineInstStageWorkers = nil
-		pipelineInstStageEvaluators = nil
-		pipelineInstContext = ""
-		pipelineInstTicket = ""
-		pipelineInstBudgetMinutes = 0
+		pipelineStartStageWorkers = nil
+		pipelineStartStageEvaluators = nil
+		pipelineStartContext = ""
+		pipelineStartTicket = ""
+		pipelineStartBudgetMinutes = 0
 		jsonOutput = false
-		pipelineInstVars = nil
-		pipelineInstLeader = ""
-		pipelineInstEvaluator = ""
-		pipelineInstWorker = ""
-		pipelineInstID = ""
-		pipelineInstDryRun = false
+		pipelineStartVars = nil
+		pipelineStartLeader = ""
+		pipelineStartEvaluator = ""
+		pipelineStartWorker = ""
+		pipelineStartID = ""
+		pipelineStartDryRun = false
 		missionListStatus = "open"
 		missionListPipeline = ""
 		missionCreateFile = ""
@@ -207,7 +207,7 @@ func TestPipelineHandler_List(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "list")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, "quick-test")
 	assert.Contains(t, stdout, "docs-test")
@@ -218,7 +218,7 @@ func TestPipelineHandler_ListJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list", "--json")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "list", "--json")
 	require.NoError(t, err)
 
 	var entries []struct {
@@ -242,7 +242,7 @@ func TestPipelineHandler_Show(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "show", "quick-test")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "show", "quick-test")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, "implement")
 	assert.Contains(t, stdout, "review")
@@ -252,19 +252,19 @@ func TestPipelineHandler_Show(t *testing.T) {
 func TestPipelineHandler_ShowNotFound(t *testing.T) {
 	_ = pipelineInProcessEnv(t)
 
-	_, _, err := execPipelineHandler(t, "mission", "pipeline", "show", "nonexistent")
+	_, _, err := execPipelineHandler(t, "pipeline", "show", "nonexistent")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
 }
 
-// --- pipeline instantiate (in-process) ---
+// --- pipeline start (in-process) ---
 
-func TestPipelineHandler_InstantiateDryRun(t *testing.T) {
+func TestPipelineHandler_StartDryRun(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	stdout, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -290,12 +290,12 @@ func TestPipelineHandler_InstantiateDryRun(t *testing.T) {
 	}
 }
 
-func TestPipelineHandler_InstantiateReal(t *testing.T) {
+func TestPipelineHandler_StartReal(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	stdout, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -319,7 +319,7 @@ func TestPipelineHandler_InstantiateReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "instantiate should create 2 mission directories")
+	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
 	// Each must hold a contract.yaml.
 	for _, d := range contractDirs {
 		_, statErr := os.Stat(filepath.Join(missionsDir, d, "contract.yaml"))
@@ -328,12 +328,12 @@ func TestPipelineHandler_InstantiateReal(t *testing.T) {
 	_ = home
 }
 
-func TestPipelineHandler_InstantiateMissingVar(t *testing.T) {
+func TestPipelineHandler_StartMissingVar(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	_, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -343,12 +343,12 @@ func TestPipelineHandler_InstantiateMissingVar(t *testing.T) {
 	assert.Contains(t, err.Error(), "unknown template variable")
 }
 
-func TestPipelineHandler_InstantiateMissingWorker(t *testing.T) {
+func TestPipelineHandler_StartMissingWorker(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	_, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--evaluator", "djb",
 		"--var", "target=internal/foo/",
@@ -358,12 +358,12 @@ func TestPipelineHandler_InstantiateMissingWorker(t *testing.T) {
 	assert.Contains(t, err.Error(), "no worker")
 }
 
-func TestPipelineHandler_InstantiateInvalidID(t *testing.T) {
+func TestPipelineHandler_StartInvalidID(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	_, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -374,34 +374,34 @@ func TestPipelineHandler_InstantiateInvalidID(t *testing.T) {
 	assert.Contains(t, err.Error(), "must match")
 }
 
-func TestPipelineHandler_InstantiateUnknownPipeline(t *testing.T) {
+func TestPipelineHandler_StartUnknownPipeline(t *testing.T) {
 	_ = pipelineInProcessEnv(t)
-	_, _, err := execPipelineHandler(t, "mission", "pipeline", "instantiate", "nonexistent",
+	_, _, err := execPipelineHandler(t, "pipeline", "start", "nonexistent",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "pipeline instantiate:")
+	assert.Contains(t, err.Error(), "pipeline start:")
 	assert.Contains(t, err.Error(), "not found")
 }
 
-func TestPipelineHandler_InstantiateMalformedVar(t *testing.T) {
+func TestPipelineHandler_StartMalformedVar(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	for _, bad := range []string{"target", "=x"} {
-		_, _, err := execPipelineHandler(t, "mission", "pipeline", "instantiate", "quick-test",
+		_, _, err := execPipelineHandler(t, "pipeline", "start", "quick-test",
 			"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", bad)
 		require.Error(t, err, "--var %q", bad)
 		assert.Contains(t, err.Error(), "invalid --var")
 	}
 }
 
-// An open mission already claims the files, so the second instantiate is
+// An open mission already claims the files, so the second start is
 // refused before it creates anything, and the error names every stage that
 // conflicts, never a stand-in mission ID.
-func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
+func TestPipelineHandler_StartRefusesWriteSetOverlap(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	args := []string{
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--var", "target=internal/foo/",
 	}
@@ -417,13 +417,13 @@ func TestPipelineHandler_InstantiateRefusesWriteSetOverlap(t *testing.T) {
 }
 
 // A refusal that prints the contract's own ID would print the stand-in the
-// check gave it. Dry run and real instantiate name the stage instead.
-func TestPipelineHandler_InstantiateRefusalNamesStageNotStandInID(t *testing.T) {
+// check gave it. Dry run and real start name the stage instead.
+func TestPipelineHandler_StartRefusalNamesStageNotStandInID(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	for _, dry := range []bool{true, false} {
 		args := []string{
-			"mission", "pipeline", "instantiate", "quick-test",
+			"pipeline", "start", "quick-test",
 			"--leader", "claude", "--worker", "djb", "--evaluator", "djb",
 			"--var", "target=internal/foo/",
 		}
@@ -444,9 +444,9 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
-	// Instantiate to create 2 missions.
+	// Start to create 2 missions.
 	stdout, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -542,7 +542,7 @@ func TestPipelineCLI_List(t *testing.T) {
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "quick-test")
@@ -558,7 +558,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list", "--json")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "list", "--json")
 
 	assert.Equal(t, 0, exitCode)
 	var entries []struct {
@@ -584,7 +584,7 @@ func TestPipelineCLI_ListBuiltinsOnly(t *testing.T) {
 	// No pipelines seeded.
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Regexp(t, `(?m)^build +7 `, stdout)
@@ -600,7 +600,7 @@ func TestPipelineCLI_Show(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "quick-test")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "show", "quick-test")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "implement")
@@ -616,7 +616,7 @@ func TestPipelineCLI_ShowJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "quick-test", "--json")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "show", "quick-test", "--json")
 
 	assert.Equal(t, 0, exitCode)
 	var p struct {
@@ -639,15 +639,15 @@ func TestPipelineCLI_ShowNotFound(t *testing.T) {
 	home := pipelineTestEnv(t)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "nonexistent")
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "pipeline", "show", "nonexistent")
 
 	assert.Equal(t, 1, exitCode)
 	assert.Contains(t, stderr, "not found")
 }
 
-// --- pipeline instantiate ---
+// --- pipeline start ---
 
-func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
+func TestPipelineCLI_StartDryRun(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -656,7 +656,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -685,7 +685,7 @@ func TestPipelineCLI_InstantiateDryRun(t *testing.T) {
 	}
 }
 
-func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
+func TestPipelineCLI_StartDryRunJSON(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -694,7 +694,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -724,7 +724,7 @@ func TestPipelineCLI_InstantiateDryRunJSON(t *testing.T) {
 	assert.Equal(t, "review", out.Missions[1].Type)
 }
 
-func TestPipelineCLI_InstantiateReal(t *testing.T) {
+func TestPipelineCLI_StartReal(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -736,7 +736,7 @@ func TestPipelineCLI_InstantiateReal(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	stdout, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: home, env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -760,7 +760,7 @@ func TestPipelineCLI_InstantiateReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "instantiate should create 2 mission directories")
+	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
 
 	// Parse each contract and verify Pipeline field and DependsOn wiring.
 	var pipelineIDs []string
@@ -808,7 +808,7 @@ func TestPipelineCLI_InstantiateReal(t *testing.T) {
 	assert.True(t, hasDep, "review stage must depend on implement stage")
 }
 
-func TestPipelineCLI_InstantiateMissingVar(t *testing.T) {
+func TestPipelineCLI_StartMissingVar(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -817,7 +817,7 @@ func TestPipelineCLI_InstantiateMissingVar(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -828,7 +828,7 @@ func TestPipelineCLI_InstantiateMissingVar(t *testing.T) {
 	assert.Contains(t, stderr, "unknown template variable")
 }
 
-func TestPipelineCLI_InstantiateMissingWorker(t *testing.T) {
+func TestPipelineCLI_StartMissingWorker(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -837,7 +837,7 @@ func TestPipelineCLI_InstantiateMissingWorker(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--evaluator", "djb",
 		"--var", "target=internal/foo/",
@@ -848,7 +848,7 @@ func TestPipelineCLI_InstantiateMissingWorker(t *testing.T) {
 	assert.Contains(t, stderr, "no worker")
 }
 
-func TestPipelineCLI_InstantiateMissingLeader(t *testing.T) {
+func TestPipelineCLI_StartMissingLeader(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -857,7 +857,7 @@ func TestPipelineCLI_InstantiateMissingLeader(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--worker", "bwk",
 		"--evaluator", "djb",
 		"--var", "target=internal/foo/",
@@ -869,7 +869,7 @@ func TestPipelineCLI_InstantiateMissingLeader(t *testing.T) {
 	assert.Contains(t, stderr, "required flag")
 }
 
-func TestPipelineCLI_InstantiateInvalidID(t *testing.T) {
+func TestPipelineCLI_StartInvalidID(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -878,7 +878,7 @@ func TestPipelineCLI_InstantiateInvalidID(t *testing.T) {
 
 	env := append(os.Environ(), "HOME="+home)
 	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -904,9 +904,9 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 	env := append(os.Environ(), "HOME="+home)
 	se := &cliSubprocessEnv{home: home, repo: home, env: env}
 
-	// Instantiate a pipeline to create 2 missions with the same pipeline ID.
+	// Start a pipeline to create 2 missions with the same pipeline ID.
 	stdout, stderr, exitCode := runCLI(t, se,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -914,8 +914,8 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 		"--id", "test-pipeline-filter",
 		"--json",
 	)
-	t.Logf("instantiate stdout: %s", stdout)
-	t.Logf("instantiate stderr: %s", stderr)
+	t.Logf("start stdout: %s", stdout)
+	t.Logf("start stderr: %s", stderr)
 	require.Equal(t, 0, exitCode)
 
 	var instOut struct {
@@ -958,12 +958,12 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 
 // The id is checked before the vars, as it was before ExpandPipeline took
 // over: a bad --id with a malformed --var reports the id.
-func TestPipelineHandler_InstantiateReportsBadIDBeforeBadVar(t *testing.T) {
+func TestPipelineHandler_StartReportsBadIDBeforeBadVar(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	_, _, err := execPipelineHandler(t,
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--id", "Bad", "--var", "x",
 	)
@@ -983,12 +983,12 @@ func seedSecondEvaluator(t *testing.T, home string) {
 	}))
 }
 
-// instantiatedContracts runs `instantiate --json` with args and returns the
+// startedContracts runs `start --json` with args and returns the
 // stored contracts by stage name.
-func instantiatedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
+func startedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
 	t.Helper()
 	base := []string{
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--var", "target=internal/foo/", "--json",
 	}
@@ -1007,12 +1007,12 @@ func instantiatedContracts(t *testing.T, args ...string) map[string]*mission.Con
 	return got
 }
 
-func TestPipelineHandler_InstantiateStageOverrides(t *testing.T) {
+func TestPipelineHandler_StartStageOverrides(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	seedSecondEvaluator(t, home)
 
-	got := instantiatedContracts(t,
+	got := startedContracts(t,
 		"--stage-worker", "review=mdm",
 		"--stage-evaluator", "review=ev2",
 		"--context", "the widget must ship",
@@ -1037,10 +1037,10 @@ func TestPipelineHandler_InstantiateStageOverrides(t *testing.T) {
 
 // Without the new flags the contracts carry no ticket and no time box, and
 // each stage's context is its own.
-func TestPipelineHandler_InstantiateWithoutNewFlagsIsUnchanged(t *testing.T) {
+func TestPipelineHandler_StartWithoutNewFlagsIsUnchanged(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
-	got := instantiatedContracts(t)
+	got := startedContracts(t)
 	for stage, c := range got {
 		assert.Empty(t, c.Inputs.Ticket, stage)
 		assert.Zero(t, c.Budget.Minutes, stage)
@@ -1048,7 +1048,7 @@ func TestPipelineHandler_InstantiateWithoutNewFlagsIsUnchanged(t *testing.T) {
 	assert.Equal(t, "Implement in internal/foo/", got["implement"].Context)
 }
 
-func TestPipelineHandler_InstantiateRefusesBadOverrides(t *testing.T) {
+func TestPipelineHandler_StartRefusesBadOverrides(t *testing.T) {
 	for name, tc := range map[string]struct {
 		args []string
 		want string
@@ -1066,7 +1066,7 @@ func TestPipelineHandler_InstantiateRefusesBadOverrides(t *testing.T) {
 				home := pipelineInProcessEnv(t)
 				seedPipelineYAML(t, home, "quick-test", quickPipeline)
 				args := append([]string{
-					"mission", "pipeline", "instantiate", "quick-test",
+					"pipeline", "start", "quick-test",
 					"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 					"--var", "target=internal/foo/",
 				}, tc.args...)
@@ -1076,7 +1076,7 @@ func TestPipelineHandler_InstantiateRefusesBadOverrides(t *testing.T) {
 				_, _, err := execPipelineHandler(t, args...)
 				require.Error(t, err, "dry-run=%v", dry)
 				assert.Contains(t, err.Error(), tc.want)
-				assert.Empty(t, contractDirs(t), "a refused instantiate must create nothing")
+				assert.Empty(t, contractDirs(t), "a refused start must create nothing")
 			})
 		}
 	}
@@ -1108,7 +1108,7 @@ func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 	base := []string{
-		"mission", "pipeline", "instantiate", "quick-test",
+		"pipeline", "start", "quick-test",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 	}
 	_, _, err := execPipelineHandler(t, append(base, "--var", "target=internal/foo/")...)
@@ -1148,14 +1148,14 @@ func TestPipelineHandler_ShowWhenAndEndsWith(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "guided", guidedPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "show", "guided")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "show", "guided")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, "Description:  Guided pipeline\n"+
 		"When:         A bug whose cause is known\n"+
 		"Ends with:    A merged fix\n"+
 		"Stages:       1\n")
 
-	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "guided", "--json")
+	stdout, _, err = execPipelineHandler(t, "pipeline", "show", "guided", "--json")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, `"when": "A bug whose cause is known"`)
 	assert.Contains(t, stdout, `"ends_with": "A merged fix"`)
@@ -1166,14 +1166,14 @@ func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
 	seedPipelineYAML(t, home, "guided", guidedPipeline)
 	seedPipelineYAML(t, home, "plain", plainPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "list")
 	require.NoError(t, err)
 	assert.Regexp(t, "guided +1 +Guided pipeline\n"+
 		" +when: A bug whose cause is known\n"+
 		" +ends_with: A merged fix\n"+
 		"plain +1 +Plain pipeline\n", stdout)
 
-	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "list", "--json")
+	stdout, _, err = execPipelineHandler(t, "pipeline", "list", "--json")
 	require.NoError(t, err)
 	var entries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
@@ -1194,25 +1194,25 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "plain", plainPipeline)
 
-	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
+	stdout, _, err := execPipelineHandler(t, "pipeline", "list")
 	require.NoError(t, err)
 	assert.Regexp(t, "\nplain +1 +Plain pipeline\n$", stdout, "no when or ends_with line under the last row")
 
-	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain")
+	stdout, _, err = execPipelineHandler(t, "pipeline", "show", "plain")
 	require.NoError(t, err)
 	assert.Equal(t, "Pipeline:     plain\n"+
 		"Description:  Plain pipeline\n"+
 		"Stages:       1\n\n"+
 		"  1. implement (implement)\n", stdout)
 
-	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain", "--json")
+	stdout, _, err = execPipelineHandler(t, "pipeline", "show", "plain", "--json")
 	require.NoError(t, err)
 	assert.NotContains(t, stdout, "when")
 	assert.NotContains(t, stdout, "ends_with")
 }
 
 // A host that upgraded the binary and never ran seed has every shipped
-// template and can instantiate one, its built-in mission types included.
+// template and can start one, its built-in mission types included.
 func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 	se := setupCLISubprocessEnv(t)
 	root := filepath.Join(se.home, ".punt-labs", "ethos")
@@ -1220,7 +1220,7 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 	// The fixture's stub implement type would shadow the built-in one.
 	require.NoError(t, os.RemoveAll(filepath.Join(root, "archetypes")))
 
-	stdout, stderr, code := runCLI(t, se, "--json", "mission", "pipeline", "list")
+	stdout, stderr, code := runCLI(t, se, "--json", "pipeline", "list")
 	require.Equal(t, 0, code, stderr)
 	var list []struct {
 		Name string `json:"name"`
@@ -1233,12 +1233,12 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 	require.Equal(t, shippedTemplates(t), listed)
 
 	for _, name := range listed {
-		_, stderr, code = runCLI(t, se, "mission", "pipeline", "show", name)
+		_, stderr, code = runCLI(t, se, "pipeline", "show", name)
 		assert.Equal(t, 0, code, "show %s: %s", name, stderr)
-		_, stderr, code = runCLI(t, se, "mission", "pipeline", "instantiate", name, "--dry-run",
+		_, stderr, code = runCLI(t, se, "pipeline", "start", name, "--dry-run",
 			"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
 			"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
-		assert.Equal(t, 0, code, "instantiate %s: %s", name, stderr)
+		assert.Equal(t, 0, code, "start %s: %s", name, stderr)
 	}
 }
 
@@ -1256,7 +1256,7 @@ func shippedTemplates(t *testing.T) []string {
 }
 
 // In a repo-only repository a template or mission type that only the machine
-// store holds is not listed and cannot be instantiated.
+// store holds is not listed and cannot be started.
 func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
 	se := setupCLISubprocessEnv(t)
 	repoEthos := filepath.Join(se.repo, ".punt-labs", "ethos")
@@ -1273,15 +1273,15 @@ func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
 		[]byte(fmt.Sprintf("name: wants-type\n"+stage, "machine-type")), 0o644))
 	args := []string{"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb", "--dry-run"}
 
-	stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "list")
+	stdout, stderr, code := runCLI(t, se, "pipeline", "list")
 	require.Equal(t, 0, code, stderr)
 	assert.NotContains(t, stdout, "machine-only")
 
-	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "machine-only"}, args...)...)
+	_, stderr, code = runCLI(t, se, append([]string{"pipeline", "start", "machine-only"}, args...)...)
 	assert.NotEqual(t, 0, code)
 	assert.Contains(t, stderr, "pipeline not found")
 
-	_, stderr, code = runCLI(t, se, append([]string{"mission", "pipeline", "instantiate", "wants-type"}, args...)...)
+	_, stderr, code = runCLI(t, se, append([]string{"pipeline", "start", "wants-type"}, args...)...)
 	assert.NotEqual(t, 0, code)
 	assert.Contains(t, stderr, `unknown mission type "machine-type"`)
 }

@@ -24,7 +24,7 @@ func TestProjectGuideFromNamesAnUnparseableTemplate(t *testing.T) {
 }
 
 // A template whose name line differs from its file name is refused: list
-// prints one and instantiate looks up the other, so no row could be right.
+// prints one and start looks up the other, so no row could be right.
 func TestProjectGuideFromRefusesANameThatDiffersFromTheFile(t *testing.T) {
 	root := t.TempDir()
 	writePipeline(t, root, "inside", "when: Fine\n")
@@ -38,7 +38,7 @@ func TestProjectGuideFromRefusesANameThatDiffersFromTheFile(t *testing.T) {
 }
 
 // The name check does not depend on the template having a row: one with no
-// when line is refused too, since list and instantiate disagree about it.
+// when line is refused too, since list and start disagree about it.
 func TestProjectGuideFromRefusesAMismatchedNameWithoutAWhenLine(t *testing.T) {
 	root := t.TempDir()
 	writePipeline(t, root, "inner", "")

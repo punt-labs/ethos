@@ -294,7 +294,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		return nil, fmt.Errorf("pipeline is nil")
 	}
 	if strings.TrimSpace(opts.Leader) == "" {
-		return nil, fmt.Errorf("instantiate %q: leader is required", p.Name)
+		return nil, fmt.Errorf("start %q: leader is required", p.Name)
 	}
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
@@ -304,7 +304,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 	if pipelineID == "" {
 		id, err := generatePipelineID(p.Name, opts.Now)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q: generating pipeline ID: %w", p.Name, err)
+			return nil, fmt.Errorf("start %q: generating pipeline ID: %w", p.Name, err)
 		}
 		pipelineID = id
 	}
@@ -341,7 +341,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		}
 		ctx, err := ExpandVars(stage.Context, opts.Vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q context: %w", p.Name, stage.Name, err)
+			return nil, fmt.Errorf("start %q stage %q context: %w", p.Name, stage.Name, err)
 		}
 		sc, err := expandSlice(stage.SuccessCriteria, opts.Vars, p.Name, stage.Name, "success_criteria")
 		if err != nil {
@@ -353,11 +353,11 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		if stage.InputsFrom != "" {
 			upIdx, ok := stageIndex[stage.InputsFrom]
 			if !ok {
-				return nil, fmt.Errorf("instantiate %q: stage %q references unknown stage %q via inputs_from",
+				return nil, fmt.Errorf("start %q: stage %q references unknown stage %q via inputs_from",
 					p.Name, stage.Name, stage.InputsFrom)
 			}
 			if contracts[upIdx] == nil {
-				return nil, fmt.Errorf("instantiate %q: stage %q depends on %q which has not been assigned an ID yet",
+				return nil, fmt.Errorf("start %q: stage %q depends on %q which has not been assigned an ID yet",
 					p.Name, stage.Name, stage.InputsFrom)
 			}
 			dependsOn = []string{contracts[upIdx].MissionID}
@@ -374,7 +374,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 			case err == nil:
 				budget = a.BudgetDefault
 			case !errors.Is(err, ErrArchetypeNotFound):
-				return nil, fmt.Errorf("instantiate %q stage %q: %w", p.Name, stage.Name, err)
+				return nil, fmt.Errorf("start %q stage %q: %w", p.Name, stage.Name, err)
 			}
 		}
 
@@ -496,7 +496,7 @@ func expandPathSlice(ss []string, vars map[string]string, pipeline, stage, field
 	for i, entry := range ss {
 		expanded, err := expandPathEntry(entry, vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
+			return nil, fmt.Errorf("start %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
 		}
 		out = append(out, expanded...)
 	}
@@ -623,7 +623,7 @@ func expandSlice(ss []string, vars map[string]string, pipeline, stage, field str
 	for i, s := range ss {
 		expanded, err := ExpandVars(s, vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
+			return nil, fmt.Errorf("start %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
 		}
 		out[i] = expanded
 	}
