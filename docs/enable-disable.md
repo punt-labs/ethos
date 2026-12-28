@@ -451,7 +451,7 @@ How an agent drives ethos — not how to develop ethos itself.
 ## Delegation (missions)
 - `ethos mission dispatch --worker <h> --evaluator <h> --write-set … --criteria …`
 - `ethos mission show|log|results <id>`; `ethos mission close <id>`
-- `ethos pipeline list|pick|show|start <name>`
+- `ethos pipeline list`, `pick`, `show <name>`, `start <name>`
 - Commit-per-step; write-set is enforced at runtime
 
 ## Audit

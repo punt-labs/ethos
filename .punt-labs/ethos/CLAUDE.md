@@ -133,7 +133,7 @@ one-step work.
   `--disclaim <delegation-id>` to unblock just that one. Neither is a
   bypass of `close`'s result gate, which has no override; see
   `docs/mission-abandon.md`.
-- `pipeline` (MCP), or `ethos pipeline list|pick|show|start <name>`
+- `pipeline` (MCP), or `ethos pipeline list`, `pick`, `show <name>`, `start <name>`
   — start multi-stage work from a template; see above.
 
 Commit one logical step at a time. The write set is a contract term: Ethos

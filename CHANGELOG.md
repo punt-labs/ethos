@@ -121,6 +121,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both copies in place and are reported, never named or printed.
 - `ethos mission publish` accepts a mission with an empty write set when its
   type allows one. It refused every such mission. (PL-2714)
+- `ethos pipeline list` exits 1 when it cannot read a template, after
+  printing the others, and names each such file. (PL-2735)
+- A template whose `name:` differs from its file name is refused by `list`,
+  `pick`, `show`, `start` and the `pipeline` MCP tool, with one message naming
+  the file. This includes a file whose name has capitals or underscores:
+  rename it to the `name:` it holds. (PL-2735)
+- A `.yml` template or mission-type file, or a `.yaml` file whose name starts
+  with a dot, is named in an error instead of being skipped. (PL-2735)
 
 ## [5.6.0] - 2026-12-25
 
