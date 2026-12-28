@@ -37,6 +37,20 @@ func TestProjectGuideFromRefusesANameThatDiffersFromTheFile(t *testing.T) {
 	assert.Contains(t, err.Error(), "differs from the file name")
 }
 
+// The name check does not depend on the template having a row: one with no
+// when line is refused too, since list and instantiate disagree about it.
+func TestProjectGuideFromRefusesAMismatchedNameWithoutAWhenLine(t *testing.T) {
+	root := t.TempDir()
+	writePipeline(t, root, "inner", "")
+	dir := filepath.Join(root, "pipelines")
+	require.NoError(t, os.Rename(filepath.Join(dir, "inner.yaml"), filepath.Join(dir, "outer.yaml")))
+
+	_, err := ProjectGuideFrom(root, "")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), filepath.Join(dir, "outer.yaml"))
+	assert.Contains(t, err.Error(), "differs from the file name")
+}
+
 // A pipelines path that is not a directory fails the render.
 func TestProjectGuideFromFailsWhenTheLayerCannotBeListed(t *testing.T) {
 	root := t.TempDir()

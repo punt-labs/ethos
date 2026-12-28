@@ -138,14 +138,14 @@ func pipelineRows(repo, bundleRoot, global string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", file, err)
 		}
-		if p.When == "" {
-			continue
-		}
 		// instantiate finds a template by its file name and list prints its
-		// name: line, so a row is only right when the two agree. Load holds
-		// name: to a slug, which also keeps the row whole.
+		// name: line, so the two must agree, with or without a row. Load
+		// holds name: to a slug, which also keeps the row whole.
 		if p.Name != name {
 			return "", fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
+		}
+		if p.When == "" {
+			continue
 		}
 		fmt.Fprintf(&b, "| %s | `%s` |\n", cell(p.When), name)
 	}
