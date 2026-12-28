@@ -100,7 +100,7 @@ stages:
 | `stages[].name` | yes | Stage label, unique within the pipeline |
 | `stages[].archetype` | yes | Archetype name (must exist in the archetype store) |
 | `stages[].description` | no | One-line stage label |
-| `stages[].write_set` | no | Write set template; `{key}` is expanded at instantiation |
+| `stages[].write_set` | no | Write set template; `{key}` is expanded at start |
 | `stages[].worker` | no | Default worker handle; `--stage-worker` overrides it |
 | `stages[].inputs_from` | no | Name of the upstream stage this stage depends on |
 | `stages[].evaluator` | no | Default evaluator handle; `--stage-evaluator` overrides it |
@@ -112,7 +112,7 @@ stages:
 
 Write set entries, context strings and success criteria may contain
 `{feature}` (or any `{key}`) placeholders. The leader supplies values
-at instantiation time:
+when the pipeline starts:
 
 ```bash
 ethos pipeline start feature --var feature=walk-diff \
@@ -200,7 +200,7 @@ and block stages at execution time.
 
 ## Pipeline Lifecycle
 
-### Instantiation
+### Starting
 
 ```bash
 ethos pipeline start design \
@@ -319,7 +319,7 @@ create the issues that build it.
 | land | git | `{target}` | Commit and merge the approved design |
 | tracker | tracker | none | Create the issues that build it |
 
-### Instantiation
+### Starting
 
 ```bash
 ethos pipeline start design \
@@ -387,7 +387,7 @@ stages:
       - "Email contains correct time, location, and agenda"
 ```
 
-### Instantiation
+### Starting
 
 ```bash
 ethos pipeline start schedule-meeting \
@@ -508,6 +508,6 @@ ethos pipeline start diagnose \
   pipeline declares the happy path.
 
 - **Not stored in the mission store.** The pipeline YAML file is a
-  declaration template. Instantiated pipelines are a set of
+  declaration template. Started pipelines are a set of
   missions sharing a `pipeline` field value. There is no separate
   pipeline state file -- the state is derived from the missions.
