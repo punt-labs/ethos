@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/bundle"
@@ -14,6 +15,10 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 )
 
+// pipelineMethods are the methods of the pipeline tool: the schema's enum and
+// the list an unknown method is answered with.
+var pipelineMethods = []string{"list", "show", "start"}
+
 // pipelineTool defines the `pipeline` MCP tool. It is a tool of its own,
 // not a method of `mission`, because Claude Code lists deferred MCP tools
 // by name only: the name has to say what the tool is for.
@@ -21,7 +26,7 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
 		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
-			mcplib.Enum("list", "show", "start"),
+			mcplib.Enum(pipelineMethods...),
 			mcplib.Description("Operation to perform."),
 		),
 		mcplib.WithString("name",
@@ -79,7 +84,8 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 	case "start":
 		return h.handleStartPipeline(req)
 	default:
-		return mcplib.NewToolResultError(fmt.Sprintf("unknown method %q", method)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("unknown method %q; methods are %s",
+			method, strings.Join(pipelineMethods, ", "))), nil
 	}
 }
 

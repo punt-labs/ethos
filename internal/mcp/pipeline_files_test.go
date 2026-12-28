@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -66,4 +67,17 @@ func TestPipelineTool_RefusesAYmlTemplate(t *testing.T) {
 	text, isErr := call(map[string]any{"method": "show", "name": "local"})
 	assert.True(t, isErr, text)
 	assert.Contains(t, text, want)
+}
+
+// The refusal of an unknown method names the ones the schema declares.
+func TestPipelineTool_UnknownMethodNamesTheValidOnes(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "bogus"})
+	assert.True(t, isErr, text)
+
+	schema, ok := h.pipelineTool().InputSchema.Properties["method"].(map[string]any)
+	require.True(t, ok)
+	enum, ok := schema["enum"].([]string)
+	require.True(t, ok, "enum: %T", schema["enum"])
+	assert.Equal(t, `unknown method "bogus"; methods are `+strings.Join(enum, ", "), text)
 }
