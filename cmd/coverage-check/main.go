@@ -61,6 +61,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "coverage-check: -base-profile is required and no positional arguments are allowed")
 		return 2
 	}
+	if err := checkRoot(*root); err != nil {
+		fmt.Fprintf(stderr, "coverage-check: -root %s: %v\n", *root, err)
+		return 1
+	}
 	head, err := readProfile(*profilePath)
 	if err != nil {
 		fmt.Fprintf(stderr, "coverage-check: head profile: %v\n", err)
@@ -94,6 +98,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return check(stdout, figures{pkgs, overall}, figures{basePkgs, baseOverall}, *root, autorepairHasTests)
+}
+
+// checkRoot requires root to hold the go.mod of the module that modulePrefix
+// names.
+func checkRoot(root string) error {
+	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return err
+	}
+	want := strings.TrimSuffix(modulePrefix, "/")
+	for line := range strings.Lines(string(data)) {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "module" {
+			continue
+		}
+		if got := strings.Trim(f[1], `"`); got != want {
+			return fmt.Errorf("go.mod declares module %s, not %s", got, want)
+		}
+		return nil
+	}
+	return errors.New("go.mod has no module line")
 }
 
 // check compares head with its merge base and reports the failures. A package
@@ -154,12 +179,8 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 
 // removed reports whether the package in directory pkg, relative to root, is
 // gone from that tree: the directory does not exist or holds no .go files.
-// Subdirectories are other packages and do not count. root must hold go.mod,
-// so that a wrong -root is an error and not a tree with every package removed.
+// Subdirectories are other packages and do not count.
 func removed(root, pkg string) (bool, error) {
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		return false, err
-	}
 	entries, err := os.ReadDir(filepath.Join(root, pkg))
 	if errors.Is(err, os.ErrNotExist) {
 		return true, nil

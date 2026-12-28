@@ -30,7 +30,7 @@ func TestCompareMeasuredProfiles(t *testing.T) {
 		{"different mode", full, strings.Replace(none, "atomic", "set", 1), "coverage modes differ", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := moduleRoot(t)
 			head, base := filepath.Join(dir, "head.out"), filepath.Join(dir, "base.out")
 			if err := os.WriteFile(head, []byte(tc.head), 0o600); err != nil {
 				t.Fatal(err)

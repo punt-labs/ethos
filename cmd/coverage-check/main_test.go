@@ -26,7 +26,7 @@ func profile(entries ...[3]any) string {
 
 func compare(t *testing.T, head, base string, autorepairTests bool) (int, string) {
 	t.Helper()
-	root := t.TempDir()
+	root := moduleRoot(t)
 	if autorepairTests {
 		dir := filepath.Join(root, "internal/autorepair")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -37,6 +37,25 @@ func compare(t *testing.T, head, base string, autorepairTests bool) (int, string
 		}
 	}
 	return compareIn(t, root, head, base)
+}
+
+// moduleRoot returns a new directory holding this module's go.mod line.
+func moduleRoot(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module "+strings.TrimSuffix(mod, "/")+"\n")
+	return root
+}
+
+// writeFile writes contents to file, creating its parent directories.
+func writeFile(t *testing.T, file, contents string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // compareIn runs a comparison of the two profiles with root as the head tree.
@@ -90,7 +109,10 @@ func TestAutorepairFloorOnlyWithTestFiles(t *testing.T) {
 func TestMissingPackageInProfileFails(t *testing.T) {
 	head := profile([3]any{"internal/a/a.go", 10, true})
 	base := profile([3]any{"internal/a/a.go", 10, true}, [3]any{"internal/gone/a.go", 10, true})
-	if code, out := compare(t, head, base, false); code == 0 || !strings.Contains(out, "internal/gone: measured at merge base but absent") {
+	root := moduleRoot(t)
+	writeFile(t, filepath.Join(root, "internal/gone/a.go"), "package gone\n")
+	code, out := compareIn(t, root, head, base)
+	if code != 1 || !strings.Contains(out, "internal/gone: measured at merge base but absent") || strings.Contains(out, "cannot tell") {
 		t.Fatalf("want missing-package failure, got %d: %s", code, out)
 	}
 }
@@ -103,20 +125,19 @@ func TestAbsentPackage(t *testing.T) {
 	base := profile(kept, [3]any{"internal/gone/a.go", 10, true})
 	for _, tc := range []struct {
 		name  string
-		files []string // created under -root
+		files []string // created under -root beside go.mod
 		want  string
 		fail  bool
 	}{
-		{"directory deleted", []string{"go.mod"}, "removed", false},
-		{"only other files left", []string{"go.mod", "internal/gone/README.md"}, "removed", false},
-		{"only a subpackage left", []string{"go.mod", "internal/gone/sub/a.go"}, "removed", false},
-		{"source left", []string{"go.mod", "internal/gone/a.go"}, "internal/gone: measured at merge base but absent", true},
-		{"test file left", []string{"go.mod", "internal/gone/a_test.go"}, "internal/gone: measured at merge base but absent", true},
-		{"unreadable directory", []string{"go.mod", "internal/gone"}, "internal/gone: measured at merge base but absent", true},
-		{"root is not a module", nil, "internal/gone: measured at merge base but absent", true},
+		{"directory deleted", nil, "removed", false},
+		{"only other files left", []string{"internal/gone/README.md"}, "removed", false},
+		{"only a subpackage left", []string{"internal/gone/sub/a.go"}, "removed", false},
+		{"source left", []string{"internal/gone/a.go"}, "internal/gone: measured at merge base but absent", true},
+		{"test file left", []string{"internal/gone/a_test.go"}, "internal/gone: measured at merge base but absent", true},
+		{"unreadable directory", []string{"internal/gone"}, "internal/gone: measured at merge base but absent", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := moduleRoot(t)
 			for _, name := range tc.files {
 				file := filepath.Join(root, name)
 				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -136,10 +157,7 @@ func TestAbsentPackage(t *testing.T) {
 
 // A removed package still counts in the merge base's overall figure.
 func TestRemovedPackageKeepsOverallRule(t *testing.T) {
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	root := moduleRoot(t)
 	head := profile([3]any{"internal/a/a.go", 10, false})
 	base := profile([3]any{"internal/a/a.go", 10, false}, [3]any{"internal/gone/a.go", 10, true})
 	code, out := compareIn(t, root, head, base)
@@ -166,8 +184,43 @@ func TestProfilePathOutsideModuleFails(t *testing.T) {
 	}
 }
 
-func TestAutorepairFloorWithoutBase(t *testing.T) {
+// -root must be this module's checkout: both modes read the tree there, and a
+// wrong one would show packages as removed or autorepair as untested.
+func TestRootMustBeThisModule(t *testing.T) {
+	prof := profile([3]any{"internal/a/a.go", 10, true})
+	for _, tc := range []struct{ name, gomod string }{
+		{"no go.mod", ""},
+		{"other module", "module example.com/other\n"},
+		{"earlier major version", "module github.com/punt-labs/ethos/v3\n"},
+		{"no module line", "go 1.26\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if tc.gomod != "" {
+				writeFile(t, filepath.Join(root, "go.mod"), tc.gomod)
+			}
+			p := filepath.Join(root, "coverage.out")
+			writeFile(t, p, prof)
+			for _, args := range [][]string{
+				{"-profile", p, "-base-profile", p, "-root", root},
+				{"-profile", p, "-autorepair-floor-only", "-root", root},
+			} {
+				var out bytes.Buffer
+				if code := run(args, &out, &out); code != 1 || !strings.Contains(out.String(), "-root "+root+":") {
+					t.Fatalf("%v: exit %d; output:\n%s", args, code, &out)
+				}
+			}
+		})
+	}
 	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "// c\nmodule \"github.com/punt-labs/ethos/v4\" // c\n")
+	if code, out := compareIn(t, root, prof, prof); code != 0 {
+		t.Fatalf("quoted module path with comments: exit %d: %s", code, out)
+	}
+}
+
+func TestAutorepairFloorWithoutBase(t *testing.T) {
+	root := moduleRoot(t)
 	dir := filepath.Join(root, "internal/autorepair")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
