@@ -119,10 +119,10 @@ type Contract struct {
 	// only, max 128 characters.
 	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty" redact:"keep"`
 
-	// DependsOn is an optional list of mission IDs that must reach a
-	// terminal status before this mission's worker should begin. Advisory —
-	// the store does not block Create on dependency status. The leader or
-	// daemon enforces ordering.
+	// DependsOn is an optional list of mission IDs that must close with a
+	// pass before this mission can take a result or close. The store
+	// refuses AppendResult and Close until then (see checkDependsOn); it
+	// does not block Create.
 	DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty" redact:"keep"`
 
 	// Preconditions are admission gates evaluated by the PreToolUse

@@ -1288,6 +1288,9 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if err := s.requireImportableAuthority(c); err != nil {
 			return err
 		}
+		if err := s.checkDependsOn(c); err != nil {
+			return err
+		}
 		// Phase 3.6: result gate. A mission cannot transition to a
 		// terminal status unless the current round has a valid result
 		// artifact on disk. The gate is the whole point of the phase:
@@ -3828,8 +3831,8 @@ func (s *Store) checkWriteSetConflicts(c *Contract, ids []string) error {
 			// expected to execute sequentially under the pipeline runner
 			// or leader's orchestration; write_set overlap within a pipeline
 			// is expected (one stage's writes are the next stage's inputs).
-			// depends_on is advisory — it documents intent but does not
-			// block Create. Cross-pipeline overlaps are still rejected.
+			// depends_on does not block Create; AppendResult and Close
+			// enforce it. Cross-pipeline overlaps are still rejected.
 			if c.Pipeline != "" && existing.Pipeline == c.Pipeline {
 				continue
 			}
@@ -4020,6 +4023,9 @@ func (s *Store) appendResult(missionID string, r *Result, out *MutationOutcome) 
 			return fmt.Errorf("mission %q is in terminal state %q; results are accepted only on open missions", missionID, c.Status)
 		}
 		if err := s.requireImportableAuthority(c); err != nil {
+			return err
+		}
+		if err := s.checkDependsOn(c); err != nil {
 			return err
 		}
 		// Mission ID cross-check: the result's self-declared Mission
