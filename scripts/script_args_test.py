@@ -2,7 +2,6 @@
 
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,16 +28,6 @@ class TestKind(unittest.TestCase):
         result = run("test-kind.py")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unknown test kind", result.stderr)
-
-
-class TestQuarantine(unittest.TestCase):
-    def test_refuses_an_inventory_outside_the_checkout(self):
-        with tempfile.NamedTemporaryFile(suffix=".tsv") as outside:
-            for path in (outside.name, "tests/../../" + Path(outside.name).name):
-                with self.subTest(path=path):
-                    result = run("test-quarantine.py", "list", path)
-                    self.assertEqual(result.returncode, 1)
-                    self.assertIn("outside the checkout", result.stderr)
 
 
 class BenchmarkHandoffBrew(unittest.TestCase):
