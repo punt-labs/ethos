@@ -237,6 +237,52 @@ func TestOverallExcludesRemovedPackages(t *testing.T) {
 	}
 }
 
+// A comparison that removes packages and adds packages may be a rename, so the
+// new ones together must be covered as well as the removed ones were.
+func TestRenameGuard(t *testing.T) {
+	mission := [3]any{"internal/mission/a.go", 10, true}
+	base := profile([3]any{"internal/oldpkg/a.go", 10, true}, [3]any{"internal/hook/a.go", 10, false}, mission)
+	hook := [3]any{"internal/hook/a.go", 10, true}
+	const guard = "FAIL new packages internal/renamedpkg"
+	for _, tc := range []struct {
+		name, head, base, want string
+		fail                   bool
+	}{
+		{
+			name: "rename that loses coverage",
+			head: profile([3]any{"internal/renamedpkg/a.go", 10, false}, hook, mission),
+			base: base,
+			want: guard + ": 0.0% is below removed packages internal/oldpkg: 100.0% minus 0.1",
+			fail: true,
+		},
+		{
+			name: "rename that keeps coverage",
+			head: profile([3]any{"internal/renamedpkg/a.go", 10, true}, hook, mission),
+			base: base,
+			want: "coverage-check: ok",
+		},
+		{
+			name: "new packages count together",
+			head: profile([3]any{"internal/x/a.go", 90, true}, [3]any{"internal/y/a.go", 10, false}, [3]any{"internal/hook/a.go", 10, false}),
+			base: profile([3]any{"internal/oldpkg/a.go", 90, true}, [3]any{"internal/oldpkg/b.go", 10, false}, [3]any{"internal/hook/a.go", 10, false}),
+			want: "coverage-check: ok",
+		},
+		{
+			name: "pure deletion",
+			head: profile(hook, mission),
+			base: base,
+			want: "coverage-check: ok",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out := compare(t, tc.head, tc.base, false)
+			if (code != 0) != tc.fail || !strings.Contains(out, tc.want) {
+				t.Fatalf("exit %d, want %q; output:\n%s", code, tc.want, out)
+			}
+		})
+	}
+}
+
 // -root must be this module's checkout: both modes read the tree there, and a
 // wrong one would show packages as removed or autorepair as untested.
 func TestRootMustBeThisModule(t *testing.T) {

@@ -125,7 +125,9 @@ func checkRoot(root string) error {
 // that only the merge base measured is a failure unless removed reports that
 // the head tree at root no longer has it. A removed package is listed and left
 // out of the merge base's overall figure, so the two overall figures compare
-// the code that head has.
+// the code that head has. When one comparison has both removed and new
+// packages, the new ones together must be covered at least as well as the
+// removed ones, within tolerance.
 func check(out io.Writer, head, base figures, root string, autorepairHasTests bool) int {
 	pkgs, overall := head.pkgs, head.overall
 	basePkgs, baseOverall := base.pkgs, base.overall
@@ -140,6 +142,8 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 	}
 	slices.Sort(names)
 	var failures []string
+	var gonePkgs, newPkgs []string
+	var goneTotal, newTotal tally
 	fmt.Fprintf(out, "%-45s %8s %10s\n", "statement coverage by package", "head", "merge base")
 	for _, p := range names {
 		cur, have := pkgs[p]
@@ -155,6 +159,9 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 			if gone {
 				baseOverall.stmts -= want.stmts
 				baseOverall.covered -= want.covered
+				gonePkgs = append(gonePkgs, p)
+				goneTotal.stmts += want.stmts
+				goneTotal.covered += want.covered
 			} else {
 				failure := fmt.Sprintf("%s: measured at merge base but absent from head profile", p)
 				if err != nil {
@@ -164,6 +171,9 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 			}
 		case !measured:
 			fmt.Fprintf(out, "%-45s %7.1f%% %10s  new\n", p, cur.pct(), "-")
+			newPkgs = append(newPkgs, p)
+			newTotal.stmts += cur.stmts
+			newTotal.covered += cur.covered
 		default:
 			fmt.Fprintf(out, "%-45s %7.1f%% %9.1f%%\n", p, cur.pct(), want.pct())
 			if cur.pct() < want.pct()-tolerance-epsilon {
@@ -179,6 +189,12 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 		if overall.pct() < baseOverall.pct()-epsilon {
 			failures = append(failures, fmt.Sprintf("overall: %.1f%% is below merge base %.1f%%", overall.pct(), baseOverall.pct()))
 		}
+	}
+	// A rename looks like a removal plus a new package, which no per-package
+	// rule compares.
+	if len(gonePkgs) > 0 && len(newPkgs) > 0 && newTotal.pct() < goneTotal.pct()-tolerance-epsilon {
+		failures = append(failures, fmt.Sprintf("new packages %s: %.1f%% is below removed packages %s: %.1f%% minus %.1f",
+			strings.Join(newPkgs, ", "), newTotal.pct(), strings.Join(gonePkgs, ", "), goneTotal.pct(), tolerance))
 	}
 	if failure := autorepairFailure(pkgs, autorepairHasTests); failure != "" {
 		failures = append(failures, failure)
