@@ -1,8 +1,9 @@
 package mission
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -40,16 +41,21 @@ func finish(t *testing.T, s *Store, c *Contract, verdict, status string) {
 	require.NoError(t, err)
 }
 
-// slotMission creates a stage of pipeline "run-1" waiting on deps, created at
-// the given time.
-func slotMission(t *testing.T, s *Store, id, pipeline string, at time.Time, deps ...string) *Contract {
+// runMission creates a stage of pipeline run waiting on deps and, when
+// replaces is not empty, standing in for that mission.
+func runMission(t *testing.T, s *Store, id, run, replaces string, deps ...string) *Contract {
 	t.Helper()
+	c := runContract(id, run, replaces, deps...)
+	require.NoError(t, s.Create(c))
+	return c
+}
+
+func runContract(id, run, replaces string, deps ...string) *Contract {
 	c := newContract(id)
 	c.WriteSet = []string{"stage/" + id}
-	c.Pipeline = pipeline
+	c.Pipeline = run
+	c.Replaces = replaces
 	c.DependsOn = deps
-	c.CreatedAt = at.UTC().Format(time.RFC3339)
-	require.NoError(t, s.Create(c))
 	return c
 }
 
@@ -61,79 +67,125 @@ func abandon(t *testing.T, s *Store, c *Contract) {
 
 func TestStore_DependsOn(t *testing.T) {
 	const (
-		root = "m-2026-04-07-001"
-		dep  = "m-2026-04-07-002"
-		next = "m-2026-04-07-003"
-		alt  = "m-2026-04-07-004"
-		late = "m-2026-04-07-009"
+		dep   = "m-2026-04-07-002"
+		next  = "m-2026-04-07-003"
+		alt   = "m-2026-04-07-004"
+		late  = "m-2026-04-07-009"
+		never = "m-2026-04-07-099"
 	)
-	started := time.Now().Add(-time.Hour)
+	// failed creates dep in run-1 and closes it with verdict fail.
+	failed := func(t *testing.T, s *Store) {
+		finish(t, s, runMission(t, s, dep, "run-1", ""), VerdictFail, StatusClosed)
+	}
+	// dispatchHint is the command a refusal gives for replacing id.
+	dispatchHint := func(id string) string {
+		return `dispatch a replacement: mission dispatch with pipeline "run-1" and replaces "` + id +
+			`" (CLI: ethos mission dispatch --pipeline run-1 --replaces ` + id + `)`
+	}
 
-	// Each case builds the dependency of the late stage on dep. want is the
-	// refusal, or "" when the late stage takes a result and closes.
+	// Each case builds the dependency of the late stage on dep. want lists
+	// parts of the refusal; with none the late stage takes a result and closes.
 	cases := []struct {
 		name  string
 		build func(t *testing.T, s *Store)
-		want  string
+		want  []string
 	}{
 		{"passed", func(t *testing.T, s *Store) {
 			finish(t, s, stageMission(t, s, dep), VerdictPass, StatusClosed)
-		}, ""},
-		{"closed with verdict fail", func(t *testing.T, s *Store) {
-			finish(t, s, stageMission(t, s, dep), VerdictFail, StatusClosed)
-		}, `depends_on "m-2026-04-07-002" is closed with verdict fail`},
+		}, nil},
+		{"open", func(t *testing.T, s *Store) {
+			runMission(t, s, dep, "run-1", "")
+		}, []string{`depends_on "` + dep + `" is open`, "ethos mission close " + dep}},
+		{"closed with verdict fail", failed,
+			[]string{`depends_on "` + dep + `" is closed with verdict fail`, dispatchHint(dep)}},
 		{"status failed", func(t *testing.T, s *Store) {
-			finish(t, s, stageMission(t, s, dep), VerdictPass, StatusFailed)
-		}, `depends_on "m-2026-04-07-002" is failed`},
-		{"unknown id", func(t *testing.T, s *Store) {},
-			`depends_on "m-2026-04-07-002": no such mission`},
+			finish(t, s, runMission(t, s, dep, "run-1", ""), VerdictPass, StatusFailed)
+		}, []string{`is failed`, dispatchHint(dep)}},
+		{"status escalated", func(t *testing.T, s *Store) {
+			finish(t, s, runMission(t, s, dep, "run-1", ""), VerdictEscalate, StatusEscalated)
+		}, []string{`is escalated`, dispatchHint(dep)}},
 		{"abandoned", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-		}, `depends_on "m-2026-04-07-002" is abandoned and has no replacement`},
-		{"abandoned outside a pipeline", func(t *testing.T, s *Store) {
-			abandon(t, s, stageMission(t, s, dep))
-			finish(t, s, stageMission(t, s, next), VerdictPass, StatusClosed)
-		}, `is abandoned and has no replacement`},
-		{"replacement passed", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-			finish(t, s, slotMission(t, s, next, "run-1", time.Now()), VerdictPass, StatusClosed)
-		}, ""},
-		{"replacement of a replacement passed", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-			second := slotMission(t, s, next, "run-1", time.Now())
-			abandon(t, s, second)
-			time.Sleep(time.Second)
-			finish(t, s, slotMission(t, s, alt, "run-1", time.Now()), VerdictPass, StatusClosed)
-		}, ""},
+			abandon(t, s, runMission(t, s, dep, "run-1", ""))
+		}, []string{`is abandoned`, dispatchHint(dep)}},
+		{"failed outside a pipeline", func(t *testing.T, s *Store) {
+			finish(t, s, stageMission(t, s, dep), VerdictFail, StatusClosed)
+		}, []string{"nothing can replace it", "ethos mission abandon " + late}},
+		{"unknown id", func(t *testing.T, s *Store) {},
+			[]string{`depends_on "` + dep + `" does not exist`, "ethos mission abandon " + late}},
+		{"failed, replacement passed", func(t *testing.T, s *Store) {
+			failed(t, s)
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
+		}, nil},
+		{"abandoned, replacement passed", func(t *testing.T, s *Store) {
+			abandon(t, s, runMission(t, s, dep, "run-1", ""))
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
+		}, nil},
+		{"replacement of a failed replacement passed", func(t *testing.T, s *Store) {
+			failed(t, s)
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictFail, StatusClosed)
+			finish(t, s, runMission(t, s, alt, "run-1", next), VerdictPass, StatusClosed)
+		}, nil},
+		{"second replacement of one mission passed", func(t *testing.T, s *Store) {
+			failed(t, s)
+			abandon(t, s, runMission(t, s, next, "run-1", dep))
+			finish(t, s, runMission(t, s, alt, "run-1", dep), VerdictPass, StatusClosed)
+		}, nil},
+		{"a later join does not undo a passed replacement", func(t *testing.T, s *Store) {
+			failed(t, s)
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
+			runMission(t, s, alt, "run-1", "")
+		}, nil},
 		{"replacement open", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-			slotMission(t, s, next, "run-1", time.Now())
-		}, `its replacement "m-2026-04-07-003" is open`},
+			failed(t, s)
+			runMission(t, s, next, "run-1", dep)
+		}, []string{`its replacement "` + next + `" is open`, "ethos mission close " + next}},
 		{"replacement failed", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-			finish(t, s, slotMission(t, s, next, "run-1", time.Now()), VerdictFail, StatusClosed)
-		}, `its replacement "m-2026-04-07-003" is closed with verdict fail`},
-		{"other pipeline", func(t *testing.T, s *Store) {
-			abandon(t, s, slotMission(t, s, dep, "run-1", started))
-			finish(t, s, slotMission(t, s, next, "run-2", time.Now()), VerdictPass, StatusClosed)
-		}, `is abandoned and has no replacement`},
-		{"other depends_on", func(t *testing.T, s *Store) {
-			finish(t, s, slotMission(t, s, root, "run-1", started), VerdictPass, StatusClosed)
-			abandon(t, s, slotMission(t, s, dep, "run-1", started, root))
-			finish(t, s, slotMission(t, s, next, "run-1", time.Now()), VerdictPass, StatusClosed)
-		}, `is abandoned and has no replacement`},
-		{"sibling from the same start", func(t *testing.T, s *Store) {
-			a := slotMission(t, s, dep, "run-1", started)
-			b := slotMission(t, s, next, "run-1", started)
-			abandon(t, s, a)
-			finish(t, s, b, VerdictPass, StatusClosed)
-		}, `is abandoned and has no replacement`},
-		{"sibling open alongside", func(t *testing.T, s *Store) {
-			a := slotMission(t, s, dep, "run-1", started)
-			b := slotMission(t, s, next, "run-1", started.Add(time.Second))
-			abandon(t, s, a)
-			finish(t, s, b, VerdictPass, StatusClosed)
-		}, `is abandoned and has no replacement`},
+			failed(t, s)
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictFail, StatusClosed)
+		}, []string{`its replacement "` + next + `" is closed with verdict fail`, dispatchHint(next)}},
+		{"open replacement named over a failed one", func(t *testing.T, s *Store) {
+			failed(t, s)
+			runMission(t, s, next, "run-1", dep)
+			c := runContract(alt, "run-1", dep)
+			require.NoError(t, s.Create(c))
+			finish(t, s, c, VerdictFail, StatusClosed)
+		}, []string{`its replacement "` + next + `" is open`}},
+		{"an unrelated follow-up replaces nothing", func(t *testing.T, s *Store) {
+			abandon(t, s, runMission(t, s, dep, "run-1", ""))
+			finish(t, s, runMission(t, s, next, "run-1", ""), VerdictPass, StatusClosed)
+		}, []string{`is abandoned`, dispatchHint(dep)}},
+		{"replacement moved to another run", func(t *testing.T, s *Store) {
+			failed(t, s)
+			c := runMission(t, s, next, "run-1", dep)
+			c.Pipeline = "run-2"
+			require.NoError(t, s.Update(c))
+			finish(t, s, c, VerdictPass, StatusClosed)
+		}, []string{dispatchHint(dep)}},
+		{"replacement chain that loops", func(t *testing.T, s *Store) {
+			failed(t, s)
+			c := runMission(t, s, next, "run-1", dep)
+			finish(t, s, c, VerdictFail, StatusClosed)
+			// No Create writes this; a hand edit can.
+			d, err := s.Load(dep)
+			require.NoError(t, err)
+			d.Replaces = next
+			require.NoError(t, s.writeContract(d))
+		}, []string{`depends_on "` + dep + `"`}},
+		{"unreadable mission file", func(t *testing.T, s *Store) {
+			failed(t, s)
+			path, err := s.contractPath(never)
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+			require.NoError(t, os.WriteFile(path, []byte("not: [a contract"), 0o600))
+		}, []string{dispatchHint(dep), "could not be read and were not searched: " + never}},
+		{"unreadable file beside a passed replacement", func(t *testing.T, s *Store) {
+			failed(t, s)
+			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)
+			path, err := s.contractPath(never)
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+			require.NoError(t, os.WriteFile(path, []byte("not: [a contract"), 0o600))
+		}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -143,20 +195,87 @@ func TestStore_DependsOn(t *testing.T) {
 			c := stageMission(t, s, late, dep)
 
 			err := s.AppendResult(c.MissionID, resultFor(c, VerdictPass))
-			if tc.want == "" {
+			if tc.want == nil {
 				require.NoError(t, err)
 				_, err = s.Close(c.MissionID, StatusClosed)
 				require.NoError(t, err)
 				return
 			}
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), tc.want)
-			_, err = s.Close(c.MissionID, StatusClosed)
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), tc.want)
+			_, closeErr := s.Close(c.MissionID, StatusClosed)
+			require.Error(t, closeErr)
+			for _, want := range tc.want {
+				assert.Contains(t, err.Error(), want)
+				assert.Contains(t, closeErr.Error(), want)
+			}
 			// A blocked mission can still be abandoned.
 			abandon(t, s, c)
 		})
+	}
+}
+
+// Create accepts replaces only for a mission of the same run that ended
+// without a pass.
+func TestStore_CreateReplaces(t *testing.T) {
+	const (
+		target = "m-2026-04-07-001"
+		repl   = "m-2026-04-07-002"
+	)
+	cases := []struct {
+		name  string
+		build func(t *testing.T, s *Store)
+		run   string
+		want  string
+	}{
+		{"no such mission", func(t *testing.T, s *Store) {}, "run-1",
+			`replaces "` + target + `": no such mission`},
+		{"open", func(t *testing.T, s *Store) {
+			runMission(t, s, target, "run-1", "")
+		}, "run-1", "is still open"},
+		{"passed", func(t *testing.T, s *Store) {
+			finish(t, s, runMission(t, s, target, "run-1", ""), VerdictPass, StatusClosed)
+		}, "run-1", "closed with a pass"},
+		{"another run", func(t *testing.T, s *Store) {
+			abandon(t, s, runMission(t, s, target, "run-2", ""))
+		}, "run-1", `is in pipeline "run-2"`},
+		{"no run given", func(t *testing.T, s *Store) {
+			abandon(t, s, runMission(t, s, target, "run-1", ""))
+		}, "", `is in pipeline "run-1"`},
+		{"target outside any run", func(t *testing.T, s *Store) {
+			abandon(t, s, stageMission(t, s, target))
+		}, "", "is not part of a pipeline run"},
+		{"abandoned in the run", func(t *testing.T, s *Store) {
+			abandon(t, s, runMission(t, s, target, "run-1", ""))
+		}, "run-1", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			tc.build(t, s)
+			err := s.Create(runContract(repl, tc.run, target))
+			if tc.want == "" {
+				require.NoError(t, err)
+				c, err := s.Load(repl)
+				require.NoError(t, err)
+				assert.Equal(t, target, c.Replaces)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+}
+
+func TestContract_ValidateReplaces(t *testing.T) {
+	for replaces, want := range map[string]string{
+		"not-an-id":        "replaces: invalid mission ID",
+		"m-2026-04-07-001": "replaces: self-reference",
+	} {
+		c := newContract("m-2026-04-07-001")
+		c.Replaces = replaces
+		err := testStore(t).Create(c)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), want)
 	}
 }
 

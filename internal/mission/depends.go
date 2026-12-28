@@ -4,70 +4,192 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
-	"slices"
-	"sort"
-
-	"gopkg.in/yaml.v3"
+	"strings"
 )
 
-// checkDependsOn refuses while any mission in c.DependsOn has not closed with
-// a pass, naming that mission and its state. AppendResult and Close call it, so
-// a late stage cannot be finished ahead of the stages it takes input from.
+// errDependencyBlocked marks a refusal by the dependency guard, as opposed to
+// a failure to read what the guard needs.
+var errDependencyBlocked = errors.New("blocked by depends_on")
+
+// blockedError is one refusal by the dependency guard. Its text is the whole
+// message; it matches errDependencyBlocked.
+type blockedError struct{ msg string }
+
+func (e blockedError) Error() string        { return e.msg }
+func (e blockedError) Is(target error) bool { return target == errDependencyBlocked }
+
+// checkDependsOn refuses while any mission in c.DependsOn is unsatisfied,
+// naming that mission, its state and the next command. AppendResult and Close
+// call it, so a late stage cannot be finished ahead of the stages it takes
+// input from.
 //
-// A mission closed with a pass when its status is closed and the result of its
-// current round has verdict pass. Both are final, so reading a dependency
-// without its lock cannot turn a refusal into a wrong acceptance.
+// A dependency is satisfied when it closed with a pass, or when a mission
+// that replaces it is satisfied. A mission closed with a pass when its status
+// is closed and the result of its current round has verdict pass.
 //
-// An abandoned dependency is satisfied by its replacement. The replacements of
-// a mission are read from its slot: the missions with the same non-empty
-// pipeline and the same depends_on set, in creation order. The slot is a
-// succession when every member but the first was created after its predecessor
-// was abandoned; its last member then stands for every earlier one. Two members
-// that were open at the same time are sibling stages, which no contract field
-// tells apart from a replacement, so nothing stands in for either.
+// Dependencies are read without their locks. Close and Abandon write the
+// terminal contract before the event, and restore the old contract if the
+// event append fails, so a read in between sees a state that is then undone.
+// Taking the dependency's lock here would nest one mission lock inside
+// another, which the lock order does not allow and which deadlocks two
+// missions that depend on each other.
 func (s *Store) checkDependsOn(c *Contract) error {
 	for _, id := range c.DependsOn {
-		if err := s.checkDependency(id); err != nil {
-			return fmt.Errorf("mission %q is blocked: %w", c.MissionID, err)
+		why, err := s.unmet(c, id)
+		if err != nil {
+			return fmt.Errorf("mission %q: checking depends_on %q: %w", c.MissionID, id, err)
+		}
+		if why != "" {
+			return blockedError{fmt.Sprintf("mission %q is blocked: depends_on %q %s", c.MissionID, id, why)}
 		}
 	}
 	return nil
 }
 
-func (s *Store) checkDependency(id string) error {
+// unmet returns why c's dependency id is not satisfied and what to run next,
+// or "" when it is satisfied.
+func (s *Store) unmet(c *Contract, id string) (string, error) {
+	abandonSelf := fmt.Sprintf("abandon this mission (ethos mission abandon %s --reason <why>) and dispatch it again", c.MissionID)
 	dep, err := s.Load(id)
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("depends_on %q: no such mission", id)
+		return "does not exist; " + abandonSelf + " with the right depends_on", nil
 	}
 	if err != nil {
-		return fmt.Errorf("depends_on %q: %w", id, err)
+		return "", err
 	}
-	if dep.Status != StatusAbandoned {
-		state, err := s.unpassedState(dep)
+	state, err := s.unpassedState(dep)
+	if err != nil || state == "" {
+		return "", err
+	}
+	if dep.Status == StatusOpen {
+		return state + "; " + finishHint(dep), nil
+	}
+	if dep.Pipeline == "" {
+		return state + " and is not part of a pipeline run, so nothing can replace it; " +
+			abandonSelf + " without that depends_on", nil
+	}
+	found, unread, err := s.replacements()
+	if err != nil {
+		return "", err
+	}
+	last, err := s.standIn(dep, found, map[string]bool{})
+	if err != nil || last == nil {
+		return "", err
+	}
+	why := state
+	lastState := state
+	if last.MissionID != dep.MissionID {
+		if lastState, err = s.unpassedState(last); err != nil {
+			return "", err
+		}
+		why += fmt.Sprintf("; its replacement %q %s", last.MissionID, lastState)
+	}
+	if last.Status == StatusOpen {
+		why += "; " + finishHint(last)
+	} else {
+		why += fmt.Sprintf("; dispatch a replacement: mission dispatch with pipeline %q and replaces %q "+
+			"(CLI: ethos mission dispatch --pipeline %s --replaces %s)",
+			last.Pipeline, last.MissionID, last.Pipeline, last.MissionID)
+	}
+	if len(unread) > 0 {
+		why += "; these mission files could not be read and were not searched: " + strings.Join(unread, ", ")
+	}
+	return why, nil
+}
+
+// standIn returns nil when dep, or a replacement in any chain from it, closed
+// with a pass. Otherwise it returns the mission to act on: an open replacement
+// when there is one, else the end of the newest chain, else dep itself. seen
+// stops a chain that loops.
+func (s *Store) standIn(dep *Contract, found map[string][]string, seen map[string]bool) (*Contract, error) {
+	seen[dep.MissionID] = true
+	state, err := s.unpassedState(dep)
+	if err != nil || state == "" {
+		return nil, err
+	}
+	act := dep
+	for _, id := range found[dep.MissionID] {
+		if seen[id] {
+			continue
+		}
+		r, err := s.Load(id)
 		if err != nil {
-			return fmt.Errorf("depends_on %q: %w", id, err)
+			return nil, fmt.Errorf("replacement %q: %w", id, err)
 		}
-		if state != "" {
-			return fmt.Errorf("depends_on %q %s; it must close with a pass first", id, state)
+		// Create holds a replacement to its target's run; a mission of
+		// another run stands for nothing here.
+		if r.Pipeline != dep.Pipeline {
+			continue
 		}
+		last, err := s.standIn(r, found, seen)
+		if err != nil || last == nil {
+			return nil, err
+		}
+		if act.Status != StatusOpen {
+			act = last
+		}
+	}
+	return act, nil
+}
+
+// replacements maps each replaced mission ID to the missions that name it in
+// replaces, and returns the IDs whose contract could not be read. An
+// unreadable file cannot satisfy a dependency, so skipping it only refuses.
+func (s *Store) replacements() (found map[string][]string, unread []string, err error) {
+	ids, err := s.List()
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing missions: %w", err)
+	}
+	found = make(map[string][]string)
+	for _, id := range ids {
+		c, err := s.loadClaim(id)
+		if err != nil {
+			unread = append(unread, id)
+			continue
+		}
+		if c.Replaces != "" {
+			found[c.Replaces] = append(found[c.Replaces], id)
+		}
+	}
+	return found, unread, nil
+}
+
+// checkReplaces refuses a contract whose replaces names anything but a mission
+// of the same pipeline run that ended without a pass.
+func (s *Store) checkReplaces(c *Contract) error {
+	if c.Replaces == "" {
 		return nil
 	}
-	last, err := s.replacement(dep)
+	target, err := s.Load(c.Replaces)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("replaces %q: no such mission", c.Replaces)
+	}
 	if err != nil {
-		return fmt.Errorf("depends_on %q is abandoned: finding its replacement: %w", id, err)
+		return fmt.Errorf("replaces %q: %w", c.Replaces, err)
 	}
-	if last == nil {
-		return fmt.Errorf("depends_on %q is abandoned and has no replacement", id)
+	if target.Pipeline == "" {
+		return fmt.Errorf("replaces %q: it is not part of a pipeline run, so nothing can replace it", c.Replaces)
 	}
-	state, err := s.unpassedState(last)
+	if target.Pipeline != c.Pipeline {
+		return fmt.Errorf("replaces %q: it is in pipeline %q; a replacement joins the same run, so set pipeline to %q",
+			c.Replaces, target.Pipeline, target.Pipeline)
+	}
+	if target.Status == StatusOpen {
+		return fmt.Errorf("replaces %q: it is still open; finish it or run ethos mission abandon %s --reason <why> first",
+			c.Replaces, c.Replaces)
+	}
+	state, err := s.unpassedState(target)
 	if err != nil {
-		return fmt.Errorf("depends_on %q is abandoned: replacement %q: %w", id, last.MissionID, err)
+		return fmt.Errorf("replaces %q: %w", c.Replaces, err)
 	}
-	if state != "" {
-		return fmt.Errorf("depends_on %q is abandoned and its replacement %q %s", id, last.MissionID, state)
+	if state == "" {
+		return fmt.Errorf("replaces %q: it closed with a pass, so there is nothing to replace", c.Replaces)
 	}
 	return nil
+}
+
+func finishHint(c *Contract) string {
+	return "finish it first: submit its result, then run ethos mission close " + c.MissionID
 }
 
 // unpassedState describes why c has not closed with a pass, or returns ""
@@ -90,73 +212,4 @@ func (s *Store) unpassedState(c *Contract) (string, error) {
 		return "", nil
 	}
 	return fmt.Sprintf("is closed with no result for round %d", c.CurrentRound), nil
-}
-
-// replacement returns the mission standing for the abandoned dep, or nil when
-// dep has none. See checkDependsOn for the rule.
-func (s *Store) replacement(dep *Contract) (*Contract, error) {
-	if dep.Pipeline == "" {
-		return nil, nil
-	}
-	slot, err := s.slot(dep)
-	if err != nil {
-		return nil, err
-	}
-	for i := 1; i < len(slot); i++ {
-		prev, next := slot[i-1], slot[i]
-		// Timestamps are RFC 3339 UTC to the second, so they compare as
-		// strings. The stages of one pipeline start share CreatedAt, which
-		// the second test excludes even when one is abandoned at once.
-		if prev.Status != StatusAbandoned || next.CreatedAt < prev.ClosedAt || next.CreatedAt == prev.CreatedAt {
-			return nil, nil
-		}
-	}
-	if len(slot) == 0 || slot[len(slot)-1].MissionID == dep.MissionID {
-		return nil, nil
-	}
-	// Load validates the contract the slot scan only decoded.
-	return s.Load(slot[len(slot)-1].MissionID)
-}
-
-// slot returns the missions sharing dep's pipeline and depends_on set, oldest
-// first. It decodes leniently, so an old contract elsewhere in the store does
-// not block the scan, and fails on one it cannot parse, which might be a
-// sibling stage.
-func (s *Store) slot(dep *Contract) ([]*Contract, error) {
-	ids, err := s.List()
-	if err != nil {
-		return nil, fmt.Errorf("listing missions: %w", err)
-	}
-	want := sortedIDs(dep.DependsOn)
-	var slot []*Contract
-	for _, id := range ids {
-		path, err := s.contractPath(id)
-		if err != nil {
-			return nil, err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("reading mission %q: %w", id, err)
-		}
-		var c Contract
-		if err := yaml.Unmarshal(data, &c); err != nil {
-			return nil, fmt.Errorf("parsing mission %q: %w", id, err)
-		}
-		if c.Pipeline == dep.Pipeline && slices.Equal(sortedIDs(c.DependsOn), want) {
-			slot = append(slot, &c)
-		}
-	}
-	sort.Slice(slot, func(i, j int) bool {
-		if slot[i].CreatedAt != slot[j].CreatedAt {
-			return slot[i].CreatedAt < slot[j].CreatedAt
-		}
-		return slot[i].MissionID < slot[j].MissionID
-	})
-	return slot, nil
-}
-
-func sortedIDs(ids []string) []string {
-	out := slices.Clone(ids)
-	slices.Sort(out)
-	return out
 }

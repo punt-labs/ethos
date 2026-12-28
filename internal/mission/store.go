@@ -854,8 +854,8 @@ func (s *Store) stageForCreate(c *Contract) (*Contract, error) {
 }
 
 // checkAdmission runs the checks that need the create lock: the cross-mission
-// write_set conflict scan and the role-overlap check, then the two path
-// refusals. The caller holds the lock and passes the scan IDs it took under
+// write_set conflict scan and the role-overlap check, then the replaces target
+// and the two path refusals. The caller holds the lock and passes the scan IDs it took under
 // it.
 func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
 	// Cross-mission write_set conflict check (Phase 3.2). The
@@ -875,6 +875,9 @@ func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
 		if err := checkRoleOverlap(s.roles, staged); err != nil {
 			return err
 		}
+	}
+	if err := s.checkReplaces(staged); err != nil {
+		return err
 	}
 	if err := refuseOwnDashHome(s.repoRoot, staged, nil); err != nil {
 		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)

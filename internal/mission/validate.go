@@ -319,6 +319,15 @@ func (c *Contract) ValidateWithArchetype(a *Archetype) error {
 		}
 	}
 
+	if c.Replaces != "" {
+		if !missionIDPattern.MatchString(c.Replaces) {
+			return fmt.Errorf("replaces: invalid mission ID %q", c.Replaces)
+		}
+		if c.Replaces == c.MissionID {
+			return fmt.Errorf("replaces: self-reference %q", c.Replaces)
+		}
+	}
+
 	// preconditions: per-entry shape check. Empty list is the
 	// backward-compatible default (contract has no read-set admission
 	// requirements). DES-054 v5 §"PreToolUse procedure preconditions"

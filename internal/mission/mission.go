@@ -125,6 +125,12 @@ type Contract struct {
 	// does not block Create.
 	DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty" redact:"keep"`
 
+	// Replaces names the mission this one stands in for: a member of the
+	// same pipeline run that ended without a pass. A mission that depends
+	// on the replaced one is satisfied when this one closes with a pass.
+	// Create refuses any other target.
+	Replaces string `yaml:"replaces,omitempty" json:"replaces,omitempty" redact:"keep"`
+
 	// Preconditions are admission gates evaluated by the PreToolUse
 	// hook before any non-Read tool call under a Tier B contract.
 	// DES-054 v5 §"PreToolUse procedure preconditions" defines two
