@@ -324,6 +324,22 @@ func TestSeed_NoRemedyWhenClean(t *testing.T) {
 	assert.NotContains(t, stdout, "look locally edited")
 }
 
+// A repair counts toward the files written, and a file seed did not write and
+// cannot prove it owns is reported as skipped.
+func TestSeed_CountsRepairsAndReportsSkips(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	talentsDir := filepath.Join(home, ".punt-labs", "ethos", "talents")
+	require.NoError(t, os.MkdirAll(talentsDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(talentsDir, "engineering.md"), []byte{}, 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(talentsDir, "security.md"), []byte("mine\n"), 0o644))
+
+	stdout, err := execSeed(t, "seed")
+	require.NoError(t, err)
+	assert.Contains(t, stdout, ", 1 repaired,")
+	assert.Contains(t, stdout, "skipped (exists): "+filepath.Join(talentsDir, "security.md"))
+}
+
 // TestSeed_PrintsBucketsOnPartialFailure pins the silent-failure fix: seed
 // mutates files in place as it goes, so a run that errors partway through
 // must still report what it DID write, not just the errors — the prior
