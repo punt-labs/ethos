@@ -14,9 +14,8 @@ import (
 )
 
 // pipelineStore returns a PipelineStore over repo-local, active bundle,
-// user-global and built-in templates. Mirrors identityStore() — repo layer comes
-// from EthosRootIfAny, bundle from resolveBundleRoot, global from
-// ~/.punt-labs/ethos.
+// built-in and user-global templates: repo layer from repoLayerForStores,
+// bundle from resolveBundleRoot, global from ~/.punt-labs/ethos.
 func pipelineStore() *mission.PipelineStore {
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
@@ -57,10 +56,10 @@ var pipelineListCmd = &cobra.Command{
 
 Discovers pipeline YAML files from four layers: repo-local
 (.punt-labs/ethos/pipelines/), the active bundle's pipelines/
-directory, user-global (~/.punt-labs/ethos/pipelines/), and the
-templates built into this binary. Each layer overrides the ones
-after it. Under resolution: repo-only the user-global layer is not
-read.
+directory, the templates built into this binary, and user-global
+(~/.punt-labs/ethos/pipelines/). The first layer that has a name
+wins, so the user-global layer supplies only names the binary does
+not ship. Under resolution: repo-only it is not read.
 
 A template's optional when (the situation it fits) and ends_with (the
 deliverable a run ends in) print under its row.

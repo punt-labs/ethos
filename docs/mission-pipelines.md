@@ -39,9 +39,14 @@ connects to adjacent stages.
 | Scope | Path | Git-tracked? |
 |-------|------|-------------|
 | Repo pipelines | `.punt-labs/ethos/pipelines/<name>.yaml` | Yes |
-| Global pipelines | `~/.punt-labs/ethos/pipelines/<name>.yaml` | No |
+| Bundle pipelines | `<active bundle>/pipelines/<name>.yaml` | As the bundle is |
+| Built-in pipelines | compiled into the `ethos` binary | — |
+| Machine pipelines | `~/.punt-labs/ethos/pipelines/<name>.yaml` | No |
 
-Repo-local overrides global, same as every other layered store.
+The layers are searched in that order. The machine store supplies only
+names the binary does not ship: to change a shipped template, put a file of
+that name in the repository or a bundle. Under `resolution: repo-only` the
+machine store is not read.
 
 ### YAML Schema
 

@@ -84,7 +84,7 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 }
 
 // pipelineStores builds the pipeline and archetype stores the way the CLI
-// does: repo layer, then the active bundle, then global. The repo root is
+// does: repo layer, the active bundle, built-in, then global. The repo root is
 // the mission store's own, so the pipeline tool reads the repository the
 // mission tool writes to.
 func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, error) {

@@ -40,10 +40,14 @@ archetypes by dropping YAML files into the appropriate directory.
 | Scope | Path | Git-tracked? |
 |-------|------|-------------|
 | Repo archetypes | `.punt-labs/ethos/archetypes/<name>.yaml` | Yes |
-| Global archetypes | `~/.punt-labs/ethos/archetypes/<name>.yaml` | No |
+| Bundle archetypes | `<active bundle>/archetypes/<name>.yaml` | As the bundle is |
+| Built-in archetypes | compiled into the `ethos` binary | — |
+| Machine archetypes | `~/.punt-labs/ethos/archetypes/<name>.yaml` | No |
 
-Repo-local archetypes override global archetypes with the same name,
-same as every other layered store in ethos.
+The layers are searched in that order. The machine store supplies only
+names the binary does not ship: to change a shipped type, put a file of
+that name in the repository or a bundle. Under `resolution: repo-only` the
+machine store is not read.
 
 ### YAML Schema
 
@@ -124,9 +128,9 @@ emits `"type"` so consumers see a consistent shape (same pattern as
 ## Archetype Registry
 
 Eleven archetypes ship with ethos, each named for what its stage
-produces. All are YAML files on disk. `ethos seed` writes them to
-`~/.punt-labs/ethos/archetypes/`, and a repository overrides one by
-committing a file of the same name under `.punt-labs/ethos/archetypes/`.
+produces. All are YAML files compiled into the binary, and a repository
+overrides one by committing a file of the same name under
+`.punt-labs/ethos/archetypes/`.
 
 No Go code, no import dependency. A tool such as beadle adds archetypes
 the same way any tool adds identities or talents -- by writing files.
@@ -259,9 +263,8 @@ Tools add archetypes by dropping YAML files into the archetype
 directories. No Go code, no import, no registration API.
 
 ```text
-# `ethos seed` writes the shipped archetypes:
-~/.punt-labs/ethos/archetypes/write.yaml
-~/.punt-labs/ethos/archetypes/task.yaml
+# One machine adds a type the binary does not ship:
+~/.punt-labs/ethos/archetypes/research.yaml
 
 # A project adds a custom archetype by committing a file:
 .punt-labs/ethos/archetypes/deploy.yaml
@@ -269,13 +272,13 @@ directories. No Go code, no import, no registration API.
 
 This is the same pattern as identities (`identities/<handle>.yaml`),
 talents (`talents/<slug>.md`), and roles (`roles/<name>.yaml`) --
-filesystem discovery via a layered store, repo-local overrides
-global.
+filesystem discovery via a layered store, searched in the order under
+Storage Layout.
 
 Name uniqueness is enforced at load time: if two files at the same
 scope have the same `name`, ethos reports an error. Repo-local
-files intentionally override global files with the same name (that
-is not a collision -- it is the override mechanism).
+and bundle files intentionally override built-in ones with the same name
+(that is not a collision -- it is the override mechanism).
 
 ## Per-Archetype Validation
 
@@ -558,8 +561,8 @@ ethos mission create --file contract.yaml
 
 The `write` archetype checks that `context` is non-empty. A contract of
 type `implement` whose `leader` equals its `worker` is rejected, because
-`implement` requires a delegated worker. A type with no archetype file
-in the repository or global tree is rejected too.
+`implement` requires a delegated worker. A type that no layer has is
+rejected too.
 
 ### mission show Output
 
