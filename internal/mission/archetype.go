@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -141,54 +142,69 @@ func loadEmbeddedArchetype(name string) (*Archetype, error) {
 	return &a, nil
 }
 
-// List returns the names of all discovered archetypes. Repo-local
-// names override global names with the same slug.
+// List returns the names of all discovered archetypes, each once: the
+// repo-local ones, then the global ones, then those ethos ships.
 func (s *ArchetypeStore) List() ([]string, error) {
-	globalNames, err := listDir(s.global)
-	if err != nil {
-		return nil, err
-	}
-	if s.repo == "" {
-		return globalNames, nil
-	}
 	repoNames, err := listDir(s.repo)
 	if err != nil {
 		return nil, err
 	}
-
-	seen := make(map[string]bool, len(repoNames))
-	var merged []string
-	for _, n := range repoNames {
-		seen[n] = true
-		merged = append(merged, n)
+	globalNames, err := listDir(s.global)
+	if err != nil {
+		return nil, err
 	}
-	for _, n := range globalNames {
+	builtinNames, err := listEmbeddedArchetypes()
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool)
+	var merged []string
+	for _, n := range slices.Concat(repoNames, globalNames, builtinNames) {
 		if !seen[n] {
+			seen[n] = true
 			merged = append(merged, n)
 		}
 	}
 	return merged, nil
 }
 
-// Exists reports whether an archetype with the given name exists in
-// either layer.
+// listEmbeddedArchetypes names the archetypes compiled into the binary.
+func listEmbeddedArchetypes() ([]string, error) {
+	if embeddedArchetypes == nil {
+		return nil, nil
+	}
+	entries, err := fs.ReadDir(embeddedArchetypes, path.Join("sidecar", "archetypes"))
+	if err != nil {
+		return nil, fmt.Errorf("listing embedded archetypes: %w", err)
+	}
+	var names []string
+	for _, e := range entries {
+		if name, ok := strings.CutSuffix(e.Name(), ".yaml"); ok {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// Exists reports whether an archetype with the given name exists in any
+// layer Load reads.
 func (s *ArchetypeStore) Exists(name string) bool {
 	if !ArchetypeNameValid(name) {
 		return false
 	}
-	if s.repo != "" {
-		p := filepath.Join(s.repo, name+".yaml")
-		if _, err := os.Stat(p); err == nil {
+	for _, dir := range []string{s.repo, s.global} {
+		if dir == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, name+".yaml")); err == nil {
 			return true
 		}
 	}
-	if s.global != "" {
-		p := filepath.Join(s.global, name+".yaml")
-		if _, err := os.Stat(p); err == nil {
-			return true
-		}
+	if embeddedArchetypes == nil {
+		return false
 	}
-	return false
+	_, err := fs.Stat(embeddedArchetypes, path.Join("sidecar", "archetypes", name+".yaml"))
+	return err == nil
 }
 
 // loadArchetype reads and parses a single archetype YAML file from dir.
