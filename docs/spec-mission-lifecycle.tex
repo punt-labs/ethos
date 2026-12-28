@@ -145,13 +145,13 @@ obscure rather than sharpen the model:
     guard is invented for Update.
     The older implementation's whole-contract replacement remains a
     disclosed implementation gap until those checks land.
-  \item \textbf{Pipelines, \field{depends\_on}, delegation-inheritance
-    templates, and preconditions} (\field{Contract} fields
-    \field{Pipeline}, \field{DependsOn}, \field{Preconditions},
-    \field{Delegations} --- mission.go:111--173) are advisory or
-    admission-control concerns layered on top of the status machine;
-    they do not change which statuses exist or which transitions
-    between them are legal.
+  \item \textbf{Delegation-inheritance templates and preconditions}
+    (\field{Contract} fields \field{Preconditions} and
+    \field{Delegations}) are admission-control concerns layered on top
+    of the status machine; they do not change which statuses exist or
+    which transitions between them are legal. \field{Pipeline} and
+    \field{DependsOn} are not excluded: they guard \field{SubmitResult}
+    and \field{Close} (\S\ref{sec:depends}).
   \item \textbf{\field{Abandon}'s and \field{DisclaimDelegation}'s
     \field{reason} arguments} (store.go:1291--1296, 1517--1522) are
     validated for non-emptiness and absence of control characters, and
@@ -782,6 +782,86 @@ $\field{c.Status} \neq \field{StatusOpen}$ explicitly and refuses
 (store.go:1542--1547, ``\emph{disclaim only applies to an open mission
 awaiting abandon}'').
 
+\subsection{Dependencies}
+\label{sec:depends}
+
+A mission takes no result and does not close while any mission in its
+\field{depends\_on} has not closed with a pass
+(\field{checkDependsOn}, depends.go). This is the one guard that reads
+other missions, so it is modelled over the whole store and enters
+\field{SubmitResult} and \field{Close} as the input
+\field{dependsMet?}. A mission \emph{closed with a pass} has status
+\field{stClosed} and a current-round result whose verdict is pass;
+status \field{stFailed} or \field{stEscalated}, or any other verdict,
+is not a pass. A dependency that names no stored mission is unmet.
+
+\begin{zed}
+[MISSIONID, RUN]
+\end{zed}
+
+\field{noRun} stands for an empty \field{pipeline}. Times are the
+contract's \field{created\_at} and \field{closed\_at}.
+
+\begin{axdef}
+noRun : RUN
+\end{axdef}
+
+\begin{schema}{Record}
+status : Status \\
+passVerdict : ZBOOL \\
+run : RUN \\
+dependsOn : \finset MISSIONID \\
+created, closed : \nat
+\where
+status \neq stOpen \implies created \leq closed
+\end{schema}
+
+An abandoned dependency is satisfied by its replacement, read from
+contract fields that already exist. The \field{slot} of a mission is
+every mission with the same pipeline and the same \field{depends\_on}
+set, which is what the replacement procedure reuses. One member
+\field{precedes} another when it was abandoned no later than the other
+was created, and the two were not created at the same time (the stages
+of one pipeline start share \field{created\_at}). The slot is a
+succession when every two members are so ordered. Only then does a
+member that closed with a pass stand for the abandoned ones before it.
+Two members that were open together are sibling stages, which no
+contract field tells apart from a replacement, so nothing stands in
+for either.
+
+\begin{schema}{Dependencies}
+records : MISSIONID \pfun Record \\
+passed : \finset MISSIONID \\
+slot : MISSIONID \pfun \finset MISSIONID \\
+precedes : MISSIONID \rel MISSIONID \\
+satisfied : \power MISSIONID
+\where
+passed = \{ m : \dom records | (records~m).status = stClosed
+  \land (records~m).passVerdict = ztrue \} \\
+\dom slot = \dom records \\
+\forall m : \dom records @ slot~m =
+  \{ n : \dom records | (records~n).run = (records~m).run
+  \land (records~n).dependsOn = (records~m).dependsOn \} \\
+precedes = \{ a, b : \dom records |
+  (records~a).status = stAbandoned
+  \land (records~a).closed \leq (records~b).created
+  \land (records~a).created \neq (records~b).created \} \\
+satisfied = passed \cup \{ d : \dom records |
+  (records~d).status = stAbandoned
+  \land (records~d).run \neq noRun
+  \land (\forall a, b : slot~d | a \neq b @
+    a \mapsto b \in precedes \lor b \mapsto a \in precedes)
+  \land (\exists r : slot~d \cap passed @
+    \forall a : slot~d \setminus \{ r \} @ a \mapsto r \in precedes) \}
+\end{schema}
+
+\field{dependsMet?} is \field{ztrue} for mission \field{m} exactly when
+$(records~m).dependsOn \subseteq satisfied$. Closed and abandoned are
+final, so a dependency read without its lock cannot turn a refusal into
+an acceptance. \field{Abandon} carries no dependency guard: a blocked
+mission can still be retired, subject to its other gates. \field{Create}
+and dispatch carry none either.
+
 \subsection{SubmitResult}
 
 Models \field{Store.AppendResult} (store.go:3334--3450): a result is
@@ -791,9 +871,11 @@ check at store.go:3393--3400).
 
 \begin{schema}{SubmitResult}
 \Delta Mission \\
-round? : \nat
+round? : \nat \\
+dependsMet? : ZBOOL
 \where
 status = stOpen \\
+dependsMet? = ztrue \\
 round? = currentRound \\
 round? \notin resultRounds \\
 status' = status \\
@@ -879,9 +961,11 @@ current round (store.go:3522: ``\emph{Round == c.CurrentRound}'').
 
 \begin{schema}{Close}
 \Delta Mission \\
-newStatus? : Status
+newStatus? : Status \\
+dependsMet? : ZBOOL
 \where
 status = stOpen \\
+dependsMet? = ztrue \\
 newStatus? \in CloseableStatus \\
 currentRound \in resultRounds \\
 status' = newStatus? \\
@@ -1302,6 +1386,11 @@ discharged by proof:
   \field{checkResultGateLocked} (store.go:3516--3533): the gate holds
   iff a result was recorded for the round the mission is closing
   \emph{from}. \\
+\field{DependencyGate} &
+  \field{SubmitResult} and \field{Close} both guard on
+  $\field{dependsMet?} = \field{ztrue}$, and they are the only
+  operations that add a result or produce a status in
+  \field{CloseableStatus} (\S\ref{sec:depends}). \\
 \field{AbandonSafety} &
   The \field{Mission} invariant's final conjunct
   ($\field{status} = \field{stAbandoned} \implies
@@ -1735,6 +1824,9 @@ as settled.
   event, then shared contract; see \S\ref{sec:decision-protocol} \\
 \field{UpdateProtected} & \field{Store.Update} & locked comparison of
   protected authority; worker edits do not grant new decisions \\
+\field{Dependencies} & \field{Store.checkDependsOn} (depends.go) &
+  guard on \field{AppendResult} and \field{Close}, see
+  \S\ref{sec:depends} \\
 \field{Close} & \field{Store.Close} (store.go:956--1187) via
   \field{checkResultGateLocked} (store.go:3516--3533) & \\
 \field{Abandon} & \field{Store.Abandon} (store.go:1290--1487) &
