@@ -195,8 +195,12 @@ four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
 
-Twelve pipelines ship in the box. Each states the situation it fits and
-what a run ends in:
+Twelve pipelines are built into the `ethos` binary, so they are available
+without `ethos seed`. A file of the same name in the repository, the active
+bundle or `~/.punt-labs/ethos/pipelines/` overrides the built-in one, in
+that order. Under `resolution: repo-only` the `~/.punt-labs/ethos` store is
+not read. Built-in mission types follow the same rule. Each template states
+the situation it fits and what a run ends in:
 
 | Pipeline | Stages | Use when | Ends with |
 |----------|--------|----------|-----------|
@@ -256,7 +260,8 @@ upstream stage.
 >
 > All twelve built-ins ship with `write_set`, `context`, and
 > `success_criteria` defaults. To change them for your team, copy one to
-> `.punt-labs/ethos/pipelines/<name>.yaml` and edit it.
+> `.punt-labs/ethos/pipelines/<name>.yaml` and edit it. `ethos seed`
+> writes copies you can start from to `~/.punt-labs/ethos/pipelines/`.
 
 **Variables and ticket by pipeline:**
 
