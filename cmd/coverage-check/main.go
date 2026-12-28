@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -41,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("base-profile", "", "merge-base Go statement coverage profile")
 	floorOnly := fs.Bool("autorepair-floor-only", false, "check only the independent autorepair statement coverage floor")
 	merge := fs.Bool("merge", false, "write the statement coverage union of the given profiles to stdout")
-	root := fs.String("root", ".", "head repository root (to detect internal/autorepair test files)")
+	root := fs.String("root", ".", "head repository root (to detect removed packages and internal/autorepair test files)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -83,10 +84,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coverage-check: coverage modes differ: head %s, merge base %s\n", head.mode, base.mode)
 		return 1
 	}
-	return check(stdout, head, base, autorepairHasTests)
+	return check(stdout, head, base, *root, autorepairHasTests)
 }
 
-func check(out io.Writer, head, base coverProfile, autorepairHasTests bool) int {
+// check compares head with its merge base and reports the failures. A package
+// that only the merge base measured is a failure unless removed reports that
+// the head tree at root no longer has it. Its statements stay in the merge
+// base's overall figure either way.
+func check(out io.Writer, head, base coverProfile, root string, autorepairHasTests bool) int {
 	pkgs, overall := head.tallies()
 	basePkgs, baseOverall := base.tallies()
 	names := make([]string, 0, len(pkgs)+len(basePkgs))
@@ -106,8 +111,19 @@ func check(out io.Writer, head, base coverProfile, autorepairHasTests bool) int 
 		want, measured := basePkgs[p]
 		switch {
 		case !have:
-			fmt.Fprintf(out, "%-45s %8s %9.1f%%  MISSING\n", p, "-", want.pct())
-			failures = append(failures, fmt.Sprintf("%s: measured at merge base but absent from head profile", p))
+			gone, err := removed(root, p)
+			mark := "MISSING"
+			if gone {
+				mark = "removed"
+			}
+			fmt.Fprintf(out, "%-45s %8s %9.1f%%  %s\n", p, "-", want.pct(), mark)
+			if !gone {
+				failure := fmt.Sprintf("%s: measured at merge base but absent from head profile", p)
+				if err != nil {
+					failure += fmt.Sprintf(" (cannot tell whether it was removed: %v)", err)
+				}
+				failures = append(failures, failure)
+			}
 		case !measured:
 			fmt.Fprintf(out, "%-45s %7.1f%% %10s  new\n", p, cur.pct(), "-")
 		default:
@@ -125,6 +141,29 @@ func check(out io.Writer, head, base coverProfile, autorepairHasTests bool) int 
 		failures = append(failures, failure)
 	}
 	return reportFailures(out, failures)
+}
+
+// removed reports whether the package in directory pkg, relative to root, is
+// gone from that tree: the directory does not exist or holds no .go files.
+// Subdirectories are other packages and do not count. root must hold go.mod,
+// so that a wrong -root is an error and not a tree with every package removed.
+func removed(root, pkg string) (bool, error) {
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
+		return false, err
+	}
+	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	if errors.Is(err, os.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func autorepairFailure(pkgs map[string]tally, hasTests bool) string {

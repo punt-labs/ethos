@@ -36,6 +36,12 @@ func compare(t *testing.T, head, base string, autorepairTests bool) (int, string
 			t.Fatal(err)
 		}
 	}
+	return compareIn(t, root, head, base)
+}
+
+// compareIn runs a comparison of the two profiles with root as the head tree.
+func compareIn(t *testing.T, root, head, base string) (int, string) {
+	t.Helper()
 	p, b := filepath.Join(root, "head.out"), filepath.Join(root, "base.out")
 	for file, contents := range map[string]string{p: head, b: base} {
 		if err := os.WriteFile(file, []byte(contents), 0o600); err != nil {
@@ -86,6 +92,59 @@ func TestMissingPackageInProfileFails(t *testing.T) {
 	base := profile([3]any{"internal/a/a.go", 10, true}, [3]any{"internal/gone/a.go", 10, true})
 	if code, out := compare(t, head, base, false); code == 0 || !strings.Contains(out, "internal/gone: measured at merge base but absent") {
 		t.Fatalf("want missing-package failure, got %d: %s", code, out)
+	}
+}
+
+// TestAbsentPackage covers a package measured at the merge base and missing from
+// the head profile: the head tree decides whether it was removed.
+func TestAbsentPackage(t *testing.T) {
+	kept := [3]any{"internal/a/a.go", 10, true}
+	head := profile(kept)
+	base := profile(kept, [3]any{"internal/gone/a.go", 10, true})
+	for _, tc := range []struct {
+		name  string
+		files []string // created under -root
+		want  string
+		fail  bool
+	}{
+		{"directory deleted", []string{"go.mod"}, "removed", false},
+		{"only other files left", []string{"go.mod", "internal/gone/README.md"}, "removed", false},
+		{"only a subpackage left", []string{"go.mod", "internal/gone/sub/a.go"}, "removed", false},
+		{"source left", []string{"go.mod", "internal/gone/a.go"}, "internal/gone: measured at merge base but absent", true},
+		{"test file left", []string{"go.mod", "internal/gone/a_test.go"}, "internal/gone: measured at merge base but absent", true},
+		{"unreadable directory", []string{"go.mod", "internal/gone"}, "internal/gone: measured at merge base but absent", true},
+		{"root is not a module", nil, "internal/gone: measured at merge base but absent", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, name := range tc.files {
+				file := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, out := compareIn(t, root, head, base)
+			if (code != 0) != tc.fail || !strings.Contains(out, tc.want) {
+				t.Fatalf("exit %d, want %q; output:\n%s", code, tc.want, out)
+			}
+		})
+	}
+}
+
+// A removed package still counts in the merge base's overall figure.
+func TestRemovedPackageKeepsOverallRule(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	head := profile([3]any{"internal/a/a.go", 10, false})
+	base := profile([3]any{"internal/a/a.go", 10, false}, [3]any{"internal/gone/a.go", 10, true})
+	code, out := compareIn(t, root, head, base)
+	if code == 0 || !strings.Contains(out, "overall: 0.0% is below merge base 50.0%") {
+		t.Fatalf("want overall failure, got %d: %s", code, out)
 	}
 }
 
