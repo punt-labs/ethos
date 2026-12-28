@@ -17,10 +17,14 @@ flowchart TB
     end
     subgraph workflow["An Ethos workflow (build pipeline, shortened)"]
         direction LR
-        implement["Implement<br/>contract + reviewer"] --> review["Review<br/>contract + reviewer"] --> demo["Demo<br/>contract + reviewer"] --> land["Merge<br/>contract + reviewer"]
+        implement["Implement<br/>contract + evaluator"] --> review["Review<br/>contract + evaluator"] --> demo["Demo<br/>contract + evaluator"] --> land["Merge<br/>contract + evaluator"]
     end
     prompt ~~~ workflow
 ```
+
+Each step has a worker, the agent that does the work, and an evaluator, the reviewing agent that its contract names.
+
+Ethos is a command-line program, a Claude Code plugin and an MCP (Model Context Protocol) server. It runs on your machine.
 
 **Platforms:** macOS, Linux (amd64, arm64)
 
@@ -32,7 +36,7 @@ Install the `ethos` command and, when `claude` and `git` are on your `PATH`, the
 curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/e2c86db8/install.sh | sh
 ```
 
-Open a new terminal in your project repository. Create your identity and a starter team of agents:
+Open a new terminal in your project repository. Create your identity and a starter team of agents; `ethos setup` asks for your name, handle and email:
 
 ```bash
 ethos setup
@@ -47,10 +51,18 @@ ethos enable --scope project
 Preview a pipeline that builds a login feature:
 
 ```bash
-ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos pipeline start build \
+  --var feature=login --var target=internal/login --ticket PL-1 \
+  --leader claude --worker foundation-implementer --evaluator foundation-reviewer \
+  --stage-worker review=foundation-reviewer --stage-evaluator review=foundation-architect \
+  --dry-run
 ```
 
-In Claude Code, type `/ethos:pipeline` instead. The [User Guide](docs/user-guide.md) covers running each step, [installing without the plugin](docs/user-guide.md#install-without-the-plugin) and [checking the installation](docs/user-guide.md#check-the-installation).
+The command prints the seven steps and creates no missions. The `foundation-` names are agents from the starter team, `claude` is your Claude Code session, and `PL-1` stands for your issue number. The two `--stage-` flags give the review step its own worker and evaluator, so that another agent reviews the implementer's code.
+
+To run the pipeline, restart Claude Code twice so that it loads the plugin, then type `/ethos:pipeline start build`. Claude Code asks for the feature, its files and the agents, shows you the plan, and creates the missions once you confirm. It then offers to start the first step's agent. Each later agent starts after the step before it has passed.
+
+The [User Guide](docs/user-guide.md) covers running each step, [installing without the plugin](docs/user-guide.md#install-without-the-plugin) and [checking the installation](docs/user-guide.md#check-the-installation).
 
 ## Commands
 
@@ -60,42 +72,37 @@ In Claude Code, type `/ethos:pipeline` instead. The [User Guide](docs/user-guide
 | `ethos enable` / `ethos disable` | Turn Ethos on or off in this repository |
 | `ethos pipeline pick` | Show which pipeline fits which situation |
 | `ethos pipeline show <name>` | Show a pipeline's steps |
-| `ethos pipeline start <name>` | Create one mission per step; `--dry-run` previews them |
+| `ethos pipeline start <name>` | Create a contract, called a mission, for each step; `--dry-run` previews them |
 | `ethos mission show <id>` | Show a mission's contract, results and decisions |
 | `ethos find missions` | List closed missions |
-| `ethos audit show --delegation <id>` | List the tool calls one agent made |
+| `ethos audit show --delegation <id>` | List the tool calls one agent made on a mission |
 
 ## How It Works
 
 ```mermaid
 flowchart LR
-    identity["Identity<br/>a person or an agent"] -- "fills" --> role["Role<br/>tools, responsibilities"]
     pipeline["Pipeline<br/>the workflow"] -- "one per step" --> mission["Mission<br/>the contract for a step"]
-    role -- "works as" --> worker["Worker"]
-    role -- "works as" --> evaluator["Reviewing agent"]
-    mission -- "names" --> worker
-    mission -- "names" --> evaluator
+    mission -- "names" --> worker["Worker"]
     worker -- "submits" --> result["Result"]
-    evaluator -- "reviews" --> result
+    result -- "reviewed by" --> evaluator["Evaluator"]
 ```
 
 - **Who does the work.** An identity is a person or an agent, with a personality, a writing style and talents. A role sets an agent's tools and responsibilities, and a team assigns identities to roles.
-- **The workflow.** A pipeline is a template of steps. Starting one creates a **mission** for each step: the contract that names the worker, the files in scope, the test of done and the reviewing agent (the evaluator).
-- **The checks.** The worker submits a result, and the reviewing agent reviews it. Ethos refuses a worker who reviews its own mission, and a mission whose files overlap another open mission.
-- **Between steps.** Ethos refuses to close a mission that has no result. Each later mission tells its worker to stop unless the mission before it passed.
+- **The workflow.** A pipeline is a template of steps. Starting one creates a **mission** for each step: the contract that names the worker, the files in scope, the test of done and the evaluator.
+- **The checks.** The worker submits a result, and your Claude Code session starts the evaluator to review it. Ethos requires the result before it closes the mission; it does not check that the evaluator's review took place. Ethos refuses a mission whose worker is also its evaluator. It also refuses a mission whose files overlap an open mission outside its pipeline run.
+- **The review step.** In pipelines such as `build` and `diagnose`, review is a step with its own mission, so it has a contract and a result like any other step. Its worker reviews the work, and its evaluator reviews that review.
+- **Between steps.** Ethos refuses to close a mission that has no result. It also refuses a result or a close on a mission while a mission it depends on has not passed.
 
 ## Pipelines
 
-Each pipeline ends in a stated deliverable: a merge, a release, or a ruling by a person. These are six of the twelve built in:
+Each pipeline states what it ends in, such as a verified merge or a published release. Ethos has twelve; these are four, and the [User Guide](docs/user-guide.md#start-work-from-a-pipeline) lists them all:
 
 | Pipeline | When to use it | What it ends in |
 |----------|----------------|-----------------|
-| `conceive` | A new product or feature idea that nobody has decided to pursue | A PR/FAQ ruled on and merged, and issues for what was approved |
-| `prototype` | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
+| `conceive` | A new product or feature idea that nobody has decided to pursue | A PR/FAQ (a press release and questions, written before building) ruled on and merged, and issues for what was approved |
 | `design` | How it should work inside is undecided | An accepted, merged decision record or specification, and issues to build it |
 | `build` | What to change is known | A verified merge and a closed issue |
 | `diagnose` | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
-| `release` | Merged work is ready to publish as a version | A published release and its issues closed |
 
 ## The Record
 
@@ -107,7 +114,9 @@ flowchart LR
     delegation -- "belongs to" --> mission
 ```
 
-When Claude Code starts an agent on a mission, Ethos opens a delegation and logs the agent's tool calls under it. The log stays on the machine that ran the agent. With `--scope project`, a Git hook adds the mission and delegation to each commit message. From a line of code, `git blame` gives the commit, and the commit gives the mission, the agent and its tool calls. [Trace a line of code](docs/user-guide.md#trace-a-line-of-code-to-its-mission) shows the commands.
+When Claude Code starts an agent on a mission, Ethos opens a delegation and logs the agent's tool calls under it. By default the log stays on the machine that ran the agent.
+
+With `--scope project`, a Git hook adds two lines, called trailers, to each commit made on a mission. They name the mission and the delegation. From a line of code, `git blame` gives the commit, and the commit gives the mission, the agent and its tool calls. A squash merge drops the trailers unless you publish the records. [Trace a line of code](docs/user-guide.md#trace-a-line-of-code-to-its-mission) shows the commands for both.
 
 ## Documentation
 

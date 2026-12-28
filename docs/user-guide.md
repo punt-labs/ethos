@@ -32,8 +32,8 @@ Print the version:
 ethos version
 ```
 
-The other two checks need a session. Claude Code opens one for you. In a plain
-terminal, open one after `ethos setup`:
+`ethos whoami` and `ethos doctor` need a session. Claude Code opens one for you.
+In a plain terminal, open one after `ethos setup`:
 
 ```bash
 eval "$(ethos session start --persona claude)"
@@ -99,9 +99,9 @@ A pipeline is a template of stages, such as implement, review, demo and merge.
 The README calls a stage a step. Starting a pipeline creates one mission per
 stage. Each mission records the run's ID and the mission it depends on.
 
-Ethos records that order and leaves it to the leader and the workers to
-follow. In the built-in pipelines, each later mission tells its worker to stop
-unless the mission before it closed with a pass.
+Ethos refuses a result or a close on a mission while a mission it depends on
+has not passed. In the built-in pipelines, each later mission also tells its
+worker to stop unless the mission before it closed with a pass.
 
 Pick the template whose situation fits yours:
 
@@ -141,7 +141,11 @@ ethos pipeline show build
 Preview the missions before creating them:
 
 ```bash
-ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos pipeline start build \
+  --var feature=login --var target=internal/login --ticket PL-1 \
+  --leader claude --worker foundation-implementer --evaluator foundation-reviewer \
+  --stage-worker review=foundation-reviewer --stage-evaluator review=foundation-architect \
+  --dry-run
 ```
 
 ```text
@@ -163,7 +167,8 @@ agent identity setup creates for your Claude Code session.
 `ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
 the same command without `--dry-run` to create the missions. `--stage-worker` and
-`--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator.
+`--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator; the
+example uses them so that another agent reviews the implementer's code.
 `--context`, `--ticket` and `--budget-minutes` apply to every stage.
 
 Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
@@ -251,8 +256,7 @@ Results:
 
 `ethos mission close <id>` closes a mission once its current round has a
 result. `ethos find missions` searches closed missions; `--since`, `--worker`
-and `--status` narrow the search. The global `--json` flag asks a command for
-JSON output.
+and `--status` narrow the search. The global `--json` flag prints JSON.
 
 ## Trace a Line of Code to Its Mission
 
@@ -348,16 +352,16 @@ too, setup stops and says how to fix it. Details: [Team Setup](team-setup.md).
 Ethos looks up an identity in the repository, then in the active team
 bundle, then in `~/.punt-labs/ethos/`. An identity missing from the
 repository is then found in your home directory without warning, and the gap
-shows up only on a CI runner or a fresh clone. `ethos vendor` copies every identity, role,
-team and attribute the team needs into the repository:
+shows up only on a CI runner or a fresh clone. `ethos vendor` copies every
+identity, role, team and attribute the team needs into the repository:
 
 ```bash
 ethos vendor --team foundation --apply --prune
 ```
 
 Then edit `.punt-labs/ethos.yaml`: delete the `active_bundle` line and add
-`resolution: repo-only`. A missing
-reference then fails with an error that names it.
+`resolution: repo-only`. A missing reference then fails with an error that
+names it.
 
 ### Share Identities With Other Tools
 
