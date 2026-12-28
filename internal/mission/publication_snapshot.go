@@ -143,7 +143,7 @@ func (s *Store) snapshotMission(ctx context.Context, id string, snapshot *Public
 	if c.MissionID != id {
 		return fmt.Errorf("contract identity mismatch")
 	}
-	if err := c.Validate(); err != nil {
+	if err := s.validateContract(c); err != nil {
 		return err
 	}
 	if c.RoundDecisions == nil {
@@ -529,7 +529,10 @@ func ValidatePublicationSnapshot(snapshot PublicationSnapshot) error {
 		if c.MissionID != id || c.RoundDecisions == nil {
 			return fmt.Errorf("incomplete contract/shared decisions for %s", id)
 		}
-		if err := c.Validate(); err != nil {
+		// Not Validate: a mission's type decides whether its write set may
+		// be empty, and verifiers have no type files. snapshotMission
+		// enforces that rule before publication.
+		if err := c.ValidateWithArchetype(&Archetype{AllowEmptyWriteSet: true}); err != nil {
 			return err
 		}
 		contracts[id] = c
