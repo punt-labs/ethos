@@ -237,6 +237,11 @@ production code.
 
 Package coverage may drop by at most 0.1 percentage point; overall coverage
 must not drop. The independent 81.0% `internal/autorepair` floor remains.
+A package is removed when the head tree holds no `.go` files at its path; it
+is listed, and the merge base's overall figure leaves it out. When one
+comparison has both removed and new packages, the new ones together must
+reach the removed ones' combined coverage minus 0.1, so a rename cannot
+drop coverage.
 Missing, empty, malformed, or incompatible profiles fail the gate. CI uploads
 the complete head package profile as `coverage-out` before evaluating the
 ratchet (seven-day retention).
