@@ -55,6 +55,28 @@ func TestSeedRetriesARetiredFileItCouldNotRemove(t *testing.T) {
 	assert.NoFileExists(t, path)
 }
 
+// A link a user put where seed once wrote a file is the user's, even when
+// its target holds the bytes seed wrote: seed removes neither.
+func TestSeedKeepsALinkWhereItOnceWroteARetiredFile(t *testing.T) {
+	dest, skills := t.TempDir(), t.TempDir()
+	s := testSeeder(dest, skills, false)
+	path := filepath.Join(dest, "pipelines", "quick.yaml")
+	writeSeeded(t, s, scopeEthos, path, "name: quick\n")
+	require.NoError(t, s.mf.save(dest))
+	managed := filepath.Join(t.TempDir(), "quick.yaml")
+	require.NoError(t, os.WriteFile(managed, []byte("name: quick\n"), 0o600))
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.Symlink(managed, path))
+
+	r, err := Seed(dest, skills, false)
+	require.NoError(t, err)
+	assert.NotContains(t, r.Retired, path)
+	info, err := os.Lstat(path)
+	require.NoError(t, err, "the link is still there")
+	assert.NotZero(t, info.Mode()&fs.ModeSymlink)
+	assert.FileExists(t, managed)
+}
+
 // The retired SKILL.md goes even when its directory cannot be tidied, and the
 // directory left behind is named.
 func TestSeedReportsARetiredSkillDirectoryItCannotTidy(t *testing.T) {

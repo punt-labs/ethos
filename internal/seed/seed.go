@@ -284,6 +284,18 @@ func (s *seeder) retireFile(scope, dest, kind string) bool {
 		return false
 	}
 
+	// Seed writes regular files. A link at dest was put there by someone
+	// else and is theirs, whatever it leads to.
+	info, err := os.Lstat(dest)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s for retirement: %v", dest, err))
+		}
+		return false
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return false
+	}
 	data, err := os.ReadFile(dest)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -587,6 +599,11 @@ func escapes(rel string) bool {
 	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// seedFileMode is the mode of every file seed writes. Seed content is the
+// starter set the binary ships: roles, talents, styles and READMEs, readable
+// by every user of the machine by design. It holds no secret.
+const seedFileMode os.FileMode = 0o644
+
 // linkInstall stages locally with a policy (adjacent for global callers), then hard-links
 // it to dest. os.Link fails with os.ErrExist if dest already exists, giving
 // an atomic no-clobber create. The temp file is always removed.
@@ -602,7 +619,7 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) > 0 {
-		if err := tmp.Chmod(0o644); err != nil {
+		if err := tmp.Chmod(seedFileMode); err != nil {
 			tmp.Close()
 			return err
 		}
@@ -614,7 +631,7 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) == 0 {
-		if err := os.Chmod(tmpPath, 0o644); err != nil {
+		if err := os.Chmod(tmpPath, seedFileMode); err != nil {
 			return err
 		}
 	}
@@ -640,7 +657,7 @@ func atomicWrite(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) > 0 {
-		if err := tmp.Chmod(0o644); err != nil {
+		if err := tmp.Chmod(seedFileMode); err != nil {
 			tmp.Close()
 			return err
 		}
@@ -652,7 +669,7 @@ func atomicWrite(dest string, data []byte, policies ...layout.Policy) error {
 		return err
 	}
 	if len(policies) == 0 {
-		if err := os.Chmod(tmpPath, 0o644); err != nil {
+		if err := os.Chmod(tmpPath, seedFileMode); err != nil {
 			return err
 		}
 	}
