@@ -18,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # NOSONAR below: checks out main, never the commit that triggered the run, and only
+      # for a run of this repository (the job condition); no code from a fork is fetched.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 NOSONAR
         with:
           ref: refs/heads/main
           sparse-checkout: .punt-labs/biff

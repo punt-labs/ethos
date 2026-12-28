@@ -34,6 +34,19 @@ func init() {
 	rootCmd.AddCommand(uiCmd)
 }
 
+// browserLauncher names the program that opens a URL on goos, or "" when
+// ethos knows none. The macOS one is a fixed system path, so no directory
+// earlier in PATH can supply another program named open.
+func browserLauncher(goos string) string {
+	switch goos {
+	case "darwin":
+		return "/usr/bin/open"
+	case "linux":
+		return "xdg-open"
+	}
+	return ""
+}
+
 func runUI() (uiErr error) {
 	loc := currentRoots()
 	if loc.CheckoutErr != nil {
@@ -71,17 +84,18 @@ func runUI() (uiErr error) {
 		return fmt.Errorf("listening on %s: %w", addr, err)
 	}
 
-	url := fmt.Sprintf("http://%s", ln.Addr())
+	url := fmt.Sprintf("http://%s", ln.Addr()) // NOSONAR: a loopback-only listener; no certificate exists for 127.0.0.1
 	stopLogging := beginServerLogging(processLogger)
 	defer func() { stopLogging(uiErr) }()
 	fmt.Fprintf(os.Stdout, "ethos ui: %s\n", url)
 
-	// Open browser.
-	switch runtime.GOOS {
-	case "darwin":
-		_ = exec.Command("open", url).Start()
-	case "linux":
-		_ = exec.Command("xdg-open", url).Start()
+	if launcher := browserLauncher(runtime.GOOS); launcher != "" {
+		// NOSONAR below: on Linux xdg-open has no one fixed location, so it is
+		// found on the user's own PATH; the URL is this process's loopback
+		// address, never input.
+		if err := exec.Command(launcher, url).Start(); err != nil { // NOSONAR
+			fmt.Fprintf(os.Stderr, "ethos ui: could not open a browser (%v); open %s yourself\n", err, url)
+		}
 	}
 
 	// Graceful shutdown on Ctrl-C.
