@@ -12,8 +12,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelineStore returns a three-layer PipelineStore: repo-local, active
-// bundle, then user-global. Mirrors identityStore() — repo layer comes
+// pipelineStore returns a PipelineStore over repo-local, active bundle,
+// user-global and built-in templates. Mirrors identityStore() — repo layer comes
 // from EthosRootIfAny, bundle from resolveBundleRoot, global from
 // ~/.punt-labs/ethos.
 func pipelineStore() *mission.PipelineStore {
@@ -42,10 +42,12 @@ var pipelineListCmd = &cobra.Command{
 	Short: "List available pipelines",
 	Long: `List available pipelines.
 
-Discovers pipeline YAML files from three layers: repo-local
+Discovers pipeline YAML files from four layers: repo-local
 (.punt-labs/ethos/pipelines/), the active bundle's pipelines/
-directory, and user-global (~/.punt-labs/ethos/pipelines/).
-Repo-local overrides bundle; bundle overrides global.
+directory, user-global (~/.punt-labs/ethos/pipelines/), and the
+templates built into this binary. Each layer overrides the ones
+after it. Under resolution: repo-only the user-global layer is not
+read.
 
 A template's optional when (the situation it fits) and ends_with (the
 deliverable a run ends in) print under its row.
@@ -178,10 +180,6 @@ func runPipelineList() error {
 		printJSON(entries)
 		return nil
 	}
-	if len(names) == 0 {
-		fmt.Println("No pipelines found.")
-		return nil
-	}
 	// Load each pipeline for the description column. A load failure
 	// degrades to a warning row rather than aborting the entire list.
 	var rows []*mission.Pipeline
@@ -192,10 +190,6 @@ func runPipelineList() error {
 			continue
 		}
 		rows = append(rows, p)
-	}
-	if len(rows) == 0 {
-		fmt.Println("No pipelines found.")
-		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "NAME\tSTAGES\tDESCRIPTION\n")

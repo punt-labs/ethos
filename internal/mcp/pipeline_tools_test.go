@@ -120,7 +120,7 @@ func TestPipelineTool_List(t *testing.T) {
 		Warnings []string `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 1)
+	require.Len(t, got.Pipelines, 13, "the fixture and the built-in ones")
 	assert.Equal(t, "ship", got.Pipelines[0].Name)
 	assert.Equal(t, 2, got.Pipelines[0].Stages)
 	assert.Contains(t, got.Pipelines[0].Description, "Build then verify")
@@ -143,7 +143,7 @@ func TestPipelineTool_ListReportsBrokenPipeline(t *testing.T) {
 		Warnings  []string                `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 1, "the good pipeline still lists")
+	require.Len(t, got.Pipelines, 13, "the good and built-in pipelines still list")
 	require.Len(t, got.Warnings, 1, "the broken one is named, not dropped silently")
 	assert.Contains(t, got.Warnings[0], "broken")
 }
@@ -483,7 +483,7 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 
 	list, _ := callVia(t, c, "pipeline", map[string]any{"method": "list"})
 	summary, ctx := formatWire(t, "pipeline", "list", list)
-	assert.Equal(t, "1 pipeline", summary)
+	assert.Equal(t, "13 pipelines", summary)
 	assert.Contains(t, ctx, "ship")
 
 	show, _ := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
@@ -650,7 +650,7 @@ func TestPipelineTool_ListWhenAndEndsWith(t *testing.T) {
 		Pipelines []map[string]any `json:"pipelines"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 2)
+	require.Len(t, got.Pipelines, 14)
 	assert.Equal(t, "A bug whose cause is known", got.Pipelines[0]["when"])
 	assert.Equal(t, "A merged fix", got.Pipelines[0]["ends_with"])
 	assert.NotContains(t, got.Pipelines[1], "when")

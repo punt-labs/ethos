@@ -223,7 +223,7 @@ func TestPipelineHandler_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 2)
+	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -563,7 +563,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 2)
+	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -573,7 +573,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 	assert.Equal(t, 1, names["docs-test"])
 }
 
-func TestPipelineCLI_ListEmpty(t *testing.T) {
+func TestPipelineCLI_ListBuiltinsOnly(t *testing.T) {
 	if ethosBinary == "" {
 		t.Skip("ethos binary not built")
 	}
@@ -584,7 +584,7 @@ func TestPipelineCLI_ListEmpty(t *testing.T) {
 	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
-	assert.Contains(t, stdout, "No pipelines found.")
+	assert.Regexp(t, `(?m)^build +7 `, stdout)
 }
 
 // --- pipeline show ---
@@ -1165,17 +1165,16 @@ func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
 
 	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
 	require.NoError(t, err)
-	assert.Equal(t, "NAME    STAGES  DESCRIPTION\n"+
-		"guided  1       Guided pipeline\n"+
-		"                when: A bug whose cause is known\n"+
-		"                ends_with: A merged fix\n"+
-		"plain   1       Plain pipeline\n", stdout)
+	assert.Regexp(t, "guided +1 +Guided pipeline\n"+
+		" +when: A bug whose cause is known\n"+
+		" +ends_with: A merged fix\n"+
+		"plain +1 +Plain pipeline\n[a-z]", stdout)
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "list", "--json")
 	require.NoError(t, err)
 	var entries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	require.Len(t, entries, 2)
+	require.Len(t, entries, 14)
 	assert.Equal(t, "A bug whose cause is known", entries[0]["when"])
 	assert.Equal(t, "A merged fix", entries[0]["ends_with"])
 	assert.NotContains(t, entries[1], "when")
@@ -1189,7 +1188,7 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 
 	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
 	require.NoError(t, err)
-	assert.Equal(t, "NAME   STAGES  DESCRIPTION\nplain  1       Plain pipeline\n", stdout)
+	assert.Regexp(t, "\nplain +1 +Plain pipeline\n[a-z]", stdout, "no when or ends_with line under the row")
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain")
 	require.NoError(t, err)
@@ -1202,4 +1201,30 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, stdout, "when")
 	assert.NotContains(t, stdout, "ends_with")
+}
+
+// A host that upgraded the binary and never ran seed has every shipped
+// template and can instantiate one, its built-in mission types included.
+func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	root := filepath.Join(se.home, ".punt-labs", "ethos")
+	seedEvaluator(t, root)
+	// The fixture's stub implement type would shadow the built-in one.
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "archetypes")))
+
+	stdout, stderr, code := runCLI(t, se, "--json", "mission", "pipeline", "list")
+	require.Equal(t, 0, code, stderr)
+	var list []struct {
+		Name string `json:"name"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &list))
+	assert.Len(t, list, 12)
+
+	_, stderr, code = runCLI(t, se, "mission", "pipeline", "show", "build")
+	assert.Equal(t, 0, code, stderr)
+
+	_, stderr, code = runCLI(t, se, "mission", "pipeline", "instantiate", "build", "--dry-run",
+		"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
+	assert.Equal(t, 0, code, stderr)
 }

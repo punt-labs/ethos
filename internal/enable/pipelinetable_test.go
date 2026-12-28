@@ -17,6 +17,34 @@ import (
 
 const lastRow = "| A typo or a one-line fix | none: commit it without a pipeline |\n"
 
+// builtinGuide is the guide of a repository that carries no template: its
+// table rows are the built-in ones.
+func builtinGuide(t *testing.T) []byte {
+	t.Helper()
+	guide, err := guideFrom("", "", "")
+	require.NoError(t, err)
+	return guide
+}
+
+// withoutBuiltins drops the built-in templates' rows from a guide or a table,
+// leaving the rows the layers under test added.
+func withoutBuiltins(t *testing.T, table string) string {
+	t.Helper()
+	rows, err := pipelineRows("", "", "")
+	require.NoError(t, err)
+	for _, row := range strings.SplitAfter(rows, "\n") {
+		if row != "" {
+			table = strings.Replace(table, row, "", 1)
+		}
+	}
+	return table
+}
+
+// Every shipped template has a row with no template installed anywhere.
+func TestPipelineTableListsTheBuiltins(t *testing.T) {
+	assert.Len(t, tableNames(string(builtinGuide(t))), 12)
+}
+
 // builtEthos builds the CLI once per test into a temporary directory.
 func builtEthos(t *testing.T) string {
 	t.Helper()
@@ -122,7 +150,7 @@ func TestEnableDepositsPipelineTable(t *testing.T) {
 				"| A repo situation | `zeta` |\n" +
 				lastRow
 			got := readFile(t, filepath.Join(root, guide))
-			assert.Contains(t, got, want)
+			assert.Contains(t, withoutBuiltins(t, got), want)
 			assert.NotContains(t, got, "hidden global")
 			assert.ElementsMatch(t, listed, tableNames(got))
 
@@ -157,7 +185,7 @@ func TestPipelineRowsLayers(t *testing.T) {
 	require.NoError(t, err)
 	rows, err := pipelineRows(filepath.Join(root, ".punt-labs", "ethos"), bundleRoot, global)
 	require.NoError(t, err)
-	assert.Equal(t, "| A bundle situation | `bun` |\n", rows)
+	assert.Equal(t, "| A bundle situation | `bun` |\n", withoutBuiltins(t, rows))
 	assert.Empty(t, warnings)
 }
 
@@ -186,7 +214,7 @@ func TestProjectTableIsTheSameForEveryHome(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			first := deposit("alpha", config)
 			assert.Equal(t, first, deposit("beta", config))
-			assert.Equal(t, []string{"mine"}, tableNames(first))
+			assert.Equal(t, []string{"mine"}, tableNames(withoutBuiltins(t, first)))
 		})
 	}
 }
@@ -205,7 +233,7 @@ func TestLocalTableFollowsResolution(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte(config), 0o644))
 			writePipeline(t, filepath.Join(home, ".punt-labs", "ethos"), "installed", "when: Installed here\n")
 			runEthos(t, bin, home, root, "enable")
-			assert.Equal(t, want, tableNames(readFile(t, filepath.Join(root, localGuide))))
+			assert.Equal(t, want, tableNames(withoutBuiltins(t, readFile(t, filepath.Join(root, localGuide)))))
 		})
 	}
 }
@@ -331,8 +359,10 @@ func TestLinkedWorktreeTableReadsTheMainCheckout(t *testing.T) {
 			}
 			writePipeline(t, filepath.Join(wt, ".punt-labs", "ethos"), "branch-only", "when: Only on this branch\n")
 			runEthos(t, bin, home, wt, "enable", "--scope", tc.scope)
-			assert.Equal(t, []string{"main-only"}, tableNames(readFile(t, filepath.Join(wt, tc.guide))))
-			assert.Equal(t, []string{"main-only"}, listedNames(t, bin, home, wt))
+			assert.Equal(t, []string{"main-only"}, tableNames(withoutBuiltins(t, readFile(t, filepath.Join(wt, tc.guide)))))
+			listed := listedNames(t, bin, home, wt)
+			assert.Contains(t, listed, "main-only")
+			assert.NotContains(t, listed, "branch-only")
 		})
 	}
 }
@@ -352,7 +382,7 @@ func TestProjectGuideIsWhatRefreshWrites(t *testing.T) {
 	want, err := ProjectGuide(root)
 	require.NoError(t, err)
 	assert.Equal(t, string(want), readFile(t, filepath.Join(root, guideRel)))
-	assert.Equal(t, []string{"mine"}, tableNames(string(want)))
+	assert.Equal(t, []string{"mine"}, tableNames(withoutBuiltins(t, string(want))))
 
 	writePipeline(t, filepath.Join(root, ".punt-labs", "ethos"), "added", "when: Added since\n")
 	stale, err := ProjectGuide(root)
@@ -376,7 +406,7 @@ func TestProjectGuideNeedsNoHome(t *testing.T) {
 			t.Setenv("USERPROFILE", home)
 			got, err := ProjectGuide(root)
 			require.NoError(t, err)
-			assert.Equal(t, []string{"mine"}, tableNames(string(got)))
+			assert.Equal(t, []string{"mine"}, tableNames(withoutBuiltins(t, string(got))))
 			from, err := ProjectGuideFrom(filepath.Join(root, ".punt-labs", "ethos"), "")
 			require.NoError(t, err)
 			assert.Equal(t, string(got), string(from))

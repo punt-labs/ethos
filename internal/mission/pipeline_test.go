@@ -7,11 +7,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/seed"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
 func writePipelineFile(t *testing.T, dir, name, content string) {
@@ -323,7 +325,7 @@ func TestPipelineStore_List(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewPipelineStore(repo, global)
-			got, err := s.List()
+			got, err := listSeeded(s)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -410,7 +412,7 @@ func TestPipelineStore_EmptyRepoRoot(t *testing.T) {
 		t.Errorf("Name = %q, want standard", p.Name)
 	}
 
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -438,7 +440,7 @@ func TestPipelineStore_NonYAMLIgnored(t *testing.T) {
 	writePipelineFile(t, global, "standard", standardPipelineYAML)
 
 	s := NewPipelineStore("", global)
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -525,7 +527,7 @@ func TestPipelineStoreWithBundle_ListMergesThreeLayers(t *testing.T) {
 	writePipelineFile(t, global, "sprint", sprintPipelineYAML)
 
 	s := NewPipelineStoreWithBundle(repo, bundle, global)
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -1575,6 +1577,36 @@ func TestPipelineStore_RefusedNameIsNotReportedNotFound(t *testing.T) {
 	}
 }
 
+// listSeeded is List without the built-in names, which every store adds
+// after its layers. No fixture here reuses a built-in name.
+func listSeeded(s *PipelineStore) ([]string, error) {
+	names, err := s.List()
+	return slices.DeleteFunc(names, func(n string) bool {
+		_, err := fs.Stat(sidecar.Pipelines, builtinPipeline(n))
+		return err == nil
+	}), err
+}
+
+// A store with no layer at all lists the built-in templates, and loads each.
+func TestPipelineStore_Builtins(t *testing.T) {
+	s := NewPipelineStore("", "")
+	names, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 12 {
+		t.Fatalf("List() = %v, want the twelve built-in templates", names)
+	}
+	for _, n := range names {
+		if !s.Exists(n) {
+			t.Errorf("Exists(%q) = false", n)
+		}
+		if _, err := s.Load(n); err != nil {
+			t.Errorf("Load(%q): %v", n, err)
+		}
+	}
+}
+
 // Whatever List prints, Load must be able to show.
 func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	global := t.TempDir()
@@ -1583,7 +1615,7 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	writePipelineFile(t, global, "plain", fmt.Sprintf(underscoredPipelineYAML, "plain"))
 	s := NewPipelineStore("", global)
 
-	names, err := s.List()
+	names, err := listSeeded(s)
 	if err != nil {
 		t.Fatal(err)
 	}

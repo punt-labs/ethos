@@ -32,11 +32,10 @@ var errRepoConfig = errors.New("reading the repository configuration")
 
 // renderGuide returns Guide with its table filled from the when lines of the
 // pipelines the repository at storeRoot carries: its own, then its active
-// bundle's. With machine set, the personal guide, it adds the global layer of
+// bundle's, then those built into this binary. With machine set, the personal guide, it adds the global layer of
 // this machine unless the repository resolves repo-only. Without it the home
 // directory is never asked for: a project guide is tracked and must not differ
-// between machines. Templates built into this binary are not listed, because
-// instantiate cannot find them until `ethos seed` installs them.
+// between machines.
 //
 // The configuration, a layer or a template that cannot be read is an error
 // naming it: a table built from what is left would drop rows. The exception is
@@ -73,7 +72,7 @@ func ProjectGuide(repoRoot string) ([]byte, error) {
 // ProjectGuideFrom is ProjectGuide for a caller that has already resolved the
 // repository: repoEthosRoot is its .punt-labs/ethos directory and bundleRoot
 // the directory of the active bundle it carries, or "" for none. It reads only
-// the pipeline files under the two.
+// the pipeline files under the two and the built-in ones.
 func ProjectGuideFrom(repoEthosRoot, bundleRoot string) ([]byte, error) {
 	return guideFrom(repoEthosRoot, bundleRoot, "")
 }
