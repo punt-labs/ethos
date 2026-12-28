@@ -283,6 +283,24 @@ func TestRenameGuard(t *testing.T) {
 	}
 }
 
+// A path outside the module is an error: after a major version bump every base
+// package would otherwise read as removed.
+func TestProfilePathOutsideModuleFails(t *testing.T) {
+	good := profile([3]any{"internal/a/a.go", 10, true})
+	bad := strings.Replace(good, "/v4/", "/v3/", 1)
+	for _, tc := range []struct{ name, head, base, want string }{
+		{"head", bad, good, "head profile"},
+		{"merge base", good, bad, "base profile"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out := compare(t, tc.head, tc.base, false)
+			if code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "ethos/v3/internal/a/a.go is outside module") {
+				t.Fatalf("exit %d, want %q; output:\n%s", code, tc.want, out)
+			}
+		})
+	}
+}
+
 // -root must be this module's checkout: both modes read the tree there, and a
 // wrong one would show packages as removed or autorepair as untested.
 func TestRootMustBeThisModule(t *testing.T) {
@@ -361,5 +379,30 @@ func TestFloorAndBaseCompareThePrintedFigure(t *testing.T) {
 	prof := profile([3]any{"internal/autorepair/e.go", 2024, true}, [3]any{"internal/autorepair/f.go", 476, false})
 	if code, out := compare(t, prof, prof, true); code != 0 {
 		t.Fatalf("80.96%%, displayed as 81.0%%, must satisfy the floor: %s", out)
+	}
+}
+
+// A package of declarations only has no statements, and counts as covered.
+func TestPackageWithoutStatements(t *testing.T) {
+	prof := profile([3]any{"internal/a/a.go", 10, true}, [3]any{"internal/types/a.go", 0, false})
+	if code, out := compare(t, prof, prof, false); code != 0 || !strings.Contains(out, "internal/types                                  100.0%") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+func TestBadFlagsAreUsageErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-no-such-flag"}, "flag provided but not defined"},
+		{[]string{"-autorepair-floor-only", "-base-profile", "b"}, "does not accept a base"},
+		{[]string{"-autorepair-floor-only", "-merge"}, "does not accept a base"},
+		{[]string{"-autorepair-floor-only", "extra"}, "does not accept a base"},
+	} {
+		var out bytes.Buffer
+		if code := run(tc.args, &out, &out); code != 2 || !strings.Contains(out.String(), tc.want) {
+			t.Errorf("%v: exit %d, want %q: %s", tc.args, code, tc.want, &out)
+		}
 	}
 }
