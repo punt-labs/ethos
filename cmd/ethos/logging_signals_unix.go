@@ -34,7 +34,6 @@ func (w *terminationWatcher) Start(finish func(int, error)) {
 		select {
 		case received := <-w.signals:
 			code := 128 + int(received.(syscall.Signal))
-			logServerTermination()
 			finish(code, nil)
 			signal.Stop(w.signals)
 			if err := syscall.Kill(os.Getpid(), received.(syscall.Signal)); err != nil {
