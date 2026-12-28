@@ -125,7 +125,10 @@ stage's worker and evaluator must differ. --context, --ticket and
 --budget-minutes apply to every stage; --context is added after the
 stage's own context.
 
-Use --json for machine-readable output.`,
+Use --json for machine-readable output.
+
+Example (check the seven stages of build, creating nothing):
+  ethos pipeline start build --leader <leader> --worker <worker> --evaluator <evaluator> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runPipelineStart(args[0])

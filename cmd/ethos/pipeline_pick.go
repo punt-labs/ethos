@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"strings"
 	"text/tabwriter"
 
 	"github.com/punt-labs/ethos/v4/internal/enable"
@@ -25,7 +24,7 @@ Use --json for an array of {"when", "pipeline"} objects.
 
 Example:
   ethos pipeline pick
-  ethos pipeline start <name> --leader <handle> --dry-run`,
+  ethos pipeline start build --leader <leader> --worker <worker> --evaluator <evaluator> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runPipelinePick()
@@ -48,8 +47,7 @@ func runPipelinePick() error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "SITUATION\tPIPELINE\n")
 	for _, r := range rows {
-		// A when line may be folded YAML; one row is one line.
-		fmt.Fprintf(tw, "%s\t%s\n", strings.Join(strings.Fields(r.When), " "), r.Pipeline)
+		fmt.Fprintf(tw, "%s\t%s\n", r.When, r.Pipeline)
 	}
 	return tw.Flush()
 }

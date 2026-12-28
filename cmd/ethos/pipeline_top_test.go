@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,6 +50,7 @@ func TestCLI_PipelineCommandsAreTopLevel(t *testing.T) {
 	for _, args := range [][]string{
 		{"mission", "pipeline", "list"},
 		{"mission", "pipeline", "show", "build"},
+		{"mission", "pipeline", "instantiate", "build"},
 		{"pipeline", "instantiate", "build"},
 	} {
 		stdout, stderr, code = runCLI(t, se, args...)
@@ -93,4 +95,66 @@ func TestCLI_PipelinePickRefusesABrokenTemplate(t *testing.T) {
 	assert.Equal(t, 1, code, "pick: %s", stdout)
 	assert.Contains(t, stderr, "pipeline pick:")
 	assert.Contains(t, stderr, "broken")
+}
+
+// Every start command printed in the help runs as pasted, once its
+// placeholder handles are real ones.
+func TestCLI_PipelineHelpExamplesRun(t *testing.T) {
+	se := pipelineTopEnv(t)
+	handles := strings.NewReplacer("<leader>", "claude", "<worker>", "bwk",
+		"<evaluator>", "djb")
+
+	for _, command := range []string{"pick", "start"} {
+		help, stderr, code := runCLI(t, se, "pipeline", command, "--help")
+		require.Equal(t, 0, code, "%s --help: %s", command, stderr)
+		var examples []string
+		for _, line := range strings.Split(help, "\n") {
+			if line = strings.TrimSpace(line); strings.HasPrefix(line, "ethos pipeline start ") &&
+				!strings.HasSuffix(line, "[flags]") {
+				examples = append(examples, line)
+			}
+		}
+		require.NotEmpty(t, examples, "%s --help has no start example", command)
+		for _, example := range examples {
+			args := strings.Fields(handles.Replace(example))[1:]
+			if !strings.Contains(example, "--dry-run") {
+				args = append(args, "--dry-run")
+			}
+			_, stderr, code := runCLI(t, se, args...)
+			assert.Equal(t, 0, code, "%s --help: %q: %s", command, example, stderr)
+		}
+	}
+}
+
+// A folded when in YAML prints as one row on one line.
+func TestCLI_PipelinePickFoldsAMultiLineWhen(t *testing.T) {
+	se := pipelineTopEnv(t)
+	require.NoError(t, os.WriteFile(
+		filepath.Join(se.repo, ".punt-labs", "ethos", "pipelines", "folded.yaml"),
+		[]byte("name: folded\nwhen: >\n  The first line of the situation\n\n  and the second line\n"+
+			"stages:\n  - name: only\n    archetype: implement\n"), 0o600))
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "pick")
+	require.Equal(t, 0, code, "pick: %s", stderr)
+	assert.Regexp(t, `(?m)^The first line of the situation and the second line +folded$`, stdout)
+}
+
+// Under resolution: repo-only, pick does not read the home store's templates.
+func TestCLI_PipelinePickRepoOnlySkipsTheHomeStore(t *testing.T) {
+	se := pipelineTopEnv(t)
+	home := filepath.Join(se.home, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(home, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(home, "machine.yaml"),
+		[]byte("name: machine\nwhen: Only on this machine\nstages:\n  - name: only\n    archetype: implement\n"), 0o600))
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "pick")
+	require.Equal(t, 0, code, "pick: %s", stderr)
+	require.Contains(t, stdout, "Only on this machine", "the home template must be visible without repo-only")
+
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("resolution: repo-only\n"), 0o600))
+	stdout, stderr, code = runCLI(t, se, "pipeline", "pick")
+	require.Equal(t, 0, code, "pick repo-only: %s", stderr)
+	assert.Contains(t, stdout, "diagnose")
+	assert.NotContains(t, stdout, "Only on this machine")
 }
