@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -138,6 +139,20 @@ func TestHiddenKeptCommands(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, c.Hidden, "%v must be hidden from help", args)
 	}
+}
+
+// TestNoCommandAnswersToUI walks the whole command tree: the dashboard must not
+// come back under a parent, as a name or as an alias.
+func TestNoCommandAnswersToUI(t *testing.T) {
+	var walk func(*cobra.Command)
+	walk = func(c *cobra.Command) {
+		assert.NotEqual(t, "ui", c.Name(), "%s is named ui", c.CommandPath())
+		assert.NotContains(t, c.Aliases, "ui", "%s is aliased ui", c.CommandPath())
+		for _, child := range c.Commands() {
+			walk(child)
+		}
+	}
+	walk(rootCmd)
 }
 
 func TestVendorHasNoPartialSnapshotFlags(t *testing.T) {
