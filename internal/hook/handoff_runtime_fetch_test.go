@@ -19,6 +19,13 @@ func TestCheckHandoffRuntimeAddress(t *testing.T) {
 		// Some local proxies answer DNS from 198.18.0.0/15, so refusing it
 		// breaks them.
 		{"benchmarking range used by local proxies", "198.18.0.1", true},
+		// Documentation ranges are not routed, so refusing them stops no attack.
+		// The filter refuses addresses that reach a private or translated host.
+		{"documentation TEST-NET-1", "192.0.2.1", true},
+		{"documentation TEST-NET-2", "198.51.100.1", true},
+		{"documentation TEST-NET-3", "203.0.113.1", true},
+		{"documentation IPv6", "2001:db8::1", true},
+		{"documentation IPv6 3fff", "3fff::1", true},
 
 		{"loopback", "127.0.0.1", false},
 		{"private", "10.0.0.1", false},
@@ -34,17 +41,12 @@ func TestCheckHandoffRuntimeAddress(t *testing.T) {
 		{"IETF protocol assignments", "192.0.0.1", false},
 		{"reserved class E", "240.0.0.1", false},
 		{"this network", "0.1.2.3", false},
-		{"documentation TEST-NET-1", "192.0.2.1", false},
-		{"documentation TEST-NET-2", "198.51.100.1", false},
-		{"documentation TEST-NET-3", "203.0.113.1", false},
-		{"documentation IPv6", "2001:db8::1", false},
 		{"IPv6 loopback", "::1", false},
 		{"IPv6 unspecified", "::", false},
 		{"IPv4-compatible private", "::10.0.0.1", false},
 		{"IPv4-compatible low address", "::a00:1", false},
 		{"discard-only", "100::1", false},
 		{"6to4 relay anycast", "192.88.99.1", false},
-		{"documentation IPv6 3fff", "3fff::1", false},
 		{"SRv6 SIDs", "5f00::1", false},
 	}
 	for _, tt := range tests {
