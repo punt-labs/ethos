@@ -5,10 +5,14 @@ description: The mission contract that pins leader, worker, evaluator, write set
 tags: [mission, contract, lifecycle, results, reflections, abandon, z-spec]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-f322ddb1aa3530420a0824e7
     resource: repo://docs/spec-mission-lifecycle.tex
+  - id: openwiki-source-43ebe5838b36b3141b114a55
+    resource: repo://internal/mission/dispatch.go
+  - id: openwiki-source-668e9014cb2707536d15360f
+    resource: repo://internal/mission/id.go
   - id: openwiki-source-4ecf76922515c67f39cd1606
     resource: repo://internal/mission/mission.go
   - id: openwiki-source-869085f10872bb3e33fbb718
@@ -23,7 +27,7 @@ sources:
     resource: repo://internal/mission/store.go
   - id: openwiki-source-d43836e6c22007a9e8ed3a91
     resource: repo://internal/mission/validate.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Mission contracts and lifecycle
@@ -31,8 +35,8 @@ generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
 A mission is one delegated unit of work. Its contract
 (`internal/mission/mission.go`) is the trust boundary: it is validated when
 parsed and on every load, stored under a per-mission lock, and every change
-appends an event to an append-only log. `ethos mission dispatch` or
-`mission create` writes the contract; a separate agent spawn does the work.
+appends an event to an append-only log. `ethos mission dispatch`, `mission create` or a pipeline
+start writes the contract; a separate agent spawn does the work.
 
 ## Contract fields
 
@@ -47,27 +51,57 @@ appends an event to an append-only log. `ethos mission dispatch` or
 | `extract_into` | directories where the worker may create new files but not modify existing ones (DES-052) |
 | `tools` | tools the worker may use |
 | `success_criteria` | at least one non-empty criterion |
-| `budget` | `rounds` (1–10) and `reflection_after_each` |
+| `budget` | `rounds` (1–10), `reflection_after_each`, and an optional `minutes` time box that is shown by `mission show` and never enforced |
 | `current_round` | 1-based round the worker is in |
 | `round_decisions` | the accepted decision for each round; shared workflow authority |
-| `pipeline`, `depends_on` | pipeline grouping and ordering; `depends_on` is advisory and not enforced by the store |
+| `pipeline`, `depends_on` | the pipeline run the mission belongs to, and the missions it waits on; `depends_on` is advisory once stored and not enforced by the store |
 | `preconditions`, `strict_preconditions` | files that must have been read before a non-Read tool call (DES-054); unevaluable predicates block by default |
 | `delegations` | spawn patterns whose child agents inherit this contract |
 | `write_set_released_at` | set by force-release so the write set stops blocking new missions while staying on record |
 
 ## Validation
 
-`Contract.Validate` applies 20 numbered rules on create, update and every
+`Contract.Validate` applies 21 numbered rules on create, update and every
 read. Before the numbered rules it validates the inline `round_decisions`
-block, a check the code comment's count of 20 does not include. Among them: the ID pattern; the status set; `closed_at` empty exactly
+block, a check the code comment's count of 21 does not include. Among them: the ID pattern; the status set; `closed_at` empty exactly
 when the status is `open`; non-empty leader, worker and evaluator without
 control characters; a non-empty write set whose entries are relative, have no
 `..` segment and no control characters; `budget.rounds` in 1–10;
-`current_round` in 1–`budget.rounds`; `extract_into` entries must be
+`current_round` in 1–`budget.rounds`; `budget.minutes` not negative;
+`extract_into` entries must be
 directories, not files with code extensions; preconditions need a message;
-spawn patterns must compile as anchored regular expressions. An archetype may
-allow an empty write set. Validation does not check that handles name real
+spawn patterns must compile as anchored regular expressions. A mission type
+may allow an empty write set. Validation does not check that handles name real
 identities.
+
+## Dispatch
+
+`mission.Dispatch` (`internal/mission/dispatch.go`) builds a contract from a
+`DispatchSpec`, a flag-sized description: worker, evaluator, write set,
+criteria, and optionally context, type (default `implement`), ticket, rounds
+(default 2), `budget_minutes`, a `pipeline` run ID and `depends_on`. The CLI
+flags and the MCP `dispatch` method both fill one in, so the two mint the
+same contract from the same input. The contract then goes through the same
+creation path as `mission create`: evaluator pinning, the write-set overlap
+check and mission-type validation.
+
+A dispatch may join an existing pipeline run, for example to replace a stage
+that has not started. Before any ID is allocated, `checkJoins` refuses a
+`pipeline` ID no stored mission carries and a `depends_on` that names a
+mission that does not exist. The run ID matters because a mission with a
+run's ID does not conflict with that run's open missions, so a typo must not
+borrow the exemption.
+
+## Identifiers in paths
+
+A mission ID must match `m-YYYY-MM-DD-NNN` exactly, a delegation ID must be
+one plain name, and a session ID one file-name-safe token
+(`internal/mission/paths.go`). Every path builder checks the ID it is given:
+`pathSetFor` returns an error set for a malformed mission ID, and builders
+that cannot return an error substitute the segment `_invalid`, which no valid
+ID equals. Every writer refuses a malformed ID before touching the
+filesystem. A namespace issues at most 999 IDs in one UTC day;
+`CheckIDCapacityAt` lets a caller that needs several refuse up front.
 
 ## Storage
 

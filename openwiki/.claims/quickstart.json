@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8cd3b3ddcee62253ccb488c90c367199eb4cd1acb672c554dbb8ee7354d4dcb8",
+  "pageVersion": "sha256:d1fc69477694ca0032a2dc649d20fc133b38fd92403b4e23bdc29cffcb413e47",
   "claims": [
     {
       "id": "claim_4832e7df7b944d52a3e6fb0470996108",
-      "statement": "Ethos is a local single Go binary that is a CLI, an MCP server and a Claude Code plugin, giving agents identities and roles, running delegated work under mission contracts that limit changed files, and logging every tool call, with no server or cloud service.",
+      "statement": "Ethos is one Go binary with a command line, an MCP server and a Claude Code plugin that gives each agent a named identity and role, runs each piece of delegated work under a written contract a second agent reviews, logs every tool call linked to the commits it produced, and runs entirely on the user's machine.",
       "evidence": [
         {
-          "resource": "repo://README.md#L10-L19",
-          "version": "repo-lines-v1:sha256:df5d764c2894b680209c3352098a9247ceb31765f50ba029dcab04f72e15f3c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYWExMDM2ZGIyY2MyNGYxYjRhZDAwOWUwM2QwZDk3YjQzZDYzNmU4NTA2YTdmZmExYzE4YjllZDdjNjdhZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMDJhNGRkNWZlOTBkOWEzYWQ0ODgzZjQyNmM0ZTE5MGU5Y2NmY2ZiZTJiYTkwYTJhNzgwZDYzNTM1YzRlNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYTMxN2FmZWJkMGNkYzllOWNjNDAwNDk1MjIwYWYyMWIwYjQ5NTU5OGQ1NjQ3MzhkZWEzMzNlNjI2YmNjZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYjg4ZDlmNzA1ZTc3NjI1ZGY5NjhlMDRjOTg2MTQ4ZTkzNTVjZDZiODhjMjk4Mjk1NzFhOGZjNzNlZGY5ZGUifQ"
+          "resource": "repo://README.md#L10-L15",
+          "version": "repo-lines-v1:sha256:59f922111ea1f5743bf4ed605c6efeaa43bfde3626ae435a106af591dd893074:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRkNmE4YjZiY2I2ODZjNDE3NDkwNTRmNTliNzA1NjI4YmI5MDExMDFkZTQ4NjIzZTEzMzI4N2ZiMmQ2YjVhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTI2YWZhYTIxM2VlZWM2NGIzZTc1OTI1YzA2MTBjNzgxODNlNDQzZjg1M2M5NTk4MmFlMjczNTQxNjUzZmI0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDJhMzE3YWZlYmQwY2RjOWU5Y2M0MDA0OTUyMjBhZjIxYjBiNDk1NTk4ZDU2NDczOGRlYTMzM2U2MjZiY2NkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQwMjQ4ZjZhMmI2NDY5MWJhODlhNzE2Njc0YzljM2Y5NTBiOGRhMWUwYmUwOWNhYzA2MTAzY2M2OTY3OWRhZCJ9"
         }
       ]
     },
@@ -17,7 +17,7 @@
       "statement": "Other tools integrate with ethos via its CLI, MCP, or its filesystem state, not as a Go library API.",
       "evidence": [
         {
-          "resource": "repo://docs/development.md#L328-L330",
+          "resource": "repo://docs/development.md#L357-L359",
           "version": "repo-lines-v1:sha256:9b5409a5ae39aa1ee665bed9f940ba8a558c6013986871eeb0c8a3602ebb110e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNiYjRjN2ViZWMxYmNkM2IzNjIyNDg4MGJlNTE2MjdhYTY4Yjc0MGUzNGY1ZGE0ZWRiZmM1NTczNzU4ZGVkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjUwZDdiYTc5YzJmYzMyN2ViNWY5N2RkMGM2MzZjMGQyYWMyMmRjNDJiYTRlYTQxMTFlOTQzZTI0NTEyOGE2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNjNjMxMmVlNzZlOTk4OTk2ODliOWVhN2U4NTRhOWI0OWU2MzZjZDU3ZDhiZjRiZGM5ZTVmNjA5MzRiZmMwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGUzYzBmYTIxZjkyZTRkYjI0YzNiYjg1YmQ1NThmODM0MGMzMjM3NTMxMWI1ZWU3MzE0YjNjMDNiNzVmODBmYyJ9"
         }
       ]
@@ -44,21 +44,43 @@
     },
     {
       "id": "claim_e3ea7ee91b6142f1abd04a7f01b2db29",
-      "statement": "--json is a root persistent flag every command accepts, but seed, serve and ui never read it and completion prints a shell script, while mission commands honour it.",
+      "statement": "--json is a root persistent flag every command accepts, but seed and serve never read it and completion prints a shell script, while mission and pipeline commands honour it.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/root.go#L21-L49",
-          "version": "repo-lines-v1:sha256:a6d8cb80ebeafbb9f6b2b9d22bbd39962688eed5b4c74958b9fc2a27bca1439c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNWYyZWM2ZjNmYjE5MGZmNTJiYzA1ZmQ0MDM1ODQ5MThkZjRmNjY3MmQ0OGI2Nzk1Mzk0ZmIxZWFhYjcyMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYzg5MzhkMzY5ZGU0ODFiNTUxNTg0MWU0ZGU1ZDgxZDY3NDk1MzIwYzQ5NWFjOGI3NWY2YWZiNTE1NjdhMjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllY2Q4ZTM2YjlkNzBjODM1Nzc0ZjFhNWQ1Mjg0MmQ2ZWM2ZDY0ZTQyMTA1MTlhNzRjNDZiM2RmNzJkYTdlMjQifQ"
+          "resource": "repo://cmd/ethos/pipeline.go#L53-L77",
+          "version": "repo-lines-v1:sha256:05b6298aded76ac7dd888de7b2ebe07dca900ec93d733360a9570655d24c37f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmZWE5NTk2OTBhYWY2ZmVlMjMyNzdhMzY5ODlhNmQwZmY4OTc0OWI0NmM1OGNlY2UwMzEwYzc4NWZhY2FjMjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZmU1ODg3YTRkYWUzMGE0NDk5MWE3YjY5YjkzYWQzNzZmNWY1MTk4MmEwOWZkNDFiMjhhYWQ2Zjg2YTY4NmQifQ"
         },
         {
-          "resource": "repo://cmd/ethos/seed.go#L133-L177",
-          "version": "repo-lines-v1:sha256:5bed4addded2462f5f97673eab0136c704b4c6a8a488ea30836be895b34eebd2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZTNmNzk0N2MxMDRkMWU1OWVlMTE4MGIwNTU1ODU0MmY3YTc3NDRjMDg0M2U1YmY5NjIyZTY5YWZkNmJiYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMGQwNzBhODBkN2UxMzVmYTEyOGYxYzZmNmFmODY4MDM2NTg4OTlhYmZjZTEzYWQxZDdkNGRlYjI1NzhkMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NzBmOTcwNjNhMjBkMGE4NmY4ZjdjZTExMDk2OGM4N2IwY2RkYTg3NzNiOTc2ODZmN2ZmOWU1ZTkxMDJlMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlMDNlODQzNDljMTZmNWRlZDAyNzk1OTNkYmY5YmM0Mjc0MTNmY2E0NTY1NWQ5ZDMxMjRmZTNjYTQxYWFiY2QifQ"
+          "resource": "repo://cmd/ethos/root.go#L21-L50",
+          "version": "repo-lines-v1:sha256:c42c8402bfa8f6545e615059173dd4727b38827fb645396692a7e177caa497d1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMThmNTU1N2JkZjgxMjdiMDkzMzg4YmFmYzIyMWI1NWUzODg3N2FlM2NlNmFhNTE4ZTdjNjNkMGM2NDY0MGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYzg5MzhkMzY5ZGU0ODFiNTUxNTg0MWU0ZGU1ZDgxZDY3NDk1MzIwYzQ5NWFjOGI3NWY2YWZiNTE1NjdhMjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0ZWI5ZWMyMDQ2NDkxNGZlZjY5ZDkwMjJkMzg1MzRmMTUzY2EzNDE1ZDM1NTEwMGU2NzAyNGZjOTlmNDE5YzIifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/seed.go",
+          "version": "repo-file-v1:sha256:7bdfa238afac5632eff302d3f502ef5fb33458be867e62fb65ba03d5f8ea4c25"
+        }
+      ]
+    },
+    {
+      "id": "claim_9cc6d2646bd5412c8bb01700a5114c6b",
+      "statement": "The mission, pipeline and provenance commands all belong to the CLI's Mission command group.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/mission.go#L214-L217",
+          "version": "repo-lines-v1:sha256:44ff0907ea16af63b608780220793cd7c2aa733be27acd955e0dc639a4961e11:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZmNjZkZjJmZjVhOTg1ZGI4MDk3MDdkMTUyN2FkODA1Njc4MTI1ZGU0NTg3OTIzNjVjNjRhMmRlNDQ3NDAzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ5ODAyMDJjNzI1OTBiOTU1NGZkMmQ2MjI2NmQ0NTY2OTJiZjJhNzdkOTc3MjdjYzIyY2NhMmRjMTE1NDUzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDk5ZjJjNjA5MDA4NzEwZGM2MmJmYzA3YjBlYjBjMDFmMTEyNzAyZWVhY2UzYTgyNDQ1ODU4ZDJjYWM4NDc3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzE2YzMxNjhjMjkwNmY5ZTMyOWVmNjA1N2I0OTAwMzA2OWI1MGIwNzkyMDMyNzFlOGUyOWE5MDcyYmU0MTU2NSJ9"
+        },
+        {
+          "resource": "repo://cmd/ethos/pipeline.go#L45-L50",
+          "version": "repo-lines-v1:sha256:8a6abc146d42cd928266b7fd8b457d5a117dc368c08dd140268d2e36047dbe0f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDNjNjc3YjI3YmMyNDZmNmQ4YWZlZTNmNjc0YmU1MDRiMmE4YzM2NjVlZjBkYzVhN2RmNjhhODQyYTI1NzhhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTIxN2VmNzQ2NTUyZmM3MzMzZjllOTc1MDAyNWU1Njc2OWZlZjIxMTk1N2JiNWM5NzlkZGJkM2VlMjc3ZDJjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGM5ODI2NmRmYzc5MmM1YTM2NjA5ODkxMGU5ZDQxZTQ5Y2UyMjZiNWY0NDhjZGYzY2YyYzhmNzI4OWNjZWEzZCJ9"
+        },
+        {
+          "resource": "repo://cmd/ethos/provenance.go#L16-L18",
+          "version": "repo-lines-v1:sha256:9d29017f80de31135cbe44a8d199139a68c8e5bab448a677aaa8e83a7dad3a2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZjZDE4YzNjZTZkYzhmMWJjZWRhNzljNDY4ZGFlODBiYWMxMTdhYTY2MTJmNjQ2ZjUxNjBhMjlhZDhlYWE5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmNjAwYzU1OWZmZmNlZGExYjRiZGNiNDE5M2EzZWUxOTQ0M2I0MWZkNzRmNTRhNjdjYTBlZDEwOGFkMWUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkzMzQ4ODc2N2Q0MmM4MzBlODc4YzNjOTRkYzVlZmQzNWRjOTMzMTIxMjI3YTJlNTY4NzUxZGZmYmNjYzI4NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmQ0MzhmMTRmN2JmZTFmNjk0YzM4OWMxNjNmMTI1NmJiMDBkYTg3OWI3NzE3NjNlNDFmYmZhYjZjM2ZkMjJlOSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }

@@ -5,7 +5,7 @@ description: What the PreToolUse hook enforces for missions — Agent-spawn disp
 tags: [mission, write-set, verifier, pretooluse, mcpclass, des-069, des-054]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-c26f7863a139cbc7a08f32a0
     resource: repo://cmd/validate-content/mcp_classification.go
@@ -21,7 +21,7 @@ sources:
     resource: repo://internal/mcpclass/mcpclass.go
   - id: openwiki-source-e55949c16525eaa1d839ce88
     resource: repo://internal/mission/delegation.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Write-set and verifier enforcement
@@ -125,9 +125,17 @@ of their name, into three sets:
 
 | Set | Examples | Verifier spawn |
 |---|---|---|
-| `ReadOnly` | `quarry__find`, `quarry__show`, `zspec__browse` | allowed |
+| `ReadOnly` | `quarry__find`, `quarry__show`, `zspec__browse`, `self__status` | allowed |
 | `WritesOutsideRepo` | `quarry__remember`, `self__session`, `tty__plan` | allowed; cannot touch repository files |
-| `WritesInRepo` | `self__identity` (method `create` only), `zspec__check`, `zspec__test` | denied |
+| `WritesInRepo` | `self__identity` (method `create` only), `self__mission`, `self__pipeline`, `self__enablement`, `zspec__check`, `zspec__test` | denied |
+
+Of the ethos server's own tools, only `status` and `session` are allowed in
+a verifier spawn, plus the read methods of `identity`. Every other ethos
+tool is in `WritesInRepo`: `mission`, `pipeline`, `adr`, `talent`,
+`personality`, `writing_style`, `role`, `team`, `ext`, `vendor`,
+`enablement` and `doctor`. A tool whose read methods share its name with a
+write method is denied whole. `doctor` is there because its hook probe
+executes the checkout's installed git hooks, which are repository code.
 
 Each entry records the source location that justifies its classification.
 `mcpclass.DenyReason` denies an `mcp__` tool that is in `WritesInRepo` or in

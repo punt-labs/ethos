@@ -5,12 +5,14 @@ description: How ethos is built — one Go binary reached through a CLI, a stdio
 tags: [architecture, cli, mcp, hooks, plugin, packages]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-f5f9e0f70b695c3010a39564
     resource: repo://cmd/ethos/hook.go
   - id: openwiki-source-ad218db1ae0e9357829c0aa1
     resource: repo://cmd/ethos/main.go
+  - id: openwiki-source-883832273bc60685333fdfdb
+    resource: repo://cmd/ethos/serve_instructions.go
   - id: openwiki-source-f47a285494a2732f0960f8d8
     resource: repo://cmd/ethos/serve.go
   - id: openwiki-source-44648b4bdfb46f41414b914b
@@ -19,9 +21,11 @@ sources:
     resource: repo://internal/mcp/tools.go
   - id: openwiki-source-983ee1e3d7bec6683235a129
     resource: repo://plugin/.claude-plugin/plugin.json
+  - id: openwiki-source-397e0f2a43dbd2bbd39358d0
+    resource: repo://plugin/hooks/hooks.json
   - id: openwiki-source-12548b8b50cd343fe2724e86
     resource: repo://plugin/hooks/session-start.sh
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Architecture overview
@@ -48,8 +52,9 @@ ethos's files directly (see `docs/development.md`, "Design Invariants").
 1. `hook.RunHandoffSandbox()` and `startLogging()`.
 2. `dormantHook(os.Args[1:])`: if the command is an `ethos hook …` subcommand
    and the current checkout does not have ethos enabled, the process exits 0
-   without running the handler. Help, `--probe` and `stdin-watchdog` are never
-   short-circuited.
+   without running the handler. Help, `--probe`, `stdin-watchdog` and
+   `feature-use` are never short-circuited; `feature-use` only counts usage,
+   and `/ethos:enable` is typed where ethos is off.
 3. `unknownGroupCommand` turns a stray word after a command group into a usage
    error, because cobra would otherwise print help and exit 0.
 4. `rootCmd.Execute()`. The root command's `PersistentPreRunE` is
@@ -60,7 +65,8 @@ cobra usage errors exit 2; other errors exit 1; `silentError` exits non-zero
 without printing a second message because the command already reported.
 
 Commands are grouped for help output into Identity, Attributes, Session,
-Mission and Admin (`cmd/ethos/root.go`).
+Mission and Admin (`cmd/ethos/root.go`). `pipeline` and `provenance` are
+top-level commands in the Mission group.
 
 ### MCP server
 
@@ -74,9 +80,17 @@ from the global store only. Two exceptions refuse reads too: the `identity`
 and `adr` tools refuse every method, and a bundle or policy configuration
 that cannot be honoured makes every guarded method refuse.
 
+The server sends instructions at initialize (`serve_instructions.go`),
+because clients such as Claude Code defer MCP tools to their names and the
+instructions are where an agent learns why to use them. The text depends on
+the checkout: on, off for lack of a marker, off by a personal disable, off by
+a committed opt-out, store unusable, or enablement unreadable. It is fixed
+when the server starts, so it ends by pointing at the `status` tool.
+
 `Handler.RegisterTools` registers enablement, identity, ext, session, doctor
-and the attribute tools unconditionally, and role, team, mission, ADR and
-vendor tools only when their stores are configured. The plugin manifest
+and the attribute tools unconditionally, and role, team, mission, pipeline,
+ADR and vendor tools only when their stores are configured. The `pipeline`
+tool shares the mission store. The plugin manifest
 (`plugin/.claude-plugin/plugin.json`) declares the server as
 `{"command": "ethos", "args": ["serve"]}`, so it runs whichever `ethos` is on
 `PATH`. Installing a new binary does not restart a running server.
@@ -85,7 +99,9 @@ vendor tools only when their stores are configured. The plugin manifest
 
 `plugin/hooks/hooks.json` wires SessionStart, SubagentStart, SubagentStop
 (30-minute timeout), SessionEnd, PreCompact, PreToolUse and PostToolUse to
-shell shims. Each shim exits 0 immediately when `~/.punt-hooks-kill` exists,
+shell shims. `feature-use.sh` runs on UserPromptExpansion and on PreToolUse
+of the Skill tool to count ethos slash commands and skills in use, and
+`suppress-output.sh` runs after ethos's own MCP tools. Each shim exits 0 immediately when `~/.punt-hooks-kill` exists,
 when `~/.punt-labs/ethos` is absent, or when `ethos` is not on `PATH`. It then
 reads the whole payload from stdin in bash with a 10-second deadline (Go cannot
 read Claude Code's inherited stdin reliably on Linux, DES-029), pipes it to
@@ -105,7 +121,7 @@ ignores the exit status. A hook failure therefore never blocks Claude Code.
 | Hooks and audit | `hook`, `audit`, `lineguard`, `redact`, `auditimport`, `agentmark`, `pluginskill` |
 | Storage | `layout`, `gitenv`, `autorepair`, `repair`, `provenance` |
 | Host-file writers | `enable`, `claudemd`, `githook`, `claudesettings`, `textscan`, `seed` |
-| Surfaces | `mcp`, `doctor`, `ui`, `diagnostic` |
+| Surfaces | `mcp`, `doctor`, `diagnostic`, `plugincommand` |
 | Build tools | `cmd/validate-content`, `cmd/coverage-check`, `cmd/e2e-attribute` |
 
 Several leaf packages exist only to break import cycles while keeping one

@@ -5,7 +5,7 @@ description: How `ethos enable` turns ethos on for one checkout or for the whole
 tags: [enable, disable, seed, claude-md, git-hooks, settings, gitignore]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-85cd79ced079d32b13aa024b
     resource: repo://cmd/ethos/enable.go
@@ -17,13 +17,15 @@ sources:
     resource: repo://internal/enable/local.go
   - id: openwiki-source-4a8204d0468b8b07eb6bcc33
     resource: repo://internal/enable/permissions.go
+  - id: openwiki-source-20ab14625230674c863e28d6
+    resource: repo://internal/enable/pipelinetable.go
   - id: openwiki-source-704dc1dee267f7972eef5aad
     resource: repo://internal/githook/githook.go
   - id: openwiki-source-e9512ee1136b9e0c704770c8
     resource: repo://internal/resolve/enablement.go
   - id: openwiki-source-c6035cc47360b304db489ec3
     resource: repo://internal/seed/seed.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Enable, disable, seed and host-file writers
@@ -65,6 +67,29 @@ scope until it is cleared with `ethos enable --scope project --clear-opt-out`.
 `--refresh` rewrites the deposited guide and regenerates agent files.
 `--agents-only` regenerates only `.claude/agents/` and changes nothing else.
 
+### The guide's pipeline table
+
+The deposited guide carries a generated table, between
+`<!-- pipeline-table:begin -->` and `<!-- pipeline-table:end -->`, that pairs
+each pipeline's `when` line (the situation it fits) with its name, sorted by
+name, and ends with a fixed row for a typo or one-line fix
+(`internal/enable/pipelinetable.go`). Enable fills it when it writes the
+guide: on first deposit and on `--refresh`. A plain re-enable leaves an
+existing guide, and so its table, unchanged.
+
+The rows come from the repository's own templates, the active bundle's, and
+the templates built into the binary. A project guide is tracked, so it never
+reads the home directory and cannot differ between machines; a bundle the
+repository does not carry is left out with a warning. The personal guide
+(`--scope local`) also lists the machine's global templates unless the
+repository resolves repo-only. In a linked worktree the table is built from
+the shared store's templates.
+
+A configuration, layer or template that cannot be read stops a run that
+would write the guide, because a table built from what is left would drop
+rows. The one exception is an unreadable configuration when no guide exists
+yet: the table is left empty with a warning.
+
 ### Project-scope steps
 
 `enable.EnableTo` takes the checkout root and the shared store root separately;
@@ -81,8 +106,8 @@ they differ only in a linked worktree. Before writing anything it refuses when:
 It then runs these steps in order inside a file transaction that rolls back
 on failure:
 
-1. Deposit the guide `.punt-labs/ethos/CLAUDE.md`, the setup guide and a
-   manifest of the deposited files.
+1. Deposit the guide `.punt-labs/ethos/CLAUDE.md` with its pipeline table
+   filled, the setup guide and a manifest of the deposited files.
 2. Chain the ethos sections into the `pre-commit` and `commit-msg` git hooks.
 3. Add `.gitignore` rules that protect the local zone
    `.punt-labs/local/ethos/`, in both the checkout and the shared store, and
@@ -137,12 +162,23 @@ instead of guessing when a file is unsafe to edit.
 `seed.SeedVersionWithBundleDir` copies embedded starter content
 (`internal/seed/sidecar/`) to the global store (normally
 `~/.punt-labs/ethos/`): roles, talents, personalities, writing styles,
-archetypes, pipelines, READMEs and bundles. When a repository is in scope it
-also writes the three review-checklist agents (`code-reviewer`,
-`silent-failure-hunter`, `invariant-completeness-reviewer`, DES-070) to that
-repository's `.claude/agents/`. Skills from the active bundle go to
-`~/.claude/skills/`; flat copies of skills that now ship in the plugin are
-retired.
+READMEs and bundles. The one bundle the binary ships is `foundation`. When a
+repository is in scope it also writes the three review-checklist agents
+(`code-reviewer`, `silent-failure-hunter`, `invariant-completeness-reviewer`,
+DES-070) to that repository's `.claude/agents/`. Skills carried by the active
+bundle's own directory go to `~/.claude/skills/`, except a slug ethos ships
+through its plugin or has withdrawn, which is skipped with a note.
+
+Seed writes no pipeline templates and no mission types: both are read from
+the binary (see
+[Pipelines and mission types](../missions/pipelines-and-archetypes.md)). Seed
+instead retires what an earlier release wrote: the files under `pipelines/`
+and `archetypes/` whose names match a built-in or a retired template (`coe`,
+`coverage`, `docs`, `formal`, `full`, `product`, `quick`, `standard`), and
+flat copies of skills that now ship in the plugin or were withdrawn.
+Retirement follows the same no-clobber rule as a write: a file is removed
+only when the manifest tracks it and its content still matches the recorded
+hash, and a symlink is never removed.
 
 A manifest records each file seed wrote and its version:
 
@@ -151,9 +187,7 @@ A manifest records each file seed wrote and its version:
 - A tracked file the user edited is kept.
 - An existing file the manifest does not track is not overwritten.
 - `--force` overwrites every file that differs.
-- Archetypes are the only category where missing top-level keys are added to
-  an untracked file (GH #525). Other categories are not repaired, because a
-  key the user deleted cannot be told apart from one never present.
+- A zero-byte file, left by an interrupted seed, is replaced.
 
 A manifest that exists but cannot be read stops seed before any write, so
 upgrade tracking is not lost.

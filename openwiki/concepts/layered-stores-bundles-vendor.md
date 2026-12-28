@@ -5,12 +5,14 @@ description: How ethos resolves identities, attributes, roles and teams across r
 tags: [layers, roles, teams, bundles, vendor, repo-only, config]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T21:55:43.843Z
 sources:
   - id: openwiki-source-2ba27d01b04ebafabb7c9dbe
     resource: repo://internal/bundle/resolve.go
   - id: openwiki-source-1f5ca011f6656fd7a46f5b3e
     resource: repo://internal/repomiss/repomiss.go
+  - id: openwiki-source-e7978a4e241934a0c40ece60
+    resource: repo://internal/resolve/config.go
   - id: openwiki-source-b8e5a9529362d2f7297aeb1e
     resource: repo://internal/resolve/resolve.go
   - id: openwiki-source-cbaf02fe1ba5648ab41eb713
@@ -23,7 +25,7 @@ sources:
     resource: repo://internal/vendor/closure.go
   - id: openwiki-source-1c1f3dd4d0340812b705b6ea
     resource: repo://internal/vendor/vendor.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "claude-code", at: "2026-12-28T21:55:43.843Z" }
 ---
 
 # Layered stores, roles, teams, bundles and vendoring
@@ -54,8 +56,11 @@ reported, not skipped.
 | `resolution` | `layered` (default) or `repo-only` |
 | `record` | Trace placement: `blame` (default) or `full` |
 | `max_delegation_depth` | Ceiling on the delegation chain admitted by the PreToolUse hook; 0 means the package default |
+| `tracker` | One line of free text naming where the repository tracks work |
 
-Loading rejects unknown values and wrong types.
+Loading rejects unknown values and wrong types. `tracker` is stored for agents
+to read and is never interpreted: the only checks are that it is a string and
+holds no line break (`checkTracker`, `validateTrackerNode`).
 
 ## Layered versus repo-only resolution
 

@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:23ab5864339f8d704373ba99ce4b8a7173cca879ee05517f1480df624571030b",
+  "claims": [
+    {
+      "id": "claim_a0644f393b6e44f5986cfc1b622e9602",
+      "statement": "The CLI doctor command and the MCP doctor tool run the same checks through doctor.RunAllFor, and the MCP server uses RunAllForCaller to supply the human identity row from the declared caller.",
+      "evidence": [
+        {
+          "resource": "repo://internal/doctor/doctor.go#L60-L131",
+          "version": "repo-lines-v1:sha256:b7f2a034111c5a814b874d6e94a5cce606432f9a7344daeb3f02bf6d58dfa329:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOWMyNmZjYWM5YjYzMTQ0NTU4NDM1ZGNiNTM2YTBlNjI2NjE1YmIwNzQ0MDkyZjNjYTA1NTYzMzJiNzNjNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYWUyZDU3MDZjMzk3MDg2MGJkNzJlYzBhMmMxMzIzM2Y3OGY3N2IyNjQ3ODU0YzBlYmFjMTZmMDU2ODgyYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMmY2NWFkNTBhZWJhYjI2ZDhkZGIyNjk0ODhkNDllNjVhNzY1YjgwNmJkNzFjYmMyM2E3NDk3YThlZGM3NGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0N2JiNzA1NDhjNDEwMzFhOTc4ZDQzYmRjODA0ZDg0NjI0NGFjZDc1ZjBlYTM2Nzc4MmIwMTYxZWFhMDlkNjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc84c341482c42b6a10f0a941563c126",
+      "statement": "When the repository store or the checkout cannot be located, doctor gates the checks that read it: a PASS becomes a not-checked WARN and a FAIL keeps its status, and a Repository store FAIL row is added only when the store could not be located.",
+      "evidence": [
+        {
+          "resource": "repo://internal/doctor/doctor.go#L133-L230",
+          "version": "repo-lines-v1:sha256:e953e2c0a6da5f9bb618b86f8dacec9829400ad0637b2aa4c4a809dd5170c1b9:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzOGY4MWI3ZTJlM2VkN2NjZDNjZjM1YWQ3NWJiOTcyNmZjYzQ4YWFjN2IzYzE4M2JmOWZhNTk5MjczYjk1ZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5ZDMxN2NkZWJjYjdiNTdjNzI0ODMxOGY3NDYxNThhNTE5YjRkYzU2Y2FjZWU1Y2Y0ZWVkMWI1YzIxNDI2MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1NWJiNDg1ODY3ZWViNjJiZDYzMGQzYWRhN2I2MzMwY2RiOWM4MzgyMjM1YTUxYzJkZjllZWJhYjYzY2I5ZDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a77a0ed0b79a40d7a3835ced68fc6d01",
+      "statement": "Doctor passes only when no row fails: WARN is advisory, and any status other than PASS or WARN counts as failed.",
+      "evidence": [
+        {
+          "resource": "repo://internal/doctor/doctor.go#L310-L370",
+          "version": "repo-lines-v1:sha256:1977e6017d8e7370d634d765dfdb2934a11c1a0dde58148845b26400426f6df8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlNmQxNGVjZTY3NmU3YjUxNDNhY2I2MmQzYWRlMDNiNmUzYzJhMGFjOThmOTVjYmQ3OWNjOGMxNDc0ZGRiMjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlNDRhOGU3YjE4ZjIzYWRlYTAxOTg3ZjI0NGM5NDY4MDU4ZmM1MzE2ZTM3NTk2ZjNlOWQyYjE2ZGY1N2I4YjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzYjBkNTI0OWEwMDkzM2UxMDE1MWExMThhZTBjZjNmMmE4ZDNmZTEwMjRlYmQ4MzEzNzRlMjZhMWI0ZmE4ZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_73e1c4d23eab40d29e17c8362b24d36b",
+      "statement": "The delegated-worker doctor check derives the mission types it monitors from the types embedded in the binary that set require_delegated_worker, resolves each through the repository, bundle and built-in layers, names the layer and file of one that no longer sets the flag, and fails when a type file cannot be loaded.",
+      "evidence": [
+        {
+          "resource": "repo://internal/doctor/archetype_check.go#L20-L150",
+          "version": "repo-lines-v1:sha256:e2217302cdf7a24dc70fe217f731b9751eae2a3805282a185bcd187e69814610:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4NThmN2EwZGNhN2VmZDhkNTVlM2Q3YTk4ZjNkNTliYzE3Y2Y5Mjc0Mjc1YzY4YjVlY2E0Y2RmZTcwZDA1OTZlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwOTUwNGQ1NGZkNWQwZjg0NWU4MWMwODY5MTM0YjkzY2FhZTYwM2U0MTZiMTU5OTRhZGFhY2JmZTk4ODdjMGFiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2ZmU0MjJhMTYyZWYzZThkY2Q5Mzk2OTdhNmY5NjA4YjY0ZGNhMWRmZjk2NTJkMGI4MzIxYjZiYWU4NTdkNTc3In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_8c74b2128e7f46878a3cbcc7fda4831f",
+      "statement": "An ADR has status proposed, settled or superseded, and the repository store writes ADRs under the repository's ethos record directory with the legacy global directory as a read fallback, validating metadata with errors that name the field and not its value.",
+      "evidence": [
+        {
+          "resource": "repo://internal/adr/adr.go#L12-L76",
+          "version": "repo-lines-v1:sha256:4f22f95042c93413da3c48be25d2413ab0719339a2192020cf62f30f1dffe456:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0OGE0MDU0NDUxYThjMGQ0YmQ4YmY1MWY3NDdlZWIyNTg0ZmU5ZmZlNDEwOGJkMzU3N2I3MGNhNzE1Mjk4YTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4M2JmY2I1MzE1MjRiNzhmMDM2ZTU2NGEzN2QzOTYxZjY2M2NkN2JhZmE3ZjJjYjllNmZkMzNjYWIzODZhNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5ZWRkNzJiYTZiNDAwODNjZTk1MjY5ZmE1NmZjZjNhYzFiZDk4MjIxYWE2NjIxYTY4M2Y3ZDU2MzJiYjIxZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzZTdhZDI5ZmJiMWFmZWEzYjQ2MGNhM2YxMzk2NGM1N2NkMTBhYzljZmJjMWVjMmViOTE4MDg3N2MxZGM4YWIifQ"
+        },
+        {
+          "resource": "repo://internal/adr/repository.go#L17-L90",
+          "version": "repo-lines-v1:sha256:05dcd903f16f6e95a5413013cdd86225014959fe04c493de2801ac35279317e0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MjNhNzU4YjBlZGVhMDI2NmZiNzU3YjgxZDVlYTg1ZDRhNjZjMTNkYmRjZTg5YzdlNTRhODgzZmVkZTAxNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzOTkxY2JmNjk2ZTE3NTA3OTc2MWJlMmNiOGVmNzBkNzQ0ZmM3MWFjMDg0ZmVlYzU3YTQxYzZkOWM4MjUwZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1ZDE3YTMyMzI0ZDA5MGNlMmRkNTk3ZjQ3ZDM2YWNjYmFlZjVhODQyYWVkOGVhZGQwOGYwMzMzZWExMjEzNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjExNTAzNjEzMmVkM2ZlZDVhMDBjNTA2MThlYmIxZmEwNzBmZWYzY2E0YjU4M2ExYWIzOGRhOTQyZDdmNzcxNGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b8ad7bdd764948b58349df1def1a7b12",
+      "statement": "Every ethos process except the stdin watchdog and live-approval commands opens a private diagnostic log with role cli, mcp or hook; when the log cannot be opened it prints one notice and continues, and a finished CLI or hook invocation logs the command path, outcome, exit code, duration and the error's Go type.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/logging.go#L23-L105",
+          "version": "repo-lines-v1:sha256:514be82fa0ed5544176251c52b8b4f037a989c9566a74bfde60d1847e9162420:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjYWYzMWJmZjQzNjQ1Yjk3MDUxZGJhNWFlMWFjZjkxMWQ1ZTg0ODExYjhhMDVlYTA4OWZmYWQzNWJjOTllY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NDkxNzFjZGEwYmNhZDYyNGMxODJlMWFiMDNkOWIxMzNiNDA2NzlmNmNmZGNkZjE0OGI3YmZjMjAyYWFkNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNGE0OWE0N2QwNTdhY2U3YWU1YjVmMjY1MGUxZDRkODQ3ZTVhNmE2N2Y3ZTA0NTFlNjRjNTJlYWVkZDRiYTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2bc8fa8d56964289bcc0fddea1fb5752",
+      "statement": "Hook invocation logs carry allowlisted identifiers and project names, never tool inputs, outputs or absolute checkout paths.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/hook.go#L19-L102",
+          "version": "repo-lines-v1:sha256:f3b13fe042c4405886bd62662f686ad2f0701776c8ad80bdeb000d9ad33a70fd:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZTFkZTM2OWMzM2JjMGRjMTZhMjEzOGY4NDVmNDg2YzA4M2IwYTU4MjdjNmZhMTliNWI2ZGI0YTEwODI3NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkY2U0YWE3Y2Q1NzFiMDcxYjhiNWJkOTFhMzZmMTljNGNiMmExNWM0YTQ1OWJhOTk2ZjNlNmNmMzNhM2I1ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhNmRhMTY0MWQ4ODMzMGE3ZDNiZmQ0Mzg5YzFmNTFmMzFmNjEwNDAzZmQyZjQwODcxNWM3ZTIyZTk0ZjA5ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b36e57a843e64987b1306de602ac0373",
+      "statement": "Usage capture is local only, compiles closed enums from the command tree and MCP tool schemas the binary ships, and configures no network exporter.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/usage.go#L15-L134",
+          "version": "repo-lines-v1:sha256:9a4a3acc79463416b73c56d600488c61ca080fcedfafdd8fea9d1b0c6b362c29:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmMGM1YTA0YmQzNzZiZWE4OGNjMDZlNDFmM2ZlNDQyOWQ4OTM5MDFhM2I3ZTExODUzMDRkYzgzZGVmNTgwMGIwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4Mzg3NGNlOWYyMGM5MDYyNzM0ZDg4Mjk5YTc4NTVlMjljOWZkYTUwY2Q2YjI4NjZkZGNhNjFhNjUyMmY5ZjAyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3Yjk2N2ZmYTM0NDVkOTc1ZDI0ODg1ZmI0MzFjYjM1MzBkODA0YTRjMzNkNmZmZDRkMWEyOGViN2Y1MjIxMzQzIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_082eb0adfeb7413c827ddce055c15907",
+      "statement": "A process in a test run (a Go test binary or ETHOS_UNDER_TEST=1) may write diagnostics under HOME only when HOME is inside the temporary directory, and a test binary adds the temporary directory to GIT_CEILING_DIRECTORIES.",
+      "evidence": [
+        {
+          "resource": "repo://internal/diagnostic/undertest.go#L12-L69",
+          "version": "repo-lines-v1:sha256:18f6198bd71bb819ded44e09aa07801e8d79eb36ca5b02fd3ca13ba91dcbfc1c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3MjA3MjQyMjg1YmIzNjgyOTMyNTY1ODcyNmRjZWU0OTJmMGFjNzgxZWU4YjAxOWEyZGMxNWE1MzM3Y2I5MGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzZTljYzQ5MGMxMDE3OTYwOGZiMGI1MmViMjZkMDM2NGRiYjM3Zjg0YzMxYjQ1MDhmMzZlNjg3Zjk4YjhiZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkMmUxZmFlZGU5MjA0MWU4NGRmY2NlNjU3Zjk0ODlmYTMxNGU0YjIyMTM2MDEzZWFjMzczNWIwNWI1MTMwMzMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-28T21:55:43.843Z"
+  }
+}

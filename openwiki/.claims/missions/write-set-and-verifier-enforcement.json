@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6f4e590feb144e3d7dfcd98180cdfdb7ecb9c634f00e9882a582a11cfadb6785",
+  "pageVersion": "sha256:76622493b995fdf7859689a1b9ec2d51964c29e51f018a4cb98c82f3721e769f",
   "claims": [
     {
       "id": "claim_ff3a19a61f104fa8b36c3b3a78b6c37c",
       "statement": "write_set is enforced mechanically only for verifier spawns and only for Write and Edit; worker writes, Bash and MCP write methods are outside the mechanical gate.",
       "evidence": [
         {
-          "resource": "repo://docs/workflow.md#L115-L123",
+          "resource": "repo://docs/workflow.md#L132-L140",
           "version": "repo-lines-v1:sha256:acaa6ef9c1e2b0686041f82afec1bd1c811267fddad509623621902d9121c50c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFlYmUwNGRiYTRiOTc2ZWU4YTE2N2VmYTBkMjhjZTBlMWU2MTQ0MTJkYWFlODBmMWRiMjViNzE4YjViNzRhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzVlZDM0Njg3NWRjODhmNGU0OTliZmE4MDUwODU0NzA0ODUwOGYzNTRhNDQwYWI1YjU2ZTRmMjY1ZTVkOWU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWVhN2NlN2RhNDJjMDFmYjcwMWE1MTNhY2U3ODEwODZlYTZjMDE5MWExMjFjMjUwODE5M2E4OTU4YTJjNjQ1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjk0Zjg0ZWFlYTJjNGNjMzM2NmVkNWU3NmQ5Y2E1ZGQxZDUzOWUzNmQ3MDdkOTE3MDRkZDk2NzExM2JmMDQzNiJ9"
         },
         {
@@ -61,7 +61,7 @@
       "statement": "Delegation depth is enforced against max_delegation_depth (default 16), refusing on a configuration error, a broken ancestor chain, or excessive depth, and every refusal closes the delegation as aborted.",
       "evidence": [
         {
-          "resource": "repo://internal/hook/pretooluse_dispatch.go#L941-L992",
+          "resource": "repo://internal/hook/pretooluse_dispatch.go#L946-L997",
           "version": "repo-lines-v1:sha256:d6638f0336dec41989a433097c66d79a6242c1bce73aeba2e40bfb022fe47cd6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjgxM2UwN2E3ZDdjMDI0MzVlNjFkMzc4NjE1MmFjY2RlNDI4M2U2MDZhOTkxZjQzNDA3MjEwNGMxMjJiZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwY2UzMWRhYjg3MWJhNTA0OGYyNDYyOWYwNDllZTIwNDJiOTYwOGI3ZmIwMDA2OTY0MWIzMWRlNjI2NWY5Y2QifQ"
         },
         {
@@ -95,8 +95,8 @@
       "statement": "mcpclass classifies plugin MCP tools as read-only, writes-outside-repo or writes-in-repo; DenyReason denies in-repo writers (identity only for create) and fails closed for unclassified mcp__ tools.",
       "evidence": [
         {
-          "resource": "repo://internal/mcpclass/mcpclass.go#L1-L127",
-          "version": "repo-lines-v1:sha256:6c01d8a1cbd8460d6531154984c3d427991ac233ddf146f318dec2f48bac376f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwODNlYTNlZjM3M2ZiMDMwYmZjNDg1MzIxYTZiNmU1MGQ4YTBmMGQ5MTU0ZjIxN2UwMTNhMDJjNjFiYjk5ZjdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://internal/mcpclass/mcpclass.go#L1-L141",
+          "version": "repo-lines-v1:sha256:3a636617497c0b6ef357bf7d35661bfc415c8d48001d12e5a08ad3935332f023:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwODNlYTNlZjM3M2ZiMDMwYmZjNDg1MzIxYTZiNmU1MGQ4YTBmMGQ5MTU0ZjIxN2UwMTNhMDJjNjFiYjk5ZjdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
@@ -113,10 +113,20 @@
           "version": "repo-lines-v1:sha256:cb94b1ee111d24c570170a6cc22ff9b5cff04d70ea9fae2bf1d57b883dfc35e6:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2OGVjZTc1OGEyMzUzMTY1MDFhZmJiODQ3MzgzNWYyMjJlNjBlNmNkZjlkOTVlMTI5Zjk2MDdhNDFhNDhmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAyNjgwZWQ0ODNiZGE2Y2QxNTZjYTFkY2MwYWY0NzYyNjYwYzdlMWE3YWRiODg3ZTI1YzRjM2EyMTFjMjBkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjc4YjRkMTVjOGQ0Mjk2NmQ5ODUxODY1OTc1NDUzYzU2NDhiYjVhYjI1YjA5YzY2OTEyYmU2ZTZmNGEwMGQwZiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_0979c66d70a6470db5fe004ac06b55d6",
+      "statement": "Among the ethos server's tools, status is classified read-only and session writes outside the repository; mission, pipeline, adr, talent, personality, writing_style, role, team, ext, vendor, enablement and doctor are classified as in-repo writers and denied whole in verifier spawns, doctor because its hook probe executes the checkout's git hooks.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mcpclass/mcpclass.go#L46-L95",
+          "version": "repo-lines-v1:sha256:38c4a491a31f5c92e55b4e1632fafd174d3d9b2eee1b930903245b833af611a6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMzMxMGJiMzRkZGY5ZjU5NWIxM2I4YjZiNDE1YTUyNTJlYjUyZDEwOTVkYjU4MGNhNWI4OTA3NWNiYjBmYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4MWRhMzNkNjMyZDRmNGVkMDhkZDY3MGM2NTI2ZDRjYTEyODdlZGEwNjIzMTI2NzY5ZmI1NTFmZGU5YjNkOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxYTdlMDg3ZTZiMmRiMjZhYjQyMzNhMjM0ZWFlNWRlODI2MDU1MDU1MmRiNmU1ZDYzMzI3NWUxOGZmNDNjMzkifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T21:55:43.843Z"
   }
 }
