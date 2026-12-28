@@ -38,6 +38,14 @@ func TestCheckHandoffRuntimeAddress(t *testing.T) {
 		{"documentation TEST-NET-2", "198.51.100.1", false},
 		{"documentation TEST-NET-3", "203.0.113.1", false},
 		{"documentation IPv6", "2001:db8::1", false},
+		{"IPv6 loopback", "::1", false},
+		{"IPv6 unspecified", "::", false},
+		{"IPv4-compatible private", "::10.0.0.1", false},
+		{"IPv4-compatible low address", "::a00:1", false},
+		{"discard-only", "100::1", false},
+		{"6to4 relay anycast", "192.88.99.1", false},
+		{"documentation IPv6 3fff", "3fff::1", false},
+		{"SRv6 SIDs", "5f00::1", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
