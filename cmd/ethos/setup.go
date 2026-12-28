@@ -189,6 +189,12 @@ func runSetup(cmd *cobra.Command) error {
 		return fmt.Errorf("setup: %w", err)
 	}
 	store := identity.NewStore(globalRoot)
+	cfg.GitHub = strings.TrimSpace(cfg.GitHub)
+	if !store.Exists(cfg.Handle) {
+		if err := refuseSecondOwner(store, cfg); err != nil {
+			return err
+		}
+	}
 
 	// The bundle must exist before anything is written: finding out afterwards
 	// leaves an identity and a repo config behind a failed setup.
@@ -429,6 +435,26 @@ func runSetup(cmd *cobra.Command) error {
 		}
 	} else {
 		printSetupTable(cmd.OutOrStdout(), result)
+	}
+	return nil
+}
+
+// refuseSecondOwner fails when an identity other than cfg's already carries
+// cfg's email or GitHub handle. Callers are resolved by those two fields, so a
+// second owner makes every later whoami ambiguous.
+func refuseSecondOwner(store identity.IdentityStore, cfg setupConfig) error {
+	for _, f := range []struct{ field, noun, value string }{
+		{"email", "email", cfg.Email},
+		{"github", "GitHub handle", cfg.GitHub},
+	} {
+		owner, err := store.FindBy(f.field, f.value)
+		if err != nil {
+			return fmt.Errorf("setup: looking up %s %q: %w", f.noun, f.value, err)
+		}
+		if owner != nil && owner.Handle != cfg.Handle {
+			return fmt.Errorf("setup: %s %q already belongs to identity %q; use handle %q or a different %s",
+				f.noun, f.value, owner.Handle, owner.Handle, f.noun)
+		}
 	}
 	return nil
 }

@@ -1322,3 +1322,37 @@ func TestSetup_UnreadableGitConfigNamesTheReadError(t *testing.T) {
 	assert.Contains(t, err.Error(), "reading git user.email failed")
 	assert.NotContains(t, err.Error(), "no email — set git user.email")
 }
+
+// TestSetup_RefusesSecondOwnerOfEmailOrGitHub: resolution matches a caller by
+// email and GitHub handle, so a second identity carrying either one makes
+// every later whoami ambiguous. Setup refuses before writing anything.
+func TestSetup_RefusesSecondOwnerOfEmailOrGitHub(t *testing.T) {
+	for _, tc := range []struct{ name, second, want string }{
+		{"email", "email: jane@example.com\ngithub: pat-gh\n", `email "jane@example.com"`},
+		{"github", "email: pat@example.com\ngithub: jane-gh\n", `GitHub handle "jane-gh"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, repo := setupTestEnv(t)
+			first := filepath.Join(repo, "first.yaml")
+			writeSetupFile(t, first, "name: Jane Doe\nhandle: jane\nemail: jane@example.com\ngithub: jane-gh\n")
+			_, stderr, err := execHandler(t, "setup", "--file", first, "--solo")
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			other := t.TempDir()
+			gitInitDir(t, other, home)
+			t.Chdir(other)
+			stampFixture(t, home, other)
+			second := filepath.Join(other, "second.yaml")
+			writeSetupFile(t, second, "name: Pat\nhandle: pat\n"+tc.second)
+
+			_, _, err = execHandler(t, "setup", "--file", second, "--solo")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+			assert.Contains(t, err.Error(), `identity "jane"`)
+			for _, root := range []string{home, other} {
+				assert.NoFileExists(t, filepath.Join(root, ".punt-labs", "ethos", "identities", "pat.yaml"))
+			}
+			assert.NoFileExists(t, filepath.Join(other, ".punt-labs", "ethos.yaml"))
+		})
+	}
+}
