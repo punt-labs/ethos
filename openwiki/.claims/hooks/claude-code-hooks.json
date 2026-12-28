@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:031fed0a79ccccb7357717b68de9335ad84631160a7bd9d0e37d04dcac02b1b8",
+  "pageVersion": "sha256:74b0488e576c50d8dde75dbeff98829a9a466a762ec753213bb71b8ff9637003",
   "claims": [
     {
       "id": "claim_5c69936471f243e48d69766e8f453ee5",
@@ -14,11 +14,27 @@
     },
     {
       "id": "claim_bde7818e357246aa8151eb337f6a3495",
-      "statement": "The binary registers hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log and the hidden commit-trailers.",
+      "statement": "cmd/ethos/hook.go registers the hook subcommands session-start, session-end, subagent-start, subagent-stop, pre-compact, pre-tool-use, format-output, audit-log, feature-use and the hidden commit-trailers; other cmd/ethos files add pre-commit, commit-msg, post-edit and stdin-watchdog to the same group.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L131-L144",
-          "version": "repo-lines-v1:sha256:7629d4a83ef8d1adcae693fea995c29ad5a4f5010bdf7818504de9d626b2ce8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
+          "resource": "repo://cmd/ethos/hook.go#L149-L163",
+          "version": "repo-lines-v1:sha256:3ca56083a9d99d4ed632c23ff51b9256e91809b99a4d9f80722c8d6b24b1381c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMzk5ZTMyM2IyYjc2NWU5ODk4YmEwNTM1MDU0NjdlZTEzMTE2YTM0Nzg3ODE5NWExMWM4ZGE4OTc4OTViOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0ZTA1ZGIwOWQwZWU3ODMwODc1NmQzMzBjMDRhOTkxYzQzMzA3MzBkMWNiZDQ3MTE1NjlkNDA5OGJkNDFkZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTRjMjJmMTcwOTI0NDQzODViOWI5NzZiY2ZjMzFkNzEyM2YzNDUyNWQyZDRmNjFlMTllZTNkYmE1NmM4M2EifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_commit_msg.go",
+          "version": "repo-file-v1:sha256:7214aee8e780e16b7d3f63e5c8dbf4b0b190aedf0dbd97c1ab95664a62c8dd78"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_post_edit.go",
+          "version": "repo-file-v1:sha256:b64494c0b0d521c2359f56d11061992436064a5d11ac348508197b69c079ac70"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_precommit.go",
+          "version": "repo-file-v1:sha256:a048f3966731ea4eb4d0cc214c5ce341bab56868e721c5d64437781cbee9f43c"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook_stdin_watchdog.go",
+          "version": "repo-file-v1:sha256:b7915d08acab4423cca7699b73da912181cf55cb5aba14682600bddfa6eb0486"
         }
       ]
     },
@@ -101,10 +117,198 @@
           "version": "repo-lines-v1:sha256:aa0c122144f13590d08d98dea28729d174e0c788985221794f6f5bdd06ebaafd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNjQxODBkMzhiY2NiZjUyMzJmMzA2YmQwZTlmZWY2MzEyMWQ4Y2E5NGRmY2Q2M2RhY2EwYzU1ZmExMzNiM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNmJlZWZiNzg3YzljMjQ1YmZiYTc0YzRhNmQwNWM1YWEzZjUwZTMwNDI3YzM1MmI3ZjlkNzA4ODFlNDJjZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_ca84e12658914547b901df7b5ff82dba",
+      "statement": "plugin/hooks/hooks.json registers eight events; besides the original ones, PreToolUse on the Skill tool and UserPromptExpansion both run feature-use.sh, and PostToolUse runs audit-log for all tools and suppress-output only for ethos MCP tools.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/hooks/hooks.json",
+          "version": "repo-file-v1:sha256:fea61b99386eb2a85e359af11e88b77cc65b47a77f31372ad57b0d553fd101c1"
+        }
+      ]
+    },
+    {
+      "id": "claim_392363c072764375bc493763e3aabdde",
+      "statement": "feature-use only counts ethos skill and slash-command use: it reads the payload so diagnostics can name the skill, writes nothing, never fails the hook, and is exempt from the dormant-hook check because /ethos:enable is typed where ethos is off.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L117-L134",
+          "version": "repo-lines-v1:sha256:c2f024c3789674f666021559067f31efd4d48523ceddb3db3e4ec1047acbead3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YWVkODhmZTRkOWE4MTBhMjJlZWE5YTJlZDJiNGE2NTNmYjIwYTBhMDY2MjAwN2ZlOTc1YTliOTgxODNmMjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMWJjYjlkNmNmODA1ZTcwNjIyNWQ2NzUyYzNhMjE5ODc4MjI5YTk5MzE4Y2MzNjNlM2RjNjAwYTVmNjY3NzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0YTk5YTBhZjNjZDQwODQzNTRhODI1OGYzMDExNDdkYTgyNDdiMGY3YTZmN2M1ZmVhYzgwZGYyNzFjNjJmYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NDJmMTEzNjIzYjdlN2QzZjYxMzY3ZmJkMmE1Yzc1Mjk3MWE3MTVlZTJlYmI5YWEzYjQ0NWRkZGFiNzNiMjcifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/hook.go#L165-L172",
+          "version": "repo-lines-v1:sha256:c1137cabf042cf26c4c4a246394ce96a6e20b01f6158b4b25371f1446e21b69c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI2NTM2OGUxMTEyODExYTI1ODdhMDUwODEwODYwOTEzOWEyZDI3NGNlZWM5NzcwNDdlYjAwMGZjNjZkZjQ4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWRhMjE5NDI2YWU0ZmViN2NkZjhiOGNiZDMwNDA3ZTZiZjZhMmJhYzgyMGZmODc0ODE0YzhiY2Q5NDdkNTE0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQwZDUyNjljN2U4ODhiYTJiNTg2YTcyOTVlMzg4YTg1YjQ4OTNlMDk1ZTdlNTg0YjcwZWUxOTI0OGM0ZjU2OSJ9"
+        },
+        {
+          "resource": "repo://internal/hook/feature_use.go",
+          "version": "repo-file-v1:sha256:54b5c4c94fdbc9cbf147274a5be132226806c1ca0f9a9727a15ec3e656fb9556"
+        }
+      ]
+    },
+    {
+      "id": "claim_af13328570524db2ba2bb96cb533d3c2",
+      "statement": "PreToolUse emits only a deny decision or none (never allow, which would bypass the user's permission rules), denies an oversized payload instead of failing open, and routes ethos MCP tool calls through handleEthosMCPCall, which runs the ordinary gates then overwrites the reserved _caller argument with the real session and agent ids so a model-supplied value can never name the caller.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go",
+          "version": "repo-file-v1:sha256:fbc5f86e93d3de7c2a633246ee68abdfb8e38d604ed797c4b978c6912d4a7d3d"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_caller.go",
+          "version": "repo-file-v1:sha256:cecb12ad2f77dfcde2891b2bd5d1f3dcc30a719be9051fef4e3f33fd2fd770f9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3fe5a7729f64a0b888b691927b59d61",
+      "statement": "Mission preconditions are evaluated for non-read tools when MISSION_ID is set: a violated predicate always blocks, an unevaluable one blocks unless the contract sets strict_preconditions false, in which case it warns and allows. The verifier allowlist (ETHOS_VERIFIER_ALLOWLIST) restricts Write/Edit to listed paths after symlink resolution, and permits a not-yet-existing file under an ETHOS_VERIFIER_EXTRACT_INTO directory.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse.go",
+          "version": "repo-file-v1:sha256:fbc5f86e93d3de7c2a633246ee68abdfb8e38d604ed797c4b978c6912d4a7d3d"
+        }
+      ]
+    },
+    {
+      "id": "claim_d1ac2aef2558487188e2dcf509064346",
+      "statement": "dispatchAgent locates the mission store once and denies the spawn with the cause if it cannot, takes a per-session dispatch-pending lock across the whole match-through-admit sequence, and binds the spawn in order: explicit MISSION_ID, a pending dispatch whose worker matches the agent type (oldest first), a clean sticky claim, parent-delegation inheritance, else Tier A advice with a delegation id.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go",
+          "version": "repo-file-v1:sha256:61ca9b3eedb60545412fd961d64bb0204ca3b448f208e4c2bea1b80be80a64d4"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_inherit.go",
+          "version": "repo-file-v1:sha256:9191f39e4c00c48e7a515a32c56df8e60ff702fc4b84fd3fe3ebab9a959370b0"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a8c53ab2b964bcda8a2ccf9fd1880f6",
+      "statement": "Pending-dispatch matching clears entries whose mission is provably non-open, skips but keeps entries that fail to load, warns on multi-match ties resolved by oldest-first, and consumes a dispatch binding only after the spawn is admitted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go",
+          "version": "repo-file-v1:sha256:61ca9b3eedb60545412fd961d64bb0204ca3b448f208e4c2bea1b80be80a64d4"
+        }
+      ]
+    },
+    {
+      "id": "claim_0f858c97716b448790e161750c76212a",
+      "statement": "Inheritance walks the parent_delegation chain for an ancestor contract whose delegations template has inherits_contract true and a spawn pattern matching the child's agent type; it is bounded by max_delegation_depth, guards against cycles, and every failure warns and falls through to Tier A rather than blocking.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_inherit.go",
+          "version": "repo-file-v1:sha256:9191f39e4c00c48e7a515a32c56df8e60ff702fc4b84fd3fe3ebab9a959370b0"
+        }
+      ]
+    },
+    {
+      "id": "claim_75479ef31d9242c0a9bf7f0c182d4bda",
+      "statement": "A Tier B spawn writes a delegation skeleton stamped with its bound_via provenance under shared mission and exclusive delegation locks, re-checks the mission is still open under those locks, denies and closes the skeleton as aborted when max_delegation_depth would be exceeded or the ancestor chain is unreadable, writes a delegation-binding sidecar for audit tagging, and emits DELEGATION_ID, MISSION_ID, PARENT_SESSION_ID and MISSION_ARTIFACTS_DIR.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go",
+          "version": "repo-file-v1:sha256:61ca9b3eedb60545412fd961d64bb0204ca3b448f208e4c2bea1b80be80a64d4"
+        }
+      ]
+    },
+    {
+      "id": "claim_61e638a71fbf4daebe30103960a5b0c9",
+      "statement": "Every mission store the hook builds reads mission types through ArchetypeStore, which resolves the active bundle from the repository configuration on each lookup and reports bundle resolution failures as errors, so a mission is read back under the type it was created with.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/mission_types.go",
+          "version": "repo-file-v1:sha256:d8826c6c164533004ebe539a3f1c81f2b0a8371454da6160a6c5a7262a10d6f1"
+        },
+        {
+          "resource": "repo://internal/hook/pretooluse_dispatch.go",
+          "version": "repo-file-v1:sha256:61ca9b3eedb60545412fd961d64bb0204ca3b448f208e4c2bea1b80be80a64d4"
+        }
+      ]
+    },
+    {
+      "id": "claim_10788461b6414d9b876db2cc145cddf0",
+      "statement": "For a verifier spawn, SubagentStart replaces the persona with an isolation block (contract bytes from the single hash-check read, success criteria, file allowlist, extract_into and walked write_set files) and sets ETHOS_VERIFIER_ALLOWLIST and ETHOS_VERIFIER_EXTRACT_INTO; a hash-gate refusal runs before the roster join and closes the PreToolUse delegation skeleton as aborted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/subagent_start.go",
+          "version": "repo-file-v1:sha256:7355eba5a6282691998ba574d146073203d83b7ddd906e9b720ef1ea6154bbca"
+        }
+      ]
+    },
+    {
+      "id": "claim_e388031c87734ad2b3b8dba09c425623",
+      "statement": "SubagentStop runs handoff checks within a 29-minute budget; a blocking failure becomes a decision block response unless stop_hook_active is set, in which case it is shown as a notice, and advisory checks only notify.",
+      "evidence": [
+        {
+          "resource": "repo://internal/checkset/checkset.go",
+          "version": "repo-file-v1:sha256:ac683a2c956a2d59472fd0634a3aa0803469c87578a4f7b8c8604d85064b4349"
+        },
+        {
+          "resource": "repo://internal/hook/stage_checks.go",
+          "version": "repo-file-v1:sha256:82de8232472aa925004cdfd6fbdd3b2546e8e7f9f62729b0cb234f243d533abb"
+        },
+        {
+          "resource": "repo://internal/hook/subagent_stop.go",
+          "version": "repo-file-v1:sha256:4ed99099124ad640fa8ceb8cf1c54bea30fdfd16e73952c33541cd698a6a72a0"
+        }
+      ]
+    },
+    {
+      "id": "claim_1c14b2f536814a4cb4a6cad5ce8a828f",
+      "statement": "runHandoffGate runs snapshot-profile handoff checks inside a sandbox (a private namespace child on Linux, a probed sandbox on macOS, unavailable elsewhere) against a materialized snapshot mounted at /checkout, caches verdicts by a key over runner build, checkout identity, inputs, policy, check, data, system and Git view under a per-key lease, and defers with a manual project-gate command instead of failing when isolation or input stability cannot be proven; live-verified mode is macOS only and requires ethos handoff approve-live.",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/handoff_gate.go",
+          "version": "repo-file-v1:sha256:e454858b83df9821bc5ec2f20202673b7a4beecebc1932ad6cf9a2a1bc2b869e"
+        },
+        {
+          "resource": "repo://internal/hook/handoff_sandbox_darwin.go",
+          "version": "repo-file-v1:sha256:edf61e66beb8795d58bdba9f26c34b4d7bb3cb51a9dfa0ac058767e763f6f21c"
+        },
+        {
+          "resource": "repo://internal/hook/handoff_sandbox_linux.go",
+          "version": "repo-file-v1:sha256:0a5d3093ce77d400e5289197c95f865cd61f2f73003a95ee6ff4c17664e2abb1"
+        },
+        {
+          "resource": "repo://internal/hook/handoff_sandbox_other.go",
+          "version": "repo-file-v1:sha256:817ec570c3ab683dc3b3977c9e3b98d446cb1f444510c0f5079d4d991c9be1a7"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad18c06c053e440e8e09190a7d439ebd",
+      "statement": "format-output dispatches on tool and method; mission and pipeline have per-method formatter tables checked by MethodFormatted, unknown methods fall back to 200-character truncation, and the pipeline formatters render list (with when/ends_with guidance), show (numbered stages) and instantiate (one row per stage, with dry-run placeholder ids).",
+      "evidence": [
+        {
+          "resource": "repo://internal/hook/format_output.go#L1983-L2150",
+          "version": "repo-lines-v1:sha256:060044b396e70fd76886694d7cbbef59c1a2b44dc1068151374f38fc23699137:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZTdlOTM2YzYxYmMzN2Q5YzBiYmZiODg2ZTcyYWE2OTEwMTJlOGQzYjAxMmNjNDQ2Njc0NWM1YjFkYjFjODU2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4MmNjMzU4MjU3ZTAwNjkzMWFkNThjZmM0ZWE0NjMwZDQxZDhhY2YwMzAwNjg3NDUxYzE5OTlmOGVlYTgxNzg2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiYWY1NzAwYzQzNTI4M2EyODFhYTQ5ZWM3NDNhZjY4MWEwZjhlNjFmYWIzZWVmNTQyMDQ2ODcwZWY3ZjM1MDI2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4ZTAxMDE3ZjVkNGM4MDhlNjU3OWUwNDg2YjcwZjYwMTZlNDZjZWQ1YWE3Y2E4YTZhMzczMmQxYjUzYTI0NmYzIn0"
+        },
+        {
+          "resource": "repo://internal/hook/format_output.go#L849-L870",
+          "version": "repo-lines-v1:sha256:48aae837abdaebf8338e23aa49ffc296581e2b42e642cfae747ce0930b75ddb7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljNjRhNTk2M2E5YTdlN2RiM2I5YzQxZDA1ZjZjOTU2MDI0NDI1YzRlZjI0MThlNWIyMjA3ZWU4ZmYyMzc4NDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMjUzMjkwYjU1YTJmMmZjMjY4OGYyY2I2NDIyOWJlYzlhMTgyZjA4MzRhNmQ3MmY2OGQ0YmM2YmY2MTBiMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5MGIzYjlmMjg1Y2QxZWYxYTUzZDVjNDExZjFkYjc5YWUxNTJhMDZjZTBlODkzNTM1MzdhYzE3ZjM0Njc5MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhOGQ1NDIxNWIzOWYyYjI4NDE1YzcxNWJmY2Y4Y2Q5YmFmYjAxNDJiZmRiZWZiYjA5YWU4YzM1NTM4ODVhMmQifQ"
+        },
+        {
+          "resource": "repo://internal/hook/format_output.go#L97-L100",
+          "version": "repo-lines-v1:sha256:9673c69de5cfb401e92c7294c55f769eaec3d6c5969e8fc18e4c979793d58417:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODkxNWI3OGE5ZDAxYmFmMzEyYjI3NzMyOGI4ZjM4ZWQ1MmFkM2YxNGU4YWZmZmYzZDEwNWNiNmE1ODc2NDExYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjI1NWRmNGZkMThjNWFlNDAwYmIzYjZiY2JlMWZhZjRjYmMyYjc0Yjc0MTI2Mjc2ZTc3YjIwYTZjNzFlMjFjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjQyN2Y4ZTAxMWM3MzQ1NWNjYjhiYWJmMDdmMGY2MDA1Y2Y3N2Y0Y2E0OGUwMjZkY2NkNWYyN2MwNTMxZjc3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTU4NGRjOGFhY2UwYmE4N2VlNGNhYjJjZjBlM2FjMGRhNjM5YzBhMGZiNjZiZWQ0Yjc2YmI2NGQzZjdlZmU5NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1370916b44f547d89e3e1ca8a6c62667",
+      "statement": "The audit-log hook never blocks the tool call: a dropped or unlocked entry is surfaced in the session, repository writes go through the shared stream lock, and outside a repository it uses the legacy session lock and writes unlocked rather than losing the entry if the lock cannot be taken.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/hook.go#L383-L480",
+          "version": "repo-lines-v1:sha256:4f23179034ff4c92de12b0da34a2d18e1444acdcb3110c22002e6389174a0cf6:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MTE4ZDRhNTZhN2Q3MTJkYWFlZjhjMDg1N2Y4OGY2MDYzNWM3MTZmZGJiZTJlNWM0OGI2ZDYyMzMxYzk0M2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MTgyODUyMDA0YjIxZTI2MTZmNmQzMThhYzA0YTExMzFkMzA0MWM0ODdjODI5YTA0ZGY4NDE5YjQxNjM4M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ZDMwMTljNGU4ZGNlNjdhZmY4MTg1NWY3OTQ0ZTVmZjRlOGRlYzYyN2FkNzY3MWFmNWNlMDE5Y2NiZmE5MWMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

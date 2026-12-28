@@ -5,7 +5,7 @@ description: How ethos converts every older on-disk layout to the current one on
 tags: [storage, autorepair, migration, des-084, layout-stamp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-1720fb05f7f3c815eb49fbb8
     resource: repo://cmd/ethos/ensure.go
@@ -15,6 +15,8 @@ sources:
     resource: repo://cmd/ethos/hook.go
   - id: openwiki-source-f1f1ef886732dc91c0d35d6a
     resource: repo://internal/autorepair/autorepair.go
+  - id: openwiki-source-08483f57cea5590c384225e9
+    resource: repo://internal/autorepair/bundle_types_test.go
   - id: openwiki-source-cdab568ac7742fd5c96a9faa
     resource: repo://internal/autorepair/engine.go
   - id: openwiki-source-682d95502d5362f28642516f
@@ -23,11 +25,19 @@ sources:
     resource: repo://internal/autorepair/precommit.go
   - id: openwiki-source-deae059c7e37064c15302141
     resource: repo://internal/autorepair/stamp.go
+  - id: openwiki-source-e581f4b5ac9c6b57e6ec5f50
+    resource: repo://internal/autorepair/step_overlays.go
+  - id: openwiki-source-55fd9cfc8b490a59ecbf2109
+    resource: repo://internal/autorepair/step_record_tree_trace.go
+  - id: openwiki-source-15f28c107c45d571657d8a70
+    resource: repo://internal/autorepair/step_round_decisions.go
   - id: openwiki-source-f5a2a22d6d14ce0c12fbd362
     resource: repo://internal/autorepair/step_sessions.go
+  - id: openwiki-source-f92e1b6afb6aa308f5938785
+    resource: repo://internal/autorepair/types.go
   - id: openwiki-source-6f65977b38bdd4c42c2e183e
     resource: repo://internal/repair/repair.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Automatic storage upgrade
@@ -92,6 +102,66 @@ stamps a store current.
 Repository steps run only when a repository was located cleanly and has used
 ethos. Steps get the store root and checkout root only through accessors that
 fail when the repository pass is inactive.
+
+### Mission and trace steps
+
+Three steps interact with mission authority and local-zone data, and they
+share a mission type store (`missionTypes` in `internal/autorepair/types.go`).
+That store resolves the active bundle from the repository config, so a mission
+whose type exists only in an active bundle (for example a bundle `review`
+archetype that allows an empty write set) is read under the type it was
+created with rather than refused by the built-in type. A bundle resolution
+failure surfaces as an error from the step, not a silent fallback.
+
+- **`round-decisions`** (step 3) gives each repository mission written before
+  v4.21.0 its shared round decisions and corrections authority, imported from
+  its own complete legacy evidence (DES-079). `Items` counts missions
+  imported. Each mission is upgraded under a non-blocking record lock: a busy
+  lock defers the step. A mission whose crossed-round history is incomplete,
+  damaged or refused by redaction is left untouched, stays fenced from
+  lifecycle writes and becomes a residual; nothing is fabricated for it. The
+  residual is `settled` when the history itself is the final verdict, and
+  `actionable` (naming the file that must become readable, valid or
+  writable) for an I/O failure, an undecodable contract, damaged
+  reflections or corrupt corrections.
+- **`record-tree-trace`** (step 5) moves trace that older releases wrote into
+  the shared record tree (frozen audit and log files, sealed chunks,
+  delegation prompts, diagnostic `.corrupt` and `.quarantine` files, and
+  per-mission `reflections.yaml`) into the local archive as redacted copies,
+  then deletes the record-tree original. `repair.Inventory` decides what is
+  obsolete; explicit exports, full-mode publications and agent artifacts are
+  never listed. Each original is deleted only when all of these hold: the
+  lock a current writer takes for the same data is acquired (the
+  mission-state lock, or the audit stream lock for session data; a busy lock
+  defers), the bytes still hash to the inventory digest, the content is valid
+  UTF-8, and the archived copy has been read back byte-equal. An archive
+  destination that already holds different content is a collision and the
+  original stays. Anything left in place becomes an actionable residual.
+  Every JSONL line passes through the same line guard the seal and quarantine
+  paths use, and a sealed chunk must still decode strictly afterwards. A
+  prompt is archived with its consent record first and is never published.
+- **`reflections.yaml` handling** inside `record-tree-trace` depends on
+  `round-decisions`. Until the contract has `round_decisions`, the aggregate is
+  the mission's only round authority and stays, reported as a residual that
+  names `round-decisions`. Afterwards each round becomes a local envelope that
+  joins the contract's decision, and the aggregate is deleted. A current
+  publication (a decision a live reflect allocated, or an envelope a live
+  reflect wrote) is kept with no item, residual or log line;
+  `repair.ClassifyReflections` makes that call, so a full-mode repository's
+  published history is never removed by a repair or a mode switch.
+- **`overlays`** (step 8) moves repository identity overlays from their
+  pre-DES-079 location beside the identity into the local zone. Because that
+  places credentials in the local zone, the step first proves in the same pass
+  that git ignores the zone; otherwise legacy overlays stay and an actionable
+  residual "clears once git ignores `.punt-labs/local/`". A destination that
+  already exists wins every key both copies hold; keys only the old copy holds
+  are merged into it before the old copy is deleted. An overlay that the index
+  or HEAD tracks is part of the shared tree and is left and reported, not moved
+  or deleted. In personal mode a tracked legacy source is also left alone; in
+  full mode the shared record is the pass's to change, so only a tracked
+  local-zone destination blocks. Only paths and key names are logged, never
+  values. A publication (durability) error after a change applied is not
+  treated as a failure.
 
 ## Locks and budgets
 

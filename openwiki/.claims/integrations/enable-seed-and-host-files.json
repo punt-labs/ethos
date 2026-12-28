@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:28d2a8fb1bc31b00e774d27152cb0a348208a12cd09ca8ab1c42084a398a3be0",
+  "pageVersion": "sha256:1d7d9b018e227db8ef446549b92c772a7cc7d68b88c12db91fed5e101352b5f6",
   "claims": [
     {
       "id": "claim_27ab4f2726f64f7c909c0ff0d564e306",
@@ -21,7 +21,7 @@
           "version": "repo-lines-v1:sha256:5acb8ab5d2318b951d4349f1516e1a1f785cf7487de5f04f80cfcd6fd9537c8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2MWE2NWU5NjQxZDBhN2FkOTY3MWUwZDI1OGQzZmNmMmUyYzlmZmQ5N2EyZTA4ZTRiNmQ5ZTk4NjNhZTM4MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NDg0ZGIwNzE2OTc4OGNlM2UwNzVjMGVhOGM5ZDVmMDI0OTdlMzQxN2Y0OWFmMWI0NmU1MjNkYWE3MzA1MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMWNlZTliZDJhY2ZlNGY3ZTc3ZmU3ZDU2NjIyZWI5ODUzOWI5YTUyNGY1OWIxNTk4MWIzMTdmYjI0ZGRlMDcifQ"
         },
         {
-          "resource": "repo://internal/enable/local.go#L20-L27",
+          "resource": "repo://internal/enable/local.go#L21-L28",
           "version": "repo-lines-v1:sha256:ed8d1596190ea08eb60cd06da9337e2bab60c964573697d7235643f69d2a6caa:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBkOTg2YjBkZjdlOWM0N2FhNzgyYjA2NjA5NDY5YmM4ZWVjYTQ3NjEyYjgzOGNmODI5ZGRhNGJjZGRkMzMyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjRkNDc5ODRhYjgzYzE3NDQ5ZjdhZDIxMDRiZGRmMWEwMzFiMmQ1NmZjMDE4MTczZjIxN2EyZWY2MGM0ODA0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2EyNDA0ZWY5ODc1YjdlNjIyZTg5OWFkNGI4MzVjYTI2NWUwZjQ3YjJkZWU2OWI4MWRlM2ZlMTYzMjBjMzQ4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGExZWExZTc3NGEyNjg5NmE2MWM0ZGQ2NWI1NWYxOTQyYjBlZjEwNWIxM2FkZWQ3MzhhZGRlN2YxZTllYTcyYyJ9"
         }
       ]
@@ -41,8 +41,8 @@
       "statement": "Project enable deposits the guide, chains git hooks, protects and verifies the local zone in .gitignore in both checkout and store, adds the CLAUDE.md import and settings rules, and writes the enabled marker last inside a rollback transaction.",
       "evidence": [
         {
-          "resource": "repo://internal/enable/enable.go#L190-L353",
-          "version": "repo-lines-v1:sha256:80fe62200255f8301571b340739ca2f0f0be56acc0a0302f54c29b836353d76a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiODhkYzMxNzMxY2ZhMTg3NGVjMGZhN2I4YzUyMzNlMGIxMzBmYzkyODNjNjc0OTcyOTg0ZThhYTUzOGNlZTk5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2N2NkYTgyZGE2MDYyMzhlMDVlNjIzOTk1NjljNWVlMDM5OTM0MTk2NDhhZTVkNDNhMmJmOGNkNjM0N2Y4MjYzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMmYyZmY1ZmVlYzYwZjU4N2M4ZmFlNGU4N2Y4MDlhNjYxY2ZmZWQ2YjQ3YWFlNWY2ZDZhMjY1M2FhODk1MmVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlOTZjNDI1YjY4N2YwYjA4OGMwMTMyYjIwMTE4ZDNmOWQ0ZjIzOTM5YmZjZmQyNzk5NTFjZjRlMDRjYWFiYmZmIn0"
+          "resource": "repo://internal/enable/enable.go#L190-L377",
+          "version": "repo-lines-v1:sha256:a039274203a789b8c2272501195f471796be71fee86bc1d2b620cb217718bf2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiODhkYzMxNzMxY2ZhMTg3NGVjMGZhN2I4YzUyMzNlMGIxMzBmYzkyODNjNjc0OTcyOTg0ZThhYTUzOGNlZTk5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0NjU5YzU5M2RlMWRlMTZhY2ZjZDQzYmIxMDU3N2E3NTY2YWU4MTU1YTU4ZjZlYzdhMDZlZjdlYzBkZDk2NDNkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyMmYyZmY1ZmVlYzYwZjU4N2M4ZmFlNGU4N2Y4MDlhNjYxY2ZmZWQ2YjQ3YWFlNWY2ZDZhMjY1M2FhODk1MmVmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlMzM3Y2UzYzg5MTkyMTA2NTM3YjYxYWU5YzVjZDU1N2Q0MTFiMDQyNmU4M2M5OTE1M2U0ZmMzOTY0MmYxY2Y3In0"
         }
       ]
     },
@@ -65,11 +65,11 @@
       "statement": "Disable removes the import, marker and hook sections and the ethos permission rules and legacy env entries from .claude/settings.json, leaves the guide and data dormant, runs no final seal, and refuses while a sibling worktree is enabled unless forced.",
       "evidence": [
         {
-          "resource": "repo://internal/enable/enable.go#L367-L399",
+          "resource": "repo://internal/enable/enable.go#L381-L413",
           "version": "repo-lines-v1:sha256:f0d764d6a8c3af4abc860f3fed3976c535dd68c6dbc1642a6c6bf2e12e148795:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YzQ0YThkZGYxNWM1ODM4YmRmMmQ5MjFkOTczOTc3M2E1ZDEwYjI3M2QwYjM3MDE2YzYwNDJmZGI2MTc5NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWI0OWRjNzJmNjMyNjNkYzRmODFkZDIxZGYzZWRiZmU2NWU5NjVlN2FmMjhjNDM4OGFmMjc0NThlZTYwY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzMzdjZTNjODkxOTIxMDY1MzdiNjFhZTljNWNkNTU3ZDQxMWIwNDI2ZTgzYzk5MTUzZTRmYzM5NjQyZjFjZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ZDUwODhiYTZjNjQxY2Q2ZjhiZDE5Y2M1MGUxZDMxYTY5MzgyNGJkMzY5YjQ0M2I0MTYyZWQ4MzY1NjM5NjQifQ"
         },
         {
-          "resource": "repo://internal/enable/enable.go#L456-L471",
+          "resource": "repo://internal/enable/enable.go#L470-L485",
           "version": "repo-lines-v1:sha256:e7b66eb82713dba7ed8d788edf13b22484f06c09db78bc11a3cbd8434be3f071:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NTA4NTk4ZWFkZWVlN2ViYmRlNzdiZmZlYWM3YmQ5NWEwODcwM2Y1OWNjNjdiNzgyZTU4MTI2MTFlMTMzNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiODk3ZGUwYzFhODU4NDIyNDIwNTNiOTZjMDBiMzlkMzdlMTNlOTFkNjkyYjkyNDBjZWYyOTkwOTIzYzFjNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzN2RiMmJiMWJiZDk3MWQ4NDAwMjkzZmI5YjFhZTg4Y2VjMzg4NjYzOWZmMTVlYmFlMDYzZDcxMWVkMThjNjEifQ"
         }
       ]
@@ -96,21 +96,33 @@
     },
     {
       "id": "claim_0c7366f3c7a0498583273785950bbb01",
-      "statement": "Seed deploys embedded roles, talents, personalities, writing styles, archetypes, pipelines, READMEs and bundles to the destination root, review agents to the repository's .claude/agents when an agents root is given, and retires flat skill copies.",
+      "statement": "Seed deploys embedded roles, talents, personalities, writing styles, READMEs and bundles to the destination root, review agents to the repository's .claude/agents when an agents root is given, and active-bundle skills to the skills root; it does not write mission types or pipelines, which are read from the binary, and it retires flat skill copies.",
       "evidence": [
         {
+          "resource": "repo://internal/seed/embed.go#L1-L45",
+          "version": "repo-lines-v1:sha256:358d7e707d68349111300b27896b3e6eab2e6d6a4169047c2d1adc49ca4393c0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3OTEzNzVlMDk5MmMwZWVlMjNhYzNjYmUzNGJmNDY1MGI1ZTA5YzhkYzYxYTU2YzE5MDk3N2NiYTdiNGQxOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2N2M3YzBhYmVkZmVkNDZhNjFjYTY3ZTM2NzQ1YzEwMDgwZmY2OTg0ZmYwNWUzMDU3YWRiNjhmMTVhYzE3NTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
           "resource": "repo://internal/seed/seed.go#L87-L200",
-          "version": "repo-lines-v1:sha256:31f5652c10383a8b8345922d4c1fbf7e1a860265bf641041433eeda7d22d890b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4OTE4NjkyNTAwMWU2Nzc4MjIzZTE2MWIxOWQ1OGY0ZDNhZjg2YTk5ZTJmMTk2ZTU0NTAzN2JlMTMwYTlhZDIxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzYzliZmUyYWZmYTNiNzY0YzU0Mzg5ZTQ1YmFiZjMwZTJlYWEzZGNiY2I2YjlmMWJkNjNiZDcxYWNhNWUzYjkzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNjQzM2M5NjhiYzYyNWJlNzFkOGFjYWEzNWJmODYwZTAxYjEzNThiMjc5N2I5NTZmNGMzZWM5MGI4MzIyNTY0In0"
+          "version": "repo-lines-v1:sha256:8f636fee4e2751e3624e55218d36970918cab3ba32ab8ddd489440bf2592ded3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMDFlYWQ5MzZhMjI4MWQ1M2RjYzA2NGI3ZTJhMmFiMGQ1M2I5MmVmM2VmN2IzNGI2Njg2NzMwMDc4OTVjODYwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4NGQzZTI1MTA5YzAzNzYwZjEwMzJiNjQ0ZTZkY2M4OTQ4NzdkMjdhOWIxYjY2ZjNhNTZhNDYxY2RhZWM5YjNhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxMTk4Y2IwNzlkODU5NmM1NzRiMzlmMWRhNDU2N2FiOGVmZTljYmJiZmU3MGU0ZTMwZWUyMTdlZDY1ZTNhOGUxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhNTNmMGFkNzNjN2IzYzAxYjA1NzljZWRiNWM0MDkxOWQzNTgxZjhiNjU5YzlhY2U1MjAyYzYxZjkyNjdiYzMxIn0"
+        },
+        {
+          "resource": "repo://internal/seed/unseeded_test.go#L14-L68",
+          "version": "repo-lines-v1:sha256:74f6bb7b789ba83a865984c19253028df3dd896c87c5c7548951d58c575c6629:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjZTM4N2FkNWNiNmJhZTYwOWNjZGExMzU3ZmZlMDg5ZGRiNWU1NDE4ZTRkOGRmYWUyZDUzNjQ5NjZiOWExMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0MTI0MWI5Y2RhMjBkMzkzMzgwNWEwMmM5NWYxMmE2Y2E4ZmE3NThkY2JiM2YyMDk5YTk4YTk5NDRlYmFkMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_140bce09af7043e0b1edbe0e5611bce3",
-      "statement": "Seed upgrades only manifest-tracked unchanged files, preserves user-edited and untracked files unless forced, limits additive key repair to archetypes, and stops before writing when the manifest is unreadable.",
+      "statement": "Seed upgrades only manifest-tracked files unchanged since seed wrote them, preserves user-edited files and skips untracked differing files unless forced, repairs zero-byte files, performs no key-level additive repair, and stops before writing when the manifest is unreadable.",
       "evidence": [
         {
           "resource": "repo://internal/seed/seed.go#L109-L162",
-          "version": "repo-lines-v1:sha256:fe7a2d5ea3c42f0ae52037bab7537ffe32beb10c912e7f97aa261a4f1ead1b9c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZmI3YTkwZWE0YzBmYjFkYWQzY2MyODFlZDRkM2VjMGMzZjEyNGVlZWVlZGQ1ZGFlNDRhZDA5Y2ZmMTYzYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliMTYzMTU0NDVjMzYyZWFhZWFlMmM0MTg2NjAxYmFlNjI0ZGI3NWM0ODkxNzllYTAxNGMxZmJlMGM0ODhhMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkNmQ2YzgwOWI2NzA3OTIyMTljZTg2N2JkN2M0MTg1NGY4MmI1MDE2NDY3MjM3M2IwNjE1ZTgzMjQ0YWRmNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyYWQ1ZGUxMDZiOTI0NjE2NTI0NTYxMmZlNDY3ZDA1YWM3OGE1NGM4OGNmMWNmZWFkODE3NzI3ODQxYjIwNmIifQ"
+          "version": "repo-lines-v1:sha256:4066b0f728b50c027b0dc26af22f0a492cc9c0f0a1433c602877874f1cab3a75:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMWE0ODI3ZmM4NTZlZTExYzYzZmFiYzUwN2MwOWJmMjE5ZjMxNmMyYjY1MGVkM2RmYjU0OTQzZDg0ZjdjOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1NmNjNmI4ZWM2ZjUwNzNlNWUwYjc0YjZlZDBlYmQyM2ZjZGY0MWRhNzE3ZTZiNzdlMWRkN2VkZWVkODYyZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlNjE5YjA1MTM3MDQyODFiMzViN2NlOGQxYzEyYjBlZDkzNWUyYzc1MDIyM2NhOTc0ZjIyM2VmNTQyZDMzNGEifQ"
+        },
+        {
+          "resource": "repo://internal/seed/seed.go#L418-L535",
+          "version": "repo-lines-v1:sha256:b9504d7c0e3bf9dc467f4f2fc40ad9b0fa1b088cdeaab99bef40c66984406ce8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2NGVmYzQ5NDE4ZDI2ZGNmMTI5YjIyYTZhYTIxMTA4Y2VlYzM3Njc3YTMyZDA4ZTlkNWZlZTM1ZGRhNjZiYjlkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiYWM1NTJjN2I0ZDUwNTNhYjZiYmQzZjYzZDg5ZTY3ZGEzYmVkZjk3MDhiMDY3MzU1ZTY1NWI3YzQyYWJmODEyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlNTYxNTgxMTRiZTZmOWNiNjVjMGIxYzI3ZDkzODZmM2FiYjkzOTc5OTI1OTRhNWUxNWQ5NmFmODBiYTFmYjA0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlN2Y2YzY3ZmMzOWZhZjU4MDMzMTZkOTUyMWI4NzFiMjM2OGZjNmNkNzRiNmU2Nzk4MTAyOTQ1YTM2ZjEwMjE4In0"
         }
       ]
     },
@@ -119,14 +131,68 @@
       "statement": "A new marker is written only after deposit and protection complete; a preexisting marker is not proof of protection and is not removed when re-enable fails.",
       "evidence": [
         {
-          "resource": "repo://internal/enable/enable.go#L265-L270",
+          "resource": "repo://internal/enable/enable.go#L279-L284",
           "version": "repo-lines-v1:sha256:fa1b5a79777a53be50dcce45c5aa2ce2940293ea766aa03508a7f48e0896643f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjNDVlZjgzMjM0ZjFiMmI1NzYzODViMjIxZDU3NGVlNTRmNGIxNDIxNDBmMjU0Nzc1NjU4YzEzOGRmZWU0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM5OWNkNTJkMDdiZmJlNmMwOWViNTU0MWRjYmMyNjkxYTE2YjNhMjNlNWZmZjIxOTYyZGE2ODQzYzgxMmFjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5NzMyNTExMGFkMWU1ODRhYWJkNTdlZTVlZTE4ZmI5YmU1MWU1YjRiYzEwYTdiNWRhMGI2ODk3OTc0Zjg3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmIyYzM3NTVkOGY5MTMzZTgzYTY4ZWJlZmJkNTViODJmNDJkYWZlZDIwODRlOTFmZTZlNjFjMDM4ZThiMDBlNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_96c5da34c4144eef8c89eeae55d2d003",
+      "statement": "Seed retires earlier-seeded flat skills, old pipeline files and built-in-named archetype and pipeline files, removing a file only when the manifest tracks it, it is not a symlink and its hash still matches; retired archetypes stay embedded so stored missions load but are not offered to new ones.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/archetype.go#L186-L204",
+          "version": "repo-lines-v1:sha256:3c6de389808a7e950c8821a7f5b8be895fad2d361aedca59ec6c2ed07e1fb707:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwMDljOTJjZTY4MGI3YzNkMTE2ZjE1YjZhYjVmNDYzMWFiYWEyZDdiYWQ4YjViZWQ4YjBmMTA4NzA0ZjMxNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzNjUyNGJjNjg1ZTJjNjNiZWJmZGEwYmJlOGY3ZTA3MjU1NTQwNTcwODdlMzEwODUwOTA2MDU2Y2EzZWRiMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmZTQxOTRmNjY1MDEzMTdiZmZkMzkzMDExMTQ0MjVkZTUxNjk4NDYwYzkyZDU2OWRkZThhNjgyYjUyNDg0NDQifQ"
+        },
+        {
+          "resource": "repo://internal/seed/seed.go#L212-L296",
+          "version": "repo-lines-v1:sha256:a0084689c352fdeead1765ad4e3f33839706bbe57774014f375bbbcbf650708e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTlkZTM2OTYyNjk1NzZjZGZiYjljOGUzMDNkZGIwYjEyYTUxMmMzMDBiMzYzZDg0NzdlYjEyOTY5ZjQzMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczOGNiMGEyY2RmYjk5YjNiZjkwZDdlNGEyZWY4MjJmYmZiMjJhOTI3ODJlZTJiOWVhZWY3YmZiNjljZDlhZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiODg3ODdjMzQzODdmYzNmMzJkZDhlZmI5MDZkZjc0MjBlOGQxMzE2NjQyODZlOGQ4YTFmYmNiYThjZjQ3YjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlZjJhZmIwNWUyMWFkNDJiZWVhZDlkMjVlZWYzN2RkMTM3ZWZlMzgxNzJmMzQ1NDg0ZjlmNzRkZjAyYmJkNzQifQ"
+        },
+        {
+          "resource": "repo://internal/seed/seed.go#L22-L24",
+          "version": "repo-lines-v1:sha256:2cc21a37d64948a2fa560fdf474e0f33d240a414db5ef257583ed7366d1e5d82:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRmZjU2ZDA4NTBlY2EyZmM3OTQ3ZjhkOWM2NzVjMzE2YTI0NjQ1ZDc2ODNhNWMxMjM5OTJjNGJmNTFjY2E4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTA4NmQ4ZjgzMTAyMDE5ZjU5YzllNGFmMTM0YmEyNWY5NmJmNjkzZjk2MDJhZmU5MzA1YzZmYjJhZjhiZTUyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjU2YjkzYzhlMGIyOTdiYTgwN2U1ZDc5ODA5MmI5ZmYxNWY0MDBlZGEzMmQyNmMzNjY3NjllOTk1MWZhMjU3YiJ9"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/pipelines.go#L10-L16",
+          "version": "repo-lines-v1:sha256:e82c70aa9be7a2b9080565eb941e1d035f65fb5878498bff7c7f78cbd02c592f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNkN2M1OGJkNmRlNTIzMzAyNTRkMjVmNTExMjZlZjJkNmMxODExZDNmMzA1OTA0ZTk1OWRlY2UyZjI5ODA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwOWJlNDMyZTg1MjgyZGRhZDNlODE2YjdmYzdjNTRmMWMyYzU5MGZlNjY1ZmEwOTAwZDgwYTcwZDE1OTA4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDU1MTk5NjI2NGQxZjZlYzlkNGY2NDUwZmJlNTkzZTI3M2RjNTNiMjA1MjM0NTc3MjJlN2YyZjUyYTY2Y2E4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_122c935d167641db8dc80f95273cc5d2",
+      "statement": "Enable fills the pipeline-situation table in the deposited guide between pipeline-table markers from the when lines of pipeline templates (repository, active bundle, then built-in; the twelve built-ins are accept, build, conceive, design, diagnose, document, groom, iterate, prototype, release, shape, spike), sorted by name with a fixed typo row; project guides never read the home directory while personal guides add the machine layer, and unreadable sources are errors except for a first deposit with a bad ethos.yaml.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/guide/CLAUDE.md#L52-L72",
+          "version": "repo-lines-v1:sha256:bfd46066d9552e5bb12015db5615297fc9277ece2343ce46bb7cee3a9dee83e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4ZDRmNmE2MGQwMzc2MjI4OWYzMDRhZmZkMTA2MTAyZTkyZWMxMWU1NTBkMGUxNDZkMjQ0NzI5ZTQ3NjQxNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNTQ5MjBkYzk2YzkwZWE5YjI1NzM0OTM3OWY4OWE1MmVlOGIzMGNlM2UxMDRmZTQ0ZDNlNzFjNWNiZjliMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMzY5NThlMDg5MThmNTAwZTg3ZjM4ZDliM2Q0ZTNhOTA1OWUxZGE3YjRiODlkOTc1NDIwZDFiZjA0MTkzMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmMzA0NmQzNTliNzcxMTRkMTM2MTliOTQ4MjZkYTdmZTk1Yzg1ZWNjNmYwYjcxNWRmM2FjNTdhNGM2OTQ0OTEifQ"
+        },
+        {
+          "resource": "repo://internal/enable/pipelinetable.go#L18-L203",
+          "version": "repo-lines-v1:sha256:3367a78e225220dae0076dba945d2b50bd7b8a48766d34bef3fcb21a3d54339e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMzI1NTBhODJlYzFhY2I3ZmQ4MTRmNWU4Y2FlMzZlODFjZWNlOTBmNzRlMjRiZmQxZGFiYTQ2ODYxMGU4ZWVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5ZjlhYTMxMWMzOTQ0YWM1YWUzNDYzYjJmNDMzMDQ4YTA2YjBlZmNiZmJkZWM5MmRjNmYzZDNjMTNiZjJiZWZmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/pipelines.go#L1-L9",
+          "version": "repo-lines-v1:sha256:47aee5ad54094d27e01f57c7c921248b604de3611a8062d78b4345d120b1e44d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRmZmQyMzdiNTZhMGZiNjU2MmI0ODk2NTdlMDg3Mzk5YzI4Mjk2MDBiNzg5NmQyYzk0MjI2ZTQ5NGIyYTIwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTE0M2QzYTMxOWQ0MWVkNDEwYWRiODBkOWVjMThmMzM5Nzg5ZDBmMGU0MWE3NzBhZTE1Njk1ODA5Y2E2MDM0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzU1OWIyMGNhMjE0ZGVhYzQxZTJlNmYwNDEwYmZkNzM1ZjRmNGE2YjM2ODc3YTAzMjA0YmZjYzllNDg2YzA4ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f99a2eb15819414fb289e5a7947e61d8",
+      "statement": "A plain enable keeps an existing guide and its table; only --refresh rebuilds the guide, and a table-source read failure stops only a run that would write the guide.",
+      "evidence": [
+        {
+          "resource": "repo://internal/enable/enable.go#L190-L215",
+          "version": "repo-lines-v1:sha256:8f2d39113d7215c32b346b1036d01a6f5f7aa665046e8008a045283576fdd075:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4OGRjMzE3MzFjZmExODc0ZWMwZmE3YjhjNTIzM2UwYjEzMGZjOTI4M2M2NzQ5NzI5ODRlOGFhNTM4Y2VlOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0YWY3ZTBjNjRkNDkxMjBiZDBiNTQ1MmY1MWYzZTQ4MzJhYzZmMDhiMTkwN2JiMDVkMmU2ZjAyMTc0NjNmMWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyZjJmZjVmZWVjNjBmNTg3YzhmYWU0ZTg3ZjgwOWE2NjFjZmZlZDZiNDdhYWU1ZjZkNmEyNjUzYWE4OTUyZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiMDdkM2QwNmZkNTA3NmY2M2Q0Mjk1NDQyYmVjOTk1NTI5MWYyNWEwYjg4NmRmZWI2ZmY3MGM0MGZjYjNjYjAifQ"
+        },
+        {
+          "resource": "repo://internal/enable/local.go#L60-L93",
+          "version": "repo-lines-v1:sha256:d21407f6ebf18a6aa95f54405bd6a40aca88401025a8886f03a31d8cb2d867e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWI0OWRjNzJmNjMyNjNkYzRmODFkZDIxZGYzZWRiZmU2NWU5NjVlN2FmMjhjNDM4OGFmMjc0NThlZTYwY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzYmNmM2E3NWRmODFjYTMzMmM0YjEwZWIwMzM0Y2NjNDU0OThjNzgxZDhjMjlkNzE1ZWY1YzEwNTc3ZjYyZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkMThiMTM5MDBiMmE3MmZlODZkYTk4MjQ2YTJlOWRkZjBlNWI0MzdlOWExNjdmMTY4NjMwMDdlOGI0ZTNmMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0ZmVmNTU2NGIzODBkM2ZhZDhjNmJjYTFmY2JjODU1M2Q2MTI0OGE4OWU0NWU3MDg4YmIwOTA0ODUwYmUwMmMifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T14:07:37.229Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

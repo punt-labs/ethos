@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:78780ac405200bb759f9d7ee4359ab4f5ffedfd84bc3c53c0dec8a5a8ca5b085",
+  "pageVersion": "sha256:33ffa38d73046eef6172e1eb24a056c87d98d2afd0e9ca4552521bfb64c6beb5",
   "claims": [
     {
       "id": "claim_d002aa1953af4cae90ea5a8bd5703b0f",
@@ -24,11 +24,19 @@
     },
     {
       "id": "claim_6e23300fd18f4d6288867589838efa1d",
-      "statement": "mission publish snapshots contracts with round decisions, all results, delegations, corrections, linked or named ADRs and summary rows, excludes forensic trace, preserves unrelated staged work, refuses divergent targets, and never partly installs the index.",
+      "statement": "mission publish snapshots contracts with round decisions, all results, delegations, corrections, linked or named ADRs and summary rows, excludes forensic trace, preserves unrelated staged work, refuses divergent targets, and never partly installs the index; it refuses a mission with duplicate or missing terminal summary rows in missions.jsonl.",
       "evidence": [
         {
           "resource": "repo://cmd/ethos/mission_publish.go#L18-L79",
-          "version": "repo-lines-v1:sha256:df3b16e09d6d4b512f6559193c6e3686fa943667c63162a0031c5cf2aecb2883:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkM2VlNDkwZDAxZjdhMzkwMjQwYjU3NDNlYzEyMjE2NTU3YmM3ZDg5OWI4YWU2NTViM2U1ZThiYTY3NTBhOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYjRhYzY3ZjIyZTMyYmZlOGZjMDZhZWZmMGM4MGMyMjgwMDM4NWJlZWY0MDA2YzQ5MDA0ZjM1NTRlYWI2NzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkZmUzYzE0ZDIwOTg3NGM0NTQ3MmFlMzk1OTQ0MmNlODgyMzY1N2EyYzk0YWRiMTM3YWNjMzgxZTJlNGVhNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhYTE4YmNiNDE3ZTJkZTVmMTFmOTEzNGY5NGNiZjExZmQyNzI2MDYzOWQ0ZTg4NTZiZDc1NTY1OTg4NTZjYWQifQ"
+          "version": "repo-lines-v1:sha256:76df4aace171f2e0fa85e96ab498aa5b129c4053e038042ac9bb489f4823c8ba:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzOTNlMTg1NDNlYmMzODQxYjk4YjI1ZGM3ZjVjMDI5ODM1YWEzM2I5NzQzNzdjYzEzMjEwYjQ0YTAyNmIwZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzOTE5OTYwMTBhY2YwN2ZkNDVhNzFjMmI2OTIyMmUxY2QzNTMxOTgzMDg0MzMzYzAxMjA1OThmY2FlM2ViYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0OTVmZDg0YjMyZDUxMDlhZDY0ZTFjNzU4MTg2NmUwNWE2YTY3YzZlOWFlZjAzZjA0ZGFmNjBmYjE3NGJhNmIifQ"
+        },
+        {
+          "resource": "repo://internal/mission/publication_snapshot.go#L135-L335",
+          "version": "repo-lines-v1:sha256:01f72f7dd879051f7395dce8e5a0368309ae8bd0fea14e86b2a8f853bbc467f3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmZTFiNDlkYzcyZjYzMjYzZGM0ZjgxZGQyMWRmM2VkYmZlNjVlOTY1ZTdhZjI4YzQzODhhZjI3NDU4ZWU2MGNmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiZmM3MGFkN2ZhYWU4OGI5ODg0ZjhjNDZiZTc4YjY0NzRmNjY0NjZmM2M0NTVlMWZhMmM1ZWFiOWE3MTRlMzBmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYzlkNzQ0OWYzZmYxYWRhMTdjMjRhZjg3OTRlMGYzMGQwOWQzMzViNGQ3N2YyOGUyMTQwNjcwMDU4Y2E4MzFmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NzlmNzdjNWI2NTFkY2U5MzJiZDZjYTgxNDNjNjVmMDAwYmU4ODdiMGNjNjYxOTZjNjU5YjUxNzQ2NWUwMTQ2In0"
+        },
+        {
+          "resource": "repo://internal/provenance/publish.go#L88-L300",
+          "version": "repo-lines-v1:sha256:75b156033074ae25882a128113b49403d92e1b5067858fc3383eefb9085fb10f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzZGYzOWU4MWJhNTg1OGRkOTU3YzRhNjY0OTIyZWQ2MTE3MDRiNzc5ZDA4OTQxZTIwZjdmY2Q3YTg1OGEyYTQ1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjOGQ2ZDU0YThlZGRiMmVhZWZlYjRhOWE5NWI3YmIwMmVmMzc2NTI0NzVkNGRmYTIxYWZmMzYyNGVjZGNkNjU5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYWM5ZjJjZjM1YjFiODlmMWNhNjVlNzc2MjQ1YzdiZDA0NGQ0NTczOTU2YTcyNmRmZTk3NzViZjc5MGMzNDcyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmMWE2ZWI1OTg2NWZiNDJkMTZlM2VkMjExZGM0MzAwNjRlYjJlMzYzM2M3YjBmMDNiOThjZDA0ODQ0ZDU1ZTQzIn0"
         }
       ]
     },
@@ -75,11 +83,11 @@
       "statement": "mission export copies the contract and last result; --full seals the mission's unsealed tail and also exports retained prompts, reflection detail and event chunks regardless of recording mode, excluding session audits, scratch, artifacts and transcripts, and no export stages the index.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/mission.go#L828-L850",
+          "resource": "repo://cmd/ethos/mission.go#L838-L860",
           "version": "repo-lines-v1:sha256:ac3185c61d8e557afaaa3a67f7f1f154c89017cfea0d643972f6b3aa502a9c6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMDkyMDdlYjY2ZjJmODQzMzVhNDIwZmY4ZGQzMTRlYjhkYzVmMzBmYzk3MWQxNjRmYzNlZDBlNjRlNTljODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjY2IxNzc2MDAzN2VhYzk3NGNkZmFjOTYzYTJkYmYxZjI1ODJkOTJhYWUwNWFlMTQ3NGQ5YTU5MDc0ZjU1OGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4YzQwNzVkMmU1OGIzYmEzNDM5MmJhY2JmYjgzYTJkYWJkZWI3M2NjYzVkZjJhYzc0MmVkNzU3ZmEyN2U3NTkifQ"
         },
         {
-          "resource": "repo://cmd/ethos/mission.go#L955-L958",
+          "resource": "repo://cmd/ethos/mission.go#L965-L968",
           "version": "repo-lines-v1:sha256:2ed8693b081b9d530b69f79cee33fb3811dc7e0997bb04a0acee7b7dfd730b14:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI2OWQ5ZTUyZWZiMjU5OTUyMTQ2OGU1MjJhMWI2MDFlN2Y4NzI2YTM5ZGQ4YmJkOWJkMmM0OGFkMjk1ODg3ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmE2ZjRlZWIyNTUxNjgwYTczOTkyMGE2M2I1MjFmNmNlNzBmNDljNzZkZDVhNDFhZTAxNTZhZjE5ZDcyZWNiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWJhODljYWY2M2JjZGFlZGUzNDE4ZTUyMjdmNDQxMDBkNjA3ZjFlMTk2NGM2ZjMwM2VjNjIzZTlkOWI5Y2JiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDYzNmM5ZTVkYzFlMWM3MDIwODUxZWRjYTNkODVkYjcyNDM4NzkyZTRkYjc2ZTk5NjE2MWZhZDc1ODliMWJhNCJ9"
         }
       ]
@@ -89,14 +97,28 @@
       "statement": "The commit-msg path obtains Mission and Delegation trailer values for the committing session through the hidden hook commit-trailers subcommand.",
       "evidence": [
         {
-          "resource": "repo://cmd/ethos/hook.go#L121-L129",
+          "resource": "repo://cmd/ethos/hook.go#L139-L147",
           "version": "repo-lines-v1:sha256:65309cf1c8b56df8051158181379c3b5eecd7f59373017b337a280dc4ebc9caf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQzZjQwNjA3OGIyYjJhMzM4NzU1MWUxNmMwN2YyOGE0YjBhODRhOTI4YjE2ZDg2YmFiYjM1Y2FlYTFlNDQ1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRlMDVkYjA5ZDBlZTc4MzA4NzU2ZDMzMGMwNGE5OTFjNDMzMDczMGQxY2JkNDcxMTU2OWQ0MDk4YmQ0MWRmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTYwNGNmODY5YWQxYTA4ZDQ5NmIzNjcxZTQzYWRmMTRiNWM1ZGE4OTM4MDdkZDhmODY5NzdiZjI2ZjllOGQ2NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c7aca089a6ec4977aa52eaa5d4bf7971",
+      "statement": "Publication merges selected summary rows into checkout and index missions.jsonl separately, refusing conflicting duplicate rows or a selected row that diverges from an existing row for the same mission, and leaves unrelated rows untouched.",
+      "evidence": [
+        {
+          "resource": "repo://internal/provenance/provenance.go#L572-L640",
+          "version": "repo-lines-v1:sha256:65fc97caf37a75564ea9cbf882a096dcb72d579e441d74682791445c3293e403:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWQyYTA1MjZkNTY2ZjM5ZTdmY2E0N2EyZGMxYTIwMjJhMTgyYmZkOWE1ZTIwZGY1OTc3OTc5ODc4YmQ2MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlMDZkNjBhZjdjZGU4N2MxNWVhMzVlZDhmNzA0YmUxN2Q4ZmM3NjYwZGI4NDcwZGVmZGFlOGIxZWNhNzJmOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmMzdmYzZlNThjMGM1OWNiMGUxOWM1MDlkYzc5ZmYxMzc3ZGU2Y2NjZWZlZGY5MzI5MmNhOTQ2ZjRiMWU5ZWQifQ"
+        },
+        {
+          "resource": "repo://internal/provenance/publish.go#L249-L275",
+          "version": "repo-lines-v1:sha256:fe61901758e6bbce4947b1cb8a5eee8d32fd7f2badac8476595f22ec46b3f5a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzNjIyNTM0Zjc0Mzg4YmI4NDhjMmNmNWE4Y2U0ZjJlZDRhYWEwZDM5YTg5MWVhOGMwMGFlNDQxNjUxMmFlYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMWI4ODNjYmY3MTdmOTFmMjg2ZTgyZDg1MTIyZDEzOTM5OWQ3ZjVlYmU5MmQ5MmMwOTY4Yzk3YmY5NGE0ZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxNjg2NmNiMzE4ZWFhNGY4NzdhMzY1OGU0NGUxZWM0OTQyZTQyZjcxMjFhMGE5ZThmZjdlNmViMzc0NTZjNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1ODU4ZjAxYmM5YmM0ZGRhOWI5YTI0YTZjOGNiNzg3NzMxNjA0ZjBlZjViNTM3ODQ4ZGM1YjE5MmQ2ODQ1ZTIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

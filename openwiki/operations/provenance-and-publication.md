@@ -5,7 +5,7 @@ description: How ethos keeps the link between code lines and the missions and de
 tags: [provenance, publication, squash-merge, trailers, export, blame]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-f5f9e0f70b695c3010a39564
     resource: repo://cmd/ethos/hook.go
@@ -15,11 +15,15 @@ sources:
     resource: repo://cmd/ethos/mission.go
   - id: openwiki-source-52ebe0bda53d807c6e39db7f
     resource: repo://cmd/ethos/provenance.go
+  - id: openwiki-source-f5552a0b65c7a70f5387efe8
+    resource: repo://internal/mission/publication_snapshot.go
   - id: openwiki-source-95ffbeb11ff9590e2f11be1b
     resource: repo://internal/provenance/provenance.go
+  - id: openwiki-source-c4b00c6be3777850c5b0e90a
+    resource: repo://internal/provenance/publish.go
   - id: openwiki-source-e15412719b65783aa1e50106
     resource: repo://internal/provenance/verify.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Provenance, publication and export
@@ -54,7 +58,24 @@ Forensic trace (prompts, full reflection prose, event logs) is excluded.
 Unrelated checkout files and staged changes are left alone. Publication
 refuses when a selected target in the checkout diverges, or when the source
 and index blobs differ. A failure may leave reported copies in the checkout
-but never installs a partial index. The command prints the manifest path,
+but never installs a partial index.
+
+The store-side cut (`SnapshotSelection`) also enforces consistency before
+anything is copied:
+
+- Mission IDs must be valid and unique. A mission needing migration (global
+  only, legacy flat, or lacking shared round decisions or corrections) is
+  fenced from publication.
+- Each mission contributes at most one summary row. A terminal mission with
+  no row, or any mission with more than one row in `missions.jsonl`, fails
+  with "missing or duplicate terminal summary"; a row whose status, close
+  time or round count disagrees with the contract also fails. An open mission
+  may have no row. When merging into the checkout or index summary, the
+  publisher also refuses a selected row that differs from an existing row for
+  the same mission, and conflicting duplicates in either file.
+- Every selected record is strictly decoded (unknown fields and duplicate
+  keys fail) and passed through the typed redactor; merged summary files are
+  guarded so unrelated existing rows are never rewritten. The command prints the manifest path,
 whether the index was installed, the index durability state, and the copied
 files; `--json` gives the same receipt.
 

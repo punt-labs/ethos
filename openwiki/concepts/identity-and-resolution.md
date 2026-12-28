@@ -5,10 +5,12 @@ description: The identity record shared by humans and agents, the markdown attri
 tags: [identity, attributes, extensions, resolution, whoami]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T13:32:04.349Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-b68fdc444c814a9b82482906
     resource: repo://.punt-labs/ethos/CLAUDE.md
+  - id: openwiki-source-e581f4b5ac9c6b57e6ec5f50
+    resource: repo://internal/autorepair/step_overlays.go
   - id: openwiki-source-3c9f139c14cd0c6e7860a2ad
     resource: repo://internal/identity/caller.go
   - id: openwiki-source-556688988a567d79837819d6
@@ -17,9 +19,13 @@ sources:
     resource: repo://internal/identity/identity.go
   - id: openwiki-source-35aa1f122c9704fabb8935fa
     resource: repo://internal/identity/layered.go
+  - id: openwiki-source-a08014527a1db807bd36fb6a
+    resource: repo://internal/identity/overlay_relocate.go
+  - id: openwiki-source-e7978a4e241934a0c40ece60
+    resource: repo://internal/resolve/config.go
   - id: openwiki-source-b8e5a9529362d2f7297aeb1e
     resource: repo://internal/resolve/resolve.go
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Identities, attributes and resolution
@@ -87,10 +93,36 @@ view, so a base write cannot copy an overlay value into the committable file.
 For a repository store, overlays live outside the record tree at
 `.punt-labs/local/ethos/identities/<handle>.ext/<namespace>.local.yaml`. Global
 and bundle stores keep the sibling layout. An overlay left beside the base file
-by an older ethos is moved to the local location automatically; when both
-exist with different content, the read fails with `OverlayConflictError`,
-which names paths only, never keys or values. Overlays are not a vault: their
-values can reach model context.
+by an older ethos is moved to the local location by the storage upgrade
+(`Store.RelocateLegacyOverlays`, run from the auto-repair overlay step), not by
+ordinary reads or writes. Overlays are not a vault: their values can reach
+model context.
+
+#### Overlay relocation and the merge
+
+Relocation works per handle under the identity lock; a handle whose lock is
+busy is skipped and retried on a later run. For each legacy overlay:
+
+- **No local copy yet:** the legacy file is renamed over the destination,
+  keeping its bytes, and restricted to mode `0600`.
+- **Local copy exists with no keys:** the legacy file replaces it (reported as
+  replaced).
+- **Local copy exists with keys:** the keys only the legacy copy holds are
+  merged into the local copy; the local copy's value wins every key both hold.
+  The merged copy is re-encoded (comments and key order are not kept), its
+  durability is confirmed, and only then is the legacy copy deleted, so no value
+  is lost.
+- **Left in place as residuals** (both files stay, reported without any key or
+  value): either copy does not parse, a key or value the extension rules would
+  refuse, a symlinked or otherwise refused path, or a union that exceeds the
+  64-key namespace limit. In that last case the namespace cannot be read until
+  keys are removed from one copy.
+
+Until the upgrade has run, reads see both locations: when both exist with
+different content the read fails with `OverlayConflictError`, which names paths
+only, never keys or values, and `--local` writes are refused while a legacy copy
+remains, so an edit cannot diverge from it or resurrect a deleted key. The
+merged identity is never serialized into the base file.
 
 ## Layered loading
 
@@ -131,6 +163,18 @@ store in a `CallerStore` that searches the repository and bundle layers first
 and then the global store, and only for caller lookups (`whoami`). A repository
 identity file that fails to load stops the search instead of falling through to
 a global match.
+
+## Repository config: the tracker line
+
+`.punt-labs/ethos.yaml` (`resolve.RepoConfig`) carries a free-text `tracker`
+line naming where the repository tracks work, next to the `record` mode
+(`blame`, the default, or `full`). Ethos stores the tracker and never interprets
+it; agents read it before picking up or recording work. The value must be a
+string on one line (no Unicode line breaks): numbers, booleans, null and
+multi-line text are rejected on both load and marshal. The agent guide advises
+recording it as a double-quoted line, `tracker: "<system, project or label>"`,
+because an unquoted colon breaks the file and a `#` cuts the line short, and
+committing it, since the file is tracked.
 
 ## Commands
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:205bfcfb39e7c9d37a07b766ffa5240c6acada2ce25c72746bc95eb5284dc24c",
+  "pageVersion": "sha256:c267fa12b21243e8d2bca3e2f991c77d4cc48acb49a932b052400a6fe79eddda",
   "claims": [
     {
       "id": "claim_c2645e408c034703990f60f622fba9d7",
@@ -17,7 +17,7 @@
       "statement": "The resolver locates the repository with git rev-parse --show-toplevel --absolute-git-dir --git-common-dir, falls back to hand rules when git does not answer with three paths, and refuses a damaged .git that git walked past.",
       "evidence": [
         {
-          "resource": "repo://internal/resolve/resolve.go#L1027-L1074",
+          "resource": "repo://internal/resolve/resolve.go#L1028-L1075",
           "version": "repo-lines-v1:sha256:13d76ad34af190f9236aac7ec9dbbb7738979f90bc7e3b76b82c4c0921e03d7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1NzEwYmJjMjY5ZGRiMWYzZjNkOTQwNDM1YzNlNDYzNDZjMDVhNmVjOGVhOGQzNTVjM2VkNzExYzZjMmM0ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwOTAyM2NmYmMzMDRiOTk5MDFiNzZjMDhiOGNhYWM1NzI0YmMyZmE4YzQwYWM1NjE4MTk0NWViNWI5Y2RmYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllYWFjNjk5YmQ3NDZlOTk1ZjA5YTY0NGVkODQwYjI3YTgyMmU3MTZjODUxZTk4NGM2YTA1OTQ1N2FjYjE4MGIifQ"
         }
       ]
@@ -115,10 +115,90 @@
           "version": "repo-lines-v1:sha256:acb0059811a831ba22de472bca163a8c4901be71a64874cfba22a3138c24a885:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxOGFlYjFlOWZiMGMxZmJmODdhMGFiZGNhYzY3Yjk2YWYyYmFmNjRmM2MzY2UyYWFiZDI2NWMzNGUxYTdmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3YTRmMjY4MWZjZTQ2YzI3ZTA0YjVkZWYyNWFlNzY4ZGE3ZGFjYzE4YTc2M2FkYWYxZWU5ODFlNzgwMzYzYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkNTY1YjZjOGZiMTVhZmJmNDZjMDFhNTdlM2Y5YjYzZjkyODJkYTI1ZDgyYTJlYzIzNGZlMjljZTFhOGRlYWMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_f9ddbb35303c4b459f511f3bc7b4cd32",
+      "statement": "A mission lives in exactly one layer: new missions are written to the repository layer <repo>/.punt-labs/ethos/missions/<id>/ when two-tree storage has a repo root, and resolveLayer checks the repository layer first, then falls back to the legacy global <root>/missions/<id>.yaml, operating on it in place rather than migrating it.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/paths.go#L196-L214",
+          "version": "repo-lines-v1:sha256:7844d6585955bbdc3567ad0abfac0f27a39073a01bc909c5e177a99cbcd3a9d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZWQwZDhlY2IxZGM1NzZjMTY2Y2VmOTBlMzczMGE0NDBlZmIzYzNiMTI1ZjY1ZmJjZGY3YjZiMjU2N2YyOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZmUwYmVkMTBhZWYyNjk4MDYwNGU5NjA0YzEyMTZiNDUxZDkyNDE5YjZlM2JjNjRiMjcxYzYxYmEzMmQyMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYjA2MWM3NzRkOGJlNWMwODFmZTZlNjcyOWRmMzIzZDYwZjFmOTU1YWMzMmI1MGI2MTQ5NWZmZWVhYzQxMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwY2NiOTFjNzI5MmQ0NzZmMWY0Zjg3YmIyMGQ3NTg2MGFiYThhNWVhYmY5MTdjNTIyMzI3YWY3Y2E3ZmY1NTMifQ"
+        },
+        {
+          "resource": "repo://internal/mission/paths.go#L371-L428",
+          "version": "repo-lines-v1:sha256:92895d1ff7440070ba088f54b979ead481adade335af49ec65e3e4966149dd4d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ODI3MmQ2NzE3ZWQyYjE0YjA5OWY3ZTc3ODU4NWRkOTYyN2ZjNWFkMDIyYTI5NGIwYzBiMjBmODQ1MDYyM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0NjBlODliNDE2MzdkYmE1ODljMGZjZjVmMzBhY2FlNTI4NDdjZmZhN2YwYjE5MGFhZTk2ODdjOGI5OTQzMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzMWQyMzRlZjU1MWJlOTI2OGQxNjZjOGFiOWVjM2U2MWUwOWNhZDdjNTFkZWQ1MWQ2YTU3NmI2MjcyOTM1MGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d38ba65ce67e46dca7ee7482d564b58b",
+      "statement": "Mission paths are guarded: mission, delegation and session IDs are validated and a malformed ID becomes the _invalid placeholder (writers refuse it first); loaders, locks and writers refuse symlinks, repository records are checked along every existing ancestor from the root, and a repository record path must lie inside the named repository's .punt-labs/ethos tree.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/paths.go#L10-L134",
+          "version": "repo-lines-v1:sha256:0114e8af96a661406db7e7102906aa5f30861e402cf2d24898ce20c2bee802de:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYWZiYTA1MjdjMzk1M2M0YjZlMGU1YjU3MzliYTgzNjEyZjgwNTNiY2RjOTQ2NjczMDE5M2NkMWQ1OTBiNDA4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2N2NkYTgyZGE2MDYyMzhlMDVlNjIzOTk1NjljNWVlMDM5OTM0MTk2NDhhZTVkNDNhMmJmOGNkNjM0N2Y4MjYzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwNzg0Y2M3MGQ3NTIxOThkZjM2NzA2NzE2ZGIyN2M1YjJkNDkyMDJlODk4OGQ1MDI5OWIwNTU3N2M3ZWJkMzQ5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5MTQyYjQyYmUzYjkwNjFjOGI1YTZjZjExYzlkOWJjZjZjODNkN2YwNzc0NDJkMmMyYjE1YmY1ZTg3ODFjYjBlIn0"
+        },
+        {
+          "resource": "repo://internal/mission/paths.go#L206-L301",
+          "version": "repo-lines-v1:sha256:f8b12e83c687653d0892c6c7c1569b45dc447f8c51e90373a5d22406c3fe961a:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxNTk2M2Q4ZjdkYWE1OWM4MWJlYmU1NzIwNWZlZTI0OWM4ODAyOTk2NjMxYjkzMDBhMzIxNGEwZGViMmQ2ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZDA2NTI5YmU4MDFhODZjYjlhYWI5ZTUxNWJkM2IzYmNhMmYyZDE2YmNlMzdmZmUyY2RlZjA3NTk5ZTk5OGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ1MjU0M2UzZTI5MDk5M2RmMjE0ZTdhNWY0YTMzNDk5MTJlMjY1NjdhMzU5NTNjOWQ5YWExOGVlZTJkOTkwODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOWVjMzU3MzE0OTgyY2Q2NTM1NWU3ZTVhMzQxNzExMDdmMTBiNjEyYjg2Y2Q4Mjk4NWY1MTc1OTFmODEyMTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4acc7df4af644dc88b8a82dcb44184c5",
+      "statement": "Policy.LocalExtensionPath places a repository identity's private overlay at S/.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml, requiring lower-case slug handle and namespace (namespace starting with a letter), while the base extension stays in the source layer.",
+      "evidence": [
+        {
+          "resource": "repo://internal/layout/policy.go#L118-L135",
+          "version": "repo-lines-v1:sha256:aa02816629f99517bca41fb6a53e65e2e5aa7cc98cabc793ffde4650c55ab528:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYzFiMjQ2MWQ1YzBhYzlkYTZjYjJiMzYyY2YwMmFmZGU2MTA2MjU3YWUyN2UzZjMzOWNkOTc5YzE3OGUxMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ZTdkZDU1NzE1ZGNhNzkyMTg1MjdlN2YyYzE0NDA5OTMyMzEyZDE1OGYzZGQ5ZmQ3NGNjZWM1ZGM4YWJiYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MDNkYzgzMTY0Zjc0N2NlZWY3NjFkNTRmZWVlY2M4YTlmODY1ZWNlNTU4YmYyNjc4NDAzNzJhYmU2NzI4ODQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4037c1d5eaf4300bd5bc47ad7ce9431",
+      "statement": "RelocateLegacyOverlays moves pre-DES-079 overlays from beside the identity to the local zone: an absent destination gets a rename (mode 0600, directory entries confirmed); an empty parseable one is replaced; a parseable one receives the legacy-only keys (local value wins, re-encoded) and the legacy copy is deleted only after the local copy is confirmed durable; unparseable, invalid, over-limit (MaxKeysPerNS), symlinked or unconfirmed cases keep both files and report a residual.",
+      "evidence": [
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L40-L268",
+          "version": "repo-lines-v1:sha256:5b7a03246ed3407a21940388ba3f5e52a3a70b9d15d43c20b9e69e96f7384b77:eyJzZWxlY3RlZExpbmVDb3VudCI6MjI5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlNmVjZjcwYTM4MjU3MDYyOWMyNzJlMDEwYzQ4YTllYjdmZThiMWY1ZjczYTMzOTUyYjg3NzA3YTYwNWRiMDBiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTkxOGU3MDE1MTc1NDRhZTAyNmM5Nzc1MTQ2N2ZjM2JhNjY4M2ExNGMxOWQwMTljMGQ5MDY2ZDVlMDc2MGE4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiNWM1MjU5NDIwZTVlYTYwZmJkMmIwYTE2OGFmMDliNmY0ZTMxODk4MGQ4Yzg5ODBlNjgzMmY1ZmJkNDUwNThmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_790a141324ea4613990f8015f17baa25",
+      "statement": "Overlay relocation runs per handle under a try-lock (a busy handle is skipped and defers the step), never reads or writes the merged identity, and logs only paths and key names; the autorepair overlays step first proves git ignores the local zone and uses LeaveLegacyOverlaysWhere so a personal checkout leaves git-tracked overlay files alone.",
+      "evidence": [
+        {
+          "resource": "repo://internal/autorepair/step_overlays.go#L20-L122",
+          "version": "repo-lines-v1:sha256:ad0445c71a8ac4d65158d800cc0019ad08e1d2d681d462c5b41afd857de56542:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5NTkwMGEwZDI5YjM1ZmU2NDRlMzI0OTZjMGU5NjU0Zjc0ZWMwYjVhOTdhYzQ3NmY0ZWQ1MWQyZWU0YzU5OGRkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2MWU3ZGMxZWQxMGRkMGVmYWUzYzYzMmRhZjFjNjFlN2U0M2Y5ZWZjOTNkNDYwNTZmODkwZTMyMDQ1NDIzMGJjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://internal/identity/overlay_relocate.go#L53-L100",
+          "version": "repo-lines-v1:sha256:2ce17baee819c760ab3fd14d85b58fc8cee1c4eb79afee433175a328178c2db4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNmU0N2YxMjVhMjc4ODJjYmRlZWQ3NWY1YzFlYjk2MzdkMTg1NWNlODEzMWMzZTg0NGYzODU1MGI5YmE4OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ODA2ZjE1NWM1YWMxYWUyNzIyY2EwNmYyYWM5Y2FkY2I4ODFiOTEyM2NiNjI0YTNjMTA0NzViNDQ0OWRjMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwZDZmMGEwMzhmODM1YzkzNzI1YzNmNzU2YzMyNGQxOGNkOGNkMzU0NjNhNzEwZGJjODgxOGIzZmYyN2Y1YmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmNWM2ODA1YzlkZTIwNDYwMzE0OGM2ZmRkY2ViZGJmOWYxZDExZjBiNTg3OGVkMzc3ZWFlMDhmZDYwYjg5NWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c59d20685c14f5dacdf95ef4b15103d",
+      "statement": "scripts/storage_acceptance.py runs the cases default_seal, modes, audit_recovery, lifecycle, required_event_failure, worktree_retention, full_export, publish_squash, mcp_modes and upgrade, and the run requires every case to pass; the script does not inject crashes, fsync failures or EXDEV.",
+      "evidence": [
+        {
+          "resource": "repo://docs/storage-layout.md#L1-L10",
+          "version": "repo-lines-v1:sha256:06170e03794ec8cc3dc689948c8b6311c8f5e67d7a5b33c115f0172f2319cd67:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiMjExZTczOTI5YTBlZjZiODNiZmUyMjg4ODljMzkzOTBmYjNiZTNhNjE3ZjliZjBkNTE4Y2MxODZiZjEzZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5N2Q3YTdjYWQwZDdhNDk1ZTFjYzdiOGJjMzE4MTc3OTk5MmExYTExYmQ2MTUyZTFkMjljMDE1MDJkMjliZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0NjQzMjE0NmRlYTE5ZWIwZWEyOTVhMjdkMjg4NmI3NmM3MjE2MjRhZWFiZWUzYjEyMzlmMjFiZDdlN2RmMDMifQ"
+        },
+        {
+          "resource": "repo://scripts/storage_acceptance.py#L1013-L1014",
+          "version": "repo-lines-v1:sha256:a92d6272f53df80d0ccc8b48a6b33008a14aa6d153ae60496abc9394d09eac31:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjE3NmI2NTY2ZjczYTk0MTBjZmQ5MjUwZDEyOWU5MDU0OWQ0YmRlNmI4MTA4YzEzNDk0ZWE4MWQyZjVmZjkwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUyZTg3ZTkyMTNlNTE2YTc0NWVkNGZjYmI3YThiYjQxYTRkYzdmMmI1ODEzNmM5Y2MyZTg5MzI4NTQ0YmZlZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzdmMTFjZjcxMzkzZTkyYjJhMTgyOThlZDgyN2ViZTQ4NDU3NDVjN2RmYjQxYmQ5ZDYxMzliODdiODgyNWI3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDM5MzM4MmZjNGRhMGU0YTIwYjc0YmFlNDZlMWE4M2RhZThmNjI3MjlhNzhkY2RlOTZlZjYzNzEyMDZlOTdkNyJ9"
+        },
+        {
+          "resource": "repo://scripts/storage_acceptance.py#L1093-L1093",
+          "version": "repo-lines-v1:sha256:86bfbd5897fac92c5cc8b1ca283e3c597bfe08052a7b6886a0131876f2303c65:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODZiZmJkNTg5N2ZhYzkyYzVjYzhiMWNhMjgzZTNjNTk3YmZlMDgwNTJhN2I2ODg2YTAxMzE4NzZmMjMwM2M2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODZiZmJkNTg5N2ZhYzkyYzVjYzhiMWNhMjgzZTNjNTk3YmZlMDgwNTJhN2I2ODg2YTAxMzE4NzZmMjMwM2M2NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGNiMGFhOGU1ZTNkYWRmMGUyN2U3YTc4NDE4NDNjZWEyY2I5NjhkNjVkNjhkYTI5NWMxYzQ4YTIwMDEyZTdkYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDVlNjA1NDMyZDZlNjI3YzBmYzU2Mzk5OGEyODlkZDNkZTM1NGMwMGYwZTM0NjAxNjBiYWRjYWIxMDI5ZTgwMyJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

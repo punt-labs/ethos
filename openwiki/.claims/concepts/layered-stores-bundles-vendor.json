@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:395b520a1be5d16919cf3ddf918846a1a7c1bb22b5cbc53bc336e3ab1203d689",
+  "pageVersion": "sha256:ad21a16d0b846ec9d2fb0237bda62c705c8e80beff2de41b5414bc514746c120",
   "claims": [
     {
       "id": "claim_59e895e005034478b269c38132f850ee",
-      "statement": "Repository configuration in .punt-labs/ethos.yaml carries agent, team, active_bundle, checks, resolution, record and max_delegation_depth; unset resolution means layered and unset record means blame.",
+      "statement": "Repository configuration in .punt-labs/ethos.yaml (RepoConfig) carries agent, team, active_bundle, checks, resolution, record, max_delegation_depth and a free-text single-line tracker; unset resolution means layered, unset record means blame, and zero max_delegation_depth means the package default.",
       "evidence": [
         {
-          "resource": "repo://internal/resolve/resolve.go#L38-L59",
-          "version": "repo-lines-v1:sha256:f9091a769c0e49789c21253f4b5ca894734bed7f192631d6cbaf4e3bdb025570:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjg5Mjk1ZWI4MDg1ZGMwNjdmODYyMDY2Y2QxZjlhNWQxODczOGNhMzY1NzhmY2I1MjlhYWEwMDk1OGU4YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWFmODk0OWJlOWRhMzUwMjE3YmY3YTE0ZDMxN2RkZjhlZDVkYjJmZTAxOThkYTBlYTdlYmJhNDgzMjhhNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxYzY2MGI5MDhmODY4M2U1YzNmYTQxMGExNmYzNjVlMDc4ZjMxZTJiYWMyM2UyODVkYWIyNzIxNDFiYzM3YzAifQ"
+          "resource": "repo://internal/mission/machine.go#L62-L82",
+          "version": "repo-lines-v1:sha256:e1b781f197bbe96ee8e96ad016c54b5514f4f402a2a1c644435331f27888d98b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwNDk4YTcyNmE2NGFkZGU4NTBhYTQ3ZTkyMmJkZDhlY2RkYWNiMzk4NzM4YWJiYTZiMTdkYzg5MjdjODhmNDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzYTI5Y2UwMGQwMTJjMWY4YTZhY2QzNmNiZWRhYzA5NDk4NGE5ODkyMzBhNmJjMGEyNmI1OTFmNWU5MjdkMjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiN2RjYzBjMjg2MWIxMjEyMzkwYzNiMjgwY2YxY2NkMGE1ZDJlNTk3ZWQxYmFjOTllYTYxMGFhODg1ZDllYjIifQ"
+        },
+        {
+          "resource": "repo://internal/resolve/resolve.go#L38-L62",
+          "version": "repo-lines-v1:sha256:08ce289dc4f60c49747f025b7312f631660e77eb672f7de54970c671209d09f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjg5Mjk1ZWI4MDg1ZGMwNjdmODYyMDY2Y2QxZjlhNWQxODczOGNhMzY1NzhmY2I1MjlhYWEwMDk1OGU4YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWNjNWMwOTExNmIxYzQ2MjJjZWUyZWU0Y2QwZTA5MmM3NDdhNjkzNzBhNjA2OTM4NDdhNDA5ZWZkZWRhOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWFmODk0OWJlOWRhMzUwMjE3YmY3YTE0ZDMxN2RkZjhlZDVkYjJmZTAxOThkYTBlYTdlYmJhNDgzMjhhNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3ZGExMTYwYjU0Mjc2MjU2Y2M2OTZhZGU4YjRkZjVjMzU3MTJjYjczOTE2YjY5MDExNzhiM2VlYTkyYjc3NWIifQ"
         }
       ]
     },
@@ -79,10 +83,108 @@
           "version": "repo-lines-v1:sha256:46ae3263581389fee028ea90c092101d1893e355f85b2ac4e518c292e5e97adf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5Y2UwMDg3MzlmMmQ5YjIwYzE4NjUzZjFmOTk0Nzk1YjMzMzQyYjg2Y2M0NDBiNDhkMTMxMjFiNmQxYWI0MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiNDZmZDdkYWVjZWIzMTkwYmU0MThlM2ZhZTliYjJlOTMwMTIwYjNjNWYyMmNiZDNhMzFiNWEyNTNmN2RiZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxNmFhMTkzMDJjYzI3OGU4NmUxOGQzNTUyNzA0N2QwMTFlYzU5N2QyNTNjYjM5YzA2MWFjNDlmMjk0M2UyNGMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_1bfe2054ab3749e1b6c503efbdc10b15",
+      "statement": "Mission archetype and pipeline stores resolve a name from the repository, then the active bundle, then the set embedded in the binary, then the machine store; the machine store supplies only names the binary does not ship, and a shipped name is refused to it in any letter case.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/archetype.go#L84-L150",
+          "version": "repo-lines-v1:sha256:3a7b99a520db402e41d8b28caa0db9189cdccb70e66afcaf3ca71ac6c00d7c65:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZTdiZGU5OWZhYTc5ZTQyMzg5NmRlOWM1ZjllMThlMTc2NWVhMjU4YjZmMzBiMTAyNTc4MTZmMjgxZWE3MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYTBjODI2MGE3M2JiZTUxNGQ2NGVhOGExNjdjNTNlZmRhNGY4MTRhZDkzMGY2MDhkNDI4NmI2YzQ3ZjQ5OWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyZmZhZThjOTg5Njc1ZWI3MWVjZTM5MzNmY2U3ZGZhMmI5MTI5NWVlMTI3ZTBhNDkyNjQ2YWEzMTRmZmJhNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViYjA5ZmEwNGRmYWNmNDkzYzk2ZjY0N2QzNWI3MTU0ZWFkODZjZWJmZmMyNmY0MzliYmZmNmJjM2RlOWI2OGQifQ"
+        },
+        {
+          "resource": "repo://internal/mission/builtin_test.go#L66-L95",
+          "version": "repo-lines-v1:sha256:8ac0c8074c73070ea4b9b540f09ee96d76a4c2c385262134322b67fd91880ee3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjZTUyM2M3ZDk1ZDQyMGQ0ZmY0OWU0MmI0ZmIyNjM4NDdiZmIxOTRkOTZlZWJiOWY5NDcyYTJiMDI2NmE3ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NmNjZDYwNDMyOTM1NWRkZTZiZDEzODY2YTExM2VkNTVlZjMwMWM3NzVjNDBkMzExNjFjYThlOWYyMzUxZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliNWI2YzFjOWZkMDE4NTcxY2YzZmZkZWY3NDNhNjM3YWUwY2Q0ZDE0MTBlNDZhNTI2MmMzMGUxMjI3OGUxNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MzkwNzA2MmViNzk5ZTk0MDY0MDY3OGQ3M2Y4N2YyOTM3NzNiZmRmMjM4OTFlZDhiNjllNWU3ZmQxYmQxZjcifQ"
+        },
+        {
+          "resource": "repo://internal/mission/layers.go#L103-L120",
+          "version": "repo-lines-v1:sha256:2137b92c8ef72c456d9ab4e72363ff81766dd2d418d5cf4f9638cac88e405cfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzYWQ0ZWJjOTAwYTVkZmM3YWY4YTRjZjcxMDE3ZWQxMGU5MTVmZWRmY2U3NmZhZGNjNTcxYTdiNzhhODdkY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2OGUxYWFhNWEwNzgxNjY1YjU1YmUxZDkzNmZmY2Y1NjVkYmE4Zjk3MWEyMjljNGUzM2EzYzcxYzdjZjAzNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/mission/pipeline.go#L70-L110",
+          "version": "repo-lines-v1:sha256:9cc6268f32c7a80447d72d0e3782650b5e501e3db9efe50ce59d2edb447ff4e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDg0NTYxNmZlOGVmMDc1N2ZhNzhiYjQwYzEzMmM1ZGQ5MTA1NmM2OGQ0NDBjZjVlNDQ4Yzk4NGZlYTU1MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YzAzODc5YTdiODFmNDQ3OTNmZmRlNTkwOGEzNDVmNjE0NzYxMWI0OTgwNDYwNWM5M2NlMTUwNDc3YjhhMWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0YzIwMTgzMjhmMTZiZTE1MTUwY2MyOTA1YjcyNjkyMjc1ZTI0ZTg4OWQ4ODdiZWQ4NDE2NzE1ZTFhYmJiOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczNjczZDc2YjllZjk0YmMyODNjMTI2Mzg0YmE0NDE5ZmJjODRlOTljYjRmMTI3MjY3YzQxODNkNmNkOTkzZmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9e286403fa94766a2b3e478c891dd92",
+      "statement": "Retired mission types (audit, design, orchestrate, report, test) remain embedded so stored missions still load, but Exists and List do not offer them to new missions unless the repository or bundle holds a file of that name.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/archetype.go#L160-L215",
+          "version": "repo-lines-v1:sha256:62ab83c1a1c02825a55f53497b2048d4df113508fe04e706a92be3f48eacd18b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzMTkzNDVmYjBlNDgzMWRmNmFhODE1MzBiNTQ4NWEyMjI4MjY1NGEzZmU3MzM5MWE1YmFhOTk4YmYzODY3YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhOTJkYzkwYzdkODU4YzBiMjIzZjdiODUzZmVkN2U2YzlmMWE4YmRlNmVkNDBmZjNlZTFhNzExZDI3NDAwNTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZWZmZDM3MTcyYTI4M2EwZmM3NGY4OWM3NzljMjI5Y2ViYjFmZTQwMTk0NTk2MWZlYjczY2ZjZWQ3Yzc5ZjEifQ"
+        },
+        {
+          "resource": "repo://internal/mission/builtin_test.go#L15-L60",
+          "version": "repo-lines-v1:sha256:b24ef93c4b33f63a602e33927f5393f5e006097cb0d818708f6c896a4c0f870c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZWZiODQxYjk3MWUwZjA0YjQyMDA4NjAxZjYxNDI2YTk1MjNhNGZlZDNhMzVhMzNiZmUxNDY3ODBmYjk0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZTFjN2VhM2M3MDYyNDk5ZTcyMzQ1N2UzZTA2MzAyMmEzM2MwOWEwMDhlZGU3OGRhMmU4NTBhMGIwOWRjMjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjZGVhZjA2MjQxMjMyMzdkYjcwMjk2MDBjNTE1ZWIxODZkZDYxNDAwMjk5ZWYzNDU1NzA1YzgzOTFlMzFlMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/pipelines.go#L10-L16",
+          "version": "repo-lines-v1:sha256:e82c70aa9be7a2b9080565eb941e1d035f65fb5878498bff7c7f78cbd02c592f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNkN2M1OGJkNmRlNTIzMzAyNTRkMjVmNTExMjZlZjJkNmMxODExZDNmMzA1OTA0ZTk1OWRlY2UyZjI5ODA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwOWJlNDMyZTg1MjgyZGRhZDNlODE2YjdmYzdjNTRmMWMyYzU5MGZlNjY1ZmEwOTAwZDgwYTcwZDE1OTA4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDU1MTk5NjI2NGQxZjZlYzlkNGY2NDUwZmJlNTkzZTI3M2RjNTNiMjA1MjM0NTc3MjJlN2YyZjUyYTY2Y2E4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f13bba061f044743aaf14065076281a8",
+      "statement": "The machine layer for mission types and templates is decided on every call by re-reading the repo config; repo-only resolution drops it, and an unreadable, dangling, unparseable or unknown-resolution config yields an error rather than a shorter list.",
+      "evidence": [
+        {
+          "resource": "repo://internal/mission/builtin_test.go#L97-L140",
+          "version": "repo-lines-v1:sha256:6004abc1b49880fd5bd25a458227d3369e0365f500208359e650f2e46be0776a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmNDUyNTdlMDc5ZmQxOTk4YjhjYWI1MmVjMTUwNTVlNWRkMDdiMjljNjU4YTljNDc5OTNjYjg1Y2Y3OTdjOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MmI1NmE1YjAzOTIzNzdhNzEzMzk0MjAxNTE3YjgwYmZmMjJmNzFiYWVkYjJiNDFkNGMwM2E4ZjdlY2Y2MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiMWMxNmU1ZjJmZDhlYWVhNGJlMjVkNzBhMzFkZjgwYmJlMmM4YTVkNzI5NmQ2NzQxMzJiOWFhNWY0NWQxYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViN2RiNzVmODAxN2ZlYWZkYTdjNTc4YmMyYjZjNTQxM2NkN2IyYTJmZDI5YmEzNTUzYzI4OTNlMjMzMWI5YmEifQ"
+        },
+        {
+          "resource": "repo://internal/mission/layers.go#L38-L46",
+          "version": "repo-lines-v1:sha256:d95204e228447d12c4fb5fc8eddfe5b603f52d822f02d1cba95304f7cd7f30bb:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2E0OGFhYmFiYWU0NmVkOTA1ZTI5ZjVhYTA1MjIxYjE4ODQyOWUwZWQ1ZjI1ZWZmOGE5MjFiZjA3NTQ1ZWE3NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDYxMTU4Y2U0YjBhZGY4ZDBjMGFiYmNjZTJmZTQwNDc1ZjA4Zjk1YzExZjVjOTE2OWU1NDRkYjZkNTUzMjg1YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTYxNzdmNWQwZmE0YmUzZTlhZTEyYTViZWVmYTdhNTg3OWUzYzEzM2Y0ZjhlYjZkZDkwYWQ3OWQyM2U2MDI1ZiJ9"
+        },
+        {
+          "resource": "repo://internal/mission/layers_test.go#L16-L40",
+          "version": "repo-lines-v1:sha256:8f895aa627bf685774caddd6bcfc27c2cce37cad73cff8aa699e28b1efb81c1f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyOGYzNmI1YzJmYWY5MzA1M2NhNjQyZjQyOWExZmUzZTQ3M2UxYWE5YTBlNjUxNjg4ZjE1MjA1MGY5NTQwMGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZWZiNmJjMDQ2YzRhYjJmYjM4NjQyNDJlYjQ1ZGYxNTE0ZTI3NTUwMTBmNGU5NTU2ZmNjZDRlN2ExODUxNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZjE0OTI1Y2EyYWU5Yzk0OTU1ZGJiMjAwNjRiY2Y0MTEwMGM0YzViMjAzNmNmODM0MzdlNGE4MGEzMDE0MzUifQ"
+        },
+        {
+          "resource": "repo://internal/mission/machine.go#L12-L56",
+          "version": "repo-lines-v1:sha256:9a4e7dae03ea5f8194d07539401f8003a76498f6c7ec8280aef1dbe2f94ba661:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NGFiYTNiYzZjYzgxMTljODY1MDJmZDMxNjI4NjhmODNmMDJhYTZiOTI1YjA5N2JiYTNlNWY0ODE2MWZiNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZTY1YzVjZDg0YjhkYTkyNGJhMjAxMTYxZDk4YjlkM2E2OGM5NTQ1ZWZmODJjMTFhYTlmYWRjM2U5ZWM1OTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb89cc74a408430196628abaa39c59a5",
+      "statement": "bundle.VerifyRepoOnly makes repo-only resolution fatal when the repository has no layer of its own or when the active bundle is a global one, and ResolveRootFromConfig works from an already-captured RepoConfig so an in-flight operation keeps its validated policy; the legacy directory yields no separate bundle root.",
+      "evidence": [
+        {
+          "resource": "repo://internal/bundle/resolve.go#L215-L270",
+          "version": "repo-lines-v1:sha256:3ee050f007d3bd741e47febf4f9fd4f7475c732d905ee9221b86631977aae1de:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NzgxNTk1NDllZDgzZmUzODQxZTZjMmMyODQ5YmY0NTUyNGZmMTgxNjg1YzIyZWY3ZGEyYmVjYzczMzhjZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZTUwMWQ3Zjc1MGViYzY2YjlkNzlmMjU4NzJkNmZhOTgwMWI3YmMyM2I0MzJmMTZmNjYzNDQwYWE4ZTY1ZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhNTg0MzhlYzY4ZTU4OWVlNmZlM2YwODQ1Mjc4OTcxMzRmOTA2ZDBkMWM5ZTZmNWEwNzc2NzNhMTQ1YTFkMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzNjk4YTA1N2Y3NDk2YTRhZDE2OTQ0MmQ1NWIyMzZhMjYyNTdiOGIwODRjMzYzYmMxZjI0MzYyYWU1OTlmNjkifQ"
+        },
+        {
+          "resource": "repo://internal/bundle/resolve_test.go#L61-L87",
+          "version": "repo-lines-v1:sha256:4c6d25c224bc58427f66133781d9cab2f8f4fc9e20907437ad1e0d4a9102db88:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MDRkMDI0Mjg0N2U2YzQ1OGQwMTBiNzA3ODM4OTM5MzNhMzM1MTBhNWY0MzM1OTg2ZmVmZTk1MDQxN2UzZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmNDUyNTdlMDc5ZmQxOTk4YjhjYWI1MmVjMTUwNTVlNWRkMDdiMjljNjU4YTljNDc5OTNjYjg1Y2Y3OTdjOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5NGYzYjFiZWJhMWM0YTJjYTE4NzkyYWFjZGU1ZTY1NDM2ODA2ODU4NmI0YTVhNGNlNmFmM2M4NDM5YTI5Y2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4ZGNhMzZmZjQyMWVhZmI2NGM0OTU1Mzc1YzNhMTgzY2E0NWI3MmQxNjVmOGUxYThhOGE3Y2U3NWU5NGNhZTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_72950acecd4b404c87d0cca3f4f6bb17",
+      "statement": "The seeded foundation bundle's team has eight seats including product and designer (designer reports to coo and collaborates with product), and the gstack bundle and pipelines are no longer shipped by seed.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/ethos/seed_test.go#L264-L300",
+          "version": "repo-lines-v1:sha256:37630685018128d85ce5205ba9f8dd4e1d7b5cd3b88a99480fc9487690b69872:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhYjNlZmIwZmUwMTgxNzI4ZDM4MTBlOTY4ODY5NGFmMmQxMWIyYzkxOGQzNTdlOWVjNjBkYTkxMjM5YmIzMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkYzYxYzRhMTE2MzljZDBhZDBlNjA1NGNlYWM4NDVkOTFiZjVkZWMwNzk2Nzc3ODExOTg2ZjhkN2YxY2I3ZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3ZjJhZjRhMjcwZjE5NjQ5YzRhNDMwOTk4MTY3ZjVjNDhjNzNlYWRlMzk1NTk4NzM0Yzg2OGY4NDRhODZiNjUifQ"
+        },
+        {
+          "resource": "repo://cmd/ethos/subprocess_test.go#L401-L430",
+          "version": "repo-lines-v1:sha256:96c45c24ab1ac4215f55374bb44ab448b1c5200e840bb84dbb7d8bf77b878204:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlMjVkYjdkNTUzNTgzOTNlNjNlYmU4MDM0Y2FjYmViYjkxYTIyZTY0ODliOTQwODc2OGRhZTVkN2YzZGZkZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NWMxYjBjMDdmYWM0YzY3ZmQzZGQyNDgyYmJkOGJkNmMyNDhjYmVjNTYyNTBiOWM5YzQ5YmJkODRkMTQ0YzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliNTRiMTQ4Njk1MzllYTc0YzljYzQyMWM3OWRiM2JjNzkwNGVhZDQ0MDc1OGJkZmJlNDliNWY4Mjc0ODI4OGUifQ"
+        },
+        {
+          "resource": "repo://internal/seed/seed_test.go#L158-L182",
+          "version": "repo-lines-v1:sha256:45f6c38e7a5f9bf03651791d2f07378aac8573ae0cd7a79e91664d9a52384a48:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxYzE3ZTc0NDBiOTM1MTc0MjRjNTEyY2JiNDZjNGQ0NGIxOGE4ZmJlMmRkOTBmOTczYjY4NjIxNmM1OWU2YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmYzg2YWVhOThlZWIwZWJhZTljODJhZDRlNDc2MmNlODZhZTFlMTFmOWIwNmNkNTZjZjIxZGIwMWQwYjAzNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2MmQ4NDA1YmU0ZDdiMTIwMzVlYTFhYzMyYjJiNjY0MjRlMzJlZGYxODIyM2I1YWRjZWIwODZhOWQ4YmFiMzAifQ"
+        },
+        {
+          "resource": "repo://internal/seed/sidecar/bundles/foundation/teams/foundation.yaml#L1-L43",
+          "version": "repo-lines-v1:sha256:7e4a83a9ade51b3a28032c95f289f4dd2e7bed771b42e5e895d2c13fd62be444:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0YWYyMzI2ZDRiYTM2NTIxMDhjNjE1YTIxYWJhZjVkMzI2ZTgyYmMwNzZiNjI5MTIyNDE1Njk3Yjc1ZDU4NTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4YmMzNmJjYmYxMzFiZjY4N2NlMTAwZWU1ZGQ2Mjc2MGQ1ZmRjNDVkYTRhOTFjMjg3ODAwOGM3ZTMzN2ZlYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T13:32:04.349Z"
+    "at": "2026-12-28T08:05:38.863Z"
   }
 }

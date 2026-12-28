@@ -1,40 +1,73 @@
 ---
 type: overview
 title: Ethos wiki quickstart
-description: Entry point to the ethos wiki — what ethos is, how other tools consume it through the CLI, MCP server and filesystem, the command groups, and a map from common tasks to the page that covers them.
+description: Entry point to the ethos wiki — what ethos is, how other tools consume it through the CLI, MCP server and filesystem, the first commands to run, and a map from common tasks to the page that covers them.
 tags: [quickstart, overview, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T14:07:37.229Z
+    at: 2026-12-28T08:05:38.863Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
+  - id: openwiki-source-21aad5caaa2643beccbae8dd
+    resource: repo://cmd/ethos/mission.go
   - id: openwiki-source-fce44bc9d28fdcac1fb0f41f
     resource: repo://cmd/ethos/root.go
   - id: openwiki-source-48ffea9e09bc403e28879b5b
     resource: repo://cmd/ethos/seed.go
   - id: openwiki-source-70991026f1538e8215a8789e
     resource: repo://docs/development.md
+  - id: openwiki-source-3c0bb4b1fa9a7173d0b90953
+    resource: repo://docs/user-guide.md
+  - id: openwiki-source-ee62f2ee28f85556361742d0
+    resource: repo://internal/seed/seed_test.go
+  - id: openwiki-source-032b90c3400ca489e915c3f4
+    resource: repo://plugin/commands/pipeline.md
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "claude-code", at: "2026-12-16T13:32:04.349Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-28T08:05:38.863Z" }
 ---
 
 # Ethos wiki quickstart
 
-Ethos is a single Go binary (`cmd/ethos`) that gives humans and AI agents a
-named identity and role, runs delegated agent work under a written mission
-contract that limits which files the agent may change, and logs every tool
-call the agent makes. It runs locally with no server or cloud service.
+Ethos is a single Go binary (`cmd/ethos`) that is a command line, an MCP
+server and a Claude Code plugin. It gives AI coding agents a named identity and
+role, runs each piece of delegated work under a written mission contract that
+a second agent reviews and that limits which files the worker may change, and
+logs every tool call, linking calls to the commits they produced. It runs
+locally with no server or cloud service.
+
+## First commands
+
+The README's Quick Start runs in this order:
+
+1. `ethos setup` creates your identity, an agent identity named `claude`, and a
+   starter team.
+2. `ethos enable --scope project` turns ethos on for everyone who clones the
+   repository, writing files to commit and Git hooks that add commit trailers.
+   Plain `ethos enable` turns it on for you alone.
+3. `ethos mission pipeline instantiate build ... --dry-run` previews the
+   `build` pipeline without creating anything. In Claude Code the plugin's
+   `pipeline` tool, or `/ethos:pipeline` (`list`, `show`, `pick`, `start`), does
+   the same.
+
+`ethos seed` deploys the starter roles, talents and skills to the global
+directories. Mission types and pipeline templates are built into the binary and
+are not written by seed; copies an earlier seed wrote, such as the withdrawn
+gstack skills, are removed unless you edited them. See
+[Enable, seed and host files](integrations/enable-seed-and-host-files.md).
+There are twelve built-in pipeline templates, from `conceive` to `release`; see
+[Pipelines and archetypes](missions/pipelines-and-archetypes.md).
 
 ## How ethos is used
 
 Other tools integrate with ethos in three ways, never as a Go library:
 
 - **CLI** — `ethos <command>`, built with cobra. Commands are grouped as
-  Identity, Attributes, Session, Mission and Admin. `--json` is a root flag
-  that every command accepts; data commands such as `mission` honour it,
-  while `completion`, `seed`, `serve` and `ui` ignore it.
+  Identity, Attributes, Session, Mission and Admin. `--json` is a root
+  persistent flag that every command accepts; data commands such as `mission`
+  honour it, while `completion` (prints a shell script), `seed` (prints
+  per-file text lines), `serve` and `ui` never read it.
 - **MCP server** — `ethos serve`, a stdio server the Claude Code plugin
   starts.
 - **Filesystem** — repository records under `.punt-labs/ethos/` and global
@@ -71,11 +104,15 @@ and git hooks (audit seal at pre-commit, provenance trailers at commit-msg).
   MCP server after installing; a running `ethos serve` keeps the old binary.
 - `make check` is the required gate. Product changes are also demonstrated
   through the built CLI, MCP or hook entry point.
+- Delegated development work starts from a pipeline (the `pipeline` MCP tool or
+  `ethos mission pipeline instantiate`), one mission per stage, with workers and
+  evaluators taken from the table in `docs/development.md`.
 - Changes to mission lifecycle states or guards update
   `docs/spec-mission-lifecycle.tex` in the same PR.
 - Repository data intended for git goes under `.punt-labs/ethos/`; anything
   ignored goes under `.punt-labs/local/ethos/`.
 
 Governing documents: `AGENTS.md` (workflow), `docs/development.md`
-(engineering reference), `DESIGN.md` (ADRs), `docs/storage-layout.md`
-(storage contract), `prfaq.tex` (product vision).
+(engineering reference), `docs/user-guide.md` (day-to-day use), `DESIGN.md`
+(ADRs), `docs/storage-layout.md` (storage contract), `prfaq.tex` (product
+vision).
