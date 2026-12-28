@@ -127,7 +127,7 @@ run_smoke() {
   umask 077
   python3 -B scripts/opencode.py prepare-nightly
   export NIGHTLY_IMAP_ADDR_FILE="$state/imap-address"
-  export BEADLE_IMAP_PASSWORD=nightly-fixture
+  export BEADLE_IMAP_PASSWORD=nightly-fixture # NOSONAR: the password of the throwaway IMAP fixture this run starts, not a credential
 
   export NIGHTLY_VOX_DIR="$state/vox"
   export NIGHTLY_VOX_BIN
