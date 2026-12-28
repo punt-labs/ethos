@@ -80,9 +80,8 @@ var allowedProcessUses = map[string][]string{
 	"internal/hook/handoff_process_darwin.go": {"exec.CommandContext(executable)", "(*exec.Cmd).Start"},
 
 	// Not git.
-	"cmd/ethos/ui.go":        {`exec.Command("open")`, `exec.Command("xdg-open")`, "(*exec.Cmd).Start", "(*exec.Cmd).Start"}, // opens the browser
-	"cmd/ethos/attribute.go": {"exec.Command(editor)", "(*exec.Cmd).Run"},                                                    // $EDITOR
-	"cmd/ethos/uninstall.go": {"exec.Command(claude)", "(*exec.Cmd).Run"},                                                    // the claude CLI
+	"cmd/ethos/attribute.go": {"exec.Command(editor)", "(*exec.Cmd).Run"}, // $EDITOR
+	"cmd/ethos/uninstall.go": {"exec.Command(claude)", "(*exec.Cmd).Run"}, // the claude CLI
 
 	// A test helper compiled into a non-test file: its callers set the bound
 	// on the git calls it shims. The one warm-up run of the shim itself

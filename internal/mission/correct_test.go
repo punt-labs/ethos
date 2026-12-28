@@ -315,8 +315,7 @@ func TestStore_LoadCorrections_SurfacesEventLogWarnings(t *testing.T) {
 }
 
 // TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice asserts
-// CorrectionsFromEvents extracts the same correction fields
-// LoadCorrections would, without performing its own LoadEvents call.
+// correctionsFromEvents rebuilds a correction's fields from its event.
 func TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
 	s, c := closedMission(t, "m-2026-08-22-108")
 
@@ -333,7 +332,7 @@ func TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, warnings)
 
-	corrections := CorrectionsFromEvents(c.MissionID, events)
+	corrections := correctionsFromEvents(c.MissionID, events)
 	require.Len(t, corrections, 1)
 	assert.Equal(t, c.MissionID, corrections[0].Mission)
 	assert.Equal(t, CorrectionFactual, corrections[0].Kind)

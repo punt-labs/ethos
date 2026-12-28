@@ -11,8 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// removedCommands are the commands DES-084 deletes: ethos repairs its own
-// storage, so the user never runs a repair, migrate or purge command.
+// removedCommands are names the binary must refuse as usage errors, whether a
+// command or an alias would answer them: the repair, migrate and purge
+// commands (DES-084: ethos repairs its own storage), the old top-level
+// spellings, and the ui web dashboard.
 var removedCommands = [][]string{
 	{"repair"},
 	{"audit", "quarantine"},
@@ -32,6 +34,7 @@ var removedCommands = [][]string{
 	{"session", "write-current"},
 	{"session", "delete-current"},
 	{"session", "roster"},
+	{"ui"},
 }
 
 // keptCommands survive the removal on purpose.

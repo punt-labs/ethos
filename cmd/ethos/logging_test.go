@@ -105,12 +105,6 @@ func TestServerStartupFailureHasNoLifecycle(t *testing.T) {
 	require.Empty(t, sink.String(), "a server that failed setup never started or stopped")
 }
 
-func TestRootHasNoUICommand(t *testing.T) {
-	for _, command := range rootCmd.Commands() {
-		require.NotEqual(t, "ui", command.Name(), "ethos ui is not a command")
-	}
-}
-
 func TestToolOutcomeHooksValidateMetadata(t *testing.T) {
 	oldUsage := processUsage
 	processUsage = nil

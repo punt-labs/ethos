@@ -311,13 +311,12 @@ func (s *Store) LoadCorrections(missionID string) ([]Correction, []string, error
 	if err != nil {
 		return nil, nil, err
 	}
-	return CorrectionsFromEvents(missionID, events), warnings, nil
+	return correctionsFromEvents(missionID, events), warnings, nil
 }
 
-// CorrectionsFromEvents extracts every "correct" event out of an
-// already-loaded event slice, in the same on-disk order LoadCorrections
-// returns.
-func CorrectionsFromEvents(missionID string, events []Event) []Correction {
+// correctionsFromEvents extracts every "correct" event from events, in
+// their order.
+func correctionsFromEvents(missionID string, events []Event) []Correction {
 	out := []Correction{}
 	for _, e := range events {
 		if e.Event != EventCorrect {

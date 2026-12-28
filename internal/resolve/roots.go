@@ -34,9 +34,9 @@ type Located struct {
 // non-directory or a permission error is an error; only an absent component is
 // "no store yet"), and reads the repo config (a dangling ethos.yaml is an
 // error, not "no config"). Everything else — the CLI, the hooks, ethos serve,
-// doctor, setup, the UI — takes its answer from Roots, or from a value built
-// from it. The locating functions are unexported, so code outside this
-// package cannot locate on its own.
+// doctor, setup — takes its answer from Roots, or from a value built from it.
+// The locating functions are unexported, so code outside this package cannot
+// locate on its own.
 func Roots() Located {
 	var l Located
 	l.Store, l.StoreErr = storeRootIfAny()

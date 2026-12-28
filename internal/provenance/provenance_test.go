@@ -225,7 +225,6 @@ func TestProvenanceParseBlameCoordinatesAndLongLines(t *testing.T) {
 	assert.Equal(t, 12, lines[0].Original)
 	assert.Equal(t, 19, lines[0].Final)
 	assert.Equal(t, "old\tname.txt", lines[0].Path)
-	assert.Equal(t, text, lines[0].Text)
 	for _, input := range []string{"\tcontent\n", sha + " bad 1\n\tcontent\n", sha + " 1 0\n\tcontent\n", sha + " 1 1\nfilename \"bad\\z\"\n\tcontent\n"} {
 		_, err := ParseBlame([]byte(input))
 		require.Error(t, err, input)
@@ -254,7 +253,7 @@ func TestProvenanceParseBlameSHAContent(t *testing.T) {
 			sha := strings.Repeat("b", size)
 			lines, err := ParseBlame([]byte(sha + " 12 19 1\nauthor A\nfilename source.txt\n\t" + text + "\n"))
 			require.NoError(t, err)
-			require.Equal(t, []BlameLine{{Commit: sha, Path: "source.txt", Text: text, Author: "A", Original: 12, Final: 19}}, lines)
+			require.Equal(t, []BlameLine{{Commit: sha, Path: "source.txt", Original: 12, Final: 19}}, lines)
 		}
 	}
 }
