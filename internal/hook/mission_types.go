@@ -11,15 +11,23 @@ import (
 
 // ArchetypeStore is the mission type store of the repository at storeRoot,
 // which is "" outside one. Every mission store reads types through it, so a
-// mission is read back under the type it was created with. The active bundle
-// is resolved on each lookup, so a long-running process follows the config.
+// mission is read back under the type it was created with. The configuration
+// is read on each lookup, so a long-running process follows it.
 func ArchetypeStore(storeRoot, globalRoot string) *mission.ArchetypeStore {
+	return archetypeStore(storeRoot, globalRoot, func() (*resolve.RepoConfig, error) {
+		return resolve.ConfigOf(storeRoot)
+	})
+}
+
+// archetypeStore takes the active bundle from the configuration config
+// returns.
+func archetypeStore(storeRoot, globalRoot string, config func() (*resolve.RepoConfig, error)) *mission.ArchetypeStore {
 	if storeRoot == "" {
 		return mission.NewArchetypeStore("", globalRoot)
 	}
 	ethosRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
 	return mission.NewArchetypeStore(ethosRoot, globalRoot).WithBundleResolver(func() (string, error) {
-		cfg, err := resolve.ConfigOf(storeRoot)
+		cfg, err := config()
 		if err != nil {
 			return "", fmt.Errorf("reading repository config: %w", err)
 		}

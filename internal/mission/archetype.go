@@ -48,15 +48,7 @@ type Archetype struct {
 // active bundle, the binary's built-in set and the machine store, in that
 // order. The machine store supplies only names the binary does not ship.
 type ArchetypeStore struct {
-	repo   string // repo archetypes dir, may be empty
-	bundle string // active bundle archetypes dir, may be empty
-	global string // machine archetypes dir, may be empty
-	// resolveBundle, when set, names the bundle root on each lookup and
-	// bundle is not used.
-	resolveBundle func() (string, error)
-	// globalErr is why the repository's configuration does not say whether
-	// the machine store may be read. A lookup that reaches it returns this.
-	globalErr error
+	layers
 }
 
 // NewArchetypeStore creates an archetype store with no bundle layer.
@@ -72,18 +64,7 @@ func NewArchetypeStore(repoRoot, globalRoot string) *ArchetypeStore {
 // case that layer is skipped, and a repo-only repository skips the machine
 // one.
 func NewArchetypeStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *ArchetypeStore {
-	s := &ArchetypeStore{}
-	globalRoot, s.globalErr = machineLayer(repoRoot, globalRoot)
-	if repoRoot != "" {
-		s.repo = filepath.Join(repoRoot, "archetypes")
-	}
-	if bundleRoot != "" {
-		s.bundle = filepath.Join(bundleRoot, "archetypes")
-	}
-	if globalRoot != "" {
-		s.global = filepath.Join(globalRoot, "archetypes")
-	}
-	return s
+	return &ArchetypeStore{layers{sub: "archetypes", repoRoot: repoRoot, bundleRoot: bundleRoot, globalRoot: globalRoot}}
 }
 
 // WithBundleResolver makes every lookup ask resolve for the active bundle's
@@ -92,18 +73,6 @@ func NewArchetypeStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Arche
 func (s *ArchetypeStore) WithBundleResolver(resolve func() (string, error)) *ArchetypeStore {
 	s.resolveBundle = resolve
 	return s
-}
-
-// bundleDir is the bundle's archetypes directory, or "".
-func (s *ArchetypeStore) bundleDir() (string, error) {
-	if s.resolveBundle == nil {
-		return s.bundle, nil
-	}
-	root, err := s.resolveBundle()
-	if err != nil || root == "" {
-		return "", err
-	}
-	return filepath.Join(root, "archetypes"), nil
 }
 
 // Load reads an archetype by name from the first layer that has it.
@@ -121,8 +90,8 @@ func (s *ArchetypeStore) LoadLayer(name string) (*Archetype, string, error) {
 	if err := checkFileName("archetype", name); err != nil {
 		return nil, "", err
 	}
-	if s.repo != "" {
-		a, err := loadArchetype(s.repo, name)
+	if dir := s.repoDir(); dir != "" {
+		a, err := loadArchetype(dir, name)
 		if err == nil {
 			return a, "repo-local", nil
 		}
@@ -153,36 +122,29 @@ func (s *ArchetypeStore) LoadLayer(name string) (*Archetype, string, error) {
 	if !errors.Is(err, ErrArchetypeNotFound) {
 		return nil, "", err
 	}
-	if s.globalErr != nil {
-		return nil, "", fmt.Errorf("archetype %q: %w", name, s.globalErr)
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, "", fmt.Errorf("archetype %q: %w", name, err)
 	}
-	if s.global != "" {
-		a, err := loadArchetype(s.global, name)
+	if global != "" {
+		shipped, err := shippedArchetypes()
+		if err != nil {
+			return nil, "", err
+		}
+		a, err := fromMachine("archetype", name, shipped, ErrArchetypeNotFound, func(n string) (*Archetype, error) {
+			return loadArchetype(global, n)
+		})
 		if err == nil {
 			return a, "global", nil
 		}
-		if !errors.Is(err, ErrArchetypeNotFound) {
-			return nil, "", err
-		}
+		return nil, "", err
 	}
 	return nil, "", fmt.Errorf("archetype %q: %w", name, ErrArchetypeNotFound)
 }
 
-// embeddedArchetypes is the archetypes compiled into the binary, registered
-// by internal/seed at init. mission cannot import seed (seed's tests import
-// mission), so seed hands the filesystem over instead.
-var embeddedArchetypes fs.FS
-
-// SetEmbeddedArchetypes registers the archetypes the binary ships, rooted so
-// that sidecar/archetypes/<name>.yaml resolves. internal/seed calls it at init.
-func SetEmbeddedArchetypes(fsys fs.FS) { embeddedArchetypes = fsys }
-
 // loadEmbeddedArchetype reads one of the archetypes compiled into the binary.
 func loadEmbeddedArchetype(name string) (*Archetype, error) {
-	if embeddedArchetypes == nil {
-		return nil, fmt.Errorf("archetype %q: %w", name, ErrArchetypeNotFound)
-	}
-	data, err := fs.ReadFile(embeddedArchetypes, path.Join("sidecar", "archetypes", name+".yaml"))
+	data, err := fs.ReadFile(sidecar.Archetypes, path.Join("archetypes", name+".yaml"))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("archetype %q: %w", name, ErrArchetypeNotFound)
@@ -202,10 +164,11 @@ func loadEmbeddedArchetype(name string) (*Archetype, error) {
 // List returns the names of all discovered archetypes, each once: the
 // repo-local ones, the bundle's, those ethos ships, then the machine's own.
 func (s *ArchetypeStore) List() ([]string, error) {
-	if s.globalErr != nil {
-		return nil, s.globalErr
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, err
 	}
-	repoNames, err := listDir(s.repo)
+	repoNames, err := listDir(s.repoDir())
 	if err != nil {
 		return nil, err
 	}
@@ -217,45 +180,28 @@ func (s *ArchetypeStore) List() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	builtinNames, err := listEmbeddedArchetypes()
+	shipped, err := shippedArchetypes()
 	if err != nil {
 		return nil, err
 	}
-	globalNames, err := listDir(s.global)
+	globalNames, err := listDir(global)
 	if err != nil {
 		return nil, err
 	}
-	globalNames = slices.DeleteFunc(globalNames, shippedArchetype)
-	return unique(slices.Concat(repoNames, bundleNames, builtinNames, globalNames)), nil
+	globalNames = slices.DeleteFunc(globalNames, func(n string) bool {
+		_, ok := shippedAs(n, shipped)
+		return ok
+	})
+	current := slices.DeleteFunc(slices.Clone(shipped), retired)
+	return unique(slices.Concat(repoNames, bundleNames, current, globalNames)), nil
 }
 
-// shippedArchetype reports whether the binary carries the type, retired or not.
-func shippedArchetype(name string) bool {
-	if embeddedArchetypes == nil {
-		return false
-	}
-	_, err := fs.Stat(embeddedArchetypes, path.Join("sidecar", "archetypes", name+".yaml"))
-	return err == nil
+// shippedArchetypes names the types compiled into the binary, retired or not.
+func shippedArchetypes() ([]string, error) {
+	return builtinNames(sidecar.Archetypes, "archetypes")
 }
 
-// listEmbeddedArchetypes names the types compiled into the binary that a new
-// mission may use.
-func listEmbeddedArchetypes() ([]string, error) {
-	if embeddedArchetypes == nil {
-		return nil, nil
-	}
-	entries, err := fs.ReadDir(embeddedArchetypes, path.Join("sidecar", "archetypes"))
-	if err != nil {
-		return nil, fmt.Errorf("listing embedded archetypes: %w", err)
-	}
-	var names []string
-	for _, e := range entries {
-		if name, ok := strings.CutSuffix(e.Name(), ".yaml"); ok && !slices.Contains(sidecar.RetiredArchetypes, name) {
-			names = append(names, name)
-		}
-	}
-	return names, nil
-}
+func retired(name string) bool { return slices.Contains(sidecar.RetiredArchetypes, name) }
 
 // Exists reports whether a new mission may use the named type: a file in the
 // repo or bundle, a built-in type that is not retired, or a machine file of
@@ -265,7 +211,7 @@ func (s *ArchetypeStore) Exists(name string) (bool, error) {
 	if !ArchetypeNameValid(name) {
 		return false, nil
 	}
-	found, err := hasFile(name, s.repo)
+	found, err := hasFile(name, s.repoDir())
 	if found || err != nil {
 		return found, err
 	}
@@ -277,13 +223,18 @@ func (s *ArchetypeStore) Exists(name string) (bool, error) {
 	if found || err != nil {
 		return found, err
 	}
-	if shippedArchetype(name) {
-		return !slices.Contains(sidecar.RetiredArchetypes, name), nil
+	shipped, err := shippedArchetypes()
+	if err != nil {
+		return false, err
 	}
-	if s.globalErr != nil {
-		return false, s.globalErr
+	if real, ok := shippedAs(name, shipped); ok {
+		return real == name && !retired(name), nil
 	}
-	return hasFile(name, s.global)
+	global, err := s.machineDir()
+	if err != nil {
+		return false, err
+	}
+	return hasFile(name, global)
 }
 
 // hasFile reports whether any of dirs, skipping the empty ones, holds

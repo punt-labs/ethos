@@ -13,14 +13,14 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
-	"github.com/punt-labs/ethos/v4/internal/seed"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"gopkg.in/yaml.v3"
 )
 
 // codeArchetypeNames derives the archetypes whose delegated-worker
 // invariant is data-driven from the deployed YAML
 // (Archetype.RequireDelegatedWorker) by reading the SAME embedded seed
-// content `ethos seed` deploys from (seed.Archetypes), rather than a
+// content `ethos seed` deploys from (sidecar.Archetypes), rather than a
 // hand-maintained list.
 //
 // This is the fix for P2, ethos-e05k's failure mode recurring a second
@@ -34,7 +34,7 @@ import (
 // seeded review-checklist agents (doctor.go), makes it structurally
 // impossible for the monitored set to drift from what `ethos seed` ships.
 //
-// fsys and root are parameterized (rather than reading seed.Archetypes
+// fsys and root are parameterized (rather than reading sidecar.Archetypes
 // directly) so a test can inject a third archetype with the flag set and
 // prove it gets picked up automatically — the property a hardcoded list
 // could never demonstrate — without depending on the compile-time embed's
@@ -77,7 +77,7 @@ func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig) R
 		return Result{Name: name, Status: "PASS", Detail: "not in a repo"}
 	}
 
-	monitored, err := codeArchetypeNames(seed.Archetypes, "sidecar/archetypes")
+	monitored, err := codeArchetypeNames(sidecar.Archetypes, "archetypes")
 	if err != nil {
 		// A broken embed is a build-time defect, not a runtime condition to
 		// swallow — reporting it as an ordinary FAIL-with-nothing-flagged

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,12 +48,7 @@ type Pipeline struct {
 // bundle, the binary's built-in set and the machine store, in that order.
 // The machine store supplies only names the binary does not ship.
 type PipelineStore struct {
-	repo   string // repo pipelines dir, may be empty
-	bundle string // active bundle pipelines dir, may be empty
-	global string // machine pipelines dir, may be empty
-	// globalErr is why the repository's configuration does not say whether
-	// the machine store may be read. A lookup that reaches it returns this.
-	globalErr error
+	layers
 }
 
 // NewPipelineStore creates a pipeline store with no bundle layer.
@@ -66,18 +62,7 @@ func NewPipelineStore(repoRoot, globalRoot string) *PipelineStore {
 // that layer is skipped, and a repo-only repository skips the global one.
 // The bundle layer is read-only by convention.
 func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *PipelineStore {
-	s := &PipelineStore{}
-	globalRoot, s.globalErr = machineLayer(repoRoot, globalRoot)
-	if repoRoot != "" {
-		s.repo = filepath.Join(repoRoot, "pipelines")
-	}
-	if bundleRoot != "" {
-		s.bundle = filepath.Join(bundleRoot, "pipelines")
-	}
-	if globalRoot != "" {
-		s.global = filepath.Join(globalRoot, "pipelines")
-	}
-	return s
+	return &PipelineStore{layers{sub: "pipelines", repoRoot: repoRoot, bundleRoot: bundleRoot, globalRoot: globalRoot}}
 }
 
 // Load reads a pipeline by name. Checks repo, then bundle, then the built-in
@@ -86,7 +71,11 @@ func (s *PipelineStore) Load(name string) (*Pipeline, error) {
 	if err := checkFileName("pipeline", name); err != nil {
 		return nil, err
 	}
-	for _, dir := range []string{s.repo, s.bundle} {
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, fmt.Errorf("pipeline %q: %w", name, err)
+	}
+	for _, dir := range []string{s.repoDir(), bundleDir} {
 		if dir == "" {
 			continue
 		}
@@ -105,13 +94,25 @@ func (s *PipelineStore) Load(name string) (*Pipeline, error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("reading built-in pipeline %q: %w", name, err)
 	}
-	if s.globalErr != nil {
-		return nil, fmt.Errorf("pipeline %q: %w", name, s.globalErr)
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, fmt.Errorf("pipeline %q: %w", name, err)
 	}
-	if s.global != "" {
-		return loadPipeline(s.global, name)
+	if global == "" {
+		return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
 	}
-	return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
+	shipped, err := shippedPipelines()
+	if err != nil {
+		return nil, err
+	}
+	return fromMachine("pipeline", name, shipped, ErrPipelineNotFound, func(n string) (*Pipeline, error) {
+		return loadPipeline(global, n)
+	})
+}
+
+// shippedPipelines names the templates compiled into the binary.
+func shippedPipelines() ([]string, error) {
+	return builtinNames(sidecar.Pipelines, "pipelines")
 }
 
 // builtinPipeline is the path of a template inside sidecar.Pipelines.
@@ -122,29 +123,35 @@ func builtinPipeline(name string) string {
 // List returns the names of all discovered pipelines, each once: repo,
 // bundle, the built-in ones, then global.
 func (s *PipelineStore) List() ([]string, error) {
-	if s.globalErr != nil {
-		return nil, s.globalErr
+	global, err := s.machineDir()
+	if err != nil {
+		return nil, err
+	}
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, err
 	}
 	var all []string
-	for _, dir := range []string{s.repo, s.bundle} {
+	for _, dir := range []string{s.repoDir(), bundleDir} {
 		names, err := listPipelineDir(dir)
 		if err != nil {
 			return nil, err
 		}
 		all = append(all, names...)
 	}
-	builtin, err := fs.ReadDir(sidecar.Pipelines, "pipelines")
-	if err != nil {
-		return nil, fmt.Errorf("listing built-in pipelines: %w", err)
-	}
-	for _, e := range builtin {
-		all = append(all, strings.TrimSuffix(e.Name(), ".yaml"))
-	}
-	global, err := listPipelineDir(s.global)
+	shipped, err := shippedPipelines()
 	if err != nil {
 		return nil, err
 	}
-	return unique(append(all, global...)), nil
+	machine, err := listPipelineDir(global)
+	if err != nil {
+		return nil, err
+	}
+	machine = slices.DeleteFunc(machine, func(n string) bool {
+		_, ok := shippedAs(n, shipped)
+		return ok
+	})
+	return unique(slices.Concat(all, shipped, machine)), nil
 }
 
 // Exists reports whether a pipeline with the given name exists in any layer.
@@ -153,17 +160,26 @@ func (s *PipelineStore) Exists(name string) (bool, error) {
 	if checkFileName("pipeline", name) != nil {
 		return false, nil
 	}
-	found, err := hasFile(name, s.repo, s.bundle)
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return false, err
+	}
+	found, err := hasFile(name, s.repoDir(), bundleDir)
 	if found || err != nil {
 		return found, err
 	}
-	if _, err := fs.Stat(sidecar.Pipelines, builtinPipeline(name)); err == nil {
-		return true, nil
+	shipped, err := shippedPipelines()
+	if err != nil {
+		return false, err
 	}
-	if s.globalErr != nil {
-		return false, s.globalErr
+	if real, ok := shippedAs(name, shipped); ok {
+		return real == name, nil
 	}
-	return hasFile(name, s.global)
+	global, err := s.machineDir()
+	if err != nil {
+		return false, err
+	}
+	return hasFile(name, global)
 }
 
 // loadPipeline reads and parses a single pipeline YAML file from dir.

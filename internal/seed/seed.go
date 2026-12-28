@@ -162,7 +162,7 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 	// additiveMerge cannot distinguish "the operator never touched this"
 	// from "the operator removed this on purpose," so scope is enforced
 	// one level up, by category, not by guessing from content shape.
-	s.seedFS(Archetypes, "sidecar/archetypes", filepath.Join(destRoot, "archetypes"), ".yaml", repairCandidate)
+	s.seedFS(sidecar.Archetypes, "archetypes", filepath.Join(destRoot, "archetypes"), ".yaml", repairCandidate)
 
 	// Pipelines
 	s.seedFS(Pipelines, "sidecar/pipelines", filepath.Join(destRoot, "pipelines"), ".yaml", notRepairCandidate)
@@ -241,7 +241,7 @@ func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, repairCa
 		if e.Name() == "README.md" {
 			continue
 		}
-		if root == "sidecar/archetypes" && slices.Contains(sidecar.RetiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
+		if root == "archetypes" && slices.Contains(sidecar.RetiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
 			continue
 		}
 		src := root + "/" + e.Name()

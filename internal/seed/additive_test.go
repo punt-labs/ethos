@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 // still sitting in the seeder's skip-if-exists category.
 func oldImplementYAML(t *testing.T) (shipped, stale []byte) {
 	t.Helper()
-	shipped, err := fs.ReadFile(Archetypes, "sidecar/archetypes/implement.yaml")
+	shipped, err := fs.ReadFile(sidecar.Archetypes, "archetypes/implement.yaml")
 	require.NoError(t, err)
 	var kept []string
 	for _, line := range strings.Split(string(shipped), "\n") {

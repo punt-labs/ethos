@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/punt-labs/ethos/v4/internal/seed"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,9 +12,6 @@ import (
 // Load answers for the types compiled into the binary, so Exists and List
 // must too: a host that never ran seed still creates missions of them.
 func TestArchetypeStoreExistsAndListIncludeBuiltins(t *testing.T) {
-	SetEmbeddedArchetypes(seed.Archetypes)
-	t.Cleanup(func() { SetEmbeddedArchetypes(nil) })
-
 	global := t.TempDir()
 	writeArchetypeFile(t, global, "implement", "name: implement\n")
 	writeArchetypeFile(t, global, "mine", "name: mine\n")
@@ -66,9 +62,6 @@ func exists(t *testing.T, s interface{ Exists(string) (bool, error) }, name stri
 // A file in the repository or its bundle changes a shipped type or
 // template; a machine file of the same name does not.
 func TestLayerOrderForShippedAndOwnNames(t *testing.T) {
-	SetEmbeddedArchetypes(seed.Archetypes)
-	t.Cleanup(func() { SetEmbeddedArchetypes(nil) })
-
 	repo, bundle, global := t.TempDir(), t.TempDir(), t.TempDir()
 	for dir, from := range map[string]string{repo: "repo", bundle: "bundle", global: "machine"} {
 		names := map[string][]string{

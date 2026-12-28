@@ -1127,7 +1127,12 @@ func tierBMissionStore(roots tierBRoots) (*mission.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return mission.NewRepositoryStore(p, globalRoot).WithArchetypeStore(ArchetypeStore(roots.store, globalRoot)), nil
+	// The dispatch reads the configuration once, at entry.
+	types := archetypeStore(roots.store, globalRoot, func() (*resolve.RepoConfig, error) { return loc.Config, nil })
+	if roots.located == nil {
+		types = ArchetypeStore(roots.store, globalRoot)
+	}
+	return mission.NewRepositoryStore(p, globalRoot).WithArchetypeStore(types), nil
 }
 
 // writeAgentBlock emits a block decision with a named reason. Used on

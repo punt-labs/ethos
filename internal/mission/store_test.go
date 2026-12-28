@@ -4530,19 +4530,18 @@ func TestStore_CreateValidatesTypeAgainstArchetypes(t *testing.T) {
 			},
 		},
 		{
-			name: "empty type defaults to implement but rejected when implement archetype missing",
+			name: "empty type defaults to implement, which is built in",
 			typ:  "",
 			setup: func(t *testing.T, dir string) {
 				writeArchetypeFile(t, dir, "design", designYAML)
 			},
-			wantErr: `unknown mission type "implement"`,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			tc.setup(t, root)
-			as := NewArchetypeStore("", root)
+			as := NewArchetypeStore(root, "")
 			s := NewStore(root).WithArchetypeStore(as)
 
 			c := newContract("m-2026-04-07-501")
@@ -4769,7 +4768,7 @@ func TestStore_CreateEnforcesArchetypeConstraints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			tc.setup(t, root)
-			as := NewArchetypeStore("", root)
+			as := NewArchetypeStore(root, "")
 			s := NewStore(root).WithArchetypeStore(as)
 
 			c := newContract("m-2026-04-07-601")
@@ -4798,7 +4797,7 @@ func TestStore_ReportArchetypeRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	writeArchetypeFile(t, root, "report", reportYAML)
 	writeArchetypeFile(t, root, "implement", implementYAML)
-	as := NewArchetypeStore("", root)
+	as := NewArchetypeStore(root, "")
 	s := NewStore(root).WithArchetypeStore(as)
 
 	c := newContract("m-2026-04-07-701")
@@ -5353,7 +5352,7 @@ func forceReleaseTestStore(t *testing.T, repoRoot, globalRoot string) *Store {
 	// so tests can freely mix forceReleasableContract (report) with
 	// plain newContract (implement) in the same store.
 	writeArchetypeFile(t, globalRoot, "implement", implementYAML)
-	as := NewArchetypeStore("", globalRoot)
+	as := NewArchetypeStore(globalRoot, "")
 	if repoRoot == "" {
 		return NewStore(globalRoot).WithArchetypeStore(as)
 	}
@@ -5442,7 +5441,7 @@ func TestStore_ForceReleaseWriteSet_SucceedsForImplementArchetype(t *testing.T) 
 	repoRoot := t.TempDir()
 	globalRoot := t.TempDir()
 	writeArchetypeFile(t, globalRoot, "implement", implementYAML)
-	s := NewStoreWithRoots(repoRoot, globalRoot).WithArchetypeStore(NewArchetypeStore("", globalRoot))
+	s := NewStoreWithRoots(repoRoot, globalRoot).WithArchetypeStore(NewArchetypeStore(globalRoot, ""))
 
 	c := newContract("m-2026-08-06-049")
 	require.NoError(t, s.Create(c))
@@ -6387,7 +6386,7 @@ func TestStore_Abandon_SucceedsAfterDepthRefusalWithNoDisclaim(t *testing.T) {
 func TestStore_ValidateContractRefusesUnusableArchetypeFile(t *testing.T) {
 	root := t.TempDir()
 	writeArchetypeFile(t, root, "report", "name: [unclosed\n")
-	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore(root, ""))
 
 	c := newContract("m-2026-12-25-001")
 	c.Type = "report"
@@ -6400,7 +6399,7 @@ func TestStore_ValidateContractRefusesUnusableArchetypeFile(t *testing.T) {
 
 func TestStore_ValidateContractRefusesUnsafeType(t *testing.T) {
 	root := t.TempDir()
-	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore(root, ""))
 	c := newContract("m-2026-12-25-002")
 	c.Type = "../x"
 	err := s.validateContract(c)
@@ -6412,7 +6411,7 @@ func TestStore_ValidateContractRefusesUnsafeType(t *testing.T) {
 // its type carried when it was created.
 func TestStore_ValidateContractStillFallsBackWhenArchetypeIsAbsent(t *testing.T) {
 	root := t.TempDir()
-	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore(root, ""))
 	c := newContract("m-2026-12-25-003")
 	c.Type = "no-such-archetype-anywhere"
 	require.NoError(t, s.validateContract(c))
@@ -6425,7 +6424,7 @@ func TestStore_ConflictScanCountsMissionWithUnusableArchetype(t *testing.T) {
 	root := t.TempDir()
 	writeArchetypeFile(t, root, "report", reportYAML)
 	writeArchetypeFile(t, root, "implement", implementYAML)
-	s := NewStore(root).WithArchetypeStore(NewArchetypeStore("", root))
+	s := NewStore(root).WithArchetypeStore(NewArchetypeStore(root, ""))
 
 	held := newContract("m-2026-12-25-011")
 	held.Type = "report"

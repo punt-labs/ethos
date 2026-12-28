@@ -7,17 +7,14 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
-	"github.com/punt-labs/ethos/v4/internal/seed"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // The binary registers its built-in types at startup (cmd/ethos); the check
 // is only meaningful with them.
-func init() { mission.SetEmbeddedArchetypes(seed.Archetypes) }
-
 // TestCodeArchetypeNames_ThirdArchetypeAutoDetected pins P2: a THIRD
 // archetype gaining require_delegated_worker: true must be picked up
 // automatically, the property a hardcoded list could never have — a
@@ -26,11 +23,11 @@ func init() { mission.SetEmbeddedArchetypes(seed.Archetypes) }
 // recurring inside the check meant to catch it.
 func TestCodeArchetypeNames_ThirdArchetypeAutoDetected(t *testing.T) {
 	fsys := fstest.MapFS{
-		"sidecar/archetypes/implement.yaml": {Data: []byte("name: implement\nrequire_delegated_worker: true\n")},
-		"sidecar/archetypes/design.yaml":    {Data: []byte("name: design\n")}, // no flag — must not appear
-		"sidecar/archetypes/refactor.yaml":  {Data: []byte("name: refactor\nrequire_delegated_worker: true\n")},
+		"archetypes/implement.yaml": {Data: []byte("name: implement\nrequire_delegated_worker: true\n")},
+		"archetypes/design.yaml":    {Data: []byte("name: design\n")}, // no flag — must not appear
+		"archetypes/refactor.yaml":  {Data: []byte("name: refactor\nrequire_delegated_worker: true\n")},
 	}
-	names, err := codeArchetypeNames(fsys, "sidecar/archetypes")
+	names, err := codeArchetypeNames(fsys, "archetypes")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"implement", "refactor"}, names,
 		"a third archetype with the flag set must be monitored automatically, and one without it must not appear")
@@ -39,19 +36,19 @@ func TestCodeArchetypeNames_ThirdArchetypeAutoDetected(t *testing.T) {
 // TestCodeArchetypeNames_ReadError pins the broken-embed FAIL path,
 // matching checklistAgentNames' precedent for the same failure shape.
 func TestCodeArchetypeNames_ReadError(t *testing.T) {
-	names, err := codeArchetypeNames(brokenFS{}, "sidecar/archetypes")
+	names, err := codeArchetypeNames(brokenFS{}, "archetypes")
 	require.Error(t, err)
 	assert.Nil(t, names)
 }
 
 // TestCodeArchetypeNames_Real pins the production call site against the
-// actual embedded seed.Archetypes: today exactly "implement" carries the
+// actual embedded sidecar.Archetypes: today exactly "implement" carries the
 // flag. If a third archetype gains it, this test's expected
 // slice needs updating — that update IS the signal the monitored set
 // changed, which is the property P2 exists to guarantee doctor sees
 // automatically, not the property this specific test needs to predict.
 func TestCodeArchetypeNames_Real(t *testing.T) {
-	names, err := codeArchetypeNames(seed.Archetypes, "sidecar/archetypes")
+	names, err := codeArchetypeNames(sidecar.Archetypes, "archetypes")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"implement"}, names)
 }

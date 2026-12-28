@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/punt-labs/ethos/v4/internal/seed"
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
@@ -1393,8 +1392,8 @@ func seedBuiltInContent(t *testing.T) string {
 		dir  string
 		ext  string
 	}{
-		{seed.Pipelines, "sidecar/pipelines", "pipelines", ".yaml"},
-		{seed.Archetypes, "sidecar/archetypes", "archetypes", ".yaml"},
+		{sidecar.Pipelines, "pipelines", "pipelines", ".yaml"},
+		{sidecar.Archetypes, "archetypes", "archetypes", ".yaml"},
 	} {
 		dest := filepath.Join(root, item.dir)
 		if err := os.MkdirAll(dest, 0o700); err != nil {
