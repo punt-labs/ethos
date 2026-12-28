@@ -1,0 +1,33 @@
+name: Provenance
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          # The PR head, not GitHub's merge commit. fetch-depth: 0 also
+          # fetches the base branch, and the check refuses a shallow clone.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version-file: go.mod
+      - name: Build ethos
+        run: go build -o "$RUNNER_TEMP/ethos" ./cmd/ethos
+      - name: Check provenance
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # The base branch's current tip, not the event's base SHA: after the PR
+        # merges a newer main, an older base would count main's own manifests
+        # and exemptions for this PR.
+        run: '"$RUNNER_TEMP/ethos" provenance check --base "origin/$BASE_REF"'
