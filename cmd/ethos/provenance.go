@@ -146,7 +146,7 @@ func runProvenanceCheck(cmd *cobra.Command, base string) error {
   %s
 Fix: run ethos mission publish <id>..., commit, then use the output of
 ethos provenance message <head> as the squash body.
-A change with no mission needs the commit trailer "%s: <reason>".`,
+A change with no mission needs the commit trailer "%s: <reason>"`,
 		provenance.Directory, strings.Join(result.CodePaths, "\n  "), provenance.ExemptTrailer)
 }
 
