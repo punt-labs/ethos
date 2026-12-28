@@ -236,6 +236,58 @@ func TestPipelineHandler_ListJSON(t *testing.T) {
 	assert.Equal(t, 1, names["docs-test"])
 }
 
+func TestPipelineHandler_ListNamesAnUnreadableTemplate(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	seedPipelineYAML(t, home, "broken", "name: broken\nstages: [x: y\n")
+
+	stdout, _, err := execPipelineHandler(t, "pipeline", "list")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "broken.yaml")
+	assert.Contains(t, stdout, "quick-test", "the templates that load are still printed")
+}
+
+// --- pipeline pick (in-process) ---
+
+func TestPipelineHandler_Pick(t *testing.T) {
+	_ = pipelineInProcessEnv(t)
+
+	stdout, _, err := execPipelineHandler(t, "pipeline", "pick")
+	require.NoError(t, err)
+	assert.Contains(t, stdout, "SITUATION")
+	assert.Contains(t, stdout, "PIPELINE")
+	assert.Contains(t, stdout, "A bug whose cause is unknown")
+	assert.Contains(t, stdout, "diagnose")
+}
+
+func TestPipelineHandler_PickJSON(t *testing.T) {
+	_ = pipelineInProcessEnv(t)
+
+	stdout, _, err := execPipelineHandler(t, "pipeline", "pick", "--json")
+	require.NoError(t, err)
+
+	var rows []struct {
+		When     string `json:"when"`
+		Pipeline string `json:"pipeline"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &rows))
+	assert.Len(t, rows, 12, "one row per built-in template")
+	for _, r := range rows {
+		assert.NotEmpty(t, r.When, "pipeline %q has no situation", r.Pipeline)
+	}
+}
+
+func TestPipelineHandler_PickRefusesAnUnreadableTemplate(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "broken", "name: broken\nstages: [x: y\n")
+
+	stdout, _, err := execPipelineHandler(t, "pipeline", "pick")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "pipeline pick")
+	assert.Contains(t, err.Error(), "broken.yaml")
+	assert.Empty(t, stdout, "a table without the broken template would be incomplete")
+}
+
 // --- pipeline show (in-process) ---
 
 func TestPipelineHandler_Show(t *testing.T) {
@@ -471,7 +523,7 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.NoError(t, err)
-	var filteredEntries []map[string]interface{}
+	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filtered), &filteredEntries))
 	assert.Len(t, filteredEntries, 2)
 
@@ -480,7 +532,7 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 		"mission", "list", "--json", "--pipeline", "nonexistent-pipeline",
 	)
 	require.NoError(t, err)
-	var emptyEntries []map[string]interface{}
+	var emptyEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(empty), &emptyEntries))
 	assert.Empty(t, emptyEntries)
 }
@@ -768,7 +820,7 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 	for _, f := range contractDirs {
 		data, readErr := os.ReadFile(filepath.Join(missionsDir, f, "contract.yaml"))
 		require.NoError(t, readErr)
-		var c map[string]interface{}
+		var c map[string]any
 		require.NoError(t, yaml.Unmarshal(data, &c))
 
 		pid, _ := c["pipeline"].(string)
@@ -778,8 +830,8 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 		mid, _ := c["mission_id"].(string)
 		assert.NotEmpty(t, mid, "mission file %s must have a mission_id", f)
 
-		// DependsOn is []interface{} from YAML.
-		if dep, ok := c["depends_on"].([]interface{}); ok {
+		// DependsOn is []any from YAML.
+		if dep, ok := c["depends_on"].([]any); ok {
 			var ds []string
 			for _, d := range dep {
 				ds = append(ds, d.(string))
@@ -933,7 +985,7 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 		"mission", "list", "--json",
 	)
 	require.Equal(t, 0, allCode)
-	var allEntries []map[string]interface{}
+	var allEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(allOut), &allEntries))
 	assert.Len(t, allEntries, 2)
 
@@ -942,7 +994,7 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.Equal(t, 0, filteredCode)
-	var filteredEntries []map[string]interface{}
+	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filteredOut), &filteredEntries))
 	assert.Len(t, filteredEntries, 2)
 
@@ -951,7 +1003,7 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 		"mission", "list", "--json", "--pipeline", "nonexistent-pipeline",
 	)
 	require.Equal(t, 0, emptyCode)
-	var emptyEntries []map[string]interface{}
+	var emptyEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(emptyOut), &emptyEntries))
 	assert.Empty(t, emptyEntries)
 }
@@ -1270,7 +1322,7 @@ func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
 	seedArchetypeYAML(t, se.home, "machine-type", "name: machine-type\nbudget_default:\n  rounds: 1\n")
 	require.NoError(t, os.MkdirAll(filepath.Join(repoEthos, "pipelines"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(repoEthos, "pipelines", "wants-type.yaml"),
-		[]byte(fmt.Sprintf("name: wants-type\n"+stage, "machine-type")), 0o644))
+		fmt.Appendf(nil, "name: wants-type\n"+stage, "machine-type"), 0o644))
 	args := []string{"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb", "--dry-run"}
 
 	stdout, stderr, code := runCLI(t, se, "pipeline", "list")
