@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-27-029
+      round: 1
+      created_at: "2026-12-27T22:40:18Z"
+      author: rop
+      verdict: fail
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/review-pipeline-selection-table.md
+          added: 134
+          removed: 0
+      evidence:
+        - name: go test -count=1 ./internal/enable ./cmd/validate-content ./internal/mission
+          status: pass
+        - name: 'scratch repo: refresh with unreadable pipelines directory empties the table'
+          status: fail
+        - name: 'probe: hand-added table row passes WithoutPipelineRows sync check'
+          status: fail
+      prose: |
+        Verdict on the branch: changes needed (findings 1-3, all medium); 4-8 are low
+        and belong in the same branch. The table can list a name pipeline list does
+        not show (file name differs from YAML name, or template removed since enable).

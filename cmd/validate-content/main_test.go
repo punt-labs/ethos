@@ -175,6 +175,8 @@ func TestCheckGuideSync(t *testing.T) {
 	cases := []struct {
 		name     string
 		deposit  []byte // nil means write no file at all
+		template string // a repo pipeline template to write, when set
+		broken   bool   // write the template as invalid YAML
 		wantPass bool
 		wantWord string // substring the failure detail must name
 	}{
@@ -182,6 +184,45 @@ func TestCheckGuideSync(t *testing.T) {
 			name:     "in sync",
 			deposit:  enable.Guide,
 			wantPass: true,
+		},
+		{
+			name:     "the row enable writes for a template the repo carries",
+			template: "build",
+			deposit: bytes.Replace(enable.Guide,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\n| A ready task | `build` |\n"), 1),
+			wantPass: true,
+		},
+		{
+			name:     "the repo carries a template and the table lacks its row",
+			template: "build",
+			deposit:  enable.Guide,
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name: "a row for a template the repo does not carry",
+			deposit: bytes.Replace(enable.Guide,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\n| A ready task | `build` |\n"), 1),
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name: "a hand edit inside the generated table",
+			deposit: bytes.Replace(enable.Guide,
+				[]byte("|-----------|----------|\n"),
+				[]byte("|-----------|----------|\nUse build for everything.\n"), 1),
+			wantPass: false,
+			wantWord: "drifted",
+		},
+		{
+			name:     "a template that cannot be read",
+			template: "build",
+			broken:   true,
+			deposit:  enable.Guide,
+			wantPass: false,
+			wantWord: "build.yaml",
 		},
 		{
 			name:     "one byte of drift",
@@ -202,11 +243,20 @@ func TestCheckGuideSync(t *testing.T) {
 			repoRoot := t.TempDir()
 			ethosRoot := filepath.Join(repoRoot, ".punt-labs", "ethos")
 			require.NoError(t, os.MkdirAll(ethosRoot, 0o755))
+			if tc.template != "" {
+				body := "name: " + tc.template + "\ndescription: fixture\nwhen: A ready task\nstages:\n  - name: one\n    archetype: implement\n"
+				if tc.broken {
+					body = "when: [\n"
+				}
+				dir := filepath.Join(ethosRoot, "pipelines")
+				require.NoError(t, os.MkdirAll(dir, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, tc.template+".yaml"), []byte(body), 0o644))
+			}
 			if tc.deposit != nil {
 				require.NoError(t, os.WriteFile(filepath.Join(ethosRoot, "CLAUDE.md"), tc.deposit, 0o644))
 			}
 
-			got := checkGuideSync(repoRoot)
+			got := checkGuideSync(repoRoot, ethosRoot, "")
 			require.Equal(t, tc.wantPass, got.pass, "detail: %s", got.detail)
 			if !tc.wantPass {
 				require.Contains(t, got.detail, tc.wantWord)
