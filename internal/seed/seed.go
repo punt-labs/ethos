@@ -62,9 +62,8 @@ func SeedVersion(destRoot, skillsRoot, agentsRoot, version string, force bool, o
 
 // SeedVersionWithBundle deploys embedded sidecar content with an active
 // bundle NAME but no resolved on-disk override. It is
-// SeedVersionWithBundleDir with an empty activeBundleDir, so a caller
-// that only knows the bundle's name (not where it resolves to on disk)
-// still gets the embedded skill content for that name.
+// SeedVersionWithBundleDir with an empty activeBundleDir, which deploys no
+// bundle skills.
 func SeedVersionWithBundle(destRoot, skillsRoot, agentsRoot, activeBundle, version string, force bool, opts ...Option) (*Result, error) {
 	return SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, "", version, force, opts...)
 }
@@ -78,17 +77,12 @@ func SeedVersionWithBundle(destRoot, skillsRoot, agentsRoot, activeBundle, versi
 // Claude Code subagent definitions local to a repo's own checkout. An empty
 // agentsRoot skips this category entirely — a caller with no repo in scope
 // (e.g. a bare global seed) leaves it unseeded rather than guessing a path.
-// activeBundle names the repo's active_bundle (DES-073); when non-empty and
-// the bundle ships a skills/ tree, each skill there is deployed to
-// skillsRoot alongside the sidecar top-level skills. activeBundleDir is
-// the resolved on-disk path of that bundle — the SAME path
-// bundle.ResolveActive gives the generator (a repo-local override under
-// .punt-labs/ethos-bundles/<name>/, or a global one under
-// ~/.punt-labs/ethos/bundles/<name>/) — so a caller that has customized
-// the bundle on disk gets ITS skills deployed, not stale embedded ones.
-// Empty falls back to the embedded sidecar copy for activeBundle, which
-// is also what bootstraps a fresh machine's global bundle store before
-// any on-disk copy exists to resolve to. version stamps each manifest
+// activeBundle names the repo's active_bundle (DES-073) and activeBundleDir
+// is its resolved on-disk path — the SAME path bundle.ResolveActive gives
+// the generator (a repo-local override under .punt-labs/ethos-bundles/<name>/,
+// or a global one under ~/.punt-labs/ethos/bundles/<name>/). Each skill in
+// that directory's skills/ tree is deployed to skillsRoot; an empty
+// activeBundleDir deploys none. version stamps each manifest
 // entry as provenance.
 //
 // New upgrade behavior applies only to files the manifest already tracks: a
@@ -153,7 +147,7 @@ func SeedVersionWithBundleDir(destRoot, skillsRoot, agentsRoot, activeBundle, ac
 
 	// Bundle-scoped skills (DES-073): a bundle may still ship its OWN skills
 	// flat (pluginskill.Is slugs excepted — those belong to the plugin).
-	s.seedBundleSkills(Bundles, s.activeBundle, s.activeBundleDir)
+	s.seedBundleSkills(s.activeBundle, s.activeBundleDir)
 
 	// READMEs
 	s.seedReadmes(Readmes, destRoot)
@@ -217,15 +211,6 @@ func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, scope st
 		}
 		s.place(scope, filepath.Join(destDir, e.Name()), data)
 	}
-}
-
-func (s *seeder) seedFile(fsys embed.FS, src, dest string) {
-	data, err := fs.ReadFile(fsys, src)
-	if err != nil {
-		s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", src, err))
-		return
-	}
-	s.place(scopeSkills, dest, data)
 }
 
 // seedRetiredSkills removes a previously-seeded flat copy of each skill ethos
@@ -321,27 +306,16 @@ func (s *seeder) retireFile(scope, dest, kind string) bool {
 }
 
 func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
-	err := fs.WalkDir(fsys, "sidecar", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("walking %s: %v", path, walkErr))
-			return nil
+	err := fs.WalkDir(fsys, "sidecar", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "README.md" {
+			return err
 		}
-		if d.IsDir() || d.Name() != "README.md" {
-			return nil
+		data, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
 		}
-		// path is like "sidecar/roles/README.md"
-		// rel becomes "roles/README.md"
-		rel, relErr := filepath.Rel("sidecar", path)
-		if relErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("computing relative path for %s: %v", path, relErr))
-			return nil
-		}
-		data, readErr := fs.ReadFile(fsys, path)
-		if readErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", path, readErr))
-			return nil
-		}
-		s.place(scopeEthos, filepath.Join(destRoot, rel), data)
+		// "sidecar/roles/README.md" lands at <destRoot>/roles/README.md.
+		s.place(scopeEthos, filepath.Join(destRoot, strings.TrimPrefix(path, "sidecar/")), data)
 		return nil
 	})
 	if err != nil {
@@ -355,25 +329,15 @@ func (s *seeder) seedReadmes(fsys embed.FS, destRoot string) {
 // <destBundlesRoot>/foundation/teams/foundation.yaml.
 func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	const root = "sidecar/bundles"
-	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("walking %s: %v", path, walkErr))
-			return nil
+	err := fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
-		if d.IsDir() {
-			return nil
+		data, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
 		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("computing relative path for %s: %v", path, relErr))
-			return nil
-		}
-		data, readErr := fs.ReadFile(fsys, path)
-		if readErr != nil {
-			s.r.Errors = append(s.r.Errors, fmt.Sprintf("reading %s: %v", path, readErr))
-			return nil
-		}
-		s.place(scopeEthos, filepath.Join(destBundlesRoot, rel), data)
+		s.place(scopeEthos, filepath.Join(destBundlesRoot, strings.TrimPrefix(path, root+"/")), data)
 		return nil
 	})
 	if err != nil {
@@ -381,39 +345,39 @@ func (s *seeder) seedBundles(fsys embed.FS, destBundlesRoot string) {
 	}
 }
 
-// seedBundleSkills deploys bundleName's skills/<slug>/SKILL.md tree (if
-// any) to skillsRoot (DES-073).
-// bundleName empty is a no-op — no active bundle, nothing to deploy. A
-// bundle with no skills/ subtree is also a silent no-op: not every
-// bundle ships skills.
+// seedBundleSkills deploys the skills/<slug>/SKILL.md tree of the bundle at
+// bundleDir to skillsRoot (DES-073).
 //
-// bundleDir, when non-empty, is the bundle's resolved on-disk path — the
-// SAME path bundle.ResolveActive gives the generator for computing
-// default_skills. Reading from bundleDir rather than always the embedded
-// fsys means a repo-local (or global) bundle a user has customized on
-// disk gets ITS skills deployed, not the stale embedded copy shipped in
-// this ethos binary. bundleDir empty falls back to the embedded fsys —
-// the only source available before a fresh machine's global bundle
-// store exists on disk at all.
+// bundleDir is the bundle's resolved on-disk path — the SAME path
+// bundle.ResolveActive gives the generator for computing default_skills.
+// Empty means no bundle is active, or its copy is not on disk yet; no bundle
+// this binary ships carries skills, so there is nothing to deploy then. A
+// bundle with no skills/ subtree is also a silent no-op.
 //
 // Namespacing: a bundle-scoped slug keeps its name as-is, EXCEPT a slug
 // ethos ships through its own plugin (pluginskill.Is). Those never deploy
 // flat — they ship as ethos:<slug> through plugin/skills/ — so a stale
 // on-disk copy of an older bundle that still carries one is skipped (with a
 // stderr note), not re-deposited flat where it would undo seedRetiredSkills
-// on every run. Ethos itself no longer seeds any sidecar skill flat, so a
-// bundle's own non-plugin skills are the only thing this method deploys.
-func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
-	if bundleName == "" {
+// on every run.
+func (s *seeder) seedBundleSkills(bundleName, bundleDir string) {
+	if bundleDir == "" {
 		return
 	}
-	slugs, read, err := bundleSkillReader(fsys, bundleName, bundleDir)
+	root := filepath.Join(bundleDir, "skills")
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return // this bundle ships no skills — not every bundle does
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return // this bundle ships no skills — not every bundle does
-		}
 		s.r.Errors = append(s.r.Errors, err.Error())
 		return
+	}
+	var slugs []string
+	for _, e := range entries {
+		if e.IsDir() {
+			slugs = append(slugs, e.Name())
+		}
 	}
 	for _, slug := range slugs {
 		// An ethos-plugin skill (pluginskill.Is) ships through the plugin
@@ -435,7 +399,7 @@ func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
 				bundleName, slug)
 			continue
 		}
-		data, readErr := read(slug)
+		data, readErr := os.ReadFile(filepath.Join(root, slug, "SKILL.md"))
 		if readErr != nil {
 			s.r.Errors = append(s.r.Errors, readErr.Error())
 			continue
@@ -443,43 +407,6 @@ func (s *seeder) seedBundleSkills(fsys embed.FS, bundleName, bundleDir string) {
 		dest := filepath.Join(s.skillsRoot, slug, "SKILL.md")
 		s.place(scopeSkills, dest, data)
 	}
-}
-
-// bundleSkillReader resolves where a bundle's skills/<slug>/SKILL.md tree
-// lives — bundleDir on disk when given, else the embedded fsys — and
-// returns the slugs found there plus a reader for each slug's SKILL.md.
-// A missing skills/ subtree (either source) returns an os.IsNotExist
-// error, which the caller treats as "this bundle ships no skills."
-func bundleSkillReader(fsys embed.FS, bundleName, bundleDir string) (slugs []string, read func(slug string) ([]byte, error), err error) {
-	if bundleDir != "" {
-		root := filepath.Join(bundleDir, "skills")
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				slugs = append(slugs, e.Name())
-			}
-		}
-		return slugs, func(slug string) ([]byte, error) {
-			return os.ReadFile(filepath.Join(root, slug, "SKILL.md"))
-		}, nil
-	}
-
-	root := "sidecar/bundles/" + bundleName + "/skills"
-	entries, err := fs.ReadDir(fsys, root)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, e := range entries {
-		if e.IsDir() {
-			slugs = append(slugs, e.Name())
-		}
-	}
-	return slugs, func(slug string) ([]byte, error) {
-		return fs.ReadFile(fsys, root+"/"+slug+"/SKILL.md")
-	}, nil
 }
 
 // place deploys data to dest under the given scope, deciding by content hash

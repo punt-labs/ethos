@@ -14,7 +14,7 @@ import (
 // emptyFS is an embed.FS declared without a //go:embed directive.
 // Per the embed docs it is an empty file system: every Read call
 // returns a not-found error. Used to exercise the error branches in
-// seedFS, seedFile, and seedReadmes that cannot be reached through
+// seedFS and seedReadmes that cannot be reached through
 // the real package-level Roles/Talents/Readmes FSes.
 var emptyFS embed.FS
 
@@ -157,14 +157,6 @@ func TestSeedFS_ReadDirError(t *testing.T) {
 	assert.Contains(t, s.r.Errors[0], "nonexistent")
 }
 
-func TestSeedFile_ReadError(t *testing.T) {
-	dir := t.TempDir()
-	s := testSeeder(dir, dir, false)
-	s.seedFile(emptyFS, "nonexistent/file.md", filepath.Join(dir, "out.md"))
-	require.NotEmpty(t, s.r.Errors)
-	assert.Contains(t, s.r.Errors[0], "reading")
-}
-
 func TestSeedReadmes_WalkError(t *testing.T) {
 	// emptyFS has no "sidecar" root. fs.WalkDir invokes the callback
 	// once with walkErr set ("open sidecar: file does not exist") and
@@ -254,9 +246,9 @@ func TestSeed_ForceReadOnlyDest(t *testing.T) {
 	assert.NotEmpty(t, result.Errors)
 }
 
-// TestSeed_DestPathBlocked exercises the seedFile error surface by making
-// the dest root unwritable: seedFile reads an embedded file (a role/talent)
-// successfully, then place fails to mkdir under a regular file. (Skills no
+// TestSeed_DestPathBlocked makes the dest root
+// unwritable: seed reads an embedded file (a role/talent) successfully,
+// then place fails to mkdir under a regular file. (Skills no
 // longer seed to the flat skills dir — PL-532 — so this now blocks dest,
 // where roles/talents still deploy, to hit the same place/mkdir path.)
 func TestSeed_DestPathBlocked(t *testing.T) {
@@ -267,7 +259,7 @@ func TestSeed_DestPathBlocked(t *testing.T) {
 
 	result, err := Seed(dest, skills, false)
 	require.Error(t, err)
-	// seedFile reads an embedded source file, then place's MkdirAll fails
+	// Seed reads an embedded source file, then place's MkdirAll fails
 	// with ENOTDIR because the dest root is a regular file, not a
 	// directory. The wrapper in place prefixes "mkdir".
 	var sawMkdirError bool
