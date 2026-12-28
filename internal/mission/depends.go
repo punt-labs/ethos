@@ -101,24 +101,17 @@ func (s *Store) unmet(c *Contract, id string) (string, error) {
 // with a pass. Otherwise it returns the mission to act on: an open replacement
 // when there is one, else the end of the newest chain, else dep itself. seen
 // stops a chain that loops.
-func (s *Store) standIn(dep *Contract, found map[string][]string, seen map[string]bool) (*Contract, error) {
+func (s *Store) standIn(dep *Contract, found map[string][]*Contract, seen map[string]bool) (*Contract, error) {
 	seen[dep.MissionID] = true
 	state, err := s.unpassedState(dep)
 	if err != nil || state == "" {
 		return nil, err
 	}
 	act := dep
-	for _, id := range found[dep.MissionID] {
-		if seen[id] {
-			continue
-		}
-		r, err := s.Load(id)
-		if err != nil {
-			return nil, fmt.Errorf("replacement %q: %w", id, err)
-		}
-		// Create holds a replacement to its target's run; a mission of
+	for _, r := range found[dep.MissionID] {
+		// Create holds a replacement to its target's run, so a mission of
 		// another run stands for nothing here.
-		if r.Pipeline != dep.Pipeline {
+		if seen[r.MissionID] || r.Pipeline != dep.Pipeline {
 			continue
 		}
 		last, err := s.standIn(r, found, seen)
@@ -135,20 +128,20 @@ func (s *Store) standIn(dep *Contract, found map[string][]string, seen map[strin
 // replacements maps each replaced mission ID to the missions that name it in
 // replaces, and returns the IDs whose contract could not be read. An
 // unreadable file cannot satisfy a dependency, so skipping it only refuses.
-func (s *Store) replacements() (found map[string][]string, unread []string, err error) {
+func (s *Store) replacements() (found map[string][]*Contract, unread []string, err error) {
 	ids, err := s.List()
 	if err != nil {
 		return nil, nil, fmt.Errorf("listing missions: %w", err)
 	}
-	found = make(map[string][]string)
+	found = make(map[string][]*Contract)
 	for _, id := range ids {
-		c, err := s.loadClaim(id)
+		c, err := s.Load(id)
 		if err != nil {
 			unread = append(unread, id)
 			continue
 		}
 		if c.Replaces != "" {
-			found[c.Replaces] = append(found[c.Replaces], id)
+			found[c.Replaces] = append(found[c.Replaces], c)
 		}
 	}
 	return found, unread, nil

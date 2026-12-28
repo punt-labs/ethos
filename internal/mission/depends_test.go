@@ -96,6 +96,9 @@ func TestStore_DependsOn(t *testing.T) {
 		{"open", func(t *testing.T, s *Store) {
 			runMission(t, s, dep, "run-1", "")
 		}, []string{`depends_on "` + dep + `" is open`, "ethos mission close " + dep}},
+		{"open outside a pipeline", func(t *testing.T, s *Store) {
+			stageMission(t, s, dep)
+		}, []string{`is open`, "ethos mission close " + dep}},
 		{"closed with verdict fail", failed,
 			[]string{`depends_on "` + dep + `" is closed with verdict fail`, dispatchHint(dep)}},
 		{"status failed", func(t *testing.T, s *Store) {
@@ -143,6 +146,13 @@ func TestStore_DependsOn(t *testing.T) {
 			failed(t, s)
 			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictFail, StatusClosed)
 		}, []string{`its replacement "` + next + `" is closed with verdict fail`, dispatchHint(next)}},
+		{"a passed replacement beside an open one", func(t *testing.T, s *Store) {
+			failed(t, s)
+			runMission(t, s, next, "run-1", dep)
+			c := runContract(alt, "run-1", dep)
+			require.NoError(t, s.Create(c))
+			finish(t, s, c, VerdictPass, StatusClosed)
+		}, nil},
 		{"open replacement named over a failed one", func(t *testing.T, s *Store) {
 			failed(t, s)
 			runMission(t, s, next, "run-1", dep)
