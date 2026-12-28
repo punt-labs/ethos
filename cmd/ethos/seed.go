@@ -102,15 +102,14 @@ func runSeed(cmd *cobra.Command, args []string) error {
 				// but the bundle isn't on disk yet (nothing for
 				// bundle.ResolveActive to find in either repo or global
 				// scope) — this seed run is what's supposed to put it there.
-				// Fall back to the config's bundle NAME with no resolved dir,
-				// so SeedVersionWithBundleDir's embedded-fallback path
-				// deploys the embedded skills for it instead of no-op'ing.
-				// A copy that is on disk but cannot be loaded is its own
+				// Fall back to the config's bundle NAME with no resolved dir.
+				// No shipped bundle carries skills, so none are deployed for
+				// it. A copy that is on disk but cannot be loaded is its own
 				// failure, reported as such and never as a missing bundle.
 				unloadable := bErr != nil && !errors.Is(bErr, bundle.ErrActiveNotFound)
 				switch {
 				case unloadable && seed.ShipsBundle(name):
-					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; using the embedded skills for %q\n", bErr, name)
+					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; the copy of %q on disk was not read, so no bundle-scoped skills will be deployed\n", bErr, name)
 				case unloadable:
 					fmt.Fprintf(os.Stderr, "ethos: seed: resolving the active bundle: %v; ethos does not ship %q, so no bundle-scoped skills will be deployed\n", bErr, name)
 				}
