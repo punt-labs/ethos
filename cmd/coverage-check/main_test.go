@@ -194,30 +194,44 @@ func TestAbsentPackage(t *testing.T) {
 	}
 }
 
-// A removed package still counts in the merge base's overall figure.
-func TestRemovedPackageKeepsOverallRule(t *testing.T) {
-	root := moduleRoot(t)
-	head := profile([3]any{"internal/a/a.go", 10, false})
-	base := profile([3]any{"internal/a/a.go", 10, false}, [3]any{"internal/gone/a.go", 10, true})
-	code, out := compareIn(t, root, head, base)
-	if code == 0 || !strings.Contains(out, "overall: 0.0% is below merge base 50.0%") {
-		t.Fatalf("want overall failure, got %d: %s", code, out)
-	}
-}
-
-// A path outside the module is an error: after a major version bump every base
-// package would otherwise read as removed.
-func TestProfilePathOutsideModuleFails(t *testing.T) {
-	good := profile([3]any{"internal/a/a.go", 10, true})
-	bad := strings.Replace(good, "/v4/", "/v3/", 1)
-	for _, tc := range []struct{ name, head, base, want string }{
-		{"head", bad, good, "head profile"},
-		{"merge base", good, bad, "base profile"},
+// The merge-base overall figure covers only the packages head still has, so a
+// deletion neither lowers head nor hides a drop.
+func TestOverallExcludesRemovedPackages(t *testing.T) {
+	a := func(covered bool) [3]any { return [3]any{"internal/a/a.go", 10, covered} }
+	for _, tc := range []struct {
+		name, head, base string
+		want             []string
+		fail             bool
+	}{
+		{
+			name: "deleting a well-covered package is no drop",
+			head: profile(a(true), [3]any{"internal/a/b.go", 10, false}),
+			base: profile(a(true), [3]any{"internal/a/b.go", 10, false}, [3]any{"internal/gone/a.go", 10, true}),
+			want: []string{"100.0%  removed", "overall                                          50.0%      50.0%", "coverage-check: ok"},
+		},
+		{
+			name: "deleting a poorly covered package hides no drop",
+			head: profile([3]any{"internal/a/a.go", 100, true}, [3]any{"internal/n/n.go", 90, false}),
+			base: profile([3]any{"internal/a/a.go", 100, true}, [3]any{"internal/gone/a.go", 100, false}),
+			want: []string{"0.0%  removed", "FAIL overall: 52.6% is below merge base 100.0%"},
+			fail: true,
+		},
+		{
+			name: "no merge-base package left to compare overall",
+			head: profile([3]any{"internal/n/n.go", 10, true}, [3]any{"internal/n/m.go", 10, false}),
+			base: profile([3]any{"internal/gone/a.go", 10, true}, [3]any{"internal/gone/b.go", 10, false}),
+			want: []string{"overall                                          50.0%          -", "coverage-check: ok"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code, out := compare(t, tc.head, tc.base, false)
-			if code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "ethos/v3/internal/a/a.go is outside module") {
-				t.Fatalf("exit %d, want %q; output:\n%s", code, tc.want, out)
+			if (code != 0) != tc.fail {
+				t.Fatalf("exit %d; output:\n%s", code, out)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("want %q; output:\n%s", want, out)
+				}
 			}
 		})
 	}

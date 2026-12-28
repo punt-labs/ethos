@@ -123,8 +123,9 @@ func checkRoot(root string) error {
 
 // check compares head with its merge base and reports the failures. A package
 // that only the merge base measured is a failure unless removed reports that
-// the head tree at root no longer has it. Its statements stay in the merge
-// base's overall figure either way.
+// the head tree at root no longer has it. A removed package is listed and left
+// out of the merge base's overall figure, so the two overall figures compare
+// the code that head has.
 func check(out io.Writer, head, base figures, root string, autorepairHasTests bool) int {
 	pkgs, overall := head.pkgs, head.overall
 	basePkgs, baseOverall := base.pkgs, base.overall
@@ -151,7 +152,10 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 				mark = "removed"
 			}
 			fmt.Fprintf(out, "%-45s %8s %9.1f%%  %s\n", p, "-", want.pct(), mark)
-			if !gone {
+			if gone {
+				baseOverall.stmts -= want.stmts
+				baseOverall.covered -= want.covered
+			} else {
 				failure := fmt.Sprintf("%s: measured at merge base but absent from head profile", p)
 				if err != nil {
 					failure += fmt.Sprintf(" (cannot tell whether it was removed: %v)", err)
@@ -167,9 +171,14 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 			}
 		}
 	}
-	fmt.Fprintf(out, "%-45s %7.1f%% %9.1f%%\n", "overall", overall.pct(), baseOverall.pct())
-	if overall.pct() < baseOverall.pct()-epsilon {
-		failures = append(failures, fmt.Sprintf("overall: %.1f%% is below merge base %.1f%%", overall.pct(), baseOverall.pct()))
+	// With every merge-base package removed there is no figure to compare.
+	if baseOverall.stmts == 0 {
+		fmt.Fprintf(out, "%-45s %7.1f%% %10s\n", "overall", overall.pct(), "-")
+	} else {
+		fmt.Fprintf(out, "%-45s %7.1f%% %9.1f%%\n", "overall", overall.pct(), baseOverall.pct())
+		if overall.pct() < baseOverall.pct()-epsilon {
+			failures = append(failures, fmt.Sprintf("overall: %.1f%% is below merge base %.1f%%", overall.pct(), baseOverall.pct()))
+		}
 	}
 	if failure := autorepairFailure(pkgs, autorepairHasTests); failure != "" {
 		failures = append(failures, failure)
