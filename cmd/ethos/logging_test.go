@@ -53,7 +53,6 @@ func TestProcessLoggingRolesAndSingleCompletion(t *testing.T) {
 		{[]string{"hook", "pre-tool-use"}, "hook", 0},
 		{[]string{"hook", "private-content"}, "hook", 2},
 		{[]string{"serve"}, "mcp", 0},
-		{[]string{"ui"}, "ui", 0},
 	} {
 		t.Run(strings.Join(tc.args, "-"), func(t *testing.T) {
 			home := t.TempDir()
@@ -68,7 +67,7 @@ func TestProcessLoggingRolesAndSingleCompletion(t *testing.T) {
 			})
 			os.Args = append([]string{"ethos"}, tc.args...)
 			startLogging()
-			if tc.role == "mcp" || tc.role == "ui" {
+			if tc.role == "mcp" {
 				processLogger.Info("Server started")
 				logServerStop(processLogger, time.Now(), nil)
 				logServerStop(processLogger, time.Now(), fmt.Errorf("private wrapper: %w", errors.New("private-content")))
@@ -104,13 +103,12 @@ func TestServerStartupFailureHasNoLifecycle(t *testing.T) {
 	t.Setenv("HOME", "")
 	require.Error(t, runServeImpl(false))
 	require.Empty(t, sink.String(), "a server that failed setup never started or stopped")
-	oldRoots := cmdRoots.Load()
-	blocked := &repoRoots{}
-	blocked.CheckoutErr = errors.New("unavailable checkout")
-	cmdRoots.Store(blocked)
-	t.Cleanup(func() { cmdRoots.Store(oldRoots) })
-	require.Error(t, runUI())
-	require.Empty(t, sink.String(), "a UI that failed setup never started or stopped")
+}
+
+func TestRootHasNoUICommand(t *testing.T) {
+	for _, command := range rootCmd.Commands() {
+		require.NotEqual(t, "ui", command.Name(), "ethos ui is not a command")
+	}
 }
 
 func TestToolOutcomeHooksValidateMetadata(t *testing.T) {

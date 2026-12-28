@@ -138,7 +138,7 @@ var storeUses = map[string]storeUse{
 	"ethos team create": storeRefuses, "ethos team deactivate": storeRefuses,
 	"ethos team delete": storeRefuses, "ethos team for-repo": storeRefuses,
 	"ethos team list": storeRefuses, "ethos team remove-member": storeRefuses,
-	"ethos team show": storeRefuses, "ethos ui": storeRefuses, "ethos vendor": storeRefuses,
+	"ethos team show": storeRefuses, "ethos vendor": storeRefuses,
 	"ethos whoami": storeRefuses, "ethos writing-style create": storeRefuses,
 	"ethos writing-style delete": storeRefuses, "ethos writing-style list": storeRefuses,
 	"ethos writing-style set": storeRefuses, "ethos writing-style show": storeRefuses,

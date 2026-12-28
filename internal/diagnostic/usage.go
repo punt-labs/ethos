@@ -19,7 +19,7 @@ type Command string
 type Tool string
 type Action string
 
-// Invocation describes a completed CLI, hook or UI operation without its inputs.
+// Invocation describes a completed CLI or hook operation without its inputs.
 type Invocation struct {
 	Command  Command
 	ExitCode int
@@ -98,7 +98,7 @@ func NewUsage(logger *slog.Logger, commands []Command, tools []MCPTool) *Usage {
 		}
 	}
 	var schemas []telemetry.Schema
-	for _, surface := range []string{"cli", "hook", "ui"} {
+	for _, surface := range []string{"cli", "hook"} {
 		fields := common()
 		key := "command"
 		if surface == "hook" {

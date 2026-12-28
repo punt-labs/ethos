@@ -25,11 +25,7 @@ func (w *terminationWatcher) Start(finish func(int, error)) {
 	if w.role == "mcp" {
 		return // ServeStdio already handles SIGINT and SIGTERM gracefully.
 	}
-	caught := []os.Signal{syscall.SIGTERM}
-	if w.role != "ui" {
-		caught = append(caught, os.Interrupt)
-	}
-	for _, received := range caught {
+	for _, received := range []os.Signal{syscall.SIGTERM, os.Interrupt} {
 		if !signal.Ignored(received) {
 			signal.Notify(w.signals, received)
 		}

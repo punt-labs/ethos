@@ -44,8 +44,6 @@ func startLogging() {
 		role = "mcp"
 	case "hook":
 		role = "hook"
-	case "ui":
-		role = "ui"
 	}
 	logger, closeLog, err := diagnostic.Open(role)
 	if err != nil {
