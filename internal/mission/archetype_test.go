@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func writeArchetypeFile(t *testing.T, dir, name, content string) {
@@ -560,9 +562,7 @@ func TestArchetypeStore_ListNamesAllLoad(t *testing.T) {
 	s := NewArchetypeStore("", global)
 
 	names, err := s.List()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.ErrorContains(t, err, ".hidden.yaml")
 	names = withoutBuiltins(t, names)
 	if len(names) != 2 {
 		t.Fatalf("List() = %v, want Survey and assemble only", names)

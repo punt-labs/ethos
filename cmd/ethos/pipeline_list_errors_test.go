@@ -87,3 +87,25 @@ func TestCLI_PipelineNameMustMatchTheFileName(t *testing.T) {
 		assert.Contains(t, stderr, want, "%v", args)
 	}
 }
+
+// A .yml template is refused by name, not left out without a word.
+func TestCLI_PipelineRefusesAYmlTemplate(t *testing.T) {
+	se := pipelineTopEnv(t)
+	path := writeRepoPipeline(t, se, "local.yml",
+		"name: local\nwhen: Never\nstages:\n  - name: only\n    archetype: implement\n")
+	want := path + ": rename it to local.yaml"
+
+	for _, args := range [][]string{
+		{"pipeline", "list"},
+		{"pipeline", "list", "--json"},
+		{"pipeline", "pick"},
+		{"pipeline", "show", "local"},
+		{"pipeline", "start", "local", "--leader", "claude", "--dry-run"},
+	} {
+		stdout, stderr, code := runCLI(t, se, args...)
+		assert.Equal(t, 1, code, "%v: %s", args, stdout)
+		assert.Contains(t, stderr, want, "%v", args)
+	}
+	stdout, _, _ := runCLI(t, se, "pipeline", "list", "--json")
+	assert.Contains(t, listedNames(t, stdout), "silent")
+}

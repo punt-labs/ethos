@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -125,7 +124,9 @@ func builtinPipeline(name string) string {
 }
 
 // List returns the names of all discovered pipelines, each once: repo,
-// bundle, the built-in ones, then global.
+// bundle, the built-in ones, then global. A YAML file it will not read is
+// reported in the error beside the names of the rest; names is nil only when
+// a layer cannot be listed at all.
 func (s *PipelineStore) List() ([]string, error) {
 	global, err := s.machineDir()
 	if err != nil {
@@ -136,26 +137,28 @@ func (s *PipelineStore) List() ([]string, error) {
 		return nil, err
 	}
 	var all []string
+	var refused []error
 	for _, dir := range []string{s.repoDir(), bundleDir} {
-		names, err := listPipelineDir(dir)
+		names, bad, err := yamlNames("pipeline", dir)
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, names...)
+		all, refused = append(all, names...), append(refused, bad...)
 	}
 	shipped, err := shippedPipelines()
 	if err != nil {
 		return nil, err
 	}
-	machine, err := listPipelineDir(global)
+	machine, bad, err := yamlNames("pipeline", global)
 	if err != nil {
 		return nil, err
 	}
+	refused = append(refused, bad...)
 	machine = slices.DeleteFunc(machine, func(n string) bool {
 		_, ok := shippedAs(n, shipped)
 		return ok
 	})
-	return unique(slices.Concat(all, shipped, machine)), nil
+	return unique(slices.Concat(all, shipped, machine)), errors.Join(refused...)
 }
 
 // Exists reports whether a pipeline with the given name exists in any layer.
@@ -192,6 +195,9 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 	data, err := readLayerFile(p)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
+			if yml := ymlInstead(dir, name); yml != nil {
+				return nil, yml
+			}
 			return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
 		}
 		return nil, fmt.Errorf("reading pipeline %q: %w", name, err)
@@ -247,34 +253,6 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 		seen[s.Name] = true
 	}
 	return &pl, nil
-}
-
-// listPipelineDir returns pipeline names from a single directory.
-func listPipelineDir(dir string) ([]string, error) {
-	if dir == "" {
-		return nil, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("reading pipelines directory %q: %w", dir, err)
-	}
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
-			continue
-		}
-		// Load refuses a name that could leave the directory, so a listed
-		// name that Load refuses would be one nobody can show.
-		name := strings.TrimSuffix(e.Name(), ".yaml")
-		if checkFileName("pipeline", name) != nil {
-			continue
-		}
-		names = append(names, name)
-	}
-	return names, nil
 }
 
 // InstantiateOptions controls pipeline instantiation.

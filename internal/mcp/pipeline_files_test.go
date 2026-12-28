@@ -53,3 +53,17 @@ func TestPipelineTool_NameMustMatchTheFileName(t *testing.T) {
 		assert.Contains(t, text, want, method)
 	}
 }
+
+func TestPipelineTool_RefusesAYmlTemplate(t *testing.T) {
+	call, names, warnings, path := listWithFile(t, "local.yml",
+		"stages:\n  - name: only\n    archetype: implement\n")
+	want := path + ": rename it to local.yaml"
+
+	assert.Contains(t, names, "build")
+	require.Len(t, warnings, 1)
+	assert.Contains(t, warnings[0], want)
+
+	text, isErr := call(map[string]any{"method": "show", "name": "local"})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, want)
+}

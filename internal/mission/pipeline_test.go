@@ -1613,9 +1613,7 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	s := NewPipelineStore("", global)
 
 	names, err := listSeeded(s)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.ErrorContains(t, err, ".hidden.yaml")
 	if len(names) != 2 {
 		t.Fatalf("List() = %v, want quick-fix and plain only", names)
 	}

@@ -136,11 +136,15 @@ func (h *Handler) handleListPipelines() (*mcplib.CallToolResult, error) {
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", err)), nil
 	}
-	names, err := ps.List()
-	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", err)), nil
+	// Names come back beside an error about a file List will not read.
+	names, listErr := ps.List()
+	if names == nil && listErr != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", listErr)), nil
 	}
 	out := pipelineListResponse{Pipelines: []pipelineListEntry{}}
+	if listErr != nil {
+		out.Warnings = append(out.Warnings, listErr.Error())
+	}
 	for _, name := range names {
 		p, loadErr := ps.Load(name)
 		if loadErr != nil {

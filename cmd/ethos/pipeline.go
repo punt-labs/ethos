@@ -172,12 +172,13 @@ func init() {
 // each file that did not, so a short list is never read as a complete one.
 func runPipelineList() error {
 	ps := pipelineStore()
-	names, err := ps.List()
-	if err != nil {
-		return fmt.Errorf("pipeline list: %w", err)
+	// Names come back beside an error about a file List will not read.
+	names, listErr := ps.List()
+	if names == nil && listErr != nil {
+		return fmt.Errorf("pipeline list: %w", listErr)
 	}
 	var loaded []*mission.Pipeline
-	var failed []error
+	failed := []error{listErr}
 	for _, name := range names {
 		p, loadErr := ps.Load(name)
 		if loadErr != nil {
