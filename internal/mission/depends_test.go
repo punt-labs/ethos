@@ -290,3 +290,52 @@ func TestStore_DependsOnEveryEntry(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `depends_on "m-2026-04-07-002" is open`)
 }
+
+// spawned writes an open delegation record for c, as a worker spawn does.
+func spawned(t *testing.T, s *Store, c *Contract) {
+	t.Helper()
+	_, err := WriteDelegationSkeleton(s.repoRoot, c.MissionID, "dlg-test-1", DelegationSkeleton{
+		Tier:      TierB,
+		AgentType: c.Worker,
+	})
+	require.NoError(t, err)
+}
+
+// A spawned worker whose mission the guard blocks can never submit a result,
+// so abandon retires it. The same delegation still blocks abandon once the
+// dependency is satisfied.
+func TestStore_AbandonSpawnedDependent(t *testing.T) {
+	for name, verdict := range map[string]string{"blocked": VerdictFail, "not blocked": VerdictPass} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			dep := runMission(t, s, "m-2026-04-07-001", "run-1", "")
+			c := runMission(t, s, "m-2026-04-07-002", "run-1", "", dep.MissionID)
+			spawned(t, s, c)
+			finish(t, s, dep, verdict, StatusClosed)
+
+			_, err := s.Abandon(c.MissionID, "blocked")
+			if verdict == VerdictPass {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "delegation record(s) exist")
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+// A dependency that cannot be read is not a refusal by the guard, so it does
+// not lift the delegation gate.
+func TestStore_AbandonSpawnedDependentUnreadable(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	dep := runMission(t, s, "m-2026-04-07-001", "run-1", "")
+	c := runMission(t, s, "m-2026-04-07-002", "run-1", "", dep.MissionID)
+	spawned(t, s, c)
+	path, err := s.contractPath(dep.MissionID)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte("not: [a contract"), 0o600))
+
+	_, err = s.Abandon(c.MissionID, "blocked")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `checking depends_on "`+dep.MissionID+`"`)
+}

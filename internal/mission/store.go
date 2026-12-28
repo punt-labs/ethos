@@ -1564,7 +1564,8 @@ func closeDelegationSkeletonsWithOutcome(repoRoot, missionID, verdict, closedAt 
 
 // Abandon retires a mission that was created but never actually
 // dispatched to a worker — zero BLOCKING delegation records under
-// delegations/ (see countBlockingDelegations), zero result artifacts
+// delegations/ (see countBlockingDelegations), unless the dependency guard
+// (checkDependsOn) blocks the mission, and zero result artifacts
 // for any round — into the StatusAbandoned terminal state. It is a
 // distinct, more narrowly gated operation from Close, not a bypass of
 // it.
@@ -1720,6 +1721,17 @@ func (s *Store) abandon(missionID, reason string, out *MutationOutcome) (*Contra
 			n, dErr := countBlockingDelegations(s.repoRoot, missionID)
 			if dErr != nil {
 				return fmt.Errorf("abandon: checking delegations for %q: %w", missionID, dErr)
+			}
+			// A mission the dependency guard blocks can never record a
+			// result, so its worker has nothing recoverable through Close.
+			// Only a refusal lifts the gate; a failed read does not.
+			if n > 0 {
+				switch err := s.checkDependsOn(c); {
+				case errors.Is(err, errDependencyBlocked):
+					n = 0
+				case err != nil:
+					return fmt.Errorf("abandon: %w", err)
+				}
 			}
 			if n > 0 {
 				return fmt.Errorf(
