@@ -1117,7 +1117,7 @@ func tierBMissionStore(roots tierBRoots) (*mission.Store, error) {
 	// resurrect a path the store already refused (PR #370 override-resurrection
 	// class, same guard as missionCheckoutRoot + runUI).
 	if roots.store == "" {
-		return mission.NewStore(globalRoot), nil
+		return mission.NewStore(globalRoot).WithArchetypeStore(ArchetypeStore("", globalRoot)), nil
 	}
 	loc := roots.located
 	if loc == nil {
@@ -1127,7 +1127,7 @@ func tierBMissionStore(roots tierBRoots) (*mission.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return mission.NewRepositoryStore(p, globalRoot), nil
+	return mission.NewRepositoryStore(p, globalRoot).WithArchetypeStore(ArchetypeStore(roots.store, globalRoot)), nil
 }
 
 // writeAgentBlock emits a block decision with a named reason. Used on

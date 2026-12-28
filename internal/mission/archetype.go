@@ -51,6 +51,9 @@ type ArchetypeStore struct {
 	repo   string // repo archetypes dir, may be empty
 	bundle string // active bundle archetypes dir, may be empty
 	global string // machine archetypes dir, may be empty
+	// resolveBundle, when set, names the bundle root on each lookup and
+	// bundle is not used.
+	resolveBundle func() (string, error)
 	// globalErr is why the repository's configuration does not say whether
 	// the machine store may be read. A lookup that reaches it returns this.
 	globalErr error
@@ -83,6 +86,26 @@ func NewArchetypeStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Arche
 	return s
 }
 
+// WithBundleResolver makes every lookup ask resolve for the active bundle's
+// root, "" meaning none, in place of the root fixed at construction. Returns
+// the receiver.
+func (s *ArchetypeStore) WithBundleResolver(resolve func() (string, error)) *ArchetypeStore {
+	s.resolveBundle = resolve
+	return s
+}
+
+// bundleDir is the bundle's archetypes directory, or "".
+func (s *ArchetypeStore) bundleDir() (string, error) {
+	if s.resolveBundle == nil {
+		return s.bundle, nil
+	}
+	root, err := s.resolveBundle()
+	if err != nil || root == "" {
+		return "", err
+	}
+	return filepath.Join(root, "archetypes"), nil
+}
+
 // Load reads an archetype by name from the first layer that has it.
 func (s *ArchetypeStore) Load(name string) (*Archetype, error) {
 	a, _, err := s.LoadLayer(name)
@@ -98,13 +121,23 @@ func (s *ArchetypeStore) LoadLayer(name string) (*Archetype, string, error) {
 	if err := checkFileName("archetype", name); err != nil {
 		return nil, "", err
 	}
-	for _, l := range []struct{ layer, dir string }{{"repo-local", s.repo}, {"bundle", s.bundle}} {
-		if l.dir == "" {
-			continue
-		}
-		a, err := loadArchetype(l.dir, name)
+	if s.repo != "" {
+		a, err := loadArchetype(s.repo, name)
 		if err == nil {
-			return a, l.layer, nil
+			return a, "repo-local", nil
+		}
+		if !errors.Is(err, ErrArchetypeNotFound) {
+			return nil, "", err
+		}
+	}
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, "", fmt.Errorf("archetype %q: %w", name, err)
+	}
+	if bundleDir != "" {
+		a, err := loadArchetype(bundleDir, name)
+		if err == nil {
+			return a, "bundle", nil
 		}
 		if !errors.Is(err, ErrArchetypeNotFound) {
 			return nil, "", err
@@ -176,7 +209,11 @@ func (s *ArchetypeStore) List() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundleNames, err := listDir(s.bundle)
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return nil, err
+	}
+	bundleNames, err := listDir(bundleDir)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +265,15 @@ func (s *ArchetypeStore) Exists(name string) (bool, error) {
 	if !ArchetypeNameValid(name) {
 		return false, nil
 	}
-	found, err := hasFile(name, s.repo, s.bundle)
+	found, err := hasFile(name, s.repo)
+	if found || err != nil {
+		return found, err
+	}
+	bundleDir, err := s.bundleDir()
+	if err != nil {
+		return false, err
+	}
+	found, err = hasFile(name, bundleDir)
 	if found || err != nil {
 		return found, err
 	}
