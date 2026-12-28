@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,6 +65,9 @@ not ship. Under resolution: repo-only it is not read.
 
 A template's optional when (the situation it fits) and ends_with (the
 deliverable a run ends in) print under its row.
+
+A template that cannot be read is named on stderr and the exit status
+is 1; the others are still printed.
 
 Use --json for a machine-readable array of pipeline summaries.`,
 	Args: cobra.NoArgs,
@@ -164,12 +168,35 @@ func init() {
 	rootCmd.AddCommand(pipelineCmd)
 }
 
+// runPipelineList prints every template that loads. It then fails, naming
+// each file that did not, so a short list is never read as a complete one.
 func runPipelineList() error {
 	ps := pipelineStore()
 	names, err := ps.List()
 	if err != nil {
 		return fmt.Errorf("pipeline list: %w", err)
 	}
+	var loaded []*mission.Pipeline
+	var failed []error
+	for _, name := range names {
+		p, loadErr := ps.Load(name)
+		if loadErr != nil {
+			failed = append(failed, loadErr)
+			continue
+		}
+		loaded = append(loaded, p)
+	}
+	if err := printPipelines(loaded); err != nil {
+		return fmt.Errorf("pipeline list: %w", err)
+	}
+	if err := errors.Join(failed...); err != nil {
+		return fmt.Errorf("pipeline list: %w", err)
+	}
+	return nil
+}
+
+// printPipelines writes the list as a table, or as JSON under --json.
+func printPipelines(pipelines []*mission.Pipeline) error {
 	if jsonOutput {
 		type entry struct {
 			Name        string `json:"name"`
@@ -179,12 +206,7 @@ func runPipelineList() error {
 			Stages      int    `json:"stages"`
 		}
 		entries := []entry{}
-		for _, name := range names {
-			p, loadErr := ps.Load(name)
-			if loadErr != nil {
-				fmt.Fprintf(os.Stderr, "ethos: warning: %s: %v\n", name, loadErr)
-				continue
-			}
+		for _, p := range pipelines {
 			entries = append(entries, entry{
 				Name:        p.Name,
 				Description: p.Description,
@@ -196,20 +218,9 @@ func runPipelineList() error {
 		printJSON(entries)
 		return nil
 	}
-	// Load each pipeline for the description column. A load failure
-	// degrades to a warning row rather than aborting the entire list.
-	var rows []*mission.Pipeline
-	for _, name := range names {
-		p, loadErr := ps.Load(name)
-		if loadErr != nil {
-			fmt.Fprintf(os.Stderr, "ethos: warning: %s: %v\n", name, loadErr)
-			continue
-		}
-		rows = append(rows, p)
-	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "NAME\tSTAGES\tDESCRIPTION\n")
-	for _, r := range rows {
+	for _, r := range pipelines {
 		fmt.Fprintf(tw, "%s\t%d\t%s\n", r.Name, len(r.Stages), r.Description)
 		// Empty leading cells put these under DESCRIPTION without
 		// moving any column.
