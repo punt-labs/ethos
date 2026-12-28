@@ -79,6 +79,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ethos mission lint` no longer suggests a pipeline for a contract. The
   table in the deposited guide and the `pipeline` tool's list are where a
   template is chosen. (PL-2681)
+- Behaviour change: a pipeline template whose `name:` differs from its file
+  name no longer loads. `list`, `pick`, `show`, `start` and the `pipeline` MCP
+  tool refuse it with one message naming the file. A file such as
+  `quick_fix.yaml` holding `name: quick-fix` must be renamed
+  `quick-fix.yaml`. (PL-2735)
 
 ### Removed
 
@@ -123,10 +128,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type allows one. It refused every such mission. (PL-2714)
 - `ethos pipeline list` exits 1 when it cannot read a template, after
   printing the others, and names each such file. (PL-2735)
-- A template whose `name:` differs from its file name is refused by `list`,
-  `pick`, `show`, `start` and the `pipeline` MCP tool, with one message naming
-  the file. This includes a file whose name has capitals or underscores:
-  rename it to the `name:` it holds. (PL-2735)
 - A `.yml` template or mission-type file, or a `.yaml` file whose name starts
   with a dot, is named in an error instead of being skipped. (PL-2735)
 

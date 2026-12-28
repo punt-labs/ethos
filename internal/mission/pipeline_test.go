@@ -1539,16 +1539,22 @@ stages:
     archetype: implement
 `
 
-// A file name that is not a slug is still looked up, so the refusal states
-// the rule the file breaks instead of calling the name unsafe or missing.
+// A file whose name: matches loads. One whose file name is not a slug is
+// still looked up, so the refusal states the rule it breaks instead of calling
+// the name unsafe or missing.
 func TestPipelineStore_RefusesAFileNameThatIsNotASlugByTheNameRule(t *testing.T) {
 	global := t.TempDir()
 	writePipelineFile(t, global, "quick_fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
+	writePipelineFile(t, global, "my-pipe", fmt.Sprintf(underscoredPipelineYAML, "my-pipe"))
 	s := NewPipelineStore("", global)
 
-	_, err := s.Load("quick_fix")
+	p, err := s.Load("my-pipe")
+	require.NoError(t, err)
+	assert.Equal(t, "my-pipe", p.Name)
+
+	_, err = s.Load("quick_fix")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "rename the file to quick-fix.yaml")
+	assert.Contains(t, err.Error(), `quick_fix.yaml: name "quick-fix" differs from the file name; make them match (rename the file to quick-fix.yaml)`)
 	assert.NotErrorIs(t, err, ErrInvalidName)
 	assert.NotErrorIs(t, err, ErrPipelineNotFound)
 	assert.True(t, exists(t, s, "quick_fix"))
