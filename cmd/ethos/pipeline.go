@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -22,9 +23,21 @@ func pipelineStore() *mission.PipelineStore {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline: cannot determine home directory: %v\n", err)
 		exitProcess(1, err)
 	}
-	repoRoot := ethosRootForStores()
+	repoRoot := repoLayerForStores()
 	bundleRoot := resolveBundleRoot()
 	return mission.NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot)
+}
+
+// repoLayerForStores is the repository's .punt-labs/ethos for the type and
+// template stores, whether or not the directory exists, or "" outside a
+// repository. The stores read the repository's resolution through it: a
+// repository with only a bundle may be repo-only.
+func repoLayerForStores() string {
+	root := storeRootForStores()
+	if root == "" {
+		return ""
+	}
+	return filepath.Join(root, ".punt-labs", "ethos")
 }
 
 // --- mission pipeline (bare command) ---
@@ -236,7 +249,7 @@ func runPipelineInstantiate(name string) error {
 		return fmt.Errorf("pipeline instantiate: cannot determine home directory: %w", err)
 	}
 
-	repoRoot := ethosRootForStores()
+	repoRoot := repoLayerForStores()
 	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), globalRoot)
 
 	now := time.Now()

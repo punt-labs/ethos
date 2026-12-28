@@ -193,7 +193,7 @@ func missionStoreForCreate() *mission.Store {
 			"ethos: mission: cannot wire role overlap check: %v\n", err)
 		exitProcess(1, err)
 	}
-	repoRoot := ethosRootForStores()
+	repoRoot := repoLayerForStores()
 	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), root)
 	return ms.WithRoleLister(sources.Roles).WithArchetypeStore(as)
 }

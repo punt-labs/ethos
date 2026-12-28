@@ -677,3 +677,24 @@ func TestPipelineTool_ShowWhenAndEndsWith(t *testing.T) {
 	assert.NotContains(t, text, `"when"`)
 	assert.NotContains(t, text, `"ends_with"`)
 }
+
+// A repo-only repository that holds only a bundle reads neither a template
+// nor a mission type from the machine store.
+func TestPipelineTool_RepoOnlyDoesNotReadTheMachineStore(t *testing.T) {
+	h, c := pipelineFixture(t)
+	repo := t.TempDir()
+	h.missionStore = h.missionStore.WithRepoRoot(repo)
+	write := func(path, body string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	}
+	write(filepath.Join(repo, ".punt-labs", "ethos.yaml"), "resolution: repo-only\nactive_bundle: ops\n")
+	write(filepath.Join(repo, ".punt-labs", "ethos-bundles", "ops", "bundle.yaml"), "name: ops\nversion: 1\n")
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "list"})
+	require.False(t, isErr, text)
+	assert.NotContains(t, text, `"ship"`, "a machine template is listed")
+
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
+	assert.True(t, isErr, "a machine template is shown: %s", text)
+}
