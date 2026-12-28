@@ -121,9 +121,8 @@ type Contract struct {
 
 	// DependsOn is an optional list of mission IDs that must close with a
 	// pass, or be replaced by one that did, before this mission can take a
-	// result or close. The store
-	// refuses AppendResult and Close until then (see checkDependsOn); it
-	// does not block Create.
+	// result or close. The store refuses AppendResult and Close until then
+	// (see checkDependsOn); it does not block Create.
 	DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty" redact:"keep"`
 
 	// Replaces names the mission this one stands in for: a member of the
