@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPipelineTool_InstantiateRejectsWrongTypedArguments: a present argument
+// TestPipelineTool_StartRejectsWrongTypedArguments: a present argument
 // of the wrong type is an error naming it. It is never dropped, defaulted,
 // or coerced into a real mission.
-func TestPipelineTool_InstantiateRejectsWrongTypedArguments(t *testing.T) {
+func TestPipelineTool_StartRejectsWrongTypedArguments(t *testing.T) {
 	tests := []struct {
 		name string
 		arg  string
@@ -35,7 +35,7 @@ func TestPipelineTool_InstantiateRejectsWrongTypedArguments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, c := pipelineFixture(t)
-			text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{tt.arg: tt.val}))
+			text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{tt.arg: tt.val}))
 			assert.True(t, isErr, text)
 			assert.Contains(t, text, tt.want)
 			ids, err := h.missionStore.List()
@@ -59,9 +59,9 @@ func TestPipelineTool_NoHomeDirectory(t *testing.T) {
 	_, c := pipelineFixture(t)
 	t.Setenv("HOME", "")
 	for name, args := range map[string]map[string]any{
-		"list":        {"method": "list"},
-		"show":        {"method": "show", "name": "build"},
-		"instantiate": instantiateArgs(map[string]any{"name": "build"}),
+		"list":  {"method": "list"},
+		"show":  {"method": "show", "name": "build"},
+		"start": startArgs(map[string]any{"name": "build"}),
 	} {
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "%s: %s", name, text)
@@ -143,7 +143,8 @@ func TestMissionTool_DispatchRejectsWrongTypedExtractInto(t *testing.T) {
 
 // TestFormatters_CoverEveryRegisteredMethod: the PostToolUse formatter falls
 // back to a 200-character cut for a method it has no case for. Add a method
-// to the mission or pipeline tool without a formatter and this fails.
+// to the mission or pipeline tool without a formatter, or leave a formatter
+// for a method the tool does not declare, and this fails.
 func TestFormatters_CoverEveryRegisteredMethod(t *testing.T) {
 	_, c := pipelineFixture(t)
 	tools, err := c.ListTools(context.Background(), mcplib.ListToolsRequest{})
@@ -157,12 +158,16 @@ func TestFormatters_CoverEveryRegisteredMethod(t *testing.T) {
 		require.True(t, ok, "%s has no method property", tool.Name)
 		enum, ok := prop["enum"].([]any)
 		require.True(t, ok, "%s method has no enum", tool.Name)
+		var declared []string
 		for _, m := range enum {
 			method, _ := m.(string)
+			declared = append(declared, method)
 			seen[tool.Name]++
 			assert.True(t, hook.MethodFormatted(tool.Name, method),
 				"%s method %q has no formatter in internal/hook/format_output.go", tool.Name, method)
 		}
+		assert.Subset(t, declared, hook.FormattedMethods(tool.Name),
+			"%s has a formatter in internal/hook/format_output.go for a method it does not declare", tool.Name)
 	}
 	assert.Positive(t, seen["mission"], "mission tool not found")
 	assert.Positive(t, seen["pipeline"], "pipeline tool not found")

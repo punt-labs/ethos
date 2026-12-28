@@ -68,13 +68,13 @@ func secondEvaluator(t *testing.T, h *Handler) {
 	}))
 }
 
-// TestPipelineTool_InstantiateStageOverrides: stage_workers and
+// TestPipelineTool_StartStageOverrides: stage_workers and
 // stage_evaluators set one stage's handles, context, ticket and
 // budget_minutes reach every stage, and a stage's own default is untouched.
-func TestPipelineTool_InstantiateStageOverrides(t *testing.T) {
+func TestPipelineTool_StartStageOverrides(t *testing.T) {
 	h, c := pipelineFixture(t)
 	secondEvaluator(t, h)
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{
 		"id":               "run-1",
 		"stage_workers":    map[string]any{"verify": "mdm"},
 		"stage_evaluators": map[string]any{"verify": "ev2"},
@@ -83,7 +83,7 @@ func TestPipelineTool_InstantiateStageOverrides(t *testing.T) {
 		"budget_minutes":   30,
 	}))
 	require.False(t, isErr, text)
-	var got wireInstantiate
+	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	require.Len(t, got.Missions, 2)
 
@@ -107,20 +107,20 @@ func TestPipelineTool_InstantiateStageOverrides(t *testing.T) {
 // names its own worker is still overridden by stage_workers.
 func TestPipelineTool_StageWorkerOverridesStageDefault(t *testing.T) {
 	h, c := pipelineFixtureWith(t, map[string]string{"selfreview.yaml": selfReviewPipelineYAML})
-	args := instantiateArgs(map[string]any{
+	args := startArgs(map[string]any{
 		"name":          "selfreview",
 		"stage_workers": map[string]any{"verify": "bwk"},
 	})
 	text, isErr := callVia(t, c, "pipeline", args)
 	require.False(t, isErr, text)
-	var got wireInstantiate
+	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	verify, err := h.missionStore.Load(got.Missions[1].ID)
 	require.NoError(t, err)
 	assert.Equal(t, "bwk", verify.Worker)
 }
 
-func TestPipelineTool_InstantiateRefusesBadOverrides(t *testing.T) {
+func TestPipelineTool_StartRefusesBadOverrides(t *testing.T) {
 	for name, tc := range map[string]struct {
 		extra map[string]any
 		want  string
@@ -144,12 +144,12 @@ func TestPipelineTool_InstantiateRefusesBadOverrides(t *testing.T) {
 				for k, v := range tc.extra {
 					extra[k] = v
 				}
-				text, isErr := callVia(t, c, "pipeline", instantiateArgs(extra))
+				text, isErr := callVia(t, c, "pipeline", startArgs(extra))
 				assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 				assert.Contains(t, text, tc.want)
 				ids, err := h.missionStore.List()
 				require.NoError(t, err)
-				assert.Empty(t, ids, "a refused instantiate must create nothing")
+				assert.Empty(t, ids, "a refused start must create nothing")
 			})
 		}
 	}
@@ -193,9 +193,9 @@ func TestMissionTool_DispatchRejectsBadBudgetMinutes(t *testing.T) {
 // claim the failed stage's file, which an unrelated dispatch may not.
 func TestMissionTool_DispatchJoinsPipelineRun(t *testing.T) {
 	h, c := pipelineFixture(t)
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1"}))
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
 	require.False(t, isErr, text)
-	var run wireInstantiate
+	var run wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &run))
 	require.Len(t, run.Missions, 2)
 	build := run.Missions[0].ID
@@ -244,11 +244,11 @@ func TestMissionTool_DispatchRejectsBadPipelineAndDependsOn(t *testing.T) {
 
 // TestPipelineTool_LaterStageInvalidCreatesNothing: a contract the store
 // would refuse at stage two must be refused before stage one is stored, by
-// instantiate and by dry_run alike, and the error names the stage.
+// start and by dry_run alike, and the error names the stage.
 func TestPipelineTool_LaterStageInvalidCreatesNothing(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		h, c := pipelineFixtureWith(t, map[string]string{"selfreview.yaml": selfReviewPipelineYAML})
-		args := instantiateArgs(map[string]any{"name": "selfreview", "dry_run": dry})
+		args := startArgs(map[string]any{"name": "selfreview", "dry_run": dry})
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 		assert.Contains(t, text, `"verify"`, "dry_run=%v", dry)
@@ -260,7 +260,7 @@ func TestPipelineTool_LaterStageInvalidCreatesNothing(t *testing.T) {
 }
 
 // TestPipelineTool_ReportsEveryRefusedStage: both stages overlap open
-// missions. dry_run and instantiate name both, and create nothing.
+// missions. dry_run and start name both, and create nothing.
 func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		h, c := pipelineFixture(t)
@@ -271,7 +271,7 @@ func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
 		before, err := h.missionStore.List()
 		require.NoError(t, err)
 
-		text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": dry}))
+		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
 		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 		assert.Contains(t, text, `stage "build"`, "dry_run=%v", dry)
 		assert.Contains(t, text, `stage "verify"`, "dry_run=%v", dry)
@@ -287,12 +287,12 @@ func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
 func TestPipelineTool_ExplicitIDOfAStoredRunIsRefused(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		h, c := pipelineFixture(t)
-		text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1"}))
+		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
 		require.False(t, isErr, text)
 		before, err := h.missionStore.List()
 		require.NoError(t, err)
 
-		text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"id": "run-1", "dry_run": dry}))
+		text, isErr = callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1", "dry_run": dry}))
 		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 		assert.Contains(t, text, `"run-1" is already the pipeline of a stored mission`)
 		after, err := h.missionStore.List()
@@ -337,7 +337,7 @@ func TestPipelineTool_LaterStageOverlapCreatesNothing(t *testing.T) {
 		before, err := h.missionStore.List()
 		require.NoError(t, err)
 
-		text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"dry_run": dry}))
+		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
 		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
 		assert.Contains(t, text, `"verify"`, "dry_run=%v", dry)
 		assert.Contains(t, text, "verify.go", "dry_run=%v", dry)

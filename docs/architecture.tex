@@ -1698,10 +1698,10 @@ Three sprint templates ship as seed content:
     report + inbox (6 stages)
 \end{itemize}
 
-\cmd{ethos mission pipeline list} and
-\cmd{ethos mission pipeline show <name>} expose the templates via
+\cmd{ethos pipeline list} and
+\cmd{ethos pipeline show <name>} expose the templates via
 CLI with \cmd{--json} support.  Pipelines do not auto-execute ---
-the leader instantiates each stage and decides at each transition
+the leader starts each stage and decides at each transition
 whether to proceed, matching the bounded-rounds discipline from
 DES-034 at the multi-mission level.
 
@@ -2530,9 +2530,9 @@ Three parallel command groups: \cmd{talent}, \cmd{personality},
                                        selector).  Exits 0 with
                                        or without warnings.
                                        \cmd{--json} supported. \\
-\cmd{mission pipeline list}        & List available sprint templates.
+\cmd{pipeline list}        & List available sprint templates.
                                        \cmd{--json} supported. \\
-\cmd{mission pipeline show <name>} & Show pipeline stages and
+\cmd{pipeline show <name>} & Show pipeline stages and
                                        defaults.  \cmd{--json}
                                        supported. \\
 \cmd{mission dispatch}             & One-liner contract creation:

@@ -429,7 +429,7 @@ func TestCLI_SeedShipsNoGstack(t *testing.T) {
 	assert.Empty(t, deposited, "seed deposited gstack paths")
 
 	assertNoGstackPipeline := func(bundle string) {
-		stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "list")
+		stdout, stderr, code := runCLI(t, se, "pipeline", "list")
 		require.Zero(t, code, "pipeline list stderr: %s", stderr)
 		assert.NotContains(t, stdout, "gstack-", "pipeline list with bundle %q", bundle)
 	}

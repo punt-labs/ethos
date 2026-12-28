@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"gopkg.in/yaml.v3"
@@ -163,12 +162,14 @@ func loadEmbeddedArchetype(name string) (*Archetype, error) {
 
 // List returns the names of all discovered archetypes, each once: the
 // repo-local ones, the bundle's, those ethos ships, then the machine's own.
+// A YAML file it will not read is reported in the error beside the names of
+// the rest; names is nil only when a layer cannot be listed at all.
 func (s *ArchetypeStore) List() ([]string, error) {
 	global, err := s.machineDir()
 	if err != nil {
 		return nil, err
 	}
-	repoNames, err := listDir(s.repoDir())
+	repoNames, refused, err := yamlNames("archetype", s.repoDir())
 	if err != nil {
 		return nil, err
 	}
@@ -176,24 +177,26 @@ func (s *ArchetypeStore) List() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundleNames, err := listDir(bundleDir)
+	bundleNames, bad, err := yamlNames("archetype", bundleDir)
 	if err != nil {
 		return nil, err
 	}
+	refused = append(refused, bad...)
 	shipped, err := shippedArchetypes()
 	if err != nil {
 		return nil, err
 	}
-	globalNames, err := listDir(global)
+	globalNames, bad, err := yamlNames("archetype", global)
 	if err != nil {
 		return nil, err
 	}
+	refused = append(refused, bad...)
 	globalNames = slices.DeleteFunc(globalNames, func(n string) bool {
 		_, ok := shippedAs(n, shipped)
 		return ok
 	})
 	current := slices.DeleteFunc(slices.Clone(shipped), retired)
-	return unique(slices.Concat(repoNames, bundleNames, current, globalNames)), nil
+	return unique(slices.Concat(repoNames, bundleNames, current, globalNames)), errors.Join(refused...)
 }
 
 // shippedArchetypes names the types compiled into the binary, retired or not.
@@ -289,32 +292,4 @@ func loadArchetype(dir, name string) (*Archetype, error) {
 		a.Name = name
 	}
 	return &a, nil
-}
-
-// listDir returns archetype names from a single directory.
-func listDir(dir string) ([]string, error) {
-	if dir == "" {
-		return nil, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("reading archetypes directory %q: %w", dir, err)
-	}
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
-			continue
-		}
-		// Load refuses a name that could leave the directory, so a listed
-		// name that Load refuses would be one nobody can show.
-		name := strings.TrimSuffix(e.Name(), ".yaml")
-		if !ArchetypeNameValid(name) {
-			continue
-		}
-		names = append(names, name)
-	}
-	return names, nil
 }

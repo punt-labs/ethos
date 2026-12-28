@@ -61,11 +61,11 @@ func TestFormatPipelineShow_Malformed(t *testing.T) {
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "malformed")
 }
 
-func TestFormatPipelineInstantiate(t *testing.T) {
-	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"ship-1","missions":[
+func TestFormatPipelineStart(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"ship-1","missions":[
 		{"stage":"build","id":"m-1","type":"implement","depends_on":[]},
 		{"stage":"verify","id":"m-2","type":"review","depends_on":["m-1"]}],
-		"warnings":["pipeline instantiate: stage \"build\" write_set expanded to 2 entries"]}`)
+		"warnings":["pipeline start: stage \"build\" write_set expanded to 2 entries"]}`)
 	out := r.HookSpecificOutput
 	assert.Equal(t, "Created pipeline ship-1 (2 missions)", out.UpdatedMCPToolOutput)
 	ctx := out.AdditionalContext
@@ -76,15 +76,15 @@ func TestFormatPipelineInstantiate(t *testing.T) {
 	assert.Contains(t, ctx, "write_set expanded")
 }
 
-func TestFormatPipelineInstantiate_DryRun(t *testing.T) {
-	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"ship-1","dry_run":true,"missions":[
+func TestFormatPipelineStart_DryRun(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"ship-1","dry_run":true,"missions":[
 		{"stage":"build","id":"m-1","type":"implement","depends_on":[]}]}`)
 	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "Dry run pipeline ship-1")
 	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "placeholders")
 }
 
-func TestFormatPipelineInstantiate_NoStages(t *testing.T) {
-	r := formatted(t, "pipeline", "instantiate", `{"pipeline":"","missions":[]}`)
+func TestFormatPipelineStart_NoStages(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"","missions":[]}`)
 	assert.Equal(t, "No stages in pipeline.", r.HookSpecificOutput.UpdatedMCPToolOutput)
 }
 
@@ -131,8 +131,8 @@ func TestFormatMissionDispatch_Malformed(t *testing.T) {
 	assert.Contains(t, r.HookSpecificOutput.UpdatedMCPToolOutput, "malformed")
 }
 
-func TestFormatPipelineInstantiate_EmptyKeepsWarnings(t *testing.T) {
-	r := formatted(t, "pipeline", "instantiate",
+func TestFormatPipelineStart_EmptyKeepsWarnings(t *testing.T) {
+	r := formatted(t, "pipeline", "start",
 		`{"pipeline":"quick","dry_run":true,"missions":[],"warnings":["write_set split into 2 entries"]}`)
 	d := r.HookSpecificOutput
 	assert.Equal(t, "No stages in pipeline.", d.UpdatedMCPToolOutput)
@@ -144,8 +144,8 @@ func TestFormatPipelineInstantiate_EmptyKeepsWarnings(t *testing.T) {
 func TestFormatPipeline_MalformedWarningsRefused(t *testing.T) {
 	cases := []struct{ name, method, result string }{
 		{"list", "list", `{"pipelines":[],"warnings":["ok",42]}`},
-		{"instantiate", "instantiate", `{"pipeline":"p","missions":[{"stage":"a","id":"x","type":"t"}],"warnings":["ok",42]}`},
-		{"empty", "instantiate", `{"pipeline":"p","missions":[],"warnings":[{}]}`},
+		{"start", "start", `{"pipeline":"p","missions":[{"stage":"a","id":"x","type":"t"}],"warnings":["ok",42]}`},
+		{"empty", "start", `{"pipeline":"p","missions":[],"warnings":[{}]}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -58,7 +58,7 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 		Archetypes: as,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("pipeline instantiate: %w", err)
+		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
 	for i, c := range contracts {
 		name := p.Stages[i].Name
@@ -171,26 +171,26 @@ func unresolvedStages(p *Pipeline, params PipelineParams) error {
 // an I/O failure, can make CreatePipelineMissions stop part way.
 func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, now time.Time) error {
 	if err := sources.Validate(); err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
 	issued, err := PeekIDsAt(ms.root, NamespaceMissions, len(contracts), now)
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %d stages need %d mission IDs: %w", len(contracts), len(contracts), err)
+		return fmt.Errorf("pipeline start: %d stages need %d mission IDs: %w", len(contracts), len(contracts), err)
 	}
 	stored, runs, err := ms.stored()
 	if err != nil {
-		return fmt.Errorf("pipeline instantiate: %w", err)
+		return fmt.Errorf("pipeline start: %w", err)
 	}
 	// A reset or restored counter can issue an ID a stored mission has;
 	// Create would refuse that stage after the earlier ones were stored.
 	for _, id := range issued {
 		if stored[id] {
-			return fmt.Errorf("pipeline instantiate: the ID counter will issue %s, which is already stored; "+
+			return fmt.Errorf("pipeline start: the ID counter will issue %s, which is already stored; "+
 				"nothing created (the counter is behind the stored missions)", id)
 		}
 	}
 	if len(contracts) > 0 && contracts[0].Pipeline != "" && runs[contracts[0].Pipeline] {
-		return fmt.Errorf("pipeline instantiate: %w", runIDUsedError(contracts[0].Pipeline))
+		return fmt.Errorf("pipeline start: %w", runIDUsedError(contracts[0].Pipeline))
 	}
 	// Stand-in IDs make each contract well-formed without drawing from the
 	// counter. They never reach the caller: stageRefusal names the stage.
@@ -208,9 +208,9 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 	case 0:
 		return nil
 	case 1:
-		return fmt.Errorf("pipeline instantiate: %s", refused[0])
+		return fmt.Errorf("pipeline start: %s", refused[0])
 	}
-	return fmt.Errorf("pipeline instantiate: %d of %d stages refused, nothing created:\n  - %s",
+	return fmt.Errorf("pipeline start: %d of %d stages refused, nothing created:\n  - %s",
 		len(refused), len(contracts), strings.Join(refused, "\n  - "))
 }
 
@@ -297,7 +297,7 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 		// does not set Pipeline, so carry it across.
 		pipeline := c.Pipeline
 		if err := ms.ApplyServerFields(c, now, sources); err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q: %w", p.Stages[i].Name, err)
+			return fmt.Errorf("pipeline start: stage %q: %w", p.Stages[i].Name, err)
 		}
 		c.Pipeline = pipeline
 
@@ -315,7 +315,7 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 			create = ms.CreateFirstStage
 		}
 		if err := create(c); err != nil {
-			return fmt.Errorf("pipeline instantiate: stage %q (mission %s): %w",
+			return fmt.Errorf("pipeline start: stage %q (mission %s): %w",
 				p.Stages[i].Name, c.MissionID, err)
 		}
 	}
@@ -335,7 +335,7 @@ func upstreamOf(p *Pipeline, i int, ids []string) ([]string, error) {
 			return []string{ids[j]}, nil
 		}
 	}
-	return nil, fmt.Errorf("pipeline instantiate: stage %q references unknown upstream stage %q via inputs_from",
+	return nil, fmt.Errorf("pipeline start: stage %q references unknown upstream stage %q via inputs_from",
 		p.Stages[i].Name, from)
 }
 
@@ -347,7 +347,7 @@ func upstreamOf(p *Pipeline, i int, ids []string) ([]string, error) {
 // claim: a stray space in `--var target="zz space/dir.md"` turns one
 // intended file into two entries, one of them a whole-tree claim on `zz`
 // that admission control enforces against every other mission. The
-// instantiate summary shows mission IDs, not paths, so without a note the
+// start summary shows mission IDs, not paths, so without a note the
 // leader has no way to see it.
 //
 // A SHRINK is reported too, in its own words. Expansion refuses an entry
@@ -365,11 +365,11 @@ func WriteSetNotes(stages []Stage, contracts []*Contract) []string {
 		switch {
 		case after > before:
 			notes = append(notes, fmt.Sprintf(
-				"pipeline instantiate: stage %q write_set expanded to %d entries: %s",
+				"pipeline start: stage %q write_set expanded to %d entries: %s",
 				stages[i].Name, after, QuoteEntries(c.WriteSet)))
 		case after < before:
 			notes = append(notes, fmt.Sprintf(
-				"pipeline instantiate: stage %q write_set SHRANK from %d to %d entries: %s — "+
+				"pipeline start: stage %q write_set SHRANK from %d to %d entries: %s — "+
 					"an entry named no path; report this, the contract claims less than the pipeline declares",
 				stages[i].Name, before, after, QuoteEntries(c.WriteSet)))
 		}

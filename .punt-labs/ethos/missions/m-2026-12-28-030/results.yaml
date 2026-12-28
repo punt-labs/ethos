@@ -1,0 +1,209 @@
+results:
+    - mission: m-2026-12-28-030
+      round: 1
+      created_at: "2026-12-28T08:01:02Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 6
+          removed: 6
+        - path: AGENTS.md
+          added: 2
+          removed: 2
+        - path: CHANGELOG.md
+          added: 8
+          removed: 1
+        - path: README.md
+          added: 9
+          removed: 8
+        - path: cmd/ethos/mission.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/mission_override_test.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/mission_test.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/pipeline.go
+          added: 60
+          removed: 59
+        - path: cmd/ethos/pipeline_builtin_test.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/pipeline_pick.go
+          added: 55
+          removed: 0
+        - path: cmd/ethos/pipeline_test.go
+          added: 106
+          removed: 106
+        - path: cmd/ethos/pipeline_top_test.go
+          added: 96
+          removed: 0
+        - path: cmd/ethos/pipeline_warn_test.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/serve_instructions.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 2
+          removed: 2
+        - path: cmd/ethos/store_refusal.go
+          added: 5
+          removed: 4
+        - path: cmd/ethos/subprocess_test.go
+          added: 1
+          removed: 1
+        - path: docs/ETHOS-ROADMAP.md
+          added: 4
+          removed: 4
+        - path: docs/agent-guide.md
+          added: 11
+          removed: 10
+        - path: docs/archetypes-and-pipelines.md
+          added: 12
+          removed: 12
+        - path: docs/architecture.tex
+          added: 5
+          removed: 5
+        - path: docs/development.md
+          added: 9
+          removed: 8
+        - path: docs/enable-disable.md
+          added: 1
+          removed: 1
+        - path: docs/mission-archetypes.md
+          added: 1
+          removed: 1
+        - path: docs/mission-pipelines.md
+          added: 8
+          removed: 8
+        - path: docs/onboarding.md
+          added: 1
+          removed: 1
+        - path: docs/opencode-workflow.md
+          added: 1
+          removed: 1
+        - path: docs/prfaq-onboarding.md
+          added: 3
+          removed: 3
+        - path: docs/user-guide.md
+          added: 7
+          removed: 6
+        - path: docs/workflow.md
+          added: 2
+          removed: 2
+        - path: internal/enable/guide/CLAUDE.md
+          added: 6
+          removed: 6
+        - path: internal/enable/pipelinetable.go
+          added: 29
+          removed: 7
+        - path: internal/enable/pipelinetable_errors_test.go
+          added: 2
+          removed: 2
+        - path: internal/enable/pipelinetable_test.go
+          added: 2
+          removed: 2
+        - path: internal/hook/format_output.go
+          added: 10
+          removed: 10
+        - path: internal/hook/format_pipeline_test.go
+          added: 11
+          removed: 11
+        - path: internal/hook/pipeline_templates_subprocess_test.go
+          added: 2
+          removed: 2
+        - path: internal/hook/retired_types_subprocess_test.go
+          added: 1
+          removed: 1
+        - path: internal/mcp/mission_tools.go
+          added: 1
+          removed: 1
+        - path: internal/mcp/pipeline_args_test.go
+          added: 18
+          removed: 18
+        - path: internal/mcp/pipeline_start_test.go
+          added: 27
+          removed: 0
+        - path: internal/mcp/pipeline_strict_test.go
+          added: 6
+          removed: 6
+        - path: internal/mcp/pipeline_tools.go
+          added: 38
+          removed: 38
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 30
+          removed: 30
+        - path: internal/mcp/store_guard.go
+          added: 1
+          removed: 1
+        - path: internal/mcpclass/mcpclass.go
+          added: 1
+          removed: 1
+        - path: internal/mcpclass/mcpclass_test.go
+          added: 1
+          removed: 1
+        - path: internal/mission/bundleonly_test.go
+          added: 2
+          removed: 2
+        - path: internal/mission/pathlist.go
+          added: 1
+          removed: 1
+        - path: internal/mission/pipeline.go
+          added: 8
+          removed: 8
+        - path: internal/mission/pipeline_create.go
+          added: 14
+          removed: 14
+        - path: internal/mission/pipeline_create_test.go
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline-dev.md
+          added: 2
+          removed: 2
+        - path: plugin/commands/pipeline.md
+          added: 2
+          removed: 2
+        - path: plugin/skills/mission/SKILL.md
+          added: 4
+          removed: 4
+        - path: prfaq.tex
+          added: 2
+          removed: 2
+        - path: tests/e2e/fixtures/ethos-self/.punt-labs/ethos/CLAUDE.md
+          added: 1
+          removed: 1
+        - path: tests/e2e/fixtures/ethos-self/docs/development.md
+          added: 5
+          removed: 5
+      evidence:
+        - name: 'before the change: go test ./cmd/ethos -run TestCLI_Pipeline failed, ethos: unknown command pipeline for ethos'
+          status: pass
+        - name: 'before the change: TestPipelineTool_StartIsTheOnlyNameForStarting failed, instantiate created two missions and start was an unknown method'
+          status: pass
+        - name: 'after: go test -count=1 ./cmd/... ./internal/... passes at d417459b'
+          status: pass
+        - name: go vet ./... and GOOS=windows go vet ./... report nothing
+          status: pass
+        - name: 'built binary: pipeline list prints 12 templates, pipeline pick prints 12 rows, mission pipeline list exits 2 with unknown command pipeline for ethos mission'
+          status: pass
+        - name: 'golangci-lint: the path form fails from outside the module, so no lint result'
+          status: skip
+      prose: |
+        Commits: a190e952 tests, 2e724b13 CLI, fb3ef51e MCP, d417459b documents.
+        pick prints an aligned SITUATION/PIPELINE table (not the guide markdown) and
+        --json an array of when/pipeline objects; it reuses the guide row builder,
+        now exported as enable.PipelineRows. Like the guide, pick fails on a
+        template it cannot read.
+        The deposited guide was edited with the same substitutions as the embedded
+        one rather than by enable --refresh, to leave the shared git hooks alone;
+        validate-content reports the guide embed sync PASS.
+        Left undone, outside the write set: docs/integration/mcp.md still names the
+        instantiate method (lines 32, 87, 98, 113) and needs the rename. prfaq.pdf
+        is not rebuilt from the changed prfaq.tex. DESIGN.md line 4353 keeps the old
+        path as decision history. docs/testing-roadmap.md and testing-strategy.tex
+        mention instantiate as release history.

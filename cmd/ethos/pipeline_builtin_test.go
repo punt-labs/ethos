@@ -14,7 +14,7 @@ import (
 // A layered repository's machine store still holds the files an earlier
 // ethos seeded there. They do not replace the ones the binary ships.
 func TestMachineStoreDoesNotReplaceShippedNames(t *testing.T) {
-	build := []string{"mission", "pipeline", "instantiate", "build",
+	build := []string{"pipeline", "start", "build",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--ticket", "PL-1", "--var", "feature=f", "--var", "target=a.go", "--dry-run"}
 
@@ -44,7 +44,7 @@ func TestMachineStoreDoesNotReplaceShippedNames(t *testing.T) {
 			"    write_set: [a.go]\n    success_criteria: [done]\n    budget: {rounds: 1}\n")
 		seedArchetypeYAML(t, home, "mine-type", "name: mine-type\n")
 
-		out, _, err := execPipelineHandler(t, "mission", "pipeline", "instantiate", "mine",
+		out, _, err := execPipelineHandler(t, "pipeline", "start", "mine",
 			"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--dry-run")
 		require.NoError(t, err, out)
 		assert.Contains(t, out, "mine-type")

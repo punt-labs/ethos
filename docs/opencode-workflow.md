@@ -10,7 +10,7 @@ is reference material, not a development workflow.
 Delegated work runs as Ethos missions started from a pipeline, as in the
 [development guide](development.md). This checkout's `opencode.json` does not
 yet register the Ethos MCP server, so native OpenCode uses the `ethos` command
-line (`ethos mission pipeline instantiate`, `ethos mission dispatch`, and the
+line (`ethos pipeline start`, `ethos mission dispatch`, and the
 rest); where the server is registered, its `pipeline` and `mission` tools come
 first. Native OpenCode task delegation spawns the worker for each mission. Follow the task's
 authorization; do not infer permission to publish or install. This is harness

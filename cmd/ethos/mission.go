@@ -686,8 +686,8 @@ Optional: --extract-into, --context, --ticket,
 --type (default "implement"), --budget (default 2), --budget-minutes,
 --pipeline, --depends-on.
 
---pipeline joins a pipeline run (the ID that "mission pipeline
-instantiate" printed): the mission may claim files that run's open
+--pipeline joins a pipeline run (the ID that "pipeline
+start" printed): the mission may claim files that run's open
 missions claim, which is how a failed stage gets a successor.
 --depends-on is repeatable and takes full mission IDs.
 

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -125,7 +124,9 @@ func builtinPipeline(name string) string {
 }
 
 // List returns the names of all discovered pipelines, each once: repo,
-// bundle, the built-in ones, then global.
+// bundle, the built-in ones, then global. A YAML file it will not read is
+// reported in the error beside the names of the rest; names is nil only when
+// a layer cannot be listed at all.
 func (s *PipelineStore) List() ([]string, error) {
 	global, err := s.machineDir()
 	if err != nil {
@@ -136,26 +137,28 @@ func (s *PipelineStore) List() ([]string, error) {
 		return nil, err
 	}
 	var all []string
+	var refused []error
 	for _, dir := range []string{s.repoDir(), bundleDir} {
-		names, err := listPipelineDir(dir)
+		names, bad, err := yamlNames("pipeline", dir)
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, names...)
+		all, refused = append(all, names...), append(refused, bad...)
 	}
 	shipped, err := shippedPipelines()
 	if err != nil {
 		return nil, err
 	}
-	machine, err := listPipelineDir(global)
+	machine, bad, err := yamlNames("pipeline", global)
 	if err != nil {
 		return nil, err
 	}
+	refused = append(refused, bad...)
 	machine = slices.DeleteFunc(machine, func(n string) bool {
 		_, ok := shippedAs(n, shipped)
 		return ok
 	})
-	return unique(slices.Concat(all, shipped, machine)), nil
+	return unique(slices.Concat(all, shipped, machine)), errors.Join(refused...)
 }
 
 // Exists reports whether a pipeline with the given name exists in any layer.
@@ -192,6 +195,9 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 	data, err := readLayerFile(p)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
+			if yml := ymlInstead(dir, name); yml != nil {
+				return nil, yml
+			}
 			return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
 		}
 		return nil, fmt.Errorf("reading pipeline %q: %w", name, err)
@@ -204,7 +210,8 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 }
 
 // parsePipeline parses the template file name.yaml, and validates that the
-// pipeline name is slug-safe and that stage names are unique within it.
+// pipeline name is slug-safe and matches the file name, and that stage names
+// are unique within it.
 func parsePipeline(name string, data []byte) (*Pipeline, error) {
 	var pl Pipeline
 	if err := yaml.Unmarshal(data, &pl); err != nil {
@@ -221,6 +228,11 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 	pl.EndsWith = strings.Join(strings.Fields(pl.EndsWith), " ")
 	if !pipelineIDPattern.MatchString(pl.Name) {
 		return nil, fmt.Errorf("pipeline %q (file %s): name is not a valid slug: must match ^[a-z0-9][a-z0-9-]*$", pl.Name, name+".yaml")
+	}
+	// A template is found by its file name and listed by its name: line, so
+	// the two must agree. This is the only place that compares them.
+	if pl.Name != name {
+		return nil, fmt.Errorf("name %q differs from the file name; make them match (rename the file to %s.yaml)", pl.Name, pl.Name)
 	}
 	if len(pl.Stages) == 0 {
 		return nil, fmt.Errorf("pipeline %q: stages list is empty", pl.Name)
@@ -241,34 +253,6 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 		seen[s.Name] = true
 	}
 	return &pl, nil
-}
-
-// listPipelineDir returns pipeline names from a single directory.
-func listPipelineDir(dir string) ([]string, error) {
-	if dir == "" {
-		return nil, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("reading pipelines directory %q: %w", dir, err)
-	}
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
-			continue
-		}
-		// Load refuses a name that could leave the directory, so a listed
-		// name that Load refuses would be one nobody can show.
-		name := strings.TrimSuffix(e.Name(), ".yaml")
-		if checkFileName("pipeline", name) != nil {
-			continue
-		}
-		names = append(names, name)
-	}
-	return names, nil
 }
 
 // InstantiateOptions controls pipeline instantiation.
@@ -294,7 +278,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		return nil, fmt.Errorf("pipeline is nil")
 	}
 	if strings.TrimSpace(opts.Leader) == "" {
-		return nil, fmt.Errorf("instantiate %q: leader is required", p.Name)
+		return nil, fmt.Errorf("start %q: leader is required", p.Name)
 	}
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
@@ -304,7 +288,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 	if pipelineID == "" {
 		id, err := generatePipelineID(p.Name, opts.Now)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q: generating pipeline ID: %w", p.Name, err)
+			return nil, fmt.Errorf("start %q: generating pipeline ID: %w", p.Name, err)
 		}
 		pipelineID = id
 	}
@@ -341,7 +325,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		}
 		ctx, err := ExpandVars(stage.Context, opts.Vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q context: %w", p.Name, stage.Name, err)
+			return nil, fmt.Errorf("start %q stage %q context: %w", p.Name, stage.Name, err)
 		}
 		sc, err := expandSlice(stage.SuccessCriteria, opts.Vars, p.Name, stage.Name, "success_criteria")
 		if err != nil {
@@ -353,11 +337,11 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		if stage.InputsFrom != "" {
 			upIdx, ok := stageIndex[stage.InputsFrom]
 			if !ok {
-				return nil, fmt.Errorf("instantiate %q: stage %q references unknown stage %q via inputs_from",
+				return nil, fmt.Errorf("start %q: stage %q references unknown stage %q via inputs_from",
 					p.Name, stage.Name, stage.InputsFrom)
 			}
 			if contracts[upIdx] == nil {
-				return nil, fmt.Errorf("instantiate %q: stage %q depends on %q which has not been assigned an ID yet",
+				return nil, fmt.Errorf("start %q: stage %q depends on %q which has not been assigned an ID yet",
 					p.Name, stage.Name, stage.InputsFrom)
 			}
 			dependsOn = []string{contracts[upIdx].MissionID}
@@ -374,7 +358,7 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 			case err == nil:
 				budget = a.BudgetDefault
 			case !errors.Is(err, ErrArchetypeNotFound):
-				return nil, fmt.Errorf("instantiate %q stage %q: %w", p.Name, stage.Name, err)
+				return nil, fmt.Errorf("start %q stage %q: %w", p.Name, stage.Name, err)
 			}
 		}
 
@@ -496,7 +480,7 @@ func expandPathSlice(ss []string, vars map[string]string, pipeline, stage, field
 	for i, entry := range ss {
 		expanded, err := expandPathEntry(entry, vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
+			return nil, fmt.Errorf("start %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
 		}
 		out = append(out, expanded...)
 	}
@@ -623,7 +607,7 @@ func expandSlice(ss []string, vars map[string]string, pipeline, stage, field str
 	for i, s := range ss {
 		expanded, err := ExpandVars(s, vars)
 		if err != nil {
-			return nil, fmt.Errorf("instantiate %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
+			return nil, fmt.Errorf("start %q stage %q %s[%d]: %w", pipeline, stage, field, i, err)
 		}
 		out[i] = expanded
 	}

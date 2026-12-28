@@ -48,7 +48,7 @@ Details: [Enable / Disable](enable-disable.md).
 ## Start Work From a Pipeline
 
 A pipeline is a template of stages, such as implement, review, demo and merge.
-Instantiating it creates one mission per stage. Each mission records the run's
+Starting it creates one mission per stage. Each mission records the run's
 ID and the stage it depends on.
 
 Pick the template whose situation fits yours:
@@ -69,31 +69,32 @@ Pick the template whose situation fits yours:
 | `release` | Merged work is ready to publish as a version | A published release and its issues closed |
 
 ```bash
-ethos mission pipeline list
+ethos pipeline pick    # which template fits which situation
+ethos pipeline list
 ```
 
 ```bash
-ethos mission pipeline show build
+ethos pipeline show build
 ```
 
 Preview the missions before creating them:
 
 ```bash
-ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 ```
 
 The handles come from the starter team that `ethos setup` installs;
 `ethos identity list` shows the ones you have. The leader, `claude`, is the
 agent identity setup creates for your Claude Code session.
 
-`ethos mission pipeline show <name>` prints each stage's write set with the
+`ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
 the same command without `--dry-run` to create the missions. `--stage-worker` and
 `--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator.
 `--context`, `--ticket` and `--budget-minutes` apply to every stage.
 
 Inside Claude Code, the `pipeline` MCP tool does the same with the methods
-`list`, `show` and `instantiate`.
+`list`, `show` and `start`.
 
 Before spawning a stage's worker, bind the next agent spawn to that stage's
 mission:

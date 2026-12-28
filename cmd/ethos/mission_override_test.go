@@ -44,9 +44,9 @@ func TestMissionUnderAnOverriddenTypeIsReadBack(t *testing.T) {
 				require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 			}
 
-			stdout, stderr, code := runCLI(t, se, "mission", "pipeline", "instantiate", "ro",
+			stdout, stderr, code := runCLI(t, se, "pipeline", "start", "ro",
 				"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--json")
-			require.Equal(t, 0, code, "instantiate: %s%s", stdout, stderr)
+			require.Equal(t, 0, code, "start: %s%s", stdout, stderr)
 			var created struct {
 				Missions []struct {
 					ID string `json:"id"`
