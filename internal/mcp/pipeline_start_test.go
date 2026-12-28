@@ -12,14 +12,14 @@ import (
 func TestPipelineTool_StartIsTheOnlyNameForStarting(t *testing.T) {
 	h, c := pipelineFixture(t)
 
-	text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{"method": "instantiate"}))
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"method": "instantiate"}))
 	assert.True(t, isErr, text)
 	assert.Contains(t, text, `unknown method "instantiate"`)
 	ids, err := h.missionStore.List()
 	require.NoError(t, err)
 	assert.Empty(t, ids, "a refused method must create nothing")
 
-	text, isErr = callVia(t, c, "pipeline", instantiateArgs(map[string]any{"method": "start"}))
+	text, isErr = callVia(t, c, "pipeline", startArgs(map[string]any{"method": "start"}))
 	require.False(t, isErr, text)
 	ids, err = h.missionStore.List()
 	require.NoError(t, err)

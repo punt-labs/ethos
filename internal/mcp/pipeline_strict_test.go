@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPipelineTool_InstantiateRejectsWrongTypedArguments: a present argument
+// TestPipelineTool_StartRejectsWrongTypedArguments: a present argument
 // of the wrong type is an error naming it. It is never dropped, defaulted,
 // or coerced into a real mission.
-func TestPipelineTool_InstantiateRejectsWrongTypedArguments(t *testing.T) {
+func TestPipelineTool_StartRejectsWrongTypedArguments(t *testing.T) {
 	tests := []struct {
 		name string
 		arg  string
@@ -35,7 +35,7 @@ func TestPipelineTool_InstantiateRejectsWrongTypedArguments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, c := pipelineFixture(t)
-			text, isErr := callVia(t, c, "pipeline", instantiateArgs(map[string]any{tt.arg: tt.val}))
+			text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{tt.arg: tt.val}))
 			assert.True(t, isErr, text)
 			assert.Contains(t, text, tt.want)
 			ids, err := h.missionStore.List()
@@ -59,9 +59,9 @@ func TestPipelineTool_NoHomeDirectory(t *testing.T) {
 	_, c := pipelineFixture(t)
 	t.Setenv("HOME", "")
 	for name, args := range map[string]map[string]any{
-		"list":        {"method": "list"},
-		"show":        {"method": "show", "name": "build"},
-		"instantiate": instantiateArgs(map[string]any{"name": "build"}),
+		"list":  {"method": "list"},
+		"show":  {"method": "show", "name": "build"},
+		"start": startArgs(map[string]any{"name": "build"}),
 	} {
 		text, isErr := callVia(t, c, "pipeline", args)
 		assert.True(t, isErr, "%s: %s", name, text)

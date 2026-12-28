@@ -19,49 +19,49 @@ import (
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), instantiate (create the missions). Instantiate creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
-			mcplib.Enum("list", "show", "instantiate"),
+			mcplib.Enum("list", "show", "start"),
 			mcplib.Description("Operation to perform."),
 		),
 		mcplib.WithString("name",
-			mcplib.Description("Pipeline name, as printed by list. Required for show and instantiate."),
+			mcplib.Description("Pipeline name, as printed by list. Required for show and start."),
 		),
 		mcplib.WithString("leader",
-			mcplib.Description("Leader handle for every stage. Required for instantiate."),
+			mcplib.Description("Leader handle for every stage. Required for start."),
 		),
 		mcplib.WithString("worker",
-			mcplib.Description("Default worker handle; a stage's own worker overrides it. Required for instantiate unless every stage names a worker."),
+			mcplib.Description("Default worker handle; a stage's own worker overrides it. Required for start unless every stage names a worker."),
 		),
 		mcplib.WithString("evaluator",
-			mcplib.Description("Default evaluator handle; a stage's own evaluator overrides it. Required for instantiate unless every stage names an evaluator."),
+			mcplib.Description("Default evaluator handle; a stage's own evaluator overrides it. Required for start unless every stage names an evaluator."),
 		),
 		mcplib.WithObject("stage_workers",
-			mcplib.Description("For instantiate: worker handle per stage, as stage name to handle. It wins over the stage's own worker and over worker. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
+			mcplib.Description("For start: worker handle per stage, as stage name to handle. It wins over the stage's own worker and over worker. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithObject("stage_evaluators",
-			mcplib.Description("For instantiate: evaluator handle per stage, as stage name to handle. It wins over the stage's own evaluator and over evaluator. A name that is not a stage of the pipeline is refused. A stage's worker and evaluator must differ."),
+			mcplib.Description("For start: evaluator handle per stage, as stage name to handle. It wins over the stage's own evaluator and over evaluator. A name that is not a stage of the pipeline is refused. A stage's worker and evaluator must differ."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("context",
-			mcplib.Description("For instantiate: why the work exists. Added to every stage's context, after the stage's own, separated by a blank line."),
+			mcplib.Description("For start: why the work exists. Added to every stage's context, after the stage's own, separated by a blank line."),
 		),
 		mcplib.WithString("ticket",
-			mcplib.Description("For instantiate: ticket every stage serves, e.g. PL-123. Recorded as the stage's inputs.ticket."),
+			mcplib.Description("For start: ticket every stage serves, e.g. PL-123. Recorded as the stage's inputs.ticket."),
 		),
 		mcplib.WithNumber("budget_minutes",
-			mcplib.Description("For instantiate: time box in minutes for every stage, a positive whole number. Recorded as budget.minutes and shown by mission show; nothing enforces it."),
+			mcplib.Description("For start: time box in minutes for every stage, a positive whole number. Recorded as budget.minutes and shown by mission show; nothing enforces it."),
 		),
 		mcplib.WithObject("vars",
 			mcplib.Description("Template variables as key to string value, filling {key} in each stage's write_set, context and success_criteria. Run show to see which keys a pipeline uses."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("id",
-			mcplib.Description("Pipeline ID for instantiate: lowercase letters, digits and hyphens. Generated when omitted."),
+			mcplib.Description("Pipeline ID for start: lowercase letters, digits and hyphens. Generated when omitted."),
 		),
 		mcplib.WithBoolean("dry_run",
-			mcplib.Description("For instantiate: return the plan without creating missions. Mission IDs in the plan are placeholders."),
+			mcplib.Description("For start: return the plan without creating missions. Mission IDs in the plan are placeholders."),
 		),
 		callerOption(),
 	)
@@ -76,8 +76,8 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 		return h.handleListPipelines()
 	case "show":
 		return h.handleShowPipeline(req)
-	case "instantiate":
-		return h.handleInstantiatePipeline(req)
+	case "start":
+		return h.handleStartPipeline(req)
 	default:
 		return mcplib.NewToolResultError(fmt.Sprintf("unknown method %q", method)), nil
 	}
@@ -177,21 +177,21 @@ func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallTo
 	return jsonResult(p)
 }
 
-// instantiatedMission is one stage's row in the instantiate result.
-type instantiatedMission struct {
+// startedMission is one stage's row in the start result.
+type startedMission struct {
 	Stage     string   `json:"stage"`
 	ID        string   `json:"id"`
 	Type      string   `json:"type"`
 	DependsOn []string `json:"depends_on"`
 }
 
-// instantiateResponse mirrors `ethos mission pipeline instantiate --json`,
+// startResponse mirrors `ethos pipeline start --json`,
 // plus the notes the CLI prints on stderr.
-type instantiateResponse struct {
-	Pipeline string                `json:"pipeline"`
-	DryRun   bool                  `json:"dry_run,omitempty"`
-	Missions []instantiatedMission `json:"missions"`
-	Warnings []string              `json:"warnings,omitempty"`
+type startResponse struct {
+	Pipeline string           `json:"pipeline"`
+	DryRun   bool             `json:"dry_run,omitempty"`
+	Missions []startedMission `json:"missions"`
+	Warnings []string         `json:"warnings,omitempty"`
 }
 
 // strictStrings reads each key as a string argument, failing on the first
@@ -208,42 +208,42 @@ func strictStrings(req mcplib.CallToolRequest, keys ...string) ([]string, error)
 	return out, nil
 }
 
-func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id", "context", "ticket")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	name, leader, worker, evaluator, id := s[0], s[1], s[2], s[3], s[4]
 	stageWorkers, err := stringMapArg(req, "stage_workers")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	stageEvaluators, err := stringMapArg(req, "stage_evaluators")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	minutes, err := wholeNumberArg(req, "budget_minutes")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	dryRun, err := boolArgStrict(req, "dry_run")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	if name == "" {
-		return mcplib.NewToolResultError("name is required for instantiate"), nil
+		return mcplib.NewToolResultError("name is required for start"), nil
 	}
 	vars, err := stringMapArg(req, "vars")
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	ps, as, err := h.pipelineStores()
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	p, err := ps.Load(name)
 	if err != nil {
-		return mcplib.NewToolResultError(fmt.Sprintf("pipeline instantiate: %v", err)), nil
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
@@ -274,13 +274,13 @@ func (h *Handler) handleInstantiatePipeline(req mcplib.CallToolRequest) (*mcplib
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	return jsonResult(instantiated(p, contracts, dryRun))
+	return jsonResult(started(p, contracts, dryRun))
 }
 
-func instantiated(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) instantiateResponse {
-	out := instantiateResponse{
+func started(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) startResponse {
+	out := startResponse{
 		DryRun:   dryRun,
-		Missions: make([]instantiatedMission, len(contracts)),
+		Missions: make([]startedMission, len(contracts)),
 		Warnings: mission.WriteSetNotes(p.Stages, contracts),
 	}
 	for i, c := range contracts {
@@ -291,7 +291,7 @@ func instantiated(p *mission.Pipeline, contracts []*mission.Contract, dryRun boo
 		if dep == nil {
 			dep = []string{}
 		}
-		out.Missions[i] = instantiatedMission{Stage: p.Stages[i].Name, ID: c.MissionID, Type: c.Type, DependsOn: dep}
+		out.Missions[i] = startedMission{Stage: p.Stages[i].Name, ID: c.MissionID, Type: c.Type, DependsOn: dep}
 	}
 	return out
 }
