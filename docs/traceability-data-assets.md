@@ -162,7 +162,7 @@ broadest (global conventions that shape all work) to narrowest
 
 - `bead ID` → mission contract `inputs.ticket` (the mission that implements this bead)
 - `bead ID` → commit subject (by convention)
-- `bead ID` → missions.jsonl `ticket` field (blame fallback)
+- `bead ID` → missions.jsonl `ticket` field
 - Dependencies between beads express sequencing constraints
 
 **Why it matters:** The bead is the ORIGIN — it answers "why did anyone start working on this?" before the mission contract exists.
@@ -258,8 +258,7 @@ Each line carries `ts`, `event`, `actor`, and a `details` map specific to the ev
 
 - `id` → per-mission directory
 - `ticket` → bead/issue tracker
-- Used by `ethos find missions` and the UI dashboard
-- Used by the blame fallback (commit subject contains ticket → missions.jsonl lookup → mission → delegation)
+- Used by `ethos find missions`
 
 ### 5. Delegation Record
 
@@ -352,7 +351,7 @@ Each line carries `ts`, `event`, `actor`, and a `details` map specific to the ev
 - Commit SHA → `git blame` (per-line attribution)
 - Commit SHA → GitHub commit page
 
-**How they land:** The `plugin/hooks/commit-msg.sh` git hook reads the delegation-binding sidecar (`~/.punt-labs/ethos/sessions/<session-id>/delegation-binding`) and appends trailers when a Tier B delegation is active. Commits made before the sidecar fix (v3.12.0) don't have trailers; the UI blame view falls back to parsing the bead/ticket ID from the commit subject and looking it up in `missions.jsonl`.
+**How they land:** The `plugin/hooks/commit-msg.sh` git hook reads the delegation-binding sidecar (`~/.punt-labs/ethos/sessions/<session-id>/delegation-binding`) and appends trailers when a Tier B delegation is active. Commits made before the sidecar fix (v3.12.0) don't have trailers; a reader can take the bead/ticket ID from the commit subject and look it up in `missions.jsonl`.
 
 ### 9. Conversation Transcript (Quarry Capture)
 
@@ -425,8 +424,7 @@ Each line carries `ts`, `event`, `actor`, and a `details` map specific to the ev
 
 - `bead ID` → mission contract `inputs.ticket` field (the mission that implements this bead)
 - `bead ID` → commit subject (by convention, every commit names its bead in parentheses)
-- `bead ID` → missions.jsonl `ticket` field (the blame fallback uses this join)
-- `bead ID` → the UI blame view's fallback chain (commit subject → missions.jsonl → delegation)
+- `bead ID` → missions.jsonl `ticket` field
 - Dependencies between beads express sequencing constraints across work items
 
 **Why it matters for traceability:** The bead is the ORIGIN of the work — it answers "why did anyone start working on this?" before the mission contract, before the delegation, before the first tool call. A blame chain that stops at the mission contract still doesn't explain why the mission was created. The bead does: "Bug report from CEO: in a Python project, spawning any sub-agent caused the SessionStart hook to regenerate agent files with Go-specific patterns."
@@ -547,7 +545,7 @@ quarry find "extension matcher generate_agents"
 | Gap | What's missing | Impact |
 |-----|---------------|--------|
 | Model reasoning | The model's chain-of-thought (why bwk chose THAT specific edit, not an alternative) | The prompt says what to do; the audit shows what was done; but the internal reasoning is in the Claude conversation, not the audit log. Quarry captures fill this partially. |
-| Tier A delegation records | Ad-hoc Agent() calls without a mission produce no `record.yaml` — only audit-log tagging by `delegation_id` | Tier A spawns are traceable via the audit log but have no on-disk record to browse in the UI |
+| Tier A delegation records | Ad-hoc Agent() calls without a mission produce no `record.yaml` — only audit-log tagging by `delegation_id` | Tier A spawns are traceable via the audit log but have no on-disk record |
 | Tool output | The audit log captures `tool_input` but not `tool_result` — you can see WHAT was asked but not what came back | Adding tool_result would roughly double audit log size |
 | Cross-session continuity | A leader may discuss a problem in session A, then dispatch the fix in session B. The delegation links to session B only. | Quarry's semantic search can bridge sessions by content; the structural link (session_id) is single-session |
-| Pre-trailer commits | Commits made before the commit-msg.sh sidecar fix have no `Mission:`/`Delegation:` trailers | The UI blame view falls back to bead-ID parsing from commit subjects; works for most commits but isn't structural |
+| Pre-trailer commits | Commits made before the commit-msg.sh sidecar fix have no `Mission:`/`Delegation:` trailers | A reader must take the bead ID from the commit subject and look it up in `missions.jsonl`; works for most commits but isn't structural |

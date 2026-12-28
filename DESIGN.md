@@ -6787,10 +6787,10 @@ resolves each operation against the correct one.
 - **A consumer that does both a store op and a per-checkout op carries both
   roots** — the field is split, not reclassified. The mission `Store` routes
   records and repository-local trace to the store root; publication copies and
-  index effects target the checkout root;
-  `session start` reads config from the store and writes agent files to the
-  checkout; `doctor` reads team/agent config from the store while globbing
-  `.claude/agents` and checking the seal hook on the checkout; SubagentStart closes the skeleton on the store while
+  index effects target the checkout root; `session start` reads config from the
+  store and writes agent files to the checkout; `doctor` reads team/agent
+  config from the store while globbing `.claude/agents` and checking the seal
+  hook on the checkout; SubagentStart closes the skeleton on the store while
   walking the write-set on the checkout.
 - **`ETHOS_REPO_ROOT` override.** Forces the store root when auto-resolution
   is wrong or absent, reaching every store call site. It is validated: a
