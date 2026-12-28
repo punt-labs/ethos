@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -853,21 +855,30 @@ var pipelineFormatters = map[string]func(io.Writer, string) error{
 	"start": formatPipelineStart,
 }
 
-// MethodFormatted reports whether tool's method has its own formatter
-// rather than the 200-character fallback. It answers only for the tools
-// that dispatch on method through a table, mission and pipeline; a test
-// that reads the registered tools' method enums uses it to fail when a
-// method is added with no formatter.
-func MethodFormatted(tool, method string) bool {
+// methodFormatters is the table of a tool that dispatches on method, mission
+// or pipeline, and nil for any other.
+func methodFormatters(tool string) map[string]func(io.Writer, string) error {
 	switch tool {
 	case "mission":
-		_, ok := missionFormatters[method]
-		return ok
+		return missionFormatters
 	case "pipeline":
-		_, ok := pipelineFormatters[method]
-		return ok
+		return pipelineFormatters
 	}
-	return false
+	return nil
+}
+
+// MethodFormatted reports whether tool's method has its own formatter rather
+// than the 200-character fallback.
+func MethodFormatted(tool, method string) bool {
+	_, ok := methodFormatters(tool)[method]
+	return ok
+}
+
+// FormattedMethods returns the methods tool has a formatter for, sorted. With
+// MethodFormatted it lets a test hold a table and the tool's method enum to
+// each other: none missing, none left over.
+func FormattedMethods(tool string) []string {
+	return slices.Sorted(maps.Keys(methodFormatters(tool)))
 }
 
 // formatMissionLog renders the log method's payload as one bullet
@@ -1984,7 +1995,7 @@ func truncate(s string, maxLen int) string {
 //
 //	list        → {pipelines: [{name, description, stages}], warnings}
 //	show        → a Pipeline object {name, description, stages: [...]}
-//	start → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
+//	start       → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
 func formatPipeline(w io.Writer, method, result string) error {
 	if f, ok := pipelineFormatters[method]; ok {
 		return f(w, result)
