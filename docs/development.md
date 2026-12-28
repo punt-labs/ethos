@@ -41,9 +41,10 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos audit show --delegation <id>    # Tool-call trace for a delegation
 ./ethos ui                              # Open traceability dashboard in browser
 ./ethos mission dispatch --worker bwk --evaluator djb --write-set "..." --criteria "..."
-./ethos mission pipeline list           # List available pipeline templates
-./ethos mission pipeline show <name>    # Show pipeline stages and defaults
-./ethos mission pipeline instantiate <name> --var key=value  # Create N missions from a pipeline template
+./ethos pipeline list           # List available pipeline templates
+./ethos pipeline pick           # Show which pipeline fits which situation
+./ethos pipeline show <name>    # Show pipeline stages and defaults
+./ethos pipeline start <name> --var key=value  # Create N missions from a pipeline template
 ```
 
 Use `.tmp/` for scratch files — `TMPDIR` is set via `.envrc` so subprocesses use it automatically.
@@ -58,7 +59,7 @@ This project uses its own pipeline and mission system for ALL work —
 design, implementation, review, documentation. Not just code.
 
 Drive it through the Ethos MCP tools first: `pipeline` (list, show,
-instantiate) starts a unit's missions, and `mission` (dispatch, show, list,
+start) starts a unit's missions, and `mission` (dispatch, show, list,
 result, reflect, advance, close) runs them. The command lines below are the
 fallback and write the same records. Spawn a stage's worker when the stages
 it depends on have passed and their work is merged into the unit's branch.
@@ -66,14 +67,14 @@ The seeded templates are straight chains; independent units run at once,
 each in its own worktree. Before editing shared files, list the open missions
 and the files their write sets claim.
 
-Pick the template whose `when` line fits the work; `ethos mission pipeline
+Pick the template whose `when` line fits the work; `ethos pipeline
 list` shows them.
 
 **Product design work** uses `conceive`, for a new product or feature idea that
 nobody has decided to pursue:
 
 ```bash
-ethos mission pipeline instantiate conceive \
+ethos pipeline start conceive \
   --var feature=<name> --var target=<prfaq-file> \
   --leader claude --worker bwk --evaluator rsc \
   --stage-worker prfaq=mcg --stage-evaluator prfaq=dna \
@@ -88,7 +89,7 @@ undecided: architecture, a protocol or a state machine. Its document is
 critiqued and ruled on by a person before it is merged.
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --var feature=<name> --var target=<document-file> \
   --leader claude --worker bwk --evaluator rsc \
   --stage-worker design=dna --stage-evaluator design=mdm \
@@ -113,7 +114,7 @@ for a bug whose cause is unknown. Both need `--ticket PL-<n>`. Two specialists p
 | Persona-animation (SessionStart, PreCompact) | `bwk` | `mdm` |
 | Z spec for the contract or session schemas | `jms` (Spivey) | `jra` (Abrial) |
 
-**Never solo-design in plan mode.** Instantiate a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
+**Never solo-design in plan mode.** Start a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
 
 **Dogfood before shipping.** Build the binary, run the commands, walk
 the user journey. `make check` passing is necessary but not sufficient.

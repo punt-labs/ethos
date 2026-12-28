@@ -756,7 +756,7 @@ work with any team structure.
 Users invoke them the same way:
 
 ```bash
-ethos mission pipeline instantiate build \
+ethos pipeline start build \
   --var feature=auth --var target=internal/auth/ --ticket PL-1 \
   --leader claude --worker foundation-implementer \
   --evaluator foundation-reviewer

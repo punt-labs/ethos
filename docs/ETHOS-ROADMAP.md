@@ -23,7 +23,7 @@ starter bundle that no longer ships), 10 archetypes, and 2 embedded bundles. Pha
 | **Phase 2 — Production-Quality Agents** | SHIPPED (2.1–2.5); 2.6 PLANNED | Anti-responsibilities, role hooks, structured output, baseline-ops injection, `/mission` skill Phase A (beads `ethos-9ai.1`–`.5`). `/mission` Phase B–C (conflict detection, dry-run) remains planned (`ethos-9ai.5`). |
 | **Phase 3 — Workflow Primitives** | **SHIPPED** | All 7 primitives: mission contract, write-set admission, frozen evaluator, bounded rounds, verifier isolation, result artifacts, event log reader (beads `ethos-07m.5`–`07m.11`, ADRs DES-031 through DES-037) |
 | **Phase 4 — Operational Excellence** | **SHIPPED** | SessionStart working context (PR #205), role-based safety constraints + session audit logging (PR #207). Beads `ethos-gcq.1`–`.3`, all closed. |
-| **Post-Phase 4** | **SHIPPED** | Archetypes, pipelines, pipeline instantiate, automatic traceability (v3.2.0–v3.5.0). See details below. |
+| **Post-Phase 4** | **SHIPPED** | Archetypes, pipelines, pipeline start, automatic traceability (v3.2.0–v3.5.0). See details below. |
 | **Phase 5 — Reliability & Friction** | **SHIPPED** | Mission dispatch one-liner, agent regen diff logging, doctor orphan check, inputs.trigger schema, deprecation migration tooling |
 | **Phase 6.1 — Team Bundle Activation** | **SHIPPED** | Switchable starter teams; embedded starter bundle; `team available/activate/deactivate/add-bundle` (`migrate` shipped here too but removed post-ship, see DESIGN.md's DES-051 reversal note); three-layer resolution (repo -> active bundle -> global). DES-051, epic `ethos-2hh`. |
 | **DES-054 — Audited Delegation** | **SHIPPED** | Three-phase rollout: storage foundations (PR #326), PreToolUse-on-Agent dispatch (PR #327), preconditions + migration + queries + commit-msg trailers (PR #328). Epic `ethos-98u9`. |
@@ -32,7 +32,7 @@ starter bundle that no longer ships), 10 archetypes, and 2 embedded bundles. Pha
 Phase 3 shipped 2026-04-08 on PR #184, merge `c16715f`. Phase 4
 shipped 2026-04-10 across PRs #205 and #207. v3.2.0–v3.5.0
 (2026-04-12 through 2026-04-14) shipped archetypes, pipelines,
-pipeline instantiate, archetype constraint enforcement, automatic
+pipeline start, archetype constraint enforcement, automatic
 mission traceability, and 89.8% mission package coverage. DES-054
 shipped 2026-05-22 through 2026-05-23 across PRs #326–#328.
 
@@ -93,7 +93,7 @@ automatic traceability.
 
 ### v3.4.0 (April 14, 2026)
 
-- `ethos mission pipeline instantiate` command — create N missions from a pipeline template in one step
+- `ethos pipeline start` command — create N missions from a pipeline template in one step
 - Built-in pipeline `{feature}/{target}` variable defaults for all 8 templates
 - `inputs.bead` renamed to `inputs.ticket` with back-compat alias (DES-049)
 - Archetype constraint enforcement: `allow_empty_write_set`, `write_set_constraints`, `required_fields`
@@ -982,7 +982,7 @@ Phase 4 (Operational Excellence)         ← SHIPPED
 
 Post-Phase 4 (v3.2.0–v3.5.0)            ← SHIPPED
 ├── Archetypes (7 types) and pipelines (8 templates)
-├── Pipeline instantiate with {feature}/{target} variables
+├── Pipeline start with {feature}/{target} variables
 ├── inputs.ticket rename (DES-049)
 ├── Archetype constraint enforcement
 ├── Automatic mission traceability (DES-050)

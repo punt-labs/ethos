@@ -346,7 +346,7 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
 | `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on` |
-| `pipeline` | list, show, instantiate | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for instantiate: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
+| `pipeline` | list, show, start | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
 | `doctor` | *(none — standalone)* | *(none)* |
@@ -370,15 +370,15 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
 
 `budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `depends_on` set to the stage it follows. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
 
-**Example — instantiate a pipeline:**
+**Example — start a pipeline:**
 
 ```text
-Call mcp__plugin_ethos_self__pipeline with method="instantiate", name="build",
+Call mcp__plugin_ethos_self__pipeline with method="start", name="build",
   leader="claude", worker="bwk", evaluator="djb",
   vars={"feature": "widget", "target": "internal/widget"}, ticket="PL-123"
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `instantiate` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
@@ -1221,10 +1221,11 @@ Each stage becomes a mission with dependency ordering.
 ### Listing and Showing
 
 ```bash
-ethos mission pipeline list                   # All 12 templates
-ethos mission pipeline list --json
-ethos mission pipeline show diagnose          # Stages, archetypes, defaults
-ethos mission pipeline show diagnose --json
+ethos pipeline list                   # All 12 templates
+ethos pipeline list --json
+ethos pipeline pick                   # Situation-to-template table
+ethos pipeline show diagnose          # Stages, archetypes, defaults
+ethos pipeline show diagnose --json
 ```
 
 A template file may set two optional one-line fields. `when` is the situation
@@ -1239,10 +1240,10 @@ ends_with: A merged fix with its test
 
 `list` and `show` print both when set, in text and in `--json`.
 
-### Instantiating
+### Starting
 
 ```bash
-ethos mission pipeline instantiate diagnose \
+ethos pipeline start diagnose \
   --var feature=session-leak \
   --var target=internal/session/ \
   --ticket PL-1 \

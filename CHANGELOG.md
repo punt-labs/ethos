@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A pipeline template may carry `when`, the situation it fits, and
-  `ends_with`, the deliverable a run ends in. `ethos mission pipeline list`
+  `ends_with`, the deliverable a run ends in. `ethos pipeline list`
   and `show`, and the `pipeline` MCP tool's list and show, print both when
   set. A template without them prints as before. A description, `when` or
   `ends_with` written as a YAML block is shown on one line. (PL-2679)
@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the pipeline commands are top level:
+  `ethos pipeline list|show|start`, where `start` creates one mission per
+  stage. `ethos mission pipeline` and its `instantiate` verb are removed,
+  with no alias; scripts must use the new names. The `pipeline` MCP tool's
+  method is `start`, and `instantiate` is an unknown method. The new
+  `ethos pipeline pick` prints which template fits which situation, one row
+  per template with a `when` line. (PL-2735)
 - The pipeline templates and mission types ethos ships are built into the
   binary and need no `ethos seed`. They are looked up in the repository, then
   the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in

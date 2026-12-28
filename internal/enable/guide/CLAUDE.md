@@ -31,7 +31,7 @@ plugin, and both write the same records.
 
 | Need | MCP tool and method | Command-line fallback |
 |------|---------------------|-----------------------|
-| Start multi-stage work | `pipeline` list, show, instantiate | `ethos mission pipeline list\|show\|instantiate` |
+| Start multi-stage work | `pipeline` list, show, start | `ethos pipeline list\|pick\|show\|start` |
 | One delegated task | `mission` dispatch | `ethos mission dispatch` |
 | Run a mission | `mission` show, list, result, reflect, advance, close, log | `ethos mission <verb>` |
 | See what others hold | `mission` list, then show for write sets | `ethos mission list`, `show` |
@@ -53,7 +53,7 @@ Then use that tracker's own tools.
 
 ## Start work from a pipeline
 
-A pipeline is a template of stages. Instantiating it makes one mission per
+A pipeline is a template of stages. Starting it makes one mission per
 stage; every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
 situation you are in, not by the size of the change. This table lists the
@@ -80,14 +80,14 @@ Every worker writes its failing test first; a `test` stage after
 
 To start a run:
 
-1. Instantiate with `dry_run` and read the contracts. The dry run also
-   reports write-set overlaps with open missions; a real instantiate creates
+1. Start with `dry_run` and read the contracts. The dry run also
+   reports write-set overlaps with open missions; a real start creates
    no mission at all if any stage would overlap.
 2. Set what the template cannot know: a worker and evaluator per stage
    (`stage_workers`, `stage_evaluators`), the shared `context` (files to read
    first, rules), the `ticket`, and the time box (`budget_minutes`).
 3. Spawn a stage's worker when every stage it depends on has passed (closed
-   with a pass) and that work is merged into the unit's branch. Instantiate
+   with a pass) and that work is merged into the unit's branch. Start
    does not bind a spawn to a mission (`mission` dispatch does), so run
    `ethos mission claim <stage-mission-id>` just before each stage's spawn;
    the next agent spawn is then recorded under that mission.
@@ -121,7 +121,7 @@ one-step work.
   `--disclaim <delegation-id>` to unblock just that one. Neither is a
   bypass of `close`'s result gate, which has no override; see
   `docs/mission-abandon.md`.
-- `pipeline` (MCP), or `ethos mission pipeline list|show|instantiate <name>`
+- `pipeline` (MCP), or `ethos pipeline list|pick|show|start <name>`
   — start multi-stage work from a template; see above.
 
 Commit one logical step at a time. The write set is a contract term: Ethos

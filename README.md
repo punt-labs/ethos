@@ -45,7 +45,7 @@ Preview the `build` pipeline (implement, review, demo and merge) using the
 starter team's agents. Nothing is created:
 
 ```bash
-ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 ```
 
 In Claude Code you need not type this: ask for the work to be run as a
@@ -109,7 +109,7 @@ ethos doctor
 A preview of the `build` pipeline. Nothing is created:
 
 ```text
-$ ethos mission pipeline instantiate build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+$ ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
 Dry run pipeline build-2026-12-28-f02715 (mission IDs are placeholders, not allocated):
 STAGE      MISSION_ID         TYPE       DEPENDS_ON
 open       m-placeholder-001  git        (none)
@@ -121,7 +121,7 @@ pr         m-placeholder-006  git        m-placeholder-005
 land       m-placeholder-007  git        m-placeholder-006
 ```
 
-`ethos mission pipeline list` prints every template with when to use it;
+`ethos pipeline list` prints every template with when to use it;
 [Pipelines](docs/archetypes-and-pipelines.md) describes each one.
 
 A finished mission from this repository (excerpt):
@@ -153,7 +153,7 @@ Results:
 ## Commands
 
 In Claude Code, the plugin's MCP tools do the same work: `pipeline` (list,
-show, instantiate) and `mission` (dispatch, show, list, result, reflect,
+show, start) and `mission` (dispatch, show, list, result, reflect,
 advance, close). Every command accepts `--json`. Full reference:
 [Agent Guide](docs/agent-guide.md).
 
@@ -167,8 +167,9 @@ its missions after showing you the plan.
 | `ethos enable` / `disable` | Turn Ethos on or off in this repository |
 | `ethos whoami` | Show the identity Ethos resolves for you, from the session, Git config or OS user |
 | `ethos doctor` | Check the installation |
-| `ethos mission pipeline list` / `show` | List pipeline templates, or show one's stages |
-| `ethos mission pipeline instantiate <name>` | Create one mission per stage (`--dry-run` to preview) |
+| `ethos pipeline list` / `show` | List pipeline templates, or show one's stages |
+| `ethos pipeline pick` | Show which template fits which situation |
+| `ethos pipeline start <name>` | Create one mission per stage (`--dry-run` to preview) |
 | `ethos mission dispatch` | Create a single mission from flags |
 | `ethos mission claim <id>` | Run the next agent spawn under this mission |
 | `ethos mission show <id>` | Show a contract, its results and reflections |
@@ -213,7 +214,7 @@ flowchart LR
         worker["Worker agent"]
         result["Result<br/>one per round"]
         evaluator["Evaluator agent"]
-        leader -- "instantiates" --> pipeline
+        leader -- "starts" --> pipeline
         pipeline -- "one mission per stage" --> mission
         mission -- "names" --> worker
         mission -- "names" --> evaluator
@@ -243,7 +244,7 @@ flowchart LR
   `claude`. It starts missions, spawns the worker, and decides after each
   round whether to continue or close.
 - A **pipeline** is a template of stages, such as implement, review and demo.
-  Instantiating it creates one **mission** per stage.
+  Starting it creates one **mission** per stage.
 - A mission's **contract** names a **worker** and an **evaluator**, the files
   the worker may change, the success criteria and the number of review rounds.
   The worker submits a **result** each round, and the evaluator reviews it.

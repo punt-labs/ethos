@@ -526,7 +526,7 @@ ethos mission list --pipeline feature-x-2026-04-12
 
 ```bash
 # Create one mission per stage of the design template
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --leader claude --worker bwk --evaluator djb \
   --var feature=walk-diff --var target=docs/walk-diff.md
 

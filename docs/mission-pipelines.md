@@ -1,6 +1,6 @@
 # Mission Pipelines
 
-`ethos mission pipeline instantiate` is implemented. See
+`ethos pipeline start` is implemented. See
 [archetypes-and-pipelines.md](archetypes-and-pipelines.md) for the
 user-facing guide.
 
@@ -63,7 +63,7 @@ when: "A small feature that needs a written specification first"
 ends_with: "A demonstrated change"
 
 # Ordered list of stages. Execution proceeds left to right.
-# Each stage becomes a mission when the pipeline is instantiated.
+# Each stage becomes a mission when the pipeline is started.
 stages:
   - name: spec
     archetype: write
@@ -115,7 +115,7 @@ Write set entries, context strings and success criteria may contain
 at instantiation time:
 
 ```bash
-ethos mission pipeline instantiate feature --var feature=walk-diff \
+ethos pipeline start feature --var feature=walk-diff \
   --leader claude --evaluator djb
 ```
 
@@ -203,7 +203,7 @@ and block stages at execution time.
 ### Instantiation
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --var feature=walk-diff --var target=docs/walk-diff.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -322,7 +322,7 @@ create the issues that build it.
 ### Instantiation
 
 ```bash
-ethos mission pipeline instantiate design \
+ethos pipeline start design \
   --var feature=walk-diff --var target=docs/walk-diff.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -390,7 +390,7 @@ stages:
 ### Instantiation
 
 ```bash
-ethos mission pipeline instantiate schedule-meeting \
+ethos pipeline start schedule-meeting \
   --var organizer=jim \
   --var date_range=2026-04-14..2026-04-18 \
   --var duration=30m \
@@ -419,7 +419,7 @@ The PR/FAQ forces product thinking before a line of code is written.
 | tracker | tracker | none | Create issues for what was approved |
 
 ```bash
-ethos mission pipeline instantiate conceive \
+ethos pipeline start conceive \
   --var feature=auto-suggest --var target=docs/auto-suggest-prfaq.md \
   --leader claude --worker bwk --evaluator djb
 ```
@@ -441,7 +441,7 @@ fixing, and a demonstration before merging.
 | land | git | none | Merge, verify, record the cause and close the issue |
 
 ```bash
-ethos mission pipeline instantiate diagnose \
+ethos pipeline start diagnose \
   --var feature=stale-cache --var target=internal/cache/ \
   --ticket PL-1 --leader claude --worker bwk --evaluator djb
 ```

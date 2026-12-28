@@ -91,8 +91,8 @@ name, personality, and writing style. It remembers who it is across
 sessions and through context compaction. You can delegate to
 sub-agents and they each get their own persona.
 
-**Day three**: You run your first pipeline. `ethos mission pipeline
-instantiate build --var feature=auth --var target=internal/auth/
+**Day three**: You run your first pipeline. `ethos pipeline
+start build --var feature=auth --var target=internal/auth/
 --ticket PL-1 --leader claude --worker foundation-implementer
 --evaluator foundation-reviewer`
 creates 7 linked missions that run from claiming the issue to a verified
@@ -217,7 +217,7 @@ seemed designed for a startup I don't work at. I did none of that.
 After the update, I ran `ethos setup` in my repo. It asked my name,
 offered the foundation team, and 40 seconds later
 I had 6 agents with real personalities showing up in my Claude Code
-session. That afternoon I ran `ethos mission pipeline instantiate
+session. That afternoon I ran `ethos pipeline start
 build` on a bug fix and the reviewer agent caught a nil-pointer edge
 case I would have shipped. Total time from zero to catching a real
 bug: about 3 hours, most of which was my actual work."
