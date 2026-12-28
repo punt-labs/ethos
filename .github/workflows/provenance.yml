@@ -14,8 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
-          # The PR head, not the merge commit: changes main gained after base
-          # must not count for or against this PR.
+          # The PR head, not GitHub's merge commit. fetch-depth: 0 also
+          # fetches the base branch, and the check refuses a shallow clone.
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
@@ -26,5 +26,8 @@ jobs:
         run: go build -o "$RUNNER_TEMP/ethos" ./cmd/ethos
       - name: Check provenance
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: '"$RUNNER_TEMP/ethos" provenance check --base "$BASE_SHA"'
+          BASE_REF: ${{ github.base_ref }}
+        # The base branch's current tip, not the event's base SHA: after the PR
+        # merges a newer main, an older base would count main's own manifests
+        # and exemptions for this PR.
+        run: '"$RUNNER_TEMP/ethos" provenance check --base "origin/$BASE_REF"'
