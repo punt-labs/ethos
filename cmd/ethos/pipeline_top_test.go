@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -97,33 +99,36 @@ func TestCLI_PipelinePickRefusesABrokenTemplate(t *testing.T) {
 	assert.Contains(t, stderr, "broken")
 }
 
-// Every start command printed in the help runs as pasted, once its
-// placeholder handles are real ones.
+// Every command printed in the help of pipeline and its subcommands runs as
+// pasted, once its placeholders are real values. A start is run dry. The
+// usage lines cobra prints are not examples.
 func TestCLI_PipelineHelpExamplesRun(t *testing.T) {
 	se := pipelineTopEnv(t)
-	handles := strings.NewReplacer("<leader>", "claude", "<worker>", "bwk",
-		"<evaluator>", "djb")
+	values := strings.NewReplacer("<leader>", "claude", "<worker>", "bwk",
+		"<evaluator>", "djb", "<name>", "build")
 
-	for _, command := range []string{"pick", "start"} {
-		help, stderr, code := runCLI(t, se, "pipeline", command, "--help")
-		require.Equal(t, 0, code, "%s --help: %s", command, stderr)
-		var examples []string
+	ran := map[string]bool{}
+	for _, cmd := range append([]*cobra.Command{pipelineCmd}, pipelineCmd.Commands()...) {
+		args := append(strings.Fields(cmd.CommandPath())[1:], "--help")
+		help, stderr, code := runCLI(t, se, args...)
+		require.Equal(t, 0, code, "%v: %s", args, stderr)
+		usage := strings.TrimSuffix(cmd.UseLine(), " [flags]")
 		for _, line := range strings.Split(help, "\n") {
-			if line = strings.TrimSpace(line); strings.HasPrefix(line, "ethos pipeline start ") &&
-				!strings.HasSuffix(line, "[flags]") {
-				examples = append(examples, line)
+			line = strings.TrimSpace(line)
+			if !strings.HasPrefix(line, "ethos pipeline ") ||
+				line == usage+" [flags]" || line == cmd.CommandPath()+" [command]" {
+				continue
 			}
-		}
-		require.NotEmpty(t, examples, "%s --help has no start example", command)
-		for _, example := range examples {
-			args := strings.Fields(handles.Replace(example))[1:]
-			if !strings.Contains(example, "--dry-run") {
-				args = append(args, "--dry-run")
+			example := strings.Fields(values.Replace(line))[1:]
+			if example[1] == "start" && !slices.Contains(example, "--dry-run") {
+				example = append(example, "--dry-run")
 			}
-			_, stderr, code := runCLI(t, se, args...)
-			assert.Equal(t, 0, code, "%s --help: %q: %s", command, example, stderr)
+			_, stderr, code := runCLI(t, se, example...)
+			assert.Equal(t, 0, code, "%v: %q: %s", args, line, stderr)
+			ran[example[1]] = true
 		}
 	}
+	assert.True(t, ran["start"], "no help shows a start example")
 }
 
 // A folded when in YAML prints as one row on one line.
