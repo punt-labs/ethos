@@ -1,5 +1,5 @@
 schema_version: 1
-branch_head: 470fa59654ce88c1172274850efe3e1da8556276
+branch_head: 93d94969f7ecee8a36064c28f7d437cc43447da2
 base: dd674f1872e274afb57ddf7971478d0ae96f775e
 missions:
     - m-2026-12-27-026
@@ -1169,7 +1169,7 @@ sources:
             line: 113
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/enable/pipelinetable.go
-      blob: 2d0c3b95cde89966f9015fffccb0288b7cd89a09
+      blob: fdca9dec64faa9b38fae13cb07da59445254abaf
       ranges:
         - start: 1
           end: 1
@@ -2297,23 +2297,23 @@ sources:
           evidence:
             commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
             path: internal/enable/pipelinetable.go
-            line: 100
+            line: 103
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 142
           end: 142
           candidates: []
           evidence:
-            commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable.go
-            line: 101
+            line: 142
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 143
           end: 143
           candidates: []
           evidence:
-            commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable.go
-            line: 102
+            line: 143
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 144
           end: 144
@@ -2321,15 +2321,15 @@ sources:
           evidence:
             commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
             path: internal/enable/pipelinetable.go
-            line: 103
+            line: 106
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 145
           end: 145
           candidates: []
           evidence:
-            commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
+            commit: a0d4e6cb3f0089aa1d4dd7b706a218918372b051
             path: internal/enable/pipelinetable.go
-            line: 104
+            line: 148
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 146
           end: 146
@@ -2337,21 +2337,21 @@ sources:
           evidence:
             commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
             path: internal/enable/pipelinetable.go
-            line: 105
+            line: 108
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 147
           end: 147
           candidates: []
           evidence:
-            commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable.go
-            line: 106
+            line: 147
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 148
           end: 148
           candidates: []
           evidence:
-            commit: a0d4e6cb3f0089aa1d4dd7b706a218918372b051
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable.go
             line: 148
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -2359,9 +2359,9 @@ sources:
           end: 149
           candidates: []
           evidence:
-            commit: 957353ef7a1a377988e4dc9c5db0236aecf3c126
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable.go
-            line: 108
+            line: 149
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 150
           end: 150
@@ -2700,7 +2700,7 @@ sources:
             line: 183
           unknown: branch trailers do not establish one selected mission/delegation tuple
     - path: internal/enable/pipelinetable_errors_test.go
-      blob: 093551672113e89086327500380fe4fd2a4b1f97
+      blob: 43a55eac67a89ca159ba9e5b2d5433d7a5a0f64f
       ranges:
         - start: 1
           end: 1
@@ -3018,7 +3018,7 @@ sources:
           end: 40
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 40
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3026,7 +3026,7 @@ sources:
           end: 41
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 41
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3034,7 +3034,7 @@ sources:
           end: 42
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 42
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3042,7 +3042,7 @@ sources:
           end: 43
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 43
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3050,7 +3050,7 @@ sources:
           end: 44
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 44
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3058,7 +3058,7 @@ sources:
           end: 45
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 45
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3066,7 +3066,7 @@ sources:
           end: 46
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 46
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3074,7 +3074,7 @@ sources:
           end: 47
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 47
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3082,7 +3082,7 @@ sources:
           end: 48
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 48
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3090,7 +3090,7 @@ sources:
           end: 49
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 49
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3098,7 +3098,7 @@ sources:
           end: 50
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 50
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3106,7 +3106,7 @@ sources:
           end: 51
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 51
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3114,7 +3114,7 @@ sources:
           end: 52
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 52
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3122,7 +3122,7 @@ sources:
           end: 53
           candidates: []
           evidence:
-            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            commit: 93d94969f7ecee8a36064c28f7d437cc43447da2
             path: internal/enable/pipelinetable_errors_test.go
             line: 53
           unknown: branch trailers do not establish one selected mission/delegation tuple
@@ -3132,7 +3132,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 54
+            line: 40
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 55
           end: 55
@@ -3140,7 +3140,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 55
+            line: 41
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 56
           end: 56
@@ -3148,7 +3148,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 56
+            line: 42
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 57
           end: 57
@@ -3156,7 +3156,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 57
+            line: 43
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 58
           end: 58
@@ -3164,7 +3164,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 58
+            line: 44
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 59
           end: 59
@@ -3172,7 +3172,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 59
+            line: 45
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 60
           end: 60
@@ -3180,7 +3180,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 60
+            line: 46
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 61
           end: 61
@@ -3188,7 +3188,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 61
+            line: 47
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 62
           end: 62
@@ -3196,7 +3196,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 62
+            line: 48
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 63
           end: 63
@@ -3204,7 +3204,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 63
+            line: 49
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 64
           end: 64
@@ -3212,7 +3212,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 64
+            line: 50
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 65
           end: 65
@@ -3220,7 +3220,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 65
+            line: 51
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 66
           end: 66
@@ -3228,7 +3228,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 66
+            line: 52
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 67
           end: 67
@@ -3236,7 +3236,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 67
+            line: 53
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 68
           end: 68
@@ -3244,7 +3244,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 68
+            line: 54
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 69
           end: 69
@@ -3252,7 +3252,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 69
+            line: 55
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 70
           end: 70
@@ -3260,7 +3260,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 70
+            line: 56
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 71
           end: 71
@@ -3268,7 +3268,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 71
+            line: 57
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 72
           end: 72
@@ -3276,7 +3276,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 72
+            line: 58
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 73
           end: 73
@@ -3284,7 +3284,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 73
+            line: 59
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 74
           end: 74
@@ -3292,7 +3292,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 74
+            line: 60
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 75
           end: 75
@@ -3300,7 +3300,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 75
+            line: 61
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 76
           end: 76
@@ -3308,7 +3308,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 76
+            line: 62
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 77
           end: 77
@@ -3316,7 +3316,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 77
+            line: 63
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 78
           end: 78
@@ -3324,7 +3324,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 78
+            line: 64
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 79
           end: 79
@@ -3332,7 +3332,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 79
+            line: 65
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 80
           end: 80
@@ -3340,7 +3340,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 80
+            line: 66
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 81
           end: 81
@@ -3348,7 +3348,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 81
+            line: 67
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 82
           end: 82
@@ -3356,7 +3356,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 82
+            line: 68
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 83
           end: 83
@@ -3364,7 +3364,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 83
+            line: 69
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 84
           end: 84
@@ -3372,7 +3372,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 84
+            line: 70
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 85
           end: 85
@@ -3380,7 +3380,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 85
+            line: 71
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 86
           end: 86
@@ -3388,7 +3388,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 86
+            line: 72
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 87
           end: 87
@@ -3396,7 +3396,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 87
+            line: 73
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 88
           end: 88
@@ -3404,7 +3404,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 88
+            line: 74
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 89
           end: 89
@@ -3412,7 +3412,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 89
+            line: 75
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 90
           end: 90
@@ -3420,7 +3420,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 90
+            line: 76
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 91
           end: 91
@@ -3428,7 +3428,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 91
+            line: 77
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 92
           end: 92
@@ -3436,7 +3436,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 92
+            line: 78
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 93
           end: 93
@@ -3444,7 +3444,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 93
+            line: 79
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 94
           end: 94
@@ -3452,7 +3452,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 94
+            line: 80
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 95
           end: 95
@@ -3460,7 +3460,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 95
+            line: 81
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 96
           end: 96
@@ -3468,7 +3468,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 96
+            line: 82
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 97
           end: 97
@@ -3476,7 +3476,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 97
+            line: 83
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 98
           end: 98
@@ -3484,7 +3484,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 98
+            line: 84
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 99
           end: 99
@@ -3492,7 +3492,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 99
+            line: 85
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 100
           end: 100
@@ -3500,7 +3500,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 100
+            line: 86
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 101
           end: 101
@@ -3508,7 +3508,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 101
+            line: 87
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 102
           end: 102
@@ -3516,7 +3516,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 102
+            line: 88
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 103
           end: 103
@@ -3524,7 +3524,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 103
+            line: 89
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 104
           end: 104
@@ -3532,7 +3532,7 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 104
+            line: 90
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 105
           end: 105
@@ -3540,10 +3540,122 @@ sources:
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
             path: internal/enable/pipelinetable_errors_test.go
-            line: 105
+            line: 91
           unknown: branch trailers do not establish one selected mission/delegation tuple
         - start: 106
           end: 106
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
+            path: internal/enable/pipelinetable_errors_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
           candidates: []
           evidence:
             commit: 16314bf7a26c8b734e4803e3402244a8826fb9e2
