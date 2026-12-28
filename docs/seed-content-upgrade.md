@@ -3,8 +3,11 @@
 ## Problem
 
 `ethos seed` deploys embedded library content (roles, talents,
-personalities, writing-styles, archetypes, pipelines, bundles, skills,
-READMEs) to `~/.punt-labs/ethos/` and `~/.claude/skills/`. On a fresh
+personalities, writing-styles, bundles, bundle skills, review agents,
+READMEs) to `~/.punt-labs/ethos/`, `~/.claude/skills/` and the repository's
+`.claude/agents/`. It writes no mission types and no pipeline templates: the
+binary carries them, and a name is looked up in the repository, then the
+active bundle, then the binary, then `~/.punt-labs/ethos/`. On a fresh
 machine every file is new and gets written. On a machine that already has
 the content, seed refuses to touch anything that exists.
 
@@ -14,9 +17,7 @@ skipped and returns without writing (`internal/seed/seed.go`). The command
 then prints `skipped (exists):` for each (`cmd/ethos/seed.go`'s
 `printSeedResult`). A confirmed live run: re-installing 4.6.0 deployed only
 genuinely-new files and printed "skipped (exists)" for 111 existing ones.
-(This section describes the problem as it stood before this design; a
-2026-09-19 amendment carves one narrow, provably-safe exception into this
-guard — see "2026-09-19 ruling" below.)
+(This section describes the problem as it stood before this design.)
 
 The consequence: **a released improvement to a shipped file never reaches a
 returning user.** If 4.7.0 ships a stronger `concise-quantified` writing
@@ -40,13 +41,7 @@ machines exist, migrations are clutter and debt for no reason, and the five
 affected computers will be brought current by hand. So the software carries
 **zero pre-feature reasoning**: the existing no-clobber skip stays exactly as
 it is today for any file the manifest does not yet track, and the new
-upgrade behavior activates only once a file has a manifest entry. (A
-2026-09-19 amendment, below, adds one narrow exception to the untracked
-no-clobber skip itself, scoped to the archetypes category only — a
-strictly additive schema-gap repair — but otherwise this ruling stands
-exactly as written: no other pre-feature migration, no other
-untracked-file upgrade path, and no exception at all for any other
-category.)
+upgrade behavior activates only once a file has a manifest entry.
 
 ## Scope: seed manages library content, never user identities
 
@@ -59,11 +54,10 @@ these categories:
 | Talents | `sidecar/talents/*.md` | `<dest>/talents/` | `seedFS` |
 | Personalities | `sidecar/personalities/*.md` | `<dest>/personalities/` | `seedFS` |
 | Writing-styles | `sidecar/writing-styles/*.md` | `<dest>/writing-styles/` | `seedFS` |
-| Archetypes | `sidecar/archetypes/*.yaml` | `<dest>/archetypes/` | `seedFS` |
-| Pipelines | `sidecar/pipelines/*.yaml` | `<dest>/pipelines/` | `seedFS` |
-| Skills | `sidecar/skills/*/SKILL.md` | `<skillsRoot>/*/` | `seedFile` |
 | READMEs | `sidecar/**/README.md` | `<dest>/**/` | `seedReadmes` |
 | Bundles | `sidecar/bundles/**` | `<dest>/bundles/<name>/` | `seedBundles` |
+| Bundle skills | the active bundle's `skills/*/SKILL.md` | `<skillsRoot>/*/` | `seedBundleSkills` |
+| Review agents | `sidecar/agents/*.md` | `<repo>/.claude/agents/` | `seedAgents` |
 
 (Deployed-via names function calls, not line numbers — every prior draft
 of this table pinned exact `seed.go` line numbers, which drifted stale
@@ -77,7 +71,13 @@ Bundle-internal identities land in the read-only bundle layer
 (`<dest>/bundles/<name>/…`, DES-051), which is library content shipped as
 part of a bundle, not a user's own identity.
 
-**This design touches only the nine library categories above.** The
+Seed also removes files an earlier release wrote and this one no longer
+does: mission types, pipeline templates and flat copies of plugin skills.
+It removes a file only when the manifest tracks it and its content still
+matches the recorded hash (`retireFile`), and prints
+`removed (no longer seeded):` for each.
+
+**This design touches only the library content above.** The
 upgrade machinery must never write, read-for-decision, or hash anything
 under `~/.punt-labs/ethos/identities/`. Setup owns that tree.
 
@@ -102,9 +102,7 @@ something newer; otherwise, if the file differs from `mf`, it is a proven
 user edit and is skipped. For an **untracked** file the behavior is exactly
 today's no-clobber guard — deploy if absent, otherwise skip — with one
 addition: a file that already equals `cur` is recorded so it enters the
-tracked set for free. (A 2026-09-19 amendment adds a second, narrower
-addition for the untracked case — see "Spelled out" immediately below and
-the full "2026-09-19 ruling" section later in this document.)
+tracked set for free.
 
 Spelled out:
 
@@ -115,24 +113,12 @@ Spelled out:
   `cur`).
 - tracked, `local != mf` → **user edit** → **skip + warn** (`--force`
   remedy).
-- untracked, `local != cur`, **dest is an archetype** and the diff is
-  purely additive (shipped content adds top-level keys the file lacks
-  entirely, with no conflicting shared value and no local-only key) →
-  **repair**: append the missing keys, byte-preserving the file's existing
-  lines. Not recorded (2026-09-19 ruling, see below).
-- untracked, `local != cur`, any other diff, OR any diff at all outside
-  the archetypes category → **skip** (today's no-clobber, unchanged). No
+- untracked, `local != cur` → **skip** (today's no-clobber, unchanged). No
   legacy lookup, no upgrade, no backup, no entry recorded.
 
 The last line is the whole treatment of a pre-feature file carrying a
-genuine edit, and of every untracked file in every non-archetype category
-regardless of content shape: leave it exactly as today's code leaves it.
-There is still no *general* bootstrap-upgrade branch in the software — the
-one narrow exception, added after this design shipped, is the archetype-
-only additive schema-gap repair immediately above; see "2026-09-19 ruling"
-below for why it is scoped to one category, and note that the "Rejected
-alternatives" section's bootstrap-upgrade rejection still holds for every
-other untracked diff, in archetypes or any other category.
+genuine edit: leave it exactly as today's code leaves it. There is no
+bootstrap-upgrade branch in the software.
 
 ### Bringing the existing machines current
 
@@ -204,18 +190,13 @@ has an entry, not merely that the manifest file exists.
 | absent | deploy `cur`; record `cur` | deploy `cur`; record `cur` |
 | `== cur` | unchanged (no write) | unchanged (no write); record `cur` (adopt) |
 | `!= cur`, `== mf` | **upgrade** → write `cur`; record `cur` | n/a (`mf` undefined) |
-| `!= cur`, `!= mf` | **skip + warn** (user edit; `--force` remedy) | **skip** (today's no-clobber; no record) — unless dest is an archetype and the diff is purely additive, next row |
-| `!= cur`, additive schema gap, **archetypes only** | n/a — a tracked file's diff is a proven edit; this branch exists only where no `mf` exists to prove one | **repair** → append the shipped content's missing top-level keys verbatim, byte-preserving every existing line; **not recorded** (2026-09-19 ruling, below). Every non-archetype category — roles, talents, personalities, writing-styles, pipelines, bundle-scoped identities — takes the plain no-clobber skip above instead, regardless of content shape. |
+| `!= cur`, `!= mf` | **skip + warn** (user edit; `--force` remedy) | **skip** (today's no-clobber; no record) |
 | zero-byte file | repair → write `cur`; record `cur` | repair → write `cur`; record `cur` |
 
 The `untracked, != cur` cell is today's no-clobber skip (`decide`'s
-`!tracked` case, `internal/seed/seed.go`), left untouched for every diff
-in every category EXCEPT one: an archetype whose diff is purely additive —
-this is where the five pre-feature machines, any archetype carrying a
-genuine edit, and every untracked file in every OTHER category land until
-the operator's one-time `--force`. The additive-schema-gap row below it is
-the one place, for the one category, this no-clobber skip does not apply;
-see "2026-09-19 ruling" for why it is scoped that narrowly.
+`!tracked` case, `internal/seed/seed.go`). This is where the five
+pre-feature machines and any untracked file carrying a genuine edit land
+until the operator's one-time `--force`.
 
 The zero-byte row preserves the current partial-write repair
 (`classifyExisting`'s zero-byte case, `internal/seed/seed.go`): a
@@ -231,84 +212,10 @@ a user edit.
 > one category and this one diff shape; every other untracked diff, in
 > archetypes or any other category, keeps the no-clobber skip.
 
-**Why this design's original no-clobber-for-untracked ruling did not
-anticipate this case.** v4.19.0 added `require_delegated_worker: true` to
-the shipped `implement.yaml`/`test.yaml` archetypes — a genuine improvement
-to a shipped file — but those archetypes had been deployed by a release
-that predates the seed manifest, so they are untracked forever under this
-design's original rule (no bootstrap branch, no per-file migration). The
-new `require_delegated_worker` doctor guard then FAILed on every upgrader,
-and its own printed remedy, "run `ethos seed`", was a no-op: `ethos seed`
-re-runs the exact untracked no-clobber skip that put the file in this state
-to begin with. The five-pre-feature-machines assumption in the original
-"Rejected alternatives" bootstrap-upgrade rejection held for the general
-case (arbitrary shipped-content differences on an untracked file), but a
-released schema addition to an archetype is not arbitrary: it is
-detectable, verifiable, and safe to apply without touching a single byte
-the user might have written, because it only ever ADDS keys the file
-provably lacks.
-
-**What makes it safe where a general bootstrap-upgrade would not be.** The
-repair (`additiveMerge`, `internal/seed/additive.go`) requires every
-top-level key the file has to also exist in the shipped content with an
-equal decoded value — any local-only key or any conflicting shared value
-aborts the repair and falls through to the ordinary skip, unchanged from
-this design's original ruling. Only when the shipped content's key set is
-a strict superset, with total agreement on every shared key, does it append
-the missing keys' exact shipped lines. A post-merge step re-decodes the
-result and requires it match the shipped content's own decoded value before
-trusting it — see `internal/seed/additive.go`'s doc comments for two real
-failure shapes this caught during development: a front-matter Markdown file
-(the frontmatter is not the whole file — appending past its boundary
-corrupted user prose) and a flow-style mapping (its line-based key
-boundaries collapse). A general "upgrade an untracked file to `cur`"
-branch — the alternative this design rejected — has no such proof
-available; it cannot tell an unmodified-by-luck file from a hand-edited
-one, which is exactly why that branch stays rejected for every diff shape
-except this one narrow, provably-safe one.
-
-**Why "provably additive" content shape is not enough on its own — the
-category gate.** additiveMerge's checks prove a file's DIFF is additive;
-they cannot prove the file's ABSENCE of a key was unintentional. A role or
-pipeline missing a shipped top-level key could just as easily be an
-operator who deliberately deleted it — additiveMerge has no way to
-distinguish "never touched this" from "removed this on purpose," and
-silently re-adding a deletion the operator meant is exactly the kind of
-surprise this design exists to prevent. Archetypes are different by the
-operator's own framing ("no one hand-edits our files; only our releases
-rev them") and by the concrete evidence of GH #525 itself — the two stale
-archetypes were provably deployment artifacts, not edits. So the repair
-path is gated by CATEGORY as well as by content shape (`internal/seed/
-seed.go`'s `repairCandidate` bool, threaded from each `seedFS` call site
-through `place`/`classifyExisting`/`decide` to `repairAdditive`) — only
-the archetypes `seedFS` call passes it true. A role or pipeline with the
-exact same additive-looking diff still takes the plain no-clobber skip,
-content shape notwithstanding.
-
-**Why the repair declines a symlinked destination.** `repairAdditive`
-`Lstat`s dest before touching it: `os.Stat` (used elsewhere for reading
-content and for mode preservation) follows a symlink to its target, but
-the write path's `os.Rename` operates on dest's own path — renaming a
-regular file over a symlink destroys the link itself, not the file it
-pointed to. A symlinked archetype declines the same way a never-was-a-
-candidate file does (no `SkipReasons` entry): this is not a case
-additiveMerge could ever reason about safely, so it never gets the chance
-to try.
-
-**Why the repair is not recorded.** See `repairAdditive`'s doc comment
-(`internal/seed/seed.go`) for the full reasoning: the post-merge check is a
-`reflect.DeepEqual` on decoded Go values, which is blind to comment
-placement, key order, and formatting. Recording the repair's hash would
-make the very next seed run see the repaired file as "tracked but differs
-from `cur`" and re-marshal it to the canonical shipped layout on that next
-run — discarding the exact formatting this repair went out of its way to
-preserve, just one run later. Leaving it untracked means a later seed
-re-evaluates it fresh, finds every shipped key already present with a
-matching value, and reports `skipped (exists; beyond additive repair: all
-shipped keys present; local formatting preserved)` on every subsequent
-run — a reason worded to read as benign rather than as an unexplained
-problem, since by construction it can only ever mean the repair already
-succeeded. The file's bytes are never touched again.
+Superseded 2026-12-28 (PL-2714): the binary carries the mission types, so
+seed writes none and the additive repair is removed. A field added to a
+shipped type takes effect with the new binary, and a copy of a shipped type
+under `~/.punt-labs/ethos/` no longer replaces it.
 
 ### `--force` under the new model
 
@@ -340,41 +247,23 @@ the CLI standard: aligned, lowercase, actionable.
 The `Result` struct (`internal/seed/seed.go`) gains an `Updated` category
 and keeps `Skipped` with its existing meaning (a no-clobber skip of an
 untracked file), plus an `Edited` category for a tracked file that differs
-from `mf`. The 2026-09-19 additive-repair ruling above added two more
-fields: `RepairedFields` is deliberately its own bucket rather than folded
-into `Repaired`, because the two repairs mean different things to an
-operator (a zero-byte file was truly empty; an additive repair means real,
-byte-preserved content just gained a field) and, per that ruling, are
-never recorded in the manifest the same way — `Repaired` files are;
-`RepairedFields` files are not. `SkipReasons` explains a `Skipped` entry
-that `additiveMerge` actually evaluated and declined, keyed by the same
-path `Skipped` carries — a Markdown talent, personality, writing-style,
-or README, and now a front-matter agent/skill `.md` too (the single-
-document gate makes it, like any other Markdown file, never a repair
-candidate), gets NO `SkipReasons` entry at all: annotating every
-ordinary no-clobber skip with a YAML-shaped explanation would be noise
-about a comparison that was never meaningful (Bugbot finding, PR #526).
-An entry exists only when the file WAS a plausible candidate — a
-single-document YAML mapping, same as the shipped content — and
-something specific about it (a conflicting value, a local-only key, or
-the benign post-repair steady state) made the repair decline:
+from `mf` and a `Retired` category for the files seed removed:
 
 ```go
 type Result struct {
-    Deployed       []string // new files written (were absent)
-    Updated        []string // tracked files upgraded to this release
-    Unchanged      []string // already at this release's content
-    Skipped        []string // untracked, differs from cur — today's no-clobber
-    Edited         []string // tracked and locally edited — differs from mf
-    Repaired       []string // zero-byte partials overwritten; recorded
-    RepairedFields []string // untracked additive schema-gap repair; NOT recorded
-    SkipReasons    map[string]string // dest -> why additiveMerge declined, for a Skipped entry
-    Errors         []string
+    Deployed  []string // new files written (were absent)
+    Updated   []string // tracked files upgraded to this release
+    Unchanged []string // already at this release's content
+    Skipped   []string // untracked, differs from cur — today's no-clobber
+    Edited    []string // tracked and locally edited — differs from mf
+    Repaired  []string // zero-byte partials overwritten; recorded
+    Errors    []string
+    Retired   []string // no longer seeded; removed while unedited
 }
 ```
 
 Keeping `Skipped` unchanged means no existing consumer of that field breaks;
-the new tracked-edit case gets its own field and label.
+the tracked-edit case gets its own field and label.
 
 Command output (`cmd/ethos/seed.go`), one line per file, then a summary:
 
@@ -383,26 +272,22 @@ Command output (`cmd/ethos/seed.go`), one line per file, then a summary:
   updated:   writing-styles/concise-quantified.md
   unchanged: roles/architect.yaml
   skipped (exists): talents/go.md
-  skipped (exists; beyond additive repair: conflicting value for key "allow_empty_write_set"): archetypes/design.yaml
   skipped (local edit): personalities/principal-engineer.md
   repaired (was empty): talents/engineering.md
-  repaired (missing fields added): archetypes/implement.yaml
+  removed (no longer seeded): archetypes/implement.yaml
 
-Seeded 4 files: 1 new, 1 updated, 2 repaired, 1 unchanged, 2 skipped, 1 local edit(s)
+Seeded 3 files: 1 new, 1 updated, 1 repaired, 1 unchanged, 1 skipped, 1 local edit(s)
+1 removed
 1 file(s) look locally edited; re-run 'ethos seed --force' to overwrite them.
 ```
 
 ("Seeded N files" counts only what was actually written this run —
-deployed + updated + repaired (both kinds) — not every line above; the
-unchanged/skipped/edited files were not touched.)
+deployed + updated + repaired — not every line above; the
+unchanged/skipped/edited files were not written.)
 
 The remedy line prints only when `len(Edited) > 0` — a plain no-clobber
-`Skipped` file (with or without a `SkipReasons` entry) prints no remedy of
-its own, since `--force` is not the fix for most skip shapes (it would
-also clobber the additive-repair case unnecessarily; a genuinely
-conflicting file needs a hand-edit or deletion, named directly in the skip
-reason, not a blanket `--force`). `updated` is the line that proves the
-feature works: it did not exist under the old model.
+`Skipped` file prints no remedy of its own. `updated` is the line that
+proves the feature works: it did not exist under the old model.
 
 ## Tests
 
@@ -426,28 +311,10 @@ feature works: it did not exist under the old model.
   and both gain a manifest entry equal to `cur` — the one-time-migration
   path the operator runs by hand.
 
-### Additive-repair tests (2026-09-19 addition, GH #525)
-
-Added alongside the ruling above, in `internal/seed/additive_test.go`:
-
-- **Stale archetype gets repaired.** The real embedded `implement.yaml`
-  with `require_delegated_worker` stripped — the exact upgrader shape —
-  merges to the stale file's bytes plus that one field appended.
-- **User-edited file stays skipped, with a reason.** A conflicting shared
-  value, and a local-only key, both decline with a specific reason instead
-  of a bare skip; a second seed run leaves the bytes untouched and does not
-  add a manifest entry.
-- **Front-matter Markdown declines.** The critical-fix repro: a seeded
-  agent/skill `.md` with YAML front matter followed by a body is two YAML
-  documents, and must decline rather than treat the first document as the
-  whole file.
-- **Flow-style mapping declines.** Every key on one line defeats the
-  line-based key-boundary logic; the post-merge verification step (decode
-  the result, require it match the shipped content's own decoded value)
-  is what actually catches this one.
-- **A second seed run after a repair leaves the file untouched.** Pins the
-  not-recorded ruling: the repaired file is reported as an ordinary skip
-  on the next run, never re-repaired and never canonicalized.
+- **Retired content.** `TestSeedNoLongerWritesTypesOrTemplates`
+  (`internal/seed/unseeded_test.go`): seed writes no mission types or
+  templates, removes the unedited copies an earlier seed wrote, and keeps
+  edited and user-written files.
 
 ## Dogfood plan (clean machine, ship v1 → install → ship v2 → re-seed)
 
@@ -497,17 +364,7 @@ This runs entirely from the built binary against a scratch `HOME` — the
   machines, a migration branch is clutter and debt, and the five affected
   computers are hand-cleaned with a one-time `--force`. The software keeps
   today's no-clobber skip for untracked files and carries zero pre-feature
-  reasoning. **This rejection still holds for every untracked diff except
-  one narrow, later-added exception, scoped to one category** (2026-09-19,
-  GH #525): an **archetype** whose diff is a strictly additive schema
-  gap — the shipped content only ever adds keys the file provably lacks,
-  verified before and after the write — is repaired in place. Every other
-  category (roles, talents, personalities, writing-styles, pipelines,
-  bundle-scoped identities) keeps this rejection's original no-clobber
-  skip regardless of content shape, because additiveMerge can prove a
-  diff is additive but not that an absent key was never deliberately
-  removed — see "Why 'provably additive' content shape is not enough on
-  its own" in the "2026-09-19 ruling" section above.
+  reasoning.
 - **A legacy hash catalog + history-walking generator.** An earlier draft
   embedded a frozen catalog of every pre-feature shipped hash, generated by
   walking git tags and hashing the sidecar at each. Rejected: fragile
@@ -562,7 +419,7 @@ This runs entirely from the built binary against a scratch `HOME` — the
 > ### Problem
 >
 > `ethos seed` deploys embedded library content (roles, talents,
-> personalities, writing-styles, archetypes, pipelines, bundles, skills,
+> personalities, writing-styles, bundles, bundle skills, review agents,
 > READMEs — never user identities, which `ethos setup` owns). Its
 > no-clobber guard skips any existing non-empty file (`decide`'s
 > `!tracked` case, `internal/seed/seed.go`; printed via
@@ -579,8 +436,7 @@ This runs entirely from the built binary against a scratch `HOME` — the
 > Make plain seed **upgrade tracked shipped files and preserve proven user
 > edits**, decided by content hash. New behavior activates only for a file
 > the manifest already tracks; an untracked file keeps today's no-clobber
-> skip (amended 2026-09-19 with one narrow exception — see the "Decision"
-> bullet below and the full ruling in `docs/seed-content-upgrade.md`).
+> skip.
 >
 > - **Current shipped hash (`cur`)** is computed at runtime from the
 >   embedded bytes — no build step, no drift.
@@ -591,14 +447,8 @@ This runs entirely from the built binary against a scratch `HOME` — the
 >   (record if untracked, to adopt). Tracked and `local == mf` and
 >   `cur != mf` → upgrade + record. Tracked and `local != mf` → skip + warn
 >   (user edit; `--force` remedy). **Untracked and `local != cur` → today's
->   no-clobber skip, unchanged** (amended 2026-09-19, GH #525: EXCEPT for an
->   **archetype** whose diff is a strictly additive schema gap — shipped
->   content adds keys the file lacks entirely, with no conflicting shared
->   value and no local-only key — which is now repaired in place and left
->   unrecorded; every non-archetype category keeps the unamended rule
->   regardless of content shape; see the ruling in
->   `docs/seed-content-upgrade.md`). Zero-byte partials are repaired to
->   `cur` regardless.
+>   no-clobber skip, unchanged.** Zero-byte partials are repaired to `cur`
+>   regardless.
 > - **No pre-feature migration in the software.** The five existing machines
 >   are hand-cleaned once with `ethos seed --force`, which overwrites to
 >   `cur` and records every entry; thereafter they auto-upgrade.
@@ -617,12 +467,7 @@ This runs entirely from the built binary against a scratch `HOME` — the
 > - **No pre-feature migration** (operator). Few machines; a migration
 >   branch is clutter and debt. The software keeps the existing no-clobber
 >   skip for untracked files; the affected computers are hand-cleaned with a
->   one-time `--force`. (Amended 2026-09-19, GH #525: an **archetype**
->   whose diff is a strictly additive schema gap is now a narrow,
->   provably-safe exception to this no-clobber skip — see
->   `docs/seed-content-upgrade.md`'s "2026-09-19 ruling" section. Every
->   other untracked diff, in archetypes or any other category, is still
->   governed by this ruling unchanged.)
+>   one-time `--force`.
 > - **Content hash, not mtime or in-band version stamps.** mtimes are
 >   unreliable across clone/tar/package managers; stamps pollute content and
 >   are forgeable by an edit that keeps the stamp.
