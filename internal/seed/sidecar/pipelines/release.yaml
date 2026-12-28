@@ -38,8 +38,8 @@ stages:
       - "{target}"
     context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Read the ruling in the result of the decide mission of this run (ethos mission results <id>). If the ruling is hold, publish nothing and say so. Otherwise commit the notes in {target} for release {feature} through a reviewed pull request and merge it, then tag and publish by the repository's release procedure. Then install the published artifact and run it."
     success_criteria:
-      - "the tag and the release link are in the mission result"
-      - "the published artifact was installed and its output recorded"
+      - "the tag and the release link are in the mission result, or the result says the ruling was hold and nothing was published"
+      - "the published artifact was installed and its output recorded, unless nothing was published"
   - name: tracker
     archetype: tracker
     description: "Close the released issues"

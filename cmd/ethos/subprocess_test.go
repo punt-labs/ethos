@@ -143,6 +143,11 @@ func runCLI(t *testing.T, se *cliSubprocessEnv, args ...string) (stdout, stderr 
 	cmd := exec.Command(ethosBinary, args...)
 	if se != nil {
 		cmd.Dir = se.repo
+		if cmd.Dir == "" {
+			// No repo named: run in an empty one, never in the repository
+			// these tests live in, whose own store would leak into the result.
+			cmd.Dir = isolatedRepo(t)
+		}
 		cmd.Env = withForcedNotUnderClaudeCode(se.env)
 	}
 
