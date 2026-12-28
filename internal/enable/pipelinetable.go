@@ -15,7 +15,6 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
-	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
 // The guide's generated section lies between these two lines. The embedded
@@ -144,7 +143,7 @@ type PipelineRow struct {
 // PipelineRows returns one row per pipeline with a when line, sorted by name,
 // from the repository's .punt-labs/ethos, the active bundle, the built-in
 // templates and the global root. An empty root is skipped. A template that
-// cannot be read, or whose name: differs from its file name, is an error.
+// cannot be read is an error.
 func PipelineRows(repo, bundleRoot, global string) ([]PipelineRow, error) {
 	store := mission.NewPipelineStoreWithBundle(repo, bundleRoot, global)
 
@@ -155,16 +154,9 @@ func PipelineRows(repo, bundleRoot, global string) ([]PipelineRow, error) {
 	slices.Sort(names)
 	rows := []PipelineRow{}
 	for _, name := range names {
-		file := pipelineFile(name, repo, bundleRoot, global)
 		p, err := store.Load(name)
 		if err != nil {
 			return nil, err
-		}
-		// start finds a template by its file name and list prints its
-		// name: line, so the two must agree, with or without a row. Load
-		// holds name: to a slug, which also keeps the row whole.
-		if p.Name != name {
-			return nil, fmt.Errorf("%s: name %q differs from the file name; make them match", file, p.Name)
 		}
 		if p.When == "" {
 			continue
@@ -172,33 +164,6 @@ func PipelineRows(repo, bundleRoot, global string) ([]PipelineRow, error) {
 		rows = append(rows, PipelineRow{When: p.When, Pipeline: name})
 	}
 	return rows, nil
-}
-
-// pipelineFile names what the store reads for name: the repository's file,
-// else the bundle's, else the built-in template, else the machine's.
-func pipelineFile(name, repo, bundleRoot, global string) string {
-	in := func(root string) string {
-		if root == "" {
-			return ""
-		}
-		file := filepath.Join(root, "pipelines", name+".yaml")
-		if _, err := os.Lstat(file); err != nil {
-			return ""
-		}
-		return file
-	}
-	for _, root := range []string{repo, bundleRoot} {
-		if file := in(root); file != "" {
-			return file
-		}
-	}
-	if _, err := fs.Stat(sidecar.Pipelines, "pipelines/"+name+".yaml"); err == nil {
-		return "built-in template " + name + ".yaml"
-	}
-	if file := in(global); file != "" {
-		return file
-	}
-	return name + ".yaml"
 }
 
 // cellEscaper keeps a when line inside its table cell and keeps it from

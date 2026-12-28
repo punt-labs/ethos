@@ -14,6 +14,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1538,26 +1539,19 @@ stages:
     archetype: implement
 `
 
-// A file name only has to be safe to join onto the directory. Files that
-// loaded before the name check existed, such as quick_fix.yaml, must load.
-func TestPipelineStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
+// A file name that is not a slug is still looked up, so the refusal states
+// the rule the file breaks instead of calling the name unsafe or missing.
+func TestPipelineStore_RefusesAFileNameThatIsNotASlugByTheNameRule(t *testing.T) {
 	global := t.TempDir()
 	writePipelineFile(t, global, "quick_fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
-	writePipelineFile(t, global, "my_pipe", fmt.Sprintf(underscoredPipelineYAML, "my-pipe"))
 	s := NewPipelineStore("", global)
 
-	for _, file := range []string{"quick_fix", "my_pipe"} {
-		p, err := s.Load(file)
-		if err != nil {
-			t.Fatalf("Load(%q): %v", file, err)
-		}
-		if p.Name == "" {
-			t.Errorf("Load(%q): empty pipeline name", file)
-		}
-		if !exists(t, s, file) {
-			t.Errorf("Exists(%q) = false for a file that loads", file)
-		}
-	}
+	_, err := s.Load("quick_fix")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "rename the file to quick-fix.yaml")
+	assert.NotErrorIs(t, err, ErrInvalidName)
+	assert.NotErrorIs(t, err, ErrPipelineNotFound)
+	assert.True(t, exists(t, s, "quick_fix"))
 }
 
 // A refused name is its own error: reporting "not found" for a file that
@@ -1613,7 +1607,7 @@ func TestPipelineStore_Builtins(t *testing.T) {
 // Whatever List prints, Load must be able to show.
 func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 	global := t.TempDir()
-	writePipelineFile(t, global, "quick_fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
+	writePipelineFile(t, global, "quick-fix", fmt.Sprintf(underscoredPipelineYAML, "quick-fix"))
 	writePipelineFile(t, global, ".hidden", fmt.Sprintf(underscoredPipelineYAML, "hidden"))
 	writePipelineFile(t, global, "plain", fmt.Sprintf(underscoredPipelineYAML, "plain"))
 	s := NewPipelineStore("", global)
@@ -1623,7 +1617,7 @@ func TestPipelineStore_ListNamesAllLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(names) != 2 {
-		t.Fatalf("List() = %v, want quick_fix and plain only", names)
+		t.Fatalf("List() = %v, want quick-fix and plain only", names)
 	}
 	for _, n := range names {
 		if _, err := s.Load(n); err != nil {

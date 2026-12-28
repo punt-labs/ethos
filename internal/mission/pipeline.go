@@ -204,7 +204,8 @@ func loadPipeline(dir, name string) (*Pipeline, error) {
 }
 
 // parsePipeline parses the template file name.yaml, and validates that the
-// pipeline name is slug-safe and that stage names are unique within it.
+// pipeline name is slug-safe and matches the file name, and that stage names
+// are unique within it.
 func parsePipeline(name string, data []byte) (*Pipeline, error) {
 	var pl Pipeline
 	if err := yaml.Unmarshal(data, &pl); err != nil {
@@ -221,6 +222,11 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 	pl.EndsWith = strings.Join(strings.Fields(pl.EndsWith), " ")
 	if !pipelineIDPattern.MatchString(pl.Name) {
 		return nil, fmt.Errorf("pipeline %q (file %s): name is not a valid slug: must match ^[a-z0-9][a-z0-9-]*$", pl.Name, name+".yaml")
+	}
+	// A template is found by its file name and listed by its name: line, so
+	// the two must agree. This is the only place that compares them.
+	if pl.Name != name {
+		return nil, fmt.Errorf("name %q differs from the file name; make them match (rename the file to %s.yaml)", pl.Name, pl.Name)
 	}
 	if len(pl.Stages) == 0 {
 		return nil, fmt.Errorf("pipeline %q: stages list is empty", pl.Name)

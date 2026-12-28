@@ -57,3 +57,33 @@ func TestCLI_PipelineListFailsOnATemplateItCannotRead(t *testing.T) {
 	assert.Contains(t, stderr, broken)
 	assert.Contains(t, stderr, empty)
 }
+
+// A template whose name: differs from its file name is refused the same way
+// everywhere: list would print a name show and start cannot find.
+func TestCLI_PipelineNameMustMatchTheFileName(t *testing.T) {
+	se := pipelineTopEnv(t)
+	path := writeRepoPipeline(t, se, "My_Flow.yaml",
+		"name: my-flow\nwhen: Never\nstages:\n  - name: only\n    archetype: implement\n")
+	want := path + `: name "my-flow" differs from the file name; make them match (rename the file to my-flow.yaml)`
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "list")
+	assert.Equal(t, 1, code, "list: %s", stderr)
+	assert.NotContains(t, stdout, "my-flow")
+	assert.Contains(t, stdout, "silent")
+	assert.Contains(t, stderr, want)
+
+	stdout, stderr, code = runCLI(t, se, "pipeline", "list", "--json")
+	assert.Equal(t, 1, code, "list --json: %s", stderr)
+	assert.NotContains(t, listedNames(t, stdout), "my-flow")
+	assert.Contains(t, stderr, want)
+
+	for _, args := range [][]string{
+		{"pipeline", "show", "My_Flow"},
+		{"pipeline", "start", "My_Flow", "--leader", "claude", "--dry-run"},
+		{"pipeline", "pick"},
+	} {
+		stdout, stderr, code = runCLI(t, se, args...)
+		assert.Equal(t, 1, code, "%v: %s", args, stdout)
+		assert.Contains(t, stderr, want, "%v", args)
+	}
+}

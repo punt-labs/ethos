@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,7 +29,7 @@ func TestStoresReadTheMachineLayerOnlyWhenTheRepositoryAllowsIt(t *testing.T) {
 			ethos := filepath.Join(repo, ".punt-labs", "ethos")
 			require.NoError(t, os.MkdirAll(ethos, 0o700))
 			require.NoError(t, os.WriteFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"), []byte(tc.config), 0o600))
-			writePipelineFile(t, global, "machine-only", standardPipelineYAML)
+			writePipelineFile(t, global, "machine-only", strings.Replace(standardPipelineYAML, "name: standard", "name: machine-only", 1))
 			writeArchetypeFile(t, global, "machine-type", "name: machine-type\n")
 
 			ps := NewPipelineStore(ethos, global)

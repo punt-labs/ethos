@@ -61,21 +61,6 @@ func TestProjectGuideFromFailsWhenTheLayerCannotBeListed(t *testing.T) {
 	assert.Contains(t, err.Error(), "pipeline table")
 }
 
-// pipelineFile names the layer the store reads: repository, bundle, built-in,
-// then machine, skipping the empty ones.
-func TestPipelineFile(t *testing.T) {
-	bundleRoot, machine := t.TempDir(), t.TempDir()
-	writePipeline(t, machine, "mine", "")
-	writePipeline(t, machine, "build", "")
-
-	assert.Equal(t, filepath.Join(machine, "pipelines", "mine.yaml"), pipelineFile("mine", "", bundleRoot, machine))
-	assert.Equal(t, "built-in template build.yaml", pipelineFile("build", "", bundleRoot, machine))
-	assert.Equal(t, "missing.yaml", pipelineFile("missing", "", bundleRoot, machine))
-
-	writePipeline(t, bundleRoot, "build", "")
-	assert.Equal(t, filepath.Join(bundleRoot, "pipelines", "build.yaml"), pipelineFile("build", "", bundleRoot, machine))
-}
-
 // A guide without both table markers, in order, is returned unchanged.
 func TestFillTableLeavesAGuideWithoutMarkersAlone(t *testing.T) {
 	for name, guide := range map[string]string{
