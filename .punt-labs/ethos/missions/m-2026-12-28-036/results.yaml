@@ -1,0 +1,124 @@
+results:
+    - mission: m-2026-12-28-036
+      round: 1
+      created_at: "2026-12-28T17:08:53Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 1
+          removed: 1
+        - path: CHANGELOG.md
+          added: 9
+          removed: 0
+        - path: TESTING.md
+          added: 2
+          removed: 1
+        - path: cmd/ethos/pipeline.go
+          added: 32
+          removed: 20
+        - path: cmd/ethos/pipeline_list_errors_test.go
+          added: 111
+          removed: 0
+        - path: cmd/ethos/pipeline_top_test.go
+          added: 25
+          removed: 20
+        - path: cmd/ethos/subprocess_registry_test.go
+          added: 84
+          removed: 0
+        - path: docs/enable-disable.md
+          added: 1
+          removed: 1
+        - path: internal/enable/guide/CLAUDE.md
+          added: 1
+          removed: 1
+        - path: internal/enable/pipelinetable.go
+          added: 1
+          removed: 36
+        - path: internal/enable/pipelinetable_errors_test.go
+          added: 0
+          removed: 15
+        - path: internal/hook/format_output.go
+          added: 23
+          removed: 12
+        - path: internal/mcp/pipeline_files_test.go
+          added: 83
+          removed: 0
+        - path: internal/mcp/pipeline_strict_test.go
+          added: 6
+          removed: 1
+        - path: internal/mcp/pipeline_tools.go
+          added: 15
+          removed: 5
+        - path: internal/mission/archetype.go
+          added: 8
+          removed: 33
+        - path: internal/mission/archetype_test.go
+          added: 3
+          removed: 3
+        - path: internal/mission/layerfiles_test.go
+          added: 81
+          removed: 0
+        - path: internal/mission/layers.go
+          added: 68
+          removed: 0
+        - path: internal/mission/pipeline.go
+          added: 19
+          removed: 35
+        - path: internal/mission/pipeline_test.go
+          added: 19
+          removed: 21
+        - path: internal/mission/repoonly_test.go
+          added: 2
+          removed: 1
+        - path: internal/mission/validate.go
+          added: 3
+          removed: 3
+        - path: tests/e2e/fixtures/ethos-self/.punt-labs/ethos/CLAUDE.md
+          added: 2
+          removed: 2
+        - path: tests/go-subprocess-tests.txt
+          added: 47
+          removed: 30
+      evidence:
+        - name: 'A before: TestCLI_PipelineListFailsOnATemplateItCannotRead expected exit 1, got 0 for list and list --json'
+          status: pass
+        - name: 'B before: list printed my-flow with exit 0, show My_Flow printed the template; CLI and MCP NameMustMatch tests failed'
+          status: pass
+        - name: 'C before: List returned no error for local.yml and .hidden.yaml; show local said pipeline not found; Load(build) with build.yml answered with the built-in'
+          status: pass
+        - name: 'D before: unknown method "bogus" named no valid method'
+          status: pass
+        - name: 'E before: TestSubprocessRegistryNamesExistingTests failed naming the stale entries'
+          status: pass
+        - name: 'F: old help test passed with broken examples in list and pick help; new test failed on both, then passed with them removed'
+          status: pass
+        - name: 'G: with a scratch stale formatter entry, TestFormatters_CoverEveryRegisteredMethod failed on "stale"; passes without it'
+          status: pass
+        - name: 'go test -count=1 ./cmd/... ./internal/... started at e2d7cc6b: all packages pass except internal/autorepair TestRepairFixturePassBudget (quarantine incomplete on the second pass), a time-budget test run under full load'
+          status: fail
+        - name: 'rerun alone at 0a02d224: go test -count=1 ./internal/autorepair ./internal/mission pass; the branch changes nothing in internal/autorepair'
+          status: pass
+        - name: go vet ./... and GOOS=windows go vet ./... report nothing
+          status: pass
+        - name: 'go run ./cmd/validate-content: all checks passed, guide embed sync PASS'
+          status: pass
+        - name: 'built binary in a fresh repo and HOME: broken.yaml, My_Flow.yaml and local.yml each give exit 1 for list, list --json, pick and show, naming the file'
+          status: pass
+      prose: |
+        Commits: 96bee6e4 A, d08c666f B, 1655c715 C, 53d96e78 D, f4446ce4 G,
+        07a6dce6 E, 42f1f7d8 F, e2d7cc6b H and CHANGELOG, 0a02d224 the B ruling.
+        B changes behaviour beyond the finding's example: a template file whose name
+        has capitals or underscores no longer loads under another name:, because
+        name: must be a slug. The error says what to rename it to. Two
+        internal/mission tests that asserted the old loading were rewritten.
+        C: the mission-type lister had the same silent skip and is fixed. A .yml
+        pipeline is also refused by Load, so a build.yml cannot silently start the
+        built-in build. Mission-type Load is unchanged.
+        E: the check is a Go test in cmd/ethos; it parses test files and takes under
+        a second. 30 stale entries removed, 47 added. Child processes were found by
+        tracing execve with strace, for tests this branch added or renamed and for
+        replacements of stale entries; other unlisted tests were not traced.
+        TestPipelineFile went with the function it tested.
+        Not run: make check and golangci-lint.
