@@ -1,0 +1,36 @@
+mission_id: m-2026-12-27-026
+status: closed
+type: implement
+created_at: "2026-12-27T22:10:14Z"
+updated_at: "2026-12-28T00:01:40Z"
+closed_at: "2026-12-28T00:01:40Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T22:10:14Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2681
+write_set:
+    - internal/enable/
+    - .punt-labs/ethos/CLAUDE.md
+    - plugin/skills/mission/SKILL.md
+    - internal/mission/lint.go
+    - internal/mission/lint_test.go
+    - tests/e2e/fixtures/
+success_criteria:
+    - ethos enable writes a pipeline selection table into the deposited guide from the when lines of the pipelines the repo resolves, so a repo's own pipeline appears
+    - No pipeline template name is hard-coded in the deposited guide, the mission skill's step 0 or the lint selector
+    - Each behaviour has a test that failed first
+    - 'Enable stays byte-stable: a second run changes nothing'
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Unit 2 of wave 1 (PL-2681), joined to the templates run so the two do not block each other. Worktree <repo>/.claude/worktrees/w1-select, branch feat/pipeline-selection-table. The templates unit (worker bwk, another worktree) owns the rest of internal/mission and internal/seed: edit only lint.go and lint_test.go there.'
+pipeline: quick-2026-12-27-82492b
