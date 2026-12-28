@@ -166,7 +166,7 @@ fi
 # Try downloading pre-built binary first (atomic: temp file then mv)
 if [ "$INSTALLED" = "0" ] && [ -n "$OS" ] && [ -n "$ARCH" ] && command -v curl >/dev/null 2>&1; then
   TMPBIN="$(mktemp "${INSTALL_DIR}/${BINARY}.tmp.XXXXXX")"
-  if curl -fsSL -o "$TMPBIN" "$DOWNLOAD_URL"; then
+  if curl --proto '=https' --proto-redir '=https' -fsSL -o "$TMPBIN" "$DOWNLOAD_URL"; then
     chmod +x "$TMPBIN"
     mv "$TMPBIN" "${INSTALL_DIR}/${BINARY}"
     INSTALLED=1
