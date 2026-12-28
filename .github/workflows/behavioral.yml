@@ -47,7 +47,11 @@ jobs:
           node-version: 22
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: |
+          npm install -g --ignore-scripts "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+        env:
+          CLAUDE_CODE_VERSION: "2.1.358"
 
       - name: Run behavioral tests
         env:

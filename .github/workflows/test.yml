@@ -603,7 +603,7 @@ jobs:
           # regex below matches two or three dot-separated components, same
           # as go.mod's own `go 1.26` vs `go 1.26.3` directive syntax.
           release_workflow_url="https://raw.githubusercontent.com/golangci/golangci-lint/$pinned/.github/workflows/release.yml"
-          expected_go=$(curl -sSfL "$release_workflow_url" | grep -E '^[[:space:]]*GO_VERSION:' | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+          expected_go=$(curl --proto '=https' --proto-redir '=https' -sSfL "$release_workflow_url" | grep -E '^[[:space:]]*GO_VERSION:' | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
           if [ -z "$expected_go" ]; then
             echo "could not find a GO_VERSION in $release_workflow_url -- golangci-lint's release workflow may have renamed, restructured, or reformatted this field (expected something like '1.26' or '1.27.0')" >&2
             exit 1
@@ -658,10 +658,14 @@ jobs:
           python-version: '3.13'
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: |
+          npm install -g --ignore-scripts "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+        env:
+          CLAUDE_CODE_VERSION: "2.1.358"
 
       - name: Sync tests/e2e
-        run: uv sync --project tests/e2e
+        run: uv sync --project tests/e2e --locked --no-build
 
       - name: Run L4 E2E smoke scenarios
         run: make test-e2e-smoke
@@ -681,7 +685,7 @@ jobs:
       # regardless of how it exited.
       - name: Redact secrets before upload
         if: failure()
-        run: uv run --project tests/e2e python -m e2e.redact .tmp/e2e .tmp/e2e-captures
+        run: uv run --locked --no-build --project tests/e2e python -m e2e.redact .tmp/e2e .tmp/e2e-captures
 
       - name: Upload E2E artifacts on failure
         if: failure()
@@ -718,10 +722,14 @@ jobs:
           python-version: '3.13'
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: |
+          npm install -g --ignore-scripts "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+        env:
+          CLAUDE_CODE_VERSION: "2.1.358"
 
       - name: Sync tests/e2e
-        run: uv sync --project tests/e2e
+        run: uv sync --project tests/e2e --locked --no-build
 
       - name: Run L4 E2E full sweep
         run: make test-e2e
@@ -741,7 +749,7 @@ jobs:
       # regardless of how it exited.
       - name: Redact secrets before upload
         if: always()
-        run: uv run --project tests/e2e python -m e2e.redact .tmp/e2e .tmp/e2e-captures
+        run: uv run --locked --no-build --project tests/e2e python -m e2e.redact .tmp/e2e .tmp/e2e-captures
 
       - name: Upload E2E artifacts
         if: always()
