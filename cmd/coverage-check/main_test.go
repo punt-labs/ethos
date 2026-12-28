@@ -148,6 +148,24 @@ func TestRemovedPackageKeepsOverallRule(t *testing.T) {
 	}
 }
 
+// A path outside the module is an error: after a major version bump every base
+// package would otherwise read as removed.
+func TestProfilePathOutsideModuleFails(t *testing.T) {
+	good := profile([3]any{"internal/a/a.go", 10, true})
+	bad := strings.Replace(good, "/v4/", "/v3/", 1)
+	for _, tc := range []struct{ name, head, base, want string }{
+		{"head", bad, good, "head profile"},
+		{"merge base", good, bad, "base profile"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out := compare(t, tc.head, tc.base, false)
+			if code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "ethos/v3/internal/a/a.go is outside module") {
+				t.Fatalf("exit %d, want %q; output:\n%s", code, tc.want, out)
+			}
+		})
+	}
+}
+
 func TestAutorepairFloorWithoutBase(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "internal/autorepair")

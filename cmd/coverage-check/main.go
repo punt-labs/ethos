@@ -66,9 +66,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coverage-check: head profile: %v\n", err)
 		return 1
 	}
+	pkgs, overall, err := head.tallies()
+	if err != nil {
+		fmt.Fprintf(stderr, "coverage-check: head profile: %v\n", err)
+		return 1
+	}
 	autorepairHasTests := hasTestFiles(filepath.Join(*root, autorepairPkg))
 	if *floorOnly {
-		pkgs, _ := head.tallies()
 		var failures []string
 		if failure := autorepairFailure(pkgs, autorepairHasTests); failure != "" {
 			failures = append(failures, failure)
@@ -84,16 +88,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "coverage-check: coverage modes differ: head %s, merge base %s\n", head.mode, base.mode)
 		return 1
 	}
-	return check(stdout, head, base, *root, autorepairHasTests)
+	basePkgs, baseOverall, err := base.tallies()
+	if err != nil {
+		fmt.Fprintf(stderr, "coverage-check: base profile: %v\n", err)
+		return 1
+	}
+	return check(stdout, figures{pkgs, overall}, figures{basePkgs, baseOverall}, *root, autorepairHasTests)
 }
 
 // check compares head with its merge base and reports the failures. A package
 // that only the merge base measured is a failure unless removed reports that
 // the head tree at root no longer has it. Its statements stay in the merge
 // base's overall figure either way.
-func check(out io.Writer, head, base coverProfile, root string, autorepairHasTests bool) int {
-	pkgs, overall := head.tallies()
-	basePkgs, baseOverall := base.tallies()
+func check(out io.Writer, head, base figures, root string, autorepairHasTests bool) int {
+	pkgs, overall := head.pkgs, head.overall
+	basePkgs, baseOverall := base.pkgs, base.overall
 	names := make([]string, 0, len(pkgs)+len(basePkgs))
 	for p := range pkgs {
 		names = append(names, p)
@@ -191,11 +200,25 @@ func reportFailures(out io.Writer, failures []string) int {
 	return 0
 }
 
-func (p coverProfile) tallies() (map[string]tally, tally) {
+// figures is one profile's statement counts, by package and in total.
+type figures struct {
+	pkgs    map[string]tally
+	overall tally
+}
+
+// tallies counts the statements of each package, named relative to the module
+// root. A block outside modulePrefix is an error: the two profiles could not be
+// matched by package.
+func (p coverProfile) tallies() (map[string]tally, tally, error) {
 	pkgs := map[string]tally{}
 	var overall tally
 	for key, b := range p.blocks {
-		pkg := path.Dir(strings.TrimPrefix(key[:strings.LastIndexByte(key, ':')], modulePrefix))
+		file := key[:strings.LastIndexByte(key, ':')]
+		rel, ok := strings.CutPrefix(file, modulePrefix)
+		if !ok {
+			return nil, tally{}, fmt.Errorf("%s is outside module %s", file, strings.TrimSuffix(modulePrefix, "/"))
+		}
+		pkg := path.Dir(rel)
 		t := pkgs[pkg]
 		t.stmts += b.stmts
 		overall.stmts += b.stmts
@@ -205,7 +228,7 @@ func (p coverProfile) tallies() (map[string]tally, tally) {
 		}
 		pkgs[pkg] = t
 	}
-	return pkgs, overall
+	return pkgs, overall, nil
 }
 
 func hasTestFiles(dir string) bool {
