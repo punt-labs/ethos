@@ -314,9 +314,9 @@ func TestStore_LoadCorrections_SurfacesEventLogWarnings(t *testing.T) {
 	assert.Empty(t, warnings, "shared corrections do not depend on optional legacy events")
 }
 
-// TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice asserts
+// Test_correctionsFromEvents_DerivesFromAlreadyLoadedSlice asserts
 // correctionsFromEvents rebuilds a correction's fields from its event.
-func TestCorrectionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
+func Test_correctionsFromEvents_DerivesFromAlreadyLoadedSlice(t *testing.T) {
 	s, c := closedMission(t, "m-2026-08-22-108")
 
 	require.NoError(t, s.Correct(c.MissionID, Correction{
