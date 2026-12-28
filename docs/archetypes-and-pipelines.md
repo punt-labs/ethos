@@ -110,7 +110,12 @@ and the first file found wins:
 
 The machine store supplies only names the binary does not ship. To change a
 shipped type or template, put a file of that name in the repository or in a
-bundle. Under `resolution: repo-only` the machine store is not read.
+bundle. A name that differs from a shipped one only in letter case is not
+read from the machine store either. Under `resolution: repo-only` the machine
+store is not read.
+
+`ethos seed` does not write mission types or templates. It removes the copies
+an earlier seed wrote and nobody edited.
 
 ### Declaring an archetype
 

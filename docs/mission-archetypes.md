@@ -275,10 +275,15 @@ talents (`talents/<slug>.md`), and roles (`roles/<name>.yaml`) --
 filesystem discovery via a layered store, searched in the order under
 Storage Layout.
 
-Name uniqueness is enforced at load time: if two files at the same
-scope have the same `name`, ethos reports an error. Repo-local
-and bundle files intentionally override built-in ones with the same name
-(that is not a collision -- it is the override mechanism).
+A type is found by its file name. A repository or bundle file overrides
+the built-in type of that name.
+
+### Retired types
+
+`audit`, `design`, `orchestrate`, `report` and `test` are retired. Their
+definitions stay built in, so a stored mission of one of these types still
+loads by its rules. A new mission of a retired type is refused, unless the
+repository or the active bundle holds a file for it.
 
 ## Per-Archetype Validation
 
