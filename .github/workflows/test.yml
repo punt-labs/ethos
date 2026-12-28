@@ -659,7 +659,7 @@ jobs:
 
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts @anthropic-ai/claude-code@latest
+          npm install -g --ignore-scripts @anthropic-ai/claude-code@latest # NOSONAR: CI tests the latest release on purpose (PL-2758)
           node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
 
       - name: Sync tests/e2e
@@ -721,7 +721,7 @@ jobs:
 
       - name: Install Claude Code
         run: |
-          npm install -g --ignore-scripts @anthropic-ai/claude-code@latest
+          npm install -g --ignore-scripts @anthropic-ai/claude-code@latest # NOSONAR: CI tests the latest release on purpose (PL-2758)
           node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
 
       - name: Sync tests/e2e
