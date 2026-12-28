@@ -7,17 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The pipeline templates and mission types ethos ships are built into the
-  binary and need no `ethos seed`. They are looked up in the repository, then
-  the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
-  `~/.punt-labs/ethos/` no longer replaces a shipped name, including one an
-  earlier seed wrote: to change a shipped template or type, put a file of
-  that name in the repository or a bundle. Mission types are now also read
-  from the active bundle. Under `resolution: repo-only`,
-  `~/.punt-labs/ethos/` is not read for either. (PL-2714)
-
 ### Added
 
 - A pipeline template may carry `when`, the situation it fits, and
@@ -63,6 +52,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The pipeline templates and mission types ethos ships are built into the
+  binary and need no `ethos seed`. They are looked up in the repository, then
+  the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
+  `~/.punt-labs/ethos/` no longer replaces a shipped name, including one an
+  earlier seed wrote: to change a shipped template or type, put a file of
+  that name in the repository or a bundle. Mission types are now also read
+  from the active bundle. Under `resolution: repo-only`,
+  `~/.punt-labs/ethos/` is not read for either. (PL-2714)
 - The MCP server's startup instructions no longer name any template. They
   point at the `pipeline` tool, which lists the templates the repository
   has. (PL-2680)
