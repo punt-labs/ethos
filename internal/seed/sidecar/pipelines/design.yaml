@@ -39,8 +39,8 @@ stages:
       - "{target}"
     context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Read the ruling in the result of the decide mission of this run (ethos mission results <id>) and the critique in .tmp/{feature}/critique.md for {feature}. Apply the ruling and the accepted findings to {target}, and record the status, the person and the date in it. If the ruling is stop or reject, change nothing and say so. If it is revise, do not start: the leader repeats the earlier stages. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
-      - "the document states its status, who ruled and when"
-      - "each accepted finding is applied"
+      - "the document states its status, who ruled and when, or the result says the ruling was stop or reject and nothing was changed"
+      - "each accepted finding is applied, unless the ruling was stop or reject"
   - name: land
     archetype: git
     description: "Commit and merge the approved design"
