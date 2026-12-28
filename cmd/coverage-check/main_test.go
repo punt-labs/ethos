@@ -117,6 +117,39 @@ func TestMissingPackageInProfileFails(t *testing.T) {
 	}
 }
 
+// cannotTell is the failure for a package path that cannot be inspected.
+const cannotTell = "internal/gone: measured at merge base but absent from head profile (cannot tell whether it was removed: "
+
+func unreadableDir(t *testing.T, root string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory of any mode")
+	}
+	dir := filepath.Join(root, "internal/gone")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func danglingLink(t *testing.T, root string) {
+	t.Helper()
+	dir := filepath.Join(root, "internal")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "nowhere"), filepath.Join(dir, "gone")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestAbsentPackage covers a package measured at the merge base and missing from
 // the head profile: the head tree decides whether it was removed.
 func TestAbsentPackage(t *testing.T) {
@@ -126,15 +159,18 @@ func TestAbsentPackage(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files []string // created under -root beside go.mod
+		setup func(t *testing.T, root string)
 		want  string
 		fail  bool
 	}{
-		{"directory deleted", nil, "removed", false},
-		{"only other files left", []string{"internal/gone/README.md"}, "removed", false},
-		{"only a subpackage left", []string{"internal/gone/sub/a.go"}, "removed", false},
-		{"source left", []string{"internal/gone/a.go"}, "internal/gone: measured at merge base but absent", true},
-		{"test file left", []string{"internal/gone/a_test.go"}, "internal/gone: measured at merge base but absent", true},
-		{"unreadable directory", []string{"internal/gone"}, "internal/gone: measured at merge base but absent", true},
+		{name: "directory deleted", want: "removed"},
+		{name: "only other files left", files: []string{"internal/gone/README.md"}, want: "removed"},
+		{name: "only a subpackage left", files: []string{"internal/gone/sub/a.go"}, want: "removed"},
+		{name: "source left", files: []string{"internal/gone/a.go"}, want: "internal/gone: measured at merge base but absent", fail: true},
+		{name: "test file left", files: []string{"internal/gone/a_test.go"}, want: "internal/gone: measured at merge base but absent", fail: true},
+		{name: "package path is a file", files: []string{"internal/gone"}, want: cannotTell, fail: true},
+		{name: "directory without permission", setup: unreadableDir, want: cannotTell, fail: true},
+		{name: "dangling symlink", setup: danglingLink, want: cannotTell, fail: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := moduleRoot(t)
@@ -146,6 +182,9 @@ func TestAbsentPackage(t *testing.T) {
 				if err := os.WriteFile(file, nil, 0o600); err != nil {
 					t.Fatal(err)
 				}
+			}
+			if tc.setup != nil {
+				tc.setup(t, root)
 			}
 			code, out := compareIn(t, root, head, base)
 			if (code != 0) != tc.fail || !strings.Contains(out, tc.want) {

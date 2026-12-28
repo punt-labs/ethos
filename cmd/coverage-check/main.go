@@ -181,10 +181,14 @@ func check(out io.Writer, head, base figures, root string, autorepairHasTests bo
 // gone from that tree: the directory does not exist or holds no .go files.
 // Subdirectories are other packages and do not count.
 func removed(root, pkg string) (bool, error) {
-	entries, err := os.ReadDir(filepath.Join(root, pkg))
-	if errors.Is(err, os.ErrNotExist) {
+	dir := filepath.Join(root, pkg)
+	// Lstat, not ReadDir, decides absence: a dangling symlink is present.
+	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
 		return true, nil
+	} else if err != nil {
+		return false, err
 	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return false, err
 	}
