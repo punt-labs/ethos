@@ -90,7 +90,7 @@ func checkSetupSync(repoRoot string) result {
 //
 // ethosRoot is the store's record tree and repoBundle the active bundle's
 // directory when the repo carries it, else empty: the two places a
-// project-scope table takes its templates from.
+// project-scope table takes templates from besides the built-in ones.
 func checkGuideSync(repoRoot, ethosRoot, repoBundle string) result {
 	label := "enable: CLAUDE.md guide embed sync"
 	path := filepath.Join(repoRoot, ".punt-labs", "ethos", "CLAUDE.md")
@@ -98,14 +98,14 @@ func checkGuideSync(repoRoot, ethosRoot, repoBundle string) result {
 	if err != nil {
 		return fail(label, fmt.Sprintf("reading %s: %v", path, err))
 	}
-	// The deposit is the embedded guide plus one table row per pipeline
-	// template this repo carries, so it is compared with a fresh render.
+	// The deposit is the embedded guide with a table row per built-in, repo
+	// and bundle pipeline template, so it is compared with a fresh render.
 	want, err := enable.ProjectGuideFrom(ethosRoot, repoBundle)
 	if err != nil {
 		return fail(label, fmt.Sprintf("rendering the guide from %s: %v", ethosRoot, err))
 	}
 	if !bytes.Equal(onDisk, want) {
-		return fail(label, ".punt-labs/ethos/CLAUDE.md and the project-scope guide have drifted — the file must equal internal/enable/guide/CLAUDE.md plus one table row per pipeline template this repo carries")
+		return fail(label, ".punt-labs/ethos/CLAUDE.md and the project-scope guide have drifted — the file must equal internal/enable/guide/CLAUDE.md with its table filled from the built-in pipeline templates and those of this repo and its bundle")
 	}
 	return pass(label)
 }
