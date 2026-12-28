@@ -64,3 +64,59 @@ func TestMissionUnderAnOverriddenTypeIsReadBack(t *testing.T) {
 		})
 	}
 }
+
+// A mission whose type allows an empty write set is publishable, whether the
+// type is built in or the repository's own version of one.
+func TestMissionWithEmptyWriteSetIsPublished(t *testing.T) {
+	tests := []struct {
+		name     string
+		typ      string
+		override string
+	}{
+		{name: "built-in type", typ: "git"},
+		{name: "repository override", typ: "review", override: "name: review\nallow_empty_write_set: true\nbudget_default:\n  rounds: 1\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			se := setupCLISubprocessEnv(t)
+			seedEvaluator(t, filepath.Join(se.home, ".punt-labs", "ethos"))
+			write := func(rel, body string) {
+				path := filepath.Join(se.repo, rel)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+				require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+			}
+			if tt.override != "" {
+				write(".punt-labs/ethos/archetypes/"+tt.typ+".yaml", tt.override)
+			}
+			publicationGitCLI(t, se, "config", "user.name", "Fixture")
+			publicationGitCLI(t, se, "config", "user.email", "fixture@example.invalid")
+			write("source.txt", "base\n")
+			publicationGitCLI(t, se, "add", "source.txt")
+			publicationGitCLI(t, se, "commit", "-m", "base")
+			base := publicationGitCLI(t, se, "rev-parse", "HEAD")
+
+			write("contract.yaml", "type: "+tt.typ+"\nleader: claude\nworker: bwk\ncontext: publish\n"+
+				"evaluator:\n  handle: djb\nwrite_set: []\n"+
+				"success_criteria:\n  - done\nbudget:\n  rounds: 1\n")
+			stdout, stderr, code := runCLI(t, se, "mission", "create", "--file", "contract.yaml", "--json")
+			require.Equal(t, 0, code, "create: %s%s", stdout, stderr)
+			var created struct {
+				ID string `json:"mission_id"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(stdout), &created))
+			require.NotEmpty(t, created.ID, "create: %s", stdout)
+
+			write("result.yaml", "mission: "+created.ID+"\nround: 1\nauthor: bwk\n"+
+				"verdict: pass\nconfidence: 1\nfiles_changed: []\n"+
+				"evidence:\n  - name: check\n    status: pass\n")
+			stdout, stderr, code = runCLI(t, se, "mission", "result", created.ID, "--file", "result.yaml")
+			require.Equal(t, 0, code, "result: %s%s", stdout, stderr)
+			stdout, stderr, code = runCLI(t, se, "mission", "close", created.ID)
+			require.Equal(t, 0, code, "close: %s%s", stdout, stderr)
+
+			stdout, stderr, code = runCLI(t, se, "mission", "publish", created.ID, "--base", base)
+			require.Equal(t, 0, code, "publish: %s%s", stdout, stderr)
+			assert.Contains(t, stdout, "Actual index installed: true")
+		})
+	}
+}

@@ -112,6 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copied into the new one (whose values win a shared key) before the old copy
   is deleted. Invalid legacy keys and unions over the namespace key limit leave
   both copies in place and are reported, never named or printed.
+- `ethos mission publish` accepts a mission with an empty write set when its
+  type allows one. It refused every such mission. (PL-2714)
 
 ## [5.6.0] - 2026-12-25
 

@@ -702,13 +702,6 @@ func linkInstall(dest string, data []byte, policies ...layout.Policy) error {
 // complete one — never a partial file at dest. The new file gets mode
 // 0644, the default for every seed-managed file.
 func atomicWrite(dest string, data []byte, policies ...layout.Policy) error {
-	return atomicWriteMode(dest, data, 0o644, policies...)
-}
-
-// atomicWriteMode is atomicWrite with an explicit mode for the new file,
-// for the one caller (repairAdditive) that must not silently overwrite
-// dest's existing permissions with the 0644 default — see its call site.
-func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...layout.Policy) error {
 	tmp, err := createTemp(dest, policies...)
 	if err != nil {
 		return err
@@ -720,7 +713,7 @@ func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...lay
 		return err
 	}
 	if len(policies) > 0 {
-		if err := tmp.Chmod(mode); err != nil {
+		if err := tmp.Chmod(0o644); err != nil {
 			tmp.Close()
 			return err
 		}
@@ -732,7 +725,7 @@ func atomicWriteMode(dest string, data []byte, mode os.FileMode, policies ...lay
 		return err
 	}
 	if len(policies) == 0 {
-		if err := os.Chmod(tmpPath, mode); err != nil {
+		if err := os.Chmod(tmpPath, 0o644); err != nil {
 			return err
 		}
 	}
