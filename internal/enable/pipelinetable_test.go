@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -42,7 +43,14 @@ func withoutBuiltins(t *testing.T, table string) string {
 
 // Every shipped template has a row with no template installed anywhere.
 func TestPipelineTableListsTheBuiltins(t *testing.T) {
-	assert.Len(t, tableNames(string(builtinGuide(t))), 12)
+	entries, err := sidecar.Pipelines.ReadDir("pipelines")
+	require.NoError(t, err)
+	var shipped []string
+	for _, e := range entries {
+		shipped = append(shipped, strings.TrimSuffix(e.Name(), ".yaml"))
+	}
+	require.NotEmpty(t, shipped)
+	assert.ElementsMatch(t, shipped, tableNames(string(builtinGuide(t))))
 }
 
 // builtEthos builds the CLI once per test into a temporary directory.

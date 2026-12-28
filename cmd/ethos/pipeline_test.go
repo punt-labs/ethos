@@ -10,10 +10,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1175,9 +1177,10 @@ func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
 	require.NoError(t, err)
 	var entries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	require.Len(t, entries, 14)
+	builtin := len(shippedTemplates(t))
+	require.Len(t, entries, builtin+2)
 	// guided and plain are the machine's own, listed after the built-in ones.
-	guided, plain := entries[12], entries[13]
+	guided, plain := entries[builtin], entries[builtin+1]
 	require.Equal(t, "guided", guided["name"])
 	require.Equal(t, "plain", plain["name"])
 	assert.Equal(t, "A bug whose cause is known", guided["when"])
@@ -1223,15 +1226,33 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 		Name string `json:"name"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &list))
-	assert.Len(t, list, 12)
+	var listed []string
+	for _, p := range list {
+		listed = append(listed, p.Name)
+	}
+	require.Equal(t, shippedTemplates(t), listed)
 
-	_, stderr, code = runCLI(t, se, "mission", "pipeline", "show", "build")
-	assert.Equal(t, 0, code, stderr)
+	for _, name := range listed {
+		_, stderr, code = runCLI(t, se, "mission", "pipeline", "show", name)
+		assert.Equal(t, 0, code, "show %s: %s", name, stderr)
+		_, stderr, code = runCLI(t, se, "mission", "pipeline", "instantiate", name, "--dry-run",
+			"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
+			"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
+		assert.Equal(t, 0, code, "instantiate %s: %s", name, stderr)
+	}
+}
 
-	_, stderr, code = runCLI(t, se, "mission", "pipeline", "instantiate", "build", "--dry-run",
-		"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
-		"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
-	assert.Equal(t, 0, code, stderr)
+// shippedTemplates names the templates built into the binary.
+func shippedTemplates(t *testing.T) []string {
+	t.Helper()
+	entries, err := sidecar.Pipelines.ReadDir("pipelines")
+	require.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), ".yaml"))
+	}
+	require.NotEmpty(t, names)
+	return names
 }
 
 // In a repo-only repository a template or mission type that only the machine

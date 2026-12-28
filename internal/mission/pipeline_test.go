@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
+
+	"github.com/stretchr/testify/require"
 )
 
 func writePipelineFile(t *testing.T, dir, name, content string) {
@@ -1450,9 +1452,10 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(names) != 12 {
-		t.Fatalf("got %d built-in pipelines, want 12: %v", len(names), names)
-	}
+	shipped, err := shippedPipelines()
+	require.NoError(t, err)
+	require.NotEmpty(t, shipped)
+	require.Equal(t, shipped, names, "seeded content lists more or less than the binary ships")
 	// A file and a directory target are equally good to every stage.
 	targets := []string{"internal/foo/", "internal/foo", "internal/foo/foo.go"}
 	for _, name := range names {
@@ -1593,9 +1596,10 @@ func TestPipelineStore_Builtins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 12 {
-		t.Fatalf("List() = %v, want the twelve built-in templates", names)
-	}
+	shipped, err := shippedPipelines()
+	require.NoError(t, err)
+	require.NotEmpty(t, shipped)
+	require.Equal(t, shipped, names)
 	for _, n := range names {
 		if !exists(t, s, n) {
 			t.Errorf("Exists(%q) = false", n)

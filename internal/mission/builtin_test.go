@@ -3,8 +3,10 @@ package mission
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -12,6 +14,14 @@ import (
 // Load answers for the types compiled into the binary, so Exists and List
 // must too: a host that never ran seed still creates missions of them.
 func TestArchetypeStoreExistsAndListIncludeBuiltins(t *testing.T) {
+	shipped, err := shippedArchetypes()
+	require.NoError(t, err)
+	current := slices.DeleteFunc(slices.Clone(shipped), retired)
+	require.NotEmpty(t, current)
+	for _, n := range sidecar.RetiredArchetypes {
+		require.Contains(t, shipped, n, "a retired type has no built-in file for stored missions")
+	}
+
 	global := t.TempDir()
 	writeArchetypeFile(t, global, "implement", "name: implement\n")
 	writeArchetypeFile(t, global, "mine", "name: mine\n")
@@ -21,9 +31,9 @@ func TestArchetypeStoreExistsAndListIncludeBuiltins(t *testing.T) {
 		store *ArchetypeStore
 		want  []string
 	}{
-		{name: "no layers", store: NewArchetypeStore("", ""), want: []string{"git", "implement"}},
-		{name: "empty layers", store: NewArchetypeStore(t.TempDir(), t.TempDir()), want: []string{"git", "implement"}},
-		{name: "machine layer", store: NewArchetypeStore("", global), want: []string{"git", "implement", "mine"}},
+		{name: "no layers", store: NewArchetypeStore("", ""), want: current},
+		{name: "empty layers", store: NewArchetypeStore(t.TempDir(), t.TempDir()), want: current},
+		{name: "machine layer", store: NewArchetypeStore("", global), want: append(slices.Clone(current), "mine")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,7 +51,7 @@ func TestArchetypeStoreExistsAndListIncludeBuiltins(t *testing.T) {
 			assert.False(t, exists(t, tc.store, "no-such-type"))
 			// A retired type stays compiled in so stored missions load; it
 			// is not offered to new ones.
-			for _, n := range []string{"audit", "design", "orchestrate", "report", "test"} {
+			for _, n := range sidecar.RetiredArchetypes {
 				assert.False(t, exists(t, tc.store, n), "Exists(%q)", n)
 				assert.Zero(t, seen[n], "List holds retired %q", n)
 				_, err := tc.store.Load(n)
@@ -140,4 +150,23 @@ func TestExistsReportsAStatFailure(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "archetypes"), nil, 0o600))
 	_, err := NewArchetypeStore("", root).Exists("mine")
 	assert.ErrorContains(t, err, "looking for mine.yaml")
+}
+
+// Every stage of every shipped template is of a type a new mission may use.
+func TestShippedTemplatesUseCurrentBuiltInTypes(t *testing.T) {
+	templates, err := shippedPipelines()
+	require.NoError(t, err)
+	require.NotEmpty(t, templates)
+	types, err := shippedArchetypes()
+	require.NoError(t, err)
+
+	s := NewPipelineStore("", "")
+	for _, name := range templates {
+		p, err := s.Load(name)
+		require.NoError(t, err, name)
+		for _, stage := range p.Stages {
+			assert.Contains(t, types, stage.Archetype, "%s stage %s", name, stage.Name)
+			assert.False(t, retired(stage.Archetype), "%s stage %s uses retired %s", name, stage.Name, stage.Archetype)
+		}
+	}
 }
