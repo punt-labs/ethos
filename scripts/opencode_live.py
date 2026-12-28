@@ -53,7 +53,9 @@ class API:
             # Private, unlinked regular files avoid pipe backpressure/truncation.
             # Never retain or print resolved config, headers, or stderr.
             with tempfile.TemporaryFile(dir=scratch) as output, tempfile.TemporaryFile(dir=scratch) as errors:
-                run = subprocess.run(["opencode", *args], cwd=self.root, stdout=output,
+                # NOSONAR below: an argument list, never a shell; every caller in this
+                # module builds args from constants and its own JSON.
+                run = subprocess.run(["opencode", *args], cwd=self.root, stdout=output,  # NOSONAR
                                      stderr=errors, timeout=timeout, check=False)
                 require(run.returncode == 0, f"{operation}: CLI exit {run.returncode}")
                 output.seek(0)

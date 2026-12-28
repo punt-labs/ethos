@@ -412,7 +412,7 @@ smoke-opencode-health: ## Smoke root Code Mode health calls only (uses model cre
 smoke-opencode-formatter: ## Smoke formatter byte preservation only (uses model credits)
 	python3 -B scripts/opencode.py smoke --stage formatter
 
-.PHONY: check-storage check-plugin-cache check-installed
+.PHONY: check-storage check-plugin-cache check-scripts check-installed
 
 check-storage: ## Exercise offline storage boundaries through the real CLI, wrappers and Git hooks
 	python3 -B -m unittest discover -s scripts -p 'storage_acceptance_test.py'
@@ -420,6 +420,9 @@ check-storage: ## Exercise offline storage boundaries through the real CLI, wrap
 
 check-plugin-cache: ## Test Claude plugin cache switching
 	python3 -B scripts/plugin_cache_test.py
+
+check-scripts: ## Test that the test helper scripts refuse unexpected arguments
+	python3 -B scripts/script_args_test.py
 
 check-installed: ## Install a coverage-instrumented ethos and exercise the installed CLI, MCP and Git hooks
 	@set -eu; \
@@ -450,7 +453,7 @@ check-installed: ## Install a coverage-instrumented ethos and exercise the insta
 		printf 'Installed binary statement coverage (storage acceptance): '; \
 		tail -n 1 .tmp/opencode/installed-coverage/functions.txt
 
-check: lint docs coverage-check validate-content fuzz-check check-opencode check-storage check-plugin-cache ## Run all quality gates
+check: lint docs coverage-check validate-content fuzz-check check-opencode check-storage check-plugin-cache check-scripts ## Run all quality gates
 
 # The legacy corpus (internal/autorepair/testdata) is real on-disk state written
 # by nine released binaries. Regenerating it builds each from its git tag, so it
