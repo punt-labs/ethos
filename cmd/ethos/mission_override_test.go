@@ -71,10 +71,12 @@ func TestMissionWithEmptyWriteSetIsPublished(t *testing.T) {
 	tests := []struct {
 		name     string
 		typ      string
+		bundle   bool
 		override string
 	}{
 		{name: "built-in type", typ: "git"},
 		{name: "repository override", typ: "review", override: "name: review\nallow_empty_write_set: true\nbudget_default:\n  rounds: 1\n"},
+		{name: "bundle override", typ: "review", bundle: true, override: "name: review\nallow_empty_write_set: true\nbudget_default:\n  rounds: 1\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,7 +87,12 @@ func TestMissionWithEmptyWriteSetIsPublished(t *testing.T) {
 				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 				require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 			}
-			if tt.override != "" {
+			switch {
+			case tt.bundle:
+				write(".punt-labs/ethos.yaml", "agent: test-agent\nactive_bundle: ops\n")
+				write(".punt-labs/ethos-bundles/ops/bundle.yaml", "name: ops\nversion: 1\n")
+				write(".punt-labs/ethos-bundles/ops/archetypes/"+tt.typ+".yaml", tt.override)
+			case tt.override != "":
 				write(".punt-labs/ethos/archetypes/"+tt.typ+".yaml", tt.override)
 			}
 			publicationGitCLI(t, se, "config", "user.name", "Fixture")
