@@ -13,45 +13,64 @@ const ExemptTrailer = "Ethos-Provenance-Exempt"
 
 // CheckResult is what Check found between the base and HEAD.
 type CheckResult struct {
-	Base       string   `json:"base"`
-	Head       string   `json:"head"`
-	CodePaths  []string `json:"code_paths"`
-	Manifests  []string `json:"manifests"`
-	Exemptions []string `json:"exemptions"`
-	Passed     bool     `json:"passed"`
+	Base      string   `json:"base"`
+	Head      string   `json:"head"`
+	Commits   int      `json:"commits"` // commits in base..head
+	CodePaths []string `json:"code_paths"`
+	Manifests []string `json:"manifests"`
+	// DeletedManifests are the files the range deletes or renames away under
+	// Directory. Any one of them stops Manifests from counting.
+	DeletedManifests []string `json:"deleted_manifests"`
+	Exemptions       []string `json:"exemptions"`
+	Passed           bool     `json:"passed"`
 }
 
 // Check reports whether HEAD, measured from its merge base with base, may
-// merge: it changes no code, adds a file under Directory, or carries an
-// ExemptTrailer with a reason. It does not verify the manifest; VerifyCommit
-// does. It returns an error when the range cannot be read.
+// merge: it changes no code, adds a file under Directory while deleting none
+// there, or carries an ExemptTrailer with a reason. It does not verify the
+// manifest; VerifyCommit does. It returns an error when the range cannot be
+// read, the repository is shallow, or base is older than history merged into
+// HEAD.
 func (r Repository) Check(ctx context.Context, base string) (CheckResult, error) {
-	res := CheckResult{CodePaths: []string{}, Manifests: []string{}, Exemptions: []string{}}
-	var err error
+	res := CheckResult{CodePaths: []string{}, Manifests: []string{}, DeletedManifests: []string{}, Exemptions: []string{}}
+	// Truncated history gives a wrong merge base and hides trailers.
+	out, err := r.git(ctx, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return res, fmt.Errorf("checking for a shallow repository: %w", err)
+	}
+	if strings.TrimSpace(string(out)) != "false" {
+		return res, fmt.Errorf("repository is shallow; fetch the full history (actions/checkout: fetch-depth: 0, or git fetch --unshallow)")
+	}
 	if res.Base, err = r.Resolve(ctx, base); err != nil {
 		return res, fmt.Errorf("resolving base %q: %w", base, err)
 	}
 	if res.Head, err = r.Resolve(ctx, "HEAD"); err != nil {
 		return res, fmt.Errorf("resolving HEAD: %w", err)
 	}
-	if _, err = r.checkRange(ctx, res.Base, res.Head); err != nil {
+	if res.Commits, err = r.checkRange(ctx, res.Base, res.Head); err != nil {
 		return res, err
 	}
 	// Without rename detection, code moved to an exempt name still shows as a
 	// deleted code path.
-	out, err := r.git(ctx, "diff", "--name-status", "--no-renames", "-z", res.Base+"..."+res.Head, "--")
+	out, err = r.git(ctx, "diff", "--name-status", "--no-renames", "-z", res.Base+"..."+res.Head, "--")
 	if err != nil {
 		return res, fmt.Errorf("listing changes since %s: %w", base, err)
 	}
-	// -z output alternates status and path, each NUL-terminated.
-	fields := strings.Split(string(out), "\x00")
-	for i := 0; i+1 < len(fields); i += 2 {
-		status, p := fields[i], fields[i+1]
-		if status == "A" && strings.HasPrefix(p, Directory) {
-			res.Manifests = append(res.Manifests, p)
+	changes, err := parseNameStatus(out)
+	if err != nil {
+		return res, fmt.Errorf("listing changes since %s: %w", base, err)
+	}
+	for _, c := range changes {
+		if strings.HasPrefix(c.path, Directory) {
+			switch c.status {
+			case 'A':
+				res.Manifests = append(res.Manifests, c.path)
+			case 'D':
+				res.DeletedManifests = append(res.DeletedManifests, c.path)
+			}
 		}
-		if isCode(p) {
-			res.CodePaths = append(res.CodePaths, p)
+		if isCode(c.path) {
+			res.CodePaths = append(res.CodePaths, c.path)
 		}
 	}
 	out, err = r.git(ctx, "log", "--no-show-signature",
@@ -64,8 +83,37 @@ func (r Repository) Check(ctx context.Context, base string) (CheckResult, error)
 			res.Exemptions = append(res.Exemptions, reason)
 		}
 	}
-	res.Passed = len(res.CodePaths) == 0 || len(res.Manifests) > 0 || len(res.Exemptions) > 0
+	published := len(res.Manifests) > 0 && len(res.DeletedManifests) == 0
+	res.Passed = len(res.CodePaths) == 0 || published || len(res.Exemptions) > 0
 	return res, nil
+}
+
+type change struct {
+	status byte
+	path   string
+}
+
+// parseNameStatus reads git diff --name-status --no-renames -z output, which
+// alternates a status letter and a path, each NUL-terminated.
+func parseNameStatus(out []byte) ([]change, error) {
+	if len(out) == 0 {
+		return nil, nil
+	}
+	fields := strings.Split(string(out), "\x00")
+	// A well-formed list ends with NUL, so Split leaves one empty last field.
+	last := len(fields) - 1
+	if fields[last] != "" || last%2 != 0 {
+		return nil, fmt.Errorf("malformed git diff output: unpaired or unterminated field")
+	}
+	changes := make([]change, 0, last/2)
+	for i := 0; i < last; i += 2 {
+		status, p := fields[i], fields[i+1]
+		if len(status) != 1 || p == "" {
+			return nil, fmt.Errorf("malformed git diff output: status %q, path %q", status, p)
+		}
+		changes = append(changes, change{status[0], p})
+	}
+	return changes, nil
 }
 
 // checkRange returns the number of commits in base..head. It refuses a base

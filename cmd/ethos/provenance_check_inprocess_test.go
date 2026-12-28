@@ -78,3 +78,23 @@ func TestRunProvenanceCheck_UnknownBaseFails(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "provenance check:")
 }
+
+func TestRunProvenanceCheck_NoCommitsSaysSo(t *testing.T) {
+	se, base := checkFixtureCLI(t)
+	out, err := runProvenanceCheckInProcess(t, se, base, false)
+	require.NoError(t, err)
+	assert.Equal(t, "Passed: HEAD has no commits beyond the base\n", out)
+}
+
+func TestRunProvenanceCheck_DeletedManifestIsNamed(t *testing.T) {
+	se, _ := checkFixtureCLI(t)
+	old := provenance.Directory + "old.yaml"
+	checkCommitCLI(t, se, old, "earlier publication")
+	base := publicationGitCLI(t, se, "rev-parse", "HEAD")
+	publicationGitCLI(t, se, "rm", "-q", old)
+	checkCommitCLI(t, se, "source.go", "change code")
+
+	_, err := runProvenanceCheckInProcess(t, se, base, false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "deleted or renamed: "+old)
+}

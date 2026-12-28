@@ -91,3 +91,24 @@ func TestProvenanceCheckCLIUsage(t *testing.T) {
 	_, stderr, exit = runCLI(t, se, "provenance", "check", "--base", "no-such-ref")
 	assert.Equal(t, 1, exit, stderr)
 }
+
+func TestProvenanceCheckCLINoCommits(t *testing.T) {
+	se, base := checkFixtureCLI(t)
+	stdout, stderr, exit := runCLI(t, se, "provenance", "check", "--base", base)
+	require.Equal(t, 0, exit, stderr)
+	assert.Contains(t, stdout, "HEAD has no commits beyond the base")
+	assert.NotContains(t, stdout, "no code changed")
+}
+
+func TestProvenanceCheckCLIRenamedManifest(t *testing.T) {
+	se, _ := checkFixtureCLI(t)
+	old := provenance.Directory + "old.yaml"
+	checkCommitCLI(t, se, old, "earlier publication")
+	base := publicationGitCLI(t, se, "rev-parse", "HEAD")
+	publicationGitCLI(t, se, "mv", old, provenance.Directory+"moved.yaml")
+	checkCommitCLI(t, se, "source.go", "change code")
+
+	stdout, stderr, exit := runCLI(t, se, "provenance", "check", "--base", base)
+	require.Equal(t, 1, exit, stdout+stderr)
+	assert.Contains(t, stderr, "deleted or renamed: "+old)
+}

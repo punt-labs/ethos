@@ -158,3 +158,122 @@ func TestCheckRefusesBaseOlderThanMergedHistory(t *testing.T) {
 	assert.Empty(t, got.Manifests)
 	assert.Empty(t, got.Exemptions)
 }
+
+// An added manifest does not count when the range deletes one: without rename
+// detection a moved manifest is a deletion and an addition.
+func TestCheckDeletedOrRenamedManifestDoesNotCount(t *testing.T) {
+	old := Directory + "old.yaml"
+	tests := []struct {
+		name   string
+		change func(t *testing.T, root string)
+	}{
+		{"deleted", func(t *testing.T, root string) {
+			require.NoError(t, os.Remove(filepath.Join(root, old)))
+		}},
+		{"renamed", func(t *testing.T, root string) {
+			require.NoError(t, os.Rename(filepath.Join(root, old), filepath.Join(root, manifestFixture)))
+		}},
+		{"deleted beside an added one", func(t *testing.T, root string) {
+			require.NoError(t, os.Remove(filepath.Join(root, old)))
+			writeTest(t, root, manifestFixture, []byte("unrelated: content\n"))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, base := checkRepo(t)
+			writeTest(t, r.Root, "main.go", []byte("changed\n"))
+			tt.change(t, r.Root)
+			commitCheck(t, r, "change")
+			got, err := r.Check(context.Background(), base)
+			require.NoError(t, err)
+			assert.False(t, got.Passed, "manifests=%v", got.Manifests)
+		})
+	}
+}
+
+func TestCheckRefusesShallowRepository(t *testing.T) {
+	r, _ := checkRepo(t)
+	writeTest(t, r.Root, "main.go", []byte("changed\n"))
+	commitCheck(t, r, "change")
+	shallow := Repository{Root: filepath.Join(t.TempDir(), "shallow"), Env: r.Env}
+	gitTest(t, r, "clone", "--depth=1", "file://"+r.Root, shallow.Root)
+	_, err := shallow.Check(context.Background(), "HEAD")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "fetch-depth: 0")
+}
+
+func TestCheckClassifiesPaths(t *testing.T) {
+	tests := []struct {
+		path string
+		code bool
+	}{
+		{"pkg/.punt-labs/x.go", true},
+		{"pkg/docs/x.go", true},
+		{"docs.go", true},
+		{"README.MD", true},
+		{".punt-labs/x.go", false},
+		{"docs/x.go", false},
+		{"pkg/README.md", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			r, base := checkRepo(t)
+			writeTest(t, r.Root, tt.path, []byte("changed\n"))
+			commitCheck(t, r, "change")
+			got, err := r.Check(context.Background(), base)
+			require.NoError(t, err)
+			assert.Equal(t, !tt.code, got.Passed)
+			want := []string{}
+			if tt.code {
+				want = []string{tt.path}
+			}
+			assert.Equal(t, want, got.CodePaths)
+		})
+	}
+}
+
+func TestCheckPlainCodeDeletionNeedsManifest(t *testing.T) {
+	r, base := checkRepo(t)
+	require.NoError(t, os.Remove(filepath.Join(r.Root, "main.go")))
+	commitCheck(t, r, "delete code")
+	got, err := r.Check(context.Background(), base)
+	require.NoError(t, err)
+	assert.False(t, got.Passed)
+	assert.Equal(t, []string{"main.go"}, got.CodePaths)
+}
+
+func TestCheckCountsCommits(t *testing.T) {
+	r, base := checkRepo(t)
+	got, err := r.Check(context.Background(), base)
+	require.NoError(t, err)
+	assert.True(t, got.Passed)
+	assert.Zero(t, got.Commits)
+	writeTest(t, r.Root, "main.go", []byte("changed\n"))
+	commitCheck(t, r, "change")
+	got, err = r.Check(context.Background(), base)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Commits)
+}
+
+func TestParseNameStatus(t *testing.T) {
+	tests := []struct {
+		name, out string
+		want      []change
+		wantErr   bool
+	}{
+		{"no changes", "", nil, false},
+		{"two changes", "A\x00a.go\x00D\x00b c.go\x00", []change{{'A', "a.go"}, {'D', "b c.go"}}, false},
+		{"empty status", "\x00a.go\x00", nil, true},
+		{"multi-letter status", "R100\x00a.go\x00", nil, true},
+		{"empty path", "A\x00\x00", nil, true},
+		{"unpaired status", "A\x00a.go\x00D\x00", nil, true},
+		{"unterminated", "A\x00a.go", nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseNameStatus([]byte(tt.out))
+			assert.Equal(t, tt.wantErr, err != nil, "err=%v", err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
