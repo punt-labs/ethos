@@ -1,8 +1,10 @@
 package mission
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -51,6 +53,34 @@ func (l layers) machineDir() (string, error) {
 		return "", err
 	}
 	return l.under(root), nil
+}
+
+// readLayerFile reads a type or template file. It reports fs.ErrNotExist only
+// for a file that is not there: a link to nothing is an error, so no lower
+// layer answers for it.
+func readLayerFile(path string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		if derr := dangling(path); derr != nil {
+			return nil, derr
+		}
+	}
+	return data, err
+}
+
+// dangling reports path, or the directory holding it, being a symlink to
+// nothing.
+func dangling(path string) error {
+	for _, p := range []string{path, filepath.Dir(path)} {
+		li, err := os.Lstat(p)
+		if err != nil || li.Mode()&fs.ModeSymlink == 0 {
+			continue
+		}
+		if _, err := os.Stat(p); err != nil {
+			return fmt.Errorf("%s is a dangling symlink", p)
+		}
+	}
+	return nil
 }
 
 // builtinNames are the names of the .yaml files fsys holds in dir.

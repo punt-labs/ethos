@@ -220,7 +220,7 @@ func runAll(s identity.IdentityStore, ss *session.Store, repoRoot string, rootEr
 	// ethos-e05k: the delegated-worker invariant on the "implement"
 	// archetype is data-driven, so a repository or bundle copy that
 	// predates the field silently loses enforcement.
-	results = append(results, store(CheckDelegatedWorkerArchetypes(storeRoot, cfg)))
+	results = append(results, store(CheckDelegatedWorkerArchetypes(storeRoot, cfg, configErr)))
 
 	// DES-079: every file ethos owns has a class in the path-class table.
 	results = append(results, checkout(CheckUnclassifiedFiles(repoRoot)))

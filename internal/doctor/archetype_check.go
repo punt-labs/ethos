@@ -70,11 +70,14 @@ func codeArchetypeNames(fsys fs.FS, root string) ([]string, error) {
 // are ones the binary ships, so only a repository or bundle file can change
 // them; the detail names which. cfg is the request's configuration snapshot,
 // nil when the repository has none or it could not be read.
-func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig) Result {
+func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig, configErr error) Result {
 	name := "Code archetype delegated-worker guard"
 
 	if storeRoot == "" {
 		return Result{Name: name, Status: "PASS", Detail: "not in a repo"}
+	}
+	if configErr != nil {
+		return Result{Name: name, Status: "FAIL", Detail: fmt.Sprintf("could not load repo config: %s", configErr)}
 	}
 
 	monitored, err := codeArchetypeNames(sidecar.Archetypes, "archetypes")
@@ -120,11 +123,14 @@ func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig) R
 			continue
 		}
 		if !a.RequireDelegatedWorker {
-			dir := repoRoot
-			if layer == "bundle" {
-				dir = bundleRoot
+			file := "built in"
+			switch layer {
+			case "repo-local":
+				file = filepath.Join(repoRoot, "archetypes", n+".yaml")
+			case "bundle":
+				file = filepath.Join(bundleRoot, "archetypes", n+".yaml")
 			}
-			stale = append(stale, fmt.Sprintf("%s (%s, %s)", n, layer, filepath.Join(dir, "archetypes", n+".yaml")))
+			stale = append(stale, fmt.Sprintf("%s (%s, %s)", n, layer, file))
 		}
 	}
 	if len(stale) == 0 && len(broken) == 0 {
@@ -144,21 +150,25 @@ func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig) R
 }
 
 // archetypeAttemptedPath reports which layer and file LoadLayer(name) was
-// reading when it returned a non-not-found error. A repository file that is
-// there, or cannot be examined, is the one it read; otherwise the bundle's.
+// reading when it returned a non-not-found error: the repository's file, else
+// the bundle's, else the built-in one.
 //
-// Only a not-exist answer proves the repository file is absent: Stat also
-// fails for EACCES, EIO and symlink loops, and reporting the bundle for those
-// would send the user to the wrong file.
+// Only a not-exist answer proves a file is absent: Lstat also fails for
+// EACCES, EIO and symlink loops, and reporting a lower layer for those would
+// send the user to the wrong file.
 func archetypeAttemptedPath(repoRoot, bundleRoot, name string) (layer, path string) {
-	repoPath := filepath.Join(repoRoot, "archetypes", name+".yaml")
-	_, err := os.Stat(repoPath)
-	switch {
-	case err == nil:
-		return "repo-local", repoPath
-	case os.IsNotExist(err):
-		return "bundle", filepath.Join(bundleRoot, "archetypes", name+".yaml")
-	default:
-		return "repo-local (unreadable)", repoPath
+	for _, l := range []struct{ layer, root string }{{"repo-local", repoRoot}, {"bundle", bundleRoot}} {
+		if l.root == "" {
+			continue
+		}
+		file := filepath.Join(l.root, "archetypes", name+".yaml")
+		_, err := os.Lstat(file)
+		switch {
+		case err == nil:
+			return l.layer, file
+		case !errors.Is(err, fs.ErrNotExist):
+			return l.layer + " (unreadable)", file
+		}
 	}
+	return "embedded", "built in"
 }

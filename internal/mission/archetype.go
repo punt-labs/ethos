@@ -153,7 +153,7 @@ func loadEmbeddedArchetype(name string) (*Archetype, error) {
 	}
 	var a Archetype
 	if err := yaml.Unmarshal(data, &a); err != nil {
-		return nil, fmt.Errorf("parsing embedded archetype %q: %w", name, err)
+		return nil, fmt.Errorf("parsing built-in archetype %q: %w", name, err)
 	}
 	if a.Name == "" {
 		a.Name = name
@@ -251,6 +251,9 @@ func hasFile(name string, dirs ...string) (bool, error) {
 		if !errors.Is(err, fs.ErrNotExist) {
 			return false, fmt.Errorf("looking for %s.yaml: %w", name, err)
 		}
+		if err := dangling(filepath.Join(dir, name+".yaml")); err != nil {
+			return false, fmt.Errorf("looking for %s.yaml: %w", name, err)
+		}
 	}
 	return false, nil
 }
@@ -271,16 +274,16 @@ func unique(names []string) []string {
 // loadArchetype reads and parses a single archetype YAML file from dir.
 func loadArchetype(dir, name string) (*Archetype, error) {
 	p := filepath.Join(dir, name+".yaml")
-	data, err := os.ReadFile(p)
+	data, err := readLayerFile(p)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("archetype %q: %w", name, ErrArchetypeNotFound)
 		}
 		return nil, fmt.Errorf("reading archetype %q: %w", name, err)
 	}
 	var a Archetype
 	if err := yaml.Unmarshal(data, &a); err != nil {
-		return nil, fmt.Errorf("parsing archetype %q: %w", name, err)
+		return nil, fmt.Errorf("parsing archetype %q in %s: %w", name, p, err)
 	}
 	if a.Name == "" {
 		a.Name = name

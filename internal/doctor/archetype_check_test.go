@@ -63,7 +63,7 @@ func TestCheckDelegatedWorkerArchetypes_IgnoresRetiredTest(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(archDir, "implement.yaml"), []byte("name: implement\nrequire_delegated_worker: true\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(archDir, "test.yaml"), []byte("name: test\n"), 0o600))
 
-	r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+	r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
 }
 
@@ -89,7 +89,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 	}
 
 	t.Run("not in a repo", func(t *testing.T) {
-		r := CheckDelegatedWorkerArchetypes("", nil)
+		r := CheckDelegatedWorkerArchetypes("", nil, nil)
 		assert.True(t, r.Passed())
 		assert.Equal(t, "not in a repo", r.Detail)
 	})
@@ -97,7 +97,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 	t.Run("no archetypes deployed anywhere — not this check's concern", func(t *testing.T) {
 		t.Setenv("HOME", t.TempDir())
 		storeRoot := t.TempDir()
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
 	})
 
@@ -106,7 +106,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\nrequire_delegated_worker: true\n")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
 	})
 
@@ -117,7 +117,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\n")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		assert.Equal(t, "FAIL", r.Status)
 		assert.Contains(t, r.Detail, "implement (repo-local, ")
 		assert.NotContains(t, r.Detail, "test (repo-local, ")
@@ -132,7 +132,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 			"implement", "name: implement\n")
 		t.Setenv("HOME", home)
 
-		r := CheckDelegatedWorkerArchetypes(t.TempDir(), nil)
+		r := CheckDelegatedWorkerArchetypes(t.TempDir(), nil, nil)
 		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
 	})
 
@@ -144,7 +144,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(ops, "bundle.yaml"), []byte("name: ops\nversion: 1\n"), 0o644))
 		writeArchetype(t, filepath.Join(ops, "archetypes"), "implement", "name: implement\n")
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot, &resolve.RepoConfig{ActiveBundle: "ops"})
+		r := CheckDelegatedWorkerArchetypes(storeRoot, &resolve.RepoConfig{ActiveBundle: "ops"}, nil)
 		assert.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
 		assert.Contains(t, r.Detail, "implement (bundle, "+filepath.Join(ops, "archetypes", "implement.yaml")+")")
 	})
@@ -164,7 +164,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "not: [valid: yaml")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		require.Equal(t, "FAIL", r.Status,
 			"a malformed archetype file must FAIL, not PASS as if nothing were deployed: %+v", r)
 		assert.Contains(t, r.Detail, "implement")
@@ -196,7 +196,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		require.NoError(t, os.Chmod(archDir, 0o000))
 		t.Cleanup(func() { _ = os.Chmod(archDir, 0o755) }) // restore before TempDir cleanup removes it
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		require.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
 		assert.Contains(t, r.Detail, "(repo-local", "an unreadable repo-local file must be named as repo-local: %s", r.Detail)
 		assert.NotContains(t, r.Detail, "(bundle,", "a permission error on the repo-local file must not be misreported as the bundle: %s", r.Detail)
@@ -217,7 +217,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		}
 		storeRoot := t.TempDir() // no repo-local archetypes either
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		require.Equal(t, "FAIL", r.Status,
 			"an unresolvable HOME must FAIL loudly — silently skipping the global layer reads as a clean PASS on an install doctor never actually inspected: %+v", r)
 		assert.Contains(t, r.Detail, "machine ethos root")
@@ -235,7 +235,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\n")
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil, nil)
 		assert.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
 		assert.Contains(t, r.Detail, "implement (repo-local, ",
 			"the repo-local file resolves ahead of a fine global one and must be named, not the global layer")

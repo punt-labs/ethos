@@ -89,7 +89,11 @@ func (s *PipelineStore) Load(name string) (*Pipeline, error) {
 	}
 	data, err := fs.ReadFile(sidecar.Pipelines, builtinPipeline(name))
 	if err == nil {
-		return parsePipeline(name, data)
+		pl, err := parsePipeline(name, data)
+		if err != nil {
+			return nil, fmt.Errorf("built-in template: %w", err)
+		}
+		return pl, nil
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("reading built-in pipeline %q: %w", name, err)
@@ -185,14 +189,18 @@ func (s *PipelineStore) Exists(name string) (bool, error) {
 // loadPipeline reads and parses a single pipeline YAML file from dir.
 func loadPipeline(dir, name string) (*Pipeline, error) {
 	p := filepath.Join(dir, name+".yaml")
-	data, err := os.ReadFile(p)
+	data, err := readLayerFile(p)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("pipeline %q: %w", name, ErrPipelineNotFound)
 		}
 		return nil, fmt.Errorf("reading pipeline %q: %w", name, err)
 	}
-	return parsePipeline(name, data)
+	pl, err := parsePipeline(name, data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	return pl, nil
 }
 
 // parsePipeline parses the template file name.yaml, and validates that the
@@ -361,9 +369,12 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		if stage.Budget != nil {
 			budget = *stage.Budget
 		} else if opts.Archetypes != nil {
-			a, loadErr := opts.Archetypes.Load(stage.Archetype)
-			if loadErr == nil {
+			a, err := opts.Archetypes.Load(stage.Archetype)
+			switch {
+			case err == nil:
 				budget = a.BudgetDefault
+			case !errors.Is(err, ErrArchetypeNotFound):
+				return nil, fmt.Errorf("instantiate %q stage %q: %w", p.Name, stage.Name, err)
 			}
 		}
 
