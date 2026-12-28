@@ -106,7 +106,7 @@ func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeSt
 		}
 	}
 	return mission.NewPipelineStoreWithBundle(repoEthos, bundleRoot, global),
-		mission.NewArchetypeStore(repoEthos, global), nil
+		mission.NewArchetypeStoreWithBundle(repoEthos, bundleRoot, global), nil
 }
 
 // pipelineListEntry is one row of list.

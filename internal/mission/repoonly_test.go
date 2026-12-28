@@ -21,7 +21,6 @@ func TestStoresReadTheMachineLayerOnlyWhenTheRepositoryAllowsIt(t *testing.T) {
 		{name: "no config", config: "", want: true},
 		{name: "layered", config: "resolution: layered\n", want: true},
 		{name: "repo-only", config: "resolution: repo-only\n", want: false},
-		{name: "unreadable config", config: "resolution: [\n", want: false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -36,7 +35,7 @@ func TestStoresReadTheMachineLayerOnlyWhenTheRepositoryAllowsIt(t *testing.T) {
 			names, err := ps.List()
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, slices.Contains(names, "machine-only"), "listed: %v", names)
-			assert.Equal(t, tc.want, ps.Exists("machine-only"))
+			assert.Equal(t, tc.want, exists(t, ps, "machine-only"))
 			_, err = ps.Load("machine-only")
 			assert.Equal(t, tc.want, err == nil, "Load: %v", err)
 
@@ -44,7 +43,7 @@ func TestStoresReadTheMachineLayerOnlyWhenTheRepositoryAllowsIt(t *testing.T) {
 			types, err := as.List()
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, slices.Contains(types, "machine-type"), "listed: %v", types)
-			assert.Equal(t, tc.want, as.Exists("machine-type"))
+			assert.Equal(t, tc.want, exists(t, as, "machine-type"))
 			_, err = as.Load("machine-type")
 			assert.Equal(t, tc.want, err == nil, "Load: %v", err)
 		})

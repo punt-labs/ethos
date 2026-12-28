@@ -9,8 +9,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/bundle"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/seed"
 	"gopkg.in/yaml.v3"
 )
@@ -63,18 +65,12 @@ func codeArchetypeNames(fsys fs.FS, root string) ([]string, error) {
 	return names, nil
 }
 
-// CheckDelegatedWorkerArchetypes flags a deployed archetype named by
-// codeArchetypeNames whose require_delegated_worker is not true. The
-// detail names the resolving layer — "repo-local" or "global" — because a
-// repo-local archetype that predates the field shadows an updated global
-// one and `ethos seed` alone will not touch it; the operator needs to know
-// which file to fix.
-//
-// An archetype that is not deployed in either layer is not this check's
-// concern: mission creation already refuses loudly with "archetype not
-// found" in that case (internal/mission.ErrArchetypeNotFound), so there is
-// no silent gap there for doctor to surface.
-func CheckDelegatedWorkerArchetypes(storeRoot string) Result {
+// CheckDelegatedWorkerArchetypes flags a mission type named by
+// codeArchetypeNames whose require_delegated_worker is not true. The types
+// are ones the binary ships, so only a repository or bundle file can change
+// them; the detail names which. cfg is the request's configuration snapshot,
+// nil when the repository has none or it could not be read.
+func CheckDelegatedWorkerArchetypes(storeRoot string, cfg *resolve.RepoConfig) Result {
 	name := "Code archetype delegated-worker guard"
 
 	if storeRoot == "" {
@@ -91,21 +87,21 @@ func CheckDelegatedWorkerArchetypes(storeRoot string) Result {
 		return Result{Name: name, Status: "FAIL", Detail: fmt.Sprintf("could not determine which archetypes require monitoring: %v", err)}
 	}
 
-	// An unresolvable HOME must FAIL, not silently drop the global layer
-	// (Copilot/qodo, PR #515): NewArchetypeStore treats an empty global root
-	// as "no global layer to check", so a repo with no repo-local archetype
-	// for a monitored name would read PASS — a positive statement about
-	// global archetypes this check never actually inspected. Same shape as
-	// C1 above and archetypeAttemptedPath below: "could not determine"
-	// silently collapsing into a specific, healthy-looking answer.
+	// The machine root is where a bundle the repository does not carry is
+	// installed. Failing to find it must FAIL: the bundle layer would be
+	// skipped and the check would pass types it never read.
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
-		return Result{Name: name, Status: "FAIL", Detail: fmt.Sprintf("could not determine the global archetype root: %v", err)}
+		return Result{Name: name, Status: "FAIL", Detail: fmt.Sprintf("could not determine the machine ethos root: %v", err)}
 	}
-	store := mission.NewArchetypeStore(filepath.Join(storeRoot, ".punt-labs", "ethos"), globalRoot)
+	bundleRoot, _, err := bundle.ResolveRootFromConfig(storeRoot, globalRoot, cfg)
+	if err != nil {
+		return Result{Name: name, Status: "FAIL", Detail: fmt.Sprintf("could not resolve the active bundle: %v", err)}
+	}
+	repoRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
+	store := mission.NewArchetypeStoreWithBundle(repoRoot, bundleRoot, globalRoot)
 
-	repoArchRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
-	var stale, broken, staleGlobal, staleRepoLocal []string
+	var stale, broken []string
 	for _, n := range monitored {
 		a, layer, err := store.LoadLayer(n)
 		if err != nil {
@@ -119,17 +115,16 @@ func CheckDelegatedWorkerArchetypes(storeRoot string) Result {
 			// failure mode recurring one layer up, inside the check written
 			// to catch it. Report it loudly instead, naming the file this
 			// check tried to load.
-			archLayer, archPath := archetypeAttemptedPath(repoArchRoot, globalRoot, n)
+			archLayer, archPath := archetypeAttemptedPath(repoRoot, bundleRoot, n)
 			broken = append(broken, fmt.Sprintf("%s (%s, %s): %v", n, archLayer, archPath, err))
 			continue
 		}
 		if !a.RequireDelegatedWorker {
-			stale = append(stale, fmt.Sprintf("%s (%s)", n, layer))
-			if layer == "global" {
-				staleGlobal = append(staleGlobal, n)
-			} else {
-				staleRepoLocal = append(staleRepoLocal, n)
+			dir := repoRoot
+			if layer == "bundle" {
+				dir = bundleRoot
 			}
+			stale = append(stale, fmt.Sprintf("%s (%s, %s)", n, layer, filepath.Join(dir, "archetypes", n+".yaml")))
 		}
 	}
 	if len(stale) == 0 && len(broken) == 0 {
@@ -140,28 +135,7 @@ func CheckDelegatedWorkerArchetypes(storeRoot string) Result {
 	sort.Strings(broken)
 	var parts []string
 	if len(stale) > 0 {
-		parts = append(parts, fmt.Sprintf(
-			"require_delegated_worker is not set on: %s", strings.Join(stale, ", ")))
-		// `ethos seed` writes archetypes to exactly one place, the global
-		// archetype layer (cmd/ethos seed.go seeds ~/.punt-labs/ethos/) —
-		// it does write other categories to a repo-local destination too
-		// (the review-checklist agents under .claude/agents/), but never a
-		// repo-local archetype — so the working remedy for THIS check
-		// differs by which archetype layer is stale: a global file gets
-		// re-run through seed, which now additively repairs it in place
-		// when the gap is just missing seed-added fields (GH #525); a
-		// repo-local file shadows the global layer and seed never writes
-		// an archetype there at all, so it must be dealt with directly.
-		if len(staleGlobal) > 0 {
-			parts = append(parts, fmt.Sprintf(
-				"global (%s): stale under ~/.punt-labs/ethos/archetypes/",
-				strings.Join(staleGlobal, ", ")))
-		}
-		if len(staleRepoLocal) > 0 {
-			parts = append(parts, fmt.Sprintf(
-				"repo-local (%s): stale shadowing copy under %s",
-				strings.Join(staleRepoLocal, ", "), filepath.Join(repoArchRoot, "archetypes")))
-		}
+		parts = append(parts, "require_delegated_worker is not set on: "+strings.Join(stale, ", "))
 	}
 	if len(broken) > 0 {
 		parts = append(parts, "could not load: "+strings.Join(broken, "; "))
@@ -170,33 +144,21 @@ func CheckDelegatedWorkerArchetypes(storeRoot string) Result {
 }
 
 // archetypeAttemptedPath reports which layer and file LoadLayer(name) was
-// reading when it returned a non-not-found error. LoadLayer tries the
-// repo-local file first and only falls through to global on a not-found
-// error, so a non-not-found error on a repo-local file never reaches the
-// global layer.
+// reading when it returned a non-not-found error. A repository file that is
+// there, or cannot be examined, is the one it read; otherwise the bundle's.
 //
-// The Stat here must distinguish "not there" from every other failure. A
-// prior version treated any Stat error as proof the file was absent and
-// reported "global" — but Stat fails for EACCES, EIO, and symlink loops
-// too, none of which mean absent. On a permission error the repo-local
-// file is exactly what LoadLayer tripped on (os.ReadFile would hit the
-// same EACCES), so reporting "global" sent the operator to fix a file
-// that was never the problem. This is the same shape as C1 one layer
-// down: treating "could not determine" as a specific answer instead of
-// naming it as indeterminate.
-func archetypeAttemptedPath(repoArchRoot, globalRoot, name string) (layer, path string) {
-	repoPath := filepath.Join(repoArchRoot, "archetypes", name+".yaml")
+// Only a not-exist answer proves the repository file is absent: Stat also
+// fails for EACCES, EIO and symlink loops, and reporting the bundle for those
+// would send the user to the wrong file.
+func archetypeAttemptedPath(repoRoot, bundleRoot, name string) (layer, path string) {
+	repoPath := filepath.Join(repoRoot, "archetypes", name+".yaml")
 	_, err := os.Stat(repoPath)
 	switch {
 	case err == nil:
 		return "repo-local", repoPath
 	case os.IsNotExist(err):
-		return "global", filepath.Join(globalRoot, "archetypes", name+".yaml")
+		return "bundle", filepath.Join(bundleRoot, "archetypes", name+".yaml")
 	default:
-		// Present but unreadable (or otherwise unstattable): the repo-local
-		// file is the one LoadLayer errored on, so name it — but say it
-		// could not be examined rather than implying content is stale, since
-		// that is what an operator actually needs to chmod.
 		return "repo-local (unreadable)", repoPath
 	}
 }

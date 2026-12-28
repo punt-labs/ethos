@@ -194,7 +194,7 @@ func missionStoreForCreate() *mission.Store {
 		exitProcess(1, err)
 	}
 	repoRoot := ethosRootForStores()
-	as := mission.NewArchetypeStore(repoRoot, root)
+	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), root)
 	return ms.WithRoleLister(sources.Roles).WithArchetypeStore(as)
 }
 

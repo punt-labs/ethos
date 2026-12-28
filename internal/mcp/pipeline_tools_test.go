@@ -121,9 +121,11 @@ func TestPipelineTool_List(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	require.Len(t, got.Pipelines, 13, "the fixture and the built-in ones")
-	assert.Equal(t, "ship", got.Pipelines[0].Name)
-	assert.Equal(t, 2, got.Pipelines[0].Stages)
-	assert.Contains(t, got.Pipelines[0].Description, "Build then verify")
+	// The machine's own templates follow the built-in ones.
+	last := got.Pipelines[len(got.Pipelines)-1]
+	assert.Equal(t, "ship", last.Name)
+	assert.Equal(t, 2, last.Stages)
+	assert.Contains(t, last.Description, "Build then verify")
 	assert.Empty(t, got.Warnings)
 }
 
@@ -651,10 +653,14 @@ func TestPipelineTool_ListWhenAndEndsWith(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	require.Len(t, got.Pipelines, 14)
-	assert.Equal(t, "A bug whose cause is known", got.Pipelines[0]["when"])
-	assert.Equal(t, "A merged fix", got.Pipelines[0]["ends_with"])
-	assert.NotContains(t, got.Pipelines[1], "when")
-	assert.NotContains(t, got.Pipelines[1], "ends_with")
+	// guided and ship are the machine's own, listed after the built-in ones.
+	guided, ship := got.Pipelines[12], got.Pipelines[13]
+	require.Equal(t, "guided", guided["name"])
+	require.Equal(t, "ship", ship["name"])
+	assert.Equal(t, "A bug whose cause is known", guided["when"])
+	assert.Equal(t, "A merged fix", guided["ends_with"])
+	assert.NotContains(t, ship, "when")
+	assert.NotContains(t, ship, "ends_with")
 }
 
 func TestPipelineTool_ShowWhenAndEndsWith(t *testing.T) {

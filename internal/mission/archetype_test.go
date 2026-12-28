@@ -320,7 +320,7 @@ func TestArchetypeStore_Exists(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewArchetypeStore(repo, global)
-			got := s.Exists(tc.query)
+			got := exists(t, s, tc.query)
 			if got != tc.want {
 				t.Errorf("Exists(%q) = %v, want %v", tc.query, got, tc.want)
 			}
@@ -350,7 +350,7 @@ func TestArchetypeStore_EmptyRepoRoot(t *testing.T) {
 		t.Errorf("List = %v, want [design]", names)
 	}
 
-	if !s.Exists("design") {
+	if !exists(t, s, "design") {
 		t.Error("Exists(design) = false, want true")
 	}
 }
@@ -507,7 +507,7 @@ func TestArchetypeStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
 	if !a.AllowEmptyWriteSet {
 		t.Errorf("Load(Report) did not read the file")
 	}
-	if !s.Exists("Report") {
+	if !exists(t, s, "Report") {
 		t.Error("Exists(Report) = false for a file that loads")
 	}
 }

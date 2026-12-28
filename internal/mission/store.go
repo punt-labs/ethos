@@ -792,8 +792,15 @@ func (s *Store) stageForCreate(c *Contract) (*Contract, error) {
 	// Validate Type against discovered archetypes and enforce constraints.
 	var arch *Archetype
 	if s.archetypes != nil {
-		if !s.archetypes.Exists(staged.Type) {
-			available, _ := s.archetypes.List()
+		ok, err := s.archetypes.Exists(staged.Type)
+		if err != nil {
+			return nil, fmt.Errorf("checking mission type %q: %w", staged.Type, err)
+		}
+		if !ok {
+			available, err := s.archetypes.List()
+			if err != nil {
+				return nil, fmt.Errorf("unknown mission type %q; listing the available ones: %w", staged.Type, err)
+			}
 			return nil, fmt.Errorf(
 				"unknown mission type %q; available archetypes: %s",
 				staged.Type, strings.Join(available, ", "),

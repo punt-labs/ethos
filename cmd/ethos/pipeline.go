@@ -237,7 +237,7 @@ func runPipelineInstantiate(name string) error {
 	}
 
 	repoRoot := ethosRootForStores()
-	as := mission.NewArchetypeStore(repoRoot, globalRoot)
+	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), globalRoot)
 
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{

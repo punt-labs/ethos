@@ -390,7 +390,7 @@ func TestPipelineStore_Exists(t *testing.T) {
 			tc.setupGlob(t, global)
 
 			s := NewPipelineStore(repo, global)
-			got := s.Exists(tc.query)
+			got := exists(t, s, tc.query)
 			if got != tc.want {
 				t.Errorf("Exists(%q) = %v, want %v", tc.query, got, tc.want)
 			}
@@ -420,7 +420,7 @@ func TestPipelineStore_EmptyRepoRoot(t *testing.T) {
 		t.Errorf("List = %v, want [standard]", names)
 	}
 
-	if !s.Exists("standard") {
+	if !exists(t, s, "standard") {
 		t.Error("Exists(standard) = false, want true")
 	}
 }
@@ -551,10 +551,10 @@ func TestPipelineStoreWithBundle_ExistsChecksBundle(t *testing.T) {
 	writePipelineFile(t, bundle, "quick", quickPipelineYAML)
 
 	s := NewPipelineStoreWithBundle(repo, bundle, global)
-	if !s.Exists("quick") {
+	if !exists(t, s, "quick") {
 		t.Error("Exists(quick) = false, want true (bundle layer)")
 	}
-	if s.Exists("nonexistent") {
+	if exists(t, s, "nonexistent") {
 		t.Error("Exists(nonexistent) = true, want false")
 	}
 }
@@ -1552,7 +1552,7 @@ func TestPipelineStore_LoadsFileNamesThatAreNotSlugs(t *testing.T) {
 		if p.Name == "" {
 			t.Errorf("Load(%q): empty pipeline name", file)
 		}
-		if !s.Exists(file) {
+		if !exists(t, s, file) {
 			t.Errorf("Exists(%q) = false for a file that loads", file)
 		}
 	}
@@ -1598,7 +1598,7 @@ func TestPipelineStore_Builtins(t *testing.T) {
 		t.Fatalf("List() = %v, want the twelve built-in templates", names)
 	}
 	for _, n := range names {
-		if !s.Exists(n) {
+		if !exists(t, s, n) {
 			t.Errorf("Exists(%q) = false", n)
 		}
 		if _, err := s.Load(n); err != nil {

@@ -7,10 +7,16 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/seed"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// The binary registers its built-in types at startup (cmd/ethos); the check
+// is only meaningful with them.
+func init() { mission.SetEmbeddedArchetypes(seed.Archetypes) }
 
 // TestCodeArchetypeNames_ThirdArchetypeAutoDetected pins P2: a THIRD
 // archetype gaining require_delegated_worker: true must be picked up
@@ -60,7 +66,7 @@ func TestCheckDelegatedWorkerArchetypes_IgnoresRetiredTest(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(archDir, "implement.yaml"), []byte("name: implement\nrequire_delegated_worker: true\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(archDir, "test.yaml"), []byte("name: test\n"), 0o600))
 
-	r := CheckDelegatedWorkerArchetypes(storeRoot)
+	r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 	assert.Equal(t, "PASS", r.Status, r.Detail)
 }
 
@@ -86,7 +92,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 	}
 
 	t.Run("not in a repo", func(t *testing.T) {
-		r := CheckDelegatedWorkerArchetypes("")
+		r := CheckDelegatedWorkerArchetypes("", nil)
 		assert.True(t, r.Passed())
 		assert.Equal(t, "not in a repo", r.Detail)
 	})
@@ -94,7 +100,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 	t.Run("no archetypes deployed anywhere — not this check's concern", func(t *testing.T) {
 		t.Setenv("HOME", t.TempDir())
 		storeRoot := t.TempDir()
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
 	})
 
@@ -103,7 +109,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\nrequire_delegated_worker: true\n")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
 	})
 
@@ -114,23 +120,36 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\n")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		assert.Equal(t, "FAIL", r.Status)
-		assert.Contains(t, r.Detail, "implement (repo-local)")
-		assert.NotContains(t, r.Detail, "test (repo-local)")
-		assert.Contains(t, r.Detail, "stale")
+		assert.Contains(t, r.Detail, "implement (repo-local, ")
+		assert.NotContains(t, r.Detail, "test (repo-local, ")
+		assert.Contains(t, r.Detail, filepath.Join(repoArchDir(storeRoot), "implement.yaml"))
 	})
 
-	t.Run("only global has the archetype and it is stale → FAIL, names global", func(t *testing.T) {
-		globalHome := t.TempDir()
-		writeArchetype(t, filepath.Join(globalHome, ".punt-labs", "ethos", "archetypes"),
+	// A shipped type is never read from the machine store, so a stale copy
+	// an earlier seed left there changes nothing.
+	t.Run("a stale machine copy of a shipped type is not read", func(t *testing.T) {
+		home := t.TempDir()
+		writeArchetype(t, filepath.Join(home, ".punt-labs", "ethos", "archetypes"),
 			"implement", "name: implement\n")
-		t.Setenv("HOME", globalHome)
+		t.Setenv("HOME", home)
 
-		storeRoot := t.TempDir() // no repo-local archetypes dir at all
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(t.TempDir(), nil)
+		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
+	})
+
+	t.Run("stale bundle copy → FAIL, names the bundle file", func(t *testing.T) {
+		t.Setenv("HOME", t.TempDir())
+		storeRoot := t.TempDir()
+		ops := filepath.Join(storeRoot, ".punt-labs", "ethos-bundles", "ops")
+		require.NoError(t, os.MkdirAll(ops, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(ops, "bundle.yaml"), []byte("name: ops\nversion: 1\n"), 0o644))
+		writeArchetype(t, filepath.Join(ops, "archetypes"), "implement", "name: implement\n")
+
+		r := CheckDelegatedWorkerArchetypes(storeRoot, &resolve.RepoConfig{ActiveBundle: "ops"})
 		assert.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
-		assert.Contains(t, r.Detail, "implement (global)")
+		assert.Contains(t, r.Detail, "implement (bundle, "+filepath.Join(ops, "archetypes", "implement.yaml")+")")
 	})
 
 	// C1: a load error that is NOT "not found" (malformed YAML, here) must
@@ -148,7 +167,7 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "not: [valid: yaml")
 		writeArchetype(t, repoArchDir(storeRoot), "test", "name: test\nrequire_delegated_worker: true\n")
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		require.Equal(t, "FAIL", r.Status,
 			"a malformed archetype file must FAIL, not PASS as if nothing were deployed: %+v", r)
 		assert.Contains(t, r.Detail, "implement")
@@ -180,10 +199,10 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		require.NoError(t, os.Chmod(archDir, 0o000))
 		t.Cleanup(func() { _ = os.Chmod(archDir, 0o755) }) // restore before TempDir cleanup removes it
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		require.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
 		assert.Contains(t, r.Detail, "(repo-local", "an unreadable repo-local file must be named as repo-local: %s", r.Detail)
-		assert.NotContains(t, r.Detail, "(global,", "a permission error on the repo-local file must not be misreported as global: %s", r.Detail)
+		assert.NotContains(t, r.Detail, "(bundle,", "a permission error on the repo-local file must not be misreported as the bundle: %s", r.Detail)
 	})
 
 	// Copilot/qodo (PR #515): CheckDelegatedWorkerArchetypes swallowed
@@ -201,10 +220,10 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		}
 		storeRoot := t.TempDir() // no repo-local archetypes either
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		require.Equal(t, "FAIL", r.Status,
 			"an unresolvable HOME must FAIL loudly — silently skipping the global layer reads as a clean PASS on an install doctor never actually inspected: %+v", r)
-		assert.Contains(t, r.Detail, "global archetype root")
+		assert.Contains(t, r.Detail, "machine ethos root")
 	})
 
 	t.Run("repo-local shadows a fine global with a stale copy → FAIL still names repo-local", func(t *testing.T) {
@@ -219,44 +238,9 @@ func TestCheckDelegatedWorkerArchetypes(t *testing.T) {
 		storeRoot := t.TempDir()
 		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\n")
 
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
+		r := CheckDelegatedWorkerArchetypes(storeRoot, nil)
 		assert.Equal(t, "FAIL", r.Status, "detail: %s", r.Detail)
-		assert.Contains(t, r.Detail, "implement (repo-local)",
+		assert.Contains(t, r.Detail, "implement (repo-local, ",
 			"the repo-local file resolves ahead of a fine global one and must be named, not the global layer")
-	})
-
-	// GH #525: the old remedy — "run `ethos seed` to refresh (a repo-local
-	// file must be hand-edited or deleted first)" — was a no-op for the
-	// actual failing layer (global) and only ever described the other one
-	// (repo-local). The remedy text must name the action that actually
-	// works for the layer it reports stale.
-	t.Run("remedy text: global stale names ethos seed as the working repair", func(t *testing.T) {
-		t.Setenv("HOME", t.TempDir())
-		storeRoot := t.TempDir() // no repo-local archetypes dir at all
-		writeArchetype(t, filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "archetypes"),
-			"implement", "name: implement\n")
-
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
-		require.Equal(t, "FAIL", r.Status)
-		assert.Contains(t, r.Detail, "global (implement): stale under",
-			"a stale global file's remedy must name ethos seed as the repair, not just mention it in passing: %s", r.Detail)
-		assert.NotContains(t, r.Detail, "repo-local (",
-			"a purely global failure must not carry repo-local remedy text")
-	})
-
-	t.Run("remedy text: repo-local stale names the shadowing file, not ethos seed alone", func(t *testing.T) {
-		t.Setenv("HOME", t.TempDir())
-		storeRoot := t.TempDir()
-		writeArchetype(t, repoArchDir(storeRoot), "implement", "name: implement\n")
-
-		r := CheckDelegatedWorkerArchetypes(storeRoot)
-		require.Equal(t, "FAIL", r.Status)
-		wantPath := filepath.Join(repoArchDir(storeRoot))
-		assert.Contains(t, r.Detail, "repo-local (implement): stale shadowing copy under",
-			"a stale repo-local file's remedy must say seed does not reach it: %s", r.Detail)
-		assert.Contains(t, r.Detail, wantPath,
-			"the remedy must name the actual repo-local archetypes directory to fix: %s", r.Detail)
-		assert.NotContains(t, r.Detail, "global (",
-			"a purely repo-local failure must not carry global remedy text")
 	})
 }

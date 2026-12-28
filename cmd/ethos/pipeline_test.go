@@ -1169,17 +1169,21 @@ func TestPipelineHandler_ListWhenAndEndsWith(t *testing.T) {
 	assert.Regexp(t, "guided +1 +Guided pipeline\n"+
 		" +when: A bug whose cause is known\n"+
 		" +ends_with: A merged fix\n"+
-		"plain +1 +Plain pipeline\n[a-z]", stdout)
+		"plain +1 +Plain pipeline\n", stdout)
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "list", "--json")
 	require.NoError(t, err)
 	var entries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
 	require.Len(t, entries, 14)
-	assert.Equal(t, "A bug whose cause is known", entries[0]["when"])
-	assert.Equal(t, "A merged fix", entries[0]["ends_with"])
-	assert.NotContains(t, entries[1], "when")
-	assert.NotContains(t, entries[1], "ends_with")
+	// guided and plain are the machine's own, listed after the built-in ones.
+	guided, plain := entries[12], entries[13]
+	require.Equal(t, "guided", guided["name"])
+	require.Equal(t, "plain", plain["name"])
+	assert.Equal(t, "A bug whose cause is known", guided["when"])
+	assert.Equal(t, "A merged fix", guided["ends_with"])
+	assert.NotContains(t, plain, "when")
+	assert.NotContains(t, plain, "ends_with")
 }
 
 // A template without the two fields prints exactly as it did before them.
@@ -1189,7 +1193,7 @@ func TestPipelineHandler_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 
 	stdout, _, err := execPipelineHandler(t, "mission", "pipeline", "list")
 	require.NoError(t, err)
-	assert.Regexp(t, "\nplain +1 +Plain pipeline\n[a-z]", stdout, "no when or ends_with line under the row")
+	assert.Regexp(t, "\nplain +1 +Plain pipeline\n$", stdout, "no when or ends_with line under the last row")
 
 	stdout, _, err = execPipelineHandler(t, "mission", "pipeline", "show", "plain")
 	require.NoError(t, err)
