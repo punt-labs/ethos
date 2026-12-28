@@ -539,7 +539,7 @@ func TestPipelineCLI_List(t *testing.T) {
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "quick-test")
@@ -555,7 +555,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "docs-test", docsPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list", "--json")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "list", "--json")
 
 	assert.Equal(t, 0, exitCode)
 	var entries []struct {
@@ -581,7 +581,7 @@ func TestPipelineCLI_ListEmpty(t *testing.T) {
 	// No pipelines seeded.
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "list")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "list")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "No pipelines found.")
@@ -597,7 +597,7 @@ func TestPipelineCLI_Show(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "quick-test")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "show", "quick-test")
 
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "implement")
@@ -613,7 +613,7 @@ func TestPipelineCLI_ShowJSON(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "quick-test", "--json")
+	stdout, _, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "show", "quick-test", "--json")
 
 	assert.Equal(t, 0, exitCode)
 	var p struct {
@@ -636,7 +636,7 @@ func TestPipelineCLI_ShowNotFound(t *testing.T) {
 	home := pipelineTestEnv(t)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env}, "mission", "pipeline", "show", "nonexistent")
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, "mission", "pipeline", "show", "nonexistent")
 
 	assert.Equal(t, 1, exitCode)
 	assert.Contains(t, stderr, "not found")
@@ -813,7 +813,7 @@ func TestPipelineCLI_InstantiateMissingVar(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
@@ -833,7 +833,7 @@ func TestPipelineCLI_InstantiateMissingWorker(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--evaluator", "djb",
@@ -853,7 +853,7 @@ func TestPipelineCLI_InstantiateMissingLeader(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--worker", "bwk",
 		"--evaluator", "djb",
@@ -874,7 +874,7 @@ func TestPipelineCLI_InstantiateInvalidID(t *testing.T) {
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
 	env := append(os.Environ(), "HOME="+home)
-	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, env: env},
+	_, stderr, exitCode := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env},
 		"mission", "pipeline", "instantiate", "quick-test",
 		"--leader", "claude",
 		"--worker", "bwk",
