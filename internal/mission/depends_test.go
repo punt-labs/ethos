@@ -3,6 +3,7 @@ package mission
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -366,4 +367,40 @@ func TestStore_AbandonSpawnedDependentUnreadable(t *testing.T) {
 	_, err = s.Abandon(c.MissionID, "blocked")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `checking depends_on "`+dep.MissionID+`"`)
+}
+
+// Only a dependency that ended without a pass makes the guard read the other
+// missions. With the store unlistable, a passed and an open dependency are
+// still answered, and a failed one is not.
+func TestStore_DependsOnScansOnlyForUnpassed(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory that cannot be listed")
+	}
+	for name, tc := range map[string]struct {
+		verdict string // empty leaves the dependency open
+		want    string // empty means the result is accepted
+	}{
+		"passed": {VerdictPass, ""},
+		"open":   {"", "is open"},
+		"failed": {VerdictFail, "listing missions"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t)
+			dep := runMission(t, s, "m-2026-04-07-001", "run-1", "")
+			c := runMission(t, s, "m-2026-04-07-002", "run-1", "", dep.MissionID)
+			if tc.verdict != "" {
+				finish(t, s, dep, tc.verdict, StatusClosed)
+			}
+			require.NoError(t, os.Chmod(s.missionsDir(), 0o300))
+			t.Cleanup(func() { assert.NoError(t, os.Chmod(s.missionsDir(), 0o700)) })
+
+			err := s.AppendResult(c.MissionID, resultFor(c, VerdictPass))
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
 }

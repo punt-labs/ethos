@@ -68,7 +68,7 @@ func (s *Store) unmet(c *Contract, id string) (string, error) {
 		return state + " and is not part of a pipeline run, so nothing can replace it; " +
 			abandonSelf + " without that depends_on", nil
 	}
-	found, unread, err := s.replacements()
+	found, unread, err := s.replacements(dep.Pipeline)
 	if err != nil {
 		return "", err
 	}
@@ -109,9 +109,7 @@ func (s *Store) standIn(dep *Contract, found map[string][]*Contract, seen map[st
 	}
 	act := dep
 	for _, r := range found[dep.MissionID] {
-		// Create holds a replacement to its target's run, so a mission of
-		// another run stands for nothing here.
-		if seen[r.MissionID] || r.Pipeline != dep.Pipeline {
+		if seen[r.MissionID] {
 			continue
 		}
 		last, err := s.standIn(r, found, seen)
@@ -125,10 +123,18 @@ func (s *Store) standIn(dep *Contract, found map[string][]*Contract, seen map[st
 	return act, nil
 }
 
-// replacements maps each replaced mission ID to the missions that name it in
-// replaces, and returns the IDs whose contract could not be read. An
-// unreadable file cannot satisfy a dependency, so skipping it only refuses.
-func (s *Store) replacements() (found map[string][]*Contract, unread []string, err error) {
+// replacements maps each replaced mission ID to the missions of pipeline run
+// that name it in replaces, and returns the IDs whose contract could not be
+// read.
+//
+// It reads every stored mission, because replaces points only from the
+// replacement to its target and a finished contract is not rewritten. Two
+// limits hold. It runs only for a dependency that has ended without a pass,
+// so checking a passed or open one loads that mission alone. It considers only
+// missions of run, the one Create holds a replacement to. An unreadable file
+// cannot satisfy a dependency, so skipping it only refuses; its run is not
+// known, so it is named whatever run it belongs to.
+func (s *Store) replacements(run string) (found map[string][]*Contract, unread []string, err error) {
 	ids, err := s.List()
 	if err != nil {
 		return nil, nil, fmt.Errorf("listing missions: %w", err)
@@ -140,7 +146,7 @@ func (s *Store) replacements() (found map[string][]*Contract, unread []string, e
 			unread = append(unread, id)
 			continue
 		}
-		if c.Replaces != "" {
+		if c.Pipeline == run && c.Replaces != "" {
 			found[c.Replaces] = append(found[c.Replaces], c)
 		}
 	}
