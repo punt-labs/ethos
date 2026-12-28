@@ -79,11 +79,13 @@ def opened(path, directory=False):
     handle = None
     try:
         for part in path.parts[1:-1]:
-            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=parent)
+            # NOSONAR on both opens: safe_parts refused ".." above, every component is opened
+            # relative to a pinned directory descriptor, and no link is followed.
+            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=parent)  # NOSONAR
             os.close(parent)
             parent = child
         name = path.name
-        handle = os.open(name, flags | (os.O_DIRECTORY if directory else 0), dir_fd=parent)
+        handle = os.open(name, flags | (os.O_DIRECTORY if directory else 0), dir_fd=parent)  # NOSONAR
         before = os.fstat(handle)
         require((stat.S_ISDIR if directory else stat.S_ISREG)(before.st_mode),
                 "expected a regular directory" if directory else "expected a regular file")

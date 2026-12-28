@@ -70,7 +70,10 @@ def main():
     parser.add_argument("inventory", type=Path)
     args = parser.parse_args()
     try:
-        records = list(read_inventory(args.inventory))
+        inventory = args.inventory.resolve()
+        if not inventory.is_relative_to(Path.cwd().resolve()):
+            raise ValueError(f"{args.inventory}: the inventory is outside the checkout")
+        records = list(read_inventory(inventory))
         check_unlisted_tests(records)
         if not records:
             print("No quarantined tests.")

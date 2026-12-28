@@ -20,6 +20,13 @@ import tempfile
 import time
 
 
+def git_ref(value):
+    """An argparse type: a Git ref or revision expression, never an option."""
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./@^~{}-]*", value):
+        raise argparse.ArgumentTypeError(f"not a Git ref: {value!r}")
+    return value
+
+
 def commit(repo, ref):
     return subprocess.check_output(
         ["git", "-C", repo, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
@@ -48,7 +55,9 @@ def seed_runtimes(home, archives):
         if not match:
             raise ValueError(f"Expected an installed <sha256>.tar.gz runtime archive: {archive}")
         digest = hashlib.sha256()
-        fd = os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        # NOSONAR below: the developer names an installed archive anywhere on disk; it is opened
+        # without following a link, must be a regular file, and its SHA-256 must equal its name.
+        fd = os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)  # NOSONAR
         with os.fdopen(fd, "rb") as src:
             if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):
                 raise ValueError(f"Runtime archive is not a regular file: {archive}")
@@ -118,10 +127,10 @@ def replay(out, binary, tap, tap_revision, label, trial, archives):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("baseline", help="Baseline Ethos Git ref")
-    parser.add_argument("candidate", help="Candidate Ethos Git ref")
+    parser.add_argument("baseline", type=git_ref, help="Baseline Ethos Git ref")
+    parser.add_argument("candidate", type=git_ref, help="Candidate Ethos Git ref")
     parser.add_argument("homebrew_tap", type=Path, help="Local Homebrew Tap Git checkout")
-    parser.add_argument("--tap-ref", default="HEAD", help="Homebrew Tap Git ref (default: HEAD)")
+    parser.add_argument("--tap-ref", type=git_ref, default="HEAD", help="Homebrew Tap Git ref (default: HEAD)")
     parser.add_argument("--out", type=Path, help="Fresh evidence directory (default: under .tmp/opencode)")
     parser.add_argument(
         "--runtime-archive", action="append", type=Path, default=[],
