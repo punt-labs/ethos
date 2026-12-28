@@ -11,6 +11,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/role"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/team"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -137,7 +138,7 @@ func TestSeedEmptyDir(t *testing.T) {
 	for _, name := range retiredPipelines {
 		assert.NoFileExists(t, filepath.Join(dest, "pipelines", name+".yaml"))
 	}
-	for _, name := range retiredArchetypes {
+	for _, name := range sidecar.RetiredArchetypes {
 		assert.NoFileExists(t, filepath.Join(dest, "archetypes", name+".yaml"))
 	}
 

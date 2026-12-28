@@ -41,6 +41,14 @@ func TestArchetypeStoreExistsAndListIncludeBuiltins(t *testing.T) {
 				assert.Equal(t, 1, seen[n], "List holds %q that many times: %v", n, names)
 			}
 			assert.False(t, tc.store.Exists("no-such-type"))
+			// A retired type stays compiled in so stored missions load; it
+			// is not offered to new ones.
+			for _, n := range []string{"audit", "orchestrate", "report", "test"} {
+				assert.False(t, tc.store.Exists(n), "Exists(%q)", n)
+				assert.Zero(t, seen[n], "List holds retired %q", n)
+				_, err := tc.store.Load(n)
+				assert.NoError(t, err, "Load(%q)", n)
+			}
 		})
 	}
 }

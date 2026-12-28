@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"gopkg.in/yaml.v3"
 )
 
@@ -170,7 +171,8 @@ func (s *ArchetypeStore) List() ([]string, error) {
 	return merged, nil
 }
 
-// listEmbeddedArchetypes names the archetypes compiled into the binary.
+// listEmbeddedArchetypes names the types compiled into the binary that a new
+// mission may use.
 func listEmbeddedArchetypes() ([]string, error) {
 	if embeddedArchetypes == nil {
 		return nil, nil
@@ -181,15 +183,16 @@ func listEmbeddedArchetypes() ([]string, error) {
 	}
 	var names []string
 	for _, e := range entries {
-		if name, ok := strings.CutSuffix(e.Name(), ".yaml"); ok {
+		if name, ok := strings.CutSuffix(e.Name(), ".yaml"); ok && !slices.Contains(sidecar.RetiredArchetypes, name) {
 			names = append(names, name)
 		}
 	}
 	return names, nil
 }
 
-// Exists reports whether an archetype with the given name exists in any
-// layer Load reads.
+// Exists reports whether a new mission may use the named type: a file in the
+// repo or global tree, or a built-in type that is not retired. Load also
+// reads the retired ones, for missions already stored.
 func (s *ArchetypeStore) Exists(name string) bool {
 	if !ArchetypeNameValid(name) {
 		return false
@@ -202,7 +205,7 @@ func (s *ArchetypeStore) Exists(name string) bool {
 			return true
 		}
 	}
-	if embeddedArchetypes == nil {
+	if embeddedArchetypes == nil || slices.Contains(sidecar.RetiredArchetypes, name) {
 		return false
 	}
 	_, err := fs.Stat(embeddedArchetypes, path.Join("sidecar", "archetypes", name+".yaml"))

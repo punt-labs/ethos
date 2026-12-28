@@ -1,5 +1,5 @@
-// Package sidecar holds the pipeline templates compiled into the binary. It
-// imports nothing from ethos, so internal/mission can read them.
+// Package sidecar holds what internal/mission and internal/seed both need of
+// the content compiled into the binary. It imports nothing from ethos.
 package sidecar
 
 import "embed"
@@ -8,3 +8,9 @@ import "embed"
 //
 //go:embed pipelines/*.yaml
 var Pipelines embed.FS
+
+// RetiredArchetypes are the mission types ethos no longer ships. Their files
+// stay embedded so a stored mission of one of these types still loads by its
+// rules. Seed does not write them, and a new mission cannot use one unless the
+// repository or machine tree holds its file.
+var RetiredArchetypes = []string{"audit", "design", "orchestrate", "report", "test"}

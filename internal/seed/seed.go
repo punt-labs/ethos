@@ -13,6 +13,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/pluginskill"
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 )
 
 // scope names the destination root a seeded path resolves against. It is
@@ -33,12 +34,6 @@ const (
 	repairCandidate    = true
 	notRepairCandidate = false
 )
-
-// retiredArchetypes are the mission types Seed no longer writes. Their files
-// stay embedded: mission reads them there, so a stored mission of one of these
-// types still loads by its rules. A new mission cannot use one, because create
-// accepts only a type found in the repository or global tree.
-var retiredArchetypes = []string{"audit", "design", "orchestrate", "report", "test"}
 
 // retiredPipelines are the templates Seed no longer ships.
 var retiredPipelines = []string{"coe", "coverage", "docs", "formal", "full", "product", "quick", "standard"}
@@ -246,7 +241,7 @@ func (s *seeder) seedScopedFS(fsys embed.FS, root, destDir, ext string, repairCa
 		if e.Name() == "README.md" {
 			continue
 		}
-		if root == "sidecar/archetypes" && slices.Contains(retiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
+		if root == "sidecar/archetypes" && slices.Contains(sidecar.RetiredArchetypes, strings.TrimSuffix(e.Name(), ext)) {
 			continue
 		}
 		src := root + "/" + e.Name()
@@ -296,7 +291,7 @@ func (s *seeder) seedRetiredContent(destRoot string) {
 	for _, name := range retiredPipelines {
 		s.retireFile(scopeEthos, filepath.Join(destRoot, "pipelines", name+".yaml"), "pipeline")
 	}
-	for _, name := range retiredArchetypes {
+	for _, name := range sidecar.RetiredArchetypes {
 		s.retireFile(scopeEthos, filepath.Join(destRoot, "archetypes", name+".yaml"), "archetype")
 	}
 }
