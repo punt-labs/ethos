@@ -137,3 +137,35 @@ func TestKeepManifest_PlansOverALinkedDirectory(t *testing.T) {
 	}, p.Gaps)
 	assertFileHolds(t, filepath.Join(outside, "a.yaml"), "k: v\n")
 }
+
+// A destination the run cannot write as planned is an error naming it.
+func TestRun_NamesADestinationItCannotUse(t *testing.T) {
+	for _, tc := range []struct {
+		name, path string
+		keep       bool
+		arrange    func(t *testing.T, path string)
+	}{
+		{"file where a directory belongs", "personalities", false, func(t *testing.T, path string) {
+			require.NoError(t, os.WriteFile(path, []byte("mine\n"), 0o644))
+		}},
+		{"directory where a file belongs", "personalities/kernighan.md", false, func(t *testing.T, path string) {
+			require.NoError(t, os.MkdirAll(path, 0o755))
+		}},
+		{"link that leads to itself", "talents/loop.md", true, func(t *testing.T, path string) {
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+			require.NoError(t, os.Symlink(path, path))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.seedOrg(t)
+			dest := t.TempDir()
+			path := filepath.Join(dest, filepath.FromSlash(tc.path))
+			tc.arrange(t, path)
+
+			_, err := f.run(t, Options{Handles: []string{"bwk"}, Dest: dest, KeepManifest: tc.keep, Apply: true})
+
+			require.ErrorContains(t, err, filepath.Base(path))
+		})
+	}
+}

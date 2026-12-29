@@ -150,7 +150,7 @@ func mirrorDir(from, to, dir string, depth int) error {
 			continue
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", filepath.Join(from, rel), err)
 		}
 		info, err := os.Stat(path)
 		if err != nil {
