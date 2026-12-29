@@ -335,6 +335,9 @@ func runSetup(cmd *cobra.Command) error {
 		}
 		fmt.Fprintf(errw, "created: identity %q\n", p.handle)
 	}
+	for _, d := range ids.kept {
+		fmt.Fprintf(errw, "kept: %s\n", d)
+	}
 
 	// --- Repo config and bundle ---
 	if repoRoot == "" {
@@ -525,6 +528,24 @@ type identityPlan struct {
 	refs   *identity.LayeredStore        // resolves references: repository, bundle, then home
 	create map[string]*identity.Identity // new, saved in the home
 	adds   map[string]*identity.Identity // the repository does not hold them yet
+	kept   []string                      // how the developer's stored identity differs from the answers
+}
+
+// differences names, by field, where stored differs from the answers given. A
+// question left unanswered differs from nothing.
+func differences(stored, answers *identity.Identity) []string {
+	var out []string
+	for _, f := range []struct{ field, stored, answer string }{
+		{"name", stored.Name, answers.Name},
+		{"email", stored.Email, answers.Email},
+		{"github", stored.GitHub, answers.GitHub},
+		{"writing_style", stored.WritingStyle, answers.WritingStyle},
+	} {
+		if f.answer != "" && !identity.SameFieldValue(f.field, f.stored, f.answer) {
+			out = append(out, fmt.Sprintf("identity %q has %s %q, not %q", stored.Handle, f.field, f.stored, f.answer))
+		}
+	}
+	return out
 }
 
 // planIdentities decides, without writing, which of the two identities setup
@@ -571,6 +592,13 @@ func planIdentities(cfg setupConfig, l identityLayers) (identityPlan, error) {
 	} {
 		h := want.id.Handle
 		if held(h) {
+			if want.kind == "human" {
+				stored, err := plan.refs.Load(h, identity.Reference(true), identity.WithoutMigration())
+				if err != nil {
+					return plan, fmt.Errorf("setup: loading identity %q: %w", h, err)
+				}
+				plan.kept = differences(stored, &want.id)
+			}
 			continue
 		}
 		id := &want.id
@@ -583,6 +611,9 @@ func planIdentities(cfg setupConfig, l identityLayers) (identityPlan, error) {
 				if err := plan.refs.ValidateRefs(id); err != nil {
 					return plan, repoOnlyRefError(h, err)
 				}
+			}
+			if want.kind == "human" {
+				plan.kept = differences(id, &want.id)
 			}
 			// The repository's own identities decide: they are what every
 			// clone resolves.
