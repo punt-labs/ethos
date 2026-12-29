@@ -1,0 +1,53 @@
+results:
+    - mission: m-2026-12-29-009
+      round: 1
+      created_at: "2026-12-29T03:58:18Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/setup.go
+          added: 2
+          removed: 4
+        - path: cmd/ethos/setup_refusal_test.go
+          added: 41
+          removed: 0
+        - path: docs/storage-layout.md
+          added: 5
+          removed: 1
+        - path: internal/vendor/dest_link_test.go
+          added: 171
+          removed: 0
+        - path: internal/vendor/gaps.go
+          added: 42
+          removed: 29
+        - path: internal/vendor/manifest.go
+          added: 1
+          removed: 5
+        - path: internal/vendor/vendor.go
+          added: 53
+          removed: 2
+      evidence:
+        - name: link tests failed on unfixed code, pass after the fix
+          status: pass
+        - name: bundle member owner test failed on unfixed code, passes after the fix
+          status: pass
+        - name: go test -cover cmd/ethos 71.9, internal/vendor 87.6, internal/layout 94.1
+          status: pass
+        - name: internal/mission redaction guard tests
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: markdownlint docs/storage-layout.md
+          status: pass
+        - name: drive2.py seven scenarios on the built binary, 3 and 5 same digest before and after
+          status: pass
+      prose: |
+        1. The pre-write check wrote through repository links, and so did the real
+        copy and the manifest write. Staging now mirrors content and creates no
+        link. A link at a written file is replaced. A linked directory that would
+        receive a file is refused before the first write, in ethos vendor too.
+        2. A new handle's email and GitHub handle are now checked against the
+        selected bundle's identities.
+        3. docs/storage-layout.md states the OS temp directory exception.
+        CHANGELOG.md is outside the write set and was not edited.
