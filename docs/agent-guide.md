@@ -254,7 +254,10 @@ and seal on a later re-enable.
 ### Setup identities
 
 `ethos setup` creates the human identity, the paired `claude` agent, repo
-config, and (unless `--solo`) a team bundle. The interactive wizard prompts
+config, and copies the two identities into `.punt-labs/ethos/` with (unless
+`--solo`) a bundle's team. Commit that directory: a clone then resolves on its
+own. Extension files stay in the home directory. A configured `team:` is
+replaced only with `--bundle`. The interactive wizard prompts
 for name, handle, email, GitHub handle (optional), and working style. The
 same fields drive `--file`:
 

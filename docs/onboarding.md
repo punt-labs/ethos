@@ -30,8 +30,8 @@ TTY.
 One new command: `ethos setup`. One new embedded bundle: foundation.
 
 `ethos setup` asks 5 questions, creates 2 identities (human +
-agent), writes the repo config, activates a bundle, and generates
-agent files. The new Quick Start becomes:
+agent), writes the repo config, copies a team into the repository, and
+generates agent files. The new Quick Start becomes:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/7759dd5/install.sh | sh
@@ -49,7 +49,7 @@ Usage:
   ethos setup [flags]
 
 Flags:
-      --bundle <name>   Team bundle to activate (default "foundation")
+      --bundle <name>   Bundle whose team is copied into the repository (default "foundation")
       --solo            Identity only, no team bundle
   -f, --file <path>     Create identities from a YAML file (non-interactive)
       --json            JSON output
@@ -173,16 +173,22 @@ Created at `.punt-labs/ethos.yaml`:
 ```yaml
 agent: claude
 team: foundation
-active_bundle: foundation
 ```
 
 Created only if running inside a git repository. If the file
-exists, missing keys are added; existing keys are not overwritten.
+exists, missing keys are added. An existing `team:` is replaced only when
+`--bundle` names another, and setup prints which team it replaced.
 
-#### Bundle activation
+#### Team copy
 
-Sets `active_bundle: foundation` in the repo config (same as
-`ethos team activate foundation`).
+Setup copies the team, its identities and their attributes into
+`.punt-labs/ethos/`, so a clone resolves them on its own. Extension files
+stay in the home directory. A repository with `resolution: repo-only` takes
+nothing from the home except the identity of the developer running setup.
+If a copy fails, fix the cause and run `ethos setup` again.
+
+Without `--bundle`, a configured `team:` that is neither in the repository
+nor the name of a bundle is kept, and setup copies the identities alone.
 
 #### Leadership binding
 
@@ -201,7 +207,7 @@ intact.
 #### Agent files
 
 Generated at `.claude/agents/*.md` by calling
-`GenerateAgentFiles` after bundle activation. Creates one `.md`
+`GenerateAgentFiles` after the team copy. Creates one `.md`
 file per agent identity in the active team (excluding the main
 agent `claude`). Each file contains the agent's persona,
 responsibilities, tool restrictions, and anti-responsibilities
@@ -243,7 +249,7 @@ a setup config.
 
 ### `--solo` Mode
 
-Skips bundle activation and agent file generation. Creates the
+Skips the team and agent file generation. Creates the
 human and agent identities and writes the repo config with `agent:
 claude` but no `team` or `active_bundle` keys. The agent gets
 identity and personality but no team delegation structure.
@@ -293,8 +299,8 @@ Each step checks before writing:
   exists` to stderr.
 - **Repo config exists**: merge. Read existing YAML, add missing
   keys only. Never remove or overwrite existing keys.
-- **Bundle already active**: skip activation. Print `skipped:
-  bundle "foundation" already active`.
+- **Team already in the repository**: keep it. Print `skipped: team
+  "foundation" already in the repository (use --bundle to switch)`.
 - **Agent files**: always regenerated (idempotent by content
   comparison in `GenerateAgentFiles`).
 
@@ -834,17 +840,18 @@ the system.
 ### Existing users with identities but no bundle
 
 Running `ethos setup` detects existing identities, skips identity
-creation, and offers bundle activation if no bundle is active. The
-user gets a team without losing their customized identities.
+creation, and copies the team into the repository. The user gets a team
+without losing their customized identities.
 
 ### Existing users with the legacy submodule
 
-`ethos setup` does not touch the legacy `.punt-labs/ethos/`
+`ethos setup` writes nothing into the legacy `.punt-labs/ethos/`
 submodule. If it detects a legacy submodule, it prints:
 
 ```text
 ethos: setup: legacy submodule detected at .punt-labs/ethos/
 No action needed -- the legacy layout keeps working unchanged.
+skipped: copying into .punt-labs/ethos -- it is a submodule, which belongs to another repository
 ```
 
 No migration command exists. The resolver falls back to two-layer
@@ -857,9 +864,9 @@ DESIGN.md's DES-051 reversal note).
 
 ### Existing users with another bundle active
 
-`ethos setup` sees an active bundle and skips bundle activation.
-It creates missing identities (if any) and fills in missing config
-keys. It does not switch the active bundle to foundation.
+With no `team:` configured, `ethos setup` copies the team of the active
+bundle. It creates missing identities and fills in missing config keys. It
+does not change `active_bundle`.
 
 ### Backwards compatibility
 

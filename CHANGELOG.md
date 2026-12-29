@@ -52,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ethos setup` copies the team, its identities and their attributes into
+  `.punt-labs/ethos/`, so a clone resolves with an empty home directory. It
+  writes no `active_bundle`, commits no extension files, writes nothing into
+  a legacy submodule, and replaces a configured `team:` only with `--bundle`.
+  It refuses an email or GitHub handle that another identity owns, whatever
+  the case. (PL-2772)
 - **Breaking:** the pipeline commands are top level:
   `ethos pipeline list|show|start`, where `start` creates one mission per
   stage. `ethos mission pipeline` and its `instantiate` verb are removed,

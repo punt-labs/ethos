@@ -127,7 +127,7 @@ automatic traceability.
 
 ### v3.9.0 (April 16, 2026)
 
-- `ethos setup` interactive wizard — creates identities, writes repo config, activates bundle, generates agent files in one command
+- `ethos setup` interactive wizard — creates identities, writes repo config, copies a team into the repository, generates agent files in one command
 - Foundation bundle — general-purpose 4-agent team (architect, implementer, reviewer, security) for any codebase, ships embedded
 - Quick Start reduced from 12 steps to 2
 
