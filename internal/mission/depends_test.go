@@ -404,3 +404,59 @@ func TestStore_DependsOnScansOnlyForUnpassed(t *testing.T) {
 		})
 	}
 }
+
+func TestStore_ReplacedBy(t *testing.T) {
+	const (
+		dep   = "m-2026-04-07-002"
+		next  = "m-2026-04-07-003"
+		never = "m-2026-04-07-099"
+	)
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	ask := func(id string) ([]Replacement, string) {
+		c, err := s.Load(id)
+		require.NoError(t, err)
+		return s.ReplacedBy(c)
+	}
+	corrupt := func(path string, err error) {
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte("not: [a contract"), 0o600))
+	}
+
+	passed := runMission(t, s, "m-2026-04-07-001", "run-1", "")
+	finish(t, s, passed, VerdictPass, StatusClosed)
+	old := runMission(t, s, dep, "run-1", "")
+	abandon(t, s, old)
+	repl := runMission(t, s, next, "run-1", dep)
+
+	by, problem := ask(dep)
+	assert.Equal(t, []Replacement{{MissionID: next, Status: StatusOpen}}, by)
+	assert.Empty(t, problem)
+
+	finish(t, s, repl, VerdictFail, StatusClosed)
+	by, problem = ask(dep)
+	assert.Equal(t, []Replacement{{MissionID: next, Status: StatusClosed, Verdict: VerdictFail}}, by)
+	assert.Empty(t, problem)
+
+	corrupt(s.contractPath(never))
+	for _, id := range []string{passed.MissionID, next} {
+		by, problem = ask(id)
+		assert.Empty(t, by, id)
+		if id == passed.MissionID {
+			assert.Empty(t, problem, "a passed mission searches no other mission")
+		} else {
+			assert.Contains(t, problem, never)
+		}
+	}
+
+	// A replacement whose results cannot be read is still named.
+	corrupt(s.resultsPath(next))
+	by, problem = ask(dep)
+	assert.Equal(t, []Replacement{{MissionID: next, Status: StatusClosed}}, by)
+	assert.Contains(t, problem, next)
+
+	// So is the reason the shown mission's own state is unknown.
+	by, problem = ask(next)
+	assert.Empty(t, by)
+	assert.Contains(t, problem, next)
+}
