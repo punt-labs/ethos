@@ -1,0 +1,34 @@
+mission_id: m-2026-12-29-023
+status: closed
+type: review
+created_at: "2026-12-29T16:05:59Z"
+updated_at: "2026-12-29T16:59:24Z"
+closed_at: "2026-12-29T16:59:24Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-29T16:05:59Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2774
+write_set:
+    - .tmp/binding-leak/review.md
+success_criteria:
+    - every finding has a severity and names the file:line, section, screenshot or state
+    - 'the findings end with a verdict: accept, or what must change'
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the change for binding-leak: the diff of the branch against the default branch, in internal/hook,internal/mission,cmd/ethos/hook.go,cmd/ethos/hook_test.go,cmd/ethos/mission_binding_repo_test.go,CHANGELOG.md. Write the findings to .tmp/binding-leak/review.md. Do not change the reviewed files.
+
+    Worktree <repo>/.claude/worktrees/binding-leak, branch fix/binding-leak. Read the Linear issue PL-2774 for the four faults and acceptance criteria. Failing test before every fix; both outputs in the result. Each Bash call is one plain command (no &&, pipes, cd, bash -c). Never run make; the leader runs the gate. Use nice -n 10 for go test.
+pipeline: build-2026-12-29-032a25
+depends_on:
+    - m-2026-12-29-022

@@ -1,0 +1,39 @@
+mission_id: m-2026-12-29-022
+status: closed
+type: implement
+created_at: "2026-12-29T16:05:59Z"
+updated_at: "2026-12-29T16:53:58Z"
+closed_at: "2026-12-29T16:53:58Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T16:05:59Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2774
+write_set:
+    - internal/hook
+    - internal/mission
+    - cmd/ethos/hook.go
+    - cmd/ethos/hook_test.go
+    - cmd/ethos/mission_binding_repo_test.go
+    - CHANGELOG.md
+success_criteria:
+    - 'both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code'
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Implement binding-leak in internal/hook,internal/mission,cmd/ethos/hook.go,cmd/ethos/hook_test.go,cmd/ethos/mission_binding_repo_test.go,CHANGELOG.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+    Worktree <repo>/.claude/worktrees/binding-leak, branch fix/binding-leak. Read the Linear issue PL-2774 for the four faults and acceptance criteria. Failing test before every fix; both outputs in the result. Each Bash call is one plain command (no &&, pipes, cd, bash -c). Never run make; the leader runs the gate. Use nice -n 10 for go test.
+pipeline: build-2026-12-29-032a25
+depends_on:
+    - m-2026-12-29-021

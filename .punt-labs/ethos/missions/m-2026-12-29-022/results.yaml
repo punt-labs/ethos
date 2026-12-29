@@ -1,0 +1,60 @@
+results:
+    - mission: m-2026-12-29-022
+      round: 1
+      created_at: "2026-12-29T16:53:49Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: cmd/ethos/mission_binding_repo_test.go
+          added: 179
+          removed: 0
+        - path: internal/hook/audit_log.go
+          added: 3
+          removed: 0
+        - path: internal/hook/audit_mission.go
+          added: 28
+          removed: 0
+        - path: internal/hook/commit_trailers.go
+          added: 12
+          removed: 1
+        - path: internal/hook/commit_trailers_test.go
+          added: 13
+          removed: 0
+        - path: internal/mission/conflict_foreign_test.go
+          added: 21
+          removed: 0
+        - path: internal/mission/holds.go
+          added: 29
+          removed: 0
+        - path: internal/mission/store.go
+          added: 6
+          removed: 1
+      evidence:
+        - name: commit trailers in another repository, fail before and pass after
+          status: pass
+        - name: create warning, fail before and pass after
+          status: pass
+        - name: audit lines in another repository, fail before and pass after
+          status: pass
+        - name: import and migrate, fail on 236a33b9 and pass on the branch
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: coverage hook 81.5, mission 83.3 (base 83.4), cmd/ethos 72.0
+          status: pass
+        - name: make check (leader runs it)
+          status: skip
+      prose: |
+        A repository that holds no contract for the session's claimed mission now gets
+        no commit trailers, no mission or delegation ID on audit lines, and no create
+        warning. A linked worktree of the mission's repository keeps both.
+        Import and migrate copied a foreign global mission on 236a33b9 because the
+        audit trail named it. With the audit fix they do not.
+        Not covered: audit lines that leaked before this change still make import and
+        migrate treat that global mission as the repository's own. MISSION_ID in the
+        environment still produces commit trailers unfiltered. A mission kept only in
+        the global tree now gets no trailers or audit IDs in any repository.

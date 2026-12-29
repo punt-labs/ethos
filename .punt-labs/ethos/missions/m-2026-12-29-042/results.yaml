@@ -1,0 +1,46 @@
+results:
+    - mission: m-2026-12-29-042
+      round: 1
+      created_at: "2026-12-29T20:07:09Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: cmd/ethos/mission.go
+          added: 6
+          removed: 3
+        - path: cmd/ethos/mission_binding_repo_test.go
+          added: 25
+          removed: 0
+        - path: plugin/hooks/commit_msg_test.go
+          added: 12
+          removed: 0
+      evidence:
+        - name: TestNoFunctionTurnsALocateFailureIntoEmpty failed before the fix (mission.go:2322)
+          status: pass
+        - name: TestNoFunctionTurnsALocateFailureIntoEmpty passes unchanged after the fix
+          status: pass
+        - name: new claim subprocess test passes before and after the fix; fails when both refusals are removed by build overlay
+          status: pass
+        - name: go test ./plugin/hooks with fixture-only additions
+          status: pass
+        - name: go test -count=1 -timeout 30m ./... at bf8d065f, exit 0
+          status: pass
+        - name: go vet ./... (linux and GOOS=windows)
+          status: pass
+        - name: go test ./... at 7aaa6f3e (the leader's later merge of origin/main)
+          status: skip
+      prose: |
+        claim now reads the store root and its failure from one located value, in
+        place of refuseBadStoreOverride("claim"); the refusal message is unchanged.
+
+        The guard failure was static only. A failed lookup was already refused on
+        the command line by the root pre-run hook (claim is storeRefuses) and by
+        refuseBadStoreOverride, so no new test could fail on the unfixed code. The
+        guard test is the one that failed first.
+
+        Hook fixtures now hold the contract of the claimed mission, including in the
+        no-trailer cases, so each of those still tests its own reason. No assertion
+        or expected value changed.
+
+        The full ./... run finished at 10:31 PST, before the merge commit 7aaa6f3e.
