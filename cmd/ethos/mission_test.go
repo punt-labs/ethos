@@ -206,6 +206,7 @@ func resetDispatchFlags() {
 	dispatchBudgetMinutes = 0
 	dispatchPipeline = ""
 	dispatchDependsOn = nil
+	dispatchReplaces = ""
 }
 
 // seedEvaluator drops a minimal djb identity (the canonical evaluator
@@ -4581,6 +4582,53 @@ func TestMissionDispatch_JoinsPipelineRun(t *testing.T) {
 	err = runMissionDispatch()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "write_set conflict")
+}
+
+// TestMissionDispatch_Replaces: --replaces writes the contract field, and the
+// store refuses it for a stage of the run that is still open.
+func TestMissionDispatch_Replaces(t *testing.T) {
+	missionTestEnv(t)
+	is := identityStore()
+	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
+	require.NoError(t, err)
+	stage := mission.DispatchSpec{
+		Leader: "claude", Worker: "bwk", Evaluator: "djb",
+		WriteSet: []string{"internal/alpha/store.go"}, Criteria: []string{"make check passes"},
+		Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget, Pipeline: "run-1",
+	}.Contract()
+	ms := missionStoreForCreate()
+	require.NoError(t, ms.ApplyServerFields(&stage, time.Now(), sources))
+	require.NoError(t, ms.Create(&stage))
+
+	args := []string{
+		"mission", "dispatch", "--worker", "bwk", "--evaluator", "djb",
+		"--write-set", "internal/alpha/store.go", "--criteria", "make check passes",
+		"--pipeline", "run-1", "--replaces", stage.MissionID,
+	}
+	_, _, err = runCobra(t, args...)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "is still open")
+
+	_, err = missionStore().Abandon(stage.MissionID, "starting over")
+	require.NoError(t, err)
+	resetDispatchFlags()
+	captureStdoutE(t, func() error {
+		_, _, err := runCobra(t, args...)
+		return err
+	})
+
+	ids, err := missionStore().List()
+	require.NoError(t, err)
+	require.Len(t, ids, 2)
+	var replaced []string
+	for _, id := range ids {
+		c, err := missionStore().Load(id)
+		require.NoError(t, err)
+		if c.Replaces != "" {
+			replaced = append(replaced, c.Replaces)
+		}
+	}
+	assert.Equal(t, []string{stage.MissionID}, replaced)
 }
 
 func TestMissionDispatch_RejectsBadPipelineAndDependsOn(t *testing.T) {

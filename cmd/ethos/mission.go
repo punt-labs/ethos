@@ -670,6 +670,7 @@ var (
 	dispatchBudgetMinutes int
 	dispatchPipeline      string
 	dispatchDependsOn     []string
+	dispatchReplaces      string
 )
 
 var missionDispatchCmd = &cobra.Command{
@@ -684,12 +685,17 @@ to "claude" when not in a repo or when no agent is configured.
 Required: --worker, --evaluator, --write-set, --criteria.
 Optional: --extract-into, --context, --ticket,
 --type (default "implement"), --budget (default 2), --budget-minutes,
---pipeline, --depends-on.
+--pipeline, --depends-on, --replaces.
 
 --pipeline joins a pipeline run (the ID that "pipeline
 start" printed): the mission may claim files that run's open
 missions claim, which is how a failed stage gets a successor.
---depends-on is repeatable and takes full mission IDs.
+--depends-on is repeatable and takes full mission IDs. The mission
+takes no result and does not close until each of them has closed with a
+pass, or a mission replacing it has.
+--replaces takes the full ID of a mission of the --pipeline run that ended
+without a pass; missions that depend on it are satisfied when this one
+closes with a pass.
 
 --write-set authorizes modification of existing files at the listed
 paths (and creation of files within listed directories). --extract-into
@@ -979,6 +985,7 @@ func init() {
 	missionDispatchCmd.Flags().IntVar(&dispatchBudgetMinutes, "budget-minutes", 0, "Time box in minutes (positive; recorded and shown, not enforced)")
 	missionDispatchCmd.Flags().StringVar(&dispatchPipeline, "pipeline", "", "Pipeline ID of a run to join; no write_set conflict with that run's open missions")
 	missionDispatchCmd.Flags().StringArrayVar(&dispatchDependsOn, "depends-on", nil, "Mission ID this mission waits on (repeatable)")
+	missionDispatchCmd.Flags().StringVar(&dispatchReplaces, "replaces", "", "Mission ID of an ended stage of the --pipeline run that this one stands in for")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -2254,6 +2261,7 @@ func runMissionDispatch() error {
 		BudgetMinutes: dispatchBudgetMinutes,
 		Pipeline:      dispatchPipeline,
 		DependsOn:     dispatchDependsOn,
+		Replaces:      dispatchReplaces,
 	}
 
 	ms := missionStoreForCreate()
