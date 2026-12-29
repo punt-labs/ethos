@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -1493,20 +1494,25 @@ func CheckDuplicateFields(s identity.IdentityStore, _ *session.Store) (string, b
 		return fmt.Sprintf("error: %v", err), false
 	}
 	var dupes []string
-	type binding struct{ handle, value string }
-	seen := make(map[string]binding) // by field and lower-cased value
+	type binding struct{ field, handle, value string }
+	var seen []binding
 	for _, id := range result.Identities {
 		for _, field := range []string{"email", "github"} {
 			val := identityValue(id, field)
 			if val == "" {
 				continue
 			}
-			key := field + ":" + strings.ToLower(val)
-			if prev, ok := seen[key]; ok {
-				dupes = append(dupes, fmt.Sprintf("%s %q (%s) and %q (%s)", field, prev.value, prev.handle, val, id.Handle))
-			} else {
-				seen[key] = binding{id.Handle, val}
+			// Compared pairwise with lookup's own rule: a lower-cased key
+			// would disagree with it on letters such as the long s.
+			i := slices.IndexFunc(seen, func(b binding) bool {
+				return b.field == field && identity.SameFieldValue(field, b.value, val)
+			})
+			if i < 0 {
+				seen = append(seen, binding{field, id.Handle, val})
+				continue
 			}
+			prev := seen[i]
+			dupes = append(dupes, fmt.Sprintf("%s %q (%s) and %q (%s)", field, prev.value, prev.handle, val, id.Handle))
 		}
 	}
 	if len(dupes) > 0 {

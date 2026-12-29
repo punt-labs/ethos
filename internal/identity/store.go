@@ -344,7 +344,7 @@ func (s *Store) FindBy(field, value string) (*Identity, error) {
 	}
 	var matches []*Identity
 	for _, id := range result.Identities {
-		if sameFieldValue(field, identityField(id, field), value) {
+		if SameFieldValue(field, identityField(id, field), value) {
 			matches = append(matches, id)
 		}
 	}
@@ -373,10 +373,10 @@ func identityField(id *Identity, field string) string {
 	return ""
 }
 
-// sameFieldValue compares two values of a searchable field. Email addresses
-// and GitHub handles name the same account in any case; a handle is a file
-// name and is compared exactly.
-func sameFieldValue(field, a, b string) bool {
+// SameFieldValue compares two values of a searchable field: "handle", "email"
+// or "github". Email addresses and GitHub handles name the same account in any
+// case; a handle is a file name and is compared exactly.
+func SameFieldValue(field, a, b string) bool {
 	if field == "handle" {
 		return a == b
 	}

@@ -77,7 +77,7 @@ func (c *CallerStore) FindBy(field, value string) (*Identity, error) {
 		// before email). Every searchable field set in both copies must agree.
 		for _, f := range []string{"email", "github"} {
 			have, want := identityField(local, f), identityField(id, f)
-			if have == "" || want == "" || sameFieldValue(f, have, want) {
+			if have == "" || want == "" || SameFieldValue(f, have, want) {
 				continue
 			}
 			return nil, fmt.Errorf("the global identity %s matches %s %q but the identity %s with the same handle %q has %s %q where the global one has %q; they collide on handle: rename one, or correct %s in one of them",

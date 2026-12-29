@@ -549,6 +549,16 @@ func TestCheckDefaultAgent(t *testing.T) {
 }
 
 func TestCheckDuplicateFields(t *testing.T) {
+	// Lookup folds case as strings.EqualFold does, so the long s matches s.
+	t.Run("duplicate github by case folding", func(t *testing.T) {
+		s, ss, root := newFixture(t)
+		writeIdentity(t, root, "mal", "name: Mal\nhandle: mal\nkind: human\ngithub: \u017fam\n")
+		writeIdentity(t, root, "zoe", "name: Zoe\nhandle: zoe\nkind: human\ngithub: sam\n")
+		detail, ok := CheckDuplicateFields(s, ss)
+		assert.False(t, ok, "detail: %s", detail)
+		assert.Contains(t, detail, "github")
+	})
+
 	t.Run("clean", func(t *testing.T) {
 		s, ss, root := newFixture(t)
 		writeIdentity(t, root, "mal",
