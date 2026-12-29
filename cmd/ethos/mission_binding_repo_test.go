@@ -4,10 +4,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -176,4 +178,100 @@ func TestImportAndMigrateLeaveAForeignMission(t *testing.T) {
 	require.NoError(t, mission.MigrateMission(global, b.repo, b.repo, foreign, false, &migrated))
 	assert.Equal(t, "skip "+foreign+": no repo session\n", migrated.String())
 	assert.NoDirExists(t, filepath.Join(b.repo, ".punt-labs", "ethos", "missions", foreign))
+}
+
+// spawnAgent runs the PreToolUse hook for a general-purpose Agent spawn of the
+// bound session in se.repo.
+func spawnAgent(t *testing.T, se *cliSubprocessEnv) (stdout, stderr string) {
+	t.Helper()
+	cmd := exec.Command(ethosBinary, "hook", "pre-tool-use")
+	cmd.Dir = se.repo
+	cmd.Env = append(withForcedNotUnderClaudeCode(se.env), "ETHOS_QUIET_ADVICE=1")
+	cmd.Stdin = strings.NewReader(`{"session_id":"` + boundSession +
+		`","tool_name":"Agent","tool_input":{"subagent_type":"general-purpose"}}`)
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	require.NoError(t, cmd.Run(), errOut.String())
+	return out.String(), errOut.String()
+}
+
+// A claim on a mission of another repository does not deny a spawn here. A
+// contract that is held here and does not load still does.
+func TestClaimedMissionOfAnotherRepositoryDoesNotDenySpawns(t *testing.T) {
+	a, b := twoRepos(t) // a's contract holds only an ID, so it does not load
+
+	stdout, stderr := spawnAgent(t, b)
+	assert.NotContains(t, stdout, `"deny"`)
+	assert.NotContains(t, stdout, boundMission)
+	assert.Equal(t, 1, strings.Count(stderr, "\n"), stderr)
+	assert.Contains(t, stderr, boundMission)
+	assert.Contains(t, stderr, "does not hold")
+
+	stdout, stderr = spawnAgent(t, a)
+	assert.Contains(t, stdout, `"deny"`, stderr)
+	assert.Contains(t, stdout, "failed to load")
+
+	// The claim is still a's: b did not clear it.
+	got, err := mission.ReadActiveMission(filepath.Join(a.home, ".punt-labs", "ethos"), boundSession)
+	require.NoError(t, err)
+	assert.Equal(t, boundMission, got)
+}
+
+// A pending dispatch of a mission this repository does not hold neither denies
+// a spawn here nor takes it, and stays pending.
+func TestPendingDispatchOfAnotherRepositoryLeavesSpawnsAlone(t *testing.T) {
+	a, b := twoRepos(t)
+	global := filepath.Join(a.home, ".punt-labs", "ethos")
+	require.NoError(t, mission.ClearActiveMission(global, boundSession))
+
+	seedEvaluator(t, global)
+	id := createMission(t, outside(t, a))
+
+	for _, mid := range []string{boundMission, id} {
+		t.Run(mid, func(t *testing.T) {
+			require.NoError(t, mission.ClearDispatchPending(global, boundSession))
+			require.NoError(t, mission.WriteDispatchPending(global, boundSession, mid, "general-purpose"))
+
+			stdout, stderr := spawnAgent(t, b)
+			assert.NotContains(t, stdout, `"deny"`, stderr)
+			assert.NotContains(t, stdout, mid)
+			assert.Contains(t, stderr, mid)
+
+			pending, _, err := mission.ReadDispatchPending(global, boundSession)
+			require.NoError(t, err)
+			assert.Len(t, pending, 1)
+		})
+	}
+}
+
+// outside returns se run from a directory in no repository.
+func outside(t *testing.T, se *cliSubprocessEnv) *cliSubprocessEnv {
+	t.Helper()
+	return &cliSubprocessEnv{home: se.home, repo: t.TempDir(), env: se.env}
+}
+
+// createMission creates a mission from se.repo and returns its ID. The
+// evaluator must be seeded in the global tree first.
+func createMission(t *testing.T, se *cliSubprocessEnv) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "contract.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(`leader: claude
+worker: general-purpose
+evaluator:
+  handle: djb
+write_set:
+  - docs/
+success_criteria:
+  - done
+budget:
+  rounds: 1
+`), 0o600))
+	stdout, stderr, code := runCLI(t, se, "--json", "mission", "create", "--file", file)
+	require.Zero(t, code, stdout+stderr)
+	var c struct {
+		MissionID string `json:"mission_id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &c), stdout)
+	require.NotEmpty(t, c.MissionID)
+	return c.MissionID
 }

@@ -19,3 +19,18 @@ func TestStore_CreateIsSilentAboutAnAuditReferenceWithNoContract(t *testing.T) {
 	})
 	assert.Empty(t, stderr)
 }
+
+// A mission in the global tree loads in every repository. A pending dispatch of
+// it is live only where the repository holds it, or where there is none.
+func TestClassifyPendingEntry_MissionTheRepositoryDoesNotHold(t *testing.T) {
+	global := t.TempDir()
+	const id = "m-2026-04-08-942"
+	require.NoError(t, NewStore(global).Create(disjointContract(id)))
+
+	status, _ := ClassifyPendingEntry(NewStore(global), id)
+	assert.Equal(t, PendingEntryOpen, status)
+
+	status, reason := ClassifyPendingEntry(NewStoreWithRoots(t.TempDir(), global), id)
+	assert.Equal(t, PendingEntryUnresolvable, status)
+	assert.Contains(t, reason, "does not hold")
+}
