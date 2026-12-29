@@ -2310,8 +2310,11 @@ func runMissionDispatch() error {
 // resolve. Validates the mission resolves via MatchByPrefix so a typo
 // cannot stage a phantom binding.
 func runMissionClaim(idOrPrefix string) error {
-	if err := refuseBadStoreOverride("claim"); err != nil {
-		return err
+	// A repository that cannot be located is not "outside any repository":
+	// refuse, or the check below would be skipped.
+	roots := currentRoots()
+	if err := roots.StoreFailure(); err != nil {
+		return fmt.Errorf("mission claim: %w; refusing to use the global store instead", err)
 	}
 	sessionID, _, err := resolveSessionContext()
 	if err != nil {
@@ -2319,7 +2322,7 @@ func runMissionClaim(idOrPrefix string) error {
 	}
 	ms := missionStore()
 	// "" outside a repository, where a claim has no repository to check.
-	repo := currentRoots().Store
+	repo := roots.Store
 	id, err := ms.MatchByPrefix(idOrPrefix)
 	if err != nil {
 		if repo != "" {

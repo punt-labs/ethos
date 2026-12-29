@@ -328,6 +328,31 @@ func TestMissionClaimRefusesARepositoryWithoutTheMission(t *testing.T) {
 	}
 }
 
+// claim refuses when the repository cannot be located, names the cause and
+// leaves no claim: a failed lookup is not "outside any repository".
+func TestMissionClaimRefusesWhenTheRepositoryCannotBeLocated(t *testing.T) {
+	a, _ := twoRepos(t)
+	global := filepath.Join(a.home, ".punt-labs", "ethos")
+	require.NoError(t, session.NewStore(global).Create(boundSession,
+		session.Participant{AgentID: "jim", Persona: "jim"},
+		session.Participant{AgentID: "claude", Persona: "claude", Parent: "jim"},
+		"", ""))
+	seedEvaluator(t, global)
+	id := createMission(t, outside(t, a))
+	require.NoError(t, mission.ClearActiveMission(global, boundSession))
+
+	noStore := t.TempDir() // an override with no .punt-labs/ethos is refused
+	broken := &cliSubprocessEnv{home: a.home, repo: a.repo,
+		env: append(a.env[:len(a.env):len(a.env)], "ETHOS_REPO_ROOT="+noStore)}
+	stdout, stderr, code := runCLI(t, broken, "mission", "claim", id)
+	assert.NotZero(t, code, stdout)
+	assert.Contains(t, stderr, "ETHOS_REPO_ROOT")
+	assert.Contains(t, stderr, noStore)
+	got, err := mission.ReadActiveMission(global, boundSession)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
 // A commit that cannot tell whether the repository holds the claimed mission
 // gets no trailer, and says why.
 func TestCommitMsgSaysWhyWhenTheContractCannotBeLookedFor(t *testing.T) {
