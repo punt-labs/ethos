@@ -280,3 +280,20 @@ func TestSetup_UnreadableRepositoryTeamStopsBeforeAnyWrite(t *testing.T) {
 
 	assertRefused(t, repo, janeAnswers, nil, "foundation")
 }
+
+// A repo-only repository with its own bundle gets its first team: the
+// developer is in the repository before the team names them.
+func TestSetup_RepoOnlyFirstTeamFromARepositoryBundle(t *testing.T) {
+	home, repo := setupTestEnv(t)
+	bundleDir := filepath.Join(repo, ".punt-labs", "ethos-bundles", "foundation")
+	require.NoError(t, os.CopyFS(bundleDir, os.DirFS(filepath.Join(home, ".punt-labs", "ethos", "bundles", "foundation"))))
+	ethos := filepath.Join(repo, ".punt-labs", "ethos")
+	writeSetupFile(t, filepath.Join(ethos, "identities", "claude.yaml"), "name: Claude\nhandle: claude\nkind: agent\n")
+	writeSetupFile(t, filepath.Join(ethos, "personalities", "principal-engineer.md"), "# Principal engineer\n")
+	writeRepoYAML(t, repo, "resolution: repo-only\n")
+
+	mustSetup(t, janeAnswers)
+
+	assert.FileExists(t, filepath.Join(ethos, "identities", "jane.yaml"))
+	assert.FileExists(t, filepath.Join(ethos, "teams", "foundation.yaml"))
+}
