@@ -41,7 +41,8 @@ team, its identities and their attributes into .punt-labs/ethos/. Commit
 that directory, email addresses included: a clone then resolves on its own.
 With --solo it copies the two identities only. Extension files stay in
 the home directory. Setup never replaces the team the repository config
-names unless you pass --bundle.`,
+names unless you pass --bundle. Setup writes nothing into a submodule at
+.punt-labs/ethos.`,
 	GroupID:      "admin",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
@@ -178,6 +179,12 @@ func runSetup(cmd *cobra.Command) error {
 	ethosRoot := ""
 	if storeRoot != "" {
 		ethosRoot = filepath.Join(storeRoot, ".punt-labs", "ethos")
+	}
+	// A legacy submodule at .punt-labs/ethos is another repository, so setup
+	// writes no team and no copy into it: identities and repo config only.
+	legacy := repoRoot != "" && hasLegacySubmodule(storeRoot)
+	if legacy {
+		cfg.Solo = true
 	}
 	hasTeam := false
 	if !cfg.Solo && repoRoot != "" {
@@ -325,13 +332,13 @@ func runSetup(cmd *cobra.Command) error {
 	// In a linked worktree these differ; on a plain checkout or first run they
 	// coincide, so this is a no-op there.
 
-	// Legacy submodule check (the shared .punt-labs/ethos submodule). No
-	// migration command exists — the resolver falls back to two-layer
+	// No migration command exists — the resolver falls back to two-layer
 	// behavior (repo + global) whenever active_bundle is unset, so the
 	// legacy layout keeps working with no action required (DES-051).
-	if hasLegacySubmodule(storeRoot) {
+	if legacy {
 		fmt.Fprintln(errw, "ethos: setup: legacy submodule detected at .punt-labs/ethos/")
 		fmt.Fprintln(errw, "No action needed -- the legacy layout keeps working unchanged.")
+		fmt.Fprintln(errw, "skipped: copying into .punt-labs/ethos -- it is a submodule, which belongs to another repository")
 	}
 
 	// Write repo config to the store, merging with any existing values.
@@ -357,8 +364,10 @@ func runSetup(cmd *cobra.Command) error {
 
 	// --- Solo: the two identities are the whole set ---
 	if cfg.Solo {
-		if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", cfg.Handle, cooIdentity); err != nil {
-			return err
+		if !legacy {
+			if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", cfg.Handle, cooIdentity); err != nil {
+				return err
+			}
 		}
 		if result.Skipped == nil {
 			result.Skipped = []string{}

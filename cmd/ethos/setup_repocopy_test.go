@@ -121,3 +121,36 @@ func TestSetup_BundleFlagSaysWhichTeamItReplaced(t *testing.T) {
 	assert.Contains(t, readRepoYAML(t, repo), "team: foundation")
 	assert.Contains(t, stderr, `replaced: team "engineering" with "foundation"`)
 }
+
+// A submodule at .punt-labs/ethos is another repository: setup writes nothing
+// into it, checked out or not.
+func TestSetup_WritesNothingIntoLegacySubmodule(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+	}{
+		{"not checked out", nil},
+		{"checked out", map[string]string{".git": "gitdir: ../../.git/modules/ethos\n", "README.md": "team\n"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, repo := setupTestEnv(t)
+			sub := filepath.Join(repo, ".punt-labs", "ethos")
+			require.NoError(t, os.MkdirAll(sub, 0o755))
+			for name, body := range tc.files {
+				writeSetupFile(t, filepath.Join(sub, name), body)
+			}
+			writeGitmodulesLegacy(t, repo, "git@github.com:punt-labs/team.git")
+			before := treeOf(t, sub)
+
+			stderr, err := runSetupAs(t, janeAnswers)
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			assert.Equal(t, before, treeOf(t, sub))
+			entries, err := os.ReadDir(sub)
+			require.NoError(t, err)
+			assert.Len(t, entries, len(tc.files))
+			assert.Contains(t, stderr, "skipped: copying into .punt-labs/ethos")
+			assert.NotContains(t, readRepoYAML(t, repo), "team:")
+		})
+	}
+}
