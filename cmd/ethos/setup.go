@@ -39,7 +39,8 @@ var setupCmd = &cobra.Command{
 Setup reads starter content from the global directories and copies the
 team, its identities and their attributes into .punt-labs/ethos/. Commit
 that directory, email addresses included: a clone then resolves on its own.
-With --solo it copies the two identities only. Running setup again keeps
+With --solo it copies the two identities only. Extension files stay in
+the home directory. Running setup again keeps
 the team the repository already holds unless --bundle names another.`,
 	GroupID:      "admin",
 	Args:         cobra.NoArgs,
@@ -889,6 +890,8 @@ func copyIntoRepo(errw io.Writer, loc resolve.Located, storeRoot, bundleRoot, te
 		DestBoundary: real,
 		Apply:        true,
 		GuardChecks:  true,
+		// Extension files are machine-local and are never committed.
+		SkipExt: true,
 	})
 	if err != nil {
 		return fmt.Errorf("setup: copying into the repository: %w", err)

@@ -1,0 +1,77 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const janeAnswers = "name: Jane Doe\nhandle: jane\nemail: jane@example.com\ngithub: jane-gh\n"
+
+// runSetupAs writes the answers outside the repository and runs setup.
+func runSetupAs(t *testing.T, answers string, args ...string) (string, error) {
+	t.Helper()
+	setupBundle, setupSolo, setupFile = "foundation", false, ""
+	setupCmd.Flags().Lookup("bundle").Changed = false
+	path := filepath.Join(t.TempDir(), "answers.yaml")
+	writeSetupFile(t, path, answers)
+	_, stderr, err := execHandler(t, append([]string{"setup", "--file", path}, args...)...)
+	return stderr, err
+}
+
+// treeOf maps every file under root to its content.
+func treeOf(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	require.NoError(t, filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		out[rel] = string(data)
+		return err
+	}))
+	return out
+}
+
+func TestSetup_CopiesNoExtensionFiles(t *testing.T) {
+	for _, solo := range []string{"--solo=false", "--solo"} {
+		t.Run(solo, func(t *testing.T) {
+			home, repo := setupTestEnv(t)
+			ids := filepath.Join(home, ".punt-labs", "ethos", "identities")
+			writeSetupFile(t, filepath.Join(ids, "jane.ext", "beadle.yaml"), "address: jane@example.com\n")
+			writeSetupFile(t, filepath.Join(ids, "claude.ext", "vox.yaml"), "voice: matilda\n")
+
+			stderr, err := runSetupAs(t, janeAnswers, solo)
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			for path := range treeOf(t, repo) {
+				assert.NotContains(t, path, ".ext"+string(filepath.Separator))
+			}
+			matches, err := filepath.Glob(filepath.Join(repo, ".punt-labs", "ethos", "identities", "*.ext"))
+			require.NoError(t, err)
+			assert.Empty(t, matches)
+			assert.FileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "identities", "jane.yaml"))
+		})
+	}
+}
+
+// A credential in a home extension file is not setup's to read: the file
+// never enters the repository.
+func TestSetup_CredentialInHomeExtensionDoesNotStopSetup(t *testing.T) {
+	home, _ := setupTestEnv(t)
+	writeSetupFile(t, filepath.Join(home, ".punt-labs", "ethos", "identities", "claude.ext", "biff.yaml"), "relay_token: hunter2\n")
+
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+}

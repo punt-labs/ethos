@@ -55,6 +55,7 @@ type Options struct {
 	Apply        bool     // write; without it the run only plans
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
+	SkipExt      bool     // leave every identity's extension files out of the set
 
 	// DestBoundary is the resolved checkout root when Dest is the default
 	// inside it. Every component from it down to Dest must then be a real
