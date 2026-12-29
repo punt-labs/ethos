@@ -2318,12 +2318,29 @@ func runMissionClaim(idOrPrefix string) error {
 		return fmt.Errorf("mission claim: %w", err)
 	}
 	ms := missionStore()
+	// "" outside a repository, where a claim has no repository to check.
+	repo := currentRoots().Store
 	id, err := ms.MatchByPrefix(idOrPrefix)
 	if err != nil {
+		if repo != "" {
+			return fmt.Errorf("mission claim: in %s: %w; run it in the repository that holds the mission", repo, err)
+		}
 		return fmt.Errorf("mission claim: %w", err)
 	}
 	if _, err := ms.Load(id); err != nil {
 		return fmt.Errorf("mission claim: loading %q: %w", id, err)
+	}
+	// A mission also loads from the global tree, but nothing in a repository
+	// that does not hold it is attributed to it.
+	if repo != "" {
+		held, err := mission.HoldsContract(repo, id)
+		if err != nil {
+			return fmt.Errorf("mission claim: %w", err)
+		}
+		if !held {
+			return fmt.Errorf("mission claim: repository %s does not hold mission %s; "+
+				"run it in the repository that holds the mission", repo, id)
+		}
 	}
 
 	globalRoot, err := layout.MachineRoot()

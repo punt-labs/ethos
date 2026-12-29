@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/session"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -274,4 +275,55 @@ budget:
 	require.NoError(t, json.Unmarshal([]byte(stdout), &c), stdout)
 	require.NotEmpty(t, c.MissionID)
 	return c.MissionID
+}
+
+// claim succeeds where the mission is held, and outside any repository; it
+// refuses in a repository that does not hold the mission.
+func TestMissionClaimRefusesARepositoryWithoutTheMission(t *testing.T) {
+	a, b := twoRepos(t)
+	global := filepath.Join(a.home, ".punt-labs", "ethos")
+	require.NoError(t, session.NewStore(global).Create(boundSession,
+		session.Participant{AgentID: "jim", Persona: "jim"},
+		session.Participant{AgentID: "claude", Persona: "claude", Parent: "jim"},
+		"", ""))
+
+	seedEvaluator(t, global)
+	held := createMission(t, a)
+	nowhere := createMission(t, outside(t, a)) // in the global tree only
+	sub := &cliSubprocessEnv{home: a.home, repo: filepath.Join(a.repo, "sub"), env: a.env}
+	require.NoError(t, os.MkdirAll(sub.repo, 0o755))
+
+	tests := []struct {
+		name    string
+		se      *cliSubprocessEnv
+		id      string
+		refused string // the repository the refusal names; "" when the claim works
+	}{
+		{"the mission's repository", a, held, ""},
+		{"a subdirectory of it", sub, held, ""},
+		{"a linked worktree of it", linkedWorktree(t, a), held, ""},
+		{"another repository", b, held, b.repo},
+		{"a repository, mission in the global tree only", a, nowhere, a.repo},
+		{"outside any repository", outside(t, a), nowhere, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.NoError(t, mission.ClearActiveMission(global, boundSession))
+			stdout, stderr, code := runCLI(t, tt.se, "mission", "claim", tt.id)
+			got, err := mission.ReadActiveMission(global, boundSession)
+			require.NoError(t, err)
+			if tt.refused == "" {
+				require.Zero(t, code, stderr)
+				assert.Equal(t, tt.id, got)
+				return
+			}
+			assert.NotZero(t, code, stdout)
+			assert.Empty(t, got)
+			assert.Contains(t, stderr, tt.id)
+			repo, err := filepath.EvalSymlinks(tt.refused)
+			require.NoError(t, err)
+			assert.Contains(t, stderr, repo)
+			assert.Contains(t, stderr, "repository that holds the mission")
+		})
+	}
 }
