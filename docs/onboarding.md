@@ -297,8 +297,11 @@ Each step checks before writing:
 - **Identity exists**: skip, add to `skipped` list. Do not
   overwrite. Print `skipped: identity "priya-chandran" already
   exists` to stderr.
-- **Repo config exists**: merge. Read existing YAML, add missing
-  keys only. Never remove or overwrite existing keys.
+- **Repo config exists**: merge. Read existing YAML and add missing
+  keys. Existing keys are kept, except `team:` under `--bundle`, which is
+  replaced.
+- **`.vendor.yaml` exists**: add the copied entries. Every identity,
+  extension list and seed it records stays.
 - **Team already in the repository**: keep it. Print `skipped: team
   "foundation" already in the repository (use --bundle to switch)`.
 - **Agent files**: always regenerated (idempotent by content
@@ -306,6 +309,18 @@ Each step checks before writing:
 
 Running `ethos setup` twice produces the same end state as running
 it once.
+
+### Refusals
+
+Setup decides first and writes second. A refused run leaves the repository
+unchanged. It refuses when:
+
+- another identity owns the email or GitHub handle;
+- `.vendor.yaml`, `.gitmodules`, a named bundle or the team file cannot be
+  read;
+- under `resolution: repo-only`, the bundle is in the home directory, the
+  repository lacks the `claude` identity, or it lacks an attribute an
+  identity names.
 
 ### Exit Codes
 

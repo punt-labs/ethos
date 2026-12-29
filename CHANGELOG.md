@@ -57,7 +57,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes no `active_bundle`, commits no extension files, writes nothing into
   a legacy submodule, and replaces a configured `team:` only with `--bundle`.
   It refuses an email or GitHub handle that another identity owns, whatever
-  the case. (PL-2772)
+  the case. It only adds to an existing `.vendor.yaml`. Every refusal comes
+  before the first write: an unreadable `.vendor.yaml`, `.gitmodules` or
+  bundle, and under `resolution: repo-only` a home bundle, a missing agent
+  identity or a missing attribute. A second developer needs nothing in their
+  home directory that the repository holds. (PL-2772)
+- `ethos doctor` compares emails and GitHub handles for duplicates as identity
+  lookup does, so it reports every pair that lookup finds ambiguous.
+  (PL-2772)
 - **Breaking:** the pipeline commands are top level:
   `ethos pipeline list|show|start`, where `start` creates one mission per
   stage. `ethos mission pipeline` and its `instantiate` verb are removed,
