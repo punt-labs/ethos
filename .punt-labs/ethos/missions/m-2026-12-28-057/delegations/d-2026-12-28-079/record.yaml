@@ -1,0 +1,10 @@
+id: d-2026-12-28-079
+tier: B
+mission: m-2026-12-28-057
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: mcg
+created_at: "2026-12-28T22:44:09Z"
+closed_at: "2026-12-28T23:00:10Z"
+verdict: aborted
+prompt_hash: 4e736759b394ebd91f322ad4e2e7db51458b204aa111bbab9385a4072fea7543
+bound_via: active_mission_sidecar_claim

@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-28-059
+      round: 1
+      created_at: "2026-12-28T23:08:11Z"
+      author: mcg
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: README.md
+          added: 29
+          removed: 20
+        - path: docs/user-guide.md
+          added: 17
+          removed: 13
+      evidence:
+        - name: pipeline block from README.md, as printed and without --dry-run, in a fresh repository (exit 0, 0)
+          status: pass
+        - name: pipeline block from docs/user-guide.md, as printed and without --dry-run, in a fresh repository (exit 0, 0)
+          status: pass
+        - name: 'ethos mission list: review step has worker foundation-reviewer and evaluator foundation-architect'
+          status: pass
+        - name: mermaid.parse on the three README diagrams
+          status: pass
+        - name: 'markdownlint-cli2 on both files: 0 issues'
+          status: pass
+        - name: make check (left to the leader by instruction)
+          status: skip
+      prose: |
+        Commit cb3121d6 applies the review, except M1 (needs a release) and O4 (no change), as the leader ruled.
+
+        Pending before merge: the claim that Ethos refuses a result or a close while a dependency has not passed.
+        It describes the code after PL-2773 merges and stands in two places: the "Between steps" bullet in README.md,
+        and the paragraph after the first one under "Start Work From a Pipeline" in docs/user-guide.md. The guide used to say the
+        opposite, so it changed too. "For everyone who clones the repository" in the Quick Start depends on PL-2772.
+
+        M2 differs from the reviewer's text: plugin/commands/pipeline.md asks for confirmation before it creates
+        missions, then offers to start the first agent. It does not start an agent for each step by itself.
+
+        Not tested: the curl installer, and /ethos:pipeline in a live Claude Code session (I read the command file).
