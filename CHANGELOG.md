@@ -86,7 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the next command. A mission blocked this way can be abandoned even
   after its worker was spawned. A contract takes `replaces`, the ID of a
   mission of the same pipeline run that ended without a pass; the
-  `mission` tool's `dispatch` accepts it. (PL-2773)
+  `mission` tool's `dispatch` accepts it, `ethos mission dispatch` takes it
+  as `--replaces`, and `mission show`
+  prints `pipeline`, `depends_on` and `replaces` when set. (PL-2773)
 - The pipeline templates and mission types ethos ships are built into the
   binary and need no `ethos seed`. They are looked up in the repository, then
   the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
