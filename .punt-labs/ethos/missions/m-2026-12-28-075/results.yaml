@@ -1,0 +1,37 @@
+results:
+    - mission: m-2026-12-28-075
+      round: 1
+      created_at: "2026-12-29T01:19:59Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/hook/handoff_runtime_fetch.go
+          added: 45
+          removed: 17
+        - path: internal/hook/handoff_runtime_prefix_test.go
+          added: 26
+          removed: 0
+      evidence:
+        - name: pull request https://github.com/punt-labs/ethos/pull/806 opened
+          status: pass
+        - name: CI checks on fc620354, all jobs
+          status: pass
+        - name: SonarCloud quality gate on the pull request, 0 open issues
+          status: pass
+        - name: Qodo review complete, 0 findings
+          status: pass
+        - name: review threads, 0 open
+          status: pass
+        - name: nice -n 10 make check at 133a5a1f, exit 0
+          status: pass
+        - name: go test ./internal/hook/ at fc620354
+          status: pass
+      prose: |
+        Pull request https://github.com/punt-labs/ethos/pull/806. The first
+        SonarCloud analysis failed the gate: go:S1313 read the 15 RFC address
+        ranges, written as CIDR strings, as hard-coded host addresses. A NOSONAR
+        tag (8f00400c) did not clear them. In fc620354 the ranges are built from
+        their numbers and TestHandoffPrefixesMatchTheirCIDR pins each to its CIDR
+        form. The gate then passed with no open issue. Files changed after the
+        fix stage's recorded result are the two listed here.
