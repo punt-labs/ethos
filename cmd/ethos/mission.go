@@ -711,7 +711,12 @@ Uses the same creation path as "ethos mission create --file", including
 the write-set overlap check, evaluator pinning, and archetype
 validation.`,
 	Args: cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		// Here, not in runMissionDispatch: only cobra knows that an
+		// empty value was given rather than left out.
+		if cmd.Flags().Changed("replaces") && !mission.IsMissionID(dispatchReplaces) {
+			return fmt.Errorf("mission dispatch: --replaces %q: must be a mission ID like m-YYYY-MM-DD-NNN", dispatchReplaces)
+		}
 		return runMissionDispatch()
 	},
 }
@@ -2288,6 +2293,12 @@ func runMissionDispatch() error {
 		len(c.WriteSet), len(c.SuccessCriteria), c.Budget.Rounds)
 	if c.Budget.Minutes > 0 {
 		fmt.Printf(" minutes=%d", c.Budget.Minutes)
+	}
+	if c.Pipeline != "" {
+		fmt.Printf(" pipeline=%s", c.Pipeline)
+	}
+	if c.Replaces != "" {
+		fmt.Printf(" replaces=%s", c.Replaces)
 	}
 	fmt.Println()
 	return nil

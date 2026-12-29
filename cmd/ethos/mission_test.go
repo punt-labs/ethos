@@ -207,6 +207,10 @@ func resetDispatchFlags() {
 	dispatchPipeline = ""
 	dispatchDependsOn = nil
 	dispatchReplaces = ""
+	// RunE reads Flags().Changed("replaces"), which outlives an Execute.
+	if f := missionDispatchCmd.Flags().Lookup("replaces"); f != nil {
+		f.Changed = false
+	}
 }
 
 // seedEvaluator drops a minimal djb identity (the canonical evaluator
@@ -4673,6 +4677,64 @@ func TestMissionShow_RunFields(t *testing.T) {
 	assert.Regexp(t, `Pipeline:\s+run-1\n`, shown)
 	assert.Regexp(t, `Depends on:\s+`+ids[0]+", "+ids[1]+`\n`, shown)
 	assert.Regexp(t, `Replaces:\s+`+ids[0]+`\n`, shown)
+}
+
+// TestMissionDispatch_RejectsBadReplacesFlag: a --replaces that was given
+// but is not a mission ID creates nothing, the empty string included.
+func TestMissionDispatch_RejectsBadReplacesFlag(t *testing.T) {
+	for _, value := range []string{"", "bogus"} {
+		t.Run(value, func(t *testing.T) {
+			missionTestEnv(t)
+			resetDispatchFlags()
+			t.Cleanup(resetDispatchFlags)
+			_, _, err := runCobra(t, "mission", "dispatch", "--worker", "bwk", "--evaluator", "djb",
+				"--write-set", "a.go", "--criteria", "make check passes", "--replaces", value)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(),
+				`mission dispatch: --replaces "`+value+`": must be a mission ID like m-YYYY-MM-DD-NNN`)
+			ids, lerr := missionStore().List()
+			require.NoError(t, lerr)
+			assert.Empty(t, ids)
+		})
+	}
+}
+
+// TestMissionDispatch_LineNamesRun: the dispatched line carries the pipeline
+// and replaces when set.
+func TestMissionDispatch_LineNamesRun(t *testing.T) {
+	missionTestEnv(t)
+	resetDispatchFlags()
+	t.Cleanup(resetDispatchFlags)
+	dispatch := func(extra ...string) string {
+		resetDispatchFlags()
+		args := append([]string{"mission", "dispatch", "--worker", "bwk", "--evaluator", "djb",
+			"--write-set", "a.go", "--criteria", "make check passes"}, extra...)
+		return captureStdoutE(t, func() error {
+			_, _, err := runCobra(t, args...)
+			return err
+		})
+	}
+
+	is := identityStore()
+	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
+	require.NoError(t, err)
+	stage := mission.DispatchSpec{
+		Leader: "claude", Worker: "bwk", Evaluator: "djb",
+		WriteSet: []string{"b.go"}, Criteria: []string{"make check passes"},
+		Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget, Pipeline: "run-1",
+	}.Contract()
+	ms := missionStoreForCreate()
+	require.NoError(t, ms.ApplyServerFields(&stage, time.Now(), sources))
+	require.NoError(t, ms.Create(&stage))
+
+	joined := dispatch("--pipeline", "run-1")
+	assert.Contains(t, joined, " pipeline=run-1\n")
+	assert.NotContains(t, joined, "replaces=")
+	_, err = missionStore().Abandon(stage.MissionID, "starting over")
+	require.NoError(t, err)
+	// The joined mission holds a.go within the same run, so this may claim it.
+	assert.Contains(t, dispatch("--pipeline", "run-1", "--replaces", stage.MissionID),
+		" pipeline=run-1 replaces="+stage.MissionID+"\n")
 }
 
 func TestMissionDispatch_RejectsBadPipelineAndDependsOn(t *testing.T) {
