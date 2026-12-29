@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -182,7 +183,12 @@ func runSetup(cmd *cobra.Command) error {
 	}
 	// A legacy submodule at .punt-labs/ethos is another repository, so setup
 	// writes no team and no copy into it: identities and repo config only.
-	legacy := repoRoot != "" && hasLegacySubmodule(storeRoot)
+	legacy := false
+	if repoRoot != "" {
+		if legacy, err = hasLegacySubmodule(storeRoot); err != nil {
+			return fmt.Errorf("setup: %w", err)
+		}
+	}
 	if legacy {
 		cfg.Solo = true
 	}
@@ -199,15 +205,23 @@ func runSetup(cmd *cobra.Command) error {
 			hasTeam = t == cfg.Bundle && team.NewStore(ethosRoot).Exists(t)
 		case t != "" && team.NewStore(ethosRoot).Exists(t):
 			cfg.Bundle, hasTeam = t, true
-		case t != "" && bundleRootByName(storeRoot, defaultGlobalRoot(), t) != "":
-			cfg.Bundle = t
 		case t != "":
-			fmt.Fprintf(errw, "ethos: warning: team %q in .punt-labs/ethos.yaml is not in the repository and no bundle has that name; keeping it and copying the identities only — run \"ethos setup --bundle <name>\" to replace it\n", t)
-			cfg.Solo = true
+			root, err := bundleRootByName(storeRoot, defaultGlobalRoot(), t)
+			if err != nil {
+				return fmt.Errorf("setup: %w", err)
+			}
+			if root == "" {
+				fmt.Fprintf(errw, "ethos: warning: team %q in .punt-labs/ethos.yaml is not in the repository and no bundle has that name; keeping it and copying the identities only — run \"ethos setup --bundle <name>\" to replace it\n", t)
+				cfg.Solo = true
+			}
+			cfg.Bundle = t
 		case privateConfig.ActiveBundle != "":
 			cfg.Bundle = privateConfig.ActiveBundle
 		}
 	}
+
+	// Everything that can refuse the run is decided from here to the first
+	// write, so a refused run leaves the repository as it was.
 
 	// Validate the leadership assignment BEFORE any write, so a bad handle or
 	// a malformed bundle team fails with nothing persisted (no identity, no
@@ -222,19 +236,6 @@ func runSetup(cmd *cobra.Command) error {
 	if err != nil {
 		return fmt.Errorf("setup: %w", err)
 	}
-	store := identity.NewStore(globalRoot)
-	// Identities are created in the home folder and copied into the
-	// repository; one the repository already carries is not created again.
-	var known identity.IdentityStore = store
-	if ethosRoot != "" {
-		known = identity.NewLayeredStore(identity.NewStore(ethosRoot), store)
-	}
-	cfg.GitHub = strings.TrimSpace(cfg.GitHub)
-	if !known.Exists(cfg.Handle) {
-		if err := refuseSecondOwner(known, cfg); err != nil {
-			return err
-		}
-	}
 
 	// A new team's bundle must exist before anything is written: finding out
 	// afterwards leaves an identity and a repo config behind a failed setup. A
@@ -243,78 +244,96 @@ func runSetup(cmd *cobra.Command) error {
 	bundleName := cfg.Bundle
 	if hasTeam && !chosen {
 		bundleName = privateConfig.ActiveBundle
-		if bundleName == "" && !repoOnly && !holdsTeam(ethosRoot, cfg.Bundle) {
-			bundleName = cfg.Bundle
+		if bundleName == "" && !repoOnly {
+			held, err := holdsTeam(ethosRoot, cfg.Bundle)
+			if err != nil {
+				return fmt.Errorf("setup: %w", err)
+			}
+			if !held {
+				bundleName = cfg.Bundle
+			}
 		}
 	}
 	var selected *bundle.Bundle
+	var bundlePath string
 	if !cfg.Solo && repoRoot != "" && bundleName != "" {
-		if selected, err = findBundle(storeRoot, globalRoot, bundleName); err != nil {
-			if !hasTeam {
-				return err
-			}
+		selected, err = findBundle(storeRoot, globalRoot, bundleName)
+		var missing missingBundleError
+		switch {
+		case hasTeam && errors.As(err, &missing):
 			fmt.Fprintf(errw, "ethos: warning: %v\n", err)
-		}
-		if !hasTeam {
-			_, err := team.NewStore(selected.Path).Load(cfg.Bundle)
-			if errors.Is(err, team.ErrNotFound) && !team.NewStore(ethosRoot).Exists(cfg.Bundle) {
-				return fmt.Errorf("setup: bundle %q ships no team %q to copy into the repository", cfg.Bundle, cfg.Bundle)
+		case err != nil:
+			return err
+		default:
+			bundlePath = selected.Path
+			_, err := team.NewStore(bundlePath).Load(cfg.Bundle)
+			switch {
+			case errors.Is(err, team.ErrNotFound):
+				if !hasTeam && !team.NewStore(ethosRoot).Exists(cfg.Bundle) {
+					return fmt.Errorf("setup: bundle %q ships no team %q to copy into the repository", cfg.Bundle, cfg.Bundle)
+				}
+			case err != nil:
+				return fmt.Errorf("setup: bundle %q: %w", bundleName, err)
 			}
+		}
+	}
+	// The repository takes the copy unless it is another repository's.
+	copying := repoRoot != "" && !legacy
+	if repoOnly && copying {
+		if err := bundle.VerifyRepoOnly(ethosRoot, bundlePath, selected); err != nil {
+			return fmt.Errorf("setup: %w", err)
+		}
+	}
+	current := privateConfig.ActiveBundle
+	currentInRepo := true
+	if current != "" && !cfg.Solo && repoRoot != "" {
+		if currentInRepo, err = bundleInRepo(storeRoot, globalRoot, current); err != nil {
+			return fmt.Errorf("setup: %w", err)
+		}
+	}
+
+	cfg.GitHub = strings.TrimSpace(cfg.GitHub)
+	ids, err := planIdentities(cfg, identityLayers{
+		repo: ethosRoot, bundle: bundlePath, home: globalRoot,
+		repoOnly: repoOnly, copying: copying,
+	})
+	if err != nil {
+		return err
+	}
+
+	var copyTeam string
+	if !cfg.Solo {
+		copyTeam = cfg.Bundle
+	}
+	var repoSet repoCopy
+	if copying {
+		// The writes below create the repository team store. Include that
+		// intended destination in the private snapshot even on a fresh setup.
+		loc.Ethos = ethosRoot
+		repoSet = repoCopy{
+			loc: loc, storeRoot: storeRoot, bundleRoot: bundlePath, team: copyTeam,
+			repoOnly: repoOnly, handles: []string{cfg.Handle, cooIdentity},
+		}
+		if err := repoSet.check(ids.adds); err != nil {
+			return err
 		}
 	}
 
 	result := &setupResult{
 		HumanIdentity: cfg.Handle,
-		AgentIdentity: "claude",
+		AgentIdentity: cooIdentity,
 	}
-
-	// --- Human identity ---
-	if known.Exists(cfg.Handle) {
-		fmt.Fprintf(errw, "skipped: identity %q already exists\n", cfg.Handle)
-		result.Skipped = append(result.Skipped, "human_identity")
-	} else {
-		human := &identity.Identity{
-			Name:         cfg.Name,
-			Handle:       cfg.Handle,
-			Kind:         "human",
-			Email:        cfg.Email,
-			GitHub:       cfg.GitHub,
-			WritingStyle: cfg.WritingStyle,
-			Personality:  "principal-engineer",
+	for _, p := range []struct{ kind, handle string }{{"human", cfg.Handle}, {"agent", cooIdentity}} {
+		id, ok := ids.create[p.handle]
+		if !ok {
+			fmt.Fprintf(errw, "skipped: identity %q already exists\n", p.handle)
+			result.Skipped = append(result.Skipped, p.kind+"_identity")
+			continue
 		}
-		if err := human.Validate(); err != nil {
-			return fmt.Errorf("setup: creating human identity: %w", err)
+		if err := ids.refs.SaveGlobal(id); err != nil {
+			return fmt.Errorf("setup: creating %s identity: %w", p.kind, err)
 		}
-		if err := store.Save(human); err != nil {
-			return setupSaveError("human", human, globalRoot, err)
-		}
-		fmt.Fprintf(errw, "created: identity %q\n", cfg.Handle)
-	}
-
-	// --- Agent identity ---
-	agentStyle := cfg.WritingStyle
-	if agentStyle == "" {
-		agentStyle = "concise-quantified"
-	}
-	if known.Exists("claude") {
-		fmt.Fprintf(errw, "skipped: identity %q already exists\n", "claude")
-		result.Skipped = append(result.Skipped, "agent_identity")
-	} else {
-		agent := &identity.Identity{
-			Name:         "Claude",
-			Handle:       "claude",
-			Kind:         "agent",
-			WritingStyle: agentStyle,
-			Personality:  "principal-engineer",
-			Talents:      []string{"engineering"},
-		}
-		if err := agent.Validate(); err != nil {
-			return fmt.Errorf("setup: creating agent identity: %w", err)
-		}
-		if err := store.Save(agent); err != nil {
-			return setupSaveError("agent", agent, globalRoot, err)
-		}
-		fmt.Fprintf(errw, "created: identity %q\n", "claude")
+		fmt.Fprintf(errw, "created: identity %q\n", p.handle)
 	}
 
 	// --- Repo config and bundle ---
@@ -371,18 +390,18 @@ func runSetup(cmd *cobra.Command) error {
 	}
 	fmt.Fprintf(errw, "wrote: %s\n", configPath)
 
-	var bundlePath string
-	if selected != nil {
-		bundlePath = selected.Path
+	// Under repo-only the copy takes nothing from the home, so the developer's
+	// own identity goes in first.
+	if repoOnly && copying {
+		if err := repoSet.addIdentity(ids.adds[cfg.Handle]); err != nil {
+			return err
+		}
 	}
-	// The writes below create the repository team store. Include that
-	// intended destination in the private snapshot even on a fresh setup.
-	loc.Ethos = ethosRoot
 
 	// --- Solo: the two identities are the whole set ---
 	if cfg.Solo {
-		if !legacy {
-			if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", repoOnly, cfg.Handle, cooIdentity); err != nil {
+		if copying {
+			if err := repoSet.run(errw); err != nil {
 				return err
 			}
 		}
@@ -432,15 +451,14 @@ func runSetup(cmd *cobra.Command) error {
 	}
 
 	// --- Copy the team into the repository ---
-	if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, cfg.Bundle, repoOnly, cfg.Handle, cooIdentity); err != nil {
+	if err := repoSet.run(errw); err != nil {
 		return err
 	}
 
 	// A bundle's default_skills apply only while it is the active bundle, so
 	// generate what every later session and doctor will generate.
 	var skills []string
-	current := privateConfig.ActiveBundle
-	if current != "" && !bundleInRepo(storeRoot, globalRoot, current) {
+	if !currentInRepo {
 		fmt.Fprintf(errw, "ethos: warning: active bundle %q is not in the repository, so a clone cannot resolve it — run \"ethos team deactivate\"\n", current)
 	}
 	if selected != nil {
@@ -495,24 +513,134 @@ func runSetup(cmd *cobra.Command) error {
 	return nil
 }
 
-// refuseSecondOwner fails when an identity other than cfg's already carries
-// cfg's email or GitHub handle. Callers are resolved by those two fields, so a
-// second owner makes every later whoami ambiguous. Both name one account
-// whatever their case.
-func refuseSecondOwner(store identity.IdentityStore, cfg setupConfig) error {
+// identityLayers names where setup's identities and their attributes come
+// from. copying is false when the repository takes no copy.
+type identityLayers struct {
+	repo, bundle, home string // ethos roots; repo and bundle may be empty
+	repoOnly, copying  bool
+}
+
+// identityPlan is what setup decided about the developer and agent identities.
+type identityPlan struct {
+	refs   *identity.LayeredStore        // resolves references: repository, bundle, then home
+	create map[string]*identity.Identity // new, saved in the home
+	adds   map[string]*identity.Identity // the repository does not hold them yet
+}
+
+// planIdentities decides, without writing, which of the two identities setup
+// creates and which the repository lacks, and refuses what a later step or a
+// later whoami would fail on.
+func planIdentities(cfg setupConfig, l identityLayers) (identityPlan, error) {
+	home := identity.NewStore(l.home)
+	var repo, shared *identity.Store
+	if l.repo != "" {
+		repo = identity.NewStore(l.repo)
+	}
+	if l.bundle != "" {
+		shared = identity.NewStore(l.bundle)
+	}
+	plan := identityPlan{
+		refs:   identity.NewLayeredStoreWithBundle(repo, shared, home, l.repoOnly),
+		create: map[string]*identity.Identity{},
+		adds:   map[string]*identity.Identity{},
+	}
+	held := func(h string) bool {
+		return (repo != nil && repo.Exists(h)) || (shared != nil && shared.Exists(h))
+	}
+	if l.repoOnly && l.copying && !held(cooIdentity) {
+		return plan, fmt.Errorf("setup: resolution: repo-only takes no agent identity from the home, and the repository lacks %s",
+			filepath.Join(l.repo, "identities", cooIdentity+".yaml"))
+	}
+
+	style := cfg.WritingStyle
+	if style == "" {
+		style = "concise-quantified"
+	}
+	for _, want := range []struct {
+		kind string
+		id   identity.Identity
+	}{
+		{"human", identity.Identity{
+			Name: cfg.Name, Handle: cfg.Handle, Kind: "human", Email: cfg.Email,
+			GitHub: cfg.GitHub, WritingStyle: cfg.WritingStyle, Personality: "principal-engineer",
+		}},
+		{"agent", identity.Identity{
+			Name: "Claude", Handle: cooIdentity, Kind: "agent", WritingStyle: style,
+			Personality: "principal-engineer", Talents: []string{"engineering"},
+		}},
+	} {
+		h := want.id.Handle
+		if held(h) {
+			continue
+		}
+		id := &want.id
+		if home.Exists(h) {
+			var err error
+			if id, err = home.Load(h, identity.Reference(true), identity.WithoutMigration()); err != nil {
+				return plan, fmt.Errorf("setup: loading identity %q: %w", h, err)
+			}
+			if l.repoOnly && l.copying {
+				if err := plan.refs.ValidateRefs(id); err != nil {
+					return plan, repoOnlyRefError(h, err)
+				}
+			}
+			// The repository's own identities decide: they are what every
+			// clone resolves.
+			if want.kind == "human" && l.copying {
+				clone := identity.NewLayeredStoreWithBundle(repo, shared, home, true)
+				if err := refuseSecondOwner(clone, h, id.Email, id.GitHub); err != nil {
+					return plan, err
+				}
+			}
+		} else {
+			if want.kind == "human" {
+				var known identity.IdentityStore = home
+				if repo != nil {
+					known = identity.NewLayeredStore(repo, home)
+				}
+				if err := refuseSecondOwner(known, h, id.Email, id.GitHub); err != nil {
+					return plan, err
+				}
+			}
+			if err := id.Validate(); err != nil {
+				return plan, fmt.Errorf("setup: creating %s identity: %w", want.kind, err)
+			}
+			if err := plan.refs.ValidateRefs(id); err != nil {
+				if l.repoOnly && l.copying {
+					return plan, repoOnlyRefError(h, err)
+				}
+				return plan, setupSaveError(want.kind, id, []string{l.repo, l.bundle, l.home}, err)
+			}
+			plan.create[h] = id
+		}
+		plan.adds[h] = id
+	}
+	return plan, nil
+}
+
+// repoOnlyRefError reports an attribute that handle names and the repository
+// lacks: under repo-only the home does not supply it.
+func repoOnlyRefError(handle string, err error) error {
+	return fmt.Errorf("setup: identity %q: resolution: repo-only takes no attribute from the home: %w -- fix the cause, then run \"ethos setup\" again", handle, err)
+}
+
+// refuseSecondOwner fails when an identity other than handle's already carries
+// email or github. Callers are resolved by those two fields, so a second owner
+// makes every later whoami ambiguous.
+func refuseSecondOwner(store identity.IdentityStore, handle, email, github string) error {
 	all, err := store.List()
 	if err != nil {
 		return fmt.Errorf("setup: looking up email and GitHub handle owners: %w", err)
 	}
 	for _, id := range all.Identities {
-		if id.Handle == cfg.Handle {
+		if id.Handle == handle {
 			continue
 		}
-		for _, f := range []struct{ noun, value, owned string }{
-			{"email", cfg.Email, id.Email},
-			{"GitHub handle", cfg.GitHub, id.GitHub},
+		for _, f := range []struct{ field, noun, value, owned string }{
+			{"email", "email", email, id.Email},
+			{"github", "GitHub handle", github, id.GitHub},
 		} {
-			if f.value != "" && strings.EqualFold(f.value, f.owned) {
+			if f.value != "" && identity.SameFieldValue(f.field, f.value, f.owned) {
 				return fmt.Errorf("setup: %s %q already belongs to identity %q; use handle %q or a different %s",
 					f.noun, f.value, id.Handle, id.Handle, f.noun)
 			}
@@ -611,7 +739,10 @@ func precheckLeadership(cfg *setupConfig, storeRoot string) error {
 	if cfg.Solo {
 		return nil
 	}
-	bundleRoot := bundleRootByName(storeRoot, defaultGlobalRoot(), cfg.Bundle)
+	bundleRoot, err := bundleRootByName(storeRoot, defaultGlobalRoot(), cfg.Bundle)
+	if err != nil {
+		return err
+	}
 	if bundleRoot == "" {
 		return nil // not in a repo, or bundle unresolved — validated later
 	}
@@ -624,26 +755,25 @@ func precheckLeadership(cfg *setupConfig, storeRoot string) error {
 }
 
 // bundleRootByName resolves the filesystem path of the non-legacy bundle
-// named name, or "" if none matches (or bundles cannot be listed). It is a
-// read-only lookup used to validate a bundle's leadership team before any
+// named name, or "" if none matches. It is a read-only lookup used before any
 // write; the authoritative not-found error is raised on the activation path.
-func bundleRootByName(storeRoot, globalRoot, name string) string {
+func bundleRootByName(storeRoot, globalRoot, name string) (string, error) {
 	if storeRoot == "" || name == "" {
-		return ""
+		return "", nil
 	}
 	bundles, err := bundle.List(storeRoot, globalRoot)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("listing bundles: %w", err)
 	}
 	for i := range bundles {
 		if bundles[i].Source == bundle.SourceLegacy {
 			continue
 		}
 		if bundles[i].Name == name {
-			return bundles[i].Path
+			return bundles[i].Path, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // validateLeadership reports whether t carries a leadership pair that can be
@@ -904,132 +1034,178 @@ func mergeRepoConfigAgent(repoRoot string, captured *resolve.RepoConfig) (bool, 
 	return true, nil
 }
 
-// copyIntoRepo vendors the team's members, the named identities and
-// everything they reference into the repository, so a clone resolves them with
-// nothing in the home folder. It reads teams from the repository and the bundle
-// only: a team in the home folder is not this repository's. Under repo-only
-// the named identities are all it takes from the home.
-func copyIntoRepo(errw io.Writer, loc resolve.Located, storeRoot, bundleRoot, teamName string, repoOnly bool, handles ...string) (err error) {
-	defer func() {
-		if err != nil {
-			err = fmt.Errorf("setup: copying into the repository: %w -- fix the cause, then run \"ethos setup\" again", err)
-		}
-	}()
-	ethosRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
-	if repoOnly {
-		if err := addHomeIdentities(ethosRoot, bundleRoot, handles); err != nil {
-			return err
-		}
-	}
-	is, err := newIdentityStore(ethosRoot, bundleRoot, repoOnly, loc)
+// repoCopy vendors the team's members, the named identities and everything
+// they reference into the repository, so a clone resolves them with nothing in
+// the home folder. It reads teams from the repository and the bundle only: a
+// team in the home folder is not this repository's. Under repo-only the
+// developer's identity is all it takes from the home.
+type repoCopy struct {
+	loc              resolve.Located
+	storeRoot        string
+	bundleRoot, team string
+	repoOnly         bool
+	handles          []string
+}
+
+func (c repoCopy) ethosRoot() string {
+	return filepath.Join(c.storeRoot, ".punt-labs", "ethos")
+}
+
+// check fails, writing nothing, where run would refuse the set. adds are the
+// identities the repository will hold by then.
+func (c repoCopy) check(adds map[string]*identity.Identity) error {
+	_, err := c.vendor(adds, false)
+	return c.wrap(err)
+}
+
+// run copies the set.
+func (c repoCopy) run(errw io.Writer) error {
+	plan, err := c.vendor(nil, true)
 	if err != nil {
-		return fmt.Errorf("constructing source stores: %w", err)
+		return c.wrap(err)
+	}
+	fmt.Fprintf(errw, "copied: %d identities into %s — commit this directory\n", len(plan.Identities), c.ethosRoot())
+	return nil
+}
+
+func (c repoCopy) wrap(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("setup: copying into the repository: %w -- fix the cause, then run \"ethos setup\" again", err)
+}
+
+func (c repoCopy) vendor(adds map[string]*identity.Identity, apply bool) (*vendor.Plan, error) {
+	ethosRoot := c.ethosRoot()
+	is, err := newIdentityStore(ethosRoot, c.bundleRoot, c.repoOnly, c.loc)
+	if err != nil {
+		return nil, fmt.Errorf("constructing source stores: %w", err)
 	}
 	// Vendor refuses a link between the checkout root and the destination, so
 	// the root itself must be named by its real path.
-	resolved, err := filepath.EvalSymlinks(storeRoot)
+	resolved, err := filepath.EvalSymlinks(c.storeRoot)
 	if err != nil {
-		return fmt.Errorf("resolving %s: %w", storeRoot, err)
+		return nil, fmt.Errorf("resolving %s: %w", c.storeRoot, err)
 	}
 	roots := vendorRoots(is)
-	if repoOnly {
-		roots = []string{ethosRoot, bundleRoot}
+	if c.repoOnly {
+		roots = []string{ethosRoot, c.bundleRoot}
 	}
 	checks, checkRoots, err := vendorChecks(roots)
 	if err != nil {
-		return fmt.Errorf("reading the project checks: %w", err)
+		return nil, fmt.Errorf("reading the project checks: %w", err)
+	}
+	adding := make([]string, 0, len(adds))
+	for h := range adds {
+		adding = append(adding, h)
 	}
 	v, err := vendor.New(vendor.Sources{
 		Checks:             checks,
 		ProjectChecksRoots: checkRoots,
 		Roots:              roots,
-		Identities:         is,
+		Identities:         pendingIdentities{IdentityStore: is, adds: adds},
 		Roles:              layeredRoleStore(is),
-		Teams:              team.NewLayeredStoreWithBundle(ethosRoot, bundleRoot, is.Root(), true),
+		Teams:              team.NewLayeredStoreWithBundle(ethosRoot, c.bundleRoot, is.Root(), true),
 	}, vendor.Options{
-		Handles:      handles,
-		Team:         teamName,
+		Handles:      c.handles,
+		Team:         c.team,
 		Dest:         filepath.Join(resolved, ".punt-labs", "ethos"),
 		DestBoundary: resolved,
-		Apply:        true,
+		Apply:        apply,
 		GuardChecks:  true,
 		// Extension files are machine-local and are never committed.
 		SkipExt:      true,
 		KeepManifest: true,
+		CheckSources: true,
+		Adding:       adding,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	plan, err := v.Run()
+	return v.Run()
+}
+
+// addIdentity writes id, when the repository lacks it, through the repository
+// store. A nil id is one the repository already holds.
+func (c repoCopy) addIdentity(id *identity.Identity) error {
+	if id == nil {
+		return nil
+	}
+	policy, err := c.loc.Layout()
 	if err != nil {
-		return err
+		return c.wrap(fmt.Errorf("constructing identity storage policy: %w", err))
 	}
-	fmt.Fprintf(errw, "copied: %d identities into %s — commit this directory\n", len(plan.Identities), ethosRoot)
+	repo := identity.NewStore(c.ethosRoot(), identity.RepositoryPolicy(policy))
+	var shared *identity.Store
+	if c.bundleRoot != "" {
+		shared = identity.NewStore(c.bundleRoot)
+	}
+	_, statErr := os.Lstat(repo.ExtDir(id.Handle))
+	if err := identity.NewLayeredStoreWithBundle(repo, shared, globalStore(), true).Save(id); err != nil {
+		return c.wrap(fmt.Errorf("identity %q: %w", id.Handle, err))
+	}
+	// Save makes an extension directory, and setup copies no extensions. A
+	// directory that was there before, or that something has filled since,
+	// stays.
+	if errors.Is(statErr, fs.ErrNotExist) {
+		_ = os.Remove(repo.ExtDir(id.Handle))
+	}
 	return nil
 }
 
-// addHomeIdentities writes into the repository each named identity that only
-// the home holds, once the repository has every attribute it references.
-func addHomeIdentities(ethosRoot, bundleRoot string, handles []string) error {
-	globalRoot, err := layout.MachineRoot()
-	if err != nil {
-		return err
+// pendingIdentities answers for the identities setup has decided to add and
+// not yet written. It reads the rest without migrating them.
+type pendingIdentities struct {
+	identity.IdentityStore
+	adds map[string]*identity.Identity
+}
+
+func (p pendingIdentities) Load(handle string, opts ...identity.LoadOption) (*identity.Identity, error) {
+	if id, ok := p.adds[handle]; ok {
+		return id, nil
 	}
-	home, repo := identity.NewStore(globalRoot), identity.NewStore(ethosRoot)
-	for _, h := range handles {
-		if repo.Exists(h) || (bundleRoot != "" && identity.NewStore(bundleRoot).Exists(h)) {
-			continue
-		}
-		id, err := home.Load(h, identity.Reference(true))
-		if err != nil {
-			return fmt.Errorf("loading identity %q: %w", h, err)
-		}
-		if err := repo.ValidateRefs(id); err != nil {
-			return fmt.Errorf("identity %q: resolution: repo-only takes no attribute from the home: %w", h, err)
-		}
-		if err := repo.Save(id); err != nil {
-			return fmt.Errorf("identity %q: %w", h, err)
-		}
-		// Save makes an extension directory, and setup copies no extensions.
-		if err := os.Remove(repo.ExtDir(h)); err != nil {
-			return fmt.Errorf("identity %q: removing the empty extension directory: %w", h, err)
-		}
-	}
-	return nil
+	return p.IdentityStore.Load(handle, append(opts, identity.WithoutMigration())...)
 }
 
 // holdsTeam reports whether the repository carries team name with every
 // member identity and role it names. A copy that stopped part way does not.
-func holdsTeam(ethosRoot, name string) bool {
+func holdsTeam(ethosRoot, name string) (bool, error) {
 	t, err := team.NewStore(ethosRoot).Load(name)
+	if errors.Is(err, team.ErrNotFound) {
+		return false, nil
+	}
 	if err != nil {
-		return false
+		return false, err
 	}
 	for _, m := range t.Members {
 		for _, rel := range []string{
 			filepath.Join("identities", m.Identity+".yaml"),
 			filepath.Join("roles", m.Role+".yaml"),
 		} {
-			if _, err := os.Stat(filepath.Join(ethosRoot, rel)); err != nil {
-				return false
+			_, err := os.Stat(filepath.Join(ethosRoot, rel))
+			if errors.Is(err, fs.ErrNotExist) {
+				return false, nil
+			}
+			if err != nil {
+				return false, fmt.Errorf("checking team %q: %w", name, err)
 			}
 		}
 	}
-	return true
+	return true, nil
 }
 
 // bundleInRepo reports whether name is a bundle the repository itself carries.
-func bundleInRepo(storeRoot, globalRoot, name string) bool {
+func bundleInRepo(storeRoot, globalRoot, name string) (bool, error) {
 	bundles, err := bundle.List(storeRoot, globalRoot)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("listing bundles: %w", err)
 	}
 	for _, b := range bundles {
 		if b.Name == name {
-			return b.Source != bundle.SourceGlobal
+			return b.Source != bundle.SourceGlobal, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // setupSaveError translates a Store.Save failure into an actionable
@@ -1037,10 +1213,10 @@ func bundleInRepo(storeRoot, globalRoot, name string) bool {
 // case where setup ran before seed — it names the missing slug and the
 // remedy. Other failures (structural, already-exists) pass through with
 // context.
-func setupSaveError(kind string, id *identity.Identity, globalRoot string, err error) error {
+func setupSaveError(kind string, id *identity.Identity, roots []string, err error) error {
 	var ve *identity.ValidationError
 	if errors.As(err, &ve) {
-		if slug := missingRefSlug(ve, id, globalRoot); slug != "" {
+		if slug := missingRefSlug(ve, id, roots); slug != "" {
 			return fmt.Errorf("setup: identity %q references %s %q, which is not installed",
 				id.Handle, refNoun(ve.Field), slug)
 		}
@@ -1049,18 +1225,18 @@ func setupSaveError(kind string, id *identity.Identity, globalRoot string, err e
 }
 
 // missingRefSlug returns the referenced slug that failed validation
-// because it is absent from the global store. It returns "" when the
-// failure is not a missing-attribute case (e.g. a malformed slug), so
-// the caller falls back to the underlying error.
-func missingRefSlug(ve *identity.ValidationError, id *identity.Identity, globalRoot string) string {
+// because no root holds it. It returns "" when the failure is not a
+// missing-attribute case (e.g. a malformed slug), so the caller falls back to
+// the underlying error.
+func missingRefSlug(ve *identity.ValidationError, id *identity.Identity, roots []string) string {
 	switch ve.Field {
 	case "personality":
-		return missingSlug(globalRoot, attribute.Personalities, id.Personality)
+		return missingSlug(roots, attribute.Personalities, id.Personality)
 	case "writing_style":
-		return missingSlug(globalRoot, attribute.WritingStyles, id.WritingStyle)
+		return missingSlug(roots, attribute.WritingStyles, id.WritingStyle)
 	case "talents":
 		for _, s := range id.Talents {
-			if m := missingSlug(globalRoot, attribute.Talents, s); m != "" {
+			if m := missingSlug(roots, attribute.Talents, s); m != "" {
 				return m
 			}
 		}
@@ -1068,14 +1244,16 @@ func missingRefSlug(ve *identity.ValidationError, id *identity.Identity, globalR
 	return ""
 }
 
-// missingSlug returns slug if it is a well-formed slug that does not
-// exist in the given store, otherwise "".
-func missingSlug(root string, kind attribute.Kind, slug string) string {
+// missingSlug returns slug if it is a well-formed slug that no root holds,
+// otherwise "".
+func missingSlug(roots []string, kind attribute.Kind, slug string) string {
 	if slug == "" || attribute.ValidateSlug(slug) != nil {
 		return ""
 	}
-	if attribute.NewStore(root, kind).Exists(slug) {
-		return ""
+	for _, root := range roots {
+		if root != "" && attribute.NewStore(root, kind).Exists(slug) {
+			return ""
+		}
 	}
 	return slug
 }
@@ -1097,16 +1275,12 @@ func isTTY(f *os.File) bool {
 	return term.IsTerminal(int(f.Fd()))
 }
 
-// hasLegacySubmodule checks if .punt-labs/ethos/ exists as a directory
-// and has a .gitmodules entry pointing to it.
-func hasLegacySubmodule(repoRoot string) bool {
-	dir := filepath.Join(repoRoot, ".punt-labs", "ethos")
-	info, err := os.Stat(dir)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-	url, err := legacySubmoduleURL(repoRoot)
-	return err == nil && url != ""
+// hasLegacySubmodule reports whether .gitmodules names .punt-labs/ethos,
+// whether or not the directory is there. It fails when .gitmodules cannot be
+// read.
+func hasLegacySubmodule(repoRoot string) (bool, error) {
+	_, found, err := submoduleEntry(repoRoot)
+	return found, err
 }
 
 // usageError is returned for exit-code-2 conditions (no TTY, bad flags).
@@ -1158,8 +1332,14 @@ func contains(ss []string, s string) bool {
 	return false
 }
 
-// findBundle returns the installed bundle named name, or an error when none is
-// installed (the seed is missing) or none has that name.
+// missingBundleError says no installed bundle has the name asked for.
+type missingBundleError struct{ msg string }
+
+func (e missingBundleError) Error() string { return e.msg }
+
+// findBundle returns the installed bundle named name. It fails with a
+// missingBundleError when none is installed or none has that name, and with
+// another error when bundles cannot be listed or the named one cannot be read.
 func findBundle(storeRoot, globalRoot, name string) (*bundle.Bundle, error) {
 	bundles, err := bundle.List(storeRoot, globalRoot)
 	if err != nil {
@@ -1175,10 +1355,24 @@ func findBundle(storeRoot, globalRoot, name string) (*bundle.Bundle, error) {
 			return &bundles[i], nil
 		}
 	}
-	if !installed {
-		return nil, fmt.Errorf("setup: no bundles installed")
+	// List skips a bundle it cannot load; say why rather than "not found".
+	if bundle.ValidName.MatchString(name) {
+		for _, dir := range []string{
+			filepath.Join(storeRoot, ".punt-labs", "ethos-bundles", name),
+			filepath.Join(globalRoot, "bundles", name),
+		} {
+			if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if _, err := bundle.LoadBundle(dir); err != nil {
+				return nil, fmt.Errorf("setup: bundle %q: %w", name, err)
+			}
+		}
 	}
-	return nil, fmt.Errorf("setup: bundle %q not found; available bundles:\n%s", name, listBundleNames(bundles))
+	if !installed {
+		return nil, missingBundleError{"setup: no bundles installed"}
+	}
+	return nil, missingBundleError{fmt.Sprintf("setup: bundle %q not found; available bundles:\n%s", name, listBundleNames(bundles))}
 }
 
 // setupRoots returns the checkout and the shared store setup writes to.

@@ -92,22 +92,42 @@ func readRepoYAML(t *testing.T, repo string) string {
 // A team: the user wrote is theirs. Without --bundle setup keeps it, whether
 // or not it can copy that team.
 func TestSetup_KeepsConfiguredTeam(t *testing.T) {
-	for _, tc := range []struct{ name, config string }{
-		{"with active bundle", "active_bundle: foundation\nteam: engineering\n"},
-		{"without active bundle", "team: engineering\n"},
+	const crew = "name: crew\nmembers:\n  - identity: claude\n    role: helper\n"
+	for _, tc := range []struct {
+		name, config, team string
+		files              map[string]string
+	}{
+		{"with active bundle", "active_bundle: foundation\nteam: engineering\n", "engineering", nil},
+		{"without active bundle", "team: engineering\n", "engineering", nil},
+		{"in the repository", "team: crew\n", "crew", map[string]string{
+			"ethos/teams/crew.yaml":   crew,
+			"ethos/roles/helper.yaml": "name: helper\n",
+		}},
+		{"a bundle of that name", "team: crew\n", "crew", map[string]string{
+			"ethos-bundles/crew/teams/crew.yaml":   crew,
+			"ethos-bundles/crew/roles/helper.yaml": "name: helper\n",
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, repo := setupTestEnv(t)
 			writeRepoYAML(t, repo, tc.config)
+			for name, body := range tc.files {
+				writeSetupFile(t, filepath.Join(repo, ".punt-labs", filepath.FromSlash(name)), body)
+			}
 
 			stderr, err := runSetupAs(t, janeAnswers)
 			require.NoError(t, err, "stderr: %s", stderr)
 
-			assert.Contains(t, readRepoYAML(t, repo), "team: engineering")
-			assert.Contains(t, stderr, `team "engineering"`)
-			assert.Contains(t, stderr, "--bundle")
+			assert.Contains(t, readRepoYAML(t, repo), "team: "+tc.team)
+			assert.NotContains(t, stderr, "replaced:")
 			assert.FileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "identities", "jane.yaml"))
 			assert.NoFileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "teams", "foundation.yaml"))
+			if tc.files == nil {
+				assert.Contains(t, stderr, `team "engineering"`)
+				assert.Contains(t, stderr, "--bundle")
+				return
+			}
+			assert.FileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "teams", "crew.yaml"))
 		})
 	}
 }
@@ -238,12 +258,12 @@ func TestSetup_RerunLeavesTheRepositoryUnchanged(t *testing.T) {
 	// An older timestamp makes a rewrite visible within the same second.
 	old := regexp.MustCompile(`generated_at: .*`).ReplaceAll(data, []byte("generated_at: 2001-01-01T00:00:00Z"))
 	require.NoError(t, os.WriteFile(manifest, old, 0o644))
-	before := treeOf(t, filepath.Join(repo, ".punt-labs", "ethos"))
+	before := snapshotRepo(t, repo)
 
 	stderr, err = runSetupAs(t, janeAnswers)
 	require.NoError(t, err, "stderr: %s", stderr)
 
-	assert.Equal(t, before, treeOf(t, filepath.Join(repo, ".punt-labs", "ethos")))
+	assert.Equal(t, before, snapshotRepo(t, repo))
 }
 
 // A copy that stops part way says how to recover, and the next run completes it.
