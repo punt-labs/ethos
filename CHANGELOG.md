@@ -52,13 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `depends_on` is enforced. A mission takes no result and does not close
-  until each mission it depends on has closed with a pass, or has been
-  replaced by one that did. The refusal names the dependency, its state
-  and the next command. A mission blocked this way can be abandoned even
-  after its worker was spawned. A contract takes `replaces`, the ID of a
-  mission of the same pipeline run that ended without a pass; the
-  `mission` tool's `dispatch` accepts it. (PL-2773)
 - **Breaking:** the pipeline commands are top level:
   `ethos pipeline list|show|start`, where `start` creates one mission per
   stage. `ethos mission pipeline` and its `instantiate` verb are removed,
@@ -66,6 +59,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   method is `start`, and `instantiate` is an unknown method. The new
   `ethos pipeline pick` prints which template fits which situation, one row
   per template with a `when` line. (PL-2735)
+- `depends_on` is enforced. A mission takes no result and does not close
+  until each mission it depends on has closed with a pass, or has been
+  replaced by one that did. The refusal names the dependency, its state
+  and the next command. A mission blocked this way can be abandoned even
+  after its worker was spawned. A contract takes `replaces`, the ID of a
+  mission of the same pipeline run that ended without a pass; the
+  `mission` tool's `dispatch` accepts it. (PL-2773)
 - The pipeline templates and mission types ethos ships are built into the
   binary and need no `ethos seed`. They are looked up in the repository, then
   the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in
