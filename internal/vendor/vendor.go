@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/attribute"
 	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/repomiss"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
 )
@@ -56,7 +58,15 @@ type Options struct {
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
 	SkipExt      bool     // leave every identity's extension files out of the set
-	KeepManifest bool     // do not rewrite a manifest that only the timestamp would change
+	// KeepManifest only adds to an existing manifest: every entry, extension
+	// list and seed it records stays, one that cannot be read stops the run,
+	// and it is not rewritten when only the timestamp would change.
+	KeepManifest bool
+	// CheckSources makes a plan fail where --apply would find no source file.
+	CheckSources bool
+	// Adding names identities whose file the caller writes into Dest before
+	// the set is applied, so no source layer needs to hold it.
+	Adding []string
 
 	// DestBoundary is the resolved checkout root when Dest is the default
 	// inside it. Every component from it down to Dest must then be a real
@@ -182,14 +192,27 @@ func (v *Vendorer) Run() (*Plan, error) {
 		return nil, err
 	}
 
+	m := buildManifest(p, time.Now())
+	current := false
+	if v.opts.KeepManifest {
+		if current, err = manifestCurrent(v.opts.Dest, m); err != nil {
+			return nil, err
+		}
+	}
+
 	if !v.opts.Apply {
+		if v.opts.CheckSources {
+			if _, err := v.items(p); err != nil {
+				return nil, err
+			}
+		}
 		return p, nil
 	}
 
 	if err := v.write(p); err != nil {
 		return nil, err
 	}
-	if m := buildManifest(p, time.Now()); !v.opts.KeepManifest || !manifestCurrent(v.opts.Dest, m) {
+	if !current {
 		if err := writeManifest(v.opts.Dest, m); err != nil {
 			return nil, err
 		}
@@ -204,10 +227,30 @@ func (v *Vendorer) Run() (*Plan, error) {
 	// Verify what was actually written, not what was planned. The
 	// postcondition here IS repo-only's precondition, so the producing
 	// half and the consuming half cannot drift.
-	if err := Verify(v.opts.Dest); err != nil {
+	if err := v.verify(); err != nil {
 		return nil, fmt.Errorf("vendor wrote an incomplete set: %w", err)
 	}
 	return p, nil
+}
+
+// verify checks that the set at Dest resolves on its own. A run that keeps the
+// manifest and copies no extensions does not answer for the extension files an
+// earlier run recorded.
+func (v *Vendorer) verify() error {
+	r, err := Check(v.opts.Dest)
+	if err != nil {
+		return err
+	}
+	if v.opts.KeepManifest && v.opts.SkipExt {
+		var missing []repomiss.MissingRef
+		for _, m := range r.Missing {
+			if m.Kind != repomiss.KindExt {
+				missing = append(missing, m)
+			}
+		}
+		r.Missing = missing
+	}
+	return r.Err()
 }
 
 // seeds resolves the starting handles. --all is mutually exclusive with
@@ -398,26 +441,45 @@ func (v *Vendorer) guard(p *Plan) ([]Finding, error) {
 	return sortFindings(warned), nil
 }
 
+// copyItem is one file a run copies.
+type copyItem struct{ src, dst string }
+
 // write copies the closure into the destination.
 func (v *Vendorer) write(p *Plan) error {
-	type item struct{ src, dst string }
-	var items []item
+	items, err := v.items(p)
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		if err := copyRegular(it.src, it.dst); err != nil {
+			return err
+		}
+	}
+	p.FilesWritten = len(items)
+	return nil
+}
+
+// items finds the source of every file the closure needs.
+func (v *Vendorer) items(p *Plan) ([]copyItem, error) {
+	var items []copyItem
 
 	add := func(rel string) error {
 		src, ok := v.find(rel)
 		if !ok {
 			return fmt.Errorf("vendor: %s not found in any source layer", rel)
 		}
-		items = append(items, item{src, filepath.Join(v.opts.Dest, rel)})
+		items = append(items, copyItem{src, filepath.Join(v.opts.Dest, rel)})
 		return nil
 	}
 
 	for _, h := range p.Identities {
-		if err := add(filepath.Join("identities", h+".yaml")); err != nil {
-			return err
+		if !slices.Contains(v.opts.Adding, h) {
+			if err := add(filepath.Join("identities", h+".yaml")); err != nil {
+				return nil, err
+			}
 		}
 		for _, e := range p.Ext[h] {
-			items = append(items, item{e.Src, filepath.Join(v.opts.Dest, "identities", h+".ext", e.File)})
+			items = append(items, copyItem{e.Src, filepath.Join(v.opts.Dest, "identities", h+".ext", e.File)})
 		}
 	}
 	for _, group := range []struct {
@@ -435,32 +497,26 @@ func (v *Vendorer) write(p *Plan) error {
 		for _, slug := range group.slugs {
 			if group.dir != "checks" {
 				if err := add(filepath.Join(group.dir, slug+group.ext)); err != nil {
-					return err
+					return nil, err
 				}
 				continue
 			}
 			cs, err := v.checkSource(slug)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			items = append(items, item{cs.set, filepath.Join(v.opts.Dest, "checks", slug+".yaml")})
+			items = append(items, copyItem{cs.set, filepath.Join(v.opts.Dest, "checks", slug+".yaml")})
 			if cs.snapshot == "" {
 				continue
 			}
 			if _, _, err := regularPath(v.opts.Dest, snapshotRel(slug)); err != nil {
-				return fmt.Errorf("vendor: snapshot destination: %w", err)
+				return nil, fmt.Errorf("vendor: snapshot destination: %w", err)
 			}
-			items = append(items, item{cs.snapshot, filepath.Join(v.opts.Dest, snapshotRel(slug))})
+			items = append(items, copyItem{cs.snapshot, filepath.Join(v.opts.Dest, snapshotRel(slug))})
 		}
 	}
 
-	for _, it := range items {
-		if err := copyRegular(it.src, it.dst); err != nil {
-			return err
-		}
-	}
-	p.FilesWritten = len(items)
-	return nil
+	return items, nil
 }
 
 // find returns the first source root holding rel, honoring layer

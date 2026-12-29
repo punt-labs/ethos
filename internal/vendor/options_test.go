@@ -1,6 +1,7 @@
 package vendor
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,14 +82,6 @@ func TestKeepManifest(t *testing.T) {
 			},
 			rewrite: true,
 		},
-		{
-			name: "unreadable manifest",
-			keep: true,
-			change: func(t *testing.T, _ *fixture, manifest string) {
-				require.NoError(t, os.WriteFile(manifest, []byte("version: [\n"), 0o644))
-			},
-			rewrite: true,
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -129,4 +122,81 @@ func TestKeepManifest(t *testing.T) {
 			assert.Equal(t, []string{"bwk", "claudia"}, m.Handles())
 		})
 	}
+}
+
+// KeepManifest refuses a manifest it cannot read before it writes anything.
+func TestKeepManifest_UnreadableManifestRefusesTheRun(t *testing.T) {
+	for name, body := range map[string]string{
+		"newer version":  "version: 99\n",
+		"merge conflict": "<<<<<<< ours\nversion: 1\n=======\nversion: 1\n>>>>>>> theirs\n",
+	} {
+		for _, apply := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s apply=%t", name, apply), func(t *testing.T) {
+				f := newFixture(t)
+				f.seedOrg(t)
+				path := ManifestPath(f.repo)
+				require.NoError(t, os.MkdirAll(f.repo, 0o755))
+				require.NoError(t, os.WriteFile(path, []byte(body), 0o644))
+
+				_, err := f.run(t, Options{Handles: []string{"bwk"}, Apply: apply, KeepManifest: true})
+
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), ManifestName)
+				data, err := os.ReadFile(path)
+				require.NoError(t, err)
+				assert.Equal(t, body, string(data))
+				assert.NoDirExists(t, filepath.Join(f.repo, "identities"))
+			})
+		}
+	}
+}
+
+// KeepManifest only adds: an entry, ext list, slug or seed the manifest holds
+// survives a run whose closure lacks it. An ext file the manifest already
+// listed and the set does not hold does not fail a run that copies none.
+func TestKeepManifest_RemovesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.seedOrg(t)
+	require.NoError(t, os.MkdirAll(f.repo, 0o755))
+	require.NoError(t, writeManifest(f.repo, &Manifest{
+		Version: ManifestVersion,
+		Seeds:   []string{"zed"},
+		Identities: []VendoredIdentity{
+			{Handle: "bwk", Ext: []string{"quarry.yaml"}},
+			{Handle: "zed", Ext: []string{"beadle.yaml"}},
+		},
+		Talents: []string{"sailing"},
+	}))
+
+	_, err := f.run(t, Options{Handles: []string{"bwk"}, Apply: true, KeepManifest: true, SkipExt: true})
+	require.NoError(t, err)
+
+	m, err := LoadManifest(f.repo)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"bwk", "zed"}, m.Seeds)
+	assert.Equal(t, map[string][]string{
+		"bwk": {"quarry.yaml"}, "claudia": nil, "zed": {"beadle.yaml"},
+	}, m.RequiredExt())
+	assert.Contains(t, m.Talents, "sailing")
+}
+
+// CheckSources makes a plan fail on the file --apply would not find, and
+// writes nothing either way. An identity named in Adding needs no source file.
+func TestCheckSources(t *testing.T) {
+	f := newFixture(t)
+	f.seedOrg(t)
+	_, err := f.run(t, Options{Handles: []string{"bwk"}, CheckSources: true})
+	require.NoError(t, err)
+	assert.NoDirExists(t, filepath.Join(f.repo, "identities"))
+
+	m, err := filepath.Glob(filepath.Join(f.global, "talents", "*.md"))
+	require.NoError(t, err)
+	require.NotEmpty(t, m)
+	require.NoError(t, os.Remove(m[0]))
+	_, err = f.run(t, Options{Handles: []string{"bwk"}})
+	require.NoError(t, err, "a plain plan does not look for sources")
+
+	_, err = f.run(t, Options{Handles: []string{"bwk"}, CheckSources: true})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), filepath.Base(m[0]))
 }

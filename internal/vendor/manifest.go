@@ -132,18 +132,65 @@ func buildManifest(p *Plan, now time.Time) *Manifest {
 	}
 }
 
-// manifestCurrent reports whether the set at root already records m, the
-// generation time aside. An absent or unreadable manifest does not.
-func manifestCurrent(root string, m *Manifest) bool {
+// manifestCurrent adds to planned everything the manifest at root records and
+// reports whether the manifest already records the result, the generation time
+// aside. Only an absent manifest reports false with nothing to add: one that
+// cannot be read is an error, so that it is never overwritten.
+func manifestCurrent(root string, planned *Manifest) (bool, error) {
 	old, err := LoadManifest(root)
 	if err != nil || old == nil {
-		return false
+		return false, err
 	}
-	same := *m
+	planned.add(old)
+	same := *planned
 	same.GeneratedAt = old.GeneratedAt
-	want, wantErr := yaml.Marshal(&same)
-	have, haveErr := yaml.Marshal(old)
-	return wantErr == nil && haveErr == nil && bytes.Equal(want, have)
+	want, err := yaml.Marshal(&same)
+	if err != nil {
+		return false, fmt.Errorf("marshaling manifest: %w", err)
+	}
+	have, err := yaml.Marshal(old)
+	if err != nil {
+		return false, fmt.Errorf("marshaling manifest: %w", err)
+	}
+	return bytes.Equal(want, have), nil
+}
+
+// add merges into m every entry of old, so that nothing old records is lost.
+func (m *Manifest) add(old *Manifest) {
+	ext := map[string][]string{}
+	for _, set := range [][]VendoredIdentity{old.Identities, m.Identities} {
+		for _, id := range set {
+			ext[id.Handle] = union(ext[id.Handle], id.Ext)
+		}
+	}
+	handles := make([]string, 0, len(ext))
+	for h := range ext {
+		handles = append(handles, h)
+	}
+	sort.Strings(handles)
+	m.Identities = make([]VendoredIdentity, 0, len(handles))
+	for _, h := range handles {
+		m.Identities = append(m.Identities, VendoredIdentity{Handle: h, Ext: ext[h]})
+	}
+	m.Seeds = union(old.Seeds, m.Seeds)
+	m.Personalities = union(old.Personalities, m.Personalities)
+	m.WritingStyles = union(old.WritingStyles, m.WritingStyles)
+	m.Talents = union(old.Talents, m.Talents)
+	m.Roles = union(old.Roles, m.Roles)
+	m.Teams = union(old.Teams, m.Teams)
+	m.Checks = union(old.Checks, m.Checks)
+}
+
+// union returns the sorted values of a and b, each once.
+func union(a, b []string) []string {
+	var out []string
+	for _, list := range [][]string{a, b} {
+		for _, v := range list {
+			out = appendUnique(out, v)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // writeManifest serializes the manifest into the vendored set, with a
