@@ -918,6 +918,24 @@ func TestFormatOutput_Mission_Show_NoOptionalFields(t *testing.T) {
 	assert.NotContains(t, ctx, "Tools:")
 }
 
+// TestFormatOutput_Mission_Show_RunFields: pipeline, depends_on and replaces
+// are printed when set and omitted when not.
+func TestFormatOutput_Mission_Show_RunFields(t *testing.T) {
+	set := strings.Replace(missionContractJSONMinimal, "{",
+		`{"pipeline": "run-1", "depends_on": ["m-2026-04-07-001", "m-2026-04-07-002"], "replaces": "m-2026-04-07-001",`, 1)
+	ctx := parseFormatResult(t, runFormat(t, makeToolPayload("mission", "show", set))).
+		HookSpecificOutput.AdditionalContext
+	assert.Regexp(t, `Pipeline:\s+run-1\n`, ctx)
+	assert.Regexp(t, `Depends on:\s+m-2026-04-07-001, m-2026-04-07-002\n`, ctx)
+	assert.Regexp(t, `Replaces:\s+m-2026-04-07-001\n`, ctx)
+
+	ctx = parseFormatResult(t, runFormat(t, makeToolPayload("mission", "show", missionContractJSONMinimal))).
+		HookSpecificOutput.AdditionalContext
+	for _, label := range []string{"Pipeline:", "Depends on:", "Replaces:"} {
+		assert.NotContains(t, ctx, label)
+	}
+}
+
 func TestFormatOutput_Mission_Show_Malformed(t *testing.T) {
 	payload := makeToolPayload("mission", "show", "not-json")
 	out := runFormat(t, payload)

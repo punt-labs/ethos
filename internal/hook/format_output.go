@@ -1537,6 +1537,16 @@ func writeMissionFields(ctx *strings.Builder, c map[string]any) {
 		}
 	}
 
+	if pipeline, _ := c["pipeline"].(string); pipeline != "" {
+		fmt.Fprintf(tw, "Pipeline:\t%s\n", pipeline)
+	}
+	if deps := jsonNestedStrings(c["depends_on"]); len(deps) > 0 {
+		fmt.Fprintf(tw, "Depends on:\t%s\n", strings.Join(deps, ", "))
+	}
+	if replaces, _ := c["replaces"].(string); replaces != "" {
+		fmt.Fprintf(tw, "Replaces:\t%s\n", replaces)
+	}
+
 	_ = tw.Flush()
 
 	// Labeled/multi-value sections. Match the CLI's printContract

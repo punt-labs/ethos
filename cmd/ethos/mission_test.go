@@ -4631,6 +4631,50 @@ func TestMissionDispatch_Replaces(t *testing.T) {
 	assert.Equal(t, []string{stage.MissionID}, replaced)
 }
 
+// TestMissionShow_RunFields: show prints the run a mission belongs to, what
+// it waits on and what it stands in for, and omits each when unset.
+func TestMissionShow_RunFields(t *testing.T) {
+	missionTestEnv(t)
+	is := identityStore()
+	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
+	require.NoError(t, err)
+	ms := missionStoreForCreate()
+	var ids []string
+	for _, file := range []string{"a.go", "b.go"} {
+		stage := mission.DispatchSpec{
+			Leader: "claude", Worker: "bwk", Evaluator: "djb",
+			WriteSet: []string{file}, Criteria: []string{"make check passes"},
+			Type: mission.DefaultDispatchType, Budget: mission.DefaultDispatchBudget, Pipeline: "run-1",
+		}.Contract()
+		require.NoError(t, ms.ApplyServerFields(&stage, time.Now(), sources))
+		require.NoError(t, ms.Create(&stage))
+		ids = append(ids, stage.MissionID)
+	}
+
+	plain := captureStdoutE(t, func() error { return runMissionShow(ids[0]) })
+	assert.NotContains(t, plain, "Depends on:")
+	assert.NotContains(t, plain, "Replaces:")
+	assert.Regexp(t, `Pipeline:\s+run-1\n`, plain)
+
+	_, err = missionStore().Abandon(ids[0], "starting over")
+	require.NoError(t, err)
+	dispatchWorker, dispatchEvaluator = "bwk", "djb"
+	dispatchWriteSet = "c.go"
+	dispatchCriteria = []string{"make check passes"}
+	dispatchPipeline, dispatchReplaces = "run-1", ids[0]
+	dispatchDependsOn = []string{ids[0], ids[1]}
+	jsonOutput = true
+	var got mission.Contract
+	out := captureStdoutE(t, func() error { return runMissionDispatch() })
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	jsonOutput = false
+
+	shown := captureStdoutE(t, func() error { return runMissionShow(got.MissionID) })
+	assert.Regexp(t, `Pipeline:\s+run-1\n`, shown)
+	assert.Regexp(t, `Depends on:\s+`+ids[0]+", "+ids[1]+`\n`, shown)
+	assert.Regexp(t, `Replaces:\s+`+ids[0]+`\n`, shown)
+}
+
 func TestMissionDispatch_RejectsBadPipelineAndDependsOn(t *testing.T) {
 	for name, set := range map[string]func(){
 		"--pipeline":   func() { dispatchPipeline = "Not A Slug" },

@@ -2667,6 +2667,15 @@ func printContract(c *mission.Contract) {
 		fmt.Fprintf(tw, "Minutes:\t%d\n", c.Budget.Minutes)
 	}
 	fmt.Fprintf(tw, "Round:\t%d of %d\n", c.CurrentRound, c.Budget.Rounds)
+	if c.Pipeline != "" {
+		fmt.Fprintf(tw, "Pipeline:\t%s\n", c.Pipeline)
+	}
+	if len(c.DependsOn) > 0 {
+		fmt.Fprintf(tw, "Depends on:\t%s\n", strings.Join(c.DependsOn, ", "))
+	}
+	if c.Replaces != "" {
+		fmt.Fprintf(tw, "Replaces:\t%s\n", c.Replaces)
+	}
 	if err := tw.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission show: %v\n", err)
 		exitProcess(1, err)
