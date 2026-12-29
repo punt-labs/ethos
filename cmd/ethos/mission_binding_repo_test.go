@@ -327,3 +327,25 @@ func TestMissionClaimRefusesARepositoryWithoutTheMission(t *testing.T) {
 		})
 	}
 }
+
+// A commit that cannot tell whether the repository holds the claimed mission
+// gets no trailer, and says why.
+func TestCommitMsgSaysWhyWhenTheContractCannotBeLookedFor(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory with no permissions")
+	}
+	a, _ := twoRepos(t)
+	dir := filepath.Join(a.repo, ".punt-labs", "ethos", "missions", boundMission)
+	require.NoError(t, os.Chmod(dir, 0))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+
+	p := filepath.Join(a.repo, "MSG")
+	require.NoError(t, os.WriteFile(p, []byte("subject\n"), 0o600))
+	_, stderr, code := runCLI(t, a, "hook", "commit-msg", p)
+	require.Zero(t, code, stderr)
+	got, err := os.ReadFile(p)
+	require.NoError(t, err)
+	assert.Equal(t, "subject\n", string(got))
+	assert.Contains(t, stderr, `no trailer added: looking for the contract of mission "`+boundMission+`"`)
+	assert.Contains(t, stderr, "permission denied")
+}
