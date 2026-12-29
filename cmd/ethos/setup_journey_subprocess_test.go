@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -87,10 +88,10 @@ func TestCLI_SetupJourney_Foundation(t *testing.T) {
 	answers := writeAnswers(t, se.repo, "name: Tester\nhandle: tester\nbundle: foundation\n")
 	stdout, stderr, code = runCLI(t, se, "setup", "--file", answers, "--bundle", "foundation")
 	require.Equal(t, 0, code, "setup should exit 0; stderr=%s", stderr)
-	assert.Contains(t, stderr, `activated: bundle "foundation"`)
-	// The stdout summary table names the created identity and the bundle.
+	assert.Contains(t, stderr, `on team "foundation"`)
+	// The stdout summary table names the created identity and the team.
 	assert.Contains(t, stdout, "tester", "setup summary should name the human identity")
-	assert.Contains(t, stdout, "foundation", "setup summary should name the activated bundle")
+	assert.Contains(t, stdout, "foundation", "setup summary should name the copied team")
 
 	// Step 3: every identity resolves with zero warnings. The default
 	// agent and the human are global-stored; the bundle agents are
@@ -175,7 +176,7 @@ func TestCLI_Setup_ReRunIdempotent(t *testing.T) {
 	require.Equal(t, 0, code, "re-run setup should exit 0; stderr=%s", stderr)
 	assert.Contains(t, stderr, `skipped: identity "tester" already exists`)
 	assert.Contains(t, stderr, `skipped: identity "claude" already exists`)
-	assert.Contains(t, stderr, `bundle "foundation" already active`)
+	assert.Contains(t, stderr, `team "foundation" already in the repository`)
 }
 
 // TestCLI_CrossBundleSwitch pins the Part A blast radius at the CLI: a
@@ -195,6 +196,9 @@ func TestCLI_CrossBundleSwitch(t *testing.T) {
 	answers := writeAnswers(t, se.repo, "name: Tester\nhandle: tester\nbundle: foundation\n")
 	_, stderr, code = runCLI(t, se, "setup", "--file", answers, "--bundle", "foundation")
 	require.Equal(t, 0, code, "setup: %s", stderr)
+	// A repository that activates a bundle and carries no copies of its own.
+	dropRepoCopies(t, se.repo)
+	writeRepoConfigFile(t, se.repo, "agent: claude\nactive_bundle: foundation\nteam: foundation\n")
 
 	// Foundation active → foundation's engineering text.
 	talents, _, _, _ := showJSON(t, se, "claude")
@@ -220,4 +224,55 @@ func TestCLI_CrossBundleSwitch(t *testing.T) {
 	assert.NotContains(t, talents[0], "General engineering discipline",
 		"foundation's copy must no longer resolve once sample is active")
 	assert.NotContains(t, errOut, "warning:", "switch must not produce warnings; stderr=%s", errOut)
+}
+
+// TestCLI_Setup_CloneWithEmptyHomeResolves is the teammate's journey: set up,
+// commit, clone onto a machine with nothing in HOME and the same git email.
+// The repository alone must answer whoami and doctor.
+func TestCLI_Setup_CloneWithEmptyHomeResolves(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	for _, tc := range []struct{ name, flag, config string }{
+		{"team", "--solo=false", "team: foundation"},
+		{"solo", "--solo", "agent: claude"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			se := freshCLIEnv(t, "tester")
+			git := func(env *cliSubprocessEnv, args ...string) {
+				cmd := exec.Command("git", append([]string{"-C", env.repo}, args...)...)
+				cmd.Env = env.env
+				out, err := cmd.CombinedOutput()
+				require.NoError(t, err, "git %v: %s", args, out)
+			}
+			git(se, "config", "user.email", "jane@example.com")
+
+			_, stderr, code := runCLI(t, se, "seed")
+			require.Equal(t, 0, code, "seed: %s", stderr)
+			answers := filepath.Join(t.TempDir(), "answers.yaml")
+			require.NoError(t, os.WriteFile(answers, []byte("name: Jane Doe\nhandle: jane\n"), 0o644))
+			_, stderr, code = runCLI(t, se, "setup", "--file", answers, tc.flag)
+			require.Equal(t, 0, code, "setup: %s", stderr)
+
+			cfg, err := os.ReadFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"))
+			require.NoError(t, err)
+			assert.Contains(t, string(cfg), tc.config)
+			assert.NotContains(t, string(cfg), "active_bundle")
+
+			git(se, "add", "-A")
+			git(se, "-c", "user.name=Jane", "commit", "-qm", "setup")
+
+			clone := freshCLIEnv(t, "someone-else")
+			clone.repo = filepath.Join(t.TempDir(), "clone")
+			out, err := exec.Command("git", "clone", "-q", se.repo, clone.repo).CombinedOutput()
+			require.NoError(t, err, "clone: %s", out)
+			git(clone, "config", "user.email", "jane@example.com")
+
+			stdout, stderr, code := runCLI(t, clone, "whoami")
+			require.Equal(t, 0, code, "whoami in the clone: %s", stderr)
+			assert.Contains(t, stdout, "jane")
+			stdout, stderr, code = runCLI(t, clone, "doctor")
+			assert.Equal(t, 0, code, "doctor in the clone: stdout=%s stderr=%s", stdout, stderr)
+		})
+	}
 }

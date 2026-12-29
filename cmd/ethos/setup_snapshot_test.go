@@ -57,7 +57,7 @@ func TestCLI_SetupSnapshot_LegacyOnlySelectionSurvives(t *testing.T) {
 	answers := writeAnswers(t, se.repo, "name: Legacy Human\nhandle: legacy-human\n")
 	_, stderr, code = runCLI(t, se, "setup", "--file", answers)
 	require.Equal(t, 0, code, stderr)
-	assert.Contains(t, stderr, `bundle "foundation" already active`)
+	assert.Contains(t, stderr, `active bundle "foundation" is not in the repository`)
 	data, err := os.ReadFile(canonical)
 	require.NoError(t, err)
 	var cfg resolve.RepoConfig
@@ -285,7 +285,8 @@ func TestTeamActivateSnapshot_SelectedBundleLeadership(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, assigned.Members, team.Member{Identity: "snapshot-human", Role: "ceo"})
 	assert.Contains(t, assigned.Members, team.Member{Identity: "acme-specialist", Role: "acme-specialist"})
-	assert.Equal(t, "foundation", entry.Config.ActiveBundle)
+	assert.Equal(t, "foundation", entry.Config.Team)
+	assert.Empty(t, entry.Config.ActiveBundle, "setup copies the team; it activates no bundle")
 }
 
 type setupConfigReplacementWriter struct {
@@ -296,7 +297,7 @@ type setupConfigReplacementWriter struct {
 }
 
 func (w *setupConfigReplacementWriter) Write(p []byte) (int, error) {
-	if !w.done && strings.Contains(string(p), "activated: bundle") {
+	if !w.done && strings.Contains(string(p), "assigned:") {
 		w.done = true
 		w.err = os.WriteFile(w.path, []byte("agent: [replacement-is-malformed\n"), 0o600)
 	}
@@ -321,7 +322,7 @@ func TestSetupSnapshot_ConfigReplacedAfterActivation(t *testing.T) {
 	cmd.SetErr(out)
 	err := runSetup(cmd)
 	require.NoError(t, out.err)
-	require.True(t, out.done, "test must replace config at the successful activation boundary")
+	require.True(t, out.done, "test must replace config at the team-write boundary")
 	require.NoError(t, err, out.String())
 	assigned, err := team.NewStore(filepath.Join(repo, ".punt-labs", "ethos")).Load("acme")
 	require.NoError(t, err)

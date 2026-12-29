@@ -19,6 +19,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
+	"github.com/punt-labs/ethos/v4/internal/vendor"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
@@ -35,7 +36,11 @@ var setupCmd = &cobra.Command{
 	Short: "Set up ethos identities and team for the current repo",
 	Long: `Set up ethos identities and team for the current repo.
 
-Setup reads starter content from the global directories.`,
+Setup reads starter content from the global directories and copies the
+team, its identities and their attributes into .punt-labs/ethos/. Commit
+that directory, email addresses included: a clone then resolves on its own.
+With --solo it copies the two identities only. Running setup again keeps
+the team the repository already holds unless --bundle names another.`,
 	GroupID:      "admin",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
@@ -48,7 +53,7 @@ Setup reads starter content from the global directories.`,
 }
 
 func init() {
-	setupCmd.Flags().StringVar(&setupBundle, "bundle", "foundation", "Team bundle to activate")
+	setupCmd.Flags().StringVar(&setupBundle, "bundle", "foundation", "Bundle whose team is copied into the repository")
 	setupCmd.Flags().BoolVar(&setupSolo, "solo", false, "Identity only, no team bundle")
 	setupCmd.Flags().StringVarP(&setupFile, "file", "f", "", "Create identities from a YAML file (non-interactive)")
 	rootCmd.AddCommand(setupCmd)
@@ -165,12 +170,19 @@ func runSetup(cmd *cobra.Command) error {
 		return fmt.Errorf("setup: no email — set git user.email or pass email: in --file")
 	}
 
-	// Without --bundle, a re-run keeps the active bundle (see Bundle
-	// activation below), so the active bundle is the one every check before
-	// the first write validates — not the "foundation" default.
-	if !cfg.Solo && repoRoot != "" && !cmd.Flags().Changed("bundle") {
-		current := privateConfig.ActiveBundle
-		if current != "" {
+	// A repository that holds its configured team is already set up: setup
+	// keeps that team unless --bundle names another. Without the flag, an
+	// active bundle, set by "ethos team activate", is otherwise the choice.
+	ethosRoot := ""
+	if storeRoot != "" {
+		ethosRoot = filepath.Join(storeRoot, ".punt-labs", "ethos")
+	}
+	hasTeam := false
+	if !cfg.Solo && repoRoot != "" {
+		chosen := cmd.Flags().Changed("bundle")
+		if t := privateConfig.Team; t != "" && (!chosen || t == cfg.Bundle) && team.NewStore(ethosRoot).Exists(t) {
+			cfg.Bundle, hasTeam = t, true
+		} else if current := privateConfig.ActiveBundle; current != "" && !chosen {
 			cfg.Bundle = current
 		}
 	}
@@ -189,19 +201,32 @@ func runSetup(cmd *cobra.Command) error {
 		return fmt.Errorf("setup: %w", err)
 	}
 	store := identity.NewStore(globalRoot)
+	// Identities are created in the home folder and copied into the
+	// repository; one the repository already carries is not created again.
+	var known identity.IdentityStore = store
+	if ethosRoot != "" {
+		known = identity.NewLayeredStore(identity.NewStore(ethosRoot), store)
+	}
 	cfg.GitHub = strings.TrimSpace(cfg.GitHub)
-	if !store.Exists(cfg.Handle) {
-		if err := refuseSecondOwner(store, cfg); err != nil {
+	if !known.Exists(cfg.Handle) {
+		if err := refuseSecondOwner(known, cfg); err != nil {
 			return err
 		}
 	}
 
-	// The bundle must exist before anything is written: finding out afterwards
-	// leaves an identity and a repo config behind a failed setup.
-	var bundles []bundle.Bundle
+	// A new team's bundle must exist before anything is written: finding out
+	// afterwards leaves an identity and a repo config behind a failed setup. A
+	// team the repository already holds needs no bundle.
+	var selected *bundle.Bundle
 	if !cfg.Solo && repoRoot != "" {
-		if bundles, err = findBundle(storeRoot, globalRoot, cfg.Bundle); err != nil {
+		if selected, err = findBundle(storeRoot, globalRoot, cfg.Bundle); err != nil && !hasTeam {
 			return err
+		}
+		if !hasTeam {
+			_, err := team.NewStore(selected.Path).Load(cfg.Bundle)
+			if errors.Is(err, team.ErrNotFound) && !team.NewStore(ethosRoot).Exists(cfg.Bundle) {
+				return fmt.Errorf("setup: bundle %q ships no team %q to copy into the repository", cfg.Bundle, cfg.Bundle)
+			}
 		}
 	}
 
@@ -211,7 +236,7 @@ func runSetup(cmd *cobra.Command) error {
 	}
 
 	// --- Human identity ---
-	if store.Exists(cfg.Handle) {
+	if known.Exists(cfg.Handle) {
 		fmt.Fprintf(errw, "skipped: identity %q already exists\n", cfg.Handle)
 		result.Skipped = append(result.Skipped, "human_identity")
 	} else {
@@ -238,7 +263,7 @@ func runSetup(cmd *cobra.Command) error {
 	if agentStyle == "" {
 		agentStyle = "concise-quantified"
 	}
-	if store.Exists("claude") {
+	if known.Exists("claude") {
 		fmt.Fprintf(errw, "skipped: identity %q already exists\n", "claude")
 		result.Skipped = append(result.Skipped, "agent_identity")
 	} else {
@@ -313,8 +338,19 @@ func runSetup(cmd *cobra.Command) error {
 	}
 	fmt.Fprintf(errw, "wrote: %s\n", configPath)
 
-	// --- Bundle activation ---
+	var bundlePath string
+	if selected != nil {
+		bundlePath = selected.Path
+	}
+	// The writes below create the repository team store. Include that
+	// intended destination in the private snapshot even on a fresh setup.
+	loc.Ethos = ethosRoot
+
+	// --- Solo: the two identities are the whole set ---
 	if cfg.Solo {
+		if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", cfg.Handle, cooIdentity); err != nil {
+			return err
+		}
 		if result.Skipped == nil {
 			result.Skipped = []string{}
 		}
@@ -328,60 +364,18 @@ func runSetup(cmd *cobra.Command) error {
 		return nil
 	}
 
-	// Check if already active. If --bundle wasn't explicit and a bundle
-	// is already active, keep the existing one.
-	current := privateConfig.ActiveBundle
-	team := privateConfig.Team
-	teamNamesBundle := bundleNameExists(bundles, team)
-	switch {
-	case current != "" && !cmd.Flags().Changed("bundle"):
-		fmt.Fprintf(errw, "skipped: bundle %q already active (use --bundle to switch)\n", current)
+	// --- Team ---
+	if hasTeam {
+		fmt.Fprintf(errw, "skipped: team %q already in the repository (use --bundle to switch)\n", cfg.Bundle)
 		result.Skipped = append(result.Skipped, "bundle")
-		cfg.Bundle = current
-		if err := ensureTeamKey(errw, storeRoot, cfg.Bundle, team, teamNamesBundle); err != nil {
-			return err
-		}
-		if team == "" {
-			privateConfig.Team = cfg.Bundle
-		}
-	case current == cfg.Bundle:
-		fmt.Fprintf(errw, "skipped: bundle %q already active\n", cfg.Bundle)
-		result.Skipped = append(result.Skipped, "bundle")
-		if err := ensureTeamKey(errw, storeRoot, cfg.Bundle, team, teamNamesBundle); err != nil {
-			return err
-		}
-		if team == "" {
-			privateConfig.Team = cfg.Bundle
-		}
-	default:
-		// Write team FIRST so active_bundle — the idempotency sentinel the
-		// skip branches above key off — lands last. If the run is
-		// interrupted between the two writes, the next setup sees no
-		// active_bundle, takes this branch again, and self-heals.
+	}
+	if privateConfig.Team != cfg.Bundle {
 		if err := setConfigKey(storeRoot, "team", cfg.Bundle); err != nil {
 			return fmt.Errorf("setup: setting team: %w", err)
 		}
 		privateConfig.Team = cfg.Bundle
-		if err := setConfigKey(storeRoot, "active_bundle", cfg.Bundle); err != nil {
-			return fmt.Errorf("setup: activating bundle: %w", err)
-		}
-		privateConfig.ActiveBundle = cfg.Bundle
-		fmt.Fprintf(errw, "activated: bundle %q\n", cfg.Bundle)
 	}
 	result.Bundle = cfg.Bundle
-	var selected *bundle.Bundle
-	for i := range bundles {
-		if bundles[i].Source != bundle.SourceLegacy && bundles[i].Name == cfg.Bundle {
-			selected = &bundles[i]
-			break
-		}
-	}
-	if selected == nil {
-		return fmt.Errorf("setup: selected bundle %q is unavailable", cfg.Bundle)
-	}
-	// The leadership write creates the repository team store. Include that
-	// intended destination in the private snapshot even on a fresh setup.
-	loc.Ethos = filepath.Join(storeRoot, ".punt-labs", "ethos")
 	is, err := selectionIdentityStore(loc, selected)
 	if err != nil {
 		return fmt.Errorf("setup: constructing selected stores: %w", err)
@@ -393,15 +387,34 @@ func runSetup(cmd *cobra.Command) error {
 	// report to the COO. The bundle team ships the graph with placeholder
 	// ceo/coo seats — bind them to the real identities so the activated
 	// team resolves against real members.
-	if err := assignLeadershipTeam(errw, storeRoot, selected.Path, cfg.Bundle, cfg.Handle, is, rs); err != nil {
-		return fmt.Errorf("setup: assigning CEO/COO team: %w", err)
+	if !hasTeam {
+		if err := assignLeadershipTeam(errw, storeRoot, bundlePath, cfg.Bundle, cfg.Handle, is, rs); err != nil {
+			return fmt.Errorf("setup: assigning CEO/COO team: %w", err)
+		}
+	}
+
+	// --- Copy the team into the repository ---
+	if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, cfg.Bundle, cfg.Handle, cooIdentity); err != nil {
+		return err
+	}
+
+	// A bundle's default_skills apply only while it is the active bundle, so
+	// generate what every later session and doctor will generate.
+	var skills []string
+	if current := privateConfig.ActiveBundle; current != "" {
+		if !bundleInRepo(storeRoot, globalRoot, current) {
+			fmt.Fprintf(errw, "ethos: warning: active bundle %q is not in the repository, so a clone cannot resolve it — run \"ethos team deactivate\"\n", current)
+		}
+		if selected != nil && selected.Name == current {
+			skills = selected.Manifest.DefaultSkills
+		}
 	}
 
 	// --- Generate agent files ---
 	ts := layeredTeamStore(is)
 	// Config/team selection from the store; agent files into the checkout
 	// (.claude/agents is per-checkout, matching session_start + agent_installer).
-	plan, planErr := hook.PlanGeneratedAgentFilesFromConfig(loc.Config, selected.Manifest.DefaultSkills, hook.AgentIdentities(is), ts, rs)
+	plan, planErr := hook.PlanGeneratedAgentFilesFromConfig(loc.Config, skills, hook.AgentIdentities(is), ts, rs)
 	policy, err := loc.Layout()
 	if err != nil {
 		return fmt.Errorf("setup: constructing agent storage: %w", err)
@@ -842,50 +855,61 @@ func mergeRepoConfigAgent(repoRoot string, captured *resolve.RepoConfig) (bool, 
 	return true, nil
 }
 
-// ensureTeamKey repairs an ABSENT team key. active_bundle is the
-// idempotency sentinel setup keys off, but an interrupted activation or an
-// `ethos team bundle use` can leave the team key absent — SessionStart then
-// injects no team context with no other signal. A team key that merely
-// DIFFERS from the active bundle is left untouched: no schema requires
-// team == active_bundle, so a repo-local team may diverge deliberately. A
-// mismatch is surfaced as a warning, not overwritten.
-//
-// teamNamesBundle reports whether the divergent team value is itself a known
-// bundle. If so, the divergence may be a half-finished switch (team-first
-// ordering leaves team=NEW / active_bundle=OLD after an interrupted switch),
-// and setup cannot know the intended direction — so the warning offers both
-// remedies. Otherwise (a custom team) it offers the single align-to-active
-// remedy.
-func ensureTeamKey(errw io.Writer, repoRoot, bundle, currentTeam string, teamNamesBundle bool) error {
-	switch {
-	case bundle == "" || currentTeam == bundle:
-		return nil
-	case currentTeam == "":
-		if err := setConfigKey(repoRoot, "team", bundle); err != nil {
-			return fmt.Errorf("setup: repairing team key: %w", err)
-		}
-		fmt.Fprintf(errw, "repaired: team %q (was missing)\n", bundle)
-	case teamNamesBundle:
-		fmt.Fprintf(errw, "ethos: warning: team %q differs from active bundle %q — run \"ethos team activate %s\" to align to the active bundle, or \"ethos team activate %s\" to complete a switch to it\n",
-			currentTeam, bundle, bundle, currentTeam)
-	default:
-		fmt.Fprintf(errw, "ethos: warning: team %q differs from active bundle %q — if this is unintended, run \"ethos team activate %s\"\n",
-			currentTeam, bundle, bundle)
+// copyIntoRepo vendors the team's members, the named identities and
+// everything they reference into the repository, so a clone resolves them with
+// nothing in the home folder. It reads teams from the repository and the bundle
+// only: a team in the home folder is not this repository's.
+func copyIntoRepo(errw io.Writer, loc resolve.Located, storeRoot, bundleRoot, teamName string, handles ...string) error {
+	ethosRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
+	is, err := newIdentityStore(ethosRoot, bundleRoot, false, loc)
+	if err != nil {
+		return fmt.Errorf("setup: constructing source stores: %w", err)
 	}
+	// Vendor refuses a link between the checkout root and the destination, so
+	// the root itself must be named by its real path.
+	real, err := filepath.EvalSymlinks(storeRoot)
+	if err != nil {
+		return fmt.Errorf("setup: resolving %s: %w", storeRoot, err)
+	}
+	checks, checkRoots, err := vendorChecks(vendorRoots(is))
+	if err != nil {
+		return fmt.Errorf("setup: reading the project checks: %w", err)
+	}
+	v, err := vendor.New(vendor.Sources{
+		Checks:             checks,
+		ProjectChecksRoots: checkRoots,
+		Roots:              vendorRoots(is),
+		Identities:         is,
+		Roles:              layeredRoleStore(is),
+		Teams:              team.NewLayeredStoreWithBundle(ethosRoot, bundleRoot, is.Root(), true),
+	}, vendor.Options{
+		Handles:      handles,
+		Team:         teamName,
+		Dest:         filepath.Join(real, ".punt-labs", "ethos"),
+		DestBoundary: real,
+		Apply:        true,
+		GuardChecks:  true,
+	})
+	if err != nil {
+		return fmt.Errorf("setup: copying into the repository: %w", err)
+	}
+	plan, err := v.Run()
+	if err != nil {
+		return fmt.Errorf("setup: copying into the repository: %w", err)
+	}
+	fmt.Fprintf(errw, "copied: %d identities into %s — commit this directory\n", len(plan.Identities), ethosRoot)
 	return nil
 }
 
-// bundleNameExists reports whether name matches a non-legacy bundle.
-func bundleNameExists(bundles []bundle.Bundle, name string) bool {
-	if name == "" {
+// bundleInRepo reports whether name is a bundle the repository itself carries.
+func bundleInRepo(storeRoot, globalRoot, name string) bool {
+	bundles, err := bundle.List(storeRoot, globalRoot)
+	if err != nil {
 		return false
 	}
-	for i := range bundles {
-		if bundles[i].Source == bundle.SourceLegacy {
-			continue
-		}
-		if bundles[i].Name == name {
-			return true
+	for _, b := range bundles {
+		if b.Name == name {
+			return b.Source != bundle.SourceGlobal
 		}
 	}
 	return false
@@ -996,9 +1020,9 @@ func printSetupTable(w io.Writer, result *setupResult) {
 		rows = append(rows, []string{"repo config: " + result.RepoConfig, "wrote"})
 	}
 	if result.Bundle != "" {
-		bundleStatus := "activated"
+		bundleStatus := "copied"
 		if contains(result.Skipped, "bundle") {
-			bundleStatus = "skipped (active)"
+			bundleStatus = "skipped (exists)"
 		}
 		rows = append(rows, []string{"bundle: " + result.Bundle, bundleStatus})
 	}
@@ -1017,22 +1041,21 @@ func contains(ss []string, s string) bool {
 	return false
 }
 
-// findBundle lists the bundles visible from storeRoot and globalRoot and
-// returns them, or an error when none is installed (the seed is missing) or
-// none is named name.
-func findBundle(storeRoot, globalRoot, name string) ([]bundle.Bundle, error) {
+// findBundle returns the installed bundle named name, or an error when none is
+// installed (the seed is missing) or none has that name.
+func findBundle(storeRoot, globalRoot, name string) (*bundle.Bundle, error) {
 	bundles, err := bundle.List(storeRoot, globalRoot)
 	if err != nil {
 		return nil, fmt.Errorf("setup: listing bundles: %w", err)
 	}
 	installed := false
-	for _, b := range bundles {
+	for i, b := range bundles {
 		if b.Source == bundle.SourceLegacy {
 			continue
 		}
 		installed = true
 		if b.Name == name {
-			return bundles, nil
+			return &bundles[i], nil
 		}
 	}
 	if !installed {
