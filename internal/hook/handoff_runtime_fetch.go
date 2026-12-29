@@ -10,9 +10,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -142,13 +144,20 @@ var handoffNonPublicPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("192.88.99.0/24"), // RFC 7526: 6to4 relay anycast, deprecated
 	netip.MustParsePrefix("240.0.0.0/4"),    // RFC 1112: reserved
 	netip.MustParsePrefix("::/96"),          // RFC 4291: IPv4-compatible, deprecated
-	netip.MustParsePrefix("64:ff9b::/96"),   // RFC 6052: NAT64 well-known prefix
-	netip.MustParsePrefix("64:ff9b:1::/48"), // RFC 8215: NAT64 local use
 	netip.MustParsePrefix("100::/64"),       // RFC 6666: discard only
 	netip.MustParsePrefix("2001::/32"),      // RFC 4380: Teredo
 	netip.MustParsePrefix("2002::/16"),      // RFC 3056: 6to4
 	netip.MustParsePrefix("5f00::/16"),      // RFC 9602: SRv6 SIDs
 	netip.MustParsePrefix("fec0::/10"),      // RFC 3879: site-local, deprecated
+}
+
+// handoffIPv4Prefixes are the ranges whose addresses stand for the IPv4
+// address in their last 32 bits. An IPv6-only network with DNS64 reaches an
+// IPv4-only host through them, so the IPv4 address decides.
+var handoffIPv4Prefixes = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),    // RFC 6052: NAT64 well-known prefix
+	netip.MustParsePrefix("64:ff9b:1::/48"),  // RFC 8215: NAT64 local use, /96 layout assumed
+	netip.MustParsePrefix("::ffff:0:0:0/96"), // RFC 2765: SIIT IPv4-translated
 }
 
 func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
@@ -161,14 +170,38 @@ func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
 		return err
 	}
 	if !publicHandoffRuntimeIP(ip) {
-		return errors.New("runtime asset address is not public")
+		return refusedHandoffRuntimeAddress(ip)
 	}
 	return nil
+}
+
+func refusedHandoffRuntimeAddress(ip netip.Addr) error {
+	return fmt.Errorf("runtime asset address is not public: %s", ip)
+}
+
+// handoffRuntimeFetchCause keeps the cause of a failed request and drops the
+// URL. A release asset redirects to a signed URL, which is a credential.
+func handoffRuntimeFetchCause(err error) error {
+	var request *url.Error
+	if errors.As(err, &request) {
+		err = request.Err
+	}
+	if msg := err.Error(); strings.Contains(msg, "://") || strings.Contains(msg, "?") {
+		return errors.New("request failed; detail withheld because it quotes a URL")
+	}
+	return err
 }
 
 func publicHandoffRuntimeIP(ip netip.Addr) bool {
 	// Prefix.Contains never matches an address that carries a zone.
 	ip = ip.Unmap().WithZone("")
+	for _, prefix := range handoffIPv4Prefixes {
+		if prefix.Contains(ip) {
+			// The embedded address is IPv4, so this recurses once.
+			b := ip.As16()
+			return publicHandoffRuntimeIP(netip.AddrFrom4([4]byte(b[12:])))
+		}
+	}
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
 		return false
 	}
@@ -211,7 +244,7 @@ func (b handoffRuntime) fetch(ctx context.Context, client *http.Client) error {
 	req.Header.Set("Accept-Encoding", "identity")
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("could not fetch published runtime bundle %q", b.platform.Bundle)
+		return fmt.Errorf("could not fetch published runtime bundle %q: %w", b.platform.Bundle, handoffRuntimeFetchCause(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

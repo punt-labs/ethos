@@ -67,7 +67,7 @@ func runtimeGitHubAsset(ctx context.Context, client *http.Client, releaseURL, as
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", errors.New("could not look up GitHub runtime release")
+		return "", fmt.Errorf("could not look up GitHub runtime release: %w", handoffRuntimeFetchCause(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

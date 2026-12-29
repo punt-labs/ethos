@@ -106,7 +106,7 @@ func pinHandoffRuntimeTargets(ctx context.Context, addr string, lookup func(cont
 	targets := make([]string, 0, len(ips))
 	for _, ip := range ips {
 		if !publicHandoffRuntimeIP(ip) {
-			return nil, errors.New("runtime asset address is not public")
+			return nil, refusedHandoffRuntimeAddress(ip)
 		}
 		targets = append(targets, net.JoinHostPort(ip.Unmap().String(), port))
 	}
