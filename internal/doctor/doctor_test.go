@@ -438,14 +438,51 @@ func TestCheckHumanIdentity(t *testing.T) {
 		assert.NotContains(t, r.Detail, "no match",
 			"the detail must not claim there were no matches when there were two")
 	})
+	for _, tc := range []struct{ name, field, gitKey, stored, git string }{
+		{"email differs only in case", "email", "email", "Mal@Serenity.ship", "mal@serenity.SHIP"},
+		{"github differs only in case", "github", "name", "MalReynolds", "malreynolds"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, ss, root := newFixture(t)
+			writeIdentity(t, root, "mal",
+				"name: Mal\nhandle: mal\nkind: human\n"+tc.field+": "+tc.stored+"\n")
+			t.Setenv("USER", "ghost")
+			setGitUser(t, tc.gitKey, tc.git)
+			r := CheckHumanIdentity(s, ss, "")
+			assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
+			assert.Contains(t, r.Detail, "mal")
+		})
+	}
+
+	// The repo copy lacks the searched email, so the global one is found. The
+	// two copies' GitHub handles name one account and do not collide.
+	t.Run("global and repo copies differ only in github case", func(t *testing.T) {
+		repoRoot, globalRoot := t.TempDir(), t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, "identities"), 0o700))
+		require.NoError(t, os.MkdirAll(filepath.Join(globalRoot, "identities"), 0o700))
+		writeIdentity(t, repoRoot, "mal", "name: Mal\nhandle: mal\nkind: human\ngithub: malreynolds\n")
+		writeIdentity(t, globalRoot, "mal",
+			"name: Mal\nhandle: mal\nkind: human\ngithub: MalReynolds\nemail: mal@serenity.ship\n")
+		s := identity.NewLayeredStoreWithBundle(identity.NewStore(repoRoot), nil, identity.NewStore(globalRoot), true)
+		t.Setenv("USER", "ghost")
+		setGitUser(t, "email", "mal@serenity.ship")
+		r := CheckHumanIdentity(s, session.NewStore(globalRoot), "")
+		assert.Equal(t, "PASS", r.Status, "detail: %s", r.Detail)
+	})
 }
 
 // setGitEmail points git config at a temp file declaring only user.email,
 // so resolution reaches the email step deterministically.
 func setGitEmail(t *testing.T, email string) {
 	t.Helper()
+	setGitUser(t, "email", email)
+}
+
+// setGitUser points git config at a temp file declaring only user.<key>.
+func setGitUser(t *testing.T, key, value string) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), ".gitconfig")
-	require.NoError(t, os.WriteFile(path, []byte("[user]\n\temail = "+email+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte("[user]\n\t"+key+" = "+value+"\n"), 0o600))
 	t.Setenv("GIT_CONFIG_GLOBAL", path)
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -546,6 +583,23 @@ func TestCheckDuplicateFields(t *testing.T) {
 		assert.Contains(t, detail, "email")
 		assert.Contains(t, detail, "same@example.com")
 	})
+
+	for _, tc := range []struct{ field, first, second string }{
+		{"email", "Crew@Serenity.ship", "crew@serenity.ship"},
+		{"github", "SerenityCrew", "serenitycrew"},
+	} {
+		t.Run("duplicate "+tc.field+" differing only in case", func(t *testing.T) {
+			s, ss, root := newFixture(t)
+			writeIdentity(t, root, "mal",
+				"name: Mal\nhandle: mal\nkind: human\n"+tc.field+": "+tc.first+"\n")
+			writeIdentity(t, root, "zoe",
+				"name: Zoe\nhandle: zoe\nkind: human\n"+tc.field+": "+tc.second+"\n")
+			detail, ok := CheckDuplicateFields(s, ss)
+			assert.False(t, ok, "detail: %s", detail)
+			// Each value is printed as its file has it.
+			assert.Contains(t, detail, fmt.Sprintf("%s %q (mal) and %q (zoe)", tc.field, tc.first, tc.second))
+		})
+	}
 
 	t.Run("ignores empty fields", func(t *testing.T) {
 		// Two identities with no email/github must not count as duplicates.

@@ -1486,33 +1486,26 @@ func checkDefaultAgentFromConfig(repoRoot, storeRoot string, cfg *resolve.RepoCo
 }
 
 // CheckDuplicateFields scans all identities for duplicate github or email
-// bindings.
+// bindings. Case is ignored, as identity lookup ignores it.
 func CheckDuplicateFields(s identity.IdentityStore, _ *session.Store) (string, bool) {
 	result, err := references(s).List()
 	if err != nil {
 		return fmt.Sprintf("error: %v", err), false
 	}
 	var dupes []string
-	seen := map[string]map[string]string{
-		"github": {},
-		"email":  {},
-	}
+	type binding struct{ handle, value string }
+	seen := make(map[string]binding) // by field and lower-cased value
 	for _, id := range result.Identities {
-		for field, values := range seen {
-			var val string
-			switch field {
-			case "github":
-				val = id.GitHub
-			case "email":
-				val = id.Email
-			}
+		for _, field := range []string{"email", "github"} {
+			val := identityValue(id, field)
 			if val == "" {
 				continue
 			}
-			if prev, ok := values[val]; ok {
-				dupes = append(dupes, fmt.Sprintf("%s %q: %s and %s", field, val, prev, id.Handle))
+			key := field + ":" + strings.ToLower(val)
+			if prev, ok := seen[key]; ok {
+				dupes = append(dupes, fmt.Sprintf("%s %q (%s) and %q (%s)", field, prev.value, prev.handle, val, id.Handle))
 			} else {
-				values[val] = id.Handle
+				seen[key] = binding{id.Handle, val}
 			}
 		}
 	}

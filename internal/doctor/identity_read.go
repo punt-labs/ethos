@@ -170,7 +170,7 @@ func (v *referenceView) FindBy(field, value string) (*identity.Identity, error) 
 		}
 		var found *identity.Identity
 		for _, id := range list.Identities {
-			if identityValue(id, field) != value {
+			if !sameValue(field, identityValue(id, field), value) {
 				continue
 			}
 			if found != nil {
@@ -186,8 +186,7 @@ func (v *referenceView) FindBy(field, value string) (*identity.Identity, error) 
 				}
 				for _, key := range []string{"email", "github"} {
 					a, b := identityValue(local, key), identityValue(found, key)
-					equal := a == b || key == "email" && strings.EqualFold(a, b)
-					if a != "" && b != "" && !equal {
+					if a != "" && b != "" && !sameValue(key, a, b) {
 						return nil, fmt.Errorf("global and local identities collide on handle %q (%s differs)", found.Handle, key)
 					}
 				}
@@ -199,6 +198,16 @@ func (v *referenceView) FindBy(field, value string) (*identity.Identity, error) 
 		}
 	}
 	return nil, nil
+}
+
+// sameValue compares two values of a searchable field as identity lookup does:
+// an email or GitHub handle names one account in any case, and a handle is a
+// file name, compared exactly. It repeats identity's unexported sameFieldValue.
+func sameValue(field, a, b string) bool {
+	if field == "handle" {
+		return a == b
+	}
+	return strings.EqualFold(a, b)
 }
 
 func identityValue(id *identity.Identity, field string) string {
