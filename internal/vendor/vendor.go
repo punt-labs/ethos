@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -195,6 +196,13 @@ func (v *Vendorer) Run() (*Plan, error) {
 	// destination path stops both.
 	if err := v.checkSnapshotDestinations(p); err != nil {
 		return nil, err
+	}
+
+	// A dry run that does not look for sources has no file list to judge.
+	if v.opts.Apply || v.opts.KeepManifest || v.opts.CheckSources {
+		if err := v.checkDestDirs(p); err != nil {
+			return nil, err
+		}
 	}
 
 	m := buildManifest(p, time.Now())
@@ -598,6 +606,33 @@ func (v *Vendorer) checkDestRoot() error {
 	return nil
 }
 
+// checkDestDirs refuses a link among the directories below Dest that hold a
+// file the run writes. A link at the file itself is replaced by the write.
+func (v *Vendorer) checkDestDirs(p *Plan) error {
+	items, err := v.items(p)
+	if err != nil {
+		return err
+	}
+	for _, rel := range slices.Sorted(maps.Keys(v.copied(p, items))) {
+		dir := v.opts.Dest
+		parts := strings.Split(rel, "/")
+		for _, part := range parts[:len(parts)-1] {
+			dir = filepath.Join(dir, part)
+			info, err := os.Lstat(dir)
+			if errors.Is(err, fs.ErrNotExist) {
+				break
+			}
+			if err != nil {
+				return fmt.Errorf("vendor: checking destination %s: %w", dir, err)
+			}
+			if info.Mode()&fs.ModeSymlink != 0 {
+				return fmt.Errorf("vendor: refusing destination %s: it is a symlink", dir)
+			}
+		}
+	}
+	return nil
+}
+
 // checkSnapshotDestinations refuses a link in the destination path of any
 // snapshot the run would write.
 func (v *Vendorer) checkSnapshotDestinations(p *Plan) error {
@@ -697,8 +732,24 @@ func copyRegular(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("creating %s: %w", filepath.Dir(dst), err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
-		return fmt.Errorf("writing %s: %w", dst, err)
+	return writeFile(dst, data)
+}
+
+// writeFile writes data to path. A link there is replaced, not followed: its
+// target is not part of the set.
+func writeFile(path string, data []byte) error {
+	info, err := os.Lstat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return fmt.Errorf("writing %s: %w", path, err)
+	case info.Mode()&fs.ModeSymlink != 0:
+		if err := os.Remove(path); err != nil {
+			return fmt.Errorf("replacing link %s: %w", path, err)
+		}
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil
 }

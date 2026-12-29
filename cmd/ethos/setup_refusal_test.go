@@ -191,6 +191,26 @@ func TestSetup_RefusesCopyOfSecondOwner(t *testing.T) {
 	}
 }
 
+// A link where setup copies a file is replaced; its target is not written,
+// by the pre-write check or by the copy.
+func TestSetup_DoesNotWriteThroughALinkInTheRepository(t *testing.T) {
+	_, repo := setupTestEnv(t)
+	outside := filepath.Join(t.TempDir(), "outside")
+	require.NoError(t, os.WriteFile(outside, []byte("mine\n"), 0o644))
+	link := filepath.Join(repo, ".punt-labs", "ethos", "talents", "engineering.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o755))
+	require.NoError(t, os.Symlink(outside, link))
+
+	mustSetup(t, janeAnswers)
+
+	data, err := os.ReadFile(outside)
+	require.NoError(t, err)
+	assert.Equal(t, "mine\n", string(data))
+	info, err := os.Lstat(link)
+	require.NoError(t, err)
+	assert.True(t, info.Mode().IsRegular(), "mode %s", info.Mode())
+}
+
 // A second developer whose home holds nothing sets up from the repository.
 func TestSetup_SecondDeveloperWithTheirOwnHome(t *testing.T) {
 	for _, tc := range []struct {

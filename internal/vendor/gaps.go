@@ -118,37 +118,50 @@ func (v *Vendorer) plannedGaps(p *Plan, m *Manifest) (_ []string, err error) {
 	return gaps(tmp, v.copied(p, items))
 }
 
-// mirrorSet copies the managed directories of the set at from into to. A link
-// is linked to the same target.
+// mirrorSet copies the managed directories of the set at from into to, by
+// content: a link is read through and never recreated, so that no staged write
+// can reach its target.
 func mirrorSet(from, to string) error {
 	for _, dir := range managedDirs {
-		err := filepath.WalkDir(filepath.Join(from, dir), func(path string, d fs.DirEntry, err error) error {
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			if err != nil || d.IsDir() || strings.HasSuffix(d.Name(), identity.ExtLocalSuffix) {
-				return err
-			}
-			rel, err := filepath.Rel(from, path)
-			if err != nil {
-				return err
-			}
-			if d.Type()&fs.ModeSymlink == 0 {
-				return stage(path, to, rel)
-			}
-			target, err := filepath.EvalSymlinks(path)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			dst := filepath.Join(to, rel)
-			if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-				return err
-			}
-			return os.Symlink(target, dst)
-		})
+		// The set's files are at most one directory below a managed one.
+		if err := mirrorDir(from, to, dir, 1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// mirrorDir stages the files of from/dir under to, descending depth directories.
+func mirrorDir(from, to, dir string, depth int) error {
+	entries, err := os.ReadDir(filepath.Join(from, dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), identity.ExtLocalSuffix) {
+			continue
+		}
+		rel := filepath.Join(dir, e.Name())
+		path, err := filepath.EvalSymlinks(filepath.Join(from, rel))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		switch {
+		case !info.IsDir():
+			err = stage(path, to, rel)
+		case depth > 0:
+			err = mirrorDir(from, to, rel, depth-1)
+		}
 		if err != nil {
 			return err
 		}
