@@ -1056,6 +1056,9 @@ func (c repoCopy) run(errw io.Writer) error {
 		return c.wrap(err)
 	}
 	fmt.Fprintf(errw, "copied: %d identities into %s — commit this directory\n", len(plan.Identities), c.ethosRoot())
+	for _, gap := range plan.Gaps {
+		fmt.Fprintf(errw, "ethos: warning: .punt-labs/ethos/%s\n", gap)
+	}
 	return nil
 }
 

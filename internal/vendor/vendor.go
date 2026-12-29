@@ -25,7 +25,6 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/attribute"
 	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/punt-labs/ethos/v4/internal/identity"
-	"github.com/punt-labs/ethos/v4/internal/repomiss"
 	"github.com/punt-labs/ethos/v4/internal/role"
 	"github.com/punt-labs/ethos/v4/internal/team"
 )
@@ -58,9 +57,12 @@ type Options struct {
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
 	SkipExt      bool     // leave every identity's extension files out of the set
-	// KeepManifest only adds to an existing manifest: every entry, extension
-	// list and seed it records stays, one that cannot be read stops the run,
-	// and it is not rewritten when only the timestamp would change.
+	// KeepManifest keeps every entry, extension list and seed an existing
+	// manifest records; one that cannot be read stops the run, and it is not
+	// rewritten when only the timestamp would change. A gap in the set that
+	// lies in a file the run does not copy is then reported in Plan.Gaps
+	// rather than failing the run, and a gap in a copied file fails it before
+	// anything is written.
 	KeepManifest bool
 	// CheckSources makes a plan fail where --apply would find no source file.
 	CheckSources bool
@@ -104,6 +106,9 @@ type Plan struct {
 	Warnings     []Finding            `json:"warnings,omitempty"`
 	Applied      bool                 `json:"applied"`
 	FilesWritten int                  `json:"files_written"`
+	// Gaps names, one sentence each and starting with the path under Dest,
+	// what the files a KeepManifest run does not copy lack.
+	Gaps []string `json:"-"`
 }
 
 // ExtCount returns the number of extension base files in the closure.
@@ -200,6 +205,13 @@ func (v *Vendorer) Run() (*Plan, error) {
 		}
 	}
 
+	// Judge the planned set before the first write.
+	if v.opts.KeepManifest {
+		if p.Gaps, err = v.plannedGaps(p, m); err != nil {
+			return nil, err
+		}
+	}
+
 	if !v.opts.Apply {
 		if v.opts.CheckSources {
 			if _, err := v.items(p); err != nil {
@@ -227,30 +239,24 @@ func (v *Vendorer) Run() (*Plan, error) {
 	// Verify what was actually written, not what was planned. The
 	// postcondition here IS repo-only's precondition, so the producing
 	// half and the consuming half cannot drift.
-	if err := v.verify(); err != nil {
+	if err := v.verify(p); err != nil {
 		return nil, fmt.Errorf("vendor wrote an incomplete set: %w", err)
 	}
 	return p, nil
 }
 
 // verify checks that the set at Dest resolves on its own. A run that keeps the
-// manifest and copies no extensions does not answer for the extension files an
-// earlier run recorded.
-func (v *Vendorer) verify() error {
-	r, err := Check(v.opts.Dest)
+// manifest answers only for the files it copied.
+func (v *Vendorer) verify(p *Plan) error {
+	if !v.opts.KeepManifest {
+		return Verify(v.opts.Dest)
+	}
+	items, err := v.items(p)
 	if err != nil {
 		return err
 	}
-	if v.opts.KeepManifest && v.opts.SkipExt {
-		var missing []repomiss.MissingRef
-		for _, m := range r.Missing {
-			if m.Kind != repomiss.KindExt {
-				missing = append(missing, m)
-			}
-		}
-		r.Missing = missing
-	}
-	return r.Err()
+	p.Gaps, err = gaps(v.opts.Dest, v.copied(p, items))
+	return err
 }
 
 // seeds resolves the starting handles. --all is mutually exclusive with
