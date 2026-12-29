@@ -56,6 +56,7 @@ type Options struct {
 	AllowExtKeys []string // per-key credential-guard overrides, "<ns>/<key>"
 	GuardChecks  bool     // refuse replacing different project checks at the default destination
 	SkipExt      bool     // leave every identity's extension files out of the set
+	KeepManifest bool     // do not rewrite a manifest that only the timestamp would change
 
 	// DestBoundary is the resolved checkout root when Dest is the default
 	// inside it. Every component from it down to Dest must then be a real
@@ -188,8 +189,10 @@ func (v *Vendorer) Run() (*Plan, error) {
 	if err := v.write(p); err != nil {
 		return nil, err
 	}
-	if err := writeManifest(v.opts.Dest, buildManifest(p, time.Now())); err != nil {
-		return nil, err
+	if m := buildManifest(p, time.Now()); !v.opts.KeepManifest || !manifestCurrent(v.opts.Dest, m) {
+		if err := writeManifest(v.opts.Dest, m); err != nil {
+			return nil, err
+		}
 	}
 	if v.opts.Prune {
 		if err := v.prune(p); err != nil {

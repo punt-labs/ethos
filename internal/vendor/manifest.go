@@ -1,6 +1,7 @@
 package vendor
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -129,6 +130,23 @@ func buildManifest(p *Plan, now time.Time) *Manifest {
 		Teams:         p.Teams,
 		Checks:        p.Checks,
 	}
+}
+
+// manifestCurrent reports whether the set at root already records m, the
+// generation time aside. An absent or unreadable manifest does not.
+func manifestCurrent(root string, m *Manifest) bool {
+	old, err := LoadManifest(root)
+	if err != nil || old == nil {
+		return false
+	}
+	same := *m
+	same.GeneratedAt = old.GeneratedAt
+	want, err := yaml.Marshal(&same)
+	if err != nil {
+		return false
+	}
+	have, err := yaml.Marshal(old)
+	return err == nil && bytes.Equal(want, have)
 }
 
 // writeManifest serializes the manifest into the vendored set, with a

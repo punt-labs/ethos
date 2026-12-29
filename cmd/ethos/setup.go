@@ -186,10 +186,16 @@ func runSetup(cmd *cobra.Command) error {
 	if legacy {
 		cfg.Solo = true
 	}
+	mode, err := resolve.ResolutionFromConfig(loc.Config)
+	if err != nil {
+		return fmt.Errorf("setup: %w", err)
+	}
+	repoOnly := mode == resolve.ResolutionRepoOnly
+	chosen := cmd.Flags().Changed("bundle")
 	hasTeam := false
 	if !cfg.Solo && repoRoot != "" {
 		switch t := privateConfig.Team; {
-		case cmd.Flags().Changed("bundle"):
+		case chosen:
 			hasTeam = t == cfg.Bundle && team.NewStore(ethosRoot).Exists(t)
 		case t != "" && team.NewStore(ethosRoot).Exists(t):
 			cfg.Bundle, hasTeam = t, true
@@ -232,11 +238,22 @@ func runSetup(cmd *cobra.Command) error {
 
 	// A new team's bundle must exist before anything is written: finding out
 	// afterwards leaves an identity and a repo config behind a failed setup. A
-	// team the repository already holds needs no bundle.
+	// team the repository already holds needs a bundle only when --bundle or
+	// active_bundle names one, or when an earlier copy stopped part way.
+	bundleName := cfg.Bundle
+	if hasTeam && !chosen {
+		bundleName = privateConfig.ActiveBundle
+		if bundleName == "" && !repoOnly && !holdsTeam(ethosRoot, cfg.Bundle) {
+			bundleName = cfg.Bundle
+		}
+	}
 	var selected *bundle.Bundle
-	if !cfg.Solo && repoRoot != "" {
-		if selected, err = findBundle(storeRoot, globalRoot, cfg.Bundle); err != nil && !hasTeam {
-			return err
+	if !cfg.Solo && repoRoot != "" && bundleName != "" {
+		if selected, err = findBundle(storeRoot, globalRoot, bundleName); err != nil {
+			if !hasTeam {
+				return err
+			}
+			fmt.Fprintf(errw, "ethos: warning: %v\n", err)
 		}
 		if !hasTeam {
 			_, err := team.NewStore(selected.Path).Load(cfg.Bundle)
@@ -365,7 +382,7 @@ func runSetup(cmd *cobra.Command) error {
 	// --- Solo: the two identities are the whole set ---
 	if cfg.Solo {
 		if !legacy {
-			if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", cfg.Handle, cooIdentity); err != nil {
+			if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, "", repoOnly, cfg.Handle, cooIdentity); err != nil {
 				return err
 			}
 		}
@@ -415,19 +432,24 @@ func runSetup(cmd *cobra.Command) error {
 	}
 
 	// --- Copy the team into the repository ---
-	if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, cfg.Bundle, cfg.Handle, cooIdentity); err != nil {
+	if err := copyIntoRepo(errw, loc, storeRoot, bundlePath, cfg.Bundle, repoOnly, cfg.Handle, cooIdentity); err != nil {
 		return err
 	}
 
 	// A bundle's default_skills apply only while it is the active bundle, so
 	// generate what every later session and doctor will generate.
 	var skills []string
-	if current := privateConfig.ActiveBundle; current != "" {
-		if !bundleInRepo(storeRoot, globalRoot, current) {
-			fmt.Fprintf(errw, "ethos: warning: active bundle %q is not in the repository, so a clone cannot resolve it — run \"ethos team deactivate\"\n", current)
-		}
-		if selected != nil && selected.Name == current {
-			skills = selected.Manifest.DefaultSkills
+	current := privateConfig.ActiveBundle
+	if current != "" && !bundleInRepo(storeRoot, globalRoot, current) {
+		fmt.Fprintf(errw, "ethos: warning: active bundle %q is not in the repository, so a clone cannot resolve it — run \"ethos team deactivate\"\n", current)
+	}
+	if selected != nil {
+		switch defaults := selected.Manifest.DefaultSkills; {
+		case selected.Name == current:
+			skills = defaults
+		case len(defaults) > 0:
+			fmt.Fprintf(errw, "ethos: warning: bundle %q default_skills (%s) are not applied: they take effect only while it is the active bundle\n",
+				selected.Name, strings.Join(defaults, ", "))
 		}
 	}
 
@@ -475,19 +497,25 @@ func runSetup(cmd *cobra.Command) error {
 
 // refuseSecondOwner fails when an identity other than cfg's already carries
 // cfg's email or GitHub handle. Callers are resolved by those two fields, so a
-// second owner makes every later whoami ambiguous.
+// second owner makes every later whoami ambiguous. Both name one account
+// whatever their case.
 func refuseSecondOwner(store identity.IdentityStore, cfg setupConfig) error {
-	for _, f := range []struct{ field, noun, value string }{
-		{"email", "email", cfg.Email},
-		{"github", "GitHub handle", cfg.GitHub},
-	} {
-		owner, err := store.FindBy(f.field, f.value)
-		if err != nil {
-			return fmt.Errorf("setup: looking up %s %q: %w", f.noun, f.value, err)
+	all, err := store.List()
+	if err != nil {
+		return fmt.Errorf("setup: looking up email and GitHub handle owners: %w", err)
+	}
+	for _, id := range all.Identities {
+		if id.Handle == cfg.Handle {
+			continue
 		}
-		if owner != nil && owner.Handle != cfg.Handle {
-			return fmt.Errorf("setup: %s %q already belongs to identity %q; use handle %q or a different %s",
-				f.noun, f.value, owner.Handle, owner.Handle, f.noun)
+		for _, f := range []struct{ noun, value, owned string }{
+			{"email", cfg.Email, id.Email},
+			{"GitHub handle", cfg.GitHub, id.GitHub},
+		} {
+			if f.value != "" && strings.EqualFold(f.value, f.owned) {
+				return fmt.Errorf("setup: %s %q already belongs to identity %q; use handle %q or a different %s",
+					f.noun, f.value, id.Handle, id.Handle, f.noun)
+			}
 		}
 	}
 	return nil
@@ -879,49 +907,118 @@ func mergeRepoConfigAgent(repoRoot string, captured *resolve.RepoConfig) (bool, 
 // copyIntoRepo vendors the team's members, the named identities and
 // everything they reference into the repository, so a clone resolves them with
 // nothing in the home folder. It reads teams from the repository and the bundle
-// only: a team in the home folder is not this repository's.
-func copyIntoRepo(errw io.Writer, loc resolve.Located, storeRoot, bundleRoot, teamName string, handles ...string) error {
+// only: a team in the home folder is not this repository's. Under repo-only
+// the named identities are all it takes from the home.
+func copyIntoRepo(errw io.Writer, loc resolve.Located, storeRoot, bundleRoot, teamName string, repoOnly bool, handles ...string) (err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("setup: copying into the repository: %w -- fix the cause, then run \"ethos setup\" again", err)
+		}
+	}()
 	ethosRoot := filepath.Join(storeRoot, ".punt-labs", "ethos")
-	is, err := newIdentityStore(ethosRoot, bundleRoot, false, loc)
+	if repoOnly {
+		if err := addHomeIdentities(ethosRoot, bundleRoot, handles); err != nil {
+			return err
+		}
+	}
+	is, err := newIdentityStore(ethosRoot, bundleRoot, repoOnly, loc)
 	if err != nil {
-		return fmt.Errorf("setup: constructing source stores: %w", err)
+		return fmt.Errorf("constructing source stores: %w", err)
 	}
 	// Vendor refuses a link between the checkout root and the destination, so
 	// the root itself must be named by its real path.
-	real, err := filepath.EvalSymlinks(storeRoot)
+	resolved, err := filepath.EvalSymlinks(storeRoot)
 	if err != nil {
-		return fmt.Errorf("setup: resolving %s: %w", storeRoot, err)
+		return fmt.Errorf("resolving %s: %w", storeRoot, err)
 	}
-	checks, checkRoots, err := vendorChecks(vendorRoots(is))
+	roots := vendorRoots(is)
+	if repoOnly {
+		roots = []string{ethosRoot, bundleRoot}
+	}
+	checks, checkRoots, err := vendorChecks(roots)
 	if err != nil {
-		return fmt.Errorf("setup: reading the project checks: %w", err)
+		return fmt.Errorf("reading the project checks: %w", err)
 	}
 	v, err := vendor.New(vendor.Sources{
 		Checks:             checks,
 		ProjectChecksRoots: checkRoots,
-		Roots:              vendorRoots(is),
+		Roots:              roots,
 		Identities:         is,
 		Roles:              layeredRoleStore(is),
 		Teams:              team.NewLayeredStoreWithBundle(ethosRoot, bundleRoot, is.Root(), true),
 	}, vendor.Options{
 		Handles:      handles,
 		Team:         teamName,
-		Dest:         filepath.Join(real, ".punt-labs", "ethos"),
-		DestBoundary: real,
+		Dest:         filepath.Join(resolved, ".punt-labs", "ethos"),
+		DestBoundary: resolved,
 		Apply:        true,
 		GuardChecks:  true,
 		// Extension files are machine-local and are never committed.
-		SkipExt: true,
+		SkipExt:      true,
+		KeepManifest: true,
 	})
 	if err != nil {
-		return fmt.Errorf("setup: copying into the repository: %w", err)
+		return err
 	}
 	plan, err := v.Run()
 	if err != nil {
-		return fmt.Errorf("setup: copying into the repository: %w", err)
+		return err
 	}
 	fmt.Fprintf(errw, "copied: %d identities into %s — commit this directory\n", len(plan.Identities), ethosRoot)
 	return nil
+}
+
+// addHomeIdentities writes into the repository each named identity that only
+// the home holds, once the repository has every attribute it references.
+func addHomeIdentities(ethosRoot, bundleRoot string, handles []string) error {
+	globalRoot, err := layout.MachineRoot()
+	if err != nil {
+		return err
+	}
+	home, repo := identity.NewStore(globalRoot), identity.NewStore(ethosRoot)
+	for _, h := range handles {
+		if repo.Exists(h) || (bundleRoot != "" && identity.NewStore(bundleRoot).Exists(h)) {
+			continue
+		}
+		id, err := home.Load(h, identity.Reference(true))
+		if err != nil {
+			return fmt.Errorf("loading identity %q: %w", h, err)
+		}
+		if err := repo.ValidateRefs(id); err != nil {
+			return fmt.Errorf("identity %q: resolution: repo-only takes no attribute from the home: %w", h, err)
+		}
+		data, err := os.ReadFile(home.Path(h))
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(repo.Path(h)), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(repo.Path(h), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// holdsTeam reports whether the repository carries team name with every
+// member identity and role it names. A copy that stopped part way does not.
+func holdsTeam(ethosRoot, name string) bool {
+	t, err := team.NewStore(ethosRoot).Load(name)
+	if err != nil {
+		return false
+	}
+	for _, m := range t.Members {
+		for _, rel := range []string{
+			filepath.Join("identities", m.Identity+".yaml"),
+			filepath.Join("roles", m.Role+".yaml"),
+		} {
+			if _, err := os.Stat(filepath.Join(ethosRoot, rel)); err != nil {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // bundleInRepo reports whether name is a bundle the repository itself carries.

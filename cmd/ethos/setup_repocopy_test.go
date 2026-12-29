@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -153,4 +154,124 @@ func TestSetup_WritesNothingIntoLegacySubmodule(t *testing.T) {
 			assert.NotContains(t, readRepoYAML(t, repo), "team:")
 		})
 	}
+}
+
+// Email addresses and GitHub handles name one account whatever their case.
+func TestSetup_RefusesSecondOwnerWhateverTheCase(t *testing.T) {
+	for _, tc := range []struct{ name, second, want string }{
+		{"email", "email: Jane@Example.com\n", "email"},
+		{"github", "email: pat@example.com\ngithub: Jane-GH\n", "GitHub handle"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupTestEnv(t)
+			stderr, err := runSetupAs(t, janeAnswers, "--solo")
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			_, err = runSetupAs(t, "name: Pat\nhandle: pat\n"+tc.second, "--solo")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+			assert.Contains(t, err.Error(), `identity "jane"`)
+		})
+	}
+}
+
+const bobAnswers = "name: Bob Roe\nhandle: bob\nemail: bob@example.com\n"
+
+// The second developer's repository already holds its team: their setup adds
+// one identity and needs nothing from the home bundle, repo-only included.
+func TestSetup_SecondDeveloperInRepoOnlyRepository(t *testing.T) {
+	_, repo := setupTestEnv(t)
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+	writeRepoYAML(t, repo, readRepoYAML(t, repo)+"resolution: repo-only\n")
+	ethos := filepath.Join(repo, ".punt-labs", "ethos")
+	before := treeOf(t, ethos)
+
+	stderr, err = runSetupAs(t, bobAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	after := treeOf(t, ethos)
+	var added []string
+	for path, body := range after {
+		old, ok := before[path]
+		switch {
+		case !ok:
+			added = append(added, path)
+		case path != ".vendor.yaml":
+			assert.Equal(t, old, body, path)
+		}
+	}
+	assert.Equal(t, []string{filepath.Join("identities", "bob.yaml")}, added)
+	matches, err := filepath.Glob(filepath.Join(ethos, "identities", "*.ext"))
+	require.NoError(t, err)
+	assert.Empty(t, matches)
+}
+
+// A repo-only repository takes no home content but the new developer's own
+// identity: an attribute it lacks is an error, not a copy.
+func TestSetup_RepoOnlyTakesNoHomeAttribute(t *testing.T) {
+	home, repo := setupTestEnv(t)
+	writeSetupFile(t, filepath.Join(home, ".punt-labs", "ethos", "writing-styles", "home-only.md"), "# Home only\n")
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+	writeRepoYAML(t, repo, readRepoYAML(t, repo)+"resolution: repo-only\n")
+	ethos := filepath.Join(repo, ".punt-labs", "ethos")
+	before := treeOf(t, ethos)
+
+	_, err = runSetupAs(t, bobAnswers+"writing_style: home-only\n")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "home-only")
+	assert.Contains(t, err.Error(), `run "ethos setup" again`)
+	assert.Equal(t, before, treeOf(t, ethos))
+}
+
+// A second run changes no file in the repository.
+func TestSetup_RerunLeavesTheRepositoryUnchanged(t *testing.T) {
+	_, repo := setupTestEnv(t)
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+	manifest := filepath.Join(repo, ".punt-labs", "ethos", ".vendor.yaml")
+	data, err := os.ReadFile(manifest)
+	require.NoError(t, err)
+	// An older timestamp makes a rewrite visible within the same second.
+	old := regexp.MustCompile(`generated_at: .*`).ReplaceAll(data, []byte("generated_at: 2001-01-01T00:00:00Z"))
+	require.NoError(t, os.WriteFile(manifest, old, 0o644))
+	before := treeOf(t, filepath.Join(repo, ".punt-labs", "ethos"))
+
+	stderr, err = runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	assert.Equal(t, before, treeOf(t, filepath.Join(repo, ".punt-labs", "ethos")))
+}
+
+// A copy that stops part way says how to recover, and the next run completes it.
+func TestSetup_RerunCompletesAPartialCopy(t *testing.T) {
+	_, repo := setupTestEnv(t)
+	ethos := filepath.Join(repo, ".punt-labs", "ethos")
+	// A file where the talents directory goes stops the copy there.
+	writeSetupFile(t, filepath.Join(ethos, "talents"), "")
+
+	_, err := runSetupAs(t, janeAnswers)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "talents")
+	assert.Contains(t, err.Error(), `run "ethos setup" again`)
+
+	require.NoError(t, os.Remove(filepath.Join(ethos, "talents")))
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+	assert.FileExists(t, filepath.Join(ethos, "talents", "engineering.md"))
+	assert.FileExists(t, filepath.Join(ethos, "roles", "product.yaml"))
+}
+
+func TestSetup_ReportsDroppedDefaultSkills(t *testing.T) {
+	home, _ := setupTestEnv(t)
+	manifest := filepath.Join(home, ".punt-labs", "ethos", "bundles", "foundation", "bundle.yaml")
+	data, err := os.ReadFile(manifest)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(manifest, append(data, "\ndefault_skills:\n  - mission\n"...), 0o644))
+
+	stderr, err := runSetupAs(t, janeAnswers)
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	assert.Contains(t, stderr, `bundle "foundation" default_skills (mission) are not applied`)
 }
