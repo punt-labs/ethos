@@ -66,6 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   identity and says by field how it differs from your answers. A second
   developer needs nothing in their home directory that the repository holds.
   (PL-2772)
+- `ethos setup` and `ethos vendor` never write through a symbolic link in the
+  repository. A linked file at a destination is replaced with a regular file,
+  and a linked directory that would receive a file is refused before the first
+  write. (PL-2772)
 - `ethos doctor` compares emails and GitHub handles for duplicates as identity
   lookup does, so it reports every pair that lookup finds ambiguous.
   (PL-2772)
