@@ -1,0 +1,48 @@
+results:
+    - mission: m-2026-12-28-078
+      round: 1
+      created_at: "2026-12-28T23:07:41Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/spec-mission-lifecycle.tex
+          added: 101
+          removed: 9
+        - path: internal/mission/depends.go
+          added: 162
+          removed: 0
+        - path: internal/mission/depends_test.go
+          added: 173
+          removed: 0
+        - path: internal/mission/mission.go
+          added: 4
+          removed: 4
+        - path: internal/mission/store.go
+          added: 8
+          removed: 2
+      evidence:
+        - name: TestStore_DependsOnOpenRefusesResultAndClose failed before the guard (An error is expected but got nil) and passed after
+          status: pass
+        - name: go test -count=1 ./internal/mission/ ./cmd/ethos/ ./internal/mcp/
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: fuzz -t docs/spec-mission-lifecycle.tex
+          status: pass
+        - name: 'built binary: result and close on the last build stage refused with exit 1; abandoned stage satisfied only after its replacement closed with a pass'
+          status: pass
+      prose: |
+        AppendResult and Close refuse while any depends_on mission has not closed
+        with a pass (status closed and current-round verdict pass).
+
+        Replacement rule: the missions with the same non-empty pipeline and the same
+        depends_on set must be a succession, each created after its predecessor was
+        abandoned and not at the same time as it. Its last member, closed with a
+        pass, stands for the earlier ones. Sibling stages that were open together
+        are never stood in for.
+
+        Limits: a mission whose dependency closed failed and which has a blocking
+        delegation can neither take a result, close nor be abandoned. The CLI
+        dispatch requires --write-set, so replacing a stage that has no write set
+        needs one added. CHANGELOG.md is outside the write set and is not updated.

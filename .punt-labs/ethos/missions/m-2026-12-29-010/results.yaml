@@ -1,0 +1,92 @@
+results:
+    - mission: m-2026-12-29-010
+      round: 1
+      created_at: "2026-12-29T04:53:38Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: CHANGELOG.md
+          added: 3
+          removed: 1
+        - path: cmd/ethos/mission.go
+          added: 19
+          removed: 2
+        - path: cmd/ethos/mission_test.go
+          added: 92
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 11
+          removed: 6
+        - path: internal/hook/format_output.go
+          added: 10
+          removed: 0
+        - path: internal/hook/format_output_test.go
+          added: 18
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/accept.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/build.yaml
+          added: 6
+          removed: 6
+        - path: internal/seed/sidecar/pipelines/conceive.yaml
+          added: 6
+          removed: 6
+        - path: internal/seed/sidecar/pipelines/design.yaml
+          added: 5
+          removed: 5
+        - path: internal/seed/sidecar/pipelines/diagnose.yaml
+          added: 7
+          removed: 7
+        - path: internal/seed/sidecar/pipelines/document.yaml
+          added: 5
+          removed: 5
+        - path: internal/seed/sidecar/pipelines/groom.yaml
+          added: 3
+          removed: 3
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 4
+          removed: 4
+        - path: internal/seed/sidecar/pipelines/prototype.yaml
+          added: 3
+          removed: 3
+        - path: internal/seed/sidecar/pipelines/release.yaml
+          added: 4
+          removed: 4
+        - path: internal/seed/sidecar/pipelines/shape.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/spike.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/templates_test.go
+          added: 41
+          removed: 0
+      evidence:
+        - name: 'item 1: TestMissionDispatch_Replaces failed with unknown flag --replaces, then passed'
+          status: pass
+        - name: 'item 2: TestMissionShow_RunFields and TestFormatOutput_Mission_Show_RunFields failed, then passed'
+          status: pass
+        - name: 'item 3: TestShippedReviewStagesPassWhenComplete failed on 7 review stages, then passed'
+          status: pass
+        - name: 'item 4: TestShippedStagesAcceptAReplacement failed on the old sentence, then passed'
+          status: pass
+        - name: go test ./cmd/ethos ./internal/hook ./internal/seed ./internal/mission ./cmd/validate-content
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: markdownlint CHANGELOG.md docs/agent-guide.md
+          status: pass
+      prose: |
+        All four items done, one commit each plus one docs commit.
+        Coverage before and after: cmd/ethos 71.9 to 72.0, internal/hook 81.5 to 81.5,
+        internal/seed 90.0 to 90.0.
+        Review stages are those of archetype review (7 stages, including groom assess).
+        No built-in template uses the audit type.
+        pipeline show does not print stage text, so the new sentences were checked in
+        the built binary with grep: 49 and 7 matches, 0 of the old wording.
+        Open, not changed: stages that say to read the result of the mission this one
+        depends on would read the replaced mission's result; docs/mission-pipelines.md
+        line 173 (outside the write set) still says a stage stops unless its
+        predecessor closed with a pass.
