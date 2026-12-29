@@ -190,6 +190,7 @@ func TestCommitMsgHook_TrailerGate(t *testing.T) {
 			repo := t.TempDir()
 			runGit(t, repo, "init")
 			writeFile(t, filepath.Join(repo, ".punt-labs", "ethos", "enabled"), "")
+			holdContract(t, repo, missionID)
 
 			msgFile := filepath.Join(repo, "COMMIT_EDITMSG")
 			writeFile(t, msgFile, "feat: a change\n")
@@ -286,6 +287,8 @@ func TestCommitMsgHook_ResolvesCommittingSession(t *testing.T) {
 			repo := t.TempDir()
 			runGit(t, repo, "init")
 			writeFile(t, filepath.Join(repo, ".punt-labs", "ethos", "enabled"), "")
+			holdContract(t, repo, olderMission)
+			holdContract(t, repo, newerMission)
 
 			msgFile := filepath.Join(repo, "COMMIT_EDITMSG")
 			writeFile(t, msgFile, "feat: a change\n")
@@ -419,6 +422,14 @@ func stageSession(t *testing.T, home, session, missionID, delegationID string) {
 		delegationID+"\n"+missionID+"\n"+session+"\n")
 }
 
+// holdContract puts the contract of missionID in the repository whose store
+// root is store: a trailer is added only where the mission is held.
+func holdContract(t *testing.T, store, missionID string) {
+	t.Helper()
+	writeFile(t, filepath.Join(store, ".punt-labs", "ethos", "missions", missionID, "contract.yaml"),
+		"mission_id: "+missionID+"\n")
+}
+
 // writeFile writes content to path, creating parent dirs, failing the
 // test on any error.
 func writeFile(t *testing.T, path, content string) {
@@ -463,6 +474,7 @@ func enabledMessageRepo(t *testing.T, linked bool) (store, checkout, hooksDir st
 	}
 	env = append(hookEnv(home, bin, sessionID), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
 	stageSession(t, home, sessionID, "m-2026-11-04-043", "d-2026-11-04-043")
+	holdContract(t, store, "m-2026-11-04-043")
 	cmd := exec.Command(filepath.Join(bin, "ethos"), "enable", "--scope", "project")
 	cmd.Dir, cmd.Env = checkout, env
 	out, err := cmd.CombinedOutput()
