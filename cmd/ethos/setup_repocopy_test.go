@@ -180,7 +180,7 @@ const bobAnswers = "name: Bob Roe\nhandle: bob\nemail: bob@example.com\n"
 // The second developer's repository already holds its team: their setup adds
 // one identity and needs nothing from the home bundle, repo-only included.
 func TestSetup_SecondDeveloperInRepoOnlyRepository(t *testing.T) {
-	_, repo := setupTestEnv(t)
+	home, repo := setupTestEnv(t)
 	stderr, err := runSetupAs(t, janeAnswers)
 	require.NoError(t, err, "stderr: %s", stderr)
 	writeRepoYAML(t, repo, readRepoYAML(t, repo)+"resolution: repo-only\n")
@@ -202,6 +202,8 @@ func TestSetup_SecondDeveloperInRepoOnlyRepository(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{filepath.Join("identities", "bob.yaml")}, added)
+	assert.Equal(t, treeOf(t, filepath.Join(home, ".punt-labs", "ethos", "identities"))["bob.yaml"],
+		after[filepath.Join("identities", "bob.yaml")])
 	matches, err := filepath.Glob(filepath.Join(ethos, "identities", "*.ext"))
 	require.NoError(t, err)
 	assert.Empty(t, matches)

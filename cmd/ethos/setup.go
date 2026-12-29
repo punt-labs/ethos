@@ -987,15 +987,12 @@ func addHomeIdentities(ethosRoot, bundleRoot string, handles []string) error {
 		if err := repo.ValidateRefs(id); err != nil {
 			return fmt.Errorf("identity %q: resolution: repo-only takes no attribute from the home: %w", h, err)
 		}
-		data, err := os.ReadFile(home.Path(h))
-		if err != nil {
-			return err
+		if err := repo.Save(id); err != nil {
+			return fmt.Errorf("identity %q: %w", h, err)
 		}
-		if err := os.MkdirAll(filepath.Dir(repo.Path(h)), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(repo.Path(h), data, 0o644); err != nil {
-			return err
+		// Save makes an extension directory, and setup copies no extensions.
+		if err := os.Remove(repo.ExtDir(h)); err != nil {
+			return fmt.Errorf("identity %q: removing the empty extension directory: %w", h, err)
 		}
 	}
 	return nil
