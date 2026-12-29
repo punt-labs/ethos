@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,20 +79,39 @@ func TestShippedPipelines(t *testing.T) {
 // findings.
 func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
 	const want = "Record verdict pass when the review is complete, whatever it found; " +
-		"the findings file carries the judgement. " +
+		"%s carries the judgement. " +
 		"Record another verdict only when the review could not be done."
-	var reviews int
+	carriers := map[string]string{"groom assess": "the ranked list"}
+	// Stages outside the review archetype whose work is also a judgement: a
+	// verdict other than pass would block the stage that rules on it.
+	judgements := map[string]string{
+		"accept evidence": "Record verdict pass when the evidence is complete, whatever it shows; " +
+			"the mission result carries the met and not met marks. " +
+			"Record another verdict only when the evidence could not be gathered.",
+	}
+	var reviews, judged int
 	for name := range shippedPipelines {
 		stages, _ := stagesOf(t, name)
 		for _, s := range stages {
+			stage := name + " " + s.Name
+			if text, ok := judgements[stage]; ok {
+				judged++
+				assert.Contains(t, s.Context, text, stage)
+				continue
+			}
 			if s.Archetype != "review" {
 				continue
 			}
 			reviews++
-			assert.Contains(t, s.Context, want, "%s %s", name, s.Name)
+			carrier := carriers[stage]
+			if carrier == "" {
+				carrier = "the findings file"
+			}
+			assert.Contains(t, s.Context, fmt.Sprintf(want, carrier), stage)
 		}
 	}
 	assert.NotZero(t, reviews, "no review stage found")
+	assert.Equal(t, len(judgements), judged, "a named judgement stage is not shipped")
 }
 
 // A stage that ended without a pass is replaced, not reopened, so a stage

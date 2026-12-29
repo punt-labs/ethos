@@ -6,7 +6,7 @@ stages:
   - name: evidence
     archetype: demo
     description: "Show each acceptance criterion through the real entry point"
-    context: "For story {feature}, Read the issue named in this mission's ticket field; if there is none, stop and ask. Its acceptance criteria are the ones to show. Run each through the real entry point on the default branch. An unmet criterion is a valid result, not a failed stage. Put the commit, each command, its actual output and met or not met in the mission result. Change no files."
+    context: "For story {feature}, Read the issue named in this mission's ticket field; if there is none, stop and ask. Its acceptance criteria are the ones to show. Run each through the real entry point on the default branch. Put the commit, each command, its actual output and met or not met in the mission result. Change no files. Record verdict pass when the evidence is complete, whatever it shows; the mission result carries the met and not met marks. Record another verdict only when the evidence could not be gathered."
     success_criteria:
       - "every acceptance criterion has a command and its actual output"
       - "each is marked met or not met"
