@@ -144,6 +144,9 @@ var handoffNonPublicPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("192.88.99.0/24"), // RFC 7526: 6to4 relay anycast, deprecated
 	netip.MustParsePrefix("240.0.0.0/4"),    // RFC 1112: reserved
 	netip.MustParsePrefix("::/96"),          // RFC 4291: IPv4-compatible, deprecated
+	// The /96 of this range in handoffIPv4Prefixes is judged first. Other
+	// layouts put the IPv4 address elsewhere, so the rest is refused.
+	netip.MustParsePrefix("64:ff9b:1::/48"), // RFC 8215: NAT64 local use
 	netip.MustParsePrefix("100::/64"),       // RFC 6666: discard only
 	netip.MustParsePrefix("2001::/32"),      // RFC 4380: Teredo
 	netip.MustParsePrefix("2002::/16"),      // RFC 3056: 6to4
@@ -156,7 +159,7 @@ var handoffNonPublicPrefixes = []netip.Prefix{
 // IPv4-only host through them, so the IPv4 address decides.
 var handoffIPv4Prefixes = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b::/96"),    // RFC 6052: NAT64 well-known prefix
-	netip.MustParsePrefix("64:ff9b:1::/48"),  // RFC 8215: NAT64 local use, /96 layout assumed
+	netip.MustParsePrefix("64:ff9b:1::/96"),  // RFC 8215: NAT64 local use, /96 layout only
 	netip.MustParsePrefix("::ffff:0:0:0/96"), // RFC 2765: SIIT IPv4-translated
 }
 

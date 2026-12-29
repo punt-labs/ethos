@@ -2,9 +2,12 @@ package hook
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
@@ -27,7 +30,11 @@ func TestCheckHandoffRuntimeAddress(t *testing.T) {
 		// breaks them.
 		{"benchmarking range used by local proxies", "198.18.0.1", true},
 		// Documentation ranges are not routed, so refusing them stops no attack.
-		// The filter refuses addresses that reach a private or translated host.
+		// The filter refuses the listed special-purpose ranges and the IPv4
+		// address embedded in a translation prefix. An operator-chosen NAT64
+		// prefix cannot be recognised.
+		{"top of the benchmarking range", "198.19.255.255", true},
+		{"public IPv6 with a zone", "2606:50c0:8000::154%eth0", true},
 		{"documentation TEST-NET-1", "192.0.2.1", true},
 		{"documentation TEST-NET-2", "198.51.100.1", true},
 		{"documentation TEST-NET-3", "203.0.113.1", true},
@@ -63,6 +70,24 @@ func TestCheckHandoffRuntimeAddress(t *testing.T) {
 		{"discard-only", "100::1", false},
 		{"6to4 relay anycast", "192.88.99.1", false},
 		{"SRv6 SIDs", "5f00::1", false},
+		{"link-local with a zone", "fe80::1%eth0", false},
+		{"local-use NAT64 in the /48 layout", "64:ff9b:1:a00:0:100:8c52:7003", false},
+		{"NAT64 of a high private address", "64:ff9b::c0a8:101", false},
+		{"SIIT of a high private address", "::ffff:0:192.168.1.1", false},
+
+		// The top of each refused range, so that narrowing a prefix fails.
+		{"top of this network", "0.255.255.255", false},
+		{"top of carrier-grade NAT", "100.127.255.255", false},
+		{"top of IETF protocol assignments", "192.0.0.255", false},
+		{"top of 6to4 relay anycast", "192.88.99.255", false},
+		{"top of class E below broadcast", "255.255.255.254", false},
+		{"top of IPv4-compatible", "::ffff:ffff", false},
+		{"top of local-use NAT64", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff", false},
+		{"top of discard-only", "100::ffff:ffff:ffff:ffff", false},
+		{"top of Teredo", "2001:0:ffff:ffff:ffff:ffff:ffff:ffff", false},
+		{"top of 6to4", "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff", false},
+		{"top of SRv6 SIDs", "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff", false},
+		{"top of site-local", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -128,4 +153,55 @@ func TestPinHandoffRuntimeTargetsNamesTheRefusedAddress(t *testing.T) {
 	}
 	_, err := pinHandoffRuntimeTargets(context.Background(), "assets.example:443", lookup)
 	assert.EqualError(t, err, "runtime asset address is not public: 64:ff9b::a00:1")
+}
+
+func TestPinHandoffRuntimeTargetsDropsTheZone(t *testing.T) {
+	lookup := func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("2606:50c0:8000::154%eth0")}, nil
+	}
+	targets, err := pinHandoffRuntimeTargets(context.Background(), "assets.example:443", lookup)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"[2606:50c0:8000::154]:443"}, targets)
+}
+
+// The client's own dialer refuses a loopback server, both as the first
+// address and as a redirect target. Loopback is never sent to a proxy.
+func TestHandoffRuntimeClientRefusesTheDialedAddress(t *testing.T) {
+	const archive = "fixture runtime"
+	var server *httptest.Server
+	server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/redirect" {
+			http.Redirect(w, req, server.URL+"/bundle", http.StatusFound)
+			return
+		}
+		_, _ = io.WriteString(w, archive)
+	}))
+	defer server.Close()
+	for _, tc := range []struct{ name, url string }{
+		{"direct", server.URL + "/bundle"},
+		// The test certificate names example.com.
+		{"redirect", "https://example.com/redirect"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := handoffRuntimeHTTPClient()
+			transport, ok := client.Transport.(*http.Transport)
+			require.True(t, ok)
+			transport.TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig
+			dial := transport.DialContext
+			transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				// Only the first hop of the redirect case skips the filter.
+				if addr == "example.com:443" {
+					return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+				}
+				return dial(ctx, network, addr)
+			}
+			defer transport.CloseIdleConnections()
+			bundle := newHandoffRuntime(t.TempDir(), checkset.SnapshotPlatform{
+				Bundle: "demo", URL: tc.url, SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(archive))),
+			}, "")
+			err := bundle.fetch(context.Background(), client)
+			assert.ErrorContains(t, err, "runtime asset address is not public: 127.0.0.1")
+			assert.NoFileExists(t, bundle.archive)
+		})
+	}
 }

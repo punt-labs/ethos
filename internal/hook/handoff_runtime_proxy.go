@@ -108,7 +108,7 @@ func pinHandoffRuntimeTargets(ctx context.Context, addr string, lookup func(cont
 		if !publicHandoffRuntimeIP(ip) {
 			return nil, refusedHandoffRuntimeAddress(ip)
 		}
-		targets = append(targets, net.JoinHostPort(ip.Unmap().String(), port))
+		targets = append(targets, net.JoinHostPort(ip.Unmap().WithZone("").String(), port))
 	}
 	return targets, nil
 }
