@@ -1,0 +1,50 @@
+results:
+    - mission: m-2026-12-29-029
+      round: 1
+      created_at: "2026-12-29T16:22:45Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: internal/provenance/verify.go
+          added: 53
+          removed: 2
+        - path: internal/provenance/verify_merge_test.go
+          added: 62
+          removed: 0
+        - path: cmd/ethos/hook_precommit_merge_test.go
+          added: 138
+          removed: 0
+      evidence:
+        - name: 'failing before the fix: TestHookPreCommitConflictResolvedMergeCommits (installed hook, built binary): source blob mismatch for source.txt'
+          status: pass
+        - name: 'failing before the fix: the three internal/provenance merge, type-change and merge-state tests'
+          status: pass
+        - name: 'go test -count=1 -cover ./internal/provenance/ ./cmd/ethos/ after the fix: internal/provenance 82.6 -> 82.9, cmd/ethos 72.0 -> 72.0'
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: go build -o .tmp/ethos ./cmd/ethos
+          status: pass
+      prose: |
+        Commit 2da7f999 on fix/merge-provenance.
+
+        Cause, confirmed by test: StagedManifests diffed the index against HEAD only, so
+        a merge commit selected every manifest the merged branch added, including ones
+        that a later source change on that branch had made stale.
+
+        Fix: while MERGE_HEAD exists, a manifest is checked only if the index also
+        differs from MERGE_HEAD at that path. Also fixed in the same function: the diff
+        filter was AM, so a manifest replaced by a symlink was never checked; it is AMT.
+
+        The refusal tests (own stale manifest in an ordinary commit and during a merge,
+        merged manifest altered in the resolution) passed before and after.
+
+        Limits: in an octopus merge only the first merged head is compared, so manifests
+        from the others are still checked (refuses, never skips). Any merged commit is
+        trusted the same as main.
+
+        Not verified: the original a9ce1916 merge was not replayed on this repository.
+
+        Recommendation (not done): leave superseded manifests on main; squash bodies
+        reference them by content hash, so a republish should not remove them.

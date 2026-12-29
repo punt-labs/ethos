@@ -1,0 +1,15 @@
+results:
+    - mission: m-2026-12-29-028
+      round: 1
+      created_at: "2026-12-29T16:06:20Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: branch fix/merge-provenance from origin/main 236a33b9 in worktree .claude/worktrees/merge-provenance
+          status: pass
+        - name: Linear PL-2785 set to In Progress
+          status: pass
+      prose: |
+        Branch fix/merge-provenance. Tracker: Linear, team PL, label repo:ethos.

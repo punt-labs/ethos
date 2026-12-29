@@ -1,0 +1,38 @@
+results:
+    - mission: m-2026-12-29-031
+      round: 1
+      created_at: "2026-12-29T16:49:47Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/provenance/verify.go
+          added: 107
+          removed: 27
+        - path: internal/provenance/verify_merge_test.go
+          added: 113
+          removed: 21
+        - path: cmd/ethos/hook_precommit_merge_test.go
+          added: 27
+          removed: 0
+      evidence:
+        - name: 'F1 before fix: 7 alteration cases and the hook contract case fail (manifest not selected, commit accepted)'
+          status: pass
+        - name: 'F2 before fix: empty, blank, malformed and ref-name MERGE_HEAD returned no error; hook commit accepted'
+          status: pass
+        - name: go test -count=1 -cover ./internal/provenance/ (82.8%) ./cmd/ethos/ (72.0%)
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: go build -o .tmp/ethos ./cmd/ethos
+          status: pass
+      prose: |
+        F1 fixed at 255fe643: a merged manifest is skipped only when the manifest,
+        every record it lists and the summary rows it names match MERGE_HEAD.
+        F2 fixed at 546df63a: the object id is read from the worktree's MERGE_HEAD
+        file and resolved; empty, malformed or unresolvable is an error.
+        F3 is covered by the tests in both commits.
+        Open: a blame record ADDED in the resolution under a listed mission, which
+        the manifest does not list, is still skipped (executed with a scratch overlay
+        test: selected=[] err=nil). The ruling covered listed records only.
+        Left alone as instructed: octopus merges and merge --squash.

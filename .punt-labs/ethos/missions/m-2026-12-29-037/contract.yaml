@@ -1,0 +1,33 @@
+mission_id: m-2026-12-29-037
+status: closed
+type: implement
+created_at: "2026-12-29T16:50:04Z"
+updated_at: "2026-12-29T16:52:13Z"
+closed_at: "2026-12-29T16:52:13Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2026-12-29T16:50:04Z"
+    hash: e069a3b66a40f74daae4990e6376cf713fe38d98dfae7b87bd0f43fa39737866
+inputs:
+    ticket: PL-2785
+write_set:
+    - internal/provenance
+    - cmd/ethos/hook_precommit_merge_test.go
+success_criteria:
+    - During a merge, a blame record added in the conflict resolution under a mission a merged manifest names, and differing from both HEAD and MERGE_HEAD, is refused as it was before 2da7f999
+    - A record the branch committed itself before the merge does not cause a refusal
+    - Each case has a test; the refusal test failed first; go test for internal/provenance and the merge tests in cmd/ethos pass; coverage does not drop; vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Gap reported by the worker of m-2026-12-29-031, worktree <repo>/.claude/worktrees/merge-provenance. The worker's brief carries the ruling.
+pipeline: build-2026-12-29-ed87e7
+depends_on:
+    - m-2026-12-29-031
