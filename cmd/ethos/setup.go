@@ -628,10 +628,8 @@ func planIdentities(cfg setupConfig, l identityLayers) (identityPlan, error) {
 			}
 		} else {
 			if want.kind == "human" {
-				var known identity.IdentityStore = home
-				if repo != nil {
-					known = identity.NewLayeredStore(repo, home)
-				}
+				// The team copy brings the bundle's identities into the repository.
+				known := identity.NewLayeredStoreWithBundle(repo, shared, home, false)
 				if err := refuseSecondOwner(known, h, id.Email, id.GitHub); err != nil {
 					return plan, err
 				}

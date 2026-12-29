@@ -211,6 +211,27 @@ func TestSetup_DoesNotWriteThroughALinkInTheRepository(t *testing.T) {
 	assert.True(t, info.Mode().IsRegular(), "mode %s", info.Mode())
 }
 
+// The team copy brings the bundle's members into the repository, so a new
+// developer must not share an email or GitHub handle with one of them.
+func TestSetup_RefusesSecondOwnerOfABundleMember(t *testing.T) {
+	for _, tc := range []struct{ name, field, want string }{
+		{"email", "email: JANE@Example.com\n", "email"},
+		{"github", "github: Jane-GH\n", "GitHub handle"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, repo := setupTestEnv(t)
+			member := filepath.Join(home, ".punt-labs", "ethos", "bundles", "foundation",
+				"identities", "foundation-architect.yaml")
+			data, err := os.ReadFile(member)
+			require.NoError(t, err)
+			writeSetupFile(t, member, string(data)+tc.field)
+
+			assertRefused(t, repo, janeAnswers, nil, tc.want, `identity "foundation-architect"`)
+			assert.NoFileExists(t, filepath.Join(home, ".punt-labs", "ethos", "identities", "jane.yaml"))
+		})
+	}
+}
+
 // A second developer whose home holds nothing sets up from the repository.
 func TestSetup_SecondDeveloperWithTheirOwnHome(t *testing.T) {
 	for _, tc := range []struct {
