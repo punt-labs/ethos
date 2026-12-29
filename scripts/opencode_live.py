@@ -279,7 +279,7 @@ def discovery_evidence(calls, root):
         if command == RELEASE_HELP_COMMAND:
             for state in states:
                 require(any(part.get("type") == "text" and re.search(
-                    r"(?m)^[ \t]*Usage:[ \t]+punt[ \t]+release[ \t]+run(?:[ \t]|\r?$)", part["text"])
+                    r"(?m)^[ \t]*Usage:[ \t]+punt[ \t]+release[ \t]+run(?:[ \t]|(?:\r?$))", part["text"])
                     for part in state.get("content", [])),
                     command + ": missing release run usage" + shell_context(state))
     # Adapters may repeat per-kind discovery/help after the full sources check.

@@ -478,7 +478,7 @@ def lifecycle(f: Fixture) -> None:
             contract = f.repo / RECORD / "missions" / mid / "contract.yaml"
             valid = contract.read_text()
             for malformed in ("null", "{version: 99, entries: []}", "{version: 1, entries: null}"):
-                bad = re.sub(r"(?ms)^round_decisions:.*?(?=^\S|\Z)", "round_decisions: " + malformed + "\n", valid)
+                bad = re.sub(r"(?ms)^round_decisions:.*?(?=(?:^\S)|\Z)", "round_decisions: " + malformed + "\n", valid)
                 require(bad != valid, "authority corruption fixture did not replace decision block")
                 write(contract, bad)
                 try:
