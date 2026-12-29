@@ -3,7 +3,10 @@ package provenance
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"sort"
 	"strings"
 
@@ -21,13 +24,45 @@ type Verification struct {
 // supplied index versus HEAD. An unborn branch compares against the empty tree,
 // as git diff --cached does without an explicit revision. Historical manifests
 // are not reverified against today's mutable mission records.
+//
+// While a merge is in progress, a manifest the index takes unchanged from
+// MERGE_HEAD is not selected: the merged branch already accepted it, and later
+// commits there may have changed the sources it names.
 func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
-	out, err := r.git(ctx, "diff", "--cached", "--name-only", "--diff-filter=AM", "--no-renames", "-z", "--", Directory)
+	names, err := r.stagedProvenance(ctx, "--diff-filter=AMT")
 	if err != nil {
 		return nil, fmt.Errorf("selecting staged provenance manifests: %w", err)
 	}
-	if len(out) == 0 {
+	if len(names) == 0 {
 		return nil, nil
+	}
+	merging, err := r.merging(ctx)
+	if err != nil || !merging {
+		return names, err
+	}
+	differs, err := r.stagedProvenance(ctx, "MERGE_HEAD")
+	if err != nil {
+		return nil, fmt.Errorf("comparing staged provenance manifests with MERGE_HEAD: %w", err)
+	}
+	own := map[string]bool{}
+	for _, name := range differs {
+		own[name] = true
+	}
+	var selected []string
+	for _, name := range names {
+		if own[name] {
+			selected = append(selected, name)
+		}
+	}
+	return selected, nil
+}
+
+// stagedProvenance lists the provenance paths git diff --cached reports with
+// the given selector: a diff filter against HEAD, or another commit.
+func (r Repository) stagedProvenance(ctx context.Context, selector string) ([]string, error) {
+	out, err := r.git(ctx, "diff", "--cached", "--name-only", "--no-renames", "-z", selector, "--", Directory)
+	if err != nil || len(out) == 0 {
+		return nil, err
 	}
 	if out[len(out)-1] != 0 {
 		return nil, fmt.Errorf("malformed staged provenance path list")
@@ -39,6 +74,22 @@ func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+// merging reports whether the checkout has a merge to conclude.
+func (r Repository) merging(ctx context.Context) (bool, error) {
+	out, err := r.git(ctx, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD")
+	if err != nil {
+		return false, fmt.Errorf("locating MERGE_HEAD: %w", err)
+	}
+	_, err = os.Lstat(strings.TrimSuffix(string(out), "\n"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading merge state: %w", err)
+	}
+	return true, nil
 }
 
 // VerifyIndex checks the selected manifests against the actual committing
