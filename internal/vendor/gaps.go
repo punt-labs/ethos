@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/repomiss"
 	"gopkg.in/yaml.v3"
 )
@@ -65,12 +66,14 @@ func (v *Vendorer) copied(p *Plan, items []copyItem) map[string]bool {
 
 // plannedGaps builds the set the run would leave at Dest in a temporary
 // directory and checks it there, so that a refusal writes nothing to Dest.
+// The directory is under os.TempDir, not the repository local zone: a refused
+// run must not create that zone in a repository that may not ignore it yet.
 func (v *Vendorer) plannedGaps(p *Plan, m *Manifest) (_ []string, err error) {
 	items, err := v.items(p)
 	if err != nil {
 		return nil, err
 	}
-	tmp, err := os.MkdirTemp("", "ethos-vendor-plan-")
+	tmp, err := os.MkdirTemp("", layout.ScratchDirPattern("ethos-vendor-plan"))
 	if err != nil {
 		return nil, fmt.Errorf("vendor: staging the planned set: %w", err)
 	}
