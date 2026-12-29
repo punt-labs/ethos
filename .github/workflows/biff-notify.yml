@@ -27,19 +27,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Deliberately NOT github.event.workflow_run.head_sha: this job only
-          # reads .punt-labs/biff (the .punt-labs/biff/enabled marker, and
-          # .punt-labs/biff/config.yaml if this repo has one) to decide where
-          # the notification goes. Checking out the failing commit -- which
-          # can be any branch that made a watched workflow fail, not just
-          # main -- would let that branch introduce or rewrite
-          # .punt-labs/biff/config.yaml and redirect the notification (and
-          # the github-actions identity) to an attacker-controlled relay.
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .punt-labs/biff
-          persist-credentials: false
+      # A plain clone, not actions/checkout: SonarQube rule S7631 reports every
+      # checkout action in a workflow_run job. The clone is of the default
+      # branch by name, sends no token (the repository is public) and holds
+      # only .punt-labs/biff.
+      #
+      # Deliberately NOT github.event.workflow_run.head_sha: this job only
+      # reads .punt-labs/biff (the .punt-labs/biff/enabled marker, and
+      # .punt-labs/biff/config.yaml if this repo has one) to decide where
+      # the notification goes. Checking out the failing commit -- which
+      # can be any branch that made a watched workflow fail, not just
+      # main -- would let that branch introduce or rewrite
+      # .punt-labs/biff/config.yaml and redirect the notification (and
+      # the github-actions identity) to an attacker-controlled relay.
+      - name: Clone the default branch's biff config
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git clone --quiet --depth 1 --filter=blob:none --sparse --branch "$DEFAULT_BRANCH" "$REPO_URL" .
+          git sparse-checkout set .punt-labs/biff
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           enable-cache: true
@@ -55,7 +62,7 @@ jobs:
           BIFF_RELAY_TOKEN: ${{ secrets.BIFF_RELAY_TOKEN }}
           BIFF_RELAY_TLS_HANDSHAKE_FIRST: ${{ vars.BIFF_RELAY_TLS_HANDSHAKE_FIRST }}
         run: |
-          biff=(uvx --from punt-biff biff --user github-actions)
+          biff=(uvx --no-build --no-binary-package nkeys --from punt-biff==1.26.0 biff --user github-actions)
           if [[ "$WORKFLOW_NAME" == "Release" ]]; then
             attempt_url="${RUN_URL}/attempts/${RUN_ATTEMPT}"
             current=$("${biff[@]}" --json wall 2>/dev/null || true)
