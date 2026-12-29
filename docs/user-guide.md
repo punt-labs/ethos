@@ -4,6 +4,54 @@ This guide covers using Ethos day to day, after installation. For the first
 install and setup, follow the [Quick Start](../README.md#quick-start). For
 every command and MCP tool, read the [Agent Guide](agent-guide.md).
 
+## Install Without the Plugin
+
+The installer adds the Claude Code plugin when `claude` and `git` are on your
+`PATH`. For another harness, or where policy blocks plugins, install the
+command line alone:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/e2c86db8/install.sh | sh -s -- --no-plugin
+```
+
+Where arguments cannot pass through the pipe, set `ETHOS_NO_PLUGIN=1`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/e2c86db8/install.sh | ETHOS_NO_PLUGIN=1 sh
+```
+
+To add the plugin later, run the installer again with neither the flag nor
+the variable. The installer adds `~/.local/bin` to `PATH` in your shell
+profile; open a new terminal so the shell finds `ethos`.
+
+## Check the Installation
+
+Print the version:
+
+```bash
+ethos version
+```
+
+`ethos whoami` and `ethos doctor` need a session. Claude Code opens one for you.
+In a plain terminal, open one after `ethos setup`:
+
+```bash
+eval "$(ethos session start --persona claude)"
+```
+
+Show the identity Ethos resolves for the session:
+
+```bash
+ethos whoami
+```
+
+Run the health checks. `ethos doctor` prints one row per check and says what
+is wrong in any that fail:
+
+```bash
+ethos doctor
+```
+
 ## Turn Ethos On in a Repository
 
 Ethos does nothing in a repository until you enable it there.
@@ -48,8 +96,12 @@ Details: [Enable / Disable](enable-disable.md).
 ## Start Work From a Pipeline
 
 A pipeline is a template of stages, such as implement, review, demo and merge.
-Starting it creates one mission per stage. Each mission records the run's
-ID and the stage it depends on.
+The README calls a stage a step. Starting a pipeline creates one mission per
+stage. Each mission records the run's ID and the mission it depends on.
+
+Ethos refuses a result or a close on a mission while a mission it depends on
+has not passed. In the built-in pipelines, each later mission also tells its
+worker to stop unless the mission before it closed with a pass.
 
 Pick the template whose situation fits yours:
 
@@ -68,10 +120,19 @@ Pick the template whose situation fits yours:
 | `accept` | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
 | `release` | Merged work is ready to publish as a version | A published release and its issues closed |
 
+Print which template fits which situation:
+
 ```bash
-ethos pipeline pick    # which template fits which situation
+ethos pipeline pick
+```
+
+List the templates with their descriptions:
+
+```bash
 ethos pipeline list
 ```
+
+Show one template's stages:
 
 ```bash
 ethos pipeline show build
@@ -80,7 +141,23 @@ ethos pipeline show build
 Preview the missions before creating them:
 
 ```bash
-ethos pipeline start build --var feature=login --var target=internal/login --ticket PL-1 --leader claude --worker foundation-implementer --evaluator foundation-reviewer --dry-run
+ethos pipeline start build \
+  --var feature=login --var target=internal/login --ticket PL-1 \
+  --leader claude --worker foundation-implementer --evaluator foundation-reviewer \
+  --stage-worker review=foundation-reviewer --stage-evaluator review=foundation-architect \
+  --dry-run
+```
+
+```text
+Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
+STAGE      MISSION_ID         TYPE       DEPENDS_ON
+open       m-placeholder-001  git        (none)
+implement  m-placeholder-002  implement  m-placeholder-001
+review     m-placeholder-003  review     m-placeholder-002
+fix        m-placeholder-004  implement  m-placeholder-003
+demo       m-placeholder-005  demo       m-placeholder-004
+pr         m-placeholder-006  git        m-placeholder-005
+land       m-placeholder-007  git        m-placeholder-006
 ```
 
 The handles come from the starter team that `ethos setup` installs;
@@ -90,11 +167,14 @@ agent identity setup creates for your Claude Code session.
 `ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
 the same command without `--dry-run` to create the missions. `--stage-worker` and
-`--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator.
+`--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator; the
+example uses them so that another agent reviews the implementer's code.
 `--context`, `--ticket` and `--budget-minutes` apply to every stage.
 
-Inside Claude Code, the `pipeline` MCP tool does the same with the methods
-`list`, `show` and `start`.
+Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
+`/ethos:pipeline`. Its `pick` recommends a template for what you describe, and
+`start <name>` creates the missions after showing you the plan. Both use the
+`pipeline` MCP tool, which has the methods `list`, `show` and `start`.
 
 Before spawning a stage's worker, bind the next agent spawn to that stage's
 mission:
@@ -105,7 +185,9 @@ ethos mission claim <mission-id>
 
 For a single task that needs no pipeline, `ethos mission dispatch` (or the
 `mission` MCP tool's `dispatch` method) creates one mission and binds the next
-spawn in one step. Details: [Archetypes and Pipelines](archetypes-and-pipelines.md).
+spawn in one step. `ethos mission claim` needs a session; see
+[Use Ethos Outside Claude Code](#use-ethos-outside-claude-code). Details:
+[Archetypes and Pipelines](archetypes-and-pipelines.md).
 
 ## The Mission Contract
 
@@ -141,6 +223,40 @@ into the repository. The write set never blocks `Bash`. Separately, a contract's
 preconditions can block any agent's tool call until a required step, such as
 reading a file, has happened. See [Workflow](workflow.md) for what the write
 set does and does not enforce.
+
+A pipeline's `review` stage is a mission of its own, with its own worker. It
+is separate from the evaluator that every mission has.
+
+`ethos mission show <id>` prints the contract, the results and the decisions.
+This excerpt is from a finished mission in the Ethos repository:
+
+```text
+$ ethos mission show m-2026-12-25-009
+Mission:    m-2026-12-25-009
+Status:     closed
+Leader:     claude
+Worker:     mdm
+Evaluator:  rop (pinned 2026-12-25 01:11 PST)
+Budget:     2 round(s), reflection_after_each=true
+Round:      2 of 2
+
+Write set:
+  - internal/seed/seed_test.go
+  ...
+
+Reflections:
+  round 1: decision=present detail=present pending=false
+    recommendation: continue by claude
+    reason: Round 2 fixes the state-change notice and the tool-name test, which the three local reviews showed are narrower than their claims
+
+Results:
+  - round 1 (pass) by mdm — confidence=0.80
+  - round 2 (pass) by mdm — confidence=0.85
+```
+
+`ethos mission close <id>` closes a mission once its current round has a
+result. `ethos find missions` searches closed missions; `--since`, `--worker`
+and `--status` narrow the search. The global `--json` flag prints JSON.
 
 ## Trace a Line of Code to Its Mission
 
@@ -236,15 +352,33 @@ too, setup stops and says how to fix it. Details: [Team Setup](team-setup.md).
 Ethos looks up an identity in the repository, then in the active team
 bundle, then in `~/.punt-labs/ethos/`. An identity missing from the
 repository is then found in your home directory without warning, and the gap
-shows up only on a CI runner or a fresh clone. `ethos vendor` copies every identity, role,
-team and attribute the team needs into the repository:
+shows up only on a CI runner or a fresh clone. `ethos vendor` copies every
+identity, role, team and attribute the team needs into the repository:
 
 ```bash
 ethos vendor --team foundation --apply --prune
 ```
 
-Then set `resolution: repo-only` in `.punt-labs/ethos.yaml`. A missing
-reference then fails with an error that names it.
+Then edit `.punt-labs/ethos.yaml`: delete the `active_bundle` line and add
+`resolution: repo-only`. A missing reference then fails with an error that
+names it.
+
+### Share Identities With Other Tools
+
+Biff, Vox, Beadle and Quarry read Ethos identities when Ethos is installed.
+Ethos also imports personas written in the SoulSpec format, from a directory
+that holds a `SOUL.md`:
+
+```bash
+ethos import --from soulspec --handle river --dir path/to/persona
+```
+
+Export writes an identity as SoulSpec files in the current directory. It drops
+the contract and audit data, which SoulSpec has no field for:
+
+```bash
+ethos export --to soulspec claude
+```
 
 ## Use Ethos Outside Claude Code
 
@@ -268,6 +402,12 @@ All worktrees of a repository share one Ethos store in the main checkout.
 Removing a linked worktree keeps its prompts, reflections and tool-call logs.
 Deleting the main checkout, or its `.punt-labs/local/ethos/` directory,
 deletes them. Set `ETHOS_REPO_ROOT` to use a different store location.
+
+## Usage Records
+
+Ethos keeps private usage records in `~/.punt-labs/ethos/telemetry.db` and
+sends nothing over the network. Set `ETHOS_TELEMETRY=off` or
+`PUNT_TELEMETRY=off` to stop them.
 
 ## Upgrades
 

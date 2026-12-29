@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-28-057
+      round: 1
+      created_at: "2026-12-28T22:49:07Z"
+      author: mcg
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: README.md
+          added: 64
+          removed: 230
+        - path: docs/user-guide.md
+          added: 143
+          removed: 7
+      evidence:
+        - name: 'Quick Start in a scratch repository on the branch binary: setup (wizard on a pseudo-terminal), enable --scope project, pipeline start build --dry-run, all exit 0'
+          status: pass
+        - name: 'README command table: pipeline pick, pipeline show build, pipeline start, mission show, find missions, audit show --delegation, disable, all exit 0'
+          status: pass
+        - name: 'refusals the README names: self-review (exit 1), overlapping write set (exit 1), close without a result (exit 1)'
+          status: pass
+        - name: 'trace: simulated hook spawn opened d-2026-12-28-001, audit show listed its Write, and the commit carried Mission and Delegation trailers'
+          status: pass
+        - name: 'opening sentence ''Ethos prevents an agent from skipping steps'': step 7 of build accepted a pass result and closed with steps 1 to 6 open'
+          status: fail
+        - name: 'curl installer commands: not run, curl is denied in this session; install.sh --help ran'
+          status: skip
+        - name: 'validate-content: all checks passed'
+          status: pass
+        - name: 'markdownlint-cli2 on the two changed files: 0 issues'
+          status: pass
+        - name: mermaid parser accepts the three README diagrams; not viewed as rendered pictures
+          status: pass
+      prose: |
+        README.md is rewritten (commit ae553721) with the agreed opening unchanged. Detail moved to docs/user-guide.md.
+        The verdict is escalate because the agreed opening conflicts with the criterion that the text describe what the code does now. depends_on is advisory in internal/mission/mission.go; only the contract text tells a worker to stop. A person must change the sentence or have Ethos enforce the order.
+        Left out of the README: ethos whoami, ethos doctor and ethos mission claim (each needs a session and fails in a plain terminal). The user guide shows them after ethos session start, where they pass.
+        The pinned installer is v5.6.0, which predates the top-level ethos pipeline command (1c49f841). The Quick Start pipeline command needs the next release and a new pin.
+        Corrected in the user guide: repo-only resolution fails after vendoring until active_bundle is deleted. Dropped from both files: the product comparison table, by the writing rules; prfaq.tex holds the comparisons.
