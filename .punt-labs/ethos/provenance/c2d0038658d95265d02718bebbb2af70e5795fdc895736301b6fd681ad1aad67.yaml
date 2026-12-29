@@ -1,0 +1,4829 @@
+schema_version: 1
+branch_head: a6f1676cefaa585e98b2dcba7a28edf022b1aeae
+base: 554620ed5af0247604225551a873788295a74362
+missions:
+    - m-2026-12-29-028
+    - m-2026-12-29-029
+    - m-2026-12-29-030
+    - m-2026-12-29-031
+    - m-2026-12-29-032
+    - m-2026-12-29-037
+associations:
+    - mission: m-2026-12-29-029
+      delegation: d-2026-12-29-058
+    - mission: m-2026-12-29-030
+      delegation: d-2026-12-29-061
+    - mission: m-2026-12-29-031
+      delegation: d-2026-12-29-065
+    - mission: m-2026-12-29-037
+      delegation: d-2026-12-29-066
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-29-028/contract.yaml
+      sha256: 44733922e2a2618815be8e322e8bf0a7b29e1d1824a98b334d8a7582f7e20389
+    - path: .punt-labs/ethos/missions/m-2026-12-29-028/corrections.yaml
+      sha256: 117a75e1ed7a21148250237182a673ffade3a85c1dc5034fe0e278497ffdb14d
+    - path: .punt-labs/ethos/missions/m-2026-12-29-028/results.yaml
+      sha256: c20fd799716963a5d8ce801175cf6e863ecd3cea264a456b68ed4e64df4573f1
+    - path: .punt-labs/ethos/missions/m-2026-12-29-029/contract.yaml
+      sha256: ad6181bd8c62bae2ce69798b0501eae26b993cca18aaa7e83fd6932e07267389
+    - path: .punt-labs/ethos/missions/m-2026-12-29-029/corrections.yaml
+      sha256: ca1c7a3dc7613bec61ff28d6f539b6444c186cc0e130facd6a8f98430669f715
+    - path: .punt-labs/ethos/missions/m-2026-12-29-029/delegations/d-2026-12-29-058/record.yaml
+      sha256: 4cd5ae9d78d392fe8b5342ed0baccbcb3c198b697c47acfb727aa8d8f1fc18b5
+    - path: .punt-labs/ethos/missions/m-2026-12-29-029/results.yaml
+      sha256: 70aa4fc60c04c3c2045c3627b4293b58dec868a5ba19c2949cc60ee1d2f1fbc9
+    - path: .punt-labs/ethos/missions/m-2026-12-29-030/contract.yaml
+      sha256: b0014960f84a22306bd479666b71801fbf9acfd1b7859bc72d6413e1c0cff107
+    - path: .punt-labs/ethos/missions/m-2026-12-29-030/corrections.yaml
+      sha256: 5992c190f80135c0154bf4b2035d054e7b5a64c79a13fefc291862429e06f483
+    - path: .punt-labs/ethos/missions/m-2026-12-29-030/delegations/d-2026-12-29-061/record.yaml
+      sha256: 598b25d21a1082953294cd1f5020bb708b7b7ba75b70625a0b124ea203ff9a42
+    - path: .punt-labs/ethos/missions/m-2026-12-29-030/results.yaml
+      sha256: a91ccd063e9fe73e2b7cfa97c9238a4c44bd14594204f03f51020f83cd65fe22
+    - path: .punt-labs/ethos/missions/m-2026-12-29-031/contract.yaml
+      sha256: aea92249833d764ab6c94b49f233ff8fde3647c23724663bbcecc5382e2dc7f6
+    - path: .punt-labs/ethos/missions/m-2026-12-29-031/corrections.yaml
+      sha256: 48a41a9c07a4ccfaf4193aeef9a57d0e979d521b4e38abf42a64905d9b115edf
+    - path: .punt-labs/ethos/missions/m-2026-12-29-031/delegations/d-2026-12-29-065/record.yaml
+      sha256: b0cb6d4c793135663370d805d60acc98add64d90c4e7eff32f0b66f71710d857
+    - path: .punt-labs/ethos/missions/m-2026-12-29-031/results.yaml
+      sha256: 6aecf629727e99cadbf185e04e93846ab8273caf7d04b1645ae52ee52a937f9b
+    - path: .punt-labs/ethos/missions/m-2026-12-29-032/contract.yaml
+      sha256: 3cfbfd5e7b9fc313484507c83d7531c6903d542f55a94daf843bc0b2f7a0b675
+    - path: .punt-labs/ethos/missions/m-2026-12-29-032/corrections.yaml
+      sha256: bb9c28717b794db3b62d9269008812f08e06ea64c4919b5c5050b02bad9bbd7b
+    - path: .punt-labs/ethos/missions/m-2026-12-29-032/results.yaml
+      sha256: 975adad3d1fdea6d30471d5a098f9aeb0740f190d0a632472bf1ea96956c0ffb
+    - path: .punt-labs/ethos/missions/m-2026-12-29-037/contract.yaml
+      sha256: 8f289e5632505d30e89e6810ef37cdb88653d76247e147ef6c65afaca1d90c8f
+    - path: .punt-labs/ethos/missions/m-2026-12-29-037/corrections.yaml
+      sha256: a988b629c1928be30233d75b84fb7df9d2216f0ef9b1906a4145b4e3c18d82ee
+    - path: .punt-labs/ethos/missions/m-2026-12-29-037/delegations/d-2026-12-29-066/record.yaml
+      sha256: 68a0db71b1acb1d3e689cfa6ae864c4e5226b776281dab9198baaadc81cf0a01
+    - path: .punt-labs/ethos/missions/m-2026-12-29-037/results.yaml
+      sha256: 632d6585afda267557d288304273bb427b9de89a647de2f1c474f6337b9f1a47
+summaries:
+    - mission: m-2026-12-29-028
+      sha256: 067d9e0e4ff22ab807281a3d0a70ac905a9c13b73fc14732aa724e63e6374b21
+    - mission: m-2026-12-29-029
+      sha256: 9405f5fea8ae2206b60e3b6838283e404e227edc6ccb242ef13f615b03204e97
+    - mission: m-2026-12-29-030
+      sha256: dc9874ac283783ea64f0297a7702c68f429f05d36fa7ab7ec80b99d97ce7329c
+    - mission: m-2026-12-29-031
+      sha256: d2987e5b02023bfbc51a4c86871c231af015482a839cd89515368d4eafd0e616
+    - mission: m-2026-12-29-032
+      sha256: 7bb2b8dab907587ffc22ff61177716f42f7852ac5b810e1ea0f87aace46e4ae0
+    - mission: m-2026-12-29-037
+      sha256: a15dbe4e71a5a467fa7b8206ce8bf805dcab81fedfbc6479aee2718709357322
+sources:
+    - path: CHANGELOG.md
+      blob: 68178ccaab9ad4453f2b4b72b3926b94fa070899
+      ranges:
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: 0a413e56a6ea2f31a74296f1890bbdd2c4613e25
+            path: CHANGELOG.md
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/hook_precommit_merge_test.go
+      blob: e946ce04b1096a4f47b4c829fa79e7db36422e0e
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: cmd/ethos/hook_precommit_merge_test.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/autorepair/repair_fixtures_test.go
+      blob: a6de654156d3760ac3bd6c2ba6e14ce6562bd91b
+      ranges:
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 219
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 220
+          end: 220
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 220
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 238
+          end: 238
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 238
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 239
+          end: 239
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 239
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 241
+          end: 241
+          candidates: []
+          evidence:
+            commit: 7cb9806072682c3399f2acf9facd976904f2f784
+            path: internal/autorepair/repair_fixtures_test.go
+            line: 241
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/provenance/verify.go
+      blob: 318d46895a7830a045df19922799fee7801f19f2
+      ranges:
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify.go
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 323
+          end: 323
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 323
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 324
+          end: 324
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 324
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 328
+          end: 328
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 328
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 330
+          end: 330
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 330
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 390
+          end: 390
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 390
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 391
+          end: 391
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 391
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 392
+          end: 392
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 392
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 393
+          end: 393
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 393
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 394
+          end: 394
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 394
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 395
+          end: 395
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 395
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 396
+          end: 396
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 396
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 397
+          end: 397
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 397
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 398
+          end: 398
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 398
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 399
+          end: 399
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 399
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 400
+          end: 400
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 400
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 401
+          end: 401
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 401
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 402
+          end: 402
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 402
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 403
+          end: 403
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 403
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 404
+          end: 404
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 404
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 405
+          end: 405
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 405
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 406
+          end: 406
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 406
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 407
+          end: 407
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 407
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 408
+          end: 408
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 408
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 409
+          end: 409
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 409
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 410
+          end: 410
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 410
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 411
+          end: 411
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 411
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 412
+          end: 412
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 412
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 413
+          end: 413
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 413
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 414
+          end: 414
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 414
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 415
+          end: 415
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 415
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 416
+          end: 416
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 416
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 417
+          end: 417
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify.go
+            line: 417
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/provenance/verify_merge_test.go
+      blob: 3937264ff947a2f77537c325eea1c083bb8c4c2c
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: 68dfe59aac4657ed1cf23c323a1f1de0c91e41da
+            path: internal/provenance/verify_merge_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: 255fe6437d51b79d79e8089c5a61eecb2a7bd252
+            path: internal/provenance/verify_merge_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: 546df63a5241d76a44b2f8f69c396627cb475e89
+            path: internal/provenance/verify_merge_test.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: 2da7f9993c16c6070a55830b8e9ef0b99a31ac81
+            path: internal/provenance/verify_merge_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
