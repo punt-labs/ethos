@@ -1,0 +1,10 @@
+id: d-2026-12-29-057
+tier: B
+mission: m-2026-12-29-022
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: bwk
+created_at: "2026-12-29T16:06:37Z"
+closed_at: "2026-12-29T16:53:59Z"
+verdict: pass
+prompt_hash: 3fba997dc5d2f1520d3d603b4c1f8db52c4d4f5acdef21fdaa8fabaa310faf62
+bound_via: active_mission_sidecar_claim

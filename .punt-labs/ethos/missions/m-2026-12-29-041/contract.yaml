@@ -1,0 +1,40 @@
+mission_id: m-2026-12-29-041
+status: closed
+type: implement
+created_at: "2026-12-29T16:59:25Z"
+updated_at: "2026-12-29T17:33:36Z"
+closed_at: "2026-12-29T17:33:36Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T16:59:25Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2774
+write_set:
+    - internal/hook
+    - internal/mission
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_test.go
+    - cmd/ethos/mission_binding_repo_test.go
+    - docs/agent-guide.md
+    - CHANGELOG.md
+success_criteria:
+    - An agent spawn in a repository that holds no contract for the claimed mission is allowed and prints one stderr line; a held contract that does not load still denies the spawn
+    - ethos mission claim run in a repository that holds no contract for the mission is refused with a message that names the mission and the repository
+    - A test covers the error branch of HoldsContract through the commit-msg hook
+    - The CHANGELOG entry states the behaviour, including the MISSION_ID override and lines leaked before the fix
+    - Each behaviour change has a test that failed first; go test for the touched packages passes; coverage does not drop by more than 0.1; vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Replaces m-2026-12-29-024. Review findings in <repo>/.claude/worktrees/binding-leak/.tmp/binding-leak/review.md. The worker's brief carries the rulings.
+pipeline: build-2026-12-29-032a25
+depends_on:
+    - m-2026-12-29-023

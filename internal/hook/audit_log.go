@@ -149,6 +149,9 @@ func handleAuditLog(ctx context.Context, r io.Reader, repoRoot, globalSessionsDi
 	now := time.Now().UTC()
 	entry, rewritten := buildAuditEntryNote(input, sessionID, repoRoot, now)
 	if policy != nil {
+		dropForeignMission(&entry, *policy)
+	}
+	if policy != nil {
 		stored, report, err := appendPolicyAudit(*policy, entry, now)
 		if err != nil {
 			if errors.Is(err, ErrAuditDurabilityUnconfirmed) {

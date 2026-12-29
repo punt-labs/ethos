@@ -1,0 +1,24 @@
+results:
+    - mission: m-2026-12-29-025
+      round: 1
+      created_at: "2026-12-29T20:30:47Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: 'make check at 7aaa6f3e: exit 0'
+          status: pass
+        - name: 'drive.py, main''s binary, in the repository without the mission: spawn denied, commit gets the Mission and Delegation trailers, audit line names the mission, dispatch prints a skip warning'
+          status: pass
+        - name: 'drive.py, fixed binary, same repository: spawn allowed with one stderr line, no trailers, audit line names no mission, no skip warning, claim refused naming the repository'
+          status: pass
+        - name: 'drive.py, fixed binary, in the repository that holds the mission: spawn allowed, both trailers, audit line names the mission'
+          status: pass
+      prose: |
+        Tested commit 7aaa6f3ee1f5794e8a50d0c624a2a0ba7315be82 with the built binary:
+        two real repositories, one session, git commit through the installed hooks.
+
+        An earlier gate run failed in internal/resolve and plugin/hooks; mission
+        m-2026-12-29-042 fixed both. Before that, a run failed because a new test
+        file lacked the Unix build tag; e9b7ad89 adds it.

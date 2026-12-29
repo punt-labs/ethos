@@ -184,9 +184,9 @@ func spawnAgentType(toolInput map[string]any) string {
 // for the caller to both decide consumption and to stamp the
 // provenance field on the delegation record it writes.
 //
-// err is non-nil only when the mission store cannot be located: the
-// caller denies the spawn with it rather than attribute it from the
-// global store.
+// err is non-nil only when the mission store cannot be located, or cannot
+// say whether it holds the claimed mission: the caller denies the spawn
+// with it.
 func readActiveMissionForDispatch(roots tierBRoots, sessionID, agentType string) (missionID, boundVia string, err error) {
 	if sessionID == "" {
 		return "", "", nil
@@ -252,6 +252,22 @@ func readActiveMissionForDispatch(roots tierBRoots, sessionID, agentType string)
 				"claim <id>` (or `ethos mission release`) to resolve it\n",
 			sessionID, binding.MissionID, binding.Origin)
 		return "", "", nil
+	}
+	// The claim follows the session into every repository. Outside the one
+	// that holds the mission it is absent, not broken: left in place for that
+	// repository, and no reason to deny a spawn here.
+	if roots.store != "" {
+		held, err := mission.HoldsContract(roots.store, binding.MissionID)
+		if err != nil {
+			return "", "", err
+		}
+		if !held {
+			fmt.Fprintf(os.Stderr,
+				"ethos: pre-tool-use: active-mission: session %q is claimed to %s but this repository "+
+					"does not hold that mission — spawning without a mission\n",
+				sessionID, binding.MissionID)
+			return "", "", nil
+		}
 	}
 	if reason := staleBindingReason(roots, binding.MissionID); reason != "" {
 		fmt.Fprintf(os.Stderr,

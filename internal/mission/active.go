@@ -798,6 +798,17 @@ func ClassifyPendingEntry(store *Store, missionID string) (PendingEntryStatus, s
 	if c.Status != StatusOpen {
 		return PendingEntryStale, fmt.Sprintf("that mission is %s", c.Status)
 	}
+	// A repository store also reads the global tree, so a mission loads in
+	// repositories that do not hold it. A spawn there is not the mission's.
+	if store.twoTreeStorage {
+		held, err := HoldsContract(store.repoRoot, missionID)
+		if err != nil {
+			return PendingEntryUnresolvable, err.Error()
+		}
+		if !held {
+			return PendingEntryUnresolvable, "this repository does not hold that mission"
+		}
+	}
 	return PendingEntryOpen, ""
 }
 

@@ -258,6 +258,9 @@ func TestDispatchAgent_EnvMissionIDStatusRecheck_LoadErrorFallsThrough(t *testin
 	missionID := "m-2026-08-09-721"
 	stageContract(t, home, missionID)
 	contractPath := filepath.Join(home, ".punt-labs", "ethos", "missions", missionID+".yaml")
+	// The global contract is the one this test removes, so the repository
+	// must not hold a copy that would answer the re-check.
+	require.NoError(t, os.Remove(filepath.Join(repo, ".punt-labs", "ethos", "missions", missionID, "contract.yaml")))
 
 	t.Setenv("ETHOS_VERIFIER_ALLOWLIST", "")
 	t.Setenv("MISSION_ID", missionID)

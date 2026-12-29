@@ -2642,7 +2642,7 @@ func (s *Store) conflictScanIDs() ([]string, error) {
 		// owned may also name a closed mission, or a stale audit
 		// reference to one since deleted by hand. Neither needs
 		// filtering here: checkWriteSetConflicts' own Load-per-ID loop
-		// already tolerates and skips an unloadable ID (stderr warning)
+		// already skips an ID with no contract, warns about one it cannot load,
 		// and filters to Status == StatusOpen before comparing.
 		seen[id] = struct{}{}
 		tail = append(tail, id)
@@ -3824,6 +3824,11 @@ func (s *Store) checkWriteSetConflicts(c *Contract, ids []string) error {
 			continue
 		}
 		existing, err := s.Load(id)
+		if errors.Is(err, fs.ErrNotExist) {
+			// The repo audit trail can name a mission this repository has
+			// no contract for, such as one a session held elsewhere.
+			continue
+		}
 		if err != nil {
 			claim, claimErr := s.loadClaim(id)
 			if claimErr != nil {

@@ -1,0 +1,35 @@
+mission_id: m-2026-12-29-042
+status: closed
+type: implement
+created_at: "2026-12-29T18:22:05Z"
+updated_at: "2026-12-29T20:07:19Z"
+closed_at: "2026-12-29T20:07:19Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T18:22:05Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2774
+write_set:
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_binding_repo_test.go
+    - plugin/hooks/commit_msg_test.go
+success_criteria:
+    - ethos mission claim reports an error when the repository cannot be located, instead of treating it as outside a repository; a test fails first
+    - TestNoFunctionTurnsALocateFailureIntoEmpty passes unchanged
+    - The plugin/hooks tests hold the claimed mission's contract in the test repository; no expected value or assertion changes
+    - go test passes for every package in the module
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: The full gate failed on fix/binding-leak in internal/resolve and plugin/hooks. The worker's brief has the details.
+pipeline: build-2026-12-29-032a25
+depends_on:
+    - m-2026-12-29-041

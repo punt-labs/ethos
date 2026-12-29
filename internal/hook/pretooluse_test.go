@@ -15,6 +15,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1122,6 +1123,23 @@ func stageContract(t *testing.T, home, missionID string) {
 		CurrentRound: 1,
 	}
 	require.NoError(t, store.Create(c))
+	holdInRepo(t, home, missionID)
+}
+
+// holdInRepo copies the global contract of missionID into the repository the
+// test runs in, if any: a claim or a pending dispatch binds only a mission the
+// repository holds. Call it again after changing the global contract.
+func holdInRepo(t *testing.T, home, missionID string) {
+	t.Helper()
+	repo := resolve.Roots().Store
+	if repo == "" {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".punt-labs", "ethos", "missions", missionID+".yaml"))
+	require.NoError(t, err)
+	dir := filepath.Join(repo, ".punt-labs", "ethos", "missions", missionID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "contract.yaml"), data, 0o600))
 }
 
 // stageRepoRoot creates a fake repo directory and runs git init so
@@ -1766,6 +1784,7 @@ func stageContractCustomWriteSet(t *testing.T, home, missionID string, writeSet 
 		CurrentRound: 1,
 	}
 	require.NoError(t, store.Create(c))
+	holdInRepo(t, home, missionID)
 }
 
 // stageContractWithDelegations stages a contract whose Delegations[]
@@ -1786,6 +1805,7 @@ func stageContractWithDelegations(
 	require.NoError(t, err)
 	c.Delegations = templates
 	require.NoError(t, store.Update(c))
+	holdInRepo(t, home, missionID)
 }
 
 // stageParentDelegationSkeleton writes a Tier B parent delegation
@@ -1951,6 +1971,7 @@ func TestDispatchAgent_InheritanceMalformedRegex(t *testing.T) {
 		"spawn_pattern: djb", "spawn_pattern: djb(", 1)
 	require.NotEqual(t, string(contractBytes), patched, "patch must change the YAML")
 	require.NoError(t, os.WriteFile(contractPath, []byte(patched), 0o600))
+	holdInRepo(t, home, parentMission)
 	stageParentDelegationSkeleton(t, repo, parentMission, parentDelegation, "")
 
 	t.Setenv("ETHOS_VERIFIER_ALLOWLIST", "")
@@ -2457,6 +2478,7 @@ func stageClosedContract(t *testing.T, home, missionID string) {
 	}))
 	_, err := store.Close(missionID, mission.StatusClosed)
 	require.NoError(t, err)
+	holdInRepo(t, home, missionID)
 }
 
 // captureStderr (generate_agents_test.go, same package) is reused here
@@ -2543,15 +2565,18 @@ func TestDispatchAgent_ExplicitMissionIDConsumesMatchingPendingEntry(t *testing.
 }
 
 // TestDispatchAgent_ActiveMissionSidecarMalformedFallsThrough asserts
-// the non-blocking contract: a sidecar pointing at a missionID the
-// store cannot Load surfaces the Tier B refusal (named MISSION_ID),
+// the non-blocking contract: a sidecar pointing at a mission the
+// repository holds and the store cannot Load surfaces the Tier B refusal (named MISSION_ID),
 // not a silent fall-through. djb's rule: malformed env never silently
 // admits. The sidecar takes the same path as MISSION_ID env once a
 // non-empty value is read.
 func TestDispatchAgent_ActiveMissionSidecarMalformedRefuses(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	stageRepoRoot(t)
+	repo := stageRepoRoot(t)
+	bad := filepath.Join(repo, ".punt-labs", "ethos", "missions", "m-2026-05-23-999")
+	require.NoError(t, os.MkdirAll(bad, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(bad, "contract.yaml"), []byte("not: [a contract\n"), 0o600))
 
 	globalRoot := filepath.Join(home, ".punt-labs", "ethos")
 	sessionID := "sess-bad-sidecar"
@@ -2896,6 +2921,7 @@ func setContractStatus(t *testing.T, home, missionID, status string) {
 		out += "\nclosed_at: \"2026-09-08T00:00:00Z\"\n"
 	}
 	require.NoError(t, os.WriteFile(found, []byte(out), 0o600))
+	holdInRepo(t, home, missionID)
 }
 
 // TestDispatchAgent_ActiveMissionSidecarDispatchOrigin_StaleEntryDoesNotHeadOfLineBlock
