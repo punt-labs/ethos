@@ -127,13 +127,28 @@ func TestProvenanceStagedManifestTypeChange(t *testing.T) {
 	assert.Equal(t, []string{name}, names, "a manifest replaced by a symlink is a staged change")
 }
 
+// A tag named MERGE_HEAD holds the staged manifest, so comparing by name would
+// skip it whenever the MERGE_HEAD file holds no object id.
 func TestProvenanceStagedManifestsUnreadableMergeState(t *testing.T) {
-	p, _ := repositoryTest(t)
-	r := p.Repository
-	name := Directory + strings.Repeat("a", 64) + ".yaml"
-	writeTest(t, r.Root, name, []byte("manifest\n"))
-	gitTest(t, r, "add", name)
-	writeTest(t, r.Root, ".git/MERGE_HEAD", []byte("not a commit\n"))
-	_, err := r.StagedManifests(t.Context())
-	require.ErrorContains(t, err, "comparing staged records with MERGE_HEAD")
+	for _, tc := range []struct{ name, content, wantErr string }{
+		{"empty", "", "MERGE_HEAD holds no object id"},
+		{"blank line", "\n", "MERGE_HEAD holds no object id"},
+		{"not an object id", "not a commit\n", "MERGE_HEAD holds no object id"},
+		{"ref name", "main\n", "MERGE_HEAD holds no object id"},
+		{"missing object", strings.Repeat("1", 40) + "\n", "resolving MERGE_HEAD"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, base := repositoryTest(t)
+			r := p.Repository
+			_, err := p.Publish(t.Context(), selectedTest(t), base)
+			require.NoError(t, err)
+			gitTest(t, r, "commit", "-m", "publication")
+			gitTest(t, r, "tag", "MERGE_HEAD")
+			gitTest(t, r, "reset", "--soft", "HEAD^")
+			writeTest(t, r.Root, ".git/MERGE_HEAD", []byte(tc.content))
+			names, err := r.StagedManifests(t.Context())
+			require.ErrorContains(t, err, tc.wantErr)
+			assert.Empty(t, names)
+		})
+	}
 }

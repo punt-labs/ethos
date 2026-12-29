@@ -131,6 +131,23 @@ func TestHookPreCommitMergeRefusesAlteredMergedRecord(t *testing.T) {
 	assert.Contains(t, stderr, "required record altered: "+name)
 }
 
+func TestHookPreCommitRefusesEmptyMergeHead(t *testing.T) {
+	se, base, id := publicationFixtureCLI(t)
+	_, stderr, exit := runCLI(t, se, "mission", "publish", id, "--base", base, "--json")
+	require.Equal(t, 0, exit, stderr)
+	publicationGitCLI(t, se, "commit", "-m", "publication")
+	publicationGitCLI(t, se, "tag", "MERGE_HEAD")
+	publicationGitCLI(t, se, "reset", "--soft", "HEAD^")
+	writeFileCLI(t, se, "source.txt", "changed after publication\n")
+	publicationGitCLI(t, se, "add", "source.txt")
+	installHooksCLI(t, se)
+	path := publicationGitCLI(t, se, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	out, err := commitCLI(se)
+	require.Error(t, err)
+	assert.Contains(t, out, "MERGE_HEAD holds no object id")
+}
+
 func TestHookPreCommitRefusesStaleOwnManifest(t *testing.T) {
 	se, base, id := publicationFixtureCLI(t)
 	stdout, stderr, exit := runCLI(t, se, "mission", "publish", id, "--base", base, "--json")

@@ -40,11 +40,14 @@ func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
-	merging, err := r.merging(ctx)
-	if err != nil || !merging {
-		return names, err
+	merged, err := r.mergeHead(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return r.unmerged(ctx, "MERGE_HEAD", names)
+	if merged == "" {
+		return names, nil
+	}
+	return r.unmerged(ctx, merged, names)
 }
 
 // unmerged returns the named manifests whose claims differ from the merged
@@ -141,20 +144,32 @@ func (r Repository) stagedPaths(ctx context.Context, selector, dir string) ([]st
 	return strings.Split(string(out[:len(out)-1]), "\x00"), nil
 }
 
-// merging reports whether the checkout has a merge to conclude.
-func (r Repository) merging(ctx context.Context) (bool, error) {
+// mergeHead returns the commit the checkout is merging, or "" when there is no
+// merge to conclude. It reads the object id from the MERGE_HEAD file in the
+// worktree's own git directory: git resolves the name MERGE_HEAD to a tag or
+// branch when the file holds no object id. An octopus merge lists several heads;
+// the first is returned.
+func (r Repository) mergeHead(ctx context.Context) (string, error) {
 	out, err := r.git(ctx, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD")
 	if err != nil {
-		return false, fmt.Errorf("locating MERGE_HEAD: %w", err)
+		return "", fmt.Errorf("locating MERGE_HEAD: %w", err)
 	}
-	_, err = os.Lstat(strings.TrimSuffix(string(out), "\n"))
+	data, err := os.ReadFile(strings.TrimSuffix(string(out), "\n"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return "", nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("reading merge state: %w", err)
+		return "", fmt.Errorf("reading MERGE_HEAD: %w", err)
 	}
-	return true, nil
+	id, _, _ := strings.Cut(string(data), "\n")
+	if !objectID(id) {
+		return "", fmt.Errorf("MERGE_HEAD holds no object id")
+	}
+	sha, err := r.Resolve(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("resolving MERGE_HEAD: %w", err)
+	}
+	return sha, nil
 }
 
 // VerifyIndex checks the selected manifests against the actual committing
