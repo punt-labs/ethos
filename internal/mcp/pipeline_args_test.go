@@ -223,6 +223,52 @@ func TestMissionTool_DispatchJoinsPipelineRun(t *testing.T) {
 	assert.Contains(t, text, "write_set conflict")
 }
 
+// TestMissionTool_DispatchReplaces: a dispatch may stand in for an ended
+// stage of its run, and is refused for one that is still open.
+func TestMissionTool_DispatchReplaces(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	var run wireStart
+	require.NoError(t, json.Unmarshal([]byte(text), &run))
+	build := run.Missions[0].ID
+
+	replacement := dispatchArgs(map[string]any{
+		"write_set": []any{"pkg/widget/build.go"},
+		"pipeline":  "run-1",
+		"replaces":  build,
+	})
+	text, isErr = callVia(t, c, "mission", replacement)
+	require.True(t, isErr, text)
+	assert.Contains(t, text, "is still open")
+
+	_, err := h.missionStore.WithRepoRoot(t.TempDir()).Abandon(build, "starting over")
+	require.NoError(t, err)
+	text, isErr = callVia(t, c, "mission", replacement)
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, build, got.Replaces)
+	stored, err := h.missionStore.Load(got.MissionID)
+	require.NoError(t, err)
+	assert.Equal(t, build, stored.Replaces)
+
+	// The next stage's refusal reaches the tool's caller with the next step.
+	text, isErr = callVia(t, c, "mission", map[string]any{
+		"method":     "result",
+		"mission_id": run.Missions[1].ID,
+		"result": "mission: " + run.Missions[1].ID + "\nround: 1\nauthor: bwk\nverdict: pass\n" +
+			"confidence: 0.9\nfiles_changed: []\nevidence:\n  - name: proof\n    status: pass\n",
+	})
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, `its replacement "`+got.MissionID+`" is open`)
+
+	replacement["replaces"] = 7
+	text, isErr = callVia(t, c, "mission", replacement)
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, "replaces")
+}
+
 func TestMissionTool_DispatchRejectsBadPipelineAndDependsOn(t *testing.T) {
 	for name, extra := range map[string]map[string]any{
 		"pipeline type":     {"pipeline": 7},
@@ -345,4 +391,31 @@ func TestPipelineTool_LaterStageOverlapCreatesNothing(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, before, after, "dry_run=%v: no mission may be added", dry)
 	}
+}
+
+// TestMissionTool_ShowReplacedBy: show of an ended stage carries the mission
+// that stands in for it.
+func TestMissionTool_ShowReplacedBy(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	var run wireStart
+	require.NoError(t, json.Unmarshal([]byte(text), &run))
+	build := run.Missions[0].ID
+	_, err := h.missionStore.WithRepoRoot(t.TempDir()).Abandon(build, "starting over")
+	require.NoError(t, err)
+	text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{
+		"write_set": []any{"pkg/widget/build.go"}, "pipeline": "run-1", "replaces": build,
+	}))
+	require.False(t, isErr, text)
+	var got mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+
+	text, isErr = callVia(t, c, "mission", map[string]any{"method": "show", "mission_id": build})
+	require.False(t, isErr, text)
+	var shown struct {
+		ReplacedBy []map[string]string `json:"replaced_by"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &shown))
+	assert.Equal(t, []map[string]string{{"mission_id": got.MissionID, "status": "open"}}, shown.ReplacedBy)
 }

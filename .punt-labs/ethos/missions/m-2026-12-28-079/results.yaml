@@ -1,0 +1,28 @@
+results:
+    - mission: m-2026-12-28-079
+      round: 1
+      created_at: "2026-12-28T23:11:24Z"
+      author: rop
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: .tmp/enforce-depends-on/review.md
+          added: 175
+          removed: 0
+      evidence:
+        - name: 'scratch probe (go test -overlay): spawned dependent of a failed dependency refuses result, close (all three statuses) and abandon'
+          status: pass
+        - name: 'scratch probe: replacement rule accepts an unrelated follow-up and refuses true replacements (failed-then-passed, fan-out, later join, same second, replaced upstream)'
+          status: pass
+        - name: 'mutation: removing the same-CreatedAt clause leaves TestStore_DependsOn green'
+          status: pass
+        - name: fuzz -t docs/spec-mission-lifecycle.tex
+          status: pass
+      prose: |
+        The review is complete; its judgement is CHANGES REQUIRED. Verdict pass here
+        means the review was done, so the fix stage can take its input (finding M2).
+
+        Must fix: M1 failed-dependency deadlock; M2 a review recorded as fail blocks
+        the fix stage; M3 the replacement rule accepts non-replacements; M4 it refuses
+        true replacements permanently. Should fix: S1 to S5. See
+        .tmp/enforce-depends-on/review.md.

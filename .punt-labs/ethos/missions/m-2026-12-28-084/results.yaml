@@ -1,0 +1,77 @@
+results:
+    - mission: m-2026-12-28-084
+      round: 1
+      created_at: "2026-12-28T23:39:11Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: CHANGELOG.md
+          added: 7
+          removed: 0
+        - path: docs/archetypes-and-pipelines.md
+          added: 10
+          removed: 4
+        - path: docs/spec-mission-lifecycle.tex
+          added: 62
+          removed: 41
+        - path: internal/mcp/mission_tools.go
+          added: 7
+          removed: 1
+        - path: internal/mcp/pipeline_args_test.go
+          added: 46
+          removed: 0
+        - path: internal/mission/depends.go
+          added: 151
+          removed: 105
+        - path: internal/mission/depends_test.go
+          added: 269
+          removed: 73
+        - path: internal/mission/dispatch.go
+          added: 5
+          removed: 0
+        - path: internal/mission/mission.go
+          added: 9
+          removed: 3
+        - path: internal/mission/store.go
+          added: 18
+          removed: 3
+        - path: internal/mission/validate.go
+          added: 9
+          removed: 0
+      evidence:
+        - name: go test internal/mission internal/mcp cmd/ethos (at d927ea74; later commits change a comment and add tests)
+          status: pass
+        - name: go test -run DependsOn|Replaces|AbandonSpawned|DispatchReplaces internal/mission internal/mcp (with the added tests)
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: fuzz -t docs/spec-mission-lifecycle.tex
+          status: pass
+        - name: markdownlint-cli2 on the two Markdown files
+          status: pass
+        - name: 22 single-branch removals via go test -overlay, all caught (.tmp/mutate/mutate.py)
+          status: pass
+        - name: 'built binary in .tmp/depends-on2: late-stage refusal, failed dependency refusal, replacement via mission create --file, blocked abandon, unblocked control refused'
+          status: pass
+      prose: |
+        replaces is a contract field; a dependency is satisfied by a pass or by a
+        replacement chain that passed; the timestamp and slot rule is gone; a mission
+        the guard blocks can be abandoned despite delegations.
+
+        Deviation: finding the replacements of a mission still lists the store and
+        reads each replaces field, because the field only points backwards. Unreadable
+        files are skipped and named in the refusal.
+
+        S2 is only partly fixed: dependencies are still read without their locks
+        (nesting mission locks breaks the lock order and can deadlock); the comment
+        and spec now say so.
+
+        Follow-up for cmd/ethos: add --replaces to mission dispatch (DispatchSpec.Replaces
+        exists); the refusals already name it. Print depends_on and replaces in mission
+        show. internal/hook format_output.go (MCP show) prints neither.
+        Follow-up for internal/seed: review and critique stages need "Record verdict
+        pass when the review is complete, whatever it found; the findings file carries
+        the judgement. Record another verdict only when the review could not be done."
+        Every "closed with a pass; if it did not, stop" sentence needs "or was replaced
+        by a mission that did".

@@ -854,8 +854,8 @@ func (s *Store) stageForCreate(c *Contract) (*Contract, error) {
 }
 
 // checkAdmission runs the checks that need the create lock: the cross-mission
-// write_set conflict scan and the role-overlap check, then the two path
-// refusals. The caller holds the lock and passes the scan IDs it took under
+// write_set conflict scan and the role-overlap check, then the replaces target
+// and the two path refusals. The caller holds the lock and passes the scan IDs it took under
 // it.
 func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
 	// Cross-mission write_set conflict check (Phase 3.2). The
@@ -875,6 +875,9 @@ func (s *Store) checkAdmission(staged *Contract, scanIDs []string) error {
 		if err := checkRoleOverlap(s.roles, staged); err != nil {
 			return err
 		}
+	}
+	if err := s.checkReplaces(staged); err != nil {
+		return err
 	}
 	if err := refuseOwnDashHome(s.repoRoot, staged, nil); err != nil {
 		return fmt.Errorf("writing contract %s: %w", staged.MissionID, err)
@@ -1288,6 +1291,9 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if err := s.requireImportableAuthority(c); err != nil {
 			return err
 		}
+		if err := s.checkDependsOn(c); err != nil {
+			return err
+		}
 		// Phase 3.6: result gate. A mission cannot transition to a
 		// terminal status unless the current round has a valid result
 		// artifact on disk. The gate is the whole point of the phase:
@@ -1558,7 +1564,8 @@ func closeDelegationSkeletonsWithOutcome(repoRoot, missionID, verdict, closedAt 
 
 // Abandon retires a mission that was created but never actually
 // dispatched to a worker — zero BLOCKING delegation records under
-// delegations/ (see countBlockingDelegations), zero result artifacts
+// delegations/ (see countBlockingDelegations), unless the dependency guard
+// (checkDependsOn) blocks the mission, and zero result artifacts
 // for any round — into the StatusAbandoned terminal state. It is a
 // distinct, more narrowly gated operation from Close, not a bypass of
 // it.
@@ -1714,6 +1721,17 @@ func (s *Store) abandon(missionID, reason string, out *MutationOutcome) (*Contra
 			n, dErr := countBlockingDelegations(s.repoRoot, missionID)
 			if dErr != nil {
 				return fmt.Errorf("abandon: checking delegations for %q: %w", missionID, dErr)
+			}
+			// A mission the dependency guard blocks can never record a
+			// result, so its worker has nothing recoverable through Close.
+			// Only a refusal lifts the gate; a failed read does not.
+			if n > 0 {
+				switch err := s.checkDependsOn(c); {
+				case errors.Is(err, errDependencyBlocked):
+					n = 0
+				case err != nil:
+					return fmt.Errorf("abandon: %w", err)
+				}
 			}
 			if n > 0 {
 				return fmt.Errorf(
@@ -3828,8 +3846,8 @@ func (s *Store) checkWriteSetConflicts(c *Contract, ids []string) error {
 			// expected to execute sequentially under the pipeline runner
 			// or leader's orchestration; write_set overlap within a pipeline
 			// is expected (one stage's writes are the next stage's inputs).
-			// depends_on is advisory — it documents intent but does not
-			// block Create. Cross-pipeline overlaps are still rejected.
+			// depends_on does not block Create; AppendResult and Close
+			// enforce it. Cross-pipeline overlaps are still rejected.
 			if c.Pipeline != "" && existing.Pipeline == c.Pipeline {
 				continue
 			}
@@ -4020,6 +4038,9 @@ func (s *Store) appendResult(missionID string, r *Result, out *MutationOutcome) 
 			return fmt.Errorf("mission %q is in terminal state %q; results are accepted only on open missions", missionID, c.Status)
 		}
 		if err := s.requireImportableAuthority(c); err != nil {
+			return err
+		}
+		if err := s.checkDependsOn(c); err != nil {
 			return err
 		}
 		// Mission ID cross-check: the result's self-declared Mission

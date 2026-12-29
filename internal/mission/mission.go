@@ -119,11 +119,17 @@ type Contract struct {
 	// only, max 128 characters.
 	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty" redact:"keep"`
 
-	// DependsOn is an optional list of mission IDs that must reach a
-	// terminal status before this mission's worker should begin. Advisory —
-	// the store does not block Create on dependency status. The leader or
-	// daemon enforces ordering.
+	// DependsOn is an optional list of mission IDs that must close with a
+	// pass, or be replaced by one that did, before this mission can take a
+	// result or close. The store refuses AppendResult and Close until then
+	// (see checkDependsOn); it does not block Create.
 	DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty" redact:"keep"`
+
+	// Replaces names the mission this one stands in for: a member of the
+	// same pipeline run that ended without a pass. A mission that depends
+	// on the replaced one is satisfied when this one closes with a pass.
+	// Create refuses any other target.
+	Replaces string `yaml:"replaces,omitempty" json:"replaces,omitempty" redact:"keep"`
 
 	// Preconditions are admission gates evaluated by the PreToolUse
 	// hook before any non-Read tool call under a Tier B contract.
@@ -283,6 +289,9 @@ type ShowPayload struct {
 	*Contract
 	Results  []Result `json:"results"`
 	Warnings []string `json:"warnings,omitempty"`
+	// ReplacedBy and ReplacedByError are Store.ReplacedBy's answer.
+	ReplacedBy      []Replacement `json:"replaced_by,omitempty"`
+	ReplacedByError string        `json:"replaced_by_error,omitempty"`
 }
 
 // LogPayload is the wire shape the CLI `mission log --json` and the

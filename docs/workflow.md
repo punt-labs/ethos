@@ -95,7 +95,8 @@ step starts from a pipeline:
                (files to read, tests, rules), the ticket and the time box;
                one mission per stage. One-step work: `mission` dispatch.
 2. Spawn     → each stage's worker starts once the stages it depends on
-               have passed and their work is merged; `ethos mission claim`
+               have passed (or were replaced by a mission that did) and
+               their work is merged; `ethos mission claim`
                the stage's mission just before the spawn so the delegation
                is recorded under it; the seeded templates are straight
                chains, and independent units run at once, each in its own

@@ -126,8 +126,11 @@ meantime, or an I/O failure, can leave earlier stages stored.
 `mission dispatch` also takes `budget_minutes` (recorded as `budget.minutes`,
 not enforced), `pipeline` (a run's pipeline ID: no write_set conflict with
 that run's open missions, so a failed stage can get a successor; a pipeline no
-stored mission carries is refused) and `depends_on` (full mission IDs of stored
-missions).
+stored mission carries is refused), `depends_on` (full mission IDs of stored
+missions) and `replaces` (the ID of a mission of the same run that ended
+without a pass). A mission takes no result and does not close until each
+mission in its `depends_on` has closed with a pass, or has been replaced by
+one that did.
 
 ## Example: Create an ADR
 

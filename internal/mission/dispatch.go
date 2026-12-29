@@ -40,6 +40,10 @@ type DispatchSpec struct {
 
 	// DependsOn lists the IDs of missions this one waits on.
 	DependsOn []string
+
+	// Replaces is the ID of an ended mission of the same run that this one
+	// stands in for. Create checks the target.
+	Replaces string
 }
 
 // Validate reports the first required field the spec lacks. The CLI checks
@@ -96,6 +100,7 @@ func (d DispatchSpec) Contract() Contract {
 		Budget:          Budget{Rounds: d.Budget, ReflectionAfterEach: true, Minutes: d.BudgetMinutes},
 		Pipeline:        d.Pipeline,
 		DependsOn:       append([]string(nil), d.DependsOn...),
+		Replaces:        d.Replaces,
 	}
 }
 

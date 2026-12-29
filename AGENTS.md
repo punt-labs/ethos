@@ -74,8 +74,8 @@ unit's missions from a pipeline: the `pipeline` MCP tool, or
 `ethos pipeline start`, makes one mission per stage. Set each
 stage's worker and evaluator from the table in `docs/development.md`, and
 the shared context, ticket and time box, when you start it. A stage's
-worker starts when the stages it depends on have passed and their work is
-merged; independent units run at once, each in its own worktree. Dispatch a
+worker starts when the stages it depends on have passed (or were replaced
+by a mission that did) and their work is merged; independent units run at once, each in its own worktree. Dispatch a
 single mission (`mission` dispatch, or `ethos mission dispatch`) only for
 one-step work. Before editing shared files, list the open missions and the
 files their write sets claim. Native OpenCode agents do not imply Claude hook parity or the

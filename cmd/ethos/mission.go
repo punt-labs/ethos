@@ -670,6 +670,7 @@ var (
 	dispatchBudgetMinutes int
 	dispatchPipeline      string
 	dispatchDependsOn     []string
+	dispatchReplaces      string
 )
 
 var missionDispatchCmd = &cobra.Command{
@@ -684,12 +685,17 @@ to "claude" when not in a repo or when no agent is configured.
 Required: --worker, --evaluator, --write-set, --criteria.
 Optional: --extract-into, --context, --ticket,
 --type (default "implement"), --budget (default 2), --budget-minutes,
---pipeline, --depends-on.
+--pipeline, --depends-on, --replaces.
 
 --pipeline joins a pipeline run (the ID that "pipeline
 start" printed): the mission may claim files that run's open
 missions claim, which is how a failed stage gets a successor.
---depends-on is repeatable and takes full mission IDs.
+--depends-on is repeatable and takes full mission IDs. The mission
+takes no result and does not close until each of them has closed with a
+pass, or a mission replacing it has.
+--replaces takes the full ID of a mission of the --pipeline run that ended
+without a pass; missions that depend on it are satisfied when this one
+closes with a pass.
 
 --write-set authorizes modification of existing files at the listed
 paths (and creation of files within listed directories). --extract-into
@@ -705,7 +711,12 @@ Uses the same creation path as "ethos mission create --file", including
 the write-set overlap check, evaluator pinning, and archetype
 validation.`,
 	Args: cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		// Here, not in runMissionDispatch: only cobra knows that an
+		// empty value was given rather than left out.
+		if cmd.Flags().Changed("replaces") && !mission.IsMissionID(dispatchReplaces) {
+			return fmt.Errorf("mission dispatch: --replaces %q: must be a mission ID like m-YYYY-MM-DD-NNN", dispatchReplaces)
+		}
 		return runMissionDispatch()
 	},
 }
@@ -979,6 +990,7 @@ func init() {
 	missionDispatchCmd.Flags().IntVar(&dispatchBudgetMinutes, "budget-minutes", 0, "Time box in minutes (positive; recorded and shown, not enforced)")
 	missionDispatchCmd.Flags().StringVar(&dispatchPipeline, "pipeline", "", "Pipeline ID of a run to join; no write_set conflict with that run's open missions")
 	missionDispatchCmd.Flags().StringArrayVar(&dispatchDependsOn, "depends-on", nil, "Mission ID this mission waits on (repeatable)")
+	missionDispatchCmd.Flags().StringVar(&dispatchReplaces, "replaces", "", "Mission ID of an ended stage of the --pipeline run that this one stands in for")
 
 	missionScaffoldCmd.AddCommand(
 		missionScaffoldContractCmd,
@@ -1240,10 +1252,12 @@ func runMissionShow(idOrPrefix string) error {
 			corrections = []mission.Correction{}
 		}
 		payload.Corrections = corrections
+		payload.ReplacedBy, payload.ReplacedByError = ms.ReplacedBy(c)
 		printJSON(payload)
 		return nil
 	}
-	printContract(c)
+	by, problem := ms.ReplacedBy(c)
+	printContract(c, by, problem)
 
 	// Reflections, results, and corrections are advisory in show —
 	// load them after the contract render so a corrupt sibling file
@@ -2254,6 +2268,7 @@ func runMissionDispatch() error {
 		BudgetMinutes: dispatchBudgetMinutes,
 		Pipeline:      dispatchPipeline,
 		DependsOn:     dispatchDependsOn,
+		Replaces:      dispatchReplaces,
 	}
 
 	ms := missionStoreForCreate()
@@ -2278,6 +2293,12 @@ func runMissionDispatch() error {
 		len(c.WriteSet), len(c.SuccessCriteria), c.Budget.Rounds)
 	if c.Budget.Minutes > 0 {
 		fmt.Printf(" minutes=%d", c.Budget.Minutes)
+	}
+	if c.Pipeline != "" {
+		fmt.Printf(" pipeline=%s", c.Pipeline)
+	}
+	if c.Replaces != "" {
+		fmt.Printf(" replaces=%s", c.Replaces)
 	}
 	fmt.Println()
 	return nil
@@ -2631,7 +2652,7 @@ func resolveActor(ms *mission.Store, id string) (string, error) {
 // multi-value sections (write_set, tools, success_criteria) are
 // rendered as bullet lists because hook.FormatTable is reserved for
 // truly tabular data.
-func printContract(c *mission.Contract) {
+func printContract(c *mission.Contract, by []mission.Replacement, problem string) {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "Mission:\t%s\n", c.MissionID)
 	fmt.Fprintf(tw, "Status:\t%s\n", c.Status)
@@ -2659,6 +2680,25 @@ func printContract(c *mission.Contract) {
 		fmt.Fprintf(tw, "Minutes:\t%d\n", c.Budget.Minutes)
 	}
 	fmt.Fprintf(tw, "Round:\t%d of %d\n", c.CurrentRound, c.Budget.Rounds)
+	if c.Pipeline != "" {
+		fmt.Fprintf(tw, "Pipeline:\t%s\n", c.Pipeline)
+	}
+	if len(c.DependsOn) > 0 {
+		fmt.Fprintf(tw, "Depends on:\t%s\n", strings.Join(c.DependsOn, ", "))
+	}
+	if c.Replaces != "" {
+		fmt.Fprintf(tw, "Replaces:\t%s\n", c.Replaces)
+	}
+	for _, r := range by {
+		state := r.Status
+		if r.Verdict != "" {
+			state += ", " + r.Verdict
+		}
+		fmt.Fprintf(tw, "Replaced by:\t%s (%s)\n", r.MissionID, state)
+	}
+	if problem != "" {
+		fmt.Fprintf(tw, "Replaced by:\tunknown: %s\n", problem)
+	}
 	if err := tw.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission show: %v\n", err)
 		exitProcess(1, err)

@@ -724,6 +724,20 @@ func TestValidate_ExtractInto_Rule17_AcceptsNonCodeExtensions(t *testing.T) {
 	}
 }
 
+// A mission cannot wait on the mission it stands in for: that one ended
+// without a pass, so only this one could satisfy the dependency.
+func TestValidate_ReplacesInDependsOn(t *testing.T) {
+	c := validContract()
+	c.DependsOn = []string{"m-2026-04-12-001", "m-2026-04-12-002"}
+	c.Replaces = "m-2026-04-12-002"
+	err := c.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `replaces "m-2026-04-12-002": also listed in depends_on`)
+
+	c.DependsOn = []string{"m-2026-04-12-001"}
+	require.NoError(t, c.Validate())
+}
+
 func TestValidate_DependsOn(t *testing.T) {
 	tests := []struct {
 		name      string

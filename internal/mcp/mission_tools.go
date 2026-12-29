@@ -61,8 +61,11 @@ func (h *Handler) missionTool() mcplib.Tool {
 			mcplib.Description("Pipeline ID, as printed by the pipeline tool's start, for dispatch. The mission joins that run: it does not conflict with the run's open missions on write_set. Use it to give a failed stage a successor. A pipeline that no stored mission carries is refused. Optional."),
 		),
 		mcplib.WithArray("depends_on",
-			mcplib.Description("Mission IDs, full IDs like m-2026-01-02-003, that this mission waits on, for dispatch. Recorded in the contract; not enforced. Optional."),
+			mcplib.Description("Mission IDs, full IDs like m-2026-01-02-003, that this mission waits on, for dispatch. The mission takes no result and does not close until each of them has closed with a pass, or a mission replacing it has. Optional."),
 			mcplib.Items(map[string]any{"type": "string"}),
+		),
+		mcplib.WithString("replaces",
+			mcplib.Description("Full ID of a mission this one stands in for, for dispatch. It must be in the run named by pipeline and have ended without a pass: failed, escalated, abandoned, or closed with another verdict. Missions that depend on it are satisfied when this one closes with a pass. Optional."),
 		),
 		mcplib.WithNumber("budget_minutes",
 			mcplib.Description("Time box in minutes for dispatch, a positive whole number. Recorded in the contract as budget.minutes and shown by show; nothing enforces it. Optional."),
@@ -323,6 +326,9 @@ func dispatchSpecFromRequest(req mcplib.CallToolRequest) (mission.DispatchSpec, 
 	if spec.DependsOn, err = stringListArg(req, "depends_on"); err != nil {
 		return spec, err
 	}
+	if spec.Replaces, err = stringArgStrict(req, "replaces"); err != nil {
+		return spec, err
+	}
 	return spec, nil
 }
 
@@ -523,6 +529,7 @@ func (h *Handler) handleShowMission(req mcplib.CallToolRequest) (*mcplib.CallToo
 			fmt.Sprintf("loading corrections: %s", w))
 	}
 	payload.Corrections = corrections
+	payload.ReplacedBy, payload.ReplacedByError = h.missionStore.ReplacedBy(c)
 	return jsonResult(payload)
 }
 
