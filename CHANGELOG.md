@@ -88,7 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mission of the same pipeline run that ended without a pass; the
   `mission` tool's `dispatch` accepts it, `ethos mission dispatch` takes it
   as `--replaces`, and `mission show`
-  prints `pipeline`, `depends_on` and `replaces` when set. (PL-2773)
+  prints `pipeline`, `depends_on` and `replaces` when set, and
+  `Replaced by:` with each replacement of an ended mission. (PL-2773)
 - The pipeline templates and mission types ethos ships are built into the
   binary and need no `ethos seed`. They are looked up in the repository, then
   the active bundle, then the binary, then `~/.punt-labs/ethos/`. A file in

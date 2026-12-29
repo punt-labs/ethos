@@ -153,6 +153,49 @@ func (s *Store) replacements(run string) (found map[string][]*Contract, unread [
 	return found, unread, nil
 }
 
+// Replacement is a mission that names another in its replaces.
+type Replacement struct {
+	MissionID string `json:"mission_id"`
+	Status    string `json:"status"`
+	Verdict   string `json:"verdict,omitempty"`
+}
+
+// ReplacedBy returns the missions that replace c, and says in problem what
+// kept the answer from being complete. Only a mission of a pipeline run that
+// ended without a pass can have one; for any other it reads no other mission.
+func (s *Store) ReplacedBy(c *Contract) (by []Replacement, problem string) {
+	if c.Pipeline == "" || c.Status == StatusOpen {
+		return nil, ""
+	}
+	if state, err := s.unpassedState(c); err != nil {
+		return nil, err.Error()
+	} else if state == "" {
+		return nil, ""
+	}
+	found, unread, err := s.replacements(c.Pipeline)
+	if err != nil {
+		return nil, err.Error()
+	}
+	var problems []string
+	for _, r := range found[c.MissionID] {
+		rep := Replacement{MissionID: r.MissionID, Status: r.Status}
+		results, err := s.LoadResults(r.MissionID)
+		if err != nil {
+			problems = append(problems, err.Error())
+		}
+		for _, res := range results {
+			if res.Round == r.CurrentRound {
+				rep.Verdict = res.Verdict
+			}
+		}
+		by = append(by, rep)
+	}
+	if len(unread) > 0 {
+		problems = append(problems, "these mission files could not be read and were not searched: "+strings.Join(unread, ", "))
+	}
+	return by, strings.Join(problems, "; ")
+}
+
 // checkReplaces refuses a contract whose replaces names anything but a mission
 // of the same pipeline run that ended without a pass.
 func (s *Store) checkReplaces(c *Contract) error {

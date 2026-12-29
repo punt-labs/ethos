@@ -1247,10 +1247,12 @@ func runMissionShow(idOrPrefix string) error {
 			corrections = []mission.Correction{}
 		}
 		payload.Corrections = corrections
+		payload.ReplacedBy, payload.ReplacedByError = ms.ReplacedBy(c)
 		printJSON(payload)
 		return nil
 	}
-	printContract(c)
+	by, problem := ms.ReplacedBy(c)
+	printContract(c, by, problem)
 
 	// Reflections, results, and corrections are advisory in show —
 	// load them after the contract render so a corrupt sibling file
@@ -2639,7 +2641,7 @@ func resolveActor(ms *mission.Store, id string) (string, error) {
 // multi-value sections (write_set, tools, success_criteria) are
 // rendered as bullet lists because hook.FormatTable is reserved for
 // truly tabular data.
-func printContract(c *mission.Contract) {
+func printContract(c *mission.Contract, by []mission.Replacement, problem string) {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "Mission:\t%s\n", c.MissionID)
 	fmt.Fprintf(tw, "Status:\t%s\n", c.Status)
@@ -2675,6 +2677,16 @@ func printContract(c *mission.Contract) {
 	}
 	if c.Replaces != "" {
 		fmt.Fprintf(tw, "Replaces:\t%s\n", c.Replaces)
+	}
+	for _, r := range by {
+		state := r.Status
+		if r.Verdict != "" {
+			state += ", " + r.Verdict
+		}
+		fmt.Fprintf(tw, "Replaced by:\t%s (%s)\n", r.MissionID, state)
+	}
+	if problem != "" {
+		fmt.Fprintf(tw, "Replaced by:\tunknown: %s\n", problem)
 	}
 	if err := tw.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "ethos: mission show: %v\n", err)

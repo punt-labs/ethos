@@ -289,6 +289,9 @@ type ShowPayload struct {
 	*Contract
 	Results  []Result `json:"results"`
 	Warnings []string `json:"warnings,omitempty"`
+	// ReplacedBy and ReplacedByError are Store.ReplacedBy's answer.
+	ReplacedBy      []Replacement `json:"replaced_by,omitempty"`
+	ReplacedByError string        `json:"replaced_by_error,omitempty"`
 }
 
 // LogPayload is the wire shape the CLI `mission log --json` and the

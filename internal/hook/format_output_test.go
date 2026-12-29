@@ -1496,3 +1496,21 @@ func TestFormatOutput_Pipeline_WithoutWhenAndEndsWithIsUnchanged(t *testing.T) {
 	r = parseFormatResult(t, runFormat(t, makeToolPayload("pipeline", "show", show)))
 	assert.Equal(t, "Plain\n1. implement (implement)", r.HookSpecificOutput.AdditionalContext)
 }
+
+// TestFormatOutput_Mission_Show_ReplacedBy: each replacement is printed with
+// its state, and an incomplete search is said.
+func TestFormatOutput_Mission_Show_ReplacedBy(t *testing.T) {
+	set := strings.Replace(missionContractJSONMinimal, "{",
+		`{"replaced_by": [{"mission_id": "m-2026-04-07-004", "status": "closed", "verdict": "fail"},
+		{"mission_id": "m-2026-04-07-005", "status": "open"}],
+		"replaced_by_error": "these mission files could not be read and were not searched: m-2026-04-07-009",`, 1)
+	ctx := parseFormatResult(t, runFormat(t, makeToolPayload("mission", "show", set))).
+		HookSpecificOutput.AdditionalContext
+	assert.Regexp(t, `Replaced by:\s+m-2026-04-07-004 \(closed, fail\)\n`, ctx)
+	assert.Regexp(t, `Replaced by:\s+m-2026-04-07-005 \(open\)\n`, ctx)
+	assert.Regexp(t, `Replaced by:\s+unknown: these mission files .*m-2026-04-07-009`, ctx)
+
+	ctx = parseFormatResult(t, runFormat(t, makeToolPayload("mission", "show", missionContractJSONMinimal))).
+		HookSpecificOutput.AdditionalContext
+	assert.NotContains(t, ctx, "Replaced by:")
+}

@@ -1546,6 +1546,22 @@ func writeMissionFields(ctx *strings.Builder, c map[string]any) {
 	if replaces, _ := c["replaces"].(string); replaces != "" {
 		fmt.Fprintf(tw, "Replaces:\t%s\n", replaces)
 	}
+	by, _ := c["replaced_by"].([]any)
+	for _, raw := range by {
+		r, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		id, _ := r["mission_id"].(string)
+		state, _ := r["status"].(string)
+		if verdict, _ := r["verdict"].(string); verdict != "" {
+			state += ", " + verdict
+		}
+		fmt.Fprintf(tw, "Replaced by:\t%s (%s)\n", id, state)
+	}
+	if problem, _ := c["replaced_by_error"].(string); problem != "" {
+		fmt.Fprintf(tw, "Replaced by:\tunknown: %s\n", problem)
+	}
 
 	_ = tw.Flush()
 

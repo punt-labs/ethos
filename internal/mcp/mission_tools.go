@@ -529,6 +529,7 @@ func (h *Handler) handleShowMission(req mcplib.CallToolRequest) (*mcplib.CallToo
 			fmt.Sprintf("loading corrections: %s", w))
 	}
 	payload.Corrections = corrections
+	payload.ReplacedBy, payload.ReplacedByError = h.missionStore.ReplacedBy(c)
 	return jsonResult(payload)
 }
 
