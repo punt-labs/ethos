@@ -388,6 +388,16 @@ func (ls *LayeredStore) Save(id *Identity) error {
 	return s.saveNoValidate(id)
 }
 
+// SaveGlobal creates id in the global layer, accepting attribute references
+// that any layer the store reads supplies: a repository carries the content
+// its identities name, so a home folder need not.
+func (ls *LayeredStore) SaveGlobal(id *Identity) error {
+	if err := ls.ValidateRefs(id); err != nil {
+		return err
+	}
+	return ls.global.saveNoValidate(id)
+}
+
 // List returns identities from all layers, deduplicated by handle.
 // Precedence on collision: repo > bundle > global. Returned identities
 // are in reference mode (attribute slugs only, no resolved .md content),

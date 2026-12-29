@@ -29,7 +29,17 @@ func seededFoundationEnv(t *testing.T) *cliSubprocessEnv {
 	answers := writeAnswers(t, se.repo, "name: Tester\nhandle: tester\nbundle: foundation\n")
 	_, stderr, code = runCLI(t, se, "setup", "--file", answers, "--bundle", "foundation")
 	require.Equal(t, 0, code, "setup: %s", stderr)
+	// These tests pin the bundle and global layers, which the copies setup
+	// puts in the repository would shadow.
+	dropRepoCopies(t, se.repo)
+	writeRepoConfigFile(t, se.repo, "agent: claude\nactive_bundle: foundation\nteam: foundation\n")
 	return se
+}
+
+// dropRepoCopies removes the set setup copied into the repository.
+func dropRepoCopies(t *testing.T, repo string) {
+	t.Helper()
+	require.NoError(t, os.RemoveAll(filepath.Join(repo, ".punt-labs", "ethos")))
 }
 
 // TestCLI_MissingBundleAttr_FallsThroughThenWarns pins the layered

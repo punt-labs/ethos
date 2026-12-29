@@ -868,18 +868,17 @@ func sshFailed(stderr string) bool {
 
 // --- legacy submodule detection ---
 
-// legacySubmoduleURL scans .gitmodules under repoRoot for an entry
-// whose path is .punt-labs/ethos and returns its url. Returns "" if no
-// such entry exists. Key order within a section does not matter — url
-// and path can appear in any order.
-func legacySubmoduleURL(repoRoot string) (string, error) {
+// submoduleEntry scans .gitmodules under repoRoot for an entry whose path is
+// .punt-labs/ethos and reports its url and whether there is one. Key order
+// within a section does not matter — url and path can appear in any order.
+func submoduleEntry(repoRoot string) (url string, found bool, err error) {
 	p := filepath.Join(repoRoot, ".gitmodules")
 	f, err := os.Open(p)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return "", nil
+			return "", false, nil
 		}
-		return "", fmt.Errorf("reading .gitmodules: %w", err)
+		return "", false, fmt.Errorf("reading .gitmodules: %w", err)
 	}
 	defer f.Close()
 
@@ -917,14 +916,14 @@ func legacySubmoduleURL(repoRoot string) (string, error) {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return "", fmt.Errorf("scanning .gitmodules: %w", err)
+		return "", false, fmt.Errorf("scanning .gitmodules: %w", err)
 	}
 
 	const target = ".punt-labs/ethos"
 	for _, s := range sections {
 		if s.path == target {
-			return s.url, nil
+			return s.url, true, nil
 		}
 	}
-	return "", nil
+	return "", false, nil
 }

@@ -1,0 +1,36 @@
+results:
+    - mission: m-2026-12-28-073
+      round: 1
+      created_at: "2026-12-28T23:08:11Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: internal/hook/handoff_runtime_fetch.go
+          added: 29
+          removed: 3
+        - path: internal/hook/handoff_runtime_fetch_linux_test.go
+          added: 10
+          removed: 10
+        - path: internal/hook/handoff_runtime_fetch_test.go
+          added: 52
+          removed: 0
+      evidence:
+        - name: TestCheckHandoffRuntimeAddress failed on the unfixed code (14 refusal rows admitted)
+          status: pass
+        - name: go test -count=1 ./internal/hook/ at the committed tree
+          status: pass
+        - name: go vet ./internal/hook/
+          status: pass
+      prose: |
+        Commit 2729f77f fixes the one LOW note in the review. The reviewer's reading
+        is confirmed: every listed range was admitted on the unfixed code, as were
+        ::ffff:240.0.0.1 and a zoned NAT64 address (64:ff9b::a00:1%eth0).
+        ::ffff:10.0.0.1 was already refused, because the filter already unmapped;
+        the row is kept. netip.Prefix.Contains never matches a zoned address, so the
+        filter now strips the zone before checking the list. 198.18.0.1 stays
+        allowed. Three proxy tests used 2001:db8::1 and 192.0.2.1 as public targets
+        behind a local fake proxy; they now use 2606:50c0:8000::154 and
+        140.82.112.3. make check was not run; the leader runs the gate.
+        Not on the list and so still admitted (by reading, not tested): ::/96,
+        100::/64, 192.88.99.0/24, 3fff::/20 and 5f00::/16.

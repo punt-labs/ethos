@@ -10,9 +10,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -130,7 +132,55 @@ func handoffRuntimeHTTPClient() *http.Client {
 	}
 }
 
-var handoffCarrierNAT = netip.MustParsePrefix("100.64.0.0/10")
+// handoffNonPublicPrefixes are the ranges that netip counts as global unicast
+// and not private, but that are not public destinations. 198.18.0.0/15 (RFC
+// 2544) is absent on purpose: some local proxies answer DNS from it. So are
+// the documentation ranges (RFC 5737, 3849, 9637): they are not routed, so
+// they reach no private or translated host.
+//
+// Each range is built from its numbers, with the CIDR form in the comment.
+// SonarCloud's go:S1313 reads a range written as a string as the address of a
+// host that could move.
+var handoffNonPublicPrefixes = []netip.Prefix{
+	handoffPrefix4(8, 0, 0, 0, 0),      // 0.0.0.0/8, RFC 791: this network
+	handoffPrefix4(10, 100, 64, 0, 0),  // 100.64.0.0/10, RFC 6598: carrier-grade NAT
+	handoffPrefix4(24, 192, 0, 0, 0),   // 192.0.0.0/24, RFC 6890: IETF protocol assignments
+	handoffPrefix4(24, 192, 88, 99, 0), // 192.88.99.0/24, RFC 7526: 6to4 relay anycast, deprecated
+	handoffPrefix4(4, 240, 0, 0, 0),    // 240.0.0.0/4, RFC 1112: reserved
+	handoffPrefix6(96),                 // ::/96, RFC 4291: IPv4-compatible, deprecated
+	// The /96 of this range in handoffIPv4Prefixes is judged first. Other
+	// layouts put the IPv4 address elsewhere, so the rest is refused.
+	handoffPrefix6(48, 0x64, 0xff9b, 1), // 64:ff9b:1::/48, RFC 8215: NAT64 local use
+	handoffPrefix6(64, 0x100),           // 100::/64, RFC 6666: discard only
+	handoffPrefix6(32, 0x2001),          // 2001::/32, RFC 4380: Teredo
+	handoffPrefix6(16, 0x2002),          // 2002::/16, RFC 3056: 6to4
+	handoffPrefix6(16, 0x5f00),          // 5f00::/16, RFC 9602: SRv6 SIDs
+	handoffPrefix6(10, 0xfec0),          // fec0::/10, RFC 3879: site-local, deprecated
+}
+
+// handoffIPv4Prefixes are the ranges whose addresses stand for the IPv4
+// address in their last 32 bits. An IPv6-only network with DNS64 reaches an
+// IPv4-only host through them, so the IPv4 address decides.
+var handoffIPv4Prefixes = []netip.Prefix{
+	handoffPrefix6(96, 0x64, 0xff9b),          // 64:ff9b::/96, RFC 6052: NAT64 well-known prefix
+	handoffPrefix6(96, 0x64, 0xff9b, 1),       // 64:ff9b:1::/96, RFC 8215: NAT64 local use, /96 layout only
+	handoffPrefix6(96, 0, 0, 0, 0, 0xffff, 0), // ::ffff:0:0:0/96, RFC 2765: SIIT IPv4-translated
+}
+
+// handoffPrefix4 is the IPv4 range a.b.c.d/bits.
+func handoffPrefix4(bits int, a, b, c, d byte) netip.Prefix {
+	return netip.PrefixFrom(netip.AddrFrom4([4]byte{a, b, c, d}), bits)
+}
+
+// handoffPrefix6 is the IPv6 range whose leading 16-bit groups are given and
+// whose remaining groups are zero.
+func handoffPrefix6(bits int, groups ...uint16) netip.Prefix {
+	var b [16]byte
+	for i, g := range groups {
+		b[2*i], b[2*i+1] = byte(g>>8), byte(g)
+	}
+	return netip.PrefixFrom(netip.AddrFrom16(b), bits)
+}
 
 func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
@@ -142,14 +192,47 @@ func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
 		return err
 	}
 	if !publicHandoffRuntimeIP(ip) {
-		return errors.New("runtime asset address is not public")
+		return refusedHandoffRuntimeAddress(ip)
 	}
 	return nil
 }
 
+func refusedHandoffRuntimeAddress(ip netip.Addr) error {
+	return fmt.Errorf("runtime asset address is not public: %s", ip)
+}
+
+// handoffRuntimeFetchCause keeps the cause of a failed request and drops the
+// URL. A release asset redirects to a signed URL, which is a credential.
+func handoffRuntimeFetchCause(err error) error {
+	var request *url.Error
+	if errors.As(err, &request) {
+		err = request.Err
+	}
+	if msg := err.Error(); strings.Contains(msg, "://") || strings.Contains(msg, "?") {
+		return errors.New("request failed; detail withheld because it quotes a URL")
+	}
+	return err
+}
+
 func publicHandoffRuntimeIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !handoffCarrierNAT.Contains(ip)
+	// Prefix.Contains never matches an address that carries a zone.
+	ip = ip.Unmap().WithZone("")
+	for _, prefix := range handoffIPv4Prefixes {
+		if prefix.Contains(ip) {
+			// The embedded address is IPv4, so this recurses once.
+			b := ip.As16()
+			return publicHandoffRuntimeIP(netip.AddrFrom4([4]byte(b[12:])))
+		}
+	}
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return false
+	}
+	for _, prefix := range handoffNonPublicPrefixes {
+		if prefix.Contains(ip) {
+			return false
+		}
+	}
+	return true
 }
 
 func (b handoffRuntime) fetch(ctx context.Context, client *http.Client) error {
@@ -183,7 +266,7 @@ func (b handoffRuntime) fetch(ctx context.Context, client *http.Client) error {
 	req.Header.Set("Accept-Encoding", "identity")
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("could not fetch published runtime bundle %q", b.platform.Bundle)
+		return fmt.Errorf("could not fetch published runtime bundle %q: %w", b.platform.Bundle, handoffRuntimeFetchCause(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

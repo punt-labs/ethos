@@ -316,7 +316,8 @@ func (s *Store) list(skipMigrate bool) (*ListResult, error) {
 }
 
 // FindBy searches for an identity where the named field matches value.
-// Supported fields: "handle", "email", "github".
+// Supported fields: "handle", "email", "github". An email or GitHub handle
+// matches whatever its case; a handle matches exactly.
 // Returns nil, nil when no identity matches (not an error).
 // Returns an error for unsupported fields or store read failures.
 //
@@ -343,7 +344,7 @@ func (s *Store) FindBy(field, value string) (*Identity, error) {
 	}
 	var matches []*Identity
 	for _, id := range result.Identities {
-		if identityField(id, field) == value {
+		if SameFieldValue(field, identityField(id, field), value) {
 			matches = append(matches, id)
 		}
 	}
@@ -370,6 +371,16 @@ func identityField(id *Identity, field string) string {
 		return id.GitHub
 	}
 	return ""
+}
+
+// SameFieldValue compares two values of a searchable field: "handle", "email"
+// or "github". Email addresses and GitHub handles name the same account in any
+// case; a handle is a file name and is compared exactly.
+func SameFieldValue(field, a, b string) bool {
+	if field == "handle" {
+		return a == b
+	}
+	return strings.EqualFold(a, b)
 }
 
 // ambiguousError builds the operator-facing collision error. Handles

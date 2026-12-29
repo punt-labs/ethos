@@ -1,0 +1,44 @@
+mission_id: m-2026-12-29-006
+status: closed
+type: implement
+created_at: "2026-12-29T02:20:31Z"
+updated_at: "2026-12-29T02:40:07Z"
+closed_at: "2026-12-29T02:40:07Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-29T02:20:31Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2772
+write_set:
+    - cmd/ethos
+    - internal/vendor
+    - internal/identity
+    - internal/doctor
+    - docs/onboarding.md
+    - CHANGELOG.md
+success_criteria:
+    - Setup never removes an entry, ext list or seed from an existing .vendor.yaml (A)
+    - A manifest that cannot be read stops setup before any write (B)
+    - A .gitmodules entry for .punt-labs/ethos stops every write there, directory present or absent; an unreadable .gitmodules stops setup (C)
+    - Under repo-only the only identity taken from home is the developer's own (D)
+    - 'Every refusal precedes the first write: after a refused run the config and tree are byte-identical (E, K)'
+    - The already-owned refusal runs whenever the handle is absent from the repository, on the values to be copied (F)
+    - One exported case rule in internal/identity, called by setup, lookup, the collision check and both doctor checks (G)
+    - A second developer with an empty home succeeds when the repository holds the attributes (H)
+    - Items I, J, L, M, N, O of the review are done or reported with a reason
+    - Each fix has a test that failed first; go test for the four packages passes; no package's coverage drops; go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Second fix round for PL-2772 after three local reviews. Read .tmp/first-run/review2.md in the worktree <repo>/.claude/worktrees/first-run (branch fix/first-run). Owner''s rules: a repository carries its own minimal team configuration; extension files are never committed; no backwards-compatibility code.'
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-29-005

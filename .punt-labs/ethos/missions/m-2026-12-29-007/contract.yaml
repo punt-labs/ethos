@@ -1,0 +1,39 @@
+mission_id: m-2026-12-29-007
+status: closed
+type: implement
+created_at: "2026-12-29T02:48:29Z"
+updated_at: "2026-12-29T02:56:26Z"
+closed_at: "2026-12-29T02:56:26Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-29T02:48:29Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2772
+write_set:
+    - cmd/ethos
+    - internal/vendor
+    - docs/onboarding.md
+    - CHANGELOG.md
+success_criteria:
+    - The completeness check runs on the planned result before the first write; a gap in a file this run does not copy is a named warning and setup finishes
+    - Setup prints one warning line for each extension file the manifest lists and the repository lacks
+    - A stored identity whose email or GitHub handle differs from the answers given is named in the output
+    - The manifest merge test populates every Manifest field and compares whole structs; deleting any one union line fails it
+    - The comment, onboarding and CHANGELOG sentences say exactly which refusals precede the first write and that an I/O failure during the copy is completed by a re-run
+    - legacySubmoduleURL and mergeRepoConfig, which only tests call, are deleted
+    - Each behaviour change has a test that failed first; go test for cmd/ethos and internal/vendor passes; coverage does not drop; go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Third and last fix round for PL-2772. Worktree <repo>/.claude/worktrees/first-run, branch fix/first-run. The worker's brief carries the findings.
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-29-006

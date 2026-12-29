@@ -1,0 +1,30 @@
+results:
+    - mission: m-2026-12-28-067
+      round: 1
+      created_at: "2026-12-29T03:34:51Z"
+      author: claude
+      verdict: pass
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: nice -n 10 make check at 77838ff7, exit 0
+          status: pass
+        - name: drive.py, four scenarios from an empty repository, built binary
+          status: pass
+        - name: drive2.py, seven scenarios from the reviews, built binary at 77838ff7
+          status: pass
+        - name: refused runs (repo-only --bundle; manifest version 99) leave the repository digest unchanged
+          status: pass
+      prose: |
+        Leader's demo at 77838ff7 with a binary built from that commit, scratch
+        homes and repositories under .tmp/first-run-fix/. Setup from an empty
+        repository commits no extension file, keeps a configured team, and a clone
+        with the home deleted passes whoami and doctor. From the reviews: an
+        existing .vendor.yaml keeps its entries; a .gitmodules entry with no
+        directory gets nothing written; repo-only --bundle with a home bundle and a
+        version 99 manifest both exit 1 with the same repository digest before and
+        after; a second developer with an empty home resolves as bob, layered and
+        repo-only; gaps outside what setup copies print a warning and exit 0.
+        Three local reviewers read the branch twice; rounds two and three of fixes
+        (missions m-2026-12-29-006 to 008) answer their findings. The third round
+        was not reviewed again by them.

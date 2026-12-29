@@ -1,0 +1,37 @@
+results:
+    - mission: m-2026-12-29-004
+      round: 1
+      created_at: "2026-12-29T01:17:37Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: internal/vendor/manifest.go
+          added: 3
+          removed: 6
+        - path: internal/vendor/options_test.go
+          added: 132
+          removed: 0
+      evidence:
+        - name: go test -count=1 -cover ./internal/vendor/ (86.6 percent)
+          status: pass
+        - name: go vet ./internal/vendor/
+          status: pass
+        - name: go test -count=1 -run Setup ./cmd/ethos/
+          status: pass
+        - name: TestSkipExt fails with SkipExt disabled (skip_plan, skip_apply)
+          status: pass
+        - name: TestKeepManifest fails with KeepManifest disabled (unchanged_set_is_left_alone)
+          status: pass
+        - name: TestKeepManifest fails with the manifest comparison forced true (changed_set)
+          status: pass
+      prose: |
+        Coverage for internal/vendor rose from 84.5 to 86.6 percent (merge base 85.7).
+        New tests cover SkipExt and KeepManifest. In manifestCurrent, the unreachable
+        marshal-error branch was folded into the return expression.
+        Failing output with the code disabled:
+        SkipExt: "refusing to vendor credential-named extension keys into git-tracked
+        space: bwk quarry/api_token".
+        KeepManifest: expected generated_at 2001-02-03T04:05:06Z, got the time of the run.
+        Comparison forced true: the changed set still contained the backdated stamp.
+        make check was not run; the leader runs the gate.

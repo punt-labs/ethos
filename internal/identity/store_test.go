@@ -485,3 +485,56 @@ func TestStore_FilePermissions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o700), dirInfo.Mode().Perm())
 }
+
+func TestStore_FindByIgnoresCase(t *testing.T) {
+	s := testStore(t)
+	require.NoError(t, s.Save(&Identity{
+		Name: "Jane Doe", Handle: "jane", Kind: "human",
+		Email: "jane@example.com", GitHub: "jane-gh",
+	}))
+
+	tests := []struct {
+		name  string
+		field string
+		value string
+		want  bool
+	}{
+		{name: "email", field: "email", value: "Jane@Example.com", want: true},
+		{name: "github", field: "github", value: "Jane-GH", want: true},
+		{name: "handle stays exact", field: "handle", value: "Jane"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id, err := s.FindBy(tt.field, tt.value)
+			require.NoError(t, err)
+			if !tt.want {
+				assert.Nil(t, id)
+				return
+			}
+			require.NotNil(t, id)
+			assert.Equal(t, "jane", id.Handle)
+		})
+	}
+}
+
+func TestStore_FindByAmbiguousIgnoringCase(t *testing.T) {
+	s := testStore(t)
+	require.NoError(t, s.Save(&Identity{
+		Name: "Zoe Washburne", Handle: "zoe", Kind: "human",
+		Email: "Crew@Serenity.ship", GitHub: "Shared-GH",
+	}))
+	require.NoError(t, s.Save(&Identity{
+		Name: "Mal Reynolds", Handle: "mal", Kind: "human",
+		Email: "crew@serenity.ship", GitHub: "shared-gh",
+	}))
+
+	for field, value := range map[string]string{"email": "crew@serenity.ship", "github": "shared-gh"} {
+		t.Run(field, func(t *testing.T) {
+			id, err := s.FindBy(field, value)
+			require.Error(t, err, "an ambiguous match must not resolve")
+			assert.Nil(t, id)
+			assert.Contains(t, err.Error(), "ambiguous identity: 2 matches")
+			assert.Contains(t, err.Error(), "mal, zoe")
+		})
+	}
+}
