@@ -137,30 +137,33 @@ func handoffRuntimeHTTPClient() *http.Client {
 // 2544) is absent on purpose: some local proxies answer DNS from it. So are
 // the documentation ranges (RFC 5737, 3849, 9637): they are not routed, so
 // they reach no private or translated host.
+//
+// NOSONAR on each range, here and in handoffIPv4Prefixes: go:S1313 reads a
+// range fixed by an RFC as the address of a host that could move.
 var handoffNonPublicPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),      // RFC 791: this network
-	netip.MustParsePrefix("100.64.0.0/10"),  // RFC 6598: carrier-grade NAT
-	netip.MustParsePrefix("192.0.0.0/24"),   // RFC 6890: IETF protocol assignments
-	netip.MustParsePrefix("192.88.99.0/24"), // RFC 7526: 6to4 relay anycast, deprecated
-	netip.MustParsePrefix("240.0.0.0/4"),    // RFC 1112: reserved
-	netip.MustParsePrefix("::/96"),          // RFC 4291: IPv4-compatible, deprecated
+	netip.MustParsePrefix("0.0.0.0/8"),      // RFC 791: this network NOSONAR
+	netip.MustParsePrefix("100.64.0.0/10"),  // RFC 6598: carrier-grade NAT NOSONAR
+	netip.MustParsePrefix("192.0.0.0/24"),   // RFC 6890: IETF protocol assignments NOSONAR
+	netip.MustParsePrefix("192.88.99.0/24"), // RFC 7526: 6to4 relay anycast, deprecated NOSONAR
+	netip.MustParsePrefix("240.0.0.0/4"),    // RFC 1112: reserved NOSONAR
+	netip.MustParsePrefix("::/96"),          // RFC 4291: IPv4-compatible, deprecated NOSONAR
 	// The /96 of this range in handoffIPv4Prefixes is judged first. Other
 	// layouts put the IPv4 address elsewhere, so the rest is refused.
-	netip.MustParsePrefix("64:ff9b:1::/48"), // RFC 8215: NAT64 local use
-	netip.MustParsePrefix("100::/64"),       // RFC 6666: discard only
-	netip.MustParsePrefix("2001::/32"),      // RFC 4380: Teredo
-	netip.MustParsePrefix("2002::/16"),      // RFC 3056: 6to4
-	netip.MustParsePrefix("5f00::/16"),      // RFC 9602: SRv6 SIDs
-	netip.MustParsePrefix("fec0::/10"),      // RFC 3879: site-local, deprecated
+	netip.MustParsePrefix("64:ff9b:1::/48"), // RFC 8215: NAT64 local use NOSONAR
+	netip.MustParsePrefix("100::/64"),       // RFC 6666: discard only NOSONAR
+	netip.MustParsePrefix("2001::/32"),      // RFC 4380: Teredo NOSONAR
+	netip.MustParsePrefix("2002::/16"),      // RFC 3056: 6to4 NOSONAR
+	netip.MustParsePrefix("5f00::/16"),      // RFC 9602: SRv6 SIDs NOSONAR
+	netip.MustParsePrefix("fec0::/10"),      // RFC 3879: site-local, deprecated NOSONAR
 }
 
 // handoffIPv4Prefixes are the ranges whose addresses stand for the IPv4
 // address in their last 32 bits. An IPv6-only network with DNS64 reaches an
 // IPv4-only host through them, so the IPv4 address decides.
 var handoffIPv4Prefixes = []netip.Prefix{
-	netip.MustParsePrefix("64:ff9b::/96"),    // RFC 6052: NAT64 well-known prefix
-	netip.MustParsePrefix("64:ff9b:1::/96"),  // RFC 8215: NAT64 local use, /96 layout only
-	netip.MustParsePrefix("::ffff:0:0:0/96"), // RFC 2765: SIIT IPv4-translated
+	netip.MustParsePrefix("64:ff9b::/96"),    // RFC 6052: NAT64 well-known prefix NOSONAR
+	netip.MustParsePrefix("64:ff9b:1::/96"),  // RFC 8215: NAT64 local use, /96 layout only NOSONAR
+	netip.MustParsePrefix("::ffff:0:0:0/96"), // RFC 2765: SIIT IPv4-translated NOSONAR
 }
 
 func checkHandoffRuntimeAddress(_, address string, _ syscall.RawConn) error {
