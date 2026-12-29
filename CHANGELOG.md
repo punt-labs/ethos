@@ -155,11 +155,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A session's claimed mission no longer follows it into other repositories.
-  A repository that holds no contract for the mission gets no `Mission` or
-  `Delegation` commit trailer and no mission ID on its audit lines, and
-  `ethos mission create` there no longer warns that the mission was not found.
-  (PL-2774)
+- A session's mission no longer follows it into a repository that holds no
+  contract for that mission. Commits there get no `Mission` or `Delegation`
+  trailer. Audit lines there name no mission. `ethos mission create` there no
+  longer warns that the mission was not found. Agent spawns there are no
+  longer denied or recorded under the mission. (PL-2774)
+- `ethos mission claim` now fails in a repository that does not hold the
+  mission. A mission created outside any repository can be claimed only from
+  outside one. (PL-2774)
+- A `MISSION_ID` set in the environment still applies in every repository.
+  Commits get its trailers, and Agent spawns are bound to it. (PL-2774)
+- Audit lines written before this fix can still make the storage upgrade copy
+  another repository's mission into this one. Delete the copied
+  `.punt-labs/ethos/missions/<id>` directory to undo the copy. (PL-2774)
 - The storage upgrade no longer loses credentials when a repository overlay
   exists in both its old and new location. Keys only the old copy holds are
   copied into the new one (whose values win a shared key) before the old copy

@@ -426,6 +426,11 @@ is `--session` > `ETHOS_SESSION` > the Claude process-tree walk; outside a
 session, `iam` and `mission claim` fail with an error naming
 `ethos session start`.
 
+`mission claim` works in a repository that holds the mission's contract, and
+in its subdirectories and linked worktrees. In any other repository it fails
+and names the mission and the repository. A claim made in one repository does
+not apply to commits, audit lines or agent spawns in another.
+
 The canonical store root **S** resolves through Git's common directory;
 the invoking checkout **C** is separate. Missions share
 `S/.punt-labs/ethos/`. DES-079 requires all repository-local live streams,
