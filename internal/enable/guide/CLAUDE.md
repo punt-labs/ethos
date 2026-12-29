@@ -87,7 +87,8 @@ To start a run:
    (`stage_workers`, `stage_evaluators`), the shared `context` (files to read
    first, rules), the `ticket`, and the time box (`budget_minutes`).
 3. Spawn a stage's worker when every stage it depends on has passed (closed
-   with a pass) and that work is merged into the unit's branch. Start
+   with a pass, or was replaced by a mission that did) and that work is
+   merged into the unit's branch. Start
    does not bind a spawn to a mission (`mission` dispatch does), so run
    `ethos mission claim <stage-mission-id>` just before each stage's spawn;
    the next agent spawn is then recorded under that mission.
@@ -99,9 +100,10 @@ whose `document` stages both claim `CHANGELOG.md` overlap, and the second is
 refused: give each run's document stage its own files, or run them in turn.
 
 To change one stage's contract before its worker starts, abandon that
-stage's mission and dispatch a replacement with the run's `pipeline` id and
-the same `depends_on`. Dispatch a mission outside a pipeline only for
-one-step work.
+stage's mission and dispatch a replacement with the run's `pipeline` id,
+the same `depends_on`, and `replaces` set to the abandoned mission. Without
+`replaces` the later stages stay blocked. Dispatch a mission outside a
+pipeline only for one-step work.
 
 ## Delegation (missions)
 
