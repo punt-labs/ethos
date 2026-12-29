@@ -94,6 +94,26 @@ func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
 	assert.NotZero(t, reviews, "no review stage found")
 }
 
+// A stage that ended without a pass is replaced, not reopened, so a stage
+// that stops on its predecessor's verdict accepts the replacement's pass.
+func TestShippedStagesAcceptAReplacement(t *testing.T) {
+	const check = "First check with ethos mission show that the mission this one depends on " +
+		"closed with a pass, or was replaced by a mission that did; if not, stop."
+	var checks int
+	for name := range shippedPipelines {
+		stages, order := stagesOf(t, name)
+		for _, id := range order[1:] {
+			checks++
+			assert.Contains(t, stages[id].Context, check, "%s %s", name, id)
+		}
+		data, err := sidecar.Pipelines.ReadFile("pipelines/" + name + ".yaml")
+		require.NoError(t, err)
+		assert.Equal(t, strings.Count(string(data), check), strings.Count(string(data), "closed with a pass"),
+			"%s: a stop on the predecessor's verdict that refuses a replacement", name)
+	}
+	assert.NotZero(t, checks)
+}
+
 // An upgrade removes the retired templates and types an earlier seed wrote,
 // and nothing the user wrote or edited.
 func TestSeedRetiresTemplatesAndTypes(t *testing.T) {
