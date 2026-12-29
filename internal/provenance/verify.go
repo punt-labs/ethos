@@ -15,6 +15,9 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/mission"
 )
 
+// recordRoot holds every record a manifest may list.
+const recordRoot = ".punt-labs/ethos/"
+
 type Verification struct {
 	Commit    string   `json:"commit"`
 	Manifests []string `json:"manifests"`
@@ -25,9 +28,10 @@ type Verification struct {
 // as git diff --cached does without an explicit revision. Historical manifests
 // are not reverified against today's mutable mission records.
 //
-// While a merge is in progress, a manifest the index takes unchanged from
-// MERGE_HEAD is not selected: the merged branch already accepted it, and later
-// commits there may have changed the sources it names.
+// While a merge is in progress, a manifest is not selected when the manifest,
+// every record it lists and every summary row it names match MERGE_HEAD: the
+// merged branch already accepted them. Sources are not compared, because later
+// commits there may have changed the files the manifest names.
 func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
 	names, err := r.stagedProvenance(ctx, "--diff-filter=AMT")
 	if err != nil {
@@ -40,40 +44,101 @@ func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
 	if err != nil || !merging {
 		return names, err
 	}
-	differs, err := r.stagedProvenance(ctx, "MERGE_HEAD")
+	return r.unmerged(ctx, "MERGE_HEAD", names)
+}
+
+// unmerged returns the named manifests whose claims differ from the merged
+// commit's.
+func (r Repository) unmerged(ctx context.Context, merged string, names []string) ([]string, error) {
+	paths, err := r.stagedPaths(ctx, merged, recordRoot)
 	if err != nil {
-		return nil, fmt.Errorf("comparing staged provenance manifests with MERGE_HEAD: %w", err)
+		return nil, fmt.Errorf("comparing staged records with MERGE_HEAD: %w", err)
 	}
-	own := map[string]bool{}
-	for _, name := range differs {
-		own[name] = true
+	differs := map[string]bool{}
+	for _, p := range paths {
+		differs[p] = true
 	}
 	var selected []string
 	for _, name := range names {
-		if own[name] {
+		same := !differs[name]
+		if same {
+			if same, err = r.sameClaims(ctx, merged, name, differs); err != nil {
+				return nil, fmt.Errorf("comparing %s with MERGE_HEAD: %w", name, err)
+			}
+		}
+		if !same {
 			selected = append(selected, name)
 		}
 	}
 	return selected, nil
 }
 
+// sameClaims reports whether the records and summary rows the staged manifest
+// names match the merged commit's. Both branches add rows to the summary file,
+// so the named rows are compared, not the file.
+func (r Repository) sameClaims(ctx context.Context, merged, name string, differs map[string]bool) (bool, error) {
+	m, err := r.LoadManifest(ctx, ":", name)
+	if err != nil {
+		return false, err
+	}
+	for _, record := range m.Records {
+		if differs[record.Path] {
+			return false, nil
+		}
+	}
+	if len(m.Summaries) == 0 || !differs[SummaryPath] {
+		return true, nil
+	}
+	index, err := r.optionalIndex(ctx, SummaryPath)
+	if err != nil {
+		return false, err
+	}
+	commit, err := r.optionalCommit(ctx, merged, SummaryPath)
+	if err != nil {
+		return false, err
+	}
+	staged, _, err := SummaryRows(index.data)
+	if err != nil {
+		return false, err
+	}
+	theirs, _, err := SummaryRows(commit.data)
+	if err != nil {
+		return false, err
+	}
+	for _, row := range m.Summaries {
+		if !bytes.Equal(staged[row.Mission], theirs[row.Mission]) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // stagedProvenance lists the provenance paths git diff --cached reports with
-// the given selector: a diff filter against HEAD, or another commit.
-func (r Repository) stagedProvenance(ctx context.Context, selector string) ([]string, error) {
-	out, err := r.git(ctx, "diff", "--cached", "--name-only", "--no-renames", "-z", selector, "--", Directory)
-	if err != nil || len(out) == 0 {
+// the given diff filter against HEAD.
+func (r Repository) stagedProvenance(ctx context.Context, filter string) ([]string, error) {
+	names, err := r.stagedPaths(ctx, filter, Directory)
+	if err != nil {
 		return nil, err
 	}
-	if out[len(out)-1] != 0 {
-		return nil, fmt.Errorf("malformed staged provenance path list")
-	}
-	names := strings.Split(string(out[:len(out)-1]), "\x00")
 	for _, name := range names {
 		if !strings.HasPrefix(name, Directory) || !safePath(name) {
 			return nil, fmt.Errorf("invalid staged provenance path %q", name)
 		}
 	}
 	return names, nil
+}
+
+// stagedPaths lists the paths under dir that git diff --cached reports with the
+// given selector: a diff filter against HEAD, or another commit.
+func (r Repository) stagedPaths(ctx context.Context, selector, dir string) ([]string, error) {
+	out, err := r.git(ctx, "diff", "--cached", "--name-only", "--no-renames", "-z", selector, "--", dir)
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	if out[len(out)-1] != 0 {
+		return nil, fmt.Errorf("malformed staged path list")
+	}
+	return strings.Split(string(out[:len(out)-1]), "\x00"), nil
 }
 
 // merging reports whether the checkout has a merge to conclude.

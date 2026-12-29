@@ -121,6 +121,16 @@ func TestHookPreCommitMergeRefusesAlteredMergedManifest(t *testing.T) {
 	assert.Contains(t, stderr, "manifest content hash mismatch")
 }
 
+func TestHookPreCommitMergeRefusesAlteredMergedRecord(t *testing.T) {
+	se, _ := stoppedMergeCLI(t)
+	name := ".punt-labs/ethos/missions/m-2026-11-04-001/contract.yaml"
+	writeFileCLI(t, se, name, "altered in the resolution\n")
+	publicationGitCLI(t, se, "add", name)
+	stderr, err := commitCLI(se)
+	require.Error(t, err)
+	assert.Contains(t, stderr, "required record altered: "+name)
+}
+
 func TestHookPreCommitRefusesStaleOwnManifest(t *testing.T) {
 	se, base, id := publicationFixtureCLI(t)
 	stdout, stderr, exit := runCLI(t, se, "mission", "publish", id, "--base", base, "--json")
