@@ -75,3 +75,49 @@ func TestSetup_CredentialInHomeExtensionDoesNotStopSetup(t *testing.T) {
 	stderr, err := runSetupAs(t, janeAnswers)
 	require.NoError(t, err, "stderr: %s", stderr)
 }
+
+func writeRepoYAML(t *testing.T, repo, body string) {
+	t.Helper()
+	writeSetupFile(t, filepath.Join(repo, ".punt-labs", "ethos.yaml"), body)
+}
+
+func readRepoYAML(t *testing.T, repo string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"))
+	require.NoError(t, err)
+	return string(data)
+}
+
+// A team: the user wrote is theirs. Without --bundle setup keeps it, whether
+// or not it can copy that team.
+func TestSetup_KeepsConfiguredTeam(t *testing.T) {
+	for _, tc := range []struct{ name, config string }{
+		{"with active bundle", "active_bundle: foundation\nteam: engineering\n"},
+		{"without active bundle", "team: engineering\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, repo := setupTestEnv(t)
+			writeRepoYAML(t, repo, tc.config)
+
+			stderr, err := runSetupAs(t, janeAnswers)
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			assert.Contains(t, readRepoYAML(t, repo), "team: engineering")
+			assert.Contains(t, stderr, `team "engineering"`)
+			assert.Contains(t, stderr, "--bundle")
+			assert.FileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "identities", "jane.yaml"))
+			assert.NoFileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "teams", "foundation.yaml"))
+		})
+	}
+}
+
+func TestSetup_BundleFlagSaysWhichTeamItReplaced(t *testing.T) {
+	_, repo := setupTestEnv(t)
+	writeRepoYAML(t, repo, "team: engineering\n")
+
+	stderr, err := runSetupAs(t, janeAnswers, "--bundle", "foundation")
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	assert.Contains(t, readRepoYAML(t, repo), "team: foundation")
+	assert.Contains(t, stderr, `replaced: team "engineering" with "foundation"`)
+}

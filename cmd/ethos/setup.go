@@ -40,8 +40,8 @@ Setup reads starter content from the global directories and copies the
 team, its identities and their attributes into .punt-labs/ethos/. Commit
 that directory, email addresses included: a clone then resolves on its own.
 With --solo it copies the two identities only. Extension files stay in
-the home directory. Running setup again keeps
-the team the repository already holds unless --bundle names another.`,
+the home directory. Setup never replaces the team the repository config
+names unless you pass --bundle.`,
 	GroupID:      "admin",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
@@ -171,20 +171,28 @@ func runSetup(cmd *cobra.Command) error {
 		return fmt.Errorf("setup: no email — set git user.email or pass email: in --file")
 	}
 
-	// A repository that holds its configured team is already set up: setup
-	// keeps that team unless --bundle names another. Without the flag, an
-	// active bundle, set by "ethos team activate", is otherwise the choice.
+	// A configured team is the user's: only --bundle replaces it. Setup copies
+	// it from the repository or from the bundle of the same name. With neither,
+	// setup copies the identities alone. With no team configured, an active
+	// bundle, set by "ethos team activate", is the choice.
 	ethosRoot := ""
 	if storeRoot != "" {
 		ethosRoot = filepath.Join(storeRoot, ".punt-labs", "ethos")
 	}
 	hasTeam := false
 	if !cfg.Solo && repoRoot != "" {
-		chosen := cmd.Flags().Changed("bundle")
-		if t := privateConfig.Team; t != "" && (!chosen || t == cfg.Bundle) && team.NewStore(ethosRoot).Exists(t) {
+		switch t := privateConfig.Team; {
+		case cmd.Flags().Changed("bundle"):
+			hasTeam = t == cfg.Bundle && team.NewStore(ethosRoot).Exists(t)
+		case t != "" && team.NewStore(ethosRoot).Exists(t):
 			cfg.Bundle, hasTeam = t, true
-		} else if current := privateConfig.ActiveBundle; current != "" && !chosen {
-			cfg.Bundle = current
+		case t != "" && bundleRootByName(storeRoot, defaultGlobalRoot(), t) != "":
+			cfg.Bundle = t
+		case t != "":
+			fmt.Fprintf(errw, "ethos: warning: team %q in .punt-labs/ethos.yaml is not in the repository and no bundle has that name; keeping it and copying the identities only — run \"ethos setup --bundle <name>\" to replace it\n", t)
+			cfg.Solo = true
+		case privateConfig.ActiveBundle != "":
+			cfg.Bundle = privateConfig.ActiveBundle
 		}
 	}
 
@@ -370,9 +378,12 @@ func runSetup(cmd *cobra.Command) error {
 		fmt.Fprintf(errw, "skipped: team %q already in the repository (use --bundle to switch)\n", cfg.Bundle)
 		result.Skipped = append(result.Skipped, "bundle")
 	}
-	if privateConfig.Team != cfg.Bundle {
+	if old := privateConfig.Team; old != cfg.Bundle {
 		if err := setConfigKey(storeRoot, "team", cfg.Bundle); err != nil {
 			return fmt.Errorf("setup: setting team: %w", err)
+		}
+		if old != "" {
+			fmt.Fprintf(errw, "replaced: team %q with %q\n", old, cfg.Bundle)
 		}
 		privateConfig.Team = cfg.Bundle
 	}
