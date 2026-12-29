@@ -141,12 +141,9 @@ func manifestCurrent(root string, m *Manifest) bool {
 	}
 	same := *m
 	same.GeneratedAt = old.GeneratedAt
-	want, err := yaml.Marshal(&same)
-	if err != nil {
-		return false
-	}
-	have, err := yaml.Marshal(old)
-	return err == nil && bytes.Equal(want, have)
+	want, wantErr := yaml.Marshal(&same)
+	have, haveErr := yaml.Marshal(old)
+	return wantErr == nil && haveErr == nil && bytes.Equal(want, have)
 }
 
 // writeManifest serializes the manifest into the vendored set, with a
