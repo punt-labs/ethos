@@ -178,27 +178,31 @@ any point.
 
 ## Contract Fields
 
-Two fields on `Contract` support pipeline tracking (defined in
-`docs/mission-archetypes.md`, repeated here for completeness):
+Three fields on `Contract` support pipeline tracking (the first two are
+also described in `docs/mission-archetypes.md`):
 
 ```go
 // Pipeline is an optional identifier grouping related missions
 // into a sequence. All missions in a pipeline share the same
-// pipeline value. Format is free-form (the leader picks it).
+// pipeline value.
 Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
 
-// DependsOn is an optional list of mission IDs that must reach
-// terminal status before this mission's worker should begin.
-// Advisory -- the store does not block Create on dependency
-// status. The leader or daemon enforces ordering.
+// DependsOn is an optional list of mission IDs that must close with
+// a pass, or be replaced by a mission that did, before this mission
+// can take a result or close.
 DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty"`
+
+// Replaces names a mission of the same pipeline run that ended
+// without a pass and that this one stands in for.
+Replaces string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
 ```
 
-`Pipeline` is a grouping key. `DependsOn` is an ordering hint. The
-store validates both fields syntactically (control characters,
-mission ID format for `depends_on` entries) but does not enforce
-ordering at create time. The leader may pre-create the full pipeline
-and block stages at execution time.
+`Pipeline` is a grouping key. The store enforces `DependsOn` when a
+result is submitted and when a mission is closed: each refuses while a
+dependency has not closed with a pass and no replacement has. It does not
+block create, so `pipeline start` creates every stage up front. A
+contract that lists the mission it replaces in its own `depends_on` is
+refused.
 
 ## Pipeline Lifecycle
 
@@ -249,32 +253,43 @@ mission close events and triggers the next stage's worker.
 
 ## Error Handling
 
-Failure at any stage halts the pipeline at that stage. The leader
-decides the recovery path.
+A stage that does not close with a pass halts the pipeline at that stage:
+no later stage that depends on it can take a result or close. The one
+recovery is a replacement. End the stage, then dispatch a mission with the
+run's `pipeline`, the same `depends_on` and `replaces` set to the ended
+stage.
+
+```bash
+ethos mission close <stage-id> --status failed   # or: mission abandon <stage-id> --reason <text>
+ethos mission dispatch --pipeline <pipeline-id> --replaces <stage-id> \
+  --depends-on <predecessor-id> --worker <h> --evaluator <h> \
+  --write-set <paths> --criteria <text>
+```
+
+`mission show` of the ended stage prints `Replaced by:` with each
+replacement's state.
 
 ### Stage Failure Modes
 
 | Failure | Pipeline effect | Recovery |
 |---------|----------------|----------|
-| `verdict: fail` | Stage stays open or moves to `failed` | Leader re-runs the stage (new round or new mission) |
-| `verdict: escalate` | Stage moves to `escalated` | Leader intervenes, then re-runs or skips |
-| Budget exhausted | Stage cannot advance | Leader closes as `failed` or increases budget |
-| Evaluator rejects | Stage stays at current round | Worker revises; leader may reassign |
+| `verdict: fail` | Stage is open until closed, then `failed` | Another round while the budget lasts, else close and replace |
+| `verdict: escalate` | Stage is open until closed, then `escalated` | Leader intervenes, then closes and replaces |
+| Budget exhausted | Stage cannot advance | Close as `failed` and replace |
+| Evaluator rejects | Stage stays at current round | Worker revises in the next round |
 
-### Pipeline Status Derivation
+### Pipeline Status
 
-A pipeline's status is derived from its stages, not stored
-separately:
+A pipeline's status is not stored. Read it from its stages:
 
 | Condition | Pipeline status |
 |-----------|----------------|
-| All stages `closed` | Complete |
-| Any stage `failed` or `escalated` | Blocked (at that stage) |
-| Any stage `open`, none failed | In progress |
-| All stages not yet created | Pending |
+| Every stage, or its replacement, closed with a pass | Complete |
+| A stage ended without a pass and has no replacement | Blocked (at that stage) |
+| A stage or replacement is open, and none is blocked | In progress |
 
 ```bash
-# See pipeline status at a glance
+# List the stages and their status
 ethos mission list --pipeline design-2026-04-12-a3f901
 ```
 
@@ -288,8 +303,8 @@ Pipeline: design-2026-04-12-a3f901  (in progress)
 ### No Automatic Retry
 
 Pipelines do not retry failed stages automatically. The leader must
-make an explicit decision: retry the stage, skip it, or abort the
-pipeline. Automatic retry hides failures.
+decide: replace the stage or stop the pipeline. Automatic retry hides
+failures.
 
 ## Pipeline Events in Mission Logs
 
@@ -464,10 +479,9 @@ ethos pipeline start diagnose \
    orchestrator is the shell.
 
 3. **Stages are independent missions.** Each stage has its own
-   mission ID, write set, evaluator, budget, and result. A stage
-   can be re-run, skipped, or replaced without affecting the
-   pipeline declaration. The pipeline groups them; it does not own
-   them.
+   mission ID, write set, evaluator, budget, and result. An ended
+   stage can be replaced without affecting the pipeline
+   declaration. The pipeline groups them; it does not own them.
 
 4. **The result artifact is the pipe.** No new inter-stage data
    format. The existing `Result` type (DES-036) carries
@@ -475,11 +489,10 @@ ethos pipeline start diagnose \
    leader extracts what the next stage needs and populates its
    `inputs`.
 
-5. **Dependencies are advisory.** `depends_on` tells the leader
-   (and readers) the intended ordering. The store does not enforce
-   it -- a leader may create all stages upfront and block execution
-   at orchestration time. This matches the existing `depends_on`
-   semantics from `docs/mission-archetypes.md`.
+5. **Dependencies are enforced at result and close.** A stage takes
+   no result and does not close until each mission in its `depends_on`
+   has closed with a pass, or has been replaced by one that did. The
+   leader may create all stages up front.
 
 6. **No implicit wiring.** The leader explicitly reads stage N's
    result and populates stage N+1's inputs. There is no runtime
@@ -492,17 +505,16 @@ ethos pipeline start diagnose \
 | Primitive | Interaction |
 |-----------|-------------|
 | Archetypes (mission-archetypes.md) | Each stage declares an archetype; archetype validation applies per-stage |
-| DES-031 (contract) | Pipeline adds `pipeline` and `depends_on` fields; base validation unchanged |
+| DES-031 (contract) | Pipeline adds `pipeline`, `depends_on` and `replaces` fields |
 | DES-032 (conflict) | Write-set conflict check is cross-pipeline: stages in different pipelines can conflict on the same file |
 | DES-036 (result artifacts) | Results are the inter-stage data channel; no schema change |
 | DES-037 (event log) | Pipeline and stage name appear in event details |
 | `mission list` | `--pipeline` filter returns all missions in a pipeline |
-| `mission show` | `Pipeline:` and `Depends on:` lines appear when non-empty |
+| `mission show` | `Pipeline:`, `Depends on:`, `Replaces:` and `Replaced by:` lines appear when non-empty |
 
 ## What This Is Not
 
-- **Not a DAG executor.** Pipelines are linear sequences with
-  advisory dependencies. Fan-out (stage N feeds stages N+1a and
+- **Not a DAG executor.** Pipelines are linear sequences. Fan-out (stage N feeds stages N+1a and
   N+1b in parallel) is a future extension, not in this design.
 
 - **Not a workflow engine.** No conditionals, no loops, no

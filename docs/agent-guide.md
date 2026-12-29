@@ -880,7 +880,9 @@ ethos mission list --pipeline <id>    # Pipeline missions in stage order
 ```
 
 `show` prints `Pipeline`, `Depends on` and `Replaces` when the contract
-sets them.
+sets them. For a stage that ended without a pass it prints `Replaced by`
+with each replacement's status and verdict, or why the search was
+incomplete (`replaced_by` and `replaced_by_error` in JSON).
 
 Via MCP:
 
