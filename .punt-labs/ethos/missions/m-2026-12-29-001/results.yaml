@@ -1,0 +1,57 @@
+results:
+    - mission: m-2026-12-29-001
+      round: 1
+      created_at: "2026-12-29T00:29:59Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: CHANGELOG.md
+          added: 6
+          removed: 0
+        - path: cmd/ethos/setup.go
+          added: 170
+          removed: 50
+        - path: cmd/ethos/setup_repocopy_test.go
+          added: 277
+          removed: 0
+        - path: docs/ETHOS-ROADMAP.md
+          added: 1
+          removed: 1
+        - path: docs/agent-guide.md
+          added: 4
+          removed: 1
+        - path: docs/onboarding.md
+          added: 25
+          removed: 18
+        - path: docs/smoke-test.md
+          added: 3
+          removed: 3
+        - path: internal/vendor/closure.go
+          added: 6
+          removed: 4
+        - path: internal/vendor/manifest.go
+          added: 18
+          removed: 0
+        - path: internal/vendor/vendor.go
+          added: 6
+          removed: 2
+      evidence:
+        - name: new setup tests failed before their fixes
+          status: pass
+        - name: go test -count=1 ./cmd/ethos/ ./internal/vendor/
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: markdownlint-cli2 on the five changed Markdown files
+          status: pass
+        - name: built binary, four scenarios in scratch repositories
+          status: pass
+      prose: |
+        M1, M2, M3, S1 to S5 and differences (b) and (e) are fixed. Choices to check:
+        a configured team that is neither in the repository nor a bundle name is kept
+        and only the identities are copied, with a warning. Under repo-only the one
+        thing taken from the home is the identity setup names that the repository
+        lacks, and only when the repository has every attribute it references.
+        Outside the write set, not edited: internal/identity Store.FindBy compares
+        email and github case-sensitively (store.go:346), so resolution does too.

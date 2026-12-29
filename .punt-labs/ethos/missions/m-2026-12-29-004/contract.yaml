@@ -1,0 +1,33 @@
+mission_id: m-2026-12-29-004
+status: closed
+type: implement
+created_at: "2026-12-29T01:16:27Z"
+updated_at: "2026-12-29T01:17:44Z"
+closed_at: "2026-12-29T01:17:44Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T01:16:27Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2772
+write_set:
+    - internal/vendor
+success_criteria:
+    - internal/vendor has its own tests for the options added on this branch (the one that skips extension files and KeepManifest), each asserting behaviour and each failing when its option's code is disabled
+    - Any new statement on this branch that no test can reach is removed
+    - go test -cover ./internal/vendor/ reports at least 85.7%
+    - go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'make check on fix/first-run fails only on coverage: internal/vendor 84.5% against merge base 85.7%. Worktree <repo>/.claude/worktrees/first-run.'
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-29-003
