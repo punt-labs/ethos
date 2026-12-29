@@ -15,8 +15,9 @@ const topicRow = `{"id":"m-2026-11-04-090"}` + "\n"
 
 // stoppedMergeTest stops a merge of a branch whose publication is stale into a
 // branch that added its own summary row, with the rows of both sides staged. It
-// returns the manifest path and the merged summary.
-func stoppedMergeTest(t *testing.T) (Repository, string, []byte) {
+// returns the manifest path and the merged summary. The branch commits the own
+// files before the merge.
+func stoppedMergeTest(t *testing.T, own ...string) (Repository, string, []byte) {
 	t.Helper()
 	p, base := repositoryTest(t)
 	r := p.Repository
@@ -32,6 +33,10 @@ func stoppedMergeTest(t *testing.T) (Repository, string, []byte) {
 	gitTest(t, r, "checkout", "-b", "topic", base)
 	writeTest(t, r.Root, SummaryPath, []byte(topicRow))
 	gitTest(t, r, "add", SummaryPath)
+	for _, name := range own {
+		writeTest(t, r.Root, name, []byte("this branch's record\n"))
+		gitTest(t, r, "add", name)
+	}
 	gitTest(t, r, "commit", "-m", "topic row")
 	_, err = r.git(t.Context(), "merge", "--no-ff", "--no-commit", "feature")
 	require.Error(t, err, "both sides added summary rows")
@@ -46,6 +51,38 @@ func TestProvenanceStagedManifestsDuringMerge(t *testing.T) {
 	names, err := r.StagedManifests(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, names, "manifest, records and rows all match the merged commit")
+}
+
+// A blame record the merged manifest does not list is checked when it differs
+// from both sides of the merge.
+func TestProvenanceStagedManifestsUnlistedRecordDuringMerge(t *testing.T) {
+	name := pairPath(Association{missionA, "d-new"})
+	for _, tc := range []struct {
+		name    string
+		own     []string
+		resolve string
+		refused bool
+	}{
+		{name: "delegation record added in the resolution", resolve: "added\n", refused: true},
+		{name: "record the branch committed before the merge", own: []string{name}},
+		{name: "committed record changed in the resolution", own: []string{name}, resolve: "changed\n", refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, manifest, _ := stoppedMergeTest(t, tc.own...)
+			if tc.resolve != "" {
+				writeTest(t, r.Root, name, []byte(tc.resolve))
+				gitTest(t, r, "add", name)
+			}
+			names, err := r.StagedManifests(t.Context())
+			require.NoError(t, err)
+			if !tc.refused {
+				assert.Empty(t, names)
+				return
+			}
+			require.Equal(t, []string{manifest}, names)
+			assert.ErrorContains(t, r.VerifyIndex(t.Context(), names), "record omitted from inventory: "+name)
+		})
+	}
 }
 
 func TestProvenanceStagedManifestsAlteredDuringMerge(t *testing.T) {

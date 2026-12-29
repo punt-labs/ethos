@@ -20,8 +20,9 @@ import (
 // stoppedMergeCLI leaves a checkout on a branch whose merge of another branch
 // stopped on a CHANGELOG.md conflict, resolved and staged, with the installed
 // pre-commit hook in place. The merged branch carries a publication manifest
-// that a later source change made stale. It returns that manifest's path.
-func stoppedMergeCLI(t *testing.T) (*cliSubprocessEnv, string) {
+// that a later source change made stale. The stopped branch commits the own
+// files before the merge. It returns that manifest's path.
+func stoppedMergeCLI(t *testing.T, own ...string) (*cliSubprocessEnv, string) {
 	t.Helper()
 	se, base, id := publicationFixtureCLI(t)
 	stdout, stderr, exit := runCLI(t, se, "mission", "publish", id, "--base", base, "--json")
@@ -36,6 +37,9 @@ func stoppedMergeCLI(t *testing.T) (*cliSubprocessEnv, string) {
 
 	publicationGitCLI(t, se, "checkout", "-b", "topic", base)
 	commitFileCLI(t, se, "CHANGELOG.md", "topic side\n")
+	for _, name := range own {
+		commitFileCLI(t, se, name, "this branch's record\n")
+	}
 	_, err := gitenv.OutputEnv(se.repo, "git", se.env, "merge", "feature")
 	require.Error(t, err, "the merge must stop on the conflict")
 	writeFileCLI(t, se, "CHANGELOG.md", "both sides\n")
@@ -129,6 +133,28 @@ func TestHookPreCommitMergeRefusesAlteredMergedRecord(t *testing.T) {
 	stderr, err := commitCLI(se)
 	require.Error(t, err)
 	assert.Contains(t, stderr, "required record altered: "+name)
+}
+
+func TestHookPreCommitMergeRefusesAddedRecord(t *testing.T) {
+	for _, rel := range []string{"results.yaml", "delegations/d-two/record.yaml"} {
+		t.Run(rel, func(t *testing.T) {
+			se, _ := stoppedMergeCLI(t)
+			name := ".punt-labs/ethos/missions/m-2026-11-04-001/" + rel
+			writeFileCLI(t, se, name, "added in the resolution\n")
+			publicationGitCLI(t, se, "add", name)
+			stderr, err := commitCLI(se)
+			require.Error(t, err)
+			assert.Contains(t, stderr, "record omitted from inventory: "+name)
+		})
+	}
+}
+
+func TestHookPreCommitMergeCommitsOwnEarlierRecord(t *testing.T) {
+	name := ".punt-labs/ethos/missions/m-2026-11-04-001/delegations/d-two/record.yaml"
+	se, _ := stoppedMergeCLI(t, name)
+	stderr, err := commitCLI(se)
+	require.NoError(t, err, stderr)
+	assert.Contains(t, publicationGitCLI(t, se, "ls-tree", "-r", "--name-only", "HEAD"), name)
 }
 
 func TestHookPreCommitRefusesEmptyMergeHead(t *testing.T) {

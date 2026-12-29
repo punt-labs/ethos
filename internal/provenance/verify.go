@@ -30,7 +30,9 @@ type Verification struct {
 //
 // While a merge is in progress, a manifest is not selected when the manifest,
 // every record it lists and every summary row it names match MERGE_HEAD: the
-// merged branch already accepted them. Sources are not compared, because later
+// merged branch already accepted them. It is still selected when one of its
+// missions has a blame record it does not list that differs from both HEAD and
+// MERGE_HEAD. Sources are not compared, because later
 // commits there may have changed the files the manifest names.
 func (r Repository) StagedManifests(ctx context.Context) ([]string, error) {
 	names, err := r.stagedProvenance(ctx, "--diff-filter=AMT")
@@ -61,11 +63,20 @@ func (r Repository) unmerged(ctx context.Context, merged string, names []string)
 	for _, p := range paths {
 		differs[p] = true
 	}
+	ours, err := r.stagedPaths(ctx, "HEAD", recordRoot)
+	if err != nil {
+		return nil, fmt.Errorf("comparing staged records with HEAD: %w", err)
+	}
+	// added holds the paths that neither side of the merge has as staged.
+	added := map[string]bool{}
+	for _, p := range ours {
+		added[p] = differs[p]
+	}
 	var selected []string
 	for _, name := range names {
 		same := !differs[name]
 		if same {
-			if same, err = r.sameClaims(ctx, merged, name, differs); err != nil {
+			if same, err = r.sameClaims(ctx, merged, name, differs, added); err != nil {
 				return nil, fmt.Errorf("comparing %s with MERGE_HEAD: %w", name, err)
 			}
 		}
@@ -77,16 +88,31 @@ func (r Repository) unmerged(ctx context.Context, merged string, names []string)
 }
 
 // sameClaims reports whether the records and summary rows the staged manifest
-// names match the merged commit's. Both branches add rows to the summary file,
+// names match the merged commit's, and its missions have no unlisted blame
+// record in added. Both branches add rows to the summary file,
 // so the named rows are compared, not the file.
-func (r Repository) sameClaims(ctx context.Context, merged, name string, differs map[string]bool) (bool, error) {
+func (r Repository) sameClaims(ctx context.Context, merged, name string, differs, added map[string]bool) (bool, error) {
 	m, err := r.LoadManifest(ctx, ":", name)
 	if err != nil {
 		return false, err
 	}
+	listed := map[string]bool{}
 	for _, record := range m.Records {
 		if differs[record.Path] {
 			return false, nil
+		}
+		listed[record.Path] = true
+	}
+	for _, id := range m.Missions {
+		prefix := missionPrefix(id)
+		paths, err := r.missionPaths(ctx, ":", prefix)
+		if err != nil {
+			return false, err
+		}
+		for _, p := range paths {
+			if added[p] && !listed[p] && blameRecord(strings.TrimPrefix(p, prefix)) {
+				return false, nil
+			}
 		}
 	}
 	if len(m.Summaries) == 0 || !differs[SummaryPath] {
@@ -294,23 +320,14 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 		snapshot.Records = append(snapshot.Records, mission.PublicationRecord{Path: record.Path, Data: data})
 	}
 	for _, id := range m.Missions {
-		prefix := ".punt-labs/ethos/missions/" + id + "/"
-		var out []byte
-		var err error
-		if ref == ":" {
-			out, err = r.git(ctx, "ls-files", "-z", "--", prefix)
-		} else {
-			out, err = r.git(ctx, "ls-tree", "-r", "--name-only", "-z", ref, "--", prefix)
-		}
+		prefix := missionPrefix(id)
+		paths, err := r.missionPaths(ctx, ref, prefix)
 		if err != nil {
 			return err
 		}
-		for _, p := range strings.Split(string(out), "\x00") {
-			if p == "" {
-				continue
-			}
+		for _, p := range paths {
 			rel := strings.TrimPrefix(p, prefix)
-			if rel == "contract.yaml" || rel == "results.yaml" || rel == "corrections.yaml" || strings.HasPrefix(rel, "delegations/") && strings.HasSuffix(rel, "/record.yaml") {
+			if blameRecord(rel) {
 				if !listed[p] {
 					return fmt.Errorf("record omitted from inventory: %s", p)
 				}
@@ -368,6 +385,34 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 		}
 	}
 	return nil
+}
+
+func missionPrefix(id string) string {
+	return recordRoot + "missions/" + id + "/"
+}
+
+// missionPaths lists the files under a mission's prefix at ref, or in the index
+// when ref is ":".
+func (r Repository) missionPaths(ctx context.Context, ref, prefix string) ([]string, error) {
+	args := []string{"ls-tree", "-r", "--name-only", "-z", ref, "--", prefix}
+	if ref == ":" {
+		args = []string{"ls-files", "-z", "--", prefix}
+	}
+	out, err := r.git(ctx, args...)
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
+}
+
+// blameRecord reports whether rel, relative to a mission's prefix, is a record
+// a manifest must list.
+func blameRecord(rel string) bool {
+	switch rel {
+	case "contract.yaml", "results.yaml", "corrections.yaml":
+		return true
+	}
+	return strings.HasPrefix(rel, "delegations/") && strings.HasSuffix(rel, "/record.yaml")
 }
 
 func supportedTracePath(rel string) bool {
