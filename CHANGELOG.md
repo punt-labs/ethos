@@ -179,6 +179,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   printing the others, and names each such file. (PL-2735)
 - A `.yml` template or mission-type file, or a `.yaml` file whose name starts
   with a dot, is named in an error instead of being skipped. (PL-2735)
+- A merge that stops on a conflict commits once it is resolved. The
+  pre-commit hook refused it with `source blob mismatch` when the merged
+  branch carried a provenance manifest older than its source. The hook now
+  skips a manifest whose file, records and summary rows match the merged
+  commit; it still refuses a record changed or added in the resolution, and
+  a stale manifest of your own branch. A manifest replaced by a symbolic
+  link is now checked. (PL-2785)
 
 ## [5.6.0] - 2026-12-25
 

@@ -216,7 +216,11 @@ func TestRepairFixturePassBudget(t *testing.T) {
 		stems = append(stems, cn)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, audit.CorruptName(cn.Stem())), []byte("garbage\n"), 0o600))
 	}
-	a := runStepT(t, runCorruptChunks, env)
+	// StepBudget would stop a slow machine before the 64th pass.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	a, err := runCorruptChunks(ctx, env)
+	require.NoError(t, err)
 	t.Logf("first run: Items=%d Deferred=%v Residuals=%v", a.Items, a.Deferred, a.Residuals)
 	left := 0
 	for _, cn := range stems {
@@ -231,9 +235,10 @@ func TestRepairFixturePassBudget(t *testing.T) {
 	t.Logf(".corrupt left after first run: %d", left)
 	assert.True(t, a.Deferred, "pass budget is transient: Deferred")
 	assert.Empty(t, a.Residuals, "pass budget is transient: no Residual")
-	b := runStepT(t, runCorruptChunks, env)
+	b, err := runCorruptChunks(ctx, env)
+	require.NoError(t, err)
 	t.Logf("second run: Items=%d Deferred=%v Residuals=%v", b.Items, b.Deferred, b.Residuals)
-	_, err := audit.ReadStream(env.Policy, s)
+	_, err = audit.ReadStream(env.Policy, s)
 	assert.NoError(t, err)
 	_ = log
 }

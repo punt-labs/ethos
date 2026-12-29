@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-29-032
+      round: 1
+      created_at: "2026-12-29T18:07:40Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: 'make check at a6f1676c: exit 0'
+          status: pass
+        - name: 'replay.py, main''s binary: git commit exit 1, source blob mismatch for internal/hook/handoff_runtime_fetch.go'
+          status: pass
+        - name: 'replay.py, fixed binary: git commit exit 0, HEAD has 2 parents'
+          status: pass
+        - name: 'replay.py, fixed binary, record altered in the resolution: exit 1, required record altered'
+          status: pass
+        - name: 'replay.py, fixed binary, record added in the resolution: exit 1, record omitted from inventory'
+          status: pass
+      prose: |
+        Tested commit a6f1676cefaa585e98b2dcba7a28edf022b1aeae with the built binary
+        and a real git commit through the installed pre-commit hook. The replay
+        repeats the conflicted merge of main that was refused on 2026-12-29.
+
+        The first gate run failed in main's copy of TestRepairFixturePassBudget,
+        which ran under a 5-second limit on a loaded machine. Commit 7cb98060 gives
+        that test its own limit; the second gate run passed.

@@ -1,0 +1,38 @@
+mission_id: m-2026-12-29-031
+status: closed
+type: implement
+created_at: "2026-12-29T16:06:02Z"
+updated_at: "2026-12-29T16:50:04Z"
+closed_at: "2026-12-29T16:50:04Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2026-12-29T16:06:02Z"
+    hash: e069a3b66a40f74daae4990e6376cf713fe38d98dfae7b87bd0f43fa39737866
+inputs:
+    ticket: PL-2785
+write_set:
+    - internal/provenance
+    - cmd/ethos/provenance.go
+    - cmd/ethos/provenance_test.go
+    - cmd/ethos/hook_precommit.go
+    - cmd/ethos/hook_precommit_merge_test.go
+success_criteria:
+    - each finding is fixed at a named commit or answered
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Fix every finding in .tmp/merge-provenance/review.md for merge-provenance in internal/provenance,cmd/ethos/provenance.go,cmd/ethos/provenance_test.go,cmd/ethos/hook_precommit.go,cmd/ethos/hook_precommit_merge_test.go, or say why not. Commit on the branch. If there are no findings, change nothing. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop.
+
+    Worktree <repo>/.claude/worktrees/merge-provenance, branch fix/merge-provenance. Read the Linear issue PL-2785 for the fault, the suspected cause and acceptance criteria. Failing test before the fix; both outputs in the result. Each Bash call is one plain command (no &&, pipes, cd, bash -c). Never run make; the leader runs the gate. Use nice -n 10 for go test. The leader writes the CHANGELOG line.
+pipeline: build-2026-12-29-ed87e7
+depends_on:
+    - m-2026-12-29-030

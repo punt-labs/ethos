@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-29-030
+      round: 1
+      created_at: "2026-12-29T16:37:40Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: .tmp/merge-provenance/review.md
+          added: 121
+          removed: 0
+      evidence:
+        - name: go test ./internal/provenance ./cmd/ethos at 2da7f999
+          status: pass
+        - name: fix disabled by overlay makes the merge tests fail
+          status: pass
+        - name: AMT reverted to AM by overlay makes the type-change test fail
+          status: pass
+        - name: merged manifest records altered in resolution are still refused
+          status: fail
+        - name: empty MERGE_HEAD plus a tag named MERGE_HEAD is still refused
+          status: fail
+      prose: |
+        Review complete. Verdict on the change: change required.
+        F1 medium, internal/provenance/verify.go:47-65: records named by a merged manifest
+        can be altered or removed in the resolution and the merge commits; refused before the fix.
+        F2 low, verify.go:80-92: empty MERGE_HEAD plus a ref named MERGE_HEAD skips the check.
+        F3 low: no test alters a record during a merge.
+        Full text in .tmp/merge-provenance/review.md.

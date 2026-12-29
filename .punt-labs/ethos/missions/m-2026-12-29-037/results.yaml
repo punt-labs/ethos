@@ -1,0 +1,36 @@
+results:
+    - mission: m-2026-12-29-037
+      round: 1
+      created_at: "2026-12-29T16:52:04Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: cmd/ethos/hook_precommit_merge_test.go
+          added: 28
+          removed: 2
+        - path: internal/provenance/verify.go
+          added: 62
+          removed: 17
+        - path: internal/provenance/verify_merge_test.go
+          added: 39
+          removed: 2
+      evidence:
+        - name: new refusal tests failed before the fix (internal/provenance and cmd/ethos)
+          status: pass
+        - name: go test -count=1 -cover ./internal/provenance/ (82.8 percent, floor 82.7)
+          status: pass
+        - name: go test -count=1 -run PreCommit|Provenance ./cmd/ethos/
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: go build ./cmd/ethos
+          status: pass
+      prose: |
+        Commit 68dfe59a. A merged manifest is no longer skipped when a mission it names
+        has a blame record that the manifest does not list and that differs from both
+        HEAD and MERGE_HEAD. The full check then refuses with record omitted from
+        inventory. The blame record predicate is extracted from verifyManifest into
+        blameRecord and shared. A record committed on the branch before the merge
+        commits. Not covered by the ruling: a non-blame file of unknown shape added
+        under such a mission in the resolution is still not checked.

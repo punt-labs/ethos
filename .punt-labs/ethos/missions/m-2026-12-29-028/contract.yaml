@@ -1,0 +1,31 @@
+mission_id: m-2026-12-29-028
+status: closed
+type: git
+created_at: "2026-12-29T16:06:02Z"
+updated_at: "2026-12-29T16:06:22Z"
+closed_at: "2026-12-29T16:06:22Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-29T16:06:02Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2785
+write_set: []
+success_criteria:
+    - the branch exists and its name is in the mission result
+    - the issue is marked in progress
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Start work on merge-provenance. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files.
+
+    Worktree <repo>/.claude/worktrees/merge-provenance, branch fix/merge-provenance. Read the Linear issue PL-2785 for the fault, the suspected cause and acceptance criteria. Failing test before the fix; both outputs in the result. Each Bash call is one plain command (no &&, pipes, cd, bash -c). Never run make; the leader runs the gate. Use nice -n 10 for go test. The leader writes the CHANGELOG line.
+pipeline: build-2026-12-29-ed87e7
