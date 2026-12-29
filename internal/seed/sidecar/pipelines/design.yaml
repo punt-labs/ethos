@@ -19,7 +19,7 @@ stages:
     inputs_from: design
     write_set:
       - ".tmp/{feature}/critique.md"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the design for {feature}: {target} against the code it describes. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Review the design for {feature}: {target} against the code it describes. Write the findings to .tmp/{feature}/critique.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done."
     success_criteria:
       - "every finding has a severity and names the file:line, section, screenshot or state"
       - "the findings end with a verdict: accept, or what must change"

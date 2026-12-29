@@ -73,6 +73,27 @@ func TestShippedPipelines(t *testing.T) {
 	}
 }
 
+// A mission blocks its dependents until it passes, so a review that records
+// another verdict for what it found would stop the run that asked for the
+// findings.
+func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
+	const want = "Record verdict pass when the review is complete, whatever it found; " +
+		"the findings file carries the judgement. " +
+		"Record another verdict only when the review could not be done."
+	var reviews int
+	for name := range shippedPipelines {
+		stages, _ := stagesOf(t, name)
+		for _, s := range stages {
+			if s.Archetype != "review" {
+				continue
+			}
+			reviews++
+			assert.Contains(t, s.Context, want, "%s %s", name, s.Name)
+		}
+	}
+	assert.NotZero(t, reviews, "no review stage found")
+}
+
 // An upgrade removes the retired templates and types an earlier seed wrote,
 // and nothing the user wrote or edited.
 func TestSeedRetiresTemplatesAndTypes(t *testing.T) {

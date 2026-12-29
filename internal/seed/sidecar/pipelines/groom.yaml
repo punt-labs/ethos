@@ -18,7 +18,7 @@ stages:
     inputs_from: enumerate
     write_set:
       - ".tmp/{feature}/assess.md"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Assess the issues in .tmp/{feature}/enumerate.md: value, size, dependencies. Write a ranked list with the proposed change to each to .tmp/{feature}/assess.md. Change nothing in the tracker. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Assess the issues in .tmp/{feature}/enumerate.md: value, size, dependencies. Write a ranked list with the proposed change to each to .tmp/{feature}/assess.md. Change nothing in the tracker. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done."
     success_criteria:
       - "every issue is ranked"
       - "each proposed close, merge or edit gives its reason"
