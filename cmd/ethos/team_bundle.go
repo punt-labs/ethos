@@ -868,13 +868,6 @@ func sshFailed(stderr string) bool {
 
 // --- legacy submodule detection ---
 
-// legacySubmoduleURL returns the url of the .gitmodules entry for
-// .punt-labs/ethos under repoRoot, or "" when there is none.
-func legacySubmoduleURL(repoRoot string) (string, error) {
-	url, _, err := submoduleEntry(repoRoot)
-	return url, err
-}
-
 // submoduleEntry scans .gitmodules under repoRoot for an entry whose path is
 // .punt-labs/ethos and reports its url and whether there is one. Key order
 // within a section does not matter — url and path can appear in any order.

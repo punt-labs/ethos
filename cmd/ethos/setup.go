@@ -930,18 +930,9 @@ func resolveStyleChoice(choice string, attrs []*attribute.Attribute) string {
 	return choice
 }
 
-// mergeRepoConfig writes .punt-labs/ethos.yaml, merging with any existing
-// content. Existing keys are never overwritten.
-func mergeRepoConfig(repoRoot string) error {
-	cfg, err := resolve.ConfigOf(repoRoot)
-	if err != nil {
-		return err
-	}
-	_, err = mergeRepoConfigAgent(repoRoot, cfg)
-	return err
-}
-
-// mergeRepoConfigAgent reports whether this operation added agent: claude.
+// mergeRepoConfigAgent writes .punt-labs/ethos.yaml, merging with any existing
+// content; existing keys are never overwritten. It reports whether this
+// operation added agent: claude.
 // A new canonical file must carry the captured selection: it takes precedence
 // over a supported legacy config, which must not disappear on the next request.
 // The caller advances its private snapshot only for a successful write.
