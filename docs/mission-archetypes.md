@@ -536,7 +536,8 @@ ethos mission list --pipeline <pipeline-id> --json
 
 The list returns every mission in the run with its status, type and
 dependencies. The leader, or beadle, starts each stage when the one it
-depends on has closed with a pass.
+depends on has closed with a pass, or has been replaced by a mission
+that did.
 
 ## Mission Create
 

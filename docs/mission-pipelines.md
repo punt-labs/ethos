@@ -170,7 +170,9 @@ The leader (or daemon) performs the connection:
 3. Start stage N+1's worker.
 
 A stage checks with `ethos mission show` that the mission it depends on
-closed with a pass, and stops if it did not. The leader sees the data
+closed with a pass, or was replaced by a mission that did, and stops if
+not. Ethos enforces the same rule: the stage's mission takes no result and
+does not close until then. The leader sees the data
 flowing between stages and can inspect, modify or halt the pipeline at
 any point.
 

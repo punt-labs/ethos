@@ -308,7 +308,8 @@ Pipeline: design-2026-04-13-a3f901
 ```
 
 The worker picks up stage 1 (design), writes the document and submits a
-result. The next stage starts when that mission has closed with a pass.
+result. The next stage starts when that mission has closed with a pass,
+or a mission replacing it has.
 Each later stage's context says where to read what came before: the
 document, a `.tmp/{feature}/` file or an earlier mission's result.
 
