@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -316,6 +317,20 @@ func (c *Contract) ValidateWithArchetype(a *Archetype) error {
 		}
 		if dep == c.MissionID {
 			return fmt.Errorf("depends_on[%d]: self-reference %q", i, dep)
+		}
+	}
+
+	if c.Replaces != "" {
+		if !missionIDPattern.MatchString(c.Replaces) {
+			return fmt.Errorf("replaces: invalid mission ID %q", c.Replaces)
+		}
+		if c.Replaces == c.MissionID {
+			return fmt.Errorf("replaces: self-reference %q", c.Replaces)
+		}
+		// The target ended without a pass, so waiting on it would wait on
+		// this mission's own pass.
+		if slices.Contains(c.DependsOn, c.Replaces) {
+			return fmt.Errorf("replaces %q: also listed in depends_on; remove it from depends_on", c.Replaces)
 		}
 	}
 

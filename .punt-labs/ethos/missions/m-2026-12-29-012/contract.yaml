@@ -1,0 +1,54 @@
+mission_id: m-2026-12-29-012
+status: closed
+type: implement
+created_at: "2026-12-29T05:00:38Z"
+updated_at: "2026-12-29T05:23:23Z"
+closed_at: "2026-12-29T05:23:23Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T05:00:38Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2773
+write_set:
+    - cmd/ethos
+    - internal/hook
+    - internal/mission
+    - internal/mcp
+    - internal/seed
+    - internal/enable
+    - plugin/skills/mission/SKILL.md
+    - plugin/commands/pipeline.md
+    - plugin/commands/pipeline-dev.md
+    - .punt-labs/ethos/CLAUDE.md
+    - AGENTS.md
+    - CHANGELOG.md
+    - docs/mission-pipelines.md
+    - docs/mission-archetypes.md
+    - docs/archetypes-and-pipelines.md
+    - docs/agent-guide.md
+    - docs/integration/mcp.md
+    - docs/development.md
+    - docs/workflow.md
+    - docs/spec-mission-lifecycle.tex
+success_criteria:
+    - mission show of a mission that ended without a pass names its replacement and that replacement's state, in the CLI and the MCP show output; a failed lookup prints an error line
+    - mission dispatch refuses an empty --replaces value and prints pipeline and replaces on its dispatched line when set
+    - A contract that lists the mission it replaces in its own depends_on is refused at creation
+    - The guide source, its deposited copy, the mission skill, the pipeline commands and the documents give the replacement recipe with replaces and state that ethos enforces depends_on; no document still calls depends_on advisory
+    - accept's evidence stage tells the worker to record pass when the evidence is complete, and a test guards it
+    - Each behaviour change has a test that failed first; go test for the touched packages passes; coverage does not drop; go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Local review findings on fix/enforce-depends-on, worktree <repo>/.claude/worktrees/enforce-depends-on. The worker's brief carries them.
+pipeline: build-2026-12-28-2f9208
+depends_on:
+    - m-2026-12-29-010

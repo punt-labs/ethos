@@ -1,9 +1,11 @@
 package seed
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -71,6 +73,87 @@ func TestShippedPipelines(t *testing.T) {
 			assert.Equal(t, shippedPipelines[name], strings.Join(got, " "))
 		})
 	}
+}
+
+// A mission blocks its dependents until it passes, so a review that records
+// another verdict for what it found would stop the run that asked for the
+// findings.
+func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
+	const want = "Record verdict pass when the review is complete, whatever it found; " +
+		"%s carries the judgement. " +
+		"Record another verdict only when the review could not be done."
+	carriers := map[string]string{"groom assess": "the ranked list"}
+	// Stages outside the review archetype whose work is also a judgement: a
+	// verdict other than pass would block the stage that rules on it.
+	judgements := map[string]string{
+		"accept evidence": "Record verdict pass when the evidence is complete, whatever it shows; " +
+			"the mission result carries the met and not met marks. " +
+			"Record another verdict only when the evidence could not be gathered.",
+	}
+	var reviews, judged int
+	for name := range shippedPipelines {
+		stages, _ := stagesOf(t, name)
+		for _, s := range stages {
+			stage := name + " " + s.Name
+			if text, ok := judgements[stage]; ok {
+				judged++
+				assert.Contains(t, s.Context, text, stage)
+				continue
+			}
+			if s.Archetype != "review" {
+				continue
+			}
+			reviews++
+			carrier := carriers[stage]
+			if carrier == "" {
+				carrier = "the findings file"
+			}
+			assert.Contains(t, s.Context, fmt.Sprintf(want, carrier), stage)
+		}
+	}
+	assert.NotZero(t, reviews, "no review stage found")
+	assert.Equal(t, len(judgements), judged, "a named judgement stage is not shipped")
+}
+
+// A stage that ended without a pass is replaced, not reopened, so a stage
+// that stops on its predecessor's verdict accepts the replacement's pass.
+func TestShippedStagesAcceptAReplacement(t *testing.T) {
+	const check = "First check with ethos mission show that the mission this one depends on " +
+		"closed with a pass, or was replaced by a mission that did; if not, stop."
+	var checks int
+	for name := range shippedPipelines {
+		stages, order := stagesOf(t, name)
+		for _, id := range order[1:] {
+			checks++
+			assert.Contains(t, stages[id].Context, check, "%s %s", name, id)
+		}
+		data, err := sidecar.Pipelines.ReadFile("pipelines/" + name + ".yaml")
+		require.NoError(t, err)
+		assert.Equal(t, strings.Count(string(data), check), strings.Count(string(data), "closed with a pass"),
+			"%s: a stop on the predecessor's verdict that refuses a replacement", name)
+	}
+	assert.NotZero(t, checks)
+}
+
+// A replaced mission has no result, or a failing one, so a stage told to read
+// an earlier mission's result is told where the replacement's is.
+func TestShippedStagesReadTheReplacementsResult(t *testing.T) {
+	const want = "If that mission was replaced, read the result of the replacement that passed; " +
+		"ethos mission show of that mission prints Replaced by:."
+	reads := regexp.MustCompile(`result of the [a-z]+ mission|ruling in this run's [a-z]+ mission`)
+	var readers int
+	for name := range shippedPipelines {
+		stages, order := stagesOf(t, name)
+		for _, id := range order {
+			n := len(reads.FindAllString(stages[id].Context, -1))
+			if n == 0 {
+				continue
+			}
+			readers++
+			assert.Contains(t, stages[id].Context, want, "%s %s", name, id)
+		}
+	}
+	assert.Equal(t, 13, readers, "stages that read an earlier mission's result")
 }
 
 // An upgrade removes the retired templates and types an earlier seed wrote,

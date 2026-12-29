@@ -492,11 +492,9 @@ type Contract struct {
     // Example: "feature-x-2026-04-12".
     Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
 
-    // DependsOn is an optional list of mission IDs that must be in
-    // a terminal status (closed, failed, escalated) before this
-    // mission's worker should begin. Advisory -- the store does not
-    // block Create on dependency status. The leader or beadle
-    // enforces ordering.
+    // DependsOn is an optional list of mission IDs that must close
+    // with a pass, or be replaced by a mission that did, before this
+    // mission can take a result or close.
     DependsOn []string `yaml:"depends_on,omitempty" json:"depends_on,omitempty"`
 
     // ... existing fields ...
@@ -508,12 +506,11 @@ feature-x` filters to all missions in the pipeline. No enforcement
 -- the field is metadata for the leader and for beadle's sprint
 view.
 
-**DependsOn field** is advisory. `Store.Create` does not refuse a
-mission whose dependencies are still open -- the leader may want to
-pre-create the full pipeline and let each stage block on its
-predecessor at execution time. Beadle can enforce ordering at
-orchestration time by checking dependency status before sending the
-worker's trigger message.
+**DependsOn field** is enforced. The store refuses a mission's result
+and its close until each mission in the list has closed with a pass, or
+has been replaced by one that did. A mission that is `failed`,
+`escalated` or `abandoned` does not satisfy it. `Store.Create` does not
+check dependency status, so a full pipeline can be created up front.
 
 ### Pipeline Query
 
@@ -536,7 +533,8 @@ ethos mission list --pipeline <pipeline-id> --json
 
 The list returns every mission in the run with its status, type and
 dependencies. The leader, or beadle, starts each stage when the one it
-depends on has closed with a pass.
+depends on has closed with a pass, or has been replaced by a mission
+that did.
 
 ## Mission Create
 
@@ -581,9 +579,9 @@ Depends on: m-2026-04-12-019
 ```
 
 The `Type:` line appears after `Mission:` and before `Status:`.
-`Pipeline:` and `Depends on:` appear after `Budget:` when
-non-empty. Omitted when empty (no noise for missions outside a
-pipeline).
+`Pipeline:`, `Depends on:`, `Replaces:` and `Replaced by:` appear
+after `Round:` when non-empty. Omitted when empty (no noise for
+missions outside a pipeline).
 
 ## Defaults for Optional Fields
 

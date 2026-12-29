@@ -348,7 +348,7 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `ext` | get, set, del, list | `handle`, `namespace`, `key`, `value` |
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
-| `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on` |
+| `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on`, `replaces` |
 | `pipeline` | list, show, start | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
@@ -369,9 +369,9 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
   evaluator="djb", write_set=["internal/widget/"], criteria=["make check passes"]
 ```
 
-`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline` and `depends_on` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
+`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline`, `depends_on` and `replaces` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
 
-`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `depends_on` set to the stage it follows. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
+`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `replaces` set to the failed stage, and give it the `depends_on` the failed stage had. The successor's `depends_on` never names the failed stage: dispatch refuses that contract. A mission takes no result and does not close until each mission in its `depends_on` has closed with a pass, or has been replaced by one that did. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
 
 **Example — start a pipeline:**
 
@@ -845,9 +845,13 @@ Optional: `--extract-into`, `--context`, `--ticket`, `--type`
 (default: implement), `--budget` (default: 2), `--budget-minutes` (a
 positive time box, shown by `mission show`, not enforced), `--pipeline`
 (join a pipeline run: no write-set conflict with that run's open
-missions) and `--depends-on` (repeatable, full mission IDs). Leader is resolved from
-the repo's configured `agent:` value; if unset or outside a repo,
-falls back to `"claude"`.
+missions), `--depends-on` (repeatable, full mission IDs) and `--replaces`
+(the full ID of a mission of that run that ended without a pass; missions
+that depend on it are satisfied when the new one closes with a pass). A
+replacement takes the `--depends-on` IDs the ended mission had, never the
+ended mission itself.
+Leader is resolved from the repo's configured `agent:` value; if unset or
+outside a repo, falls back to `"claude"`.
 
 **Asymmetric semantics (DES-052).** `write_set` authorizes both
 modification of existing files and creation of new files at or under
@@ -876,6 +880,11 @@ ethos mission list                    # All missions
 ethos mission list --status open      # Filter by status
 ethos mission list --pipeline <id>    # Pipeline missions in stage order
 ```
+
+`show` prints `Pipeline`, `Depends on` and `Replaces` when the contract
+sets them. For a stage that ended without a pass it prints `Replaced by`
+with each replacement's status and verdict, or why the search was
+incomplete (`replaced_by` and `replaced_by_error` in JSON).
 
 Via MCP:
 

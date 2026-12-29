@@ -65,7 +65,8 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.
 4. Spawn each stage's worker (Step 5) once the stages it depends on
-   have passed and their work is merged into the unit's branch. Run
+   have passed (or were replaced by a mission that did) and their work is
+   merged into the unit's branch. Run
    `ethos mission claim <stage-mission-id>` just before each spawn:
    start, unlike `mission` dispatch, does not bind the next spawn
    to a mission, so without the claim the worker's delegation is not
@@ -76,8 +77,9 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
 
 Use Steps 1–4 below for one-step work. To change one stage's contract
 before its worker starts, abandon that stage's mission and create a
-replacement with the run's `pipeline` id and the same `depends_on`
-(`mission` dispatch takes both).
+replacement with the run's `pipeline` id, the same `depends_on`, and
+`replaces` set to the abandoned mission (`mission` dispatch takes all
+three). Without `replaces` the later stages stay blocked.
 
 ## Step 1 — Resolve the worker
 

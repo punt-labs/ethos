@@ -61,7 +61,8 @@ Drive it through the Ethos MCP tools first: `pipeline` (list, show,
 start) starts a unit's missions, and `mission` (dispatch, show, list,
 result, reflect, advance, close) runs them. The command lines below are the
 fallback and write the same records. Spawn a stage's worker when the stages
-it depends on have passed and their work is merged into the unit's branch.
+it depends on have passed (or were replaced by a mission that did) and their
+work is merged into the unit's branch.
 The seeded templates are straight chains; independent units run at once,
 each in its own worktree. Before editing shared files, list the open missions
 and the files their write sets claim.
