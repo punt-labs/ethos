@@ -828,6 +828,7 @@ satisfied : \power MISSIONID
 passed = \{ m : \dom records | (records~m).status = stClosed
   \land (records~m).passVerdict = ztrue \} \\
 \dom replaces \subseteq \dom records \\
+\forall r : \dom replaces @ replaces~r \notin (records~r).dependsOn \\
 standsFor = \{ r, d : \dom records |
   r \mapsto d \in replaces
   \land (records~d).status \neq stOpen
@@ -841,7 +842,10 @@ $(records~m).dependsOn \subseteq satisfied$.
 
 \field{Create} refuses a \field{replaces} whose target does not exist, is
 not in the new mission's pipeline run, is still open, or closed with a
-pass (\field{checkReplaces}). \field{Create} carries no dependency guard.
+pass (\field{checkReplaces}). Contract validation also refuses a
+\field{replaces} that is listed in the same contract's \field{depends\_on}:
+such a mission would wait on its own pass. \field{Create} carries no
+dependency guard.
 
 A dependency is read without its lock. \field{Close} and \field{Abandon}
 write the terminal contract before they append the event and restore the

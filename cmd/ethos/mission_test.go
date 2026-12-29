@@ -4639,6 +4639,11 @@ func TestMissionDispatch_Replaces(t *testing.T) {
 // it waits on and what it stands in for, and omits each when unset.
 func TestMissionShow_RunFields(t *testing.T) {
 	missionTestEnv(t)
+	resetDispatchFlags()
+	t.Cleanup(func() {
+		resetDispatchFlags()
+		jsonOutput = false
+	})
 	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	require.NoError(t, err)
@@ -4666,7 +4671,7 @@ func TestMissionShow_RunFields(t *testing.T) {
 	dispatchWriteSet = "c.go"
 	dispatchCriteria = []string{"make check passes"}
 	dispatchPipeline, dispatchReplaces = "run-1", ids[0]
-	dispatchDependsOn = []string{ids[0], ids[1]}
+	dispatchDependsOn = []string{ids[1]}
 	jsonOutput = true
 	var got mission.Contract
 	out := captureStdoutE(t, func() error { return runMissionDispatch() })
@@ -4675,7 +4680,7 @@ func TestMissionShow_RunFields(t *testing.T) {
 
 	shown := captureStdoutE(t, func() error { return runMissionShow(got.MissionID) })
 	assert.Regexp(t, `Pipeline:\s+run-1\n`, shown)
-	assert.Regexp(t, `Depends on:\s+`+ids[0]+", "+ids[1]+`\n`, shown)
+	assert.Regexp(t, `Depends on:\s+`+ids[1]+`\n`, shown)
 	assert.Regexp(t, `Replaces:\s+`+ids[0]+`\n`, shown)
 }
 
