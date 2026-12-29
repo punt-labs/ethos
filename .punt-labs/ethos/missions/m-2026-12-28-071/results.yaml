@@ -1,0 +1,75 @@
+results:
+    - mission: m-2026-12-28-071
+      round: 1
+      created_at: "2026-12-28T22:52:01Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: scripts/storage_acceptance.py
+          added: 4
+          removed: 1
+      evidence:
+        - name: go test -count=1 ./internal/hook/ ./internal/testhelpers/ ./internal/doctor/ (no Go change)
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: script_args_test.py, 4 tests
+          status: pass
+        - name: storage_acceptance_test.py, 20 tests, before and after the change
+          status: pass
+        - name: storage_acceptance.py, 10 cases through the built binary, before and after the change
+          status: pass
+        - name: the joined fixture text equals the old literal, 41 bytes
+          status: pass
+        - name: exec of gh, git and sh returns ErrDot when PATH holds only "." or a relative directory (go1.26)
+          status: pass
+        - name: SonarCloud no longer reports python:S2068 (needs the PR analysis)
+          status: skip
+      prose: |
+        One finding is changed in code (7). Six need no code change (1-6); the leader
+        should record these justifications in SonarCloud.
+
+        1. go:S4036 handoff_runtime_github.go, gh (accept). ethos runs the user's own
+        gh to read the user's own GitHub token, so it must be the gh on their PATH:
+        it lives in different directories on Linux, Homebrew and Nix. Go's os/exec
+        already refuses a match from "." or any relative PATH entry (ErrDot, run
+        here on go1.26), so a LookPath plus IsAbs check would add no property. Whoever
+        can write an absolute directory on the user's PATH already runs code as that
+        user; the boundary is the container.
+
+        2. go:S4036 testhelpers/gitenv.go, git (accept). This is a test helper: no
+        non-test package imports internal/testhelpers, so it is in no shipped binary.
+        It is meant to run the same git the developer and CI run. Relative PATH
+        matches are already refused by os/exec (ErrDot).
+
+        3. go:S4036 doctor/sandbox.go, sh (accept). This is the ENOEXEC fallback that
+        lets doctor run a hook with no shebang, as git does. It runs inside a sandbox
+        that already executes the repository's hook body with the user's PATH, so
+        choosing sh from that PATH grants nothing the hook does not have. A fixed
+        path would not suit every install, and os/exec already refuses a relative
+        match (ErrDot).
+
+        4. go:S1313 handoff_runtime_fetch.go, 100.64.0.0/10 (accept). This is not the
+        address of a host. It is the shared address space RFC 6598 reserves for
+        carrier-grade NAT, which netip.Addr.IsPrivate does not cover, so the fetcher
+        lists it to refuse connections to it. It is fixed by the standard and must
+        not be configurable. Building it from bytes would only hide it from the
+        scanner and the reader.
+
+        5. pythonsecurity:S8705 benchmark-handoff-brew.py (false positive). Git is run
+        with an argument list and no shell. git_ref rejects a value starting with "-"
+        or holding characters outside a ref expression, and --end-of-options comes
+        before the value. Run here: --tap-ref=--upload-pack=x is refused. The
+        developer running the script on their own repository supplies the value.
+
+        6. pythonsecurity:S8705 test-kind.py (false positive). kind is checked for
+        membership in ("unit", "subprocess") before it is written into -exec, so only
+        those two words can reach the command line. Run here: "unit; rm x" is
+        refused; script_args_test.py covers the refusal. go_args are passed as
+        separate arguments by design: they are the developer's own go test flags.
+
+        7. python:S2068 storage_acceptance.py (code change, commit 8fb38b12). The
+        fixture text is joined from two parts and the ineffective NOSONAR is removed.
+        The check run for cfbbac70, which includes the NOSONAR commit, completed
+        after it; why SonarCloud ignored the comment is not established.

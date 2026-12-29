@@ -1,0 +1,88 @@
+results:
+    - mission: m-2026-12-29-006
+      round: 1
+      created_at: "2026-12-29T02:39:53Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: CHANGELOG.md
+          added: 8
+          removed: 1
+        - path: cmd/ethos/setup.go
+          added: 391
+          removed: 197
+        - path: cmd/ethos/setup_refusal_test.go
+          added: 299
+          removed: 0
+        - path: cmd/ethos/setup_repocopy_test.go
+          added: 28
+          removed: 8
+        - path: cmd/ethos/team_bundle.go
+          added: 15
+          removed: 9
+        - path: docs/onboarding.md
+          added: 17
+          removed: 2
+        - path: internal/doctor/doctor.go
+          added: 13
+          removed: 7
+        - path: internal/doctor/doctor_test.go
+          added: 10
+          removed: 0
+        - path: internal/doctor/identity_read.go
+          added: 2
+          removed: 12
+        - path: internal/identity/caller.go
+          added: 1
+          removed: 1
+        - path: internal/identity/layered.go
+          added: 10
+          removed: 0
+        - path: internal/identity/same_field_test.go
+          added: 42
+          removed: 0
+        - path: internal/identity/store.go
+          added: 5
+          removed: 5
+        - path: internal/vendor/manifest.go
+          added: 55
+          removed: 8
+        - path: internal/vendor/options_test.go
+          added: 78
+          removed: 8
+        - path: internal/vendor/vendor.go
+          added: 77
+          removed: 21
+      evidence:
+        - name: 'go test -cover: cmd/ethos 71.9% (base 71.5), vendor 87.1%, identity 85.5%, doctor 91.9%'
+          status: pass
+        - name: internal/mission TestTrackedWritersAreRedacted and TestTrackedSinksCallTheGuard
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: markdownlint-cli2 on CHANGELOG.md and docs/onboarding.md
+          status: pass
+        - name: new tests fail against the 7b28a305 sources and pass at head
+          status: pass
+        - name: mutation for I (home root added to repo-only copy) makes its test fail
+          status: pass
+        - name: 'built binary: drive.py four scenarios and drive2.py five cases'
+          status: pass
+      prose: |
+        Findings A to O are fixed. Setup now decides first and writes second: it
+        validates both identities and dry-runs the copy (vendor CheckSources) before
+        the first write.
+
+        Two behaviour choices for review. (1) With KeepManifest and SkipExt, an
+        extension file that the manifest already lists and the repository lacks no
+        longer fails setup; setup writes no extension files. (2) A repo-only
+        repository with its own bundle failed its first setup with
+        'identity "jane" not found'; the developer is now added before the team is
+        written.
+
+        Residual, from reading and not tested: vendor's final completeness check runs
+        after the copy, so an unrelated repository identity that resolves only
+        through the home would still fail setup after writes.
+
+        make check was not run; the leader runs the gate.

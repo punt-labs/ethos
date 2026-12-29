@@ -52,6 +52,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ethos setup` copies the team, its identities and their attributes into
+  `.punt-labs/ethos/`, so a clone resolves with an empty home directory. It
+  writes no `active_bundle`, commits no extension files, writes nothing into
+  a legacy submodule, and replaces a configured `team:` only with `--bundle`.
+  An existing `.vendor.yaml` keeps every entry it records. These refusals
+  come before the first write: an email or GitHub handle that another
+  identity owns, whatever the case; an unreadable `.vendor.yaml`,
+  `.gitmodules`, bundle or team file; and under `resolution: repo-only` a home
+  bundle, a missing agent identity or a missing attribute. A failure while
+  copying leaves a partial copy that a second run completes. A gap in a file
+  setup does not copy is a warning that names the file. Setup keeps a stored
+  identity and says by field how it differs from your answers. A second
+  developer needs nothing in their home directory that the repository holds.
+  (PL-2772)
+- `ethos setup` and `ethos vendor` never write through a symbolic link in the
+  repository. A linked file at a destination is replaced with a regular file,
+  and a linked directory that would receive a file is refused before the first
+  write. (PL-2772)
+- `ethos doctor` compares emails and GitHub handles for duplicates as identity
+  lookup does, so it reports every pair that lookup finds ambiguous.
+  (PL-2772)
 - **Breaking:** the pipeline commands are top level:
   `ethos pipeline list|show|start`, where `start` creates one mission per
   stage. `ethos mission pipeline` and its `instantiate` verb are removed,

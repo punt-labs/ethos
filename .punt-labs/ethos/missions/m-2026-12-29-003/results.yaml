@@ -1,0 +1,37 @@
+results:
+    - mission: m-2026-12-29-003
+      round: 1
+      created_at: "2026-12-29T00:52:50Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: cmd/ethos/setup.go
+          added: 5
+          removed: 8
+        - path: cmd/ethos/setup_repocopy_test.go
+          added: 3
+          removed: 1
+      evidence:
+        - name: 'before fix: go test -run TestTrackedWritersAreRedacted|TestTrackedSinksCallTheGuard ./internal/mission/'
+          status: fail
+        - name: 'after fix: same command'
+          status: pass
+        - name: go test -count=1 ./internal/mission/
+          status: pass
+        - name: go test -count=1 -run Setup ./cmd/ethos/
+          status: pass
+        - name: go vet ./cmd/ethos/
+          status: pass
+        - name: 'built binary: second developer under repo-only adds only identities/bob.yaml and updates .vendor.yaml'
+          status: pass
+      prose: |
+        addHomeIdentities now writes through identity.Store.Save, so no exemption or
+        registration is needed. Save creates an empty <handle>.ext directory, which
+        setup removes because it copies no extensions. The vendor writer was not
+        usable from cmd/ethos: it would need the home folder as a source root, which
+        lets roles, checks and teammates come from the home under repo-only.
+        Two differences from a byte copy: Save drops comments and unknown keys from a
+        hand-edited home file, and creates the file mode 0600 (git still records
+        100644). For a file setup wrote itself the bytes are identical, now asserted
+        in TestSetup_SecondDeveloperInRepoOnlyRepository. make check was not run.

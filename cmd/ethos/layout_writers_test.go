@@ -25,7 +25,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 }
 
 // TestCmdWritersPathsAreClassified runs the writers that live in package main
-// against a temporary repository: the repo config writers (mergeRepoConfig,
+// against a temporary repository: the repo config writers (mergeRepoConfigAgent,
 // setConfigKey and writeConfigFile), `team add-bundle`, which runs
 // `git submodule add`, and the ADR store at the location the CLI resolves. Every
 // file they leave inside the working tree must have a class.
@@ -36,7 +36,8 @@ func TestCmdWritersPathsAreClassified(t *testing.T) {
 	t.Setenv("HOME", home)
 	runGit(t, root, "init", "-q")
 
-	require.NoError(t, mergeRepoConfig(root))
+	_, err := mergeRepoConfigAgent(root, nil)
+	require.NoError(t, err)
 	require.NoError(t, setConfigKey(root, "team", "engineering"))
 
 	// A local bundle repository to add as a submodule; git refuses file

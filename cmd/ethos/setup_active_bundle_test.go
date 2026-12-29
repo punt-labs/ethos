@@ -62,6 +62,6 @@ func TestSetup_RerunValidatesActiveBundle(t *testing.T) {
 
 	_, stderr, err := execHandler(t, "setup", "--file", cfgPath)
 	require.NoError(t, err, "stderr: %s", stderr)
-	assert.Contains(t, stderr, `skipped: bundle "acme" already active`)
+	assert.Contains(t, stderr, `on team "acme"`)
 	assert.NotContains(t, stderr, "foundation")
 }

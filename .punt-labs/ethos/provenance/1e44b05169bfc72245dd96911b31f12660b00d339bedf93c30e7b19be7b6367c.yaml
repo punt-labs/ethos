@@ -1,0 +1,2935 @@
+schema_version: 1
+branch_head: fc6203549a242b1915a6569ea20ab448d9281fb9
+base: cfbbac704cdd4aec41a38a4a7861a2911fb8503f
+missions:
+    - m-2026-12-28-070
+    - m-2026-12-28-071
+    - m-2026-12-28-072
+    - m-2026-12-28-073
+    - m-2026-12-28-074
+    - m-2026-12-28-075
+associations:
+    - mission: m-2026-12-28-071
+      delegation: d-2026-12-28-081
+    - mission: m-2026-12-28-072
+      delegation: d-2026-12-28-084
+    - mission: m-2026-12-28-073
+      delegation: d-2026-12-28-085
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-28-070/contract.yaml
+      sha256: 98ca65c95bd6c337ee922e97b9d357680f52bb3c2ac55bf4645b34e3d98a6d5e
+    - path: .punt-labs/ethos/missions/m-2026-12-28-070/corrections.yaml
+      sha256: b077237a5cc56dbee790107a3cc6fd98559b0fcb1cf163ccef9194a1f7b62dd5
+    - path: .punt-labs/ethos/missions/m-2026-12-28-070/results.yaml
+      sha256: bc3c53fdf593ff4169f35a618e1dbfe1e1c84c69f463316739245f6ae9b5a967
+    - path: .punt-labs/ethos/missions/m-2026-12-28-071/contract.yaml
+      sha256: 871eca3725343ab001e33a252e8aedea3767ca94427f54c21cd85924cde384c0
+    - path: .punt-labs/ethos/missions/m-2026-12-28-071/corrections.yaml
+      sha256: 5b8a215d9e9080040be7fcfc267ef38c2813e7dd16af7ddf4c97baffd3134db4
+    - path: .punt-labs/ethos/missions/m-2026-12-28-071/delegations/d-2026-12-28-081/record.yaml
+      sha256: bd5403f6d5453c88837862ad6fee3f71247babdc62a8655e20a93ed7a2af6826
+    - path: .punt-labs/ethos/missions/m-2026-12-28-071/results.yaml
+      sha256: 801e7bcde39c0625beecb387c26724aea52b91ef4cfadb0b787c67c7211bda61
+    - path: .punt-labs/ethos/missions/m-2026-12-28-072/contract.yaml
+      sha256: 4133d858e5d880bc7177a00534f88db7ad27004d6297f31379bac16e74211909
+    - path: .punt-labs/ethos/missions/m-2026-12-28-072/corrections.yaml
+      sha256: 59cb85b564ac148c69d06723048d08c0b87fc22c8ab7127b2948fc095022dbb3
+    - path: .punt-labs/ethos/missions/m-2026-12-28-072/delegations/d-2026-12-28-084/record.yaml
+      sha256: 32a36ae785d39a2b3d870c2c8fde2362be6225aea1da2e1f3f3dd88d03274397
+    - path: .punt-labs/ethos/missions/m-2026-12-28-072/results.yaml
+      sha256: fc9e76fde898f45cf0280713e05ab67a214f5addf82fb5fa91729976bf83e065
+    - path: .punt-labs/ethos/missions/m-2026-12-28-073/contract.yaml
+      sha256: 572f30d79dcebf31c8b1163fce90cded19bd02e9a765a43b835c3518096130d2
+    - path: .punt-labs/ethos/missions/m-2026-12-28-073/corrections.yaml
+      sha256: be56fdd26a1494038d6efc8ebc1646f3d941034a0f6d4bd8fc7dbc1fdb75462c
+    - path: .punt-labs/ethos/missions/m-2026-12-28-073/delegations/d-2026-12-28-085/record.yaml
+      sha256: 2d685eba84207358b8fc81eebf79e42128178e85dbe42573e6aeb0fef4393b75
+    - path: .punt-labs/ethos/missions/m-2026-12-28-073/results.yaml
+      sha256: be27cb66745b9738e5f557feca9f78c536faa6307e12f2a52a588913e127c0ce
+    - path: .punt-labs/ethos/missions/m-2026-12-28-074/contract.yaml
+      sha256: a443f3a9947ff636652bf6ca78016a82a388ef12acbba587ff315b80bf75f8c7
+    - path: .punt-labs/ethos/missions/m-2026-12-28-074/corrections.yaml
+      sha256: 6be0d471d8f2d01c05a80560f205eeb97c89537ee3e1c85488b65c1172177828
+    - path: .punt-labs/ethos/missions/m-2026-12-28-074/results.yaml
+      sha256: 75e2bbf4d8da4b7e0c07957e7302c5ac6aa2f29626a962b4637bc79eb7be0123
+    - path: .punt-labs/ethos/missions/m-2026-12-28-075/contract.yaml
+      sha256: 1a29f97cbaaa883df5da36f9059a7a1be5cbebaadcc0d8858c37ef4e0f51f8ad
+    - path: .punt-labs/ethos/missions/m-2026-12-28-075/corrections.yaml
+      sha256: 44d3f547838bdfc18b53f0fde1cb3ff6d8019cb6184fb909e5db3adfacb3bf7c
+    - path: .punt-labs/ethos/missions/m-2026-12-28-075/results.yaml
+      sha256: 973a2c807af65e764a5d7c65e8ee7d432e508c20348e0c9b34ecfd69dd821aa4
+summaries:
+    - mission: m-2026-12-28-070
+      sha256: 27b6dfb722fa5453a9fef364c311d9c098611129a497cac7d589f0e7211df1a1
+    - mission: m-2026-12-28-071
+      sha256: 77f8cf4bc41e49fa7f71e026bbd36a44223e21fe52a14a93a6bba5a521a3fdd8
+    - mission: m-2026-12-28-072
+      sha256: f3756de34d8b91067cdeda0c3c37c0133444afe84cd732cf0526e26f146af7d8
+    - mission: m-2026-12-28-073
+      sha256: ae8239a7586480ba8f77ba27563819221a8fcb1c9fc71495eb7055a762b6d1e4
+    - mission: m-2026-12-28-074
+      sha256: 91c52fe45b244cede6a99a6625b8308c071343fe3c951aa49f935d85693b6b04
+    - mission: m-2026-12-28-075
+      sha256: 3cc83b1b3ad63daa3e48315cdb70aadca541ee49537582c04374f94d5d4b2354
+sources:
+    - path: internal/hook/handoff_runtime_fetch.go
+      blob: 9ec1811bc60cbc548cfee76a8c54a8e8b51db593
+      ranges:
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 133
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 134
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: 8f00400c5a6c3865e88cd9101d48d019cfd1b35a
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 136
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 150
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 176
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 177
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 168
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 169
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 220
+          end: 220
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 225
+          end: 225
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 226
+          end: 226
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 227
+          end: 227
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 170
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 228
+          end: 228
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 171
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 229
+          end: 229
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 172
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 230
+          end: 230
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 173
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 231
+          end: 231
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 174
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 232
+          end: 232
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 175
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 233
+          end: 233
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 176
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 234
+          end: 234
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 177
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 235
+          end: 235
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 178
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 269
+          end: 269
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch.go
+            line: 247
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_runtime_fetch_linux_test.go
+      blob: fdcfd89a8619c6202714b68bd079db67f7db5913
+      ranges:
+        - start: 246
+          end: 246
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 246
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 300
+          end: 300
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 300
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 301
+          end: 301
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 301
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 305
+          end: 305
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 305
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 324
+          end: 324
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 324
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 325
+          end: 325
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 325
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 334
+          end: 334
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 334
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 344
+          end: 344
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 344
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 355
+          end: 355
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 355
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 373
+          end: 373
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_linux_test.go
+            line: 373
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_runtime_fetch_test.go
+      blob: 615103d46473838fb19547e0e07b79cd88566544
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 1
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 2
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 3
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 4
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 5
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 6
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 7
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 8
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 9
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 10
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 11
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 12
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 13
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 14
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 15
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 16
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 17
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 18
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 19
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 20
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 21
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: 27074f097f79d3e3f1ef3ccc2cf7fa426d7696fc
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 22
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 23
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 24
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 25
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 26
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 27
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 28
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 29
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 30
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 31
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 32
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 33
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 34
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 35
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 36
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: c2deb356e94cbba962ffcb08c88a517f3268abd5
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 41
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 42
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 43
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 44
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 45
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 46
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 47
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 48
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 50
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 51
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 2729f77f2f97a2966e8d9cb400bb7cb05221fdf3
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 52
+            mission_trailers:
+                - m-2026-12-28-079
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 163
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 176
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 177
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_fetch_test.go
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_runtime_github.go
+      blob: 1ec4468c68d43ca9bff44a44fb32ec7de639a6d8
+      ranges:
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_github.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_runtime_prefix_test.go
+      blob: 411b97bb5de2249d32b6eeb30d4f7e29d91242be
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: fc6203549a242b1915a6569ea20ab448d9281fb9
+            path: internal/hook/handoff_runtime_prefix_test.go
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_runtime_proxy.go
+      blob: f17d165a0d403c1817c4a99cca3a8317cddafcca
+      ranges:
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: ac24b4bf41e3717146edd49158b47f4121beb0e4
+            path: internal/hook/handoff_runtime_proxy.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 133a5a1fcd50b5c1d02c446711122067beb72a1d
+            path: internal/hook/handoff_runtime_proxy.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: scripts/storage_acceptance.py
+      blob: a832065f82a72864e259ec2e9037d7c368e2519f
+      ranges:
+        - start: 288
+          end: 288
+          candidates: []
+          evidence:
+            commit: 8fb38b12b5c2471385dbeeb1375232da881eb177
+            path: scripts/storage_acceptance.py
+            line: 288
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 289
+          end: 289
+          candidates: []
+          evidence:
+            commit: 8fb38b12b5c2471385dbeeb1375232da881eb177
+            path: scripts/storage_acceptance.py
+            line: 289
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 290
+          end: 290
+          candidates: []
+          evidence:
+            commit: 8fb38b12b5c2471385dbeeb1375232da881eb177
+            path: scripts/storage_acceptance.py
+            line: 290
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 293
+          end: 293
+          candidates: []
+          evidence:
+            commit: 8fb38b12b5c2471385dbeeb1375232da881eb177
+            path: scripts/storage_acceptance.py
+            line: 293
+          unknown: branch trailers do not establish one selected mission/delegation tuple

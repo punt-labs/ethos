@@ -1,0 +1,66 @@
+results:
+    - mission: m-2026-12-29-007
+      round: 1
+      created_at: "2026-12-29T02:56:13Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 10
+          removed: 6
+        - path: cmd/ethos/layout_writers_test.go
+          added: 3
+          removed: 2
+        - path: cmd/ethos/setup.go
+          added: 42
+          removed: 14
+        - path: cmd/ethos/setup_gaps_test.go
+          added: 54
+          removed: 0
+        - path: cmd/ethos/setup_stored_test.go
+          added: 32
+          removed: 0
+        - path: cmd/ethos/team_bundle.go
+          added: 0
+          removed: 7
+        - path: cmd/ethos/team_bundle_test.go
+          added: 7
+          removed: 7
+        - path: docs/onboarding.md
+          added: 15
+          removed: 4
+        - path: internal/vendor/gaps.go
+          added: 167
+          removed: 0
+        - path: internal/vendor/gaps_test.go
+          added: 111
+          removed: 0
+        - path: internal/vendor/manifest_add_test.go
+          added: 49
+          removed: 0
+        - path: internal/vendor/vendor.go
+          added: 25
+          removed: 19
+        - path: internal/vendor/verify.go
+          added: 22
+          removed: 6
+      evidence:
+        - name: go test -cover cmd/ethos (71.9%) and internal/vendor (87.5%)
+          status: pass
+        - name: go vet ./...
+          status: pass
+        - name: golangci-lint on cmd/ethos and internal/vendor
+          status: pass
+        - name: mission redaction tests TrackedWriters and TrackedSinks
+          status: pass
+        - name: markdownlint on docs/onboarding.md and CHANGELOG.md
+          status: pass
+        - name: drive.py and drive2.py through the built binary, cases 1-7
+          status: pass
+        - name: make check
+          status: skip
+      prose: |
+        Items 1-6 fixed, item 7 skipped for the time box.
+        Item 1 stages the planned set in an OS temporary directory (TMPDIR) and runs Check there before the first write; extension files are staged empty.
+        The refusal for a gap in a copied file is tested at vendor level only; at setup level the closure walk refuses those cases first.

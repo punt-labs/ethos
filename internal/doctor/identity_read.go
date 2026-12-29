@@ -170,7 +170,7 @@ func (v *referenceView) FindBy(field, value string) (*identity.Identity, error) 
 		}
 		var found *identity.Identity
 		for _, id := range list.Identities {
-			if identityValue(id, field) != value {
+			if !identity.SameFieldValue(field, identityValue(id, field), value) {
 				continue
 			}
 			if found != nil {
@@ -186,8 +186,7 @@ func (v *referenceView) FindBy(field, value string) (*identity.Identity, error) 
 				}
 				for _, key := range []string{"email", "github"} {
 					a, b := identityValue(local, key), identityValue(found, key)
-					equal := a == b || key == "email" && strings.EqualFold(a, b)
-					if a != "" && b != "" && !equal {
+					if a != "" && b != "" && !identity.SameFieldValue(key, a, b) {
 						return nil, fmt.Errorf("global and local identities collide on handle %q (%s differs)", found.Handle, key)
 					}
 				}

@@ -46,6 +46,10 @@ failure means applied with unconfirmed crash durability, not rolled back.
 Lock relocation requires quiescing old writers; moving a pathname does not move
 an already-held lock inode. Preserve lock domains and acquisition order.
 
+The pre-write check of `ethos setup` is the one exception: it assembles the set
+it would leave in the OS temp directory and removes it. A refused run must write
+nothing in the repository, and the local zone may not be gitignored yet.
+
 ## Paths
 
 Paths in the first column are relative to S unless C is explicit.
@@ -76,7 +80,7 @@ Paths in the first column are relative to S unless C is explicit.
 | Sealed session audit chunks | `.punt-labs/local/ethos/trace/sessions/<date>-<sid>/audit-<t0>-<t1>.jsonl` (sealed at commit) | Local in both modes |
 | Quarantined sealed chunks | When a sealed chunk fails verification, `internal/audit/quarantine.go` retires it as `<stem>.jsonl.corrupt` (or `.corrupt-<hash>` when earlier evidence exists), re-seals what live data covers, and writes a `<stem>.quarantine` marker beside it, and later seals and the resume path read the marker. Names under the record tree: `.punt-labs/ethos/missions/<id>/log-<chunk>.quarantine`, `.punt-labs/ethos/missions/<id>/log-<chunk>.jsonl.corrupt<suffix>`, `.punt-labs/ethos/sessions/<dir>/audit-<chunk>.quarantine`, `.punt-labs/ethos/sessions/<dir>/audit-<chunk>.jsonl.corrupt<suffix>` | Trace |
 | Locks | `.punt-labs/local/ethos/locks/<domain>/<sha256>.lock`. Domains come from the `LockPath` calls that take a lock: `adr`, `audit-stream`, `claudemd`, `commit-message`, `delegation`, `delegation-prompt`, `identity`, `mission-create`, `mission-delegations`, `mission-state`, `mission-summary`. Calls that only validate a domain (`audit-publication`, `repair`, and `"validate"` keys) are excluded | Never published |
-| Staging and quarantine | `.punt-labs/local/ethos/tmp/` (`Policy.TempDir`) and `.punt-labs/local/ethos/quarantine/`. Staging files carry the `.ethos-tmp` marker in their names (`internal/layout/temp.go`: `TmpPattern` gives `<base>-*<ext>.ethos-tmp`, `DotTmp` gives `.<name>.ethos-tmp`) | Never published |
+| Staging and quarantine | `.punt-labs/local/ethos/tmp/` (`Policy.TempDir`; the `ethos setup` pre-write check uses the OS temp directory) and `.punt-labs/local/ethos/quarantine/`. Staging files carry the `.ethos-tmp` marker in their names (`internal/layout/temp.go`: `TmpPattern` gives `<base>-*<ext>.ethos-tmp`, `DotTmp` gives `.<name>.ethos-tmp`) | Never published |
 | Mission summary live logs | `.punt-labs/local/ethos/missions/*.jsonl` | Never published |
 | Repository extension overlay | `.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml` | Local; base remains in the identity's source layer |
 | Personal enablement | C's `.punt-labs/local/ethos/{enabled,disabled,CLAUDE.md}`, `CLAUDE.local.md` import, and `.claude/settings.local.json` grants | Never published |

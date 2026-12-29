@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-28-065
+      round: 1
+      created_at: "2026-12-29T00:20:14Z"
+      author: rop
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/first-run/review.md
+          added: 174
+          removed: 0
+      evidence:
+        - name: findings file has severity and file:line for each finding, ends with a verdict
+          status: pass
+        - name: new tests fail on origin/main setup.go and pass at HEAD (go -overlay)
+          status: pass
+        - name: go test ./cmd/ethos ./internal/vendor
+          status: pass
+        - name: 'real binary: owner check, clone with empty home, second developer, extension files, partial failure, team key'
+          status: pass
+        - name: make check
+          status: skip
+      prose: |
+        Review complete. Judgement on the change: must change. M1 extension files are
+        committed. M2 a custom team: is silently replaced when active_bundle is set
+        (regression against main). M3 setup writes 33 files into a legacy submodule
+        directory. Five should-fix findings. Details in .tmp/first-run/review.md.

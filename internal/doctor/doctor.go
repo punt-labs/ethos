@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -1486,34 +1487,32 @@ func checkDefaultAgentFromConfig(repoRoot, storeRoot string, cfg *resolve.RepoCo
 }
 
 // CheckDuplicateFields scans all identities for duplicate github or email
-// bindings.
+// bindings. Case is ignored, as identity lookup ignores it.
 func CheckDuplicateFields(s identity.IdentityStore, _ *session.Store) (string, bool) {
 	result, err := references(s).List()
 	if err != nil {
 		return fmt.Sprintf("error: %v", err), false
 	}
 	var dupes []string
-	seen := map[string]map[string]string{
-		"github": {},
-		"email":  {},
-	}
+	type binding struct{ field, handle, value string }
+	var seen []binding
 	for _, id := range result.Identities {
-		for field, values := range seen {
-			var val string
-			switch field {
-			case "github":
-				val = id.GitHub
-			case "email":
-				val = id.Email
-			}
+		for _, field := range []string{"email", "github"} {
+			val := identityValue(id, field)
 			if val == "" {
 				continue
 			}
-			if prev, ok := values[val]; ok {
-				dupes = append(dupes, fmt.Sprintf("%s %q: %s and %s", field, val, prev, id.Handle))
-			} else {
-				values[val] = id.Handle
+			// Compared pairwise with lookup's own rule: a lower-cased key
+			// would disagree with it on letters such as the long s.
+			i := slices.IndexFunc(seen, func(b binding) bool {
+				return b.field == field && identity.SameFieldValue(field, b.value, val)
+			})
+			if i < 0 {
+				seen = append(seen, binding{field, id.Handle, val})
+				continue
 			}
+			prev := seen[i]
+			dupes = append(dupes, fmt.Sprintf("%s %q (%s) and %q (%s)", field, prev.value, prev.handle, val, id.Handle))
 		}
 	}
 	if len(dupes) > 0 {
