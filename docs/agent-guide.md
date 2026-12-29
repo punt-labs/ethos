@@ -371,7 +371,7 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
 
 `worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline`, `depends_on` and `replaces` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
 
-`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline`, `depends_on` set to the stage it follows and `replaces` set to the failed stage. A mission takes no result and does not close until each mission in its `depends_on` has closed with a pass, or has been replaced by one that did. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
+`budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `replaces` set to the failed stage, and give it the `depends_on` the failed stage had. The successor's `depends_on` never names the failed stage: dispatch refuses that contract. A mission takes no result and does not close until each mission in its `depends_on` has closed with a pass, or has been replaced by one that did. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
 
 **Example — start a pipeline:**
 
@@ -847,7 +847,9 @@ positive time box, shown by `mission show`, not enforced), `--pipeline`
 (join a pipeline run: no write-set conflict with that run's open
 missions), `--depends-on` (repeatable, full mission IDs) and `--replaces`
 (the full ID of a mission of that run that ended without a pass; missions
-that depend on it are satisfied when the new one closes with a pass).
+that depend on it are satisfied when the new one closes with a pass). A
+replacement takes the `--depends-on` IDs the ended mission had, never the
+ended mission itself.
 Leader is resolved from the repo's configured `agent:` value; if unset or
 outside a repo, falls back to `"claude"`.
 
