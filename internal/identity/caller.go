@@ -116,12 +116,3 @@ func (c *CallerStore) LoadCaller(handle string, opts ...LoadOption) (id *Identit
 func (c *CallerStore) Exists(handle string) bool {
 	return c.IdentityStore.Exists(handle) || c.global.Exists(handle)
 }
-
-// sameFieldValue compares two values of an identity field: emails without
-// regard to case, the rest exactly.
-func sameFieldValue(field, a, b string) bool {
-	if field == "email" {
-		return strings.EqualFold(a, b)
-	}
-	return a == b
-}
