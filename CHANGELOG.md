@@ -155,6 +155,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A session's claimed mission no longer follows it into other repositories.
+  A repository that holds no contract for the mission gets no `Mission` or
+  `Delegation` commit trailer and no mission ID on its audit lines, and
+  `ethos mission create` there no longer warns that the mission was not found.
+  (PL-2774)
 - The storage upgrade no longer loses credentials when a repository overlay
   exists in both its old and new location. Keys only the old copy holds are
   copied into the new one (whose values win a shared key) before the old copy

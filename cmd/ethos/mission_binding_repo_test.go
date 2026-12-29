@@ -141,3 +141,39 @@ func TestAuditLinesStayInTheMissionsRepository(t *testing.T) {
 		})
 	}
 }
+
+// A session bound to a mission in the global tree that another repository
+// owns does work in b. Neither import nor migrate in b then copies it.
+func TestImportAndMigrateLeaveAForeignMission(t *testing.T) {
+	_, b := twoRepos(t)
+	const foreign = "m-2026-12-29-902"
+	global := filepath.Join(b.home, ".punt-labs", "ethos")
+	require.NoError(t, os.MkdirAll(filepath.Join(global, "missions"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(global, "missions", foreign+".yaml"),
+		[]byte("mission_id: "+foreign+"\n"), 0o600))
+	require.NoError(t, mission.WriteActiveMission(global, boundSession, foreign))
+	require.NoError(t, mission.WriteDelegationBinding(global, boundSession, mission.DelegationBinding{
+		DelegationID: boundDeleg, MissionID: foreign, ParentSession: boundSession,
+	}))
+
+	cmd := exec.Command(ethosBinary, "hook", "audit-log")
+	cmd.Dir = b.repo
+	cmd.Env = withForcedNotUnderClaudeCode(b.env)
+	stdin, err := cmd.StdinPipe()
+	require.NoError(t, err)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	require.NoError(t, cmd.Start())
+	_, err = io.WriteString(stdin, `{"session_id":"`+boundSession+`","tool_name":"Bash","tool_input":{"command":"true"}}`)
+	require.NoError(t, err)
+	require.NoError(t, stdin.Close())
+	require.NoError(t, cmd.Wait(), out.String())
+
+	res, err := mission.ImportGlobalMissions(global, b.repo, b.repo)
+	require.NoError(t, err)
+	assert.Empty(t, res.Imported)
+	var migrated bytes.Buffer
+	require.NoError(t, mission.MigrateMission(global, b.repo, b.repo, foreign, false, &migrated))
+	assert.Equal(t, "skip "+foreign+": no repo session\n", migrated.String())
+	assert.NoDirExists(t, filepath.Join(b.repo, ".punt-labs", "ethos", "missions", foreign))
+}
