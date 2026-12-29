@@ -91,7 +91,7 @@ flowchart LR
 - **The workflow.** A pipeline is a template of steps. Starting one creates a **mission** for each step: the contract that names the worker, the files in scope, the test of done and the evaluator.
 - **The checks.** The worker submits a result, and your Claude Code session starts the evaluator to review it. Ethos requires the result before it closes the mission; it does not check that the evaluator's review took place. Ethos refuses a mission whose worker is also its evaluator. It also refuses a mission whose files overlap an open mission outside its pipeline run.
 - **The review step.** In pipelines such as `build` and `diagnose`, review is a step with its own mission, so it has a contract and a result like any other step. Its worker reviews the work, and its evaluator reviews that review.
-- **Between steps.** Ethos refuses to close a mission that has no result. It also refuses a result or a close on a mission while a mission it depends on has not passed.
+- **Between steps.** Ethos refuses to close a mission that has no result. It also refuses a result or a close on a mission while a mission it depends on has not passed. A step that failed is replaced by a new mission, and the steps after it wait for that one.
 
 ## Pipelines
 
