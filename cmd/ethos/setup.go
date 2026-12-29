@@ -220,8 +220,11 @@ func runSetup(cmd *cobra.Command) error {
 		}
 	}
 
-	// Everything that can refuse the run is decided from here to the first
-	// write, so a refused run leaves the repository as it was.
+	// From here to the first write setup decides what it can refuse: a second
+	// owner of an email or GitHub handle, an unreadable manifest, bundle or
+	// team, what repo-only cannot take from the home, and a copy that would
+	// not resolve. A refusal writes nothing. An I/O failure after that leaves
+	// a partial copy, which the next run completes.
 
 	// Validate the leadership assignment BEFORE any write, so a bad handle or
 	// a malformed bundle team fails with nothing persisted (no identity, no

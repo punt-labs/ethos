@@ -300,8 +300,15 @@ Each step checks before writing:
 - **Repo config exists**: merge. Read existing YAML and add missing
   keys. Existing keys are kept, except `team:` under `--bundle`, which is
   replaced.
-- **`.vendor.yaml` exists**: add the copied entries. Every identity,
-  extension list and seed it records stays.
+- **`.vendor.yaml` exists**: add the copied entries. The manifest keeps
+  every entry it records. A rewrite drops comments and keys ethos does not
+  know.
+- **Identity exists and differs from the answers**: keep it. Print one
+  `kept:` line for each of name, email, GitHub handle and writing style that
+  differs.
+- **Gap in a file setup does not copy**: an identity outside the team, or an
+  entry the manifest lists, names something the repository lacks. Print one
+  warning naming the file and what it lacks, and finish.
 - **Team already in the repository**: keep it. Print `skipped: team
   "foundation" already in the repository (use --bundle to switch)`.
 - **Agent files**: always regenerated (idempotent by content
@@ -312,8 +319,8 @@ it once.
 
 ### Refusals
 
-Setup decides first and writes second. A refused run leaves the repository
-unchanged. It refuses when:
+Setup refuses these before its first write, so the repository stays
+unchanged:
 
 - another identity owns the email or GitHub handle;
 - `.vendor.yaml`, `.gitmodules`, a named bundle or the team file cannot be
@@ -321,6 +328,10 @@ unchanged. It refuses when:
 - under `resolution: repo-only`, the bundle is in the home directory, the
   repository lacks the `claude` identity, or it lacks an attribute an
   identity names.
+
+A failure while setup writes, such as a permission error or a file where a
+directory belongs, leaves a partial copy. Fix the cause and run `ethos setup`
+again to complete it.
 
 ### Exit Codes
 
