@@ -18,6 +18,17 @@ const (
 	trailerSession    = "sess-trailers"
 )
 
+// holdingRepo makes the repository the code under test finds one that holds a
+// contract for missionID.
+func holdingRepo(t *testing.T, missionID string) {
+	t.Helper()
+	repo := t.TempDir()
+	dir := filepath.Join(repo, ".punt-labs", "ethos", "missions", missionID)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "contract.yaml"), nil, 0o644))
+	t.Setenv("ETHOS_REPO_ROOT", repo)
+}
+
 // TestWriteCommitTrailers covers what the commit-msg hook reads back
 // for the session that is committing (ethos-pobi), and which bindings
 // are allowed to produce a trailer at all (the ethos-7vo3 ruling: a
@@ -74,6 +85,7 @@ func TestWriteCommitTrailers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
+			holdingRepo(t, trailerMission)
 			if tt.missionID != "" {
 				require.NoError(t, mission.WriteActiveMissionOrigin(
 					root, trailerSession, tt.missionID, tt.origin))
@@ -111,6 +123,7 @@ func TestWriteCommitTrailers(t *testing.T) {
 // across the upgrade.
 func TestWriteCommitTrailers_LegacySidecarStillTrails(t *testing.T) {
 	root := t.TempDir()
+	holdingRepo(t, trailerMission)
 	path := mission.ActiveMissionPath(root, trailerSession)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	require.NoError(t, os.WriteFile(path, []byte(trailerMission+"\n"), 0o600))

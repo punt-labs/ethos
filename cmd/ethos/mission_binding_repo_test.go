@@ -1,0 +1,93 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	boundSession = "sess-binding-repo"
+	boundMission = "m-2026-12-29-901"
+	boundDeleg   = "d-2026-12-29-901"
+)
+
+// twoRepos returns repository a, which holds the contract of boundMission, and
+// repository b, which does not. Both share one HOME, and the one session is
+// claimed to boundMission with a delegation bound under it.
+func twoRepos(t *testing.T) (a, b *cliSubprocessEnv) {
+	t.Helper()
+	a = enabledHookRepo(t)
+	other := enabledHookRepo(t)
+	a.env = append(a.env, "ETHOS_SESSION="+boundSession)
+	b = &cliSubprocessEnv{home: a.home, repo: other.repo, env: a.env}
+
+	contract := filepath.Join(a.repo, ".punt-labs", "ethos", "missions", boundMission, "contract.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(contract), 0o755))
+	require.NoError(t, os.WriteFile(contract, []byte("mission_id: "+boundMission+"\n"), 0o644))
+
+	global := filepath.Join(a.home, ".punt-labs", "ethos")
+	require.NoError(t, mission.WriteActiveMission(global, boundSession, boundMission))
+	require.NoError(t, mission.WriteDelegationBinding(global, boundSession, mission.DelegationBinding{
+		DelegationID:  boundDeleg,
+		MissionID:     boundMission,
+		ParentSession: boundSession,
+	}))
+	return a, b
+}
+
+// linkedWorktree commits in se.repo and returns a linked worktree of it.
+func linkedWorktree(t *testing.T, se *cliSubprocessEnv) *cliSubprocessEnv {
+	t.Helper()
+	wt := se.repo + "-wt" // the message file and the store share a filesystem
+	t.Cleanup(func() { _ = os.RemoveAll(wt) })
+	for _, args := range [][]string{
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-qm", "init"},
+		{"-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", wt},
+	} {
+		cmd := exec.Command("git", append([]string{"-C", se.repo}, args...)...)
+		cmd.Env = se.env
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	markHookFixtureEnabled(t, wt)
+	return &cliSubprocessEnv{home: se.home, repo: wt, env: se.env}
+}
+
+// A commit gets the session's Mission and Delegation trailers only in the
+// repository that holds the mission's contract.
+func TestCommitTrailersStayInTheMissionsRepository(t *testing.T) {
+	a, b := twoRepos(t)
+	tests := []struct {
+		name string
+		se   *cliSubprocessEnv
+		want bool
+	}{
+		{"the mission's repository", a, true},
+		{"a linked worktree of it", linkedWorktree(t, a), true},
+		{"another repository", b, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := filepath.Join(tt.se.repo, "MSG")
+			require.NoError(t, os.WriteFile(p, []byte("subject\n"), 0o600))
+			_, stderr, code := runCLI(t, tt.se, "hook", "commit-msg", p)
+			require.Zero(t, code, stderr)
+			got, err := os.ReadFile(p)
+			require.NoError(t, err)
+			if !tt.want {
+				assert.Equal(t, "subject\n", string(got))
+				return
+			}
+			assert.Contains(t, string(got), "Mission: "+boundMission)
+			assert.Contains(t, string(got), "Delegation: "+boundDeleg)
+		})
+	}
+}

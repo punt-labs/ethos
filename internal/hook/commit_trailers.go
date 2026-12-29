@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/resolve"
 )
 
 // Environment-variable names the commit-msg hook reads back from
@@ -19,7 +20,10 @@ const (
 // WriteCommitTrailers writes the Mission/Delegation trailer values for
 // one session as `KEY=value` lines, in the order the commit-msg hook
 // reads them. Nothing is written when the session has no active
-// mission — the hook adds no trailer in that case.
+// mission — the hook adds no trailer in that case. Nothing is written either
+// when the repository this process runs in holds no contract for that mission:
+// the binding follows the session into other repositories, and a commit there
+// is not the mission's.
 //
 // The session is the COMMITTING one, resolved by the caller. It used
 // to be picked by the hook itself: glob every session directory, sort
@@ -53,6 +57,13 @@ func WriteCommitTrailers(w io.Writer, globalRoot, sessionID string) error {
 	missionID := binding.MissionID
 	if missionID == "" || binding.Origin != mission.BindOriginClaim {
 		return nil
+	}
+	loc := resolve.Roots()
+	if loc.StoreErr != nil {
+		return fmt.Errorf("locating the repository of mission %s: %w", missionID, loc.StoreErr)
+	}
+	if held, err := mission.HoldsContract(loc.Store, missionID); err != nil || !held {
+		return err
 	}
 	if _, err := fmt.Fprintf(w, "%s=%s\n", commitTrailerMissionKey, missionID); err != nil {
 		return fmt.Errorf("writing mission trailer: %w", err)
