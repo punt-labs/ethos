@@ -185,3 +185,12 @@ func TestForCaller_LocalCopyWithOnlyAMatchingEmailIsTheSamePerson(t *testing.T) 
 	require.NotNil(t, id)
 	assert.Equal(t, "jim", id.Handle)
 }
+
+// A GitHub handle that differs only in case is the same value.
+func TestForCaller_SameHandleGitHubDifferingInCaseIsTheSamePerson(t *testing.T) {
+	cs, _ := collide(t, false, jim("", "JimGH"), jim("jim@x.com", "jimgh"))
+	id, err := cs.FindBy("email", "jim@x.com")
+	require.NoError(t, err)
+	require.NotNil(t, id)
+	assert.Equal(t, "jim", id.Handle)
+}

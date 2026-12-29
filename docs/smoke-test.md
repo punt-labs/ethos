@@ -342,7 +342,7 @@ git -C "$D" commit --allow-empty -q -m init
 **Verify:** A clean local git repo exists at `$D`. It has no remote — nothing
 here is ever pushed.
 
-### 3.2 Setup (writes a repo config + activates a bundle)
+### 3.2 Setup (writes a repo config + copies a team)
 
 ```bash
 printf 'name: Smoke Operator\nhandle: smoke\nemail: smoke@example.com\nbundle: foundation\n' > /tmp/ethos-setup.yaml
@@ -350,7 +350,7 @@ cd "$D" && ethos setup --file /tmp/ethos-setup.yaml
 ```
 
 **Verify:** Creates the `smoke` human identity, writes
-`.punt-labs/ethos.yaml`, activates the `foundation` bundle, assigns
+`.punt-labs/ethos.yaml`, copies the `foundation` team into `.punt-labs/ethos/`, assigns
 `smoke=ceo`/`claude=coo`, and generates `.claude/agents/foundation-*.md`.
 This gives the scratch repo a resolvable identity set so missions can
 reference real handles (`foundation-implementer`, `foundation-reviewer`, …).
@@ -537,7 +537,7 @@ a mismatch means the installed binary and the deposited hooks diverged.
   resolves); no mission is created against this source tree
 - Phase 2 (read liveness): every CLI check succeeds; `ethos version` matches
   the release; `find`/`adr`/`provenance`/`vendor` dry-run all exit 0
-- Phase 3 (scratch repo): setup writes a config + activates a bundle; enable
+- Phase 3 (scratch repo): setup writes a config + copies a team; enable
   deposits guide + marker + import + hooks; disable removes import + marker +
   hooks and leaves the subtree dormant; enable is idempotent
 - **Phase 4 (the core)**: the distinct-evaluator rule, the close result-gate,

@@ -100,8 +100,12 @@ writing_style: concise-quantified
 	require.NoError(t, err)
 	assert.Contains(t, string(configData), "agent: claude")
 
-	// Verify bundle activated.
-	assert.Contains(t, string(configData), "active_bundle: foundation")
+	// The team is copied into the repository, not activated from a bundle.
+	assert.Contains(t, string(configData), "team: foundation")
+	assert.NotContains(t, string(configData), "active_bundle")
+	for _, h := range []string{"priya-chandran", "claude", "foundation-architect"} {
+		assert.FileExists(t, filepath.Join(repo, ".punt-labs", "ethos", "identities", h+".yaml"))
+	}
 
 	// Verify agent files generated.
 	agentsDir := filepath.Join(repo, ".claude", "agents")
@@ -205,7 +209,7 @@ handle: ada-byron
 	// the seats untouched.
 	_, stderr2, err := execHandler(t, "setup", "--file", cfgPath)
 	require.NoError(t, err, "stderr: %s", stderr2)
-	assert.Contains(t, stderr2, "already assigned")
+	assert.Contains(t, stderr2, `team "foundation" already in the repository`)
 
 	tm2, err := team.NewStore(ethosRoot).Load("foundation")
 	require.NoError(t, err)
@@ -440,7 +444,8 @@ handle: bundle-user
 
 	configData, err := os.ReadFile(filepath.Join(repo, ".punt-labs", "ethos.yaml"))
 	require.NoError(t, err)
-	assert.Contains(t, string(configData), "active_bundle: sample")
+	assert.Contains(t, string(configData), "team: sample")
+	assert.NotContains(t, string(configData), "active_bundle")
 }
 
 func TestSetup_BundleFlag_Invalid(t *testing.T) {
@@ -526,7 +531,7 @@ handle: repeat-user
 	require.NoError(t, err)
 	assert.Contains(t, stderr, `skipped: identity "repeat-user" already exists`)
 	assert.Contains(t, stderr, `skipped: identity "claude" already exists`)
-	assert.Contains(t, stderr, `skipped: bundle "foundation" already active`)
+	assert.Contains(t, stderr, `team "foundation" already in the repository`)
 }
 
 func TestSetup_Idempotent_JSON(t *testing.T) {
@@ -776,65 +781,6 @@ func TestSetup_RepairsMissingTeamKey(t *testing.T) {
 	assert.Equal(t, "foundation", team, "missing team key must be repaired on re-run")
 }
 
-// TestEnsureTeamKey pins the N1 ruling: an absent team key is repaired, but
-// a team key that merely DIFFERS from the active bundle is a legitimate
-// repo-local choice — warn, but never overwrite. (Driven at the unit level
-// because a divergent team that names a non-existent team would fail the
-// later agent-file generation, which is unrelated to this behavior.)
-func TestEnsureTeamKey(t *testing.T) {
-	t.Run("absent repairs", func(t *testing.T) {
-		repo := t.TempDir()
-		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\n")
-		var buf bytes.Buffer
-		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "", false))
-		assert.Contains(t, buf.String(), `repaired: team "foundation"`)
-		team, err := resolve.ResolveTeam(repo)
-		require.NoError(t, err)
-		assert.Equal(t, "foundation", team)
-	})
-
-	t.Run("custom-team mismatch: single-direction warning, untouched", func(t *testing.T) {
-		repo := t.TempDir()
-		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\nteam: custom-team\n")
-		var buf bytes.Buffer
-		// team is not a known bundle → offer only the align-to-active remedy.
-		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "custom-team", false))
-		assert.Contains(t, buf.String(), "warning:")
-		assert.Contains(t, buf.String(), `team "custom-team"`)
-		assert.Contains(t, buf.String(), `active bundle "foundation"`)
-		assert.Contains(t, buf.String(), `ethos team activate foundation`)
-		assert.NotContains(t, buf.String(), "complete a switch",
-			"a custom team is not a half-switch — no second direction")
-		team, err := resolve.ResolveTeam(repo)
-		require.NoError(t, err)
-		assert.Equal(t, "custom-team", team, "a divergent team key must not be overwritten")
-	})
-
-	t.Run("known-bundle mismatch: two-direction warning, untouched", func(t *testing.T) {
-		repo := t.TempDir()
-		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\nteam: sample\n")
-		var buf bytes.Buffer
-		// team names a known bundle → may be a half-finished switch; offer both.
-		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "sample", true))
-		out := buf.String()
-		assert.Contains(t, out, "warning:")
-		assert.Contains(t, out, `ethos team activate foundation`, "align-to-active remedy")
-		assert.Contains(t, out, `ethos team activate sample`, "complete-the-switch remedy")
-		assert.Contains(t, out, "complete a switch")
-		team, err := resolve.ResolveTeam(repo)
-		require.NoError(t, err)
-		assert.Equal(t, "sample", team, "a divergent team key must not be overwritten")
-	})
-
-	t.Run("match is a no-op", func(t *testing.T) {
-		repo := t.TempDir()
-		writeRepoConfigFile(t, repo, "agent: claude\nactive_bundle: foundation\nteam: foundation\n")
-		var buf bytes.Buffer
-		require.NoError(t, ensureTeamKey(&buf, repo, "foundation", "foundation", false))
-		assert.Empty(t, buf.String(), "a matching team key produces no output")
-	})
-}
-
 // TestSetup_HardValidation_BadStyle proves a writing_style slug that is
 // not installed fails hard rather than writing a dangling reference.
 func TestSetup_HardValidation_BadStyle(t *testing.T) {
@@ -1055,7 +1001,8 @@ handle: merge-user
 	require.NoError(t, err)
 	assert.Contains(t, string(configData), "agent: custom-agent")
 	// New keys added.
-	assert.Contains(t, string(configData), "active_bundle: foundation")
+	assert.Contains(t, string(configData), "team: foundation")
+	assert.NotContains(t, string(configData), "active_bundle")
 }
 
 // writeGitmodulesLegacy writes a .gitmodules at repo root with a single
@@ -1260,7 +1207,8 @@ writing_style: concise-quantified
 	data, err := os.ReadFile(mainCfg)
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "agent: claude")
-	assert.Contains(t, string(data), "active_bundle: foundation")
+	assert.Contains(t, string(data), "team: foundation")
+	assert.NotContains(t, string(data), "active_bundle")
 
 	// Config must NOT be written into the worktree.
 	_, statErr := os.Stat(filepath.Join(wt, ".punt-labs", "ethos.yaml"))
@@ -1321,4 +1269,38 @@ func TestSetup_UnreadableGitConfigNamesTheReadError(t *testing.T) {
 	assert.Contains(t, err.Error(), cfg)
 	assert.Contains(t, err.Error(), "reading git user.email failed")
 	assert.NotContains(t, err.Error(), "no email — set git user.email")
+}
+
+// TestSetup_RefusesSecondOwnerOfEmailOrGitHub: resolution matches a caller by
+// email and GitHub handle, so a second identity carrying either one makes
+// every later whoami ambiguous. Setup refuses before writing anything.
+func TestSetup_RefusesSecondOwnerOfEmailOrGitHub(t *testing.T) {
+	for _, tc := range []struct{ name, second, want string }{
+		{"email", "email: jane@example.com\ngithub: pat-gh\n", `email "jane@example.com"`},
+		{"github", "email: pat@example.com\ngithub: jane-gh\n", `GitHub handle "jane-gh"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, repo := setupTestEnv(t)
+			first := filepath.Join(repo, "first.yaml")
+			writeSetupFile(t, first, "name: Jane Doe\nhandle: jane\nemail: jane@example.com\ngithub: jane-gh\n")
+			_, stderr, err := execHandler(t, "setup", "--file", first, "--solo")
+			require.NoError(t, err, "stderr: %s", stderr)
+
+			other := t.TempDir()
+			gitInitDir(t, other, home)
+			t.Chdir(other)
+			stampFixture(t, home, other)
+			second := filepath.Join(other, "second.yaml")
+			writeSetupFile(t, second, "name: Pat\nhandle: pat\n"+tc.second)
+
+			_, _, err = execHandler(t, "setup", "--file", second, "--solo")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+			assert.Contains(t, err.Error(), `identity "jane"`)
+			for _, root := range []string{home, other} {
+				assert.NoFileExists(t, filepath.Join(root, ".punt-labs", "ethos", "identities", "pat.yaml"))
+			}
+			assert.NoFileExists(t, filepath.Join(other, ".punt-labs", "ethos.yaml"))
+		})
+	}
 }

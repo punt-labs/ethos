@@ -1,0 +1,46 @@
+mission_id: m-2026-12-29-001
+status: closed
+type: implement
+created_at: "2026-12-29T00:20:38Z"
+updated_at: "2026-12-29T00:30:13Z"
+closed_at: "2026-12-29T00:30:13Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-29T00:20:38Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2772
+write_set:
+    - cmd/ethos
+    - internal/vendor
+    - docs/onboarding.md
+    - docs/smoke-test.md
+    - docs/ETHOS-ROADMAP.md
+    - docs/agent-guide.md
+    - CHANGELOG.md
+success_criteria:
+    - After ethos setup, no identity extension file (<handle>.ext/*.yaml) is in the repository tree; git status shows none; a test asserts it, including with --solo
+    - A relay_token or other refused key in a home extension file no longer stops setup
+    - 'Without --bundle, setup never overwrites a non-empty team: in the repository config; a test restores that guard'
+    - Setup writes nothing into a legacy submodule directory at .punt-labs/ethos and says it skipped the copy
+    - Email and GitHub handle ownership is compared without regard to case; tests for both
+    - 'In a repository whose team is already present, setup for a second developer does not select the home bundle and passes with resolution: repo-only'
+    - A failed copy tells the user to re-run setup
+    - A dropped bundle default_skills is reported
+    - The tests the review lists as missing exist and each failed before its fix
+    - The five doc sentences the review names and a CHANGELOG entry say what the code does
+    - go test for cmd/ethos and internal/vendor passes; go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Fix stage for PL-2772 after review. Read .tmp/first-run/review.md in the worktree <repo>/.claude/worktrees/first-run (branch fix/first-run). The owner''s rules: a repository carries its own minimal team configuration; extension files are never committed; no backwards-compatibility code.'
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-28-065

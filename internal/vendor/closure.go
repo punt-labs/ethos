@@ -140,11 +140,13 @@ func (v *Vendorer) closure(seeds []string) (*Plan, error) {
 			p.Talents = appendUnique(p.Talents, slug)
 		}
 
-		ext, err := v.extFiles(handle)
-		if err != nil {
-			return nil, err
+		if !v.opts.SkipExt {
+			ext, err := v.extFiles(handle)
+			if err != nil {
+				return nil, err
+			}
+			p.Ext[handle] = ext
 		}
-		p.Ext[handle] = ext
 
 		// The reverse edge: every team this identity belongs to joins the
 		// closure, and each such team then contributes its own members.

@@ -1,0 +1,33 @@
+mission_id: m-2026-12-29-005
+status: closed
+type: implement
+created_at: "2026-12-29T01:45:45Z"
+updated_at: "2026-12-29T01:48:19Z"
+closed_at: "2026-12-29T01:48:19Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-29T01:45:45Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2772
+write_set:
+    - internal/doctor
+success_criteria:
+    - ethos doctor finds the caller by email or GitHub handle whatever the case, as identity lookup does
+    - ethos doctor reports two identities whose email or GitHub handle differ only in case as duplicates
+    - A test for each failed before the change
+    - go test ./internal/doctor/ passes; package coverage does not drop; go vet clean
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: internal/identity now folds case for email and GitHub handle (sameFieldValue). internal/doctor/identity_read.go referenceView.FindBy (~line 176) and internal/doctor/doctor.go CheckDuplicateFields still compare exactly. Worktree <repo>/.claude/worktrees/first-run, branch fix/first-run.
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-29-004

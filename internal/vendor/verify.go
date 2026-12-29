@@ -29,6 +29,18 @@ type Report struct {
 	ExtUnverifiable bool
 	// Handles is what was checked, for the "N identities" summary.
 	Handles []string
+	// namedBy lists, for each refKey, the files under Root that name it.
+	// Extension files are not listed: only the manifest names them.
+	namedBy map[string][]string
+}
+
+func refKey(m repomiss.MissingRef) string { return m.Kind + "/" + m.Slug }
+
+// name records that file names each of refs.
+func (r *Report) name(file string, refs ...repomiss.MissingRef) {
+	for _, m := range refs {
+		r.namedBy[refKey(m)] = appendUnique(r.namedBy[refKey(m)], file)
+	}
 }
 
 // Complete reports whether the set satisfies every reference.
@@ -106,7 +118,7 @@ func Check(roots ...string) (*Report, error) {
 	if repoRoot == "" {
 		return nil, fmt.Errorf("vendor: at least one root is required to check completeness")
 	}
-	rep := &Report{Root: repoRoot}
+	rep := &Report{Root: repoRoot, namedBy: map[string][]string{}}
 
 	// repo-only already makes the global layer unreachable, but the stores
 	// still need a root for it. An EMPTY root would resolve relative to
@@ -125,7 +137,8 @@ func Check(roots ...string) (*Report, error) {
 	teams := team.NewLayeredStoreWithBundle(repoRoot, bundleRoot, noGlobal, true)
 	sets := checkset.NewLayeredStoreWithBundle(repoRoot, bundleRoot, noGlobal, true)
 	seenChecks := map[string]bool{}
-	checkRef := func(ref string) error {
+	checkRef := func(from, ref string) error {
+		rep.name(from, repomiss.MissingRef{Kind: "check-set", Slug: ref})
 		if seenChecks[ref] {
 			return nil
 		}
@@ -162,7 +175,7 @@ func Check(roots ...string) (*Report, error) {
 	}
 	for _, id := range list.Identities {
 		rep.Handles = append(rep.Handles, id.Handle)
-		if err := checkRef(id.Checks); err != nil {
+		if err := checkRef("identities/"+id.Handle+".yaml", id.Checks); err != nil {
 			return nil, fmt.Errorf("identity %q checks: %w", id.Handle, err)
 		}
 	}
@@ -176,6 +189,7 @@ func Check(roots ...string) (*Report, error) {
 		case err == nil:
 		case errors.As(err, &incomplete):
 			rep.Missing = append(rep.Missing, incomplete.Missing...)
+			rep.name("identities/"+handle+".yaml", incomplete.Missing...)
 		default:
 			return nil, fmt.Errorf("loading identity %q from %s: %w", handle, repoRoot, err)
 		}
@@ -190,7 +204,7 @@ func Check(roots ...string) (*Report, error) {
 		if err != nil {
 			return nil, fmt.Errorf("loading role %q from %s: %w", name, repoRoot, err)
 		}
-		if err := checkRef(r.Checks); err != nil {
+		if err := checkRef("roles/"+name+".yaml", r.Checks); err != nil {
 			return nil, fmt.Errorf("role %q checks: %w", name, err)
 		}
 	}
@@ -207,7 +221,9 @@ func Check(roots ...string) (*Report, error) {
 		if err != nil {
 			return nil, fmt.Errorf("loading team %q from %s: %w", name, repoRoot, err)
 		}
-		rep.Missing = append(rep.Missing, missingTeamRefs(repoRoot, t, store, roles)...)
+		refs := missingTeamRefs(repoRoot, t, store, roles)
+		rep.Missing = append(rep.Missing, refs...)
+		rep.name("teams/"+name+".yaml", refs...)
 	}
 
 	// Ext dimension: manifest parity. Extra files and .local companions
@@ -226,7 +242,7 @@ func Check(roots ...string) (*Report, error) {
 	} else {
 		rep.Missing = append(rep.Missing, missingExtRefs(layers, m.RequiredExt())...)
 		for _, ref := range m.Checks {
-			if err := checkRef(ref); err != nil {
+			if err := checkRef(ManifestName, ref); err != nil {
 				return nil, fmt.Errorf("manifest checks: %w", err)
 			}
 		}
