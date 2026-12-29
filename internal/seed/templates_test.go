@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -132,6 +133,27 @@ func TestShippedStagesAcceptAReplacement(t *testing.T) {
 			"%s: a stop on the predecessor's verdict that refuses a replacement", name)
 	}
 	assert.NotZero(t, checks)
+}
+
+// A replaced mission has no result, or a failing one, so a stage told to read
+// an earlier mission's result is told where the replacement's is.
+func TestShippedStagesReadTheReplacementsResult(t *testing.T) {
+	const want = "If that mission was replaced, read the result of the replacement that passed; " +
+		"ethos mission show of that mission prints Replaced by:."
+	reads := regexp.MustCompile(`result of the [a-z]+ mission|ruling in this run's [a-z]+ mission`)
+	var readers int
+	for name := range shippedPipelines {
+		stages, order := stagesOf(t, name)
+		for _, id := range order {
+			n := len(reads.FindAllString(stages[id].Context, -1))
+			if n == 0 {
+				continue
+			}
+			readers++
+			assert.Contains(t, stages[id].Context, want, "%s %s", name, id)
+		}
+	}
+	assert.Equal(t, 13, readers, "stages that read an earlier mission's result")
 }
 
 // An upgrade removes the retired templates and types an earlier seed wrote,
