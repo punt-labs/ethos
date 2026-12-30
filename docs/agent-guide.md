@@ -121,6 +121,10 @@ set invalid. A rejected snapshot sidecar (the file under
 `checks/snapshots/` that describes the sandbox) is a configuration error and
 follows `on_fail`.
 
+Ethos 6.0.0 and older refuse a check file that contains `on_unavailable`,
+which fails commits and blocks stops. Upgrade ethos in every checkout before
+adding the field.
+
 ```yaml
 - name: full-gate
   stage: handoff
