@@ -70,9 +70,15 @@ deliverable a run ends in) print under its row.
 A template that cannot be read is named on stderr and the exit status
 is 1; the others are still printed.
 
-Use --json for a machine-readable array of pipeline summaries.`,
+With --runs, list the runs instead of the templates, each with its state.
+A run started before ethos wrote run records is not listed.
+
+Use --json for a machine-readable array of summaries.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if pipelineListRuns {
+			return runPipelineRuns()
+		}
 		return runPipelineList()
 	},
 }
@@ -130,6 +136,7 @@ var (
 	pipelineStartTicket          string
 	pipelineStartBudgetMinutes   int
 	pipelineStartParent          string
+	pipelineListRuns             bool
 )
 
 var pipelineStartCmd = &cobra.Command{
@@ -164,6 +171,7 @@ Example (check the seven stages of build, creating nothing):
 }
 
 func init() {
+	pipelineListCmd.Flags().BoolVar(&pipelineListRuns, "runs", false, "List runs instead of templates")
 	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartVars, "var", nil,
 		"Template variable as key=value (repeatable)")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartLeader, "leader", "",
@@ -538,17 +546,14 @@ func runPipelineStatus(id string) error {
 	fmt.Println()
 	fmt.Fprintf(tw, "STAGE\tSTATE\tMISSION\tVERDICT\tPR\tMERGE_COMMIT\n")
 	for _, s := range st.Stages {
-		verdict, pr, commit := "-", "-", "-"
-		if s.Verdict != "" {
-			verdict = s.Verdict
-		}
+		pr, commit := "-", "-"
 		if s.PullRequest != 0 {
 			pr = fmt.Sprintf("#%d", s.PullRequest)
 		}
 		if s.MergeCommit != "" {
 			commit = s.MergeCommit[:min(12, len(s.MergeCommit))]
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, s.Mission, verdict, pr, commit)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, s.Mission, orDash(s.Verdict), pr, commit)
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)
@@ -557,4 +562,47 @@ func runPipelineStatus(id string) error {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline status: %s\n", p)
 	}
 	return nil
+}
+
+// runPipelineRuns prints every run that can be read. It then fails, naming
+// each that cannot, so a short list is never read as a complete one.
+func runPipelineRuns() error {
+	ms := missionStore()
+	ids, err := ms.ListRuns()
+	if err != nil {
+		return fmt.Errorf("pipeline list: %w", err)
+	}
+	runs := []*mission.RunStatus{}
+	var failed []error
+	for _, id := range ids {
+		st, err := ms.RunStatus(id)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		runs = append(runs, st)
+	}
+	if jsonOutput {
+		printJSON(runs)
+	} else {
+		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(tw, "RUN\tPIPELINE\tSTATE\tTICKET\tBRANCH\n")
+		for _, r := range runs {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, r.Pipeline, r.State, orDash(r.Ticket), orDash(r.Branch))
+		}
+		if err := tw.Flush(); err != nil {
+			return fmt.Errorf("pipeline list: %w", err)
+		}
+	}
+	if err := errors.Join(failed...); err != nil {
+		return fmt.Errorf("pipeline list: %w", err)
+	}
+	return nil
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
 }

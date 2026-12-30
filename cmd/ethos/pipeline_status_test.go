@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,13 +12,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// execRun is execPipelineHandler that also resets the flags this file's
+// commands add, which resetPipelineFlags does not know.
+func execRun(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	pipelineStartParent, pipelineListRuns = "", false
+	t.Cleanup(func() { pipelineStartParent, pipelineListRuns = "", false })
+	return execPipelineHandler(t, args...)
+}
+
 // runStart starts quick-test as run q-1 in a fresh repository and returns the
 // HOME directory.
 func runStart(t *testing.T) string {
 	t.Helper()
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
-	_, stderr, err := execPipelineHandler(t,
+	_, stderr, err := execRun(t,
 		"pipeline", "start", "quick-test", "--id", "q-1",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--ticket", "PL-1", "--var", "target=internal/foo/")
@@ -33,9 +43,92 @@ func TestPipelineStatus_StartWritesARunRecordAndStatusReadsIt(t *testing.T) {
 	assert.Contains(t, string(data), "pipeline: quick-test")
 	assert.Contains(t, string(data), "ticket: PL-1")
 
-	stdout, stderr, err := execPipelineHandler(t, "pipeline", "status", "q-1")
+	stdout, stderr, err := execRun(t, "pipeline", "status", "q-1")
 	require.NoError(t, err, stderr)
 	assert.Regexp(t, `(?m)^Run:\s+q-1$`, stdout)
 	assert.Regexp(t, `(?m)^State:\s+open$`, stdout)
 	assert.Regexp(t, `(?m)^Ticket:\s+PL-1$`, stdout)
 }
+
+func TestPipelineList_Runs(t *testing.T) {
+	runStart(t)
+
+	stdout, stderr, err := execRun(t, "pipeline", "list", "--runs")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^RUN\s+PIPELINE\s+STATE\s+TICKET\s+BRANCH$`, stdout)
+	assert.Regexp(t, `(?m)^q-1\s+quick-test\s+open\s+PL-1\s+\S+$`, stdout)
+
+	stdout, stderr, err = execRun(t, "pipeline", "list", "--runs", "--json")
+	require.NoError(t, err, stderr)
+	var rows []struct {
+		Run   string `json:"run"`
+		State string `json:"state"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &rows))
+	require.Len(t, rows, 1)
+	assert.Equal(t, "q-1", rows[0].Run)
+	assert.Equal(t, "open", rows[0].State)
+}
+
+// A run that cannot be read is named and the exit is non-zero; the others are
+// still listed.
+func TestPipelineList_RunsNamesABrokenRecord(t *testing.T) {
+	runStart(t)
+	require.NoError(t, os.WriteFile(filepath.Join(".punt-labs", "ethos", "runs", "bad-1.yaml"), []byte("run: [\n"), 0o600))
+
+	stdout, _, err := execRun(t, "pipeline", "list", "--runs")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "bad-1")
+	assert.Contains(t, stdout, "q-1")
+}
+
+func TestPipelineStatus_RunWithoutARecord(t *testing.T) {
+	runStart(t)
+	require.NoError(t, os.Remove(filepath.Join(".punt-labs", "ethos", "runs", "q-1.yaml")))
+
+	_, _, err := execRun(t, "pipeline", "status", "q-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run "q-1" has no run record`)
+	assert.Contains(t, err.Error(), "ethos mission list --pipeline q-1 --status all")
+	_, stderr, err := execRun(t, "mission", "list", "--pipeline", "q-1", "--status", "all")
+	require.NoError(t, err, "the command the error names runs: %s", stderr)
+
+	_, _, err = execRun(t, "pipeline", "status", "nosuch")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `no run "nosuch"`)
+}
+
+func TestPipelineStart_Parent(t *testing.T) {
+	home := runStart(t)
+	seedPipelineYAML(t, home, "one-stage", oneStagePipeline)
+	start := func(id, parent string, extra ...string) error {
+		args := append([]string{"pipeline", "start", "one-stage", "--id", id, "--parent", parent,
+			"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+			"--var", "target=internal/" + id + "/"}, extra...)
+		_, _, err := execRun(t, args...)
+		return err
+	}
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		err := start("q-2", "nosuch", extra...)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `parent run: no run "nosuch"`)
+	}
+	assert.Len(t, contractDirs(t), 2, "a refused start creates nothing")
+
+	require.NoError(t, start("q-2", "q-1"))
+	stdout, stderr, err := execRun(t, "pipeline", "status", "q-2")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^Parent run:\s+q-1$`, stdout)
+}
+
+const oneStagePipeline = `name: one-stage
+description: one stage
+stages:
+  - name: only
+    archetype: implement
+    write_set:
+      - "{target}"
+    success_criteria:
+      - done
+`
