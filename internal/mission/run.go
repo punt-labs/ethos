@@ -1,0 +1,488 @@
+package mission
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
+)
+
+// A run's state, and a stage's. Both are derived from the missions on every
+// read; neither is stored.
+const (
+	RunOpen      = "open"
+	RunPassed    = "passed"
+	RunFailed    = "failed"
+	RunAbandoned = "abandoned"
+)
+
+// Run is the record of one pipeline start, written once.
+type Run struct {
+	ID           string `yaml:"run" json:"run" redact:"keep"`
+	Pipeline     string `yaml:"pipeline" json:"pipeline" redact:"keep"`
+	TemplateHash string `yaml:"template_hash" json:"template_hash" redact:"keep"`
+	CreatedAt    string `yaml:"created_at" json:"created_at" redact:"keep"`
+	Leader       string `yaml:"leader" json:"leader" redact:"handle"`
+	Ticket       string `yaml:"ticket,omitempty" json:"ticket,omitempty"`
+	// Branch is the branch of the checkout that started the run; empty on a
+	// detached HEAD or outside a repository.
+	Branch    string            `yaml:"branch,omitempty" json:"branch,omitempty"`
+	ParentRun string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
+	Vars      map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
+	Stages    []RunStage        `yaml:"stages" json:"stages"`
+}
+
+// RunStage is one stage of a run and the missions start created for it.
+// Missions that replace them are found on read, through their replaces field.
+type RunStage struct {
+	Name     string   `yaml:"name" json:"name" redact:"keep"`
+	Missions []string `yaml:"missions" json:"missions" redact:"keep"`
+}
+
+// RunInput is what the run record holds that the contracts do not.
+type RunInput struct {
+	Vars   map[string]string
+	Parent string // the run this one is part of; empty for none
+}
+
+// RunStatus is a run record with the state derived from its missions.
+type RunStatus struct {
+	Run
+	State    string        `json:"state"`
+	Stages   []StageStatus `json:"stages"`
+	Problems []string      `json:"problems,omitempty"`
+}
+
+// StageStatus is a stage's state and, once it has ended, what it left.
+type StageStatus struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	// Mission is the one that decides the state: the stage's own, or the
+	// replacement that stands in for it.
+	Mission  string   `json:"mission"`
+	Missions []string `json:"missions"`
+	Verdict  string   `json:"verdict,omitempty"`
+	// PullRequest and MergeCommit are read from the default branch's history
+	// and are absent when it does not say.
+	PullRequest int    `json:"pull_request,omitempty"`
+	MergeCommit string `json:"merge_commit,omitempty"`
+}
+
+// CheckRun runs the checks StartRun runs on the run record itself: the parent
+// run has a record, and the record can be redacted. Nothing is stored.
+func CheckRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) error {
+	if in.Parent != "" {
+		if _, err := ms.LoadRun(in.Parent); err != nil {
+			return fmt.Errorf("pipeline start: parent run: %w", err)
+		}
+	}
+	r, err := newRun(p, contracts, in, now)
+	if err != nil {
+		return err
+	}
+	if _, err := RedactedYAML(ms.repoRoot, *r); err != nil {
+		return fmt.Errorf("pipeline start: run record: %w", err)
+	}
+	return nil
+}
+
+// StartRun creates the missions of a run and then writes its record. A
+// refusal creates nothing. When a stage fails part way, the missions already
+// stored remain and no record is written.
+func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
+	if err := CheckRun(ms, p, contracts, in, now); err != nil {
+		return nil, err
+	}
+	branch, err := ms.checkoutBranch()
+	if err != nil {
+		return nil, fmt.Errorf("pipeline start: reading the branch: %w", err)
+	}
+	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+		return nil, err
+	}
+	r, err := newRun(p, contracts, in, now)
+	if err != nil {
+		return nil, err
+	}
+	r.Branch = branch
+	if err := ms.writeRun(r); err != nil {
+		ids := make([]string, len(contracts))
+		for i, c := range contracts {
+			ids[i] = c.MissionID
+		}
+		return nil, fmt.Errorf("pipeline start: missions %s were created but the run record was not written: %w",
+			strings.Join(ids, ", "), err)
+	}
+	return r, nil
+}
+
+// newRun builds the record from the expanded contracts, one per stage.
+func newRun(p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
+	if len(contracts) == 0 || len(contracts) != len(p.Stages) {
+		return nil, fmt.Errorf("pipeline start: %d contracts for %d stages", len(contracts), len(p.Stages))
+	}
+	hash, err := templateHash(p)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline start: %w", err)
+	}
+	r := &Run{
+		ID:           contracts[0].Pipeline,
+		Pipeline:     p.Name,
+		TemplateHash: hash,
+		CreatedAt:    now.UTC().Format(time.RFC3339),
+		Leader:       contracts[0].Leader,
+		Ticket:       contracts[0].Inputs.Ticket,
+		ParentRun:    in.Parent,
+		Vars:         in.Vars,
+		Stages:       make([]RunStage, len(contracts)),
+	}
+	for i, c := range contracts {
+		r.Stages[i] = RunStage{Name: p.Stages[i].Name, Missions: []string{c.MissionID}}
+	}
+	return r, nil
+}
+
+// templateHash identifies the template as loaded, so that a later edit to it
+// is visible. Comments and layout in the file do not change the hash.
+func templateHash(p *Pipeline) (string, error) {
+	data, err := yaml.Marshal(p)
+	if err != nil {
+		return "", fmt.Errorf("hashing pipeline %q: %w", p.Name, err)
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func (s *Store) checkoutBranch() (string, error) {
+	if s.checkoutRoot == "" {
+		return "", nil
+	}
+	out, err := gitenv.Output(s.checkoutRoot, "git", "branch", "--show-current")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// runsDir is where run records live: the shared record tree in a repository,
+// the machine store outside one.
+func (s *Store) runsDir() string {
+	if s.twoTreeStorage && s.repoRoot != "" {
+		return RepoStatePath(s.repoRoot, "runs")
+	}
+	return filepath.Join(s.root, "runs")
+}
+
+// writeRun installs r atomically. It takes no lock: a run ID is written only
+// by the start that the create lock admitted it for.
+func (s *Store) writeRun(r *Run) error {
+	if s.policyErr != nil {
+		return s.policyErr
+	}
+	data, err := RedactedYAML(s.repoRoot, *r)
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(s.runsDir(), filepath.Base(r.ID)+".yaml")
+	if s.twoTreeStorage && s.repoRoot != "" {
+		return s.writeBytes(dest, data)
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return fmt.Errorf("creating runs directory: %w", err)
+	}
+	return writeContractFile(dest, data)
+}
+
+// LoadRun reads the record of run id. A run that has missions and no record
+// is reported as such.
+func (s *Store) LoadRun(id string) (*Run, error) {
+	if s.policyErr != nil {
+		return nil, s.policyErr
+	}
+	if !PipelineIDValid(id) {
+		return nil, fmt.Errorf("run id %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", id)
+	}
+	path := filepath.Join(s.runsDir(), id+".yaml")
+	if s.twoTreeStorage && s.repoRoot != "" {
+		if err := validateRepositoryRecordPath(s.repoRoot, path); err != nil {
+			return nil, err
+		}
+	}
+	data, err := publicationRead(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, s.noRunRecord(id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading run %q: %w", id, err)
+	}
+	return decodeRun(id, data)
+}
+
+func (s *Store) noRunRecord(id string) error {
+	_, runs, err := s.stored()
+	if err != nil {
+		return fmt.Errorf("run %q has no run record: %w", id, err)
+	}
+	if runs[id] {
+		return fmt.Errorf("run %q has no run record: it was started before ethos wrote them, "+
+			"or its start failed part way; list its missions with: ethos mission list --pipeline %s --status all", id, id)
+	}
+	return fmt.Errorf("no run %q", id)
+}
+
+// decodeRun parses the record of run id, refusing unknown fields and a record
+// that names another run or a malformed mission.
+func decodeRun(id string, data []byte) (*Run, error) {
+	var r Run
+	if err := publicationDecode(data, &r); err != nil {
+		return nil, fmt.Errorf("decoding run %q: %w", id, err)
+	}
+	if r.ID != id {
+		return nil, fmt.Errorf("decoding run %q: the record names run %q", id, r.ID)
+	}
+	if len(r.Stages) == 0 {
+		return nil, fmt.Errorf("decoding run %q: no stages", id)
+	}
+	for _, stage := range r.Stages {
+		if len(stage.Missions) == 0 {
+			return nil, fmt.Errorf("decoding run %q: stage %q has no mission", id, stage.Name)
+		}
+		for _, m := range stage.Missions {
+			if err := checkMissionID(m); err != nil {
+				return nil, fmt.Errorf("decoding run %q: stage %q: %w", id, stage.Name, err)
+			}
+		}
+	}
+	return &r, nil
+}
+
+// ListRuns returns the IDs of the runs that have a record, sorted.
+func (s *Store) ListRuns() ([]string, error) {
+	if s.policyErr != nil {
+		return nil, s.policyErr
+	}
+	entries, err := os.ReadDir(s.runsDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("listing runs: %w", err)
+	}
+	var ids []string
+	for _, e := range entries {
+		if id, ok := strings.CutSuffix(e.Name(), ".yaml"); ok && PipelineIDValid(id) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
+// RunStatus reads run id and derives its state from its missions.
+func (s *Store) RunStatus(id string) (*RunStatus, error) {
+	r, err := s.LoadRun(id)
+	if err != nil {
+		return nil, err
+	}
+	found, unread, err := s.replacements(id)
+	if err != nil {
+		return nil, fmt.Errorf("run %q: %w", id, err)
+	}
+	st := &RunStatus{Run: *r, Stages: make([]StageStatus, len(r.Stages))}
+	for i, stage := range r.Stages {
+		if st.Stages[i], err = s.stageStatus(stage, found); err != nil {
+			return nil, fmt.Errorf("run %q: stage %q: %w", id, stage.Name, err)
+		}
+	}
+	st.State = runState(st.Stages)
+	if len(unread) > 0 && st.State != RunPassed {
+		st.Problems = append(st.Problems, "these mission files could not be read and were not searched for replacements: "+
+			strings.Join(unread, ", "))
+	}
+	if err := s.addMerges(st); err != nil {
+		st.Problems = append(st.Problems, "pull request and merge commit unknown: "+err.Error())
+	}
+	return st, nil
+}
+
+// runState: passed when every stage passed; else open while any stage is
+// open; else failed when any stage failed; else abandoned.
+func runState(stages []StageStatus) string {
+	has := map[string]bool{}
+	for _, s := range stages {
+		has[s.State] = true
+	}
+	for _, state := range []string{RunOpen, RunFailed, RunAbandoned} {
+		if has[state] {
+			return state
+		}
+	}
+	return RunPassed
+}
+
+// stageStatus follows the stage's missions through their replacements. A
+// passed mission decides the stage; else the newest open one; else the newest
+// one.
+func (s *Store) stageStatus(stage RunStage, found map[string][]*Contract) (StageStatus, error) {
+	chain := slices.Clone(stage.Missions)
+	for i := 0; i < len(chain); i++ {
+		for _, r := range found[chain[i]] {
+			if !slices.Contains(chain, r.MissionID) {
+				chain = append(chain, r.MissionID)
+			}
+		}
+	}
+	out := StageStatus{Name: stage.Name, Missions: chain}
+	var decides, open, newest, passed *Contract
+	for _, id := range chain {
+		c, err := s.Load(id)
+		if err != nil {
+			return out, fmt.Errorf("loading mission %s: %w", id, err)
+		}
+		why, err := s.unpassedState(c)
+		if err != nil {
+			return out, err
+		}
+		if why == "" {
+			passed = c
+		}
+		if c.Status == StatusOpen {
+			open = c
+		}
+		newest = c
+	}
+	switch {
+	case passed != nil:
+		decides, out.State = passed, RunPassed
+	case open != nil:
+		decides, out.State = open, RunOpen
+	case newest.Status == StatusAbandoned:
+		decides, out.State = newest, RunAbandoned
+	default:
+		decides, out.State = newest, RunFailed
+	}
+	out.Mission = decides.MissionID
+	if out.State == RunOpen {
+		return out, nil
+	}
+	results, err := s.LoadResults(decides.MissionID)
+	if err != nil {
+		return out, err
+	}
+	for _, res := range results {
+		if res.Round == decides.CurrentRound {
+			out.Verdict = res.Verdict
+		}
+	}
+	return out, nil
+}
+
+var (
+	squashSubject = regexp.MustCompile(`\(#(\d+)\)$`)
+	mergeSubject  = regexp.MustCompile(`^Merge pull request #(\d+) `)
+)
+
+// addMerges fills each passed stage's merge commit and pull request from the
+// first-parent history of the default branch. A commit carries a mission when
+// its message has a "Mission: <id>" line, or an "Ethos-Provenance:" line
+// naming a manifest that lists it. The newest such commit wins.
+func (s *Store) addMerges(st *RunStatus) error {
+	want := map[string]*StageStatus{}
+	for i := range st.Stages {
+		if st.Stages[i].State == RunPassed {
+			want[st.Stages[i].Mission] = &st.Stages[i]
+		}
+	}
+	if len(want) == 0 || s.checkoutRoot == "" {
+		return nil
+	}
+	ref := s.defaultBranch()
+	if ref == "" {
+		return nil
+	}
+	out, err := gitenv.Output(s.checkoutRoot, "git", "log", "--first-parent", "-z",
+		"--since="+st.CreatedAt, "--format=%H%n%B", ref, "--")
+	if err != nil {
+		return err
+	}
+	for _, commit := range strings.Split(string(out), "\x00") {
+		sha, message, ok := strings.Cut(strings.TrimSpace(commit), "\n")
+		if !ok {
+			continue
+		}
+		missions, err := s.commitMissions(sha, message)
+		if err != nil {
+			return err
+		}
+		subject, _, _ := strings.Cut(message, "\n")
+		for _, id := range missions {
+			stage := want[id]
+			if stage == nil {
+				continue
+			}
+			stage.MergeCommit = sha
+			m := squashSubject.FindStringSubmatch(subject)
+			if m == nil {
+				m = mergeSubject.FindStringSubmatch(subject)
+			}
+			if m != nil {
+				if stage.PullRequest, err = strconv.Atoi(m[1]); err != nil {
+					return fmt.Errorf("commit %s: pull request number: %w", sha, err)
+				}
+			}
+			delete(want, id)
+		}
+	}
+	return nil
+}
+
+// defaultBranch names the branch pull requests merge into, or "" when the
+// checkout has none of the usual ones.
+func (s *Store) defaultBranch() string {
+	for _, ref := range []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main",
+		"refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"} {
+		if _, err := gitenv.Output(s.checkoutRoot, "git", "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
+			return ref
+		}
+	}
+	return ""
+}
+
+// commitMissions returns the missions a commit message claims.
+func (s *Store) commitMissions(sha, message string) ([]string, error) {
+	var ids []string
+	for _, line := range strings.Split(message, "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
+		switch {
+		case !ok:
+		case key == "Mission":
+			ids = append(ids, value)
+		case key == "Ethos-Provenance" && strings.HasPrefix(value, EthosRepoStateRoot+"/provenance/"):
+			data, err := gitenv.Output(s.checkoutRoot, "git", "show", sha+":"+value)
+			if err != nil {
+				return nil, fmt.Errorf("commit %s: reading %s: %w", sha, value, err)
+			}
+			var manifest struct {
+				Missions []string `yaml:"missions"`
+			}
+			if err := yaml.Unmarshal(data, &manifest); err != nil {
+				return nil, fmt.Errorf("commit %s: decoding %s: %w", sha, value, err)
+			}
+			ids = append(ids, manifest.Missions...)
+		}
+	}
+	return ids, nil
+}

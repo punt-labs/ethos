@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -91,6 +92,28 @@ Use --json for the full pipeline object.`,
 	},
 }
 
+// --- pipeline status ---
+
+var pipelineStatusCmd = &cobra.Command{
+	Use:   "status <run>",
+	Short: "Show a run's state and what each stage left",
+	Long: `Show a run's state and what each stage left.
+
+A run is one pipeline start. Its state is open, passed, failed or
+abandoned, and so is each stage's. The state is read from the missions
+each time; a mission that replaces a stage's mission counts for the stage.
+
+A finished stage shows its verdict. A passed stage also shows the pull
+request and merge commit, when the default branch's history names the
+stage's mission.
+
+Use --json for machine-readable output.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runPipelineStatus(args[0])
+	},
+}
+
 // --- pipeline start ---
 
 var (
@@ -106,6 +129,7 @@ var (
 	pipelineStartContext         string
 	pipelineStartTicket          string
 	pipelineStartBudgetMinutes   int
+	pipelineStartParent          string
 )
 
 var pipelineStartCmd = &cobra.Command{
@@ -163,8 +187,10 @@ func init() {
 		"Ticket every stage serves")
 	pipelineStartCmd.Flags().IntVar(&pipelineStartBudgetMinutes, "budget-minutes", 0,
 		"Time box in minutes for every stage (positive; recorded and shown, not enforced)")
+	pipelineStartCmd.Flags().StringVar(&pipelineStartParent, "parent", "",
+		"Run this run is part of")
 
-	pipelineCmd.AddCommand(pipelineListCmd, pipelinePickCmd, pipelineShowCmd, pipelineStartCmd)
+	pipelineCmd.AddCommand(pipelineListCmd, pipelinePickCmd, pipelineShowCmd, pipelineStartCmd, pipelineStatusCmd)
 	rootCmd.AddCommand(pipelineCmd)
 }
 
@@ -294,13 +320,17 @@ func runPipelineStart(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline start: %w", err)
 	}
+	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent}
 	if pipelineStartDryRun {
+		if err := mission.CheckRun(ms, p, contracts, in, now); err != nil {
+			return err
+		}
 		if err := mission.CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 			return err
 		}
 		return printStartResult(p.Stages, contracts, true)
 	}
-	if err := mission.CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+	if _, err := mission.StartRun(ms, sources, p, contracts, in, now); err != nil {
 		return err
 	}
 	return printStartResult(p.Stages, contracts, false)
@@ -466,6 +496,65 @@ func runPipelineShow(name string) error {
 				fmt.Println()
 			}
 		}
+	}
+	return nil
+}
+
+func runPipelineStatus(id string) error {
+	st, err := missionStore().RunStatus(id)
+	if err != nil {
+		return fmt.Errorf("pipeline status: %w", err)
+	}
+	if jsonOutput {
+		printJSON(st)
+		return nil
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(tw, "Run:\t%s\n", st.ID)
+	fmt.Fprintf(tw, "Pipeline:\t%s\n", st.Pipeline)
+	fmt.Fprintf(tw, "State:\t%s\n", st.State)
+	for _, row := range []struct{ label, value string }{
+		{"Ticket", st.Ticket},
+		{"Branch", st.Branch},
+		{"Parent run", st.ParentRun},
+		{"Leader", st.Leader},
+		{"Started", st.CreatedAt},
+	} {
+		if row.value != "" {
+			fmt.Fprintf(tw, "%s:\t%s\n", row.label, row.value)
+		}
+	}
+	keys := make([]string, 0, len(st.Vars))
+	for k := range st.Vars {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(tw, "Var:\t%s=%s\n", k, st.Vars[k])
+	}
+	if err := tw.Flush(); err != nil {
+		return fmt.Errorf("pipeline status: %w", err)
+	}
+	fmt.Println()
+	fmt.Fprintf(tw, "STAGE\tSTATE\tMISSION\tVERDICT\tPR\tMERGE_COMMIT\n")
+	for _, s := range st.Stages {
+		verdict, pr, commit := "-", "-", "-"
+		if s.Verdict != "" {
+			verdict = s.Verdict
+		}
+		if s.PullRequest != 0 {
+			pr = fmt.Sprintf("#%d", s.PullRequest)
+		}
+		if s.MergeCommit != "" {
+			commit = s.MergeCommit[:min(12, len(s.MergeCommit))]
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, s.Mission, verdict, pr, commit)
+	}
+	if err := tw.Flush(); err != nil {
+		return fmt.Errorf("pipeline status: %w", err)
+	}
+	for _, p := range st.Problems {
+		fmt.Fprintf(os.Stderr, "ethos: pipeline status: %s\n", p)
 	}
 	return nil
 }
