@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/stretchr/testify/require"
 )
 
@@ -117,6 +118,26 @@ func TestHandoffSaidPrunesOldFiles(t *testing.T) {
 			require.NoFileExists(t, old)
 			require.FileExists(t, recent)
 			require.DirExists(t, stuck)
+		})
+	}
+}
+
+// A live-verified deferral is a notice unless the check says block, whatever
+// on_fail says. The untrusted Xcode deferral takes the same path.
+func TestHandoffOnUnavailableLiveVerified(t *testing.T) {
+	for _, mode := range []string{"", "block"} {
+		t.Run("on_unavailable="+mode, func(t *testing.T) {
+			check := checkset.Check{Name: "live-gate", Stage: "handoff", Run: []string{"/bin/false"}, Files: checkset.Patterns{All: true},
+				OnFail: "block", OnUnavailable: mode, HandoffPolicySlug: "project",
+				WorktreeSnapshot: &checkset.WorktreeSnapshot{Isolation: checkset.IsolationLiveVerified}}
+			got := runHandoffGate(context.Background(), t.TempDir(), "worker", []string{"file"}, check, nil)
+			if mode == "block" {
+				require.Contains(t, got.Blocking, "live-verified")
+				require.Empty(t, got.Advisory)
+				return
+			}
+			require.Contains(t, got.Advisory, "live-verified")
+			require.Empty(t, got.Blocking)
 		})
 	}
 }

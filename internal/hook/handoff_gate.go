@@ -230,7 +230,7 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 		switch {
 		case mode == "skip":
 			return StageFeedback{}
-		case mode == "advise", len(noticeOnly) > 0 && noticeOnly[0]:
+		case mode == "advise", mode != "block" && len(noticeOnly) > 0 && noticeOnly[0]:
 			if !firstDeferral(ctx, manualRoot, message, false) {
 				return StageFeedback{}
 			}
