@@ -11,8 +11,7 @@ ethos pipeline status <run>
 ethos pipeline list --runs
 ```
 
-Each takes `--json`, except that `--parent` is an input to `start` only. In
-the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
+All three take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
 ID as `id`. The MCP tool does not list runs.
 
 ## The record
