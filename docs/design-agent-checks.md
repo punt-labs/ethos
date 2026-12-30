@@ -340,40 +340,56 @@ checks, an unreadable audit fails closed rather than silently narrowing the scop
 
 A provably read-only stop skips every handoff check, `files: all` and sandboxed
 checks included. SubagentStart records on the agent's roster entry, when any
-worktree's policy has handoff checks: the resolved handoff checks, the branches,
-and for every worktree its HEAD, the status of every index and worktree change
-(rename sources included), the content of each changed, untracked or
-assume-unchanged/skip-worktree non-ignored path, and the state of each nested
-repository or submodule those paths name. Every roster join replaces it, so a
-later `ethos iam` by the agent clears it. Ethos's own `.punt-labs/local/`,
-`.punt-labs/ethos/sessions/`, `.punt-labs/ethos/missions/` and
-`.punt-labs/ethos/missions.jsonl` are excluded, since ethos writes them while a
-read-only agent reports.
+worktree's policy has handoff checks: the resolved handoff checks, each branch's
+and the stash's commit, and for every worktree its HEAD and one digest per
+changed, untracked or assume-unchanged/skip-worktree non-ignored path, covering
+its status (rename sources included) and content, or the state of a nested
+repository or submodule. A worktree whose directory is missing is skipped. One
+that cannot be read is named in the record. Every roster join replaces the
+record, so a later `ethos iam` by the agent clears it. Ethos's own
+`.punt-labs/local/`, `.punt-labs/ethos/sessions/`, `.punt-labs/ethos/missions/`
+and `.punt-labs/ethos/missions.jsonl` are excluded, since ethos writes them
+while a read-only agent reports.
 
-The stop skips only when that record exists, the session audit has no Write,
-Edit, MultiEdit or NotebookEdit entry that is the agent's own or unattributed
-and not older than its join, and the policy, branches and worktrees are
-unchanged. Each worktree that did change is gated on its own, with its dirty
-files and the files committed since the start, so the manual command names it.
-From the main checkout only committed files are added, since its dirty files
-are often others' work. An unchanged session checkout is then left out. A
-change another agent made meanwhile is reported too.
+The stop lists the changed paths of each worktree: those whose digest differs,
+those `git diff` reports between an old and a new HEAD, and those of commits
+that no recorded branch or HEAD held. It then lists commits that only a branch
+or the stash holds, under the session checkout, and names those branches. A
+path that another subagent's audited Write or Edit named since the agent joined
+is dropped, because that subagent is gated on it. A path with no known author
+is kept, so it may be reported to more than one agent. A deleted path selects a
+check but is not passed to it; a check that applies only through deletions runs
+on the whole project.
+
+The stop skips only when no path remains, the session audit has no Write, Edit,
+MultiEdit or NotebookEdit entry that is the agent's own or unattributed and not
+older than its join, and the policy is unchanged. Each worktree with paths is
+gated on its own, so the manual command names it. An unchanged session checkout
+is then left out, however dirty. The main session's entries are unattributed.
 
 A stop removes the roster entry, and a resumed agent stops again without a new
 start. Each stop therefore leaves its own record under
-`.punt-labs/local/ethos/handoff-said/` for the next one. A blocked stop leaves
-the earlier record, so the changes it reported are still compared.
+`.punt-labs/local/ethos/handoff-said/` for the next one. A blocked stop, or one
+whose response was not written, leaves the earlier record, so the changes it
+reported are still compared.
 
-Recording is limited to five seconds at the start and again at the stop. Past
-the limit, or when any state cannot be read, the gate runs as if there were no
-record.
+Recording is limited to five seconds at the start and again at the stop. When
+there is no usable start record, a worktree cannot be read or a comparison step
+fails, the stop says so with a redacted reason, at every such stop and whatever
+the `files` patterns. It then gates the session checkout and audited edits, and
+records what it sees for the next stop.
 
-The record does not see ignored files, changes outside the repository, or a
-change to a sandboxed check's system and runtime inputs.
+The record does not see ignored files, changes outside the repository, commits
+that no worktree, branch or stash still holds, or a change to a sandboxed
+check's system and runtime inputs. A worktree that appears or vanishes clean at
+a commit already on a branch is no change.
 
 A deferral (the gate could not run) is said once per session and agent for the
 same content of the worktree it names: a stop with no change since says
-nothing, and a further edit or commit there is reported again. A failure from a
+nothing, and a further edit or commit there is reported again. A return to
+content already reported is not. It is remembered only after the response is
+written, and a blocking deferral shown as a notice under `stop_hook_active` is
+not remembered. A failure from a
 check that ran is reported every time. The record of what was said is kept
 under `.punt-labs/local/ethos/handoff-said/`. Writing there deletes records
 older than seven days; one that cannot be deleted never stops the hook.

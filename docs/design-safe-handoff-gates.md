@@ -43,7 +43,7 @@ on keble was not measured.
    unattributed Write, Edit, MultiEdit or NotebookEdit. Treat a reviewer
    with write-capable Bash like an unknown for gate eligibility. An audited
    non-worker edit goes through admission, not silently past it.
-3. Preserve the checkout fingerprint fallback for workers and unknowns.
+3. Preserve the checkout checkout comparison for workers and unknowns.
    Neither an empty audit nor a Bash record proves authorship of a change.
    A fingerprint change is sufficient evidence to request admission, not
    evidence that this agent authored it. A capability or isolated-worktree

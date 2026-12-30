@@ -88,7 +88,8 @@ then selects audited Write/Edit paths for that subagent. When a root has no usab
 attributed paths, changed and untracked files are used only if it is a linked
 worktree and no other agent (including the main thread's empty agent ID) has a
 Write/Edit path there in the session audit. The main checkout never uses this
-fallback. Otherwise glob checks skip that root; `files: all` checks still run.
+fallback, and neither does an unchanged session checkout when another worktree
+changed. Otherwise glob checks skip that root; `files: all` checks still run.
 Vanished audited files are skipped while their roots remain attributed through
 the nearest existing physical ancestor directory. An indeterminate root disables
 dirty-tree fallback without blocking the stop; an unreadable audit still blocks.
@@ -104,12 +105,38 @@ for wrapper overhead and feedback.
 
 ### Which stops are gated
 
-An agent that changed nothing is not gated. Ethos compares every worktree and
-branch with how the agent found them, and checks for Write and Edit calls. It
-does not see ignored files, changes outside the repository, or a change to a
-sandboxed check's system or runtime inputs. Each changed worktree is named in
-the command to run. A change another agent made meanwhile counts too. When the
-comparison cannot be made within five seconds, the gate runs.
+At each stop ethos lists what changed since the agent started:
+
+- files whose uncommitted state differs, in every worktree of the repository;
+- files changed by new commits or by a moved worktree HEAD;
+- files in new commits on a branch or stash that no worktree holds.
+
+A file another subagent wrote with Write or Edit during the agent's life is
+left to that subagent. Every other change is listed, including one that
+another agent or person made with Bash. An agent with nothing listed, no Write
+or Edit call of its own and an unchanged handoff policy is not gated. Each
+worktree with listed files is named in the command to run.
+
+These count as no change:
+
+- a worktree that appears or vanishes clean, at a commit already on a branch;
+- a branch that moves to commits the repository already had, unless a worktree
+  moved with it;
+- ignored files, and files outside the repository;
+- a commit made on a detached HEAD that no worktree or branch still holds;
+- a change to a sandboxed check's system or runtime inputs.
+
+The main session's Write and Edit calls name no subagent, so a subagent that
+runs at the same time is gated on them.
+
+The checks run in worktrees. For new commits that no worktree holds, the stop
+names the branches and runs the checks in the session checkout, which does not
+read those commits.
+
+Ethos says "handoff could not compare" when it has no usable record of the
+start, cannot read a worktree, or cannot record the repository within five
+seconds. It then checks the session checkout and the audited edits, so a
+change elsewhere may go unchecked. It says so at every such stop.
 
 ### When a handoff gate cannot run
 
@@ -117,8 +144,10 @@ Sometimes ethos cannot run a handoff check at all, for example when the host
 refuses to build the sandbox. The stop then reports "handoff checks deferred"
 with the command to run by hand. `on_unavailable` says what that report does.
 It is separate from `on_fail`, which covers a check that ran and failed.
-The same report is given to an agent once, not at every stop. It is given
-again after the agent edits or commits in the named worktree.
+The same report is given to an agent once for the same content of the named
+worktree. A new edit or commit there brings it again, whoever made it. A
+return to content already reported does not. A report that was not delivered
+is given again.
 
 | `on_unavailable` | A deferred check |
 |------------------|------------------|
@@ -126,6 +155,11 @@ again after the agent edits or commits in the named worktree.
 | `advise` | adds a message and lets the agent stop |
 | `skip` | says nothing |
 | absent | follows `on_fail` |
+
+A deferral of a `live-verified` check, or of one with an untrusted Xcode
+developer directory, is a message unless `on_unavailable` is `block`, whatever
+`on_fail` says. When the harness is already continuing after a blocked stop,
+a blocking report is shown as a message and blocks a later stop.
 
 The setting is valid only on handoff checks. Any other value makes the check
 set invalid. A rejected snapshot sidecar (the file under

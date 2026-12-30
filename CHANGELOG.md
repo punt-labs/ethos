@@ -16,15 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A stop names each worktree the agent changed in the command to run, not
-  only the session checkout. Work done with Bash in another worktree, committed
-  or not, is now gated. (PL-2756)
-- An agent that changed nothing is no longer gated in repositories with
-  sandboxed handoff checks, and ethos's own mission records no longer count as
-  its changes. (PL-2756)
-- The same "handoff checks deferred" message is given to an agent once, not at
-  every stop, until the named worktree's content changes. Records of it are
-  deleted after seven days. (PL-2756)
+- A subagent stop gates the files that changed since the subagent started, in
+  every worktree, and names each worktree in the command to run. This covers
+  Bash edits, commits, stashes and deletions. (PL-2756)
+- A subagent is no longer gated on files another subagent wrote with Write or
+  Edit, or on a clean worktree that appears or vanishes at a commit already on
+  a branch. A change with no known author still counts for every agent it may
+  belong to. (PL-2756)
+- A stop that cannot compare the repository with the subagent's start says so
+  and why, instead of staying silent. (PL-2756)
+- A stop is no longer blocked by an orphan or unborn worktree. A locked
+  worktree with no directory no longer stops the comparison. (PL-2756)
+- The same "handoff checks deferred" message is given to an agent once for the
+  same content of the named worktree, and only after it is delivered. Records
+  of it are deleted after seven days. (PL-2756)
+- `on_unavailable: block` also blocks `live-verified` and untrusted-Xcode
+  deferrals. (PL-2756)
 
 ## [6.0.0] - 2026-12-29
 
