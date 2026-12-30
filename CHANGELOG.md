@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every worktree, and names each worktree in the command to run. Changes made
   with Bash, commits, stashes and deletions count. (PL-2756)
 - A subagent is no longer gated on a file another subagent wrote with Write or
-  Edit, while that subagent is still running or its stop saw the same content,
+  Edit, if that subagent runs the same handoff checks and is still running or
+  its stop saw the same content,
   or on a clean worktree that appears or vanishes at a commit already on a
   branch. A change with no known author still counts for every agent it may
   belong to. (PL-2756)

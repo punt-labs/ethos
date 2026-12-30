@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/checkset"
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
@@ -85,6 +86,32 @@ type worktreeSeen struct {
 // not that agent's changes.
 var ownRecords = []string{":(top,exclude).punt-labs/ethos/missions", ":(top,exclude).punt-labs/ethos/missions.jsonl"}
 
+// policyHash identifies an agent's handoff checks and their ignored inputs.
+func policyHash(ctx context.Context, checkout string, checks []checkset.Check) (string, error) {
+	var inputs []string
+	for _, check := range checks {
+		if check.InvalidSnapshotSidecar {
+			return "", errors.New("cannot fingerprint a rejected snapshot sidecar")
+		}
+		if check.Snapshot != nil {
+			inputs = append(inputs, check.Snapshot.Inputs...)
+		}
+	}
+	policy, err := json.Marshal(checks)
+	if err != nil {
+		return "", err
+	}
+	if len(inputs) != 0 {
+		proof, err := digestGateInputs(ctx, checkout, "", inputs)
+		if err != nil {
+			return "", err
+		}
+		policy = append(append(policy, 0), proof...)
+	}
+	sum := sha256.Sum256(policy)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // handoffState encodes the agent's resolved handoff checks and the state of
 // every worktree, so a stop can tell whether either changed. With no handoff
 // checks in any worktree it returns "": there is nothing to skip.
@@ -107,30 +134,13 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 	if len(checks) == 0 && !handoffPolicySelected(checkout, agent) {
 		return nil, nil
 	}
-	var inputs []string
-	for _, check := range checks {
-		if check.InvalidSnapshotSidecar {
-			return nil, errors.New("cannot fingerprint a rejected snapshot sidecar")
-		}
-		if check.Snapshot != nil {
-			inputs = append(inputs, check.Snapshot.Inputs...)
-		}
-	}
-	policy, err := json.Marshal(checks)
+	ctx, cancel := context.WithTimeout(context.Background(), handoffStateLimit)
+	defer cancel()
+	policy, err := policyHash(ctx, checkout, checks)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), handoffStateLimit)
-	defer cancel()
-	if len(inputs) != 0 {
-		proof, err := digestGateInputs(ctx, checkout, "", inputs)
-		if err != nil {
-			return nil, err
-		}
-		policy = append(append(policy, 0), proof...)
-	}
-	sum := sha256.Sum256(policy)
-	record := &handoffRecord{Policy: hex.EncodeToString(sum[:]), Refs: map[string]string{}, Trees: map[string]worktreeSeen{}}
+	record := &handoffRecord{Policy: policy, Refs: map[string]string{}, Trees: map[string]worktreeSeen{}}
 	budget := func() *gateHashBudget {
 		return &gateHashBudget{ctx: ctx, remaining: gateBytes, exclude: ownRecords}
 	}
@@ -505,19 +515,52 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	return changes
 }
 
-// peerCovers reports whether another agent's own gate has path as it is now:
-// it is still running under handoff checks, or its last delivered stop
-// recorded this content.
-func peerCovers(ctx context.Context, ss *session.Store, checkout, sessionID string) func(string, string) bool {
-	return func(agentID, path string) bool {
+// peerCovers reports whether another agent's own gate has path as it is now.
+// That agent must run the same handoff policy as this one, and either still be
+// running or have recorded this content at its last delivered stop. A policy
+// that cannot be told covers no path.
+func peerCovers(ctx context.Context, ss *session.Store, checkout, sessionID, agent string) func(string, string) bool {
+	logger := diagnostic.FromContext(ctx)
+	policies := map[string]string{}
+	// policyOf is "" when the agent has no checks here or they cannot be read.
+	policyOf := func(agent string) string {
+		if policy, ok := policies[agent]; ok {
+			return policy
+		}
+		bounded, cancel := context.WithTimeout(ctx, handoffStateLimit)
+		defer cancel()
+		policy := ""
+		checks, _, err := configuredStageChecks(checkout, agent, "handoff")
+		if err == nil && len(checks) != 0 {
+			policy, err = policyHash(bounded, checkout, checks)
+		}
+		if err != nil {
+			logger.Info("handoff peer policy not read", "cause", editRedact(err.Error()))
+		}
+		policies[agent] = policy
+		return policy
+	}
+	return func(peer, path string) bool {
+		mine := policyOf(agent)
+		if mine == "" {
+			return false
+		}
 		roster, err := ss.Load(sessionID)
 		if err != nil {
-			diagnostic.FromContext(ctx).Info("handoff roster not read", "cause", editRedact(err.Error()))
-		} else if p := roster.FindParticipant(agentID); p != nil {
-			return handoffPolicySelected(checkout, p.AgentType)
+			logger.Info("handoff roster not read", "cause", editRedact(err.Error()))
+		} else if p := roster.FindParticipant(peer); p != nil {
+			return policyOf(p.AgentType) == mine
 		}
-		seen := readBaseline(ctx, checkout, sessionID, agentID).Seen[path]
-		return seen != "" && seen == contentDigest(path)
+		saved := readBaseline(ctx, checkout, sessionID, peer)
+		if seen := saved.Seen[path]; seen == "" || seen != contentDigest(path) {
+			return false
+		}
+		var record handoffRecord
+		if err := json.Unmarshal([]byte(saved.State), &record); err != nil {
+			logger.Info("handoff peer record not read", "cause", editRedact(err.Error()))
+			return false
+		}
+		return record.Policy == mine
 	}
 }
 

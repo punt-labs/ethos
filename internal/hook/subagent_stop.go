@@ -62,7 +62,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	if resumed {
 		start = session.Participant{AgentID: agentID, CheckoutState: prior.State, Joined: prior.Joined}
 	}
-	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed, peerCovers(ctx, ss, checkout, sessionID))
+	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed, peerCovers(ctx, ss, checkout, sessionID, agent))
 	baseline := handoffBaseline{State: start.CheckoutState, Joined: start.Joined, Seen: prior.Seen}
 	if changes.ReadOnly {
 		saveBaseline(ctx, checkout, sessionID, agentID, baseline)

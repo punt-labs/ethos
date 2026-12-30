@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/session"
 	"github.com/stretchr/testify/require"
 )
@@ -526,4 +527,33 @@ func TestHandoffPeerWriteInStartSecond(t *testing.T) {
 	writeFile(t, file, "package n\n")
 	logWritesAt(t, r, "peer", joined, file)
 	require.Contains(t, r.stop(t, "sub"), "wt-linked")
+}
+
+// A peer whose gate runs other checks does not answer for this agent's paths.
+func TestHandoffPeerWithOtherPolicyDoesNotCover(t *testing.T) {
+	const goGate = "  - name: full-gate\n    stage: handoff\n    files: ['**/*.go']\n    adapter: make\n    target: check\n"
+	for _, state := range []string{"running", "stopped"} {
+		t.Run(state, func(t *testing.T) {
+			r := newHandoffRepo(t, goGate)
+			checkPolicy(t, r.root, "docs", "  - name: md-gate\n    stage: handoff\n    files: ['**/*.md']\n    adapter: make\n    target: docs\n")
+			writeFile(t, filepath.Join(r.root, ".punt-labs/ethos/identities/docsy.yaml"), "name: Docsy\nhandle: docsy\nkind: agent\nchecks: docs\n")
+			stageGit(t, r.root, "add", ".punt-labs")
+			commitAll(t, r.root, "docsy")
+			payload := []byte(`{"session_id":"wt","agent_id":"peer","agent_type":"docsy"}`)
+			r.start(t, "sub")
+			_, err := captureStdout(t, func() error {
+				return HandleSubagentStartWithDeps(bytes.NewReader(payload), SubagentStartDeps{Identities: identity.NewStore(t.TempDir()), Sessions: r.ss})
+			})
+			require.NoError(t, err)
+			file := filepath.Join(r.linked, "new.go")
+			writeFile(t, file, "package n\n")
+			peerWrites(t, r, file)
+			if state == "stopped" {
+				var out, stderr bytes.Buffer
+				require.NoError(t, HandleSubagentStopWithIO(context.Background(), bytes.NewReader(payload), r.ss, &out, &stderr))
+				require.NotContains(t, out.String(), "make check")
+			}
+			require.Contains(t, r.stop(t, "sub"), "wt-linked")
+		})
+	}
 }

@@ -356,8 +356,8 @@ those `git diff` reports between an old and a new HEAD, and those of commits
 that no recorded branch or HEAD held. It then lists commits that only a branch
 or the stash holds, under the session checkout, and names those branches. A
 path that another subagent wrote with Write or Edit since the agent joined is
-dropped only while that subagent's gate has its present content: it is still
-running under handoff checks, or its last delivered stop recorded the same
+dropped only if that subagent has the same handoff policy, and it is still
+running or its last delivered stop recorded the same
 digest. A path the agent wrote too, a path from commits no worktree holds and a
 call with no readable time are kept, and a call in the agent's start second
 counts as earlier. A killed subagent never stops, so its changes are left to it

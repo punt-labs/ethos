@@ -112,8 +112,8 @@ At each stop ethos lists what changed since the agent started:
 - files in new commits on a branch or stash that no worktree holds.
 
 A file another subagent wrote with Write or Edit during the agent's life is
-left to that subagent while its own gate has the file as it is: it is still
-running under handoff checks, or its last delivered stop saw the same content.
+left to that subagent only if it runs the same handoff checks as the agent, and
+either it is still running or its last delivered stop saw the same content.
 A file the agent also wrote with Write or Edit, a file from commits no worktree
 holds, and a call with no readable time are always listed. A call logged in the
 second the agent started counts as earlier. Every other change is listed,
