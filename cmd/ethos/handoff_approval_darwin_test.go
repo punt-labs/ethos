@@ -127,11 +127,11 @@ func startSubagents(t *testing.T, hook func(name string) *exec.Cmd, agents ...st
 	}
 }
 
-// commitChange is the change a started subagent answers for. It leaves the
-// checkout clean.
+// commitChange is the change a started subagent answers for. It also commits
+// the .gitignore entry that session-start adds, so the checkout is clean.
 func commitChange(t *testing.T, root string) {
 	t.Helper()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "change.txt"), []byte("change\n"), 0o600))
-	runGit(t, root, "add", "--", "change.txt")
+	runGit(t, root, "add", "--", "change.txt", ".gitignore")
 	runGit(t, root, "commit", "-qm", "subagent change")
 }
