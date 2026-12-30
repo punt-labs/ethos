@@ -30,11 +30,18 @@ type historyCommit struct {
 	files        []string
 }
 
+// recordPaths are what Ethos writes about work, under EthosRepoStateRoot. The
+// rest of that tree, such as roles and teams, is source.
+var recordPaths = []string{"missions/", "missions.jsonl", "provenance/", "runs/", "adrs/"}
+
 // recordsOnly reports a commit that changes only Ethos records. It may name
 // any mission, and brings none of their work.
 func (c historyCommit) recordsOnly() bool {
 	return len(c.files) > 0 && !slices.ContainsFunc(c.files, func(f string) bool {
-		return !strings.HasPrefix(f, EthosRepoStateRoot+"/")
+		rest, ok := strings.CutPrefix(f, EthosRepoStateRoot+"/")
+		return !ok || !slices.ContainsFunc(recordPaths, func(p string) bool {
+			return rest == p || strings.HasSuffix(p, "/") && strings.HasPrefix(rest, p)
+		})
 	})
 }
 

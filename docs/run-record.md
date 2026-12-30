@@ -98,7 +98,8 @@ history of the default branch (`origin/HEAD`, else `origin/main`,
 `origin/master`, `main` or `master`). A commit counts when its message has a
 `Mission: <id>` line, or an `Ethos-Provenance:` line naming a manifest that
 lists the mission. A merge commit also counts what it merged. A commit that
-changes only `.punt-labs/ethos/` does not count. The newest counting commit
+changes only Ethos records under `.punt-labs/ethos/` (`missions/`,
+`missions.jsonl`, `provenance/`, `runs/`, `adrs/`) does not count. The newest counting commit
 wins. Only commits dated at or after the run's start are read. The pull
 request number is the `(#N)` that ends the
 subject, or the number in a `Merge pull request #N` subject.

@@ -161,3 +161,11 @@ func TestRunHistory_RemoteBranch(t *testing.T) {
 		})
 	}
 }
+
+// Talents, roles and teams live under .punt-labs/ethos/ and are source.
+func TestRunHistory_SourceUnderTheRecordTree(t *testing.T) {
+	l := newLanded(t)
+	work := l.commit(t, ".punt-labs/ethos/talents/go.md", "feat: talent (#12)\n\nMission: "+l.a.MissionID)
+	stage, _ := l.status(t)
+	assert.Equal(t, work, stage.MergeCommit)
+}
