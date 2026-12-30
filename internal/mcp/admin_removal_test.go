@@ -4,6 +4,7 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,7 +18,8 @@ import (
 
 // Administration is done through the CLI and the MCP tools, not through slash
 // commands: the plugin ships only the commands a person types to switch ethos
-// on or off, to see the team, and to start work from a pipeline.
+// on or off, to see the team, and to start work from a pipeline. The
+// development plugin adds a -dev copy of each; a release removes the copies.
 func TestPluginShipsOnlyEnableDisablePipelineAndTeamCommands(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join("..", "..", "plugin", "commands"))
 	require.NoError(t, err)
@@ -25,12 +27,16 @@ func TestPluginShipsOnlyEnableDisablePipelineAndTeamCommands(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	assert.ElementsMatch(t, []string{
-		"disable.md", "disable-dev.md",
-		"enable.md", "enable-dev.md",
-		"pipeline.md", "pipeline-dev.md",
-		"team.md", "team-dev.md",
-	}, names)
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "plugin", ".claude-plugin", "plugin.json"))
+	require.NoError(t, err)
+	var plugin struct{ Name string }
+	require.NoError(t, json.Unmarshal(manifest, &plugin))
+	want := []string{"disable.md", "enable.md", "pipeline.md", "team.md"}
+	if plugin.Name != "ethos" {
+		require.Equal(t, "ethos-dev", plugin.Name)
+		want = append(want, "disable-dev.md", "enable-dev.md", "pipeline-dev.md", "team-dev.md")
+	}
+	assert.ElementsMatch(t, want, names)
 }
 
 // enablement is the only tool that switches ethos on or off.

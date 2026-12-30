@@ -51,4 +51,5 @@ PY
 git -C "$REPO_ROOT" rm --ignore-unmatch -- ':(glob)plugin/commands/**/*-dev.md'
 
 git -C "$REPO_ROOT" add "$PLUGIN_JSON"
-git -C "$REPO_ROOT" commit -m "chore: prepare plugin for release"
+git -C "$REPO_ROOT" commit -m "chore: prepare plugin for release" \
+  -m "Ethos-Provenance-Exempt: release version and plugin name change; no mission"
