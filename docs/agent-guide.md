@@ -102,12 +102,22 @@ capped at 29m. The plugin's 30-minute handoff hook timeout leaves one minute
 for wrapper overhead and feedback.
 `ethos mission result` integration remains a future slice.
 
+### Which stops are gated
+
+An agent that changed nothing is not gated. Ethos compares every worktree and
+branch with how the agent found them, and checks for Write and Edit calls. It
+does not see ignored files, changes outside the repository, or a change to a
+sandboxed check's system or runtime inputs. Each changed worktree is named in
+the command to run. A change another agent made meanwhile counts too. When the
+comparison cannot be made within five seconds, the gate runs.
+
 ### When a handoff gate cannot run
 
 Sometimes ethos cannot run a handoff check at all, for example when the host
 refuses to build the sandbox. The stop then reports "handoff checks deferred"
 with the command to run by hand. `on_unavailable` says what that report does.
 It is separate from `on_fail`, which covers a check that ran and failed.
+The same report is given to an agent once, not at every stop.
 
 | `on_unavailable` | A deferred check |
 |------------------|------------------|

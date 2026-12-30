@@ -26,11 +26,12 @@ on keble was not measured.
 
 ## 2. Separate eligibility, identity and admission
 
-1. Keep roster leave and the current read-only skip for policies without a
-   worktree sidecar. A sidecar requires system and runtime proofs that are
-   not part of the checkout fingerprint, so even unchanged stops go through
-   admission for the whole policy, including its other checks. Admission can
-   still reuse a matching verified verdict. Do not launch anything unless a
+1. Keep roster leave and the read-only skip, for sandboxed checks too. A
+   sidecar's system and runtime inputs are not part of the start record, so
+   an agent that changed nothing skips the check even if they changed during
+   its life. The next agent that changes a file, and CI, still run the gate.
+   The skip does not see ignored files or changes outside the repository; see
+   [agent checks](design-agent-checks.md). Do not launch anything unless a
    configured check matches the handoff inputs. Keep
    `~/.punt-hooks-kill` ahead of input, storage, and scheduling.
 2. Record dispatch role at SubagentStart from the declared mission and

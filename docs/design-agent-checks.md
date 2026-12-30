@@ -338,24 +338,38 @@ whose root is indeterminate disables dirty-tree fallback without blocking the
 stop; attributed files and `files: all` checks still run. With selected handoff
 checks, an unreadable audit fails closed rather than silently narrowing the scope.
 
-A provably read-only stop skips every handoff check, `files: all` included.
-SubagentStart records a fingerprint on the agent's roster entry when its
-policy has handoff checks: the resolved handoff checks, HEAD, the status of
-every index and worktree change (rename sources included), the content of each
-changed, untracked or assume-unchanged/skip-worktree non-ignored path, and the
-state of each nested repository or submodule those paths name. Every roster
-join replaces it, so a later `ethos iam` by the agent clears it. Ethos's own
-`.punt-labs/local/` and `.punt-labs/ethos/sessions/` files are excluded, since
-hooks write them on every tool call. The stop skips only when that fingerprint
-exists, the session audit has no Write, Edit, MultiEdit or NotebookEdit entry
-that is the agent's own or unattributed and not older than its join, and the
-fingerprint is unchanged, so a check set edited in any layer since the start
-also runs. A Bash edit, stage, commit or removal changes the fingerprint, so
-it runs the gate. Any missing or unreadable state runs the gate. Ignored files
-are outside the fingerprint, so a change only to an ignored path does not
-trigger checks. An agent that deletes its own audit records can skip the gate
-only by also restoring the checkout and policy byte for byte, which leaves
-nothing new for the checks to see.
+A provably read-only stop skips every handoff check, `files: all` and sandboxed
+checks included. SubagentStart records on the agent's roster entry, when any
+worktree's policy has handoff checks: the resolved handoff checks, the branches,
+and for every worktree its HEAD, the status of every index and worktree change
+(rename sources included), the content of each changed, untracked or
+assume-unchanged/skip-worktree non-ignored path, and the state of each nested
+repository or submodule those paths name. Every roster join replaces it, so a
+later `ethos iam` by the agent clears it. Ethos's own `.punt-labs/local/`,
+`.punt-labs/ethos/sessions/`, `.punt-labs/ethos/missions/` and
+`.punt-labs/ethos/missions.jsonl` are excluded, since ethos writes them while a
+read-only agent reports.
+
+The stop skips only when that record exists, the session audit has no Write,
+Edit, MultiEdit or NotebookEdit entry that is the agent's own or unattributed
+and not older than its join, and the policy, branches and worktrees are
+unchanged. Each worktree that did change is gated on its own, with its dirty
+files and the files committed since the start, so the manual command names it.
+From the main checkout only committed files are added, since its dirty files
+are often others' work. An unchanged session checkout is then left out. A
+change another agent made meanwhile is reported too.
+
+Recording is limited to five seconds at the start and again at the stop. Past
+the limit, or when any state cannot be read, the gate runs as if there were no
+record.
+
+The record does not see ignored files, changes outside the repository, or a
+change to a sandboxed check's system and runtime inputs.
+
+A deferral (the gate could not run) is said once per session and agent; the
+same message is not repeated at later stops. A failure from a check that ran
+is reported every time. The record of what was said is kept under
+`.punt-labs/local/ethos/handoff-said/`.
 
 A blocking failure or broken policy returns
 `{"decision":"block","reason":...}` with exit zero. On `stop_hook_active`

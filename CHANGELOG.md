@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refuses the sandbox. Without it the check follows `on_fail`, as before.
   Ethos 6.0.0 and older reject a check set that uses the field. (PL-2756)
 
+### Fixed
+
+- A stop names each worktree the agent changed in the command to run, not
+  only the session checkout. Work done with Bash in another worktree, committed
+  or not, is now gated. (PL-2756)
+- An agent that changed nothing is no longer gated in repositories with
+  sandboxed handoff checks, and ethos's own mission records no longer count as
+  its changes. (PL-2756)
+- The same "handoff checks deferred" message is given to an agent once, not at
+  every stop. (PL-2756)
+
 ## [6.0.0] - 2026-12-29
 
 ### Added
