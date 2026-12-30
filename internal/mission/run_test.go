@@ -3,9 +3,11 @@ package mission
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -189,4 +191,57 @@ func TestStore_LoadRunRefuses(t *testing.T) {
 			assert.Contains(t, err.Error(), tc.want)
 		})
 	}
+}
+
+// A passed stage shows the commit that brought its mission to the default
+// branch, named by a Mission trailer or a provenance manifest, and the pull
+// request the subject names. A branch commit is not one.
+func TestStore_RunStatusShowsMergeCommitAndPullRequest(t *testing.T) {
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := testhelpers.GitCommand(append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com",
+			"-c", "commit.gpgsign=false"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "git %v: %s", args, out)
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "initial")
+
+	s := testStore(t).WithRepoRoot(repo).WithCheckoutRoot(repo)
+	a, b := startedRun(t, s, RunInput{})
+	finish(t, s, a, VerdictPass, StatusClosed)
+	finish(t, s, b, VerdictPass, StatusClosed)
+
+	stages := func() []StageStatus {
+		st, err := s.RunStatus("run-1")
+		require.NoError(t, err)
+		require.Empty(t, st.Problems)
+		return st.Stages
+	}
+
+	git("checkout", "-q", "-b", "feature")
+	git("commit", "-q", "--allow-empty", "-m", "feat: a on the branch\n\nMission: "+a.MissionID)
+	assert.Empty(t, stages()[0].MergeCommit, "a commit that is not on the default branch is no merge")
+	r, err := s.LoadRun("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, "main", r.Branch, "the branch is the one checked out at start")
+
+	git("checkout", "-q", "main")
+	git("commit", "-q", "--allow-empty", "-m", "feat: a (#12)\n\nMission: "+a.MissionID)
+	first := git("rev-parse", "HEAD")
+
+	manifest := ".punt-labs/ethos/provenance/m.yaml"
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, filepath.Dir(manifest)), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, manifest), []byte("missions: ["+b.MissionID+"]\n"), 0o600))
+	git("add", manifest)
+	git("commit", "-q", "-m", "feat: b (#13)\n\nEthos-Provenance: "+manifest)
+	second := git("rev-parse", "HEAD")
+
+	got := stages()
+	assert.Equal(t, first, got[0].MergeCommit)
+	assert.Equal(t, 12, got[0].PullRequest)
+	assert.Equal(t, second, got[1].MergeCommit)
+	assert.Equal(t, 13, got[1].PullRequest)
 }
