@@ -149,3 +149,35 @@ func TestPipelineStatus_MissionNotInThisCopy(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Regexp(t, `(?m)^q-1\s+quick-test\s+unknown\s`, stdout)
 }
+
+// execRunCapturingStderr is execRun with what the command writes to the
+// process's stderr.
+func execRunCapturingStderr(t *testing.T, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	f, ferr := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, ferr)
+	old := os.Stderr
+	os.Stderr = f
+	defer func() { os.Stderr = old }()
+	stdout, _, err = execRun(t, args...)
+	require.NoError(t, f.Close())
+	data, rerr := os.ReadFile(f.Name())
+	require.NoError(t, rerr)
+	return stdout, string(data), err
+}
+
+// The list states its doubts about a run, with the run's ID, as status does.
+func TestPipelineList_RunsPrintsProblems(t *testing.T) {
+	runStart(t)
+	dir := filepath.Join(".punt-labs", "ethos", "missions", "m-2020-01-01-001")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "contract.yaml"), []byte("mission_id: [\n"), 0o600))
+
+	_, stderr, err := execRunCapturingStderr(t, "pipeline", "list", "--runs")
+	require.NoError(t, err)
+	assert.Regexp(t, `(?m)^ethos: pipeline list: run q-1: .*m-2020-01-01-001`, stderr)
+
+	stdout, _, err := execRunCapturingStderr(t, "pipeline", "list", "--runs", "--json")
+	require.NoError(t, err)
+	assert.Contains(t, stdout, `"problems"`)
+}

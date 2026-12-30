@@ -583,6 +583,11 @@ func runPipelineRuns() error {
 		if err := tw.Flush(); err != nil {
 			return fmt.Errorf("pipeline list: %w", err)
 		}
+		for _, r := range runs {
+			for _, p := range r.Problems {
+				fmt.Fprintf(os.Stderr, "ethos: pipeline list: run %s: %s\n", r.ID, p)
+			}
+		}
 	}
 	if unread != nil {
 		return fmt.Errorf("pipeline list: %w", unread)
