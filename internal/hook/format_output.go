@@ -850,9 +850,10 @@ var missionFormatters = map[string]func(io.Writer, string) error{
 
 // pipelineFormatters has one entry per method of the pipeline tool.
 var pipelineFormatters = map[string]func(io.Writer, string) error{
-	"list":  formatPipelineList,
-	"show":  formatPipelineShow,
-	"start": formatPipelineStart,
+	"list":   formatPipelineList,
+	"show":   formatPipelineShow,
+	"start":  formatPipelineStart,
+	"status": formatPipelineStatus,
 }
 
 // methodFormatters is the table of a tool that dispatches on method, mission
@@ -2181,6 +2182,55 @@ func formatPipelineStart(w io.Writer, result string) error {
 	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
 	writeMissionWarnings(&ctx, warnings, "pipeline.start")
 	return emit(w, summary, ctx.String())
+}
+
+// formatPipelineStatus renders a run's header, one row per stage, and what
+// could not be read under Warnings, matching `ethos pipeline status`.
+func formatPipelineStatus(w io.Writer, result string) error {
+	var p map[string]any
+	if err := json.Unmarshal([]byte(result), &p); err != nil {
+		return emitSimple(w, truncate(result, 200))
+	}
+	run, _ := p["run"].(string)
+	if run == "" {
+		return emit(w, "Run (malformed)", "(malformed run status — missing run)")
+	}
+	warnings, err := checkWarnings("pipeline.status", p["problems"])
+	if err != nil {
+		return err
+	}
+	state, _ := p["state"].(string)
+
+	var ctx strings.Builder
+	for _, key := range []string{"pipeline", "ticket", "branch", "parent_run", "leader", "created_at"} {
+		if v, _ := p[key].(string); v != "" {
+			fmt.Fprintf(&ctx, "%s: %s\n", key, v)
+		}
+	}
+	vars, _ := p["vars"].(map[string]any)
+	for _, k := range slices.Sorted(maps.Keys(vars)) {
+		fmt.Fprintf(&ctx, "var: %s=%v\n", k, vars[k])
+	}
+	stages, _ := p["stages"].([]any)
+	rows := make([][]string, 0, len(stages))
+	for _, raw := range stages {
+		s, _ := raw.(map[string]any)
+		text := func(key string) string {
+			if v, _ := s[key].(string); v != "" {
+				return v
+			}
+			return "-"
+		}
+		pr := "-"
+		if n, _ := s["pull_request"].(float64); n != 0 {
+			pr = "#" + strconv.Itoa(int(n))
+		}
+		commit := text("merge_commit")
+		rows = append(rows, []string{text("name"), text("state"), text("mission"), text("verdict"), pr, commit[:min(12, len(commit))]})
+	}
+	ctx.WriteString(FormatTable([]string{"STAGE", "STATE", "MISSION", "VERDICT", "PR", "MERGE_COMMIT"}, rows))
+	writeMissionWarnings(&ctx, warnings, "pipeline.status")
+	return emit(w, fmt.Sprintf("Run %s: %s", run, state), ctx.String())
 }
 
 // formatMissionDispatch reuses the create layout under a "Dispatched <id>"

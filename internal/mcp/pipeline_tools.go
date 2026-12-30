@@ -17,14 +17,14 @@ import (
 
 // pipelineMethods are the methods of the pipeline tool: the schema's enum and
 // the list an unknown method is answered with.
-var pipelineMethods = []string{"list", "show", "start"}
+var pipelineMethods = []string{"list", "show", "start", "status"}
 
 // pipelineTool defines the `pipeline` MCP tool. It is a tool of its own,
 // not a method of `mission`, because Claude Code lists deferred MCP tools
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions and write the run record), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum(pipelineMethods...),
 			mcplib.Description("Operation to perform."),
@@ -63,7 +63,10 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("id",
-			mcplib.Description("Pipeline ID for start: lowercase letters, digits and hyphens. Generated when omitted."),
+			mcplib.Description("Run ID: lowercase letters, digits and hyphens. For start it is generated when omitted; status requires it."),
+		),
+		mcplib.WithString("parent",
+			mcplib.Description("For start: ID of the run this run is part of. It must have a run record."),
 		),
 		mcplib.WithBoolean("dry_run",
 			mcplib.Description("For start: return the plan without creating missions. Mission IDs in the plan are placeholders."),
@@ -83,6 +86,8 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 		return h.handleShowPipeline(req)
 	case "start":
 		return h.handleStartPipeline(req)
+	case "status":
+		return h.handlePipelineStatus(req)
 	default:
 		return mcplib.NewToolResultError(fmt.Sprintf("unknown method %q; methods are %s",
 			method, strings.Join(pipelineMethods, ", "))), nil
@@ -187,6 +192,23 @@ func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallTo
 	return jsonResult(p)
 }
 
+// handlePipelineStatus returns a run's record with the state derived from its
+// missions.
+func (h *Handler) handlePipelineStatus(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
+	id, err := stringArgStrict(req, "id")
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline status: %v", err)), nil
+	}
+	if id == "" {
+		return mcplib.NewToolResultError("id is required for status"), nil
+	}
+	st, err := h.missionStore.RunStatus(id)
+	if err != nil {
+		return mcplib.NewToolResultError(fmt.Sprintf("pipeline status: %v", err)), nil
+	}
+	return jsonResult(st)
+}
+
 // startedMission is one stage's row in the start result.
 type startedMission struct {
 	Stage     string   `json:"stage"`
@@ -219,7 +241,7 @@ func strictStrings(req mcplib.CallToolRequest, keys ...string) ([]string, error)
 }
 
 func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id", "context", "ticket")
+	s, err := strictStrings(req, "name", "leader", "worker", "evaluator", "id", "context", "ticket", "parent")
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
@@ -276,10 +298,13 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
+	in := mission.RunInput{Vars: vars, Parent: s[7]}
 	if dryRun {
-		err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts, now)
+		if err = mission.CheckRun(h.missionStore, p, contracts, in, now); err == nil {
+			err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts, now)
+		}
 	} else {
-		err = mission.CreatePipelineMissions(h.missionStore, sources, p, contracts, now)
+		_, err = mission.StartRun(h.missionStore, sources, p, contracts, in, now)
 	}
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
