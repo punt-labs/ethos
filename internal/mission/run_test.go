@@ -845,3 +845,8 @@ func TestStore_RunListByDate(t *testing.T) {
 	require.Len(t, runs, 2)
 	assert.Equal(t, "z-old", runs[0].ID)
 }
+
+func TestPrintable(t *testing.T) {
+	assert.Equal(t, "a b", Printable("a b"))
+	assert.Equal(t, `"a\nb\x1b"`, Printable("a\nb\x1b"))
+}
