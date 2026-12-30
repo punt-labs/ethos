@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-29
+
 ### Added
 
 - A pipeline template may carry `when`, the situation it fits, and

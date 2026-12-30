@@ -146,6 +146,9 @@ func TestReleasePluginCommitHooks(t *testing.T) {
 				assert.NotEqual(t, head, r.git(t, "rev-parse", "HEAD"))
 				assert.Empty(t, r.git(t, "status", "--porcelain"))
 				assert.Contains(t, r.git(t, "show", "HEAD:"+pluginManifest), `"name": "ethos"`)
+				// The release pull request changes code with no mission; CI's
+				// provenance check fails it without this trailer.
+				assert.NotEmpty(t, r.git(t, "log", "-1", "--format=%(trailers:key=Ethos-Provenance-Exempt,valueonly)"))
 			}
 			r.assertManifest(t, "ethos", "1.0.0")
 			assert.Equal(t, "hook\n", r.read(t, ".git/hook-runs"))
