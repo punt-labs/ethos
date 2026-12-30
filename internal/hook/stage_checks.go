@@ -2,8 +2,10 @@ package hook
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -139,6 +141,9 @@ func runStageRootChecks(ctx context.Context, checkout, agent, stage string, file
 	return StageFeedback{Advisory: editRedact(strings.Join(advisory, "\n\n")), Blocking: editRedact(strings.Join(blocking, "\n\n")), Notice: editRedact(strings.Join(notices, "\n\n"))}
 }
 
+// handoffPolicySelected reports whether a handoff check may apply to the
+// session checkout or one of its store's worktrees. A policy that cannot be
+// read, or worktrees that cannot be listed, count as one that applies.
 func handoffPolicySelected(checkout, agent string) bool {
 	selected := func(root string) bool {
 		checks, _, err := configuredStageChecks(root, agent, "handoff")
@@ -149,11 +154,12 @@ func handoffPolicySelected(checkout, agent string) bool {
 	}
 	store, err := resolve.StoreOf(checkout)
 	if err != nil || store == "" {
-		return false
+		return err != nil
 	}
 	data, err := gitenv.Output(checkout, "git", "worktree", "list", "--porcelain", "-z")
 	if err != nil {
-		return false
+		// Without git there are no worktrees to hold a check.
+		return !errors.Is(err, exec.ErrNotFound)
 	}
 	for _, field := range strings.Split(string(data), "\x00") {
 		root, ok := strings.CutPrefix(field, "worktree ")

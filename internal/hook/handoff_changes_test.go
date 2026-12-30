@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -336,4 +337,19 @@ func TestHandoffUnchangedDirtySessionCheckout(t *testing.T) {
 	got := r.stop(t, "sub")
 	require.Contains(t, got, "wt-other")
 	require.NotContains(t, got, "wt-linked")
+}
+
+// When the worktrees cannot be listed, a check in one of them cannot be ruled
+// out, so a failure to list the files is reported.
+func TestHandoffFailedWorktreeListIsReported(t *testing.T) {
+	git, err := exec.LookPath("git")
+	require.NoError(t, err)
+	root, bin := postEditFixture(t)
+	t.Setenv("HOME", t.TempDir())
+	require.NoError(t, os.Remove(filepath.Join(bin, "git")))
+	postEditTool(t, bin, "git", "for a in \"$@\"; do [ \"$a\" = worktree ] && exit 1; done\nexec '"+git+"' \"$@\"\n")
+	got := runStageRootChecks(context.Background(), root, "worker", "handoff", func() (map[string][]string, error) {
+		return nil, errors.New("no audit log")
+	})
+	require.Contains(t, got.Blocking, "no audit log")
 }
