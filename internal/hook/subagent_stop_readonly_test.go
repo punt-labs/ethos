@@ -277,33 +277,44 @@ func TestHandoffStopNamesChangedWorktrees(t *testing.T) {
 
 // A commit made in a worktree that is gone by the stop still counts.
 func TestHandoffStopAfterRemovedWorktree(t *testing.T) {
-	r := newHandoffRepo(t, sidecarGate)
-	r.start(t, "sub")
-	dir := filepath.Join(t.TempDir(), "wt-gone")
-	stageGit(t, r.root, "worktree", "add", "-q", "-b", "gone", dir)
-	writeFile(t, filepath.Join(dir, "new.go"), "package n\n")
-	stageGit(t, dir, "add", "new.go")
-	commitAll(t, dir, "work")
-	stageGit(t, r.root, "worktree", "remove", dir)
-	require.Contains(t, r.stop(t, "sub"), "handoff checks deferred")
-}
-
-func TestHandoffStateTimeLimitRunsGate(t *testing.T) {
-	for _, when := range []string{"start", "stop"} {
-		t.Run(when, func(t *testing.T) {
-			r := newHandoffRepo(t, sidecarGate)
-			saved := handoffStateLimit
-			t.Cleanup(func() { handoffStateLimit = saved })
-			if when == "start" {
-				handoffStateLimit = 0
-			}
+	for name, check := range map[string]string{"all files": sidecarGate, "go files": handoffGoFiles} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, check)
 			r.start(t, "sub")
-			handoffStateLimit = saved
-			if when == "stop" {
-				handoffStateLimit = 0
-			}
+			dir := filepath.Join(t.TempDir(), "wt-gone")
+			stageGit(t, r.root, "worktree", "add", "-q", "-b", "gone", dir)
+			writeFile(t, filepath.Join(dir, "new.go"), "package n\n")
+			stageGit(t, dir, "add", "new.go")
+			commitAll(t, dir, "work")
+			stageGit(t, r.root, "worktree", "remove", dir)
 			require.Contains(t, r.stop(t, "sub"), "handoff checks deferred")
 		})
+	}
+}
+
+// Past the time limit a `files: all` check runs. A files pattern with no
+// known change runs nothing, so the stop says it could not compare.
+func TestHandoffStateTimeLimitRunsGate(t *testing.T) {
+	for _, when := range []string{"start", "stop"} {
+		for name, tc := range map[string]struct{ check, want string }{
+			"all files": {sidecarGate, "handoff checks deferred"},
+			"go files":  {handoffGoFiles, notCompared},
+		} {
+			t.Run(when+"/"+name, func(t *testing.T) {
+				r := newHandoffRepo(t, tc.check)
+				saved := handoffStateLimit
+				t.Cleanup(func() { handoffStateLimit = saved })
+				if when == "start" {
+					handoffStateLimit = 0
+				}
+				r.start(t, "sub")
+				handoffStateLimit = saved
+				if when == "stop" {
+					handoffStateLimit = 0
+				}
+				require.Contains(t, r.stop(t, "sub"), tc.want)
+			})
+		}
 	}
 }
 

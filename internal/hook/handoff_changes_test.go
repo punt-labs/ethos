@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -176,14 +177,20 @@ func TestHandoffUnrelatedHistory(t *testing.T) {
 	}
 }
 
-// peerWrites logs a Write of each file by the agent "peer". The lines are
-// written directly: the audit sink redacts a path under a home that is not
-// HOME, as a test's temporary one may be.
+// peerWrites logs a Write of each file by the agent "peer".
 func peerWrites(t *testing.T, r handoffRepo, files ...string) {
+	t.Helper()
+	logWrites(t, r, "peer", files...)
+}
+
+// logWrites logs a Write of each file by agent. The lines are written
+// directly: the audit sink redacts a path under a home that is not HOME, as a
+// test's temporary one may be.
+func logWrites(t *testing.T, r handoffRepo, agent string, files ...string) {
 	t.Helper()
 	var log bytes.Buffer
 	for _, file := range files {
-		require.NoError(t, json.NewEncoder(&log).Encode(auditEntry{Tool: "Write", AgentID: "peer", Session: "wt", Ts: time.Now().UTC().Format(time.RFC3339Nano), ToolInput: map[string]any{"file_path": file}, PathFormat: auditPathFormat}))
+		require.NoError(t, json.NewEncoder(&log).Encode(auditEntry{Tool: "Write", AgentID: agent, Session: "wt", Ts: time.Now().UTC().Format(time.RFC3339Nano), ToolInput: map[string]any{"file_path": file}, PathFormat: auditPathFormat}))
 	}
 	dir := filepath.Join(r.root, ".punt-labs/ethos/sessions/2026-12-30-wt")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
@@ -352,4 +359,65 @@ func TestHandoffFailedWorktreeListIsReported(t *testing.T) {
 		return nil, errors.New("no audit log")
 	})
 	require.Contains(t, got.Blocking, "no audit log")
+}
+
+// A rejected sidecar is a configuration error that on_unavailable cannot
+// quiet.
+func TestHandoffRejectedSidecarIgnoresOnUnavailable(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate+"    on_fail: block\n    on_unavailable: skip\n")
+	writeFile(t, filepath.Join(r.root, ".punt-labs/ethos/checks/snapshots/project.yaml"), "checks: {full-gate: {profile: nope}}\n")
+	require.NotEmpty(t, RunStageChecks(context.Background(), r.root, "worker", "handoff").Blocking)
+}
+
+// forgetSaid drops what the agent was told, so that a gated stop says it
+// again and a silent one has nothing to gate.
+func forgetSaid(t *testing.T, r handoffRepo) {
+	t.Helper()
+	_, said, err := handoffAgentFile(r.root, "wt", "sub")
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(said))
+}
+
+// A blocked stop keeps the record it compared with, and any other stop
+// replaces it.
+func TestHandoffRecordMovesUnlessBlocked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fields string
+		keeps  bool
+	}{
+		"blocked": {keeps: true},
+		"advised": {fields: "    on_unavailable: advise\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate+tc.fields)
+			r.start(t, "sub")
+			writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+			require.Contains(t, r.stop(t, "sub"), "wt-linked")
+			forgetSaid(t, r)
+			got := r.stop(t, "sub")
+			require.Equal(t, tc.keeps, strings.Contains(got, "wt-linked"), got)
+		})
+	}
+}
+
+// With `files: all`, an unchanged session checkout would be gated if listed.
+func TestHandoffUnchangedCheckoutIsNotListed(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+	got := r.stop(t, "sub")
+	require.Contains(t, got, "wt-linked")
+	require.Equal(t, 1, strings.Count(reasonOf(t, got), "(cd "), got)
+}
+
+// A resumed agent answers only for the calls made since its earlier stop.
+func TestHandoffResumedAgentOldWrites(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate+"    on_unavailable: advise\n")
+	r.start(t, "sub")
+	file := filepath.Join(r.root, "own.go")
+	writeFile(t, file, "package o\n")
+	logWrites(t, r, "sub", file)
+	require.NotEmpty(t, r.stop(t, "sub"))
+	forgetSaid(t, r)
+	require.Empty(t, r.stop(t, "sub"))
 }

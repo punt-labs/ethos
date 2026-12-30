@@ -148,7 +148,8 @@ It is separate from `on_fail`, which covers a check that ran and failed.
 The same report is given to an agent once for the same content of the named
 worktree. A new edit or commit there brings it again, whoever made it. A
 return to content already reported does not. A report that was not delivered
-is given again.
+is given again. A worktree that cannot be fingerprinted within five seconds
+gets the report at every stop.
 
 | `on_unavailable` | A deferred check |
 |------------------|------------------|

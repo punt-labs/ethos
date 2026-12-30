@@ -28,8 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A stop is no longer blocked by an orphan or unborn worktree. A locked
   worktree with no directory no longer stops the comparison. (PL-2756)
 - The same "handoff checks deferred" message is given to an agent once for the
-  same content of the named worktree, and only after it is delivered. Records
-  of it are deleted after seven days. (PL-2756)
+  same content of the named worktree, and only after it is delivered. The
+  records kept for this under `.punt-labs/local/ethos/handoff-said/` are
+  deleted after seven days. (PL-2756)
 - `on_unavailable: block` also blocks `live-verified` and untrusted-Xcode
   deferrals. (PL-2756)
 
