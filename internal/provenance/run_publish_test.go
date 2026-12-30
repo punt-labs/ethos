@@ -1,0 +1,88 @@
+package provenance
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"github.com/punt-labs/ethos/v4/internal/mission"
+)
+
+const runPath = ".punt-labs/ethos/runs/run-1.yaml"
+
+// inRun puts mission A of the snapshot in pipeline run-1.
+func inRun(t *testing.T, s mission.PublicationSnapshot) {
+	t.Helper()
+	for i, record := range s.Records {
+		if record.Path == ".punt-labs/ethos/missions/"+missionA+"/contract.yaml" {
+			var c mission.Contract
+			require.NoError(t, yaml.Unmarshal(record.Data, &c))
+			c.Pipeline = "run-1"
+			s.Records[i].Data = yamlTest(t, c)
+			return
+		}
+	}
+	t.Fatal("no contract for mission A")
+}
+
+// The record of a selected mission's run is copied, staged, listed in the
+// manifest and verified with it.
+func TestPublicationCarriesTheRunRecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", CreatedAt: stamp, Leader: "lead",
+		Stages: []mission.RunStage{{Name: "implement", Missions: []string{missionA}}}})
+	writeTest(t, r.Root, runPath, record)
+	// Rewrite it in the form ethos stores: the guard canonicalizes every write.
+	stored, err := mission.PublicationRun(r.Root, "run-1")
+	require.NoError(t, err)
+	writeTest(t, r.Root, runPath, stored.Data)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+
+	assert.Contains(t, gitTest(t, r, "ls-files", runPath), runPath, "the run record is staged")
+	manifest, err := r.LoadManifest(context.Background(), ":", receipt.Manifest)
+	require.NoError(t, err)
+	var listed []string
+	for _, rec := range manifest.Records {
+		listed = append(listed, rec.Path)
+	}
+	assert.Contains(t, listed, runPath)
+
+	gitTest(t, r, "commit", "-m", "publish")
+	_, _, err = r.SquashMessage(context.Background(), "HEAD")
+	require.NoError(t, err, "the committed manifest verifies with the run record")
+}
+
+// A run without a record, as one started before ethos wrote them, publishes
+// its missions alone.
+func TestPublicationOfARunWithoutARecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	_, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(p.Repository.Root, runPath))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+// A damaged record stops the publication instead of being left out.
+func TestPublicationRefusesADamagedRunRecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	writeTest(t, p.Repository.Root, runPath, []byte("run: other\n"))
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	_, err := p.Publish(context.Background(), snapshot, base)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run "run-1"`)
+}

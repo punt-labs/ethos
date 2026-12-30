@@ -168,8 +168,12 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 		}
 	}
 	m := Manifest{SchemaVersion: 1, BranchHead: head, Base: baseSHA, Missions: append([]string(nil), snapshot.Missions...)}
+	records, err := p.withRunRecords(snapshot.Records)
+	if err != nil {
+		return receipt, err
+	}
 	files := map[string][]byte{}
-	for _, record := range snapshot.Records {
+	for _, record := range records {
 		if !safePath(record.Path) || files[record.Path] != nil {
 			return receipt, fmt.Errorf("invalid/duplicate publication record %q", record.Path)
 		}
@@ -399,6 +403,49 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	}
 	receipt.Durability = directoryDurability
 	return receipt, nil
+}
+
+// withRunRecords returns records plus the run record of every pipeline a
+// selected contract belongs to. A run without a record adds nothing.
+func (p Publisher) withRunRecords(records []mission.PublicationRecord) ([]mission.PublicationRecord, error) {
+	runs, err := pipelines(records)
+	if err != nil {
+		return nil, err
+	}
+	out := append([]mission.PublicationRecord(nil), records...)
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	for _, id := range runs {
+		record, err := mission.PublicationRun(storeRoot, id)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, record)
+	}
+	return out, nil
+}
+
+// pipelines returns the pipeline IDs the contracts among records name, sorted.
+func pipelines(records []mission.PublicationRecord) ([]string, error) {
+	seen := map[string]bool{}
+	var ids []string
+	for _, record := range records {
+		if !strings.HasSuffix(record.Path, "/contract.yaml") {
+			continue
+		}
+		var c mission.Contract
+		if err := yaml.Unmarshal(record.Data, &c); err != nil {
+			return nil, fmt.Errorf("reading %s: %w", record.Path, err)
+		}
+		if c.Pipeline != "" && !seen[c.Pipeline] {
+			seen[c.Pipeline] = true
+			ids = append(ids, c.Pipeline)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func safeParents(root, rel string, create bool) error {

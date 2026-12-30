@@ -228,7 +228,7 @@ func (s *Store) LoadRun(id string) (*Run, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading run %q: %w", id, err)
 	}
-	return decodeRun(id, data)
+	return DecodeRun(id, data)
 }
 
 func (s *Store) noRunRecord(id string) error {
@@ -243,9 +243,9 @@ func (s *Store) noRunRecord(id string) error {
 	return fmt.Errorf("no run %q", id)
 }
 
-// decodeRun parses the record of run id, refusing unknown fields and a record
+// DecodeRun parses the record of run id, refusing unknown fields and a record
 // that names another run or a malformed mission.
-func decodeRun(id string, data []byte) (*Run, error) {
+func DecodeRun(id string, data []byte) (*Run, error) {
 	var r Run
 	if err := publicationDecode(data, &r); err != nil {
 		return nil, fmt.Errorf("decoding run %q: %w", id, err)
@@ -267,6 +267,38 @@ func decodeRun(id string, data []byte) (*Run, error) {
 		}
 	}
 	return &r, nil
+}
+
+// RunRecordDir is where a repository keeps run records, relative to its root.
+const RunRecordDir = EthosRepoStateRoot + "/runs/"
+
+// PublicationRun reads the record of run id in repoRoot as the bytes to
+// publish: checked and redacted. The error matches fs.ErrNotExist when the run
+// has no record.
+func PublicationRun(repoRoot, id string) (PublicationRecord, error) {
+	var none PublicationRecord
+	if !PipelineIDValid(id) {
+		return none, fmt.Errorf("run %q: not a run id", id)
+	}
+	path := RepoStatePath(repoRoot, "runs", id+".yaml")
+	if err := validateRepositoryRecordPath(repoRoot, path); err != nil {
+		return none, fmt.Errorf("run %q: %w", id, err)
+	}
+	data, err := publicationRead(path)
+	if err != nil {
+		return none, fmt.Errorf("run %q: %w", id, err)
+	}
+	r, err := DecodeRun(id, data)
+	if err != nil {
+		return none, err
+	}
+	if data, err = RedactedYAML(repoRoot, *r); err != nil {
+		return none, fmt.Errorf("run %q: %w", id, err)
+	}
+	if data, err = guardWrite(path, data); err != nil {
+		return none, err
+	}
+	return PublicationRecord{Path: RunRecordDir + id + ".yaml", Data: data}, nil
 }
 
 // ListRuns returns the IDs of the runs that have a record, sorted.
