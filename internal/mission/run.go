@@ -145,18 +145,29 @@ func (s *Store) addBranch(r *Run) error {
 // stoppedPartWay adds to cause what a start that stored some missions leaves
 // and what to do about it. With none stored it returns cause.
 func (s *Store) stoppedPartWay(run string, contracts []*Contract, cause error) error {
-	var stored []string
+	var stored, unsure []string
 	for _, c := range contracts {
-		if m, err := s.Load(c.MissionID); err == nil && m.Pipeline == run {
+		switch m, err := s.Load(c.MissionID); {
+		case errors.Is(err, fs.ErrNotExist) || c.MissionID == "":
+		case err != nil:
+			unsure = append(unsure, c.MissionID)
+		case m.Pipeline == run:
 			stored = append(stored, c.MissionID)
 		}
 	}
-	if len(stored) == 0 {
+	var left []string
+	if len(stored) > 0 {
+		left = append(left, "stored missions: "+strings.Join(stored, ", "))
+	}
+	if len(unsure) > 0 {
+		left = append(left, "may be stored, but cannot be read: "+strings.Join(unsure, ", "))
+	}
+	if len(left) == 0 {
 		return cause
 	}
-	return fmt.Errorf("pipeline start: run %q stopped part way and has no record; stored missions: %s; "+
+	return fmt.Errorf("pipeline start: run %q stopped part way and has no record; %s; "+
 		"abandon each (ethos mission abandon <id> --reason <why>) and start again with another --id: %w",
-		run, strings.Join(stored, ", "), cause)
+		run, strings.Join(left, "; "), cause)
 }
 
 // checkedRun builds the record from the expanded contracts, one per stage,

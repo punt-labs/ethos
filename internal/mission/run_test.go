@@ -1049,3 +1049,14 @@ func TestStore_LoadRunOfAListedRunNotHere(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missions.jsonl lists m-2026-04-07-004 of it, which this copy does not hold")
 }
+
+// A stored mission that cannot be read back is still named.
+func TestStore_StoppedPartWayNamesAnUnreadableMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, b := startedRun(t, s, RunInput{})
+	writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).contract, "mission_id: [")
+
+	err := s.stoppedPartWay("run-1", []*Contract{a, b}, os.ErrPermission)
+	assert.Contains(t, err.Error(), "stored missions: "+b.MissionID)
+	assert.Contains(t, err.Error(), "may be stored, but cannot be read: "+a.MissionID)
+}
