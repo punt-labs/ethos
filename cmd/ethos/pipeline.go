@@ -615,10 +615,23 @@ func runPipelineRuns() error {
 		}
 	}
 	if unread != nil {
-		return fmt.Errorf("pipeline list: %w", unread)
+		// main prefixes the first line; each further line gets its own.
+		return fmt.Errorf("pipeline list: %w", prefixedLines{unread, "ethos: pipeline list: "})
 	}
 	return nil
 }
+
+// prefixedLines is err with prefix on every line after the first.
+type prefixedLines struct {
+	err    error
+	prefix string
+}
+
+func (p prefixedLines) Error() string {
+	return strings.ReplaceAll(p.err.Error(), "\n", "\n"+p.prefix)
+}
+
+func (p prefixedLines) Unwrap() error { return p.err }
 
 func orDash(s string) string {
 	if s == "" {

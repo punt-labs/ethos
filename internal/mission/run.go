@@ -632,11 +632,16 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 	if scan.listedErr != nil {
 		st.Problems = append(st.Problems, "missions.jsonl was not fully read: "+scan.listedErr.Error())
 	}
-	if len(scan.unread) > 0 {
+	err := errors.Join(damaged...)
+	// A file the damage above already names gets no second line.
+	unread := slices.DeleteFunc(slices.Clone(scan.unread), func(id string) bool {
+		return err != nil && strings.Contains(err.Error(), id)
+	})
+	if len(unread) > 0 {
 		st.Problems = append(st.Problems, "these mission files could not be read and were not searched for replacements: "+
-			strings.Join(scan.unread, ", "))
+			strings.Join(unread, ", "))
 	}
-	return st, errors.Join(damaged...)
+	return st, err
 }
 
 // addOthers lists the run's missions that are in no stage. An open one keeps a

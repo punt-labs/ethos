@@ -1008,3 +1008,19 @@ func TestStore_RunIsUnknownWithADamagedRecord(t *testing.T) {
 		})
 	}
 }
+
+func TestStore_RunListNamesADamagedMissionOnce(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).contract, "mission_id: [")
+	runs, err := s.RunList()
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	var naming []string
+	for _, p := range runs[0].Problems {
+		if strings.Contains(p, a.MissionID) {
+			naming = append(naming, p)
+		}
+	}
+	assert.Len(t, naming, 1, "%v", naming)
+}

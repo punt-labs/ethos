@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -251,4 +252,19 @@ func TestPipelineStart_JSONNamesTheRun(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Contains(t, out, `"run": "q-1"`)
 	assert.Contains(t, out, `"pipeline": "q-1"`)
+}
+
+// Every line of an error carries the command's name.
+func TestPipelineList_RunsPrefixesEveryErrorLine(t *testing.T) {
+	runStart(t)
+	for _, id := range []string{"bad-1", "bad-2"} {
+		require.NoError(t, os.WriteFile(filepath.Join(".punt-labs", "ethos", "runs", id+".yaml"), []byte("run: ["), 0o600))
+	}
+	_, _, err := execRun(t, "pipeline", "list", "--runs")
+	require.Error(t, err)
+	lines := strings.Split(err.Error(), "\n")
+	require.Greater(t, len(lines), 1)
+	for _, line := range lines[1:] {
+		assert.True(t, strings.HasPrefix(line, "ethos: pipeline list: "), line)
+	}
 }
