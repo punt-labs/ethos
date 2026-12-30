@@ -33,7 +33,7 @@ Ethos is a command-line program, a Claude Code plugin and an MCP (Model Context 
 Install the `ethos` command and, when `claude` and `git` are on your `PATH`, the Claude Code plugin:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/e2c86db8/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/punt-labs/ethos/86370165/install.sh | sh
 ```
 
 Open a new terminal in your project repository. Create your identity and a starter team of agents; `ethos setup` asks for your name, handle and email:
