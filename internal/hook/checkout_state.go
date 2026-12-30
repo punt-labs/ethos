@@ -18,6 +18,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/session"
 )
@@ -159,6 +160,69 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 	return record, nil
 }
 
+// handoffAgentFile is the machine-local path, without extension, that holds
+// what handoff keeps about one session's agent between its stops.
+func handoffAgentFile(checkout, sessionID, agentID string) (layout.Policy, string, error) {
+	var loc layout.Policy
+	store, err := resolve.StoreOf(checkout)
+	if err != nil {
+		return loc, "", err
+	}
+	if store == "" {
+		return loc, "", errors.New("no canonical store")
+	}
+	if loc, err = (resolve.Located{Checkout: checkout, Store: store}).Layout(); err != nil {
+		return loc, "", err
+	}
+	name := sha256.Sum256([]byte(sessionID + "\x00" + agentID))
+	return loc, filepath.Join(loc.LocalRoot(), "handoff-said", hex.EncodeToString(name[:])), nil
+}
+
+// handoffBaseline is what a later stop compares with: a stop removes the
+// agent's roster entry, and a resumed agent stops again without a start.
+type handoffBaseline struct {
+	State  string `json:"state"`
+	Joined string `json:"joined"`
+}
+
+// priorBaseline returns the record an earlier stop left, or a participant
+// with no state, which runs the gate.
+func priorBaseline(checkout, sessionID, agentID string) session.Participant {
+	p := session.Participant{AgentID: agentID}
+	_, path, err := handoffAgentFile(checkout, sessionID, agentID)
+	if err != nil {
+		return p
+	}
+	data, err := os.ReadFile(path + ".json")
+	var saved handoffBaseline
+	if err == nil && json.Unmarshal(data, &saved) == nil {
+		p.CheckoutState, p.Joined = saved.State, saved.Joined
+	}
+	return p
+}
+
+// saveBaseline records what the next stop compares with. On failure the
+// previous record, or none, remains, and either one runs the gate more often.
+func saveBaseline(ctx context.Context, checkout, sessionID, agentID string, saved handoffBaseline) {
+	if saved.State == "" {
+		return
+	}
+	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
+	if err == nil {
+		err = layout.EnsureLocalDir(loc, filepath.Dir(path))
+	}
+	var data []byte
+	if err == nil {
+		data, err = json.Marshal(saved)
+	}
+	if err == nil {
+		err = os.WriteFile(path+".json", data, 0o600)
+	}
+	if err != nil {
+		diagnostic.FromContext(ctx).Info("handoff baseline not recorded", "error_type", diagnostic.ErrorType(err))
+	}
+}
+
 // startedParticipant returns the stopping agent's roster entry, or an
 // empty one when it cannot be read.
 func startedParticipant(ss *session.Store, sessionID, agentID string) session.Participant {
@@ -178,6 +242,8 @@ type handoffChanges struct {
 	ReadOnly bool
 	// Trees maps each changed worktree to the commit its work started from.
 	Trees map[string]string
+	// Now is the state this stop saw, or "" when it could not be recorded.
+	Now string
 }
 
 // stopChanges compares the repository with the agent's start record. The
@@ -186,7 +252,9 @@ type handoffChanges struct {
 // changed. Bash edits change a worktree's fingerprint. Changes made by others
 // meanwhile are reported too. Without a start record, or when either record
 // cannot be taken in time, it reports nothing and the gate runs.
-func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant) handoffChanges {
+// After an earlier stop, resumed limits the agent's audited calls to those
+// made since that stop.
+func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant, resumed bool) handoffChanges {
 	var changes handoffChanges
 	if start.CheckoutState == "" {
 		return changes
@@ -207,6 +275,11 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	if now == nil {
 		return changes
 	}
+	data, err := json.Marshal(now)
+	if err != nil {
+		return unavailable("fingerprint", err)
+	}
+	changes.Now = string(data)
 	changes.Trees = map[string]string{}
 	for root, seen := range now.Trees {
 		old, known := before.Trees[root]
@@ -231,10 +304,10 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 		if !mutatingTools[entry.Tool] {
 			continue
 		}
-		if entry.AgentID == start.AgentID {
+		if entry.AgentID == start.AgentID && !resumed {
 			return changes
 		}
-		if entry.AgentID != "" {
+		if entry.AgentID != "" && entry.AgentID != start.AgentID {
 			continue
 		}
 		ts, err := time.Parse(time.RFC3339Nano, entry.Ts)

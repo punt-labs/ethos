@@ -359,6 +359,11 @@ From the main checkout only committed files are added, since its dirty files
 are often others' work. An unchanged session checkout is then left out. A
 change another agent made meanwhile is reported too.
 
+A stop removes the roster entry, and a resumed agent stops again without a new
+start. Each stop therefore leaves its own record under
+`.punt-labs/local/ethos/handoff-said/` for the next one. A blocked stop leaves
+the earlier record, so the changes it reported are still compared.
+
 Recording is limited to five seconds at the start and again at the stop. Past
 the limit, or when any state cannot be read, the gate runs as if there were no
 record.

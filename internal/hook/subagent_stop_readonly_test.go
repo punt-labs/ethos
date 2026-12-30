@@ -313,3 +313,37 @@ func reasonOf(t *testing.T, out string) string {
 	require.NoError(t, json.Unmarshal([]byte(out), &response), "%q", out)
 	return response["reason"]
 }
+
+// A resumed agent stops again without a new SubagentStart. Its earlier stop
+// removed its roster entry, so the comparison must still have a baseline.
+func TestHandoffLaterStops(t *testing.T) {
+	t.Run("changed nothing", func(t *testing.T) {
+		r := newHandoffRepo(t, sidecarGate)
+		r.start(t, "sub")
+		require.Empty(t, r.stop(t, "sub"))
+		require.Empty(t, r.stop(t, "sub"))
+	})
+	t.Run("changed once", func(t *testing.T) {
+		r := newHandoffRepo(t, sidecarGate)
+		r.start(t, "sub")
+		writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+		require.Contains(t, r.stop(t, "sub"), "wt-linked")
+		require.Empty(t, r.stop(t, "sub"))
+	})
+	t.Run("changes after an advised stop", func(t *testing.T) {
+		r := newHandoffRepo(t, sidecarGate+"    on_unavailable: advise\n")
+		r.start(t, "sub")
+		require.Empty(t, r.stop(t, "sub"))
+		writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+		require.Contains(t, r.stop(t, "sub"), "wt-linked")
+		require.Empty(t, r.stop(t, "sub"))
+	})
+	t.Run("a failing policy is reported again", func(t *testing.T) {
+		r := newHandoffRepo(t, sidecarGate)
+		r.start(t, "sub")
+		writeFile(t, filepath.Join(r.root, ".punt-labs/ethos.yaml"), "checks: absent\n")
+		for range 2 {
+			require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
+		}
+	})
+}

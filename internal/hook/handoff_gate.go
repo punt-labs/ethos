@@ -97,17 +97,11 @@ type saidDeferralsKey struct{}
 // withSaidDeferrals makes runHandoffGate report each deferral only once to
 // this session's agent. The record is machine-local.
 func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) context.Context {
-	store, err := resolve.StoreOf(checkout)
-	if err != nil || store == "" {
-		return ctx
-	}
-	loc, err := (resolve.Located{Checkout: checkout, Store: store}).Layout()
+	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
 	if err != nil {
+		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
 		return ctx
 	}
-	dir := filepath.Join(loc.LocalRoot(), "handoff-said")
-	name := sha256.Sum256([]byte(sessionID + "\x00" + agentID))
-	path := filepath.Join(dir, hex.EncodeToString(name[:]))
 	return context.WithValue(ctx, saidDeferralsKey{}, func(message string) bool {
 		sum := sha256.Sum256([]byte(message))
 		line := hex.EncodeToString(sum[:]) + "\n"
@@ -117,7 +111,7 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 		}
 		// An unrecorded deferral is only repeated, so a failure here is
 		// logged and the message is still said.
-		err = layout.EnsureLocalDir(loc, dir)
+		err = layout.EnsureLocalDir(loc, filepath.Dir(path))
 		if err == nil {
 			var f *os.File
 			if f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {

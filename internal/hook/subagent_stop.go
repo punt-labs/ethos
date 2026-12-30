@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/audit"
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
@@ -55,10 +56,17 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		stopFeedback(out, StageFeedback{Blocking: "handoff scope: " + err.Error()}, active)
 		return nil
 	}
-	changes := stopChanges(ctx, checkout, agent, sessionID, start)
+	resumed := start.AgentID == ""
+	if resumed {
+		start = priorBaseline(checkout, sessionID, agentID)
+	}
+	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed)
+	baseline := handoffBaseline{State: start.CheckoutState, Joined: start.Joined}
 	if changes.ReadOnly {
+		saveBaseline(ctx, checkout, sessionID, agentID, baseline)
 		return nil
 	}
+	stopped := time.Now().UTC().Format(time.RFC3339Nano)
 	ctx = withSaidDeferrals(ctx, checkout, sessionID, agentID)
 	var notes []string
 	var renameNotes []string
@@ -81,6 +89,12 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 			feedback.Advisory = strings.TrimSpace(strings.Join(append(notes, feedback.Advisory), "\n"))
 		}
 	}
+	// A blocked agent has yet to answer for its changes, so the next stop
+	// compares with the same record.
+	if feedback.Blocking == "" {
+		baseline = handoffBaseline{State: changes.Now, Joined: stopped}
+	}
+	saveBaseline(ctx, checkout, sessionID, agentID, baseline)
 	stopFeedback(out, feedback, active)
 	return nil
 }
