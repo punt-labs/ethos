@@ -72,7 +72,13 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	var notes []string
 	var renameNotes []string
 	feedback := runStageRootChecks(ctx, checkout, agent, "handoff", func() (map[string][]string, error) {
-		files, err := handoffFilesWithAdvice(checkout, sessionID, agentID, func(note string) {
+		// When only other worktrees changed, the session checkout's own dirty
+		// files are not this agent's.
+		unchanged := ""
+		if _, listed := changes.Trees[checkout]; !listed && len(changes.Trees) != 0 {
+			unchanged = checkout
+		}
+		files, err := handoffFilesWithAdvice(checkout, sessionID, agentID, unchanged, func(note string) {
 			renameNotes = append(renameNotes, note)
 		}, func(gap audit.Gap) {
 			notes = append(notes, fmt.Sprintf("ethos: handoff audit gap in %s (%s through %s)", gap.Chunk, audit.FormatLineTS(gap.First), audit.FormatLineTS(gap.Last)))
@@ -150,10 +156,10 @@ func stopFeedback(out io.Writer, feedback StageFeedback, active bool) error {
 }
 
 func handoffFiles(checkout, sessionID, agentID string) (map[string][]string, error) {
-	return handoffFilesWithAdvice(checkout, sessionID, agentID, nil, nil)
+	return handoffFilesWithAdvice(checkout, sessionID, agentID, "", nil, nil)
 }
 
-func handoffFilesWithAdvice(checkout, sessionID, agentID string, advice func(string), reportGap func(audit.Gap)) (map[string][]string, error) {
+func handoffFilesWithAdvice(checkout, sessionID, agentID, unchanged string, advice func(string), reportGap func(audit.Gap)) (map[string][]string, error) {
 	store, err := resolve.StoreOf(checkout)
 	if err != nil {
 		return nil, err
@@ -286,7 +292,7 @@ func handoffFilesWithAdvice(checkout, sessionID, agentID string, advice func(str
 		files[checkout] = nil
 	}
 	for root, paths := range files {
-		if len(paths) == 0 && !noFallback[root] && root != store && !otherWriters[root] && !fallbackUncertain {
+		if len(paths) == 0 && !noFallback[root] && root != store && root != unchanged && !otherWriters[root] && !fallbackUncertain {
 			paths, err = stageFiles(root, "handoff")
 			if err != nil {
 				return nil, err

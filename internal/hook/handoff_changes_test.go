@@ -321,3 +321,19 @@ func TestHandoffDeferralNoticeStillBlocks(t *testing.T) {
 	require.NotContains(t, out.String(), `"decision"`)
 	require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
 }
+
+// A linked session checkout that was already dirty and did not change is not
+// gated when another worktree did.
+func TestHandoffUnchangedDirtySessionCheckout(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	other := filepath.Join(t.TempDir(), "wt-other")
+	stageGit(t, r.root, "worktree", "add", "-q", "-b", "other", other)
+	writeFile(t, filepath.Join(r.linked, "left.go"), "package l\n")
+	t.Chdir(r.linked)
+	t.Setenv("CLAUDE_PROJECT_DIR", r.linked)
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(other, "new.go"), "package n\n")
+	got := r.stop(t, "sub")
+	require.Contains(t, got, "wt-other")
+	require.NotContains(t, got, "wt-linked")
+}
