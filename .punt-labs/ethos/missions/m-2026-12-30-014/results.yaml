@@ -1,0 +1,13 @@
+results:
+    - mission: m-2026-12-30-014
+      round: 1
+      created_at: "2026-12-30T19:31:45Z"
+      author: claude
+      verdict: pass
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: branch fix/handoff-gate-unavailable created from origin/main 90b22257 in its own worktree
+          status: pass
+        - name: Linear PL-2756 set to In Progress
+          status: pass

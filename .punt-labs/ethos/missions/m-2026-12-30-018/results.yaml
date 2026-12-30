@@ -1,0 +1,30 @@
+results:
+    - mission: m-2026-12-30-018
+      round: 1
+      created_at: "2026-12-30T23:10:19Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: Tested commit 941cb859390ccd7dbcb9bf1e92d121436e4457ff, built with go build ./cmd/ethos in a separate clone, beside the installed 6.0.0
+          status: pass
+        - name: 'python3 .tmp/demo-018-run/demo.py: 12 cases in throwaway repositories through the real session-start, subagent-start, audit-log and subagent-stop hooks'
+          status: pass
+        - name: 'nice -n 10 make check on 941cb859: exit 0, internal/hook 82.1% (base 81.5%), overall 82.1% (base 82.0%)'
+          status: pass
+      prose: |
+        Output, 6.0.0 then the new build. BLOCK is a request to run the check.
+        - Reader while mission records are written: BLOCK in repo, then silent.
+        - Reader while a clean worktree appears: silent, silent.
+        - Reader beside a peer that edits another worktree with Bash: silent, then BLOCK (cd wt && make check).
+        - Agent that edits its own worktree: silent, then BLOCK (cd wt && make check).
+        - Reader alone: silent, silent.
+        - Reader beside a peer that uses Write: reader silent and writer BLOCK in both.
+        - Second stop with no new change: message again, then silent.
+        - Edit with Bash after the peer that wrote the file stopped: silent, then BLOCK (cd wt && make check).
+        - Agent with no start record: BLOCK in both; the new build also says that it could not compare.
+        - on_unavailable block, advise, skip: 6.0.0 refuses the field; the new build blocks, shows a message, and stays silent.
+        Difference from the expected behaviour: a reader beside a peer that edits another worktree with Bash is now asked,
+        and 6.0.0 was silent because it missed that change. The guide documents it. on_unavailable: advise turns it into a
+        message. go-default.yaml keeps the default until every machine has a release that knows the field.
