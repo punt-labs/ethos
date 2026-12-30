@@ -242,7 +242,9 @@ func TestStore_RunStatusShowsMergeCommitAndPullRequest(t *testing.T) {
 	manifest := ".punt-labs/ethos/provenance/m.yaml"
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, filepath.Dir(manifest)), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, manifest), []byte("missions: ["+b.MissionID+"]\n"), 0o600))
-	git("add", manifest)
+	// A squash carries the work beside its records.
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "b.go"), []byte("package b\n"), 0o600))
+	git("add", manifest, "b.go")
 	git("commit", "-q", "-m", "feat: b (#13)\n\nEthos-Provenance: "+manifest)
 	second := git("rev-parse", "HEAD")
 
@@ -513,7 +515,7 @@ func TestStore_RunStatusReportsUnreadableHistory(t *testing.T) {
 			"x\n\nEthos-Provenance: .punt-labs/ethos/provenance/gone.yaml", "gone.yaml"},
 		"pull request number out of range": {"main",
 			"x (#99999999999999999999)\n\nMission: %s", "pull request number"},
-		"no default branch": {"topic", "x (#1)\n\nMission: %s", ""},
+		"no default branch": {"topic", "x (#1)\n\nMission: %s", "no default branch"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := t.TempDir()
@@ -534,11 +536,6 @@ func TestStore_RunStatusReportsUnreadableHistory(t *testing.T) {
 			st, err := s.RunStatus("run-1")
 			require.NoError(t, err)
 			assert.Equal(t, RunPassed, st.Stages[0].State)
-			if tc.want == "" {
-				assert.Empty(t, st.Problems)
-				assert.Empty(t, st.Stages[0].MergeCommit)
-				return
-			}
 			require.Len(t, st.Problems, 1)
 			assert.Contains(t, st.Problems[0], tc.want)
 		})

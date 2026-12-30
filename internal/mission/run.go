@@ -9,10 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -424,9 +422,7 @@ func (s *Store) RunStatus(id string) (*RunStatus, error) {
 	if damaged != nil {
 		return nil, fmt.Errorf("run %q: %w", id, damaged)
 	}
-	if err := s.addMerges(st); err != nil {
-		st.Problems = append(st.Problems, "pull request and merge commit unknown: "+err.Error())
-	}
+	st.Problems = append(st.Problems, s.addMerges(st)...)
 	return st, nil
 }
 
@@ -677,101 +673,4 @@ func noResult(stage StageStatus, c *Contract) string {
 	}
 	return fmt.Sprintf("stage %q: mission %s ended without a result for round %d; its results file may be missing",
 		stage.Name, c.MissionID, c.CurrentRound)
-}
-
-var (
-	squashSubject = regexp.MustCompile(`\(#(\d+)\)$`)
-	mergeSubject  = regexp.MustCompile(`^Merge pull request #(\d+) `)
-)
-
-// addMerges fills each passed stage's merge commit and pull request from the
-// first-parent history of the default branch. A commit carries a mission when
-// its message has a "Mission: <id>" line, or an "Ethos-Provenance:" line
-// naming a manifest that lists it. The newest such commit wins.
-func (s *Store) addMerges(st *RunStatus) error {
-	want := map[string]*StageStatus{}
-	for i := range st.Stages {
-		if st.Stages[i].State == RunPassed {
-			want[st.Stages[i].Mission] = &st.Stages[i]
-		}
-	}
-	if len(want) == 0 || s.checkoutRoot == "" {
-		return nil
-	}
-	ref := s.defaultBranch()
-	if ref == "" {
-		return nil
-	}
-	out, err := gitenv.Output(s.checkoutRoot, "git", "log", "--first-parent", "-z",
-		"--since="+st.CreatedAt, "--format=%H%n%B", ref, "--")
-	if err != nil {
-		return err
-	}
-	for _, commit := range strings.Split(string(out), "\x00") {
-		sha, message, ok := strings.Cut(strings.TrimSpace(commit), "\n")
-		if !ok {
-			continue
-		}
-		missions, err := s.commitMissions(sha, message)
-		if err != nil {
-			return err
-		}
-		subject, _, _ := strings.Cut(message, "\n")
-		for _, id := range missions {
-			stage := want[id]
-			if stage == nil {
-				continue
-			}
-			stage.MergeCommit = sha
-			m := squashSubject.FindStringSubmatch(subject)
-			if m == nil {
-				m = mergeSubject.FindStringSubmatch(subject)
-			}
-			if m != nil {
-				if stage.PullRequest, err = strconv.Atoi(m[1]); err != nil {
-					return fmt.Errorf("commit %s: pull request number: %w", sha, err)
-				}
-			}
-			delete(want, id)
-		}
-	}
-	return nil
-}
-
-// defaultBranch names the branch pull requests merge into, or "" when the
-// checkout has none of the usual ones.
-func (s *Store) defaultBranch() string {
-	for _, ref := range []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main",
-		"refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"} {
-		if _, err := gitenv.Output(s.checkoutRoot, "git", "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
-			return ref
-		}
-	}
-	return ""
-}
-
-// commitMissions returns the missions a commit message claims.
-func (s *Store) commitMissions(sha, message string) ([]string, error) {
-	var ids []string
-	for _, line := range strings.Split(message, "\n") {
-		key, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
-		switch {
-		case !ok:
-		case key == "Mission":
-			ids = append(ids, value)
-		case key == "Ethos-Provenance" && strings.HasPrefix(value, EthosRepoStateRoot+"/provenance/"):
-			data, err := gitenv.Output(s.checkoutRoot, "git", "show", sha+":"+value)
-			if err != nil {
-				return nil, fmt.Errorf("commit %s: reading %s: %w", sha, value, err)
-			}
-			var manifest struct {
-				Missions []string `yaml:"missions"`
-			}
-			if err := yaml.Unmarshal(data, &manifest); err != nil {
-				return nil, fmt.Errorf("commit %s: decoding %s: %w", sha, value, err)
-			}
-			ids = append(ids, manifest.Missions...)
-		}
-	}
-	return ids, nil
 }
