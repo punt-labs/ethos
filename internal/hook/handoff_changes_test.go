@@ -421,3 +421,13 @@ func TestHandoffResumedAgentOldWrites(t *testing.T) {
 	forgetSaid(t, r)
 	require.Empty(t, r.stop(t, "sub"))
 }
+
+// A stop blocked without a start record still owes the gate a run, though
+// the record it keeps shows no change at the next stop.
+func TestHandoffBlockedStopWithoutStartStillOwes(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	stop := startUncompared(t, r, "start")
+	require.Contains(t, stop(), `"decision":"block"`)
+	forgetSaid(t, r)
+	require.Contains(t, stop(), `"decision":"block"`)
+}

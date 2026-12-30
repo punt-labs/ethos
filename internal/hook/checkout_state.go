@@ -445,8 +445,11 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 			}
 		}
 	}
-	if before.Owed {
-		changes.Trees[checkout] = changes.Trees[checkout]
+	// A blocked stop that had no start record still owes the gate a run, and
+	// the record kept for it may show no change since. Listing the checkout,
+	// with no paths, keeps this stop from counting as read-only.
+	if _, listed := changes.Trees[checkout]; before.Owed && !listed {
+		changes.Trees[checkout] = nil
 	}
 	changes.ReadOnly = !wrote && changes.Unavailable == "" && len(changes.Trees) == 0 && now.Policy == before.Policy
 	return changes
