@@ -14,6 +14,11 @@ ethos pipeline list --runs
 All three take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
 ID as `id`. The MCP tool does not list runs.
 
+`start` checks the run record before it creates a mission. It refuses a run
+ID that has a record, and the IDs `contract`, `results`, `reflections` and
+`record`, which name other Ethos records. A start that stops part way names
+the run, the missions it stored and what to do.
+
 ## The record
 
 `.punt-labs/ethos/runs/<run>.yaml`, in the shared record tree (the main
@@ -29,13 +34,15 @@ created the missions.
 | `created_at` | When the run started |
 | `leader` | The leader's handle |
 | `ticket` | The `--ticket` value |
-| `branch` | The branch checked out where the run started. Absent on a detached HEAD |
+| `branch` | The branch checked out where the run started. Absent on a detached HEAD, and when the name cannot be stored; `start` says so |
 | `parent_run` | The `--parent` value. It must name a run that has a record |
-| `vars` | The `--var` values |
+| `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `stages` | One entry per stage: its name and the mission created for it |
 
 Ethos redacts the record as it does other records: a credential or a home
-path in a variable is not written.
+path in a variable is not written. A record that lacks `pipeline`,
+`template_hash`, `leader`, an RFC 3339 `created_at` or a stage name is
+refused as damaged.
 
 ## State
 
@@ -48,18 +55,38 @@ that replaces it, directly or through a chain (`mission dispatch
 | Stage state | When |
 |-------------|------|
 | `passed` | One of its missions closed with a pass |
+| `unknown` | None passed, and one is not in this copy or cannot be read |
 | `open` | None passed and one is open |
 | `abandoned` | None passed or is open, and the newest was abandoned |
 | `failed` | None passed or is open, and the newest ended another way |
 
 | Run state | When |
 |-----------|------|
-| `passed` | Every stage passed |
-| `open` | A stage is open |
-| `failed` | No stage is open and a stage failed |
-| `abandoned` | No stage is open or failed, and a stage was abandoned |
+| `unknown` | A stage is unknown |
+| `open` | A stage is open, or every stage passed and a mission outside the stages is open |
+| `failed` | No stage is unknown or open, and a stage failed |
+| `abandoned` | No stage is unknown, open or failed, and a stage was abandoned |
+| `passed` | Every stage passed and no mission outside the stages is open |
 
-A run with a failed stage and an open one is `open`.
+A run with a failed stage and an open one is `open`. The newest mission is
+the one created last; missions created at the same instant are ordered by ID.
+
+A mission dispatched into the run without `--replaces` belongs to no stage.
+`status` lists these missions apart. An open one keeps the run from being
+`passed`. An ended one changes nothing.
+
+## Problems
+
+`status` and `list --runs` report what they could not read or decide:
+missions that are not in this copy, mission files that cannot be read, a
+mission that ended without a result, and history that git cannot show. Text
+output prints them on stderr; JSON carries them in `problems`. `status` fails
+on a damaged mission file that a stage needs. `list --runs` shows that run as
+`unknown` and goes on.
+
+A clone holds only what was published. A stage whose mission is absent reads
+`unknown`. A replacement that was not published cannot be detected, so its
+stage reads as the replaced mission left it.
 
 ## What a stage left
 
@@ -68,7 +95,9 @@ also shows the merge commit and pull request, read from the first-parent
 history of the default branch (`origin/HEAD`, else `origin/main`,
 `origin/master`, `main` or `master`). A commit counts when its message has a
 `Mission: <id>` line, or an `Ethos-Provenance:` line naming a manifest that
-lists the mission. The pull request number is the `(#N)` that ends the
+lists the mission. A merge commit also counts what it merged. A commit that
+changes only `.punt-labs/ethos/` does not count. The newest counting commit
+wins. The pull request number is the `(#N)` that ends the
 subject, or the number in a `Merge pull request #N` subject.
 
 Ethos asks no remote. Fetch first, or a pull request merged elsewhere is not
@@ -77,7 +106,10 @@ shown. A `-` means the history does not say.
 ## Publishing
 
 `ethos mission publish <mission>...` copies the record of each published
-mission's run with it, stages it and lists it in the manifest.
+mission's run with it, stages it and lists it in the manifest. It names each
+run that has no record, in text and in JSON (`runs_without_record`).
+`provenance verify` refuses a commit that holds the record of a listed
+mission's run when the manifest does not list it.
 
 An Ethos version without run records refuses such a manifest. Upgrade every
 machine that verifies publications, including the one whose Git hooks run.
@@ -92,4 +124,5 @@ instead:
 ethos mission list --pipeline <run> --status all
 ```
 
-`list --runs` shows only runs that have a record.
+`list --runs` shows only runs that have a record, oldest first. It reads the
+missions once and does not read the history.

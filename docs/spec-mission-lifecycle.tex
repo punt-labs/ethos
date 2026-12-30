@@ -873,16 +873,29 @@ the stage of the mission it replaces.
 \end{zed}
 
 \begin{zed}
-RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned
+RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned | rnUnknown
 \end{zed}
 
-\field{newest} picks the latest mission of a set.
+\field{later} orders missions by creation time, and missions created at the
+same instant by ID. $a \mapsto b \in later$ reads ``a is newer than b''.
+\field{newest} picks the newest mission of a set.
 
 \begin{axdef}
+later : MISSIONID \rel MISSIONID \\
 newest : \finset_1 MISSIONID \pfun MISSIONID
 \where
-\forall ms : \dom newest @ newest~ms \in ms
+\forall a : MISSIONID @ a \mapsto a \notin later \\
+\forall a, b : MISSIONID | a \neq b @
+  a \mapsto b \in later \iff b \mapsto a \notin later \\
+later \comp later \subseteq later \\
+\forall ms : \dom newest @ newest~ms \in ms \land
+  (\forall m : ms | m \neq newest~ms @ newest~ms \mapsto m \in later)
 \end{axdef}
+
+A run is read from one copy of the records. A record may name a mission that
+this copy does not hold, so $\dom records$ need not contain every member of
+\field{roots}. \field{others} are the run's missions that are in no stage:
+missions dispatched into the run without \field{replaces}.
 
 \begin{schema}{RunView}
 Dependencies \\
@@ -891,10 +904,12 @@ roots : STAGE \pfun \finset_1 MISSIONID \\
 replacedBy : MISSIONID \rel MISSIONID \\
 chain : STAGE \pfun \finset_1 MISSIONID \\
 stageState : STAGE \pfun RunState \\
+others : \power MISSIONID \\
+stagesState : RunState \\
 runState : RunState
 \where
 theRun \neq noRun \\
-replacedBy = \{ d, r : \dom records |
+replacedBy = \{ d : MISSIONID; r : \dom records |
   r \mapsto d \in replaces \land (records~r).run = theRun \} \\
 \dom chain = \dom roots \\
 \dom stageState = \dom roots \\
@@ -902,24 +917,47 @@ replacedBy = \{ d, r : \dom records |
   chain~s = replacedBy \star \limg roots~s \rimg \\
 \forall s : \dom roots @
   stageState~s = rnPassed \iff chain~s \cap passed \neq \emptyset \\
-\forall s : \dom roots | chain~s \cap passed = \emptyset @
+\forall s : \dom roots @
+  stageState~s = rnUnknown \iff
+  chain~s \cap passed = \emptyset \land \lnot chain~s \subseteq \dom records \\
+\forall s : \dom roots |
+  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records @
   stageState~s = rnOpen \iff
   (\exists m : chain~s @ (records~m).status = stOpen) \\
 \forall s : \dom roots |
-  chain~s \cap passed = \emptyset \land
+  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records \land
   (\forall m : chain~s @ (records~m).status \neq stOpen) @
   (stageState~s = rnAbandoned \iff
      (records~(newest~(chain~s))).status = stAbandoned) \land
   (stageState~s = rnFailed \iff
      (records~(newest~(chain~s))).status \neq stAbandoned) \\
-runState = rnOpen \iff rnOpen \in \ran stageState \\
-runState = rnFailed \iff
-  rnOpen \notin \ran stageState \land rnFailed \in \ran stageState \\
-runState = rnAbandoned \iff
-  rnOpen \notin \ran stageState \land rnFailed \notin \ran stageState
+others = \{ m : \dom records | (records~m).run = theRun \land
+  (\forall s : \dom chain @ m \notin chain~s) \} \\
+stagesState = rnUnknown \iff rnUnknown \in \ran stageState \\
+stagesState = rnOpen \iff
+  rnUnknown \notin \ran stageState \land rnOpen \in \ran stageState \\
+stagesState = rnFailed \iff
+  rnUnknown \notin \ran stageState \land rnOpen \notin \ran stageState
+  \land rnFailed \in \ran stageState \\
+stagesState = rnAbandoned \iff
+  rnUnknown \notin \ran stageState \land rnOpen \notin \ran stageState
+  \land rnFailed \notin \ran stageState
   \land rnAbandoned \in \ran stageState \\
-runState = rnPassed \iff \ran stageState \subseteq \{ rnPassed \}
+stagesState = rnPassed \iff \ran stageState \subseteq \{ rnPassed \} \\
+stagesState = rnPassed \land
+  (\exists m : others @ (records~m).status = stOpen) \implies
+  runState = rnOpen \\
+\lnot (stagesState = rnPassed \land
+  (\exists m : others @ (records~m).status = stOpen)) \implies
+  runState = stagesState
 \end{schema}
+
+A run is unknown when a stage is. It is not passed while a mission outside
+the stages is open; once ended, such a mission changes nothing. A mission
+file that cannot be read makes a stage that needs it unknown. A replacement
+that this copy does not hold cannot be told from one that was never made, so
+a clone can read as failed or abandoned a stage whose replacement was not
+published.
 
 A run with a failed stage and an open one is open: the failed stage can
 still be replaced, and the other missions are still to be finished.
