@@ -105,9 +105,10 @@ var pipelineStatusCmd = &cobra.Command{
 	Short: "Show a run's state and what each stage left",
 	Long: `Show a run's state and what each stage left.
 
-A run is one pipeline start. Its state is open, passed, failed or
-abandoned, and so is each stage's. The state is read from the missions
-each time; a mission that replaces a stage's mission counts for the stage.
+A run is one pipeline start. Its state is open, passed, failed,
+abandoned or unknown, and so is each stage's. The state is read from the
+missions each time; a mission that replaces a stage's mission counts for the
+stage. A stage is unknown when a mission it depends on is not in this copy.
 
 A finished stage shows its verdict. A passed stage also shows the pull
 request and merge commit, when the default branch's history names the
@@ -567,20 +568,9 @@ func runPipelineStatus(id string) error {
 // runPipelineRuns prints every run that can be read. It then fails, naming
 // each that cannot, so a short list is never read as a complete one.
 func runPipelineRuns() error {
-	ms := missionStore()
-	ids, err := ms.ListRuns()
-	if err != nil {
-		return fmt.Errorf("pipeline list: %w", err)
-	}
-	runs := []*mission.RunStatus{}
-	var failed []error
-	for _, id := range ids {
-		st, err := ms.RunStatus(id)
-		if err != nil {
-			failed = append(failed, err)
-			continue
-		}
-		runs = append(runs, st)
+	runs, unread := missionStore().RunList()
+	if runs == nil && unread != nil {
+		return fmt.Errorf("pipeline list: %w", unread)
 	}
 	if jsonOutput {
 		printJSON(runs)
@@ -594,8 +584,8 @@ func runPipelineRuns() error {
 			return fmt.Errorf("pipeline list: %w", err)
 		}
 	}
-	if err := errors.Join(failed...); err != nil {
-		return fmt.Errorf("pipeline list: %w", err)
+	if unread != nil {
+		return fmt.Errorf("pipeline list: %w", unread)
 	}
 	return nil
 }

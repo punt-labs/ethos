@@ -27,6 +27,9 @@ const (
 	RunPassed    = "passed"
 	RunFailed    = "failed"
 	RunAbandoned = "abandoned"
+	// RunUnknown: a mission the answer depends on is not in this copy or
+	// cannot be read.
+	RunUnknown = "unknown"
 )
 
 // Run is the record of one pipeline start, written once.
@@ -318,26 +321,20 @@ func (s *Store) ListRuns() ([]string, error) {
 	return ids, nil
 }
 
-// RunStatus reads run id and derives its state from its missions.
+// RunStatus reads run id and derives its state from its missions. A mission
+// that is not in this copy makes its stage unknown; a damaged one is an error.
 func (s *Store) RunStatus(id string) (*RunStatus, error) {
 	r, err := s.LoadRun(id)
 	if err != nil {
 		return nil, err
 	}
-	found, unread, err := s.replacements(id)
+	scan, err := s.scanMissions()
 	if err != nil {
 		return nil, fmt.Errorf("run %q: %w", id, err)
 	}
-	st := &RunStatus{Run: *r, Stages: make([]StageStatus, len(r.Stages))}
-	for i, stage := range r.Stages {
-		if st.Stages[i], err = s.stageStatus(stage, found); err != nil {
-			return nil, fmt.Errorf("run %q: stage %q: %w", id, stage.Name, err)
-		}
-	}
-	st.State = runState(st.Stages)
-	if len(unread) > 0 && st.State != RunPassed {
-		st.Problems = append(st.Problems, "these mission files could not be read and were not searched for replacements: "+
-			strings.Join(unread, ", "))
+	st, damaged := s.derive(r, scan)
+	if damaged != nil {
+		return nil, fmt.Errorf("run %q: %w", id, damaged)
 	}
 	if err := s.addMerges(st); err != nil {
 		st.Problems = append(st.Problems, "pull request and merge commit unknown: "+err.Error())
@@ -345,14 +342,111 @@ func (s *Store) RunStatus(id string) (*RunStatus, error) {
 	return st, nil
 }
 
-// runState: passed when every stage passed; else open while any stage is
-// open; else failed when any stage failed; else abandoned.
+// RunList returns every run that has a readable record, without pull requests
+// and merge commits. A damaged mission makes its stage unknown and is named in
+// the run's problems. The error names the records that could not be read; the
+// runs returned with it are still good.
+func (s *Store) RunList() ([]*RunStatus, error) {
+	ids, err := s.ListRuns()
+	if err != nil {
+		return nil, err
+	}
+	scan, err := s.scanMissions()
+	if err != nil {
+		return nil, err
+	}
+	runs := []*RunStatus{}
+	var failed []error
+	for _, id := range ids {
+		r, err := s.LoadRun(id)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		st, damaged := s.derive(r, scan)
+		if damaged != nil {
+			st.Problems = append(st.Problems, damaged.Error())
+		}
+		runs = append(runs, st)
+	}
+	return runs, errors.Join(failed...)
+}
+
+// missionScan is every stored mission, read once.
+type missionScan struct {
+	contracts map[string]*Contract
+	damaged   map[string]error
+	unread    []string // the IDs in damaged, in List order
+	// replacedBy maps a run and a mission to the missions that replace it.
+	replacedBy map[[2]string][]*Contract
+}
+
+func (s *Store) scanMissions() (*missionScan, error) {
+	ids, err := s.List()
+	if err != nil {
+		return nil, fmt.Errorf("listing missions: %w", err)
+	}
+	scan := &missionScan{
+		contracts:  make(map[string]*Contract, len(ids)),
+		damaged:    map[string]error{},
+		replacedBy: map[[2]string][]*Contract{},
+	}
+	for _, id := range ids {
+		c, err := s.Load(id)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			scan.damaged[id] = err
+			scan.unread = append(scan.unread, id)
+		default:
+			scan.contracts[id] = c
+			if c.Replaces != "" {
+				key := [2]string{c.Pipeline, c.Replaces}
+				scan.replacedBy[key] = append(scan.replacedBy[key], c)
+			}
+		}
+	}
+	return scan, nil
+}
+
+// derive states r from scan. A stage that needs a damaged file is unknown, and
+// the returned error says which.
+func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
+	st := &RunStatus{Run: *r, Stages: make([]StageStatus, len(r.Stages))}
+	var damaged []error
+	var absent []string
+	for i, stage := range r.Stages {
+		out, missing, err := s.stageStatus(r.ID, stage, scan)
+		if err != nil {
+			damaged = append(damaged, fmt.Errorf("stage %q: %w", stage.Name, err))
+			out.State, out.Verdict = RunUnknown, ""
+		}
+		if out.State == RunUnknown {
+			absent = append(absent, missing...)
+		}
+		st.Stages[i] = out
+	}
+	st.State = runState(st.Stages)
+	if len(absent) > 0 {
+		st.Problems = append(st.Problems, "these missions are not in this copy: "+strings.Join(absent, ", ")+
+			"; they may not be published or fetched yet")
+	}
+	if len(scan.unread) > 0 {
+		st.Problems = append(st.Problems, "these mission files could not be read and were not searched for replacements: "+
+			strings.Join(scan.unread, ", "))
+	}
+	return st, errors.Join(damaged...)
+}
+
+// runState: unknown when any stage is; passed when every stage passed; else
+// open while any stage is open; else failed when any stage failed; else
+// abandoned.
 func runState(stages []StageStatus) string {
 	has := map[string]bool{}
 	for _, s := range stages {
 		has[s.State] = true
 	}
-	for _, state := range []string{RunOpen, RunFailed, RunAbandoned} {
+	for _, state := range []string{RunUnknown, RunOpen, RunFailed, RunAbandoned} {
 		if has[state] {
 			return state
 		}
@@ -361,27 +455,33 @@ func runState(stages []StageStatus) string {
 }
 
 // stageStatus follows the stage's missions through their replacements. A
-// passed mission decides the stage; else the newest open one; else the newest
-// one.
-func (s *Store) stageStatus(stage RunStage, found map[string][]*Contract) (StageStatus, error) {
+// passed mission decides the stage; else any mission missing from this copy
+// makes it unknown; else the newest open one decides; else the newest one. It
+// also returns the missing missions.
+func (s *Store) stageStatus(run string, stage RunStage, scan *missionScan) (StageStatus, []string, error) {
 	chain := slices.Clone(stage.Missions)
 	for i := 0; i < len(chain); i++ {
-		for _, r := range found[chain[i]] {
+		for _, r := range scan.replacedBy[[2]string{run, chain[i]}] {
 			if !slices.Contains(chain, r.MissionID) {
 				chain = append(chain, r.MissionID)
 			}
 		}
 	}
-	out := StageStatus{Name: stage.Name, Missions: chain}
+	out := StageStatus{Name: stage.Name, Mission: chain[0], Missions: chain}
+	var missing []string
 	var decides, open, newest, passed *Contract
 	for _, id := range chain {
-		c, err := s.Load(id)
-		if err != nil {
-			return out, fmt.Errorf("loading mission %s: %w", id, err)
+		if err := scan.damaged[id]; err != nil {
+			return out, nil, fmt.Errorf("loading mission %s: %w", id, err)
+		}
+		c := scan.contracts[id]
+		if c == nil {
+			missing = append(missing, id)
+			continue
 		}
 		why, err := s.unpassedState(c)
 		if err != nil {
-			return out, err
+			return out, nil, err
 		}
 		if why == "" {
 			passed = c
@@ -394,6 +494,9 @@ func (s *Store) stageStatus(stage RunStage, found map[string][]*Contract) (Stage
 	switch {
 	case passed != nil:
 		decides, out.State = passed, RunPassed
+	case len(missing) > 0:
+		out.Mission, out.State = missing[0], RunUnknown
+		return out, missing, nil
 	case open != nil:
 		decides, out.State = open, RunOpen
 	case newest.Status == StatusAbandoned:
@@ -403,18 +506,18 @@ func (s *Store) stageStatus(stage RunStage, found map[string][]*Contract) (Stage
 	}
 	out.Mission = decides.MissionID
 	if out.State == RunOpen {
-		return out, nil
+		return out, nil, nil
 	}
 	results, err := s.LoadResults(decides.MissionID)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for _, res := range results {
 		if res.Round == decides.CurrentRound {
 			out.Verdict = res.Verdict
 		}
 	}
-	return out, nil
+	return out, nil, nil
 }
 
 var (

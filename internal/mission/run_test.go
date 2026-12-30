@@ -527,3 +527,77 @@ func TestStore_RunStatusReportsUnreadableHistory(t *testing.T) {
 		})
 	}
 }
+
+// removeContract takes a mission out of this copy, as a clone that was never
+// sent it has it.
+func removeContract(t *testing.T, s *Store, c *Contract) {
+	t.Helper()
+	require.NoError(t, os.Remove(s.pathSetFor(c.MissionID, s.writeLayer()).contract))
+}
+
+func TestStore_RunStatusOfAbsentMissions(t *testing.T) {
+	const next = "m-2026-04-07-004"
+	for name, tc := range map[string]struct {
+		act    func(t *testing.T, s *Store, a, b *Contract)
+		run    string
+		stages [2]string
+	}{
+		"a stage not in this copy": {
+			act: func(t *testing.T, s *Store, _, b *Contract) { removeContract(t, s, b) },
+			run: RunUnknown, stages: [2]string{RunOpen, RunUnknown},
+		},
+		"the replaced mission is absent and its replacement is open": {
+			act: func(t *testing.T, s *Store, a, _ *Contract) {
+				abandon(t, s, a)
+				replacement(t, s, next, a)
+				removeContract(t, s, a)
+			},
+			run: RunUnknown, stages: [2]string{RunUnknown, RunOpen},
+		},
+		"the replaced mission is absent and its replacement passed": {
+			act: func(t *testing.T, s *Store, a, _ *Contract) {
+				abandon(t, s, a)
+				finish(t, s, replacement(t, s, next, a), VerdictPass, StatusClosed)
+				removeContract(t, s, a)
+			},
+			run: RunOpen, stages: [2]string{RunPassed, RunOpen},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, b := startedRun(t, s, RunInput{})
+			tc.act(t, s, a, b)
+
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.run, st.State)
+			assert.Equal(t, tc.stages, [2]string{st.Stages[0].State, st.Stages[1].State})
+			problems := strings.Join(st.Problems, "\n")
+			if tc.run == RunUnknown {
+				assert.Regexp(t, `not in this copy: m-2026-`, problems)
+			}
+
+			runs, err := s.RunList()
+			require.NoError(t, err)
+			require.Len(t, runs, 1)
+			assert.Equal(t, tc.run, runs[0].State)
+			assert.Equal(t, st.Problems, runs[0].Problems)
+		})
+	}
+}
+
+// A damaged file fails status; the list shows the run unknown and goes on.
+func TestStore_RunListWithADamagedMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).contract, "mission_id: [")
+
+	_, err := s.RunStatus("run-1")
+	require.Error(t, err)
+
+	runs, err := s.RunList()
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	assert.Equal(t, RunUnknown, runs[0].State)
+	assert.Contains(t, strings.Join(runs[0].Problems, "\n"), a.MissionID)
+}

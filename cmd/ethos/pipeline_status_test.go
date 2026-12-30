@@ -132,3 +132,20 @@ stages:
     success_criteria:
       - done
 `
+
+// A clone that was not sent a stage's mission still shows the run.
+func TestPipelineStatus_MissionNotInThisCopy(t *testing.T) {
+	runStart(t)
+	dirs, err := filepath.Glob(filepath.Join(".punt-labs", "ethos", "missions", "m-*"))
+	require.NoError(t, err)
+	require.Len(t, dirs, 2)
+	require.NoError(t, os.RemoveAll(dirs[1]))
+
+	stdout, stderr, err := execRun(t, "pipeline", "status", "q-1")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^State:\s+unknown$`, stdout)
+
+	stdout, stderr, err = execRun(t, "pipeline", "list", "--runs")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^q-1\s+quick-test\s+unknown\s`, stdout)
+}

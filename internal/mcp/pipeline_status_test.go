@@ -2,6 +2,9 @@ package mcp
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -53,4 +56,22 @@ func TestPipelineTool_StatusRefuses(t *testing.T) {
 			assert.Contains(t, text, tc.want)
 		})
 	}
+}
+
+// A stage whose mission this copy does not hold reads unknown, and is named.
+func TestPipelineTool_StatusOfAnAbsentMission(t *testing.T) {
+	h, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	r, err := h.missionStore.LoadRun("run-1")
+	require.NoError(t, err)
+	id := r.Stages[1].Missions[0]
+	require.NoError(t, os.Remove(filepath.Join(h.missionStore.Root(), "missions", id+".yaml")))
+
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "status", "id": "run-1"})
+	require.False(t, isErr, text)
+	var got mission.RunStatus
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "unknown", got.State)
+	assert.Contains(t, strings.Join(got.Problems, "\n"), id)
 }
