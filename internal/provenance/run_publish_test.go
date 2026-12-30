@@ -86,3 +86,18 @@ func TestPublicationRefusesADamagedRunRecord(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `run "run-1"`)
 }
+
+// Verification accepts a run record only for a run one of the listed missions
+// belongs to, and only one that parses.
+func TestVerifyRuns(t *testing.T) {
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", CreatedAt: stamp, Leader: "lead",
+		Stages: []mission.RunStage{{Name: "implement", Missions: []string{missionA}}}})
+
+	require.NoError(t, verifyRuns(map[string][]byte{runPath: record}, snapshot.Records))
+	err := verifyRuns(map[string][]byte{mission.RunRecordDir + "other.yaml": record}, snapshot.Records)
+	assert.ErrorContains(t, err, "run record of no selected mission")
+	err = verifyRuns(map[string][]byte{runPath: []byte("run: other\n")}, snapshot.Records)
+	assert.ErrorContains(t, err, `run "run-1"`)
+}
