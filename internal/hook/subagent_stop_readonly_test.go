@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,4 +168,148 @@ const handoffProbe = "  - name: full-gate\n    stage: handoff\n    files: all\n 
 
 func auditWrite(agent, file string) auditEntry {
 	return auditEntry{Tool: "Write", AgentID: agent, ToolInput: map[string]any{"file_path": "<repo>/" + file}, PathFormat: auditPathFormat}
+}
+
+// handoffRepo is a committed repository whose full gate can never be
+// sandboxed, so every stop that reaches it is deferred. It has one linked
+// worktree, "wt-linked", outside the session checkout.
+type handoffRepo struct {
+	root, linked string
+	ss           *session.Store
+}
+
+func newHandoffRepo(t *testing.T, check string) handoffRepo {
+	t.Helper()
+	root, _ := postEditFixture(t)
+	t.Setenv("HOME", t.TempDir())
+	checkPolicy(t, root, "project", check)
+	writeFile(t, filepath.Join(root, ".punt-labs/ethos.yaml"), "checks: project\n")
+	stageGit(t, root, "add", ".punt-labs")
+	commitAll(t, root, "policy")
+	linked := filepath.Join(t.TempDir(), "wt-linked")
+	stageGit(t, root, "worktree", "add", "-q", "-b", "linked", linked)
+	ss := session.NewStore(t.TempDir())
+	require.NoError(t, ss.Create("wt", session.Participant{AgentID: "human"}, session.Participant{AgentID: "main"}, "", ""))
+	return handoffRepo{root: root, linked: linked, ss: ss}
+}
+
+func commitAll(t *testing.T, root, message string) {
+	t.Helper()
+	stageGit(t, root, "-c", "user.name=T", "-c", "user.email=t@t", "commit", "-qm", message)
+}
+
+func handoffPayload(agent string) []byte {
+	return []byte(`{"session_id":"wt","agent_id":"` + agent + `","agent_type":"worker"}`)
+}
+
+func (r handoffRepo) start(t *testing.T, agent string) {
+	t.Helper()
+	_, err := captureStdout(t, func() error {
+		return HandleSubagentStartWithDeps(bytes.NewReader(handoffPayload(agent)), SubagentStartDeps{Identities: identity.NewStore(t.TempDir()), Sessions: r.ss})
+	})
+	require.NoError(t, err)
+}
+
+func (r handoffRepo) stop(t *testing.T, agent string) string {
+	t.Helper()
+	var out, stderr bytes.Buffer
+	require.NoError(t, HandleSubagentStopWithIO(context.Background(), bytes.NewReader(handoffPayload(agent)), r.ss, &out, &stderr))
+	require.Empty(t, stderr.String())
+	return out.String()
+}
+
+const sidecarGate = "  - name: full-gate\n    stage: handoff\n    files: all\n    adapter: make\n    target: check\n"
+
+func writeSidecar(t *testing.T, root string) {
+	t.Helper()
+	writeFile(t, filepath.Join(root, ".punt-labs/ethos/checks/snapshots/project.yaml"),
+		"checks:\n  full-gate:\n    profile: linux-worktree-v1\n    epoch: test\n    sources: {mode: worktree}\n")
+}
+
+func TestHandoffReadOnlyStopWithSidecar(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	writeSidecar(t, r.root)
+	r.start(t, "sub")
+	require.Empty(t, r.stop(t, "sub"))
+}
+
+// Ethos writes its own mission records while a read-only reviewer reports.
+func TestHandoffReadOnlyStopIgnoresMissionRecords(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.root, ".punt-labs/ethos/missions/m-1/results.yaml"), "verdict: pass\n")
+	writeFile(t, filepath.Join(r.root, ".punt-labs/ethos/missions.jsonl"), "{}\n")
+	require.Empty(t, r.stop(t, "sub"))
+}
+
+func TestHandoffStopNamesChangedWorktrees(t *testing.T) {
+	const globGate = "  - name: full-gate\n    stage: handoff\n    files: ['**/*.go']\n    adapter: make\n    target: check\n"
+	for _, tc := range []struct {
+		name, want string
+		act        func(t *testing.T, r handoffRepo)
+	}{
+		{name: "uncommitted", want: "wt-linked", act: func(t *testing.T, r handoffRepo) {
+			writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+		}},
+		{name: "committed", want: "wt-linked", act: func(t *testing.T, r handoffRepo) {
+			writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+			stageGit(t, r.linked, "add", "new.go")
+			commitAll(t, r.linked, "work")
+		}},
+		{name: "committed in a new worktree", want: "wt-new", act: func(t *testing.T, r handoffRepo) {
+			dir := filepath.Join(t.TempDir(), "wt-new")
+			stageGit(t, r.root, "worktree", "add", "-q", "-b", "new", dir)
+			writeFile(t, filepath.Join(dir, "new.go"), "package n\n")
+			stageGit(t, dir, "add", "new.go")
+			commitAll(t, dir, "work")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newHandoffRepo(t, globGate)
+			r.start(t, "sub")
+			tc.act(t, r)
+			out := r.stop(t, "sub")
+			require.Contains(t, out, tc.want)
+			require.Equal(t, 1, strings.Count(reasonOf(t, out), "(cd "), "only the changed checkout: %s", out)
+		})
+	}
+}
+
+// A commit made in a worktree that is gone by the stop still counts.
+func TestHandoffStopAfterRemovedWorktree(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	dir := filepath.Join(t.TempDir(), "wt-gone")
+	stageGit(t, r.root, "worktree", "add", "-q", "-b", "gone", dir)
+	writeFile(t, filepath.Join(dir, "new.go"), "package n\n")
+	stageGit(t, dir, "add", "new.go")
+	commitAll(t, dir, "work")
+	stageGit(t, r.root, "worktree", "remove", dir)
+	require.Contains(t, r.stop(t, "sub"), "handoff checks deferred")
+}
+
+func TestHandoffStateTimeLimitRunsGate(t *testing.T) {
+	for _, when := range []string{"start", "stop"} {
+		t.Run(when, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			saved := handoffStateLimit
+			t.Cleanup(func() { handoffStateLimit = saved })
+			if when == "start" {
+				handoffStateLimit = 0
+			}
+			r.start(t, "sub")
+			handoffStateLimit = saved
+			if when == "stop" {
+				handoffStateLimit = 0
+			}
+			require.Contains(t, r.stop(t, "sub"), "handoff checks deferred")
+		})
+	}
+}
+
+func reasonOf(t *testing.T, out string) string {
+	t.Helper()
+	var response map[string]string
+	require.NoError(t, json.Unmarshal([]byte(out), &response), "%q", out)
+	return response["reason"]
 }

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,10 @@ import (
 // mutatingTools are the file-writing tools whose audited use by an agent
 // rules out a read-only handoff, even when the checkout looks unchanged.
 var mutatingTools = map[string]bool{"Write": true, "Edit": true, "MultiEdit": true, "NotebookEdit": true}
+
+// handoffStateLimit bounds recording every worktree's state at a subagent's
+// start and again at its stop. Past it, the gate runs.
+var handoffStateLimit = 5 * time.Second
 
 // stopAgent is the agent name that selects check policy for a subagent.
 func stopAgent(input map[string]any) string {
@@ -49,47 +54,109 @@ func subagentStartState(input map[string]any) string {
 	return state
 }
 
-// handoffState hashes the agent's resolved handoff checks with the checkout
-// state, so a stop skips only if neither changed. With no handoff checks it
-// returns "": there is nothing to skip.
-// Worktree sidecars require runtime and system proofs not captured here;
-// their stops go through handoff admission instead of the read-only skip.
+// handoffRecord is the repository as a subagent found it at its start.
+type handoffRecord struct {
+	// Policy hashes the agent's handoff checks and their ignored inputs.
+	Policy string `json:"policy"`
+	// Refs hashes the branches, which outlive a removed worktree.
+	Refs  string                  `json:"refs"`
+	Trees map[string]worktreeSeen `json:"trees"`
+}
+
+// worktreeSeen is one worktree's content fingerprint and commit.
+type worktreeSeen struct {
+	State string `json:"state"`
+	Head  string `json:"head,omitempty"`
+}
+
+// ownRecords are what ethos writes while a read-only agent reports: they are
+// not that agent's changes.
+var ownRecords = []string{":(top,exclude).punt-labs/ethos/missions", ":(top,exclude).punt-labs/ethos/missions.jsonl"}
+
+// handoffState encodes the agent's resolved handoff checks and the state of
+// every worktree, so a stop can tell whether either changed. With no handoff
+// checks in any worktree it returns "": there is nothing to skip.
+// A sidecar's runtime and system inputs are not recorded: an agent that
+// changed nothing skips its checks even if those changed meanwhile.
 func handoffState(checkout, agent string) (string, error) {
+	record, err := recordHandoffState(checkout, agent)
+	if err != nil || record == nil {
+		return "", err
+	}
+	data, err := json.Marshal(record)
+	return string(data), err
+}
+
+func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 	checks, _, err := configuredStageChecks(checkout, agent, "handoff")
-	if err != nil || len(checks) == 0 {
-		return "", err
-	}
-	for _, check := range checks {
-		if check.InvalidSnapshotSidecar || check.WorktreeSnapshot != nil {
-			return "", errors.New("cannot fingerprint a worktree snapshot sidecar")
-		}
-	}
-	policy, err := json.Marshal(checks)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	state, err := checkoutState(checkout)
-	if err != nil {
-		return "", err
+	if len(checks) == 0 && !handoffPolicySelected(checkout, agent) {
+		return nil, nil
 	}
 	var inputs []string
 	for _, check := range checks {
+		if check.InvalidSnapshotSidecar {
+			return nil, errors.New("cannot fingerprint a rejected snapshot sidecar")
+		}
 		if check.Snapshot != nil {
 			inputs = append(inputs, check.Snapshot.Inputs...)
 		}
 	}
-	key := append(append(policy, 0), state...)
+	policy, err := json.Marshal(checks)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), handoffStateLimit)
+	defer cancel()
 	if len(inputs) != 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), gateInputTime)
-		defer cancel()
 		proof, err := digestGateInputs(ctx, checkout, "", inputs)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		key = append(append(key, 0), proof...)
+		policy = append(append(policy, 0), proof...)
 	}
-	sum := sha256.Sum256(key)
-	return "sha256:" + hex.EncodeToString(sum[:]), nil
+	sum := sha256.Sum256(policy)
+	record := &handoffRecord{Policy: hex.EncodeToString(sum[:]), Trees: map[string]worktreeSeen{}}
+	budget := func() *gateHashBudget {
+		return &gateHashBudget{ctx: ctx, remaining: gateBytes, exclude: ownRecords}
+	}
+	refs, err := fingerprintGit(checkout, budget(), "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
+	if err != nil {
+		return nil, fmt.Errorf("git for-each-ref: %w", err)
+	}
+	refSum := sha256.Sum256(refs)
+	record.Refs = hex.EncodeToString(refSum[:])
+	list, err := fingerprintGit(checkout, budget(), "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return nil, fmt.Errorf("git worktree list: %w", err)
+	}
+	// Each worktree is a run of NUL-terminated lines ended by an empty one.
+	for _, block := range strings.Split(string(list), "\x00\x00") {
+		var root, head string
+		skip := false
+		for _, field := range strings.Split(block, "\x00") {
+			key, value, _ := strings.Cut(field, " ")
+			switch key {
+			case "worktree":
+				root = value
+			case "HEAD":
+				head = value
+			case "bare", "prunable":
+				skip = true
+			}
+		}
+		if root == "" || skip {
+			continue
+		}
+		state, err := checkoutStateBudgeted(root, budget())
+		if err != nil {
+			return nil, fmt.Errorf("worktree %s: %w", root, err)
+		}
+		record.Trees[root] = worktreeSeen{State: state, Head: head}
+	}
+	return record, nil
 }
 
 // startedParticipant returns the stopping agent's roster entry, or an
@@ -105,46 +172,120 @@ func startedParticipant(ss *session.Store, sessionID, agentID string) session.Pa
 	return session.Participant{}
 }
 
-// readOnlyStop reports whether a stopping subagent provably changed nothing:
-// it has a start fingerprint, no audited Write/Edit call is its own or
-// unattributed since it joined, and neither the checkout nor its handoff
-// policy changed. Bash edits change the fingerprint.
-func readOnlyStop(ctx context.Context, checkout, agent, sessionID string, start session.Participant) bool {
+// handoffChanges is what differs between a subagent's start and its stop.
+type handoffChanges struct {
+	// ReadOnly means the agent provably changed nothing.
+	ReadOnly bool
+	// Trees maps each changed worktree to the commit its work started from.
+	Trees map[string]string
+}
+
+// stopChanges compares the repository with the agent's start record. The
+// stop is read-only when no audited Write/Edit call is its own or
+// unattributed since it joined, and no worktree, branch or handoff policy
+// changed. Bash edits change a worktree's fingerprint. Changes made by others
+// meanwhile are reported too. Without a start record, or when either record
+// cannot be taken in time, it reports nothing and the gate runs.
+func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant) handoffChanges {
+	var changes handoffChanges
 	if start.CheckoutState == "" {
-		return false
+		return changes
 	}
 	logger := diagnostic.FromContext(ctx)
+	unavailable := func(reason string, err error) handoffChanges {
+		logger.Info("handoff read-only check unavailable", "reason", reason, "error_type", diagnostic.ErrorType(err))
+		return changes
+	}
+	var before handoffRecord
+	if err := json.Unmarshal([]byte(start.CheckoutState), &before); err != nil {
+		return unavailable("start record", err)
+	}
+	now, err := recordHandoffState(checkout, agent)
+	if err != nil {
+		return unavailable("fingerprint", err)
+	}
+	if now == nil {
+		return changes
+	}
+	changes.Trees = map[string]string{}
+	for root, seen := range now.Trees {
+		old, known := before.Trees[root]
+		if known && old.State == seen.State {
+			continue
+		}
+		if !known {
+			// A new worktree's work is measured from where the session started.
+			old = before.Trees[checkout]
+		}
+		changes.Trees[root] = old.Head
+	}
 	joined, err := time.Parse(time.RFC3339Nano, start.Joined)
 	if err != nil {
-		logger.Info("handoff read-only check unavailable", "reason", "join time", "error_type", diagnostic.ErrorType(err))
-		return false
+		return unavailable("join time", err)
 	}
 	entries, err := sessionAuditEntries(checkout, sessionID)
 	if err != nil {
-		logger.Info("handoff read-only check unavailable", "reason", "audit", "error_type", diagnostic.ErrorType(err))
-		return false
+		return unavailable("audit", err)
 	}
 	for _, entry := range entries {
 		if !mutatingTools[entry.Tool] {
 			continue
 		}
 		if entry.AgentID == start.AgentID {
-			return false
+			return changes
 		}
 		if entry.AgentID != "" {
 			continue
 		}
 		ts, err := time.Parse(time.RFC3339Nano, entry.Ts)
 		if err != nil || !ts.Before(joined) {
-			return false
+			return changes
 		}
 	}
-	current, err := handoffState(checkout, agent)
-	if err != nil {
-		logger.Info("handoff read-only check unavailable", "reason", "fingerprint", "error_type", diagnostic.ErrorType(err))
-		return false
+	changes.ReadOnly = len(changes.Trees) == 0 && len(now.Trees) == len(before.Trees) &&
+		now.Policy == before.Policy && now.Refs == before.Refs
+	return changes
+}
+
+// addChangedTrees adds to files each worktree that changed, with its dirty
+// and newly committed paths, and drops an unchanged session checkout that is
+// listed only by default. The main checkout's dirty files are often others'
+// work, so only its commits are added.
+func addChangedTrees(files map[string][]string, checkout string, trees map[string]string) error {
+	if len(trees) == 0 {
+		return nil
 	}
-	return current == start.CheckoutState
+	store, err := resolve.StoreOf(checkout)
+	if err != nil {
+		return err
+	}
+	if _, changed := trees[checkout]; !changed && len(files[checkout]) == 0 {
+		delete(files, checkout)
+	}
+	for root, base := range trees {
+		paths := files[root]
+		if root != store {
+			dirty, err := stageFiles(root, "handoff")
+			if err != nil {
+				return err
+			}
+			paths = append(paths, dirty...)
+		}
+		if base != "" {
+			out, err := gitenv.Output(root, "git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base+"...HEAD")
+			if err != nil {
+				return fmt.Errorf("git diff since %s: %w", base, err)
+			}
+			for _, file := range strings.Split(string(out), "\x00") {
+				if file != "" {
+					paths = append(paths, file)
+				}
+			}
+		}
+		slices.Sort(paths)
+		files[root] = slices.Compact(paths)
+	}
+	return nil
 }
 
 func sessionAuditEntries(checkout, sessionID string) ([]auditEntry, error) {
@@ -176,6 +317,8 @@ type gateHashBudget struct {
 	ctx       context.Context
 	dst       io.Writer
 	remaining int64
+	// exclude adds pathspecs to the fingerprint's own exclusions.
+	exclude []string
 }
 
 func (b *gateHashBudget) Write(p []byte) (int, error) {
@@ -214,8 +357,11 @@ func fingerprintGit(checkout string, budget *gateHashBudget, args ...string) ([]
 }
 
 func checkoutStateBudgeted(checkout string, budget *gateHashBudget) (string, error) {
-	out, err := fingerprintGit(checkout, budget, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--no-ahead-behind", "--untracked-files=all", "--ignore-submodules=none",
-		"--", ":(top)", ":(top,exclude).punt-labs/local", ":(top,exclude).punt-labs/ethos/sessions")
+	specs := []string{"--", ":(top)", ":(top,exclude).punt-labs/local", ":(top,exclude).punt-labs/ethos/sessions"}
+	if budget != nil {
+		specs = append(specs, budget.exclude...)
+	}
+	out, err := fingerprintGit(checkout, budget, append([]string{"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--no-ahead-behind", "--untracked-files=all", "--ignore-submodules=none"}, specs...)...)
 	if err != nil {
 		return "", fmt.Errorf("git status: %w", err)
 	}

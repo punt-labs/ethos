@@ -55,17 +55,22 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		stopFeedback(out, StageFeedback{Blocking: "handoff scope: " + err.Error()}, active)
 		return nil
 	}
-	if readOnlyStop(ctx, checkout, agent, sessionID, start) {
+	changes := stopChanges(ctx, checkout, agent, sessionID, start)
+	if changes.ReadOnly {
 		return nil
 	}
 	var notes []string
 	var renameNotes []string
 	feedback := runStageRootChecks(ctx, checkout, agent, "handoff", func() (map[string][]string, error) {
-		return handoffFilesWithAdvice(checkout, sessionID, agentID, func(note string) {
+		files, err := handoffFilesWithAdvice(checkout, sessionID, agentID, func(note string) {
 			renameNotes = append(renameNotes, note)
 		}, func(gap audit.Gap) {
 			notes = append(notes, fmt.Sprintf("ethos: handoff audit gap in %s (%s through %s)", gap.Chunk, audit.FormatLineTS(gap.First), audit.FormatLineTS(gap.Last)))
 		})
+		if err != nil {
+			return nil, err
+		}
+		return files, addChangedTrees(files, checkout, changes.Trees)
 	})
 	if len(notes)+len(renameNotes) != 0 && handoffPolicySelected(checkout, agent) {
 		if len(renameNotes) != 0 {
