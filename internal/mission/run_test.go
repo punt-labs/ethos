@@ -34,7 +34,12 @@ func startedRun(t *testing.T, s *Store, in RunInput) (a, b *Contract) {
 // replacement dispatches a mission of run-1 that stands in for old.
 func replacement(t *testing.T, s *Store, id string, old *Contract) *Contract {
 	t.Helper()
-	return runMission(t, s, id, "run-1", old.MissionID)
+	// Created after the run's own missions, as a real dispatch is.
+	c := runContract(id, "run-1", old.MissionID)
+	c.CreatedAt = time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	c.UpdatedAt = c.CreatedAt
+	require.NoError(t, s.Create(c))
+	return c
 }
 
 func TestStore_RunStatus(t *testing.T) {
@@ -670,4 +675,24 @@ func TestStore_RunStatusReplacementOfAnAbsentMission(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(st.Problems, "\n"),
 		"mission "+y.MissionID+" replaces "+x.MissionID+", which is not in this copy")
+}
+
+// The newest mission of a branched chain is the one created last, not the one
+// deepest in the chain.
+func TestStore_RunStatusNewestByCreation(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	abandon(t, s, a)
+	x := replacement(t, s, "m-2026-04-07-004", a)
+	abandon(t, s, x)
+	z := replacement(t, s, "m-2026-04-07-005", x)
+	abandon(t, s, z)
+	y := replacement(t, s, "m-2026-04-07-006", a)
+	finish(t, s, y, VerdictFail, StatusClosed)
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, y.MissionID, st.Stages[0].Mission)
+	assert.Equal(t, RunFailed, st.Stages[0].State)
+	assert.Equal(t, []string{a.MissionID, x.MissionID, z.MissionID, y.MissionID}, st.Stages[0].Missions)
 }

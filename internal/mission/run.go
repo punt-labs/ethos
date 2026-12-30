@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -524,7 +525,20 @@ func (s *Store) stageStatus(run string, stage RunStage, scan *missionScan) (Stag
 			}
 		}
 	}
-	out := StageStatus{Name: stage.Name, Mission: chain[0], Missions: chain}
+	// Oldest first, so the last one seen below is the newest: a replacement
+	// of an earlier mission can be newer than one deeper in the chain. A
+	// mission not in this copy has no creation time and sorts first.
+	created := func(id string) string {
+		if c := scan.contracts[id]; c != nil {
+			return c.CreatedAt
+		}
+		return ""
+	}
+	out := StageStatus{Name: stage.Name, Mission: chain[0]}
+	slices.SortStableFunc(chain, func(a, b string) int {
+		return cmp.Or(cmp.Compare(created(a), created(b)), cmp.Compare(a, b))
+	})
+	out.Missions = chain
 	var missing []string
 	var decides, open, newest, passed *Contract
 	for _, id := range chain {
