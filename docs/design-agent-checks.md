@@ -376,8 +376,8 @@ reported are still compared.
 Recording is limited to five seconds at the start and again at the stop. When
 there is no usable start record, a worktree cannot be read or a comparison step
 fails, the stop says so with a redacted reason, at every such stop and whatever
-the `files` patterns. It then gates the session checkout and audited edits, and
-records what it sees for the next stop.
+the `files` patterns. It then gates the session checkout, audited edits and any
+worktree it could compare, and records what it sees for the next stop.
 
 The record does not see ignored files, changes outside the repository, commits
 that no worktree, branch or stash still holds, or a change to a sandboxed

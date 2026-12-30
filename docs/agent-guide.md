@@ -135,8 +135,9 @@ read those commits.
 
 Ethos says "handoff could not compare" when it has no usable record of the
 start, cannot read a worktree, or cannot record the repository within five
-seconds. It then checks the session checkout and the audited edits, so a
-change elsewhere may go unchecked. It says so at every such stop.
+seconds. It still checks what it can: the session checkout, audited edits and
+the worktrees it could compare. Other changes may go unchecked. It says so at
+every such stop.
 
 ### When a handoff gate cannot run
 

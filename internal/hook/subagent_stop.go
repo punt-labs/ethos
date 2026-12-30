@@ -104,7 +104,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	}
 	if changes.Unavailable != "" && handoffPolicySelected(checkout, agent) {
 		note := "ethos: handoff could not compare the repository with this agent's start (" + changes.Unavailable +
-			"). Checks cover the session checkout and audited edits only; changes elsewhere may be unchecked."
+			"). Checks may miss some changes."
 		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
 	}
 	// A blocked agent has yet to answer for its changes, and one whose
