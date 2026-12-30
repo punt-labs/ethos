@@ -975,3 +975,36 @@ func TestStartRun_ChecksTheRecordsContentFirst(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, ids)
 }
+
+// A damaged record is repaired, not stepped over, even where another mission
+// of the stage passed; and so is the results file of a mission outside the
+// stages.
+func TestStore_RunIsUnknownWithADamagedRecord(t *testing.T) {
+	for name, damage := range map[string]func(t *testing.T, s *Store, a, b *Contract){
+		"replaced mission of a passed stage": func(t *testing.T, s *Store, a, b *Contract) {
+			abandon(t, s, a)
+			finish(t, s, replacement(t, s, "m-2026-04-07-004", a), VerdictPass, StatusClosed)
+			finish(t, s, b, VerdictPass, StatusClosed)
+			writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).contract, "mission_id: [")
+		},
+		"results of a mission outside the stages": func(t *testing.T, s *Store, a, b *Contract) {
+			finish(t, s, a, VerdictPass, StatusClosed)
+			finish(t, s, b, VerdictPass, StatusClosed)
+			o := runMission(t, s, "m-2026-04-07-004", "run-1", "")
+			finish(t, s, o, VerdictPass, StatusClosed)
+			writeRunFile(t, s.pathSetFor(o.MissionID, s.writeLayer()).results, "results: [")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, b := startedRun(t, s, RunInput{})
+			damage(t, s, a, b)
+			_, err := s.RunStatus("run-1")
+			require.Error(t, err)
+			runs, err := s.RunList()
+			require.NoError(t, err)
+			require.Len(t, runs, 1)
+			assert.Equal(t, RunUnknown, runs[0].State)
+		})
+	}
+}

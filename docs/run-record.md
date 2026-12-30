@@ -54,15 +54,15 @@ that replaces it, directly or through a chain (`mission dispatch
 
 | Stage state | When |
 |-------------|------|
+| `unknown` | One of its missions cannot be read, or none passed and one is not in this copy |
 | `passed` | One of its missions closed with a pass |
-| `unknown` | None passed, and one is not in this copy or cannot be read |
 | `open` | None passed and one is open |
 | `abandoned` | None passed or is open, and the newest was abandoned |
 | `failed` | None passed or is open, and the newest ended another way |
 
 | Run state | When |
 |-----------|------|
-| `unknown` | A stage is unknown |
+| `unknown` | A stage is unknown, or the results file of a mission outside the stages cannot be read |
 | `open` | A stage is open, or every stage passed and a mission outside the stages is open |
 | `failed` | No stage is unknown or open, and a stage failed |
 | `abandoned` | No stage is unknown, open or failed, and a stage was abandoned |

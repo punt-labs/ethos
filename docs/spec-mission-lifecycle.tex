@@ -907,7 +907,7 @@ roots : STAGE \pfun \finset_1 MISSIONID \\
 replacedBy : MISSIONID \rel MISSIONID \\
 chain : STAGE \pfun \finset_1 MISSIONID \\
 stageState : STAGE \pfun RunState \\
-others : \power MISSIONID \\
+unreadable, others : \power MISSIONID \\
 stagesState : RunState \\
 runState : RunState
 \where
@@ -919,16 +919,20 @@ replacedBy = \{ d : MISSIONID; r : \dom records |
 \forall s : \dom roots @
   chain~s = replacedBy \star \limg roots~s \rimg \\
 \forall s : \dom roots @
-  stageState~s = rnPassed \iff chain~s \cap passed \neq \emptyset \\
+  stageState~s = rnPassed \iff
+  chain~s \cap passed \neq \emptyset \land chain~s \cap unreadable = \emptyset \\
 \forall s : \dom roots @
   stageState~s = rnUnknown \iff
-  chain~s \cap passed = \emptyset \land \lnot chain~s \subseteq \dom records \\
+  chain~s \cap unreadable \neq \emptyset \lor
+  (chain~s \cap passed = \emptyset \land \lnot chain~s \subseteq \dom records) \\
 \forall s : \dom roots |
-  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records @
+  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records
+  \land chain~s \cap unreadable = \emptyset @
   stageState~s = rnOpen \iff
   (\exists m : chain~s @ (records~m).status = stOpen) \\
 \forall s : \dom roots |
-  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records \land
+  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records
+  \land chain~s \cap unreadable = \emptyset \land
   (\forall m : chain~s @ (records~m).status \neq stOpen) @
   (stageState~s = rnAbandoned \iff
      (records~(newest~(chain~s))).status = stAbandoned) \land
@@ -947,17 +951,20 @@ stagesState = rnAbandoned \iff
   \land rnFailed \notin \ran stageState
   \land rnAbandoned \in \ran stageState \\
 stagesState = rnPassed \iff \ran stageState \subseteq \{ rnPassed \} \\
-stagesState = rnPassed \land
+others \cap unreadable \neq \emptyset \implies runState = rnUnknown \\
+others \cap unreadable = \emptyset \land stagesState = rnPassed \land
   (\exists m : others @ (records~m).status = stOpen) \implies
   runState = rnOpen \\
-\lnot (stagesState = rnPassed \land
+others \cap unreadable = \emptyset \land \lnot (stagesState = rnPassed \land
   (\exists m : others @ (records~m).status = stOpen)) \implies
   runState = stagesState
 \end{schema}
 
-A run is unknown when a stage is. It is not passed while a mission outside
-the stages is open; once ended, such a mission changes nothing. A mission
-file that cannot be read makes a stage that needs it unknown. A replacement
+\field{unreadable} are the missions with a contract or results file that
+cannot be read. Such a record is repaired, not stepped over, so it outranks a
+pass. A run is unknown when a stage is, or when a mission outside the stages
+is unreadable. It is not passed while a mission outside
+the stages is open; once ended, such a mission changes nothing. A replacement
 that this copy does not hold cannot be told from one that was never made, so
 a clone can read as failed or abandoned a stage whose replacement was not
 published.
