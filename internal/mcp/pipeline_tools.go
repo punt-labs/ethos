@@ -302,7 +302,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 	in := mission.RunInput{Vars: vars, Parent: s[7]}
 	var notes []string
 	if dryRun {
-		if err = mission.CheckRun(h.missionStore, p, contracts, in, now); err == nil {
+		if notes, err = mission.CheckRun(h.missionStore, p, contracts, in, now); err == nil {
 			err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts, now)
 		}
 	} else {

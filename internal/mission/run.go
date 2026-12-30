@@ -101,9 +101,12 @@ type StageStatus struct {
 
 // CheckRun runs the checks StartRun runs on the run record itself: the parent
 // run has a record, and the record can be redacted. Nothing is stored.
-func CheckRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) error {
-	_, err := checkedRun(ms, p, contracts, in, now)
-	return err
+func CheckRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (notes []string, err error) {
+	r, err := checkedRun(ms, p, contracts, in, now)
+	if err != nil {
+		return nil, err
+	}
+	return r.Notes, nil
 }
 
 // StartRun creates the missions of a run and then writes its record. A

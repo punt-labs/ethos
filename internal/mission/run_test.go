@@ -412,7 +412,7 @@ func TestStartRun_Refuses(t *testing.T) {
 
 	t.Run("contracts that do not match the stages", func(t *testing.T) {
 		p, contracts := expandedTwoStage(t)
-		err := CheckRun(testStore(t), p, contracts[:1], RunInput{}, time.Now())
+		_, err := CheckRun(testStore(t), p, contracts[:1], RunInput{}, time.Now())
 		require.EqualError(t, err, "pipeline start: 1 contracts for 2 stages")
 	})
 }
@@ -718,7 +718,8 @@ func TestStartRun_RefusesBeforeCreating(t *testing.T) {
 			for _, c := range contracts {
 				c.Pipeline = id
 			}
-			require.Error(t, CheckRun(s, p, contracts, RunInput{}, time.Now()))
+			_, checkErr := CheckRun(s, p, contracts, RunInput{}, time.Now())
+			require.Error(t, checkErr)
 			_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "choose another --id")
@@ -888,7 +889,7 @@ func TestCheckRun_ReadsTheBranch(t *testing.T) {
 	for _, c := range contracts {
 		c.Pipeline = "run-1"
 	}
-	err := CheckRun(s, p, contracts, RunInput{}, time.Now())
+	_, err := CheckRun(s, p, contracts, RunInput{}, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reading the branch")
 }

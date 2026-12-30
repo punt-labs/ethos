@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 )
 
 // execRun is execPipelineHandler that also resets the flags this file's
@@ -267,4 +269,16 @@ func TestPipelineList_RunsPrefixesEveryErrorLine(t *testing.T) {
 	for _, line := range lines[1:] {
 		assert.True(t, strings.HasPrefix(line, "ethos: pipeline list: "), line)
 	}
+}
+
+// A dry run says what the start will leave out.
+func TestPipelineStart_DryRunNamesTheBranchItWillLeaveOut(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	out, err := testhelpers.GitCommand("checkout", "-q", "-b", "wip-home-bob-src").CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	_, stderr, err := execRunCapturingStderr(t, "pipeline", "start", "quick-test", "--id", "q-1", "--dry-run",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", "target=internal/foo/")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stderr, "the branch name is left out")
 }

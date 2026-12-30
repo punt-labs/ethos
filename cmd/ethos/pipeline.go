@@ -334,8 +334,12 @@ func runPipelineStart(name string) error {
 	}
 	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent}
 	if pipelineStartDryRun {
-		if err := mission.CheckRun(ms, p, contracts, in, now); err != nil {
+		notes, err := mission.CheckRun(ms, p, contracts, in, now)
+		if err != nil {
 			return err
+		}
+		for _, note := range notes {
+			fmt.Fprintf(os.Stderr, "ethos: pipeline start: %s\n", note)
 		}
 		if err := mission.CheckPipelineMissions(ms, sources, p, contracts, now); err != nil {
 			return err
