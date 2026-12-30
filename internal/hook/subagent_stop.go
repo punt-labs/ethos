@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -31,7 +32,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	}
 	input, err := readHookInput(ctx, r)
 	if err != nil {
-		stopFeedback(out, StageFeedback{Blocking: "subagent-stop: " + err.Error()}, false)
+		writeStopError(out, errOut, "subagent-stop: "+err.Error(), false)
 		return nil
 	}
 
@@ -53,15 +54,16 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	active, _ := input["stop_hook_active"].(bool)
 	checkout, err := hookCheckout(ctx)
 	if err != nil {
-		stopFeedback(out, StageFeedback{Blocking: "handoff scope: " + err.Error()}, active)
+		writeStopError(out, errOut, "handoff scope: "+err.Error(), active)
 		return nil
 	}
+	prior := readBaseline(ctx, checkout, sessionID, agentID)
 	resumed := start.AgentID == ""
 	if resumed {
-		start = priorBaseline(ctx, checkout, sessionID, agentID)
+		start = session.Participant{AgentID: agentID, CheckoutState: prior.State, Joined: prior.Joined}
 	}
-	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed)
-	baseline := handoffBaseline{State: start.CheckoutState, Joined: start.Joined}
+	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed, peerCovers(ctx, ss, checkout, sessionID))
+	baseline := handoffBaseline{State: start.CheckoutState, Joined: start.Joined, Seen: prior.Seen}
 	if changes.ReadOnly {
 		saveBaseline(ctx, checkout, sessionID, agentID, baseline)
 		return nil
@@ -124,9 +126,25 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		baseline = previous
 	} else {
 		recordSaid(active)
+		if len(changes.Wrote) != 0 {
+			seen := maps.Clone(prior.Seen)
+			if seen == nil {
+				seen = map[string]string{}
+			}
+			maps.Copy(seen, changes.Wrote)
+			baseline.Seen = seen
+		}
 	}
 	saveBaseline(ctx, checkout, sessionID, agentID, baseline)
 	return nil
+}
+
+// writeStopError blocks a stop that could not be handled, and says on errOut
+// when even that cannot be written.
+func writeStopError(out, errOut io.Writer, reason string, active bool) {
+	if err := stopFeedback(out, StageFeedback{Blocking: reason}, active); err != nil {
+		fmt.Fprintf(errOut, "ethos: subagent-stop: response not written: %s\n", editRedact(err.Error()))
+	}
 }
 
 // stopFeedback writes the hook's response, if it has one.

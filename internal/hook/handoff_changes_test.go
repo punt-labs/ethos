@@ -126,7 +126,7 @@ func TestHandoffLogsUnreadableRecords(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	writeFile(t, path+".json", "{")
-	priorBaseline(ctx, r.root, "wt", "sub")
+	readBaseline(ctx, r.root, "wt", "sub")
 	require.Contains(t, log.String(), "handoff baseline not read")
 	startedParticipant(ctx, r.ss, "no-such-session", "sub")
 	require.Contains(t, log.String(), "handoff start record not read")
@@ -180,7 +180,7 @@ func TestHandoffUnrelatedHistory(t *testing.T) {
 // peerWrites logs a Write of each file by the agent "peer".
 func peerWrites(t *testing.T, r handoffRepo, files ...string) {
 	t.Helper()
-	logWrites(t, r, "peer", files...)
+	logWritesAt(t, r, "peer", time.Now().Add(time.Second), files...)
 }
 
 // logWrites logs a Write of each file by agent. The lines are written
@@ -188,12 +188,22 @@ func peerWrites(t *testing.T, r handoffRepo, files ...string) {
 // test's temporary one may be.
 func logWrites(t *testing.T, r handoffRepo, agent string, files ...string) {
 	t.Helper()
-	var log bytes.Buffer
-	for _, file := range files {
-		require.NoError(t, json.NewEncoder(&log).Encode(auditEntry{Tool: "Write", AgentID: agent, Session: "wt", Ts: time.Now().UTC().Format(time.RFC3339Nano), ToolInput: map[string]any{"file_path": file}, PathFormat: auditPathFormat}))
-	}
+	logWritesAt(t, r, agent, time.Now(), files...)
+}
+
+func logWritesAt(t *testing.T, r handoffRepo, agent string, at time.Time, files ...string) {
+	t.Helper()
 	dir := filepath.Join(r.root, ".punt-labs/ethos/sessions/2026-12-30-wt")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
+	var log bytes.Buffer
+	old, err := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
+	if !errors.Is(err, os.ErrNotExist) {
+		require.NoError(t, err)
+	}
+	log.Write(old)
+	for _, file := range files {
+		require.NoError(t, json.NewEncoder(&log).Encode(auditEntry{Tool: "Write", AgentID: agent, Session: "wt", Ts: at.UTC().Format(time.RFC3339Nano), ToolInput: map[string]any{"file_path": file}, PathFormat: auditPathFormat}))
+	}
 	writeFile(t, filepath.Join(dir, "audit.jsonl"), log.String())
 }
 
@@ -222,6 +232,7 @@ func TestHandoffReadOnlyBesideOthers(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := newHandoffRepo(t, sidecarGate)
 			r.start(t, "reader")
+			r.start(t, "peer")
 			act(t, r)
 			require.Empty(t, r.stop(t, "reader"))
 		})
@@ -430,4 +441,89 @@ func TestHandoffBlockedStopWithoutStartStillOwes(t *testing.T) {
 	require.Contains(t, stop(), `"decision":"block"`)
 	forgetSaid(t, r)
 	require.Contains(t, stop(), `"decision":"block"`)
+}
+
+// A peer's Write stands for a change only while the peer's gate has the
+// path's present content.
+func TestHandoffPeerWriteCovers(t *testing.T) {
+	for name, tc := range map[string]struct {
+		after func(t *testing.T, r handoffRepo, file string)
+		gated bool
+	}{
+		"untouched":  {after: func(*testing.T, handoffRepo, string) {}},
+		"same bytes": {after: func(t *testing.T, _ handoffRepo, file string) { writeFile(t, file, "package p\n") }},
+		"same commit": {after: func(t *testing.T, r handoffRepo, _ string) {
+			stageGit(t, r.linked, "add", "new.go")
+			commitAll(t, r.linked, "peer work")
+		}},
+		"edited":  {after: func(t *testing.T, _ handoffRepo, file string) { writeFile(t, file, "package x\n") }, gated: true},
+		"deleted": {after: func(t *testing.T, _ handoffRepo, file string) { require.NoError(t, os.Remove(file)) }, gated: true},
+		"edited and committed": {after: func(t *testing.T, r handoffRepo, file string) {
+			writeFile(t, file, "package x\n")
+			stageGit(t, r.linked, "add", "new.go")
+			commitAll(t, r.linked, "work")
+		}, gated: true},
+		"record lost": {after: func(t *testing.T, r handoffRepo, _ string) {
+			_, path, err := handoffAgentFile(r.root, "wt", "peer")
+			require.NoError(t, err)
+			require.NoError(t, os.Remove(path+".json"))
+		}, gated: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			commitFile(t, r.linked, "new.go")
+			r.start(t, "sub")
+			r.start(t, "peer")
+			file := filepath.Join(r.linked, "new.go")
+			writeFile(t, file, "package p\n")
+			peerWrites(t, r, file)
+			require.Contains(t, r.stop(t, "peer"), "wt-linked")
+			tc.after(t, r, file)
+			got := r.stop(t, "sub")
+			require.Equal(t, tc.gated, strings.Contains(got, "wt-linked"), got)
+		})
+	}
+}
+
+// Two agents that wrote one file both answer for it, in either stop order.
+func TestHandoffSharedWrite(t *testing.T) {
+	for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			r.start(t, "a")
+			r.start(t, "b")
+			file := filepath.Join(r.linked, "new.go")
+			writeFile(t, file, "package n\n")
+			logWritesAt(t, r, "a", time.Now().Add(time.Second), file)
+			logWritesAt(t, r, "b", time.Now().Add(time.Second), file)
+			for _, agent := range order {
+				require.Contains(t, r.stop(t, agent), "wt-linked", agent)
+			}
+		})
+	}
+}
+
+// A peer still running is gated on the final content at its own stop.
+func TestHandoffRunningPeerCovers(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	r.start(t, "peer")
+	file := filepath.Join(r.linked, "new.go")
+	writeFile(t, file, "package n\n")
+	peerWrites(t, r, file)
+	require.Empty(t, r.stop(t, "sub"))
+}
+
+// A call logged in the second this agent started does not count as a peer's.
+func TestHandoffPeerWriteInStartSecond(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	r.start(t, "peer")
+	p := startedParticipant(context.Background(), r.ss, "wt", "sub")
+	joined, err := time.Parse(time.RFC3339Nano, p.Joined)
+	require.NoError(t, err)
+	file := filepath.Join(r.linked, "new.go")
+	writeFile(t, file, "package n\n")
+	logWritesAt(t, r, "peer", joined, file)
+	require.Contains(t, r.stop(t, "sub"), "wt-linked")
 }

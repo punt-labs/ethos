@@ -105,7 +105,7 @@ type deletedPathsKey struct{}
 func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) (context.Context, func(active bool)) {
 	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
 	if err != nil {
-		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
 		return ctx, func(bool) {}
 	}
 	type pendingLine struct {
@@ -133,7 +133,7 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 			}
 		}
 		if err != nil {
-			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
 		}
 		pruneHandoffSaid(ctx, filepath.Dir(path))
 	}
@@ -144,7 +144,7 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 		defer cancel()
 		state, err := checkoutStateBudgeted(worktree, &gateHashBudget{ctx: bounded, remaining: gateBytes, exclude: ownRecords})
 		if err != nil {
-			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
 			return true
 		}
 		sum := sha256.Sum256([]byte(message + "\x00" + state))

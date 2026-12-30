@@ -208,12 +208,15 @@ func handoffAgentFile(checkout, sessionID, agentID string) (layout.Policy, strin
 type handoffBaseline struct {
 	State  string `json:"state"`
 	Joined string `json:"joined"`
+	// Seen digests each path the agent wrote with Write or Edit, as its
+	// delivered stops found it. Another agent's stop leaves such a path to
+	// this one only while it still has that content.
+	Seen map[string]string `json:"seen,omitempty"`
 }
 
-// priorBaseline returns the record an earlier stop left, or a participant
-// with no state, which runs the gate.
-func priorBaseline(ctx context.Context, checkout, sessionID, agentID string) session.Participant {
-	p := session.Participant{AgentID: agentID}
+// readBaseline returns the record the agent's earlier stop left, or an empty
+// one.
+func readBaseline(ctx context.Context, checkout, sessionID, agentID string) handoffBaseline {
 	_, path, err := handoffAgentFile(checkout, sessionID, agentID)
 	var data []byte
 	if err == nil {
@@ -223,13 +226,42 @@ func priorBaseline(ctx context.Context, checkout, sessionID, agentID string) ses
 	if err == nil {
 		err = json.Unmarshal(data, &saved)
 	}
-	switch {
-	case err == nil:
-		p.CheckoutState, p.Joined = saved.State, saved.Joined
-	case !errors.Is(err, fs.ErrNotExist):
+	if err == nil {
+		return saved
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		diagnostic.FromContext(ctx).Info("handoff baseline not read", "cause", editRedact(err.Error()))
 	}
-	return p
+	return handoffBaseline{}
+}
+
+// maxSeenFile bounds the files a stop digests for Seen.
+const maxSeenFile = 16 << 20
+
+// contentDigest identifies what is at path now. It returns "" when that
+// cannot be told, which matches no record.
+func contentDigest(path string) string {
+	info, err := os.Lstat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "gone"
+	case err != nil:
+		return ""
+	case info.Mode()&fs.ModeSymlink != 0:
+		target, err := os.Readlink(path)
+		if err != nil {
+			return ""
+		}
+		return "link:" + target
+	case !info.Mode().IsRegular() || info.Size() > maxSeenFile:
+		return ""
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return info.Mode().String() + ":" + hex.EncodeToString(sum[:])
 }
 
 // saveBaseline records what the next stop compares with. On failure the
@@ -253,7 +285,7 @@ func saveBaseline(ctx context.Context, checkout, sessionID, agentID string, save
 		pruneHandoffSaid(ctx, filepath.Dir(path))
 	}
 	if err != nil {
-		diagnostic.FromContext(ctx).Info("handoff baseline not recorded", "error_type", diagnostic.ErrorType(err))
+		diagnostic.FromContext(ctx).Info("handoff baseline not recorded", "cause", editRedact(err.Error()))
 	}
 }
 
@@ -315,11 +347,15 @@ type handoffChanges struct {
 	Unheld []string
 	// Deleted holds the changed paths that are gone, as absolute paths.
 	Deleted map[string]bool
+	// Wrote digests each path the agent's own audited calls wrote.
+	Wrote map[string]string
 }
 
 // stopChanges compares the repository with the agent's start record. A path
-// changed when its uncommitted state differs or a commit brought it; a path
-// another agent wrote with Write or Edit meanwhile is left to that agent. The
+// changed when its uncommitted state differs or a commit brought it. A path
+// another agent wrote with Write or Edit meanwhile is left to that agent when
+// covered says that agent's gate has the path's present content, unless this
+// agent wrote it too or a commit no worktree holds changed it. The
 // stop is read-only when nothing else changed, no audited Write/Edit call is
 // its own or unattributed since it joined, and the handoff policy is the
 // same. When the comparison cannot be made, Unavailable says why and the gate
@@ -327,7 +363,7 @@ type handoffChanges struct {
 // with it.
 // After an earlier stop, resumed limits the agent's audited calls to those
 // made since that stop.
-func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant, resumed bool) handoffChanges {
+func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant, resumed bool, covered func(agentID, path string) bool) handoffChanges {
 	var changes handoffChanges
 	logger := diagnostic.FromContext(ctx)
 	unavailable := func(reason string, err error) handoffChanges {
@@ -390,11 +426,6 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	if err != nil {
 		return unavailable("cannot compare the repository", err)
 	}
-	if len(unheld) != 0 {
-		paths := append(changes.Trees[checkout], unheld...)
-		slices.Sort(paths)
-		changes.Trees[checkout] = slices.Compact(paths)
-	}
 	joined, err := time.Parse(time.RFC3339Nano, start.Joined)
 	if err != nil {
 		return unavailable("unreadable join time", err)
@@ -404,37 +435,56 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 		return unavailable("cannot read the audit log", err)
 	}
 	wrote := false
-	others := map[string]bool{}
+	own := map[string]bool{}
+	peers := map[string][]string{}
+	undated := map[string]bool{}
 	for _, entry := range entries {
 		if !mutatingTools[entry.Tool] {
 			continue
 		}
-		if entry.AgentID == start.AgentID && !resumed {
-			wrote = true
-			continue
-		}
 		ts, err := time.Parse(time.RFC3339Nano, entry.Ts)
-		since := err != nil || !ts.Before(joined)
+		mine := entry.AgentID == start.AgentID
 		switch {
-		case !since:
-		case entry.AgentID == "" || entry.AgentID == start.AgentID:
+		case mine && (!resumed || err != nil || !ts.Before(joined)):
 			wrote = true
-		default:
 			if path := auditedPath(checkout, entry); path != "" {
-				others[path] = true
+				own[path] = true
+			}
+		case mine:
+		case entry.AgentID == "":
+			wrote = wrote || err != nil || !ts.Before(joined)
+		case err != nil:
+			undated[auditedPath(checkout, entry)] = true
+		// Roster times have one-second precision, so a call in the second
+		// this agent started counts as before it.
+		case ts.Truncate(time.Second).After(joined):
+			if path := auditedPath(checkout, entry); path != "" {
+				peers[path] = append(peers[path], entry.AgentID)
 			}
 		}
 	}
+	changes.Wrote = map[string]string{}
+	for path := range own {
+		changes.Wrote[path] = contentDigest(path)
+	}
+	left := func(path string) bool {
+		return !own[path] && !undated[path] &&
+			slices.ContainsFunc(peers[path], func(id string) bool { return covered(id, path) })
+	}
 	for root, paths := range changes.Trees {
-		paths = slices.DeleteFunc(paths, func(path string) bool { return others[filepath.Join(root, path)] })
+		paths = slices.DeleteFunc(paths, func(path string) bool { return left(filepath.Join(root, path)) })
 		if len(paths) == 0 {
 			delete(changes.Trees, root)
 			continue
 		}
 		changes.Trees[root] = paths
 	}
-	if _, listed := changes.Trees[checkout]; !listed {
-		changes.Unheld = nil
+	// These are relative to commits, not to files in the session checkout,
+	// so no agent's Write or Edit stands for them.
+	if len(unheld) != 0 {
+		paths := append(changes.Trees[checkout], unheld...)
+		slices.Sort(paths)
+		changes.Trees[checkout] = slices.Compact(paths)
 	}
 	changes.Deleted = map[string]bool{}
 	for root, paths := range changes.Trees {
@@ -453,6 +503,22 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	}
 	changes.ReadOnly = !wrote && changes.Unavailable == "" && len(changes.Trees) == 0 && now.Policy == before.Policy
 	return changes
+}
+
+// peerCovers reports whether another agent's own gate has path as it is now:
+// it is still running under handoff checks, or its last delivered stop
+// recorded this content.
+func peerCovers(ctx context.Context, ss *session.Store, checkout, sessionID string) func(string, string) bool {
+	return func(agentID, path string) bool {
+		roster, err := ss.Load(sessionID)
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff roster not read", "cause", editRedact(err.Error()))
+		} else if p := roster.FindParticipant(agentID); p != nil {
+			return handoffPolicySelected(checkout, p.AgentType)
+		}
+		seen := readBaseline(ctx, checkout, sessionID, agentID).Seen[path]
+		return seen != "" && seen == contentDigest(path)
+	}
 }
 
 // auditedPath is the physical path an audited call wrote, or "" when the
