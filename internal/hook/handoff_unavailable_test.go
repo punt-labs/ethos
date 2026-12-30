@@ -4,9 +4,11 @@ package hook
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -63,5 +65,58 @@ func TestHandoffDeferralSaidOncePerAgent(t *testing.T) {
 	writeFile(t, filepath.Join(r.root, ".punt-labs/ethos.yaml"), "checks: absent\n")
 	for range 2 {
 		require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
+	}
+}
+
+// Saying a deferral once must not let later work through: new content in the
+// named worktree is a new deferral.
+func TestHandoffDeferralRepeatsOnNewContent(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	file := filepath.Join(r.linked, "new.go")
+	for _, content := range []string{"package one\n", "package two\n"} {
+		writeFile(t, file, content)
+		require.Contains(t, r.stop(t, "sub"), `"decision":"block"`, content)
+		require.Empty(t, r.stop(t, "sub"), "no change since: %s", content)
+	}
+	stageGit(t, r.linked, "add", "new.go")
+	commitAll(t, r.linked, "work")
+	require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
+	require.Empty(t, r.stop(t, "sub"))
+}
+
+func TestHandoffSaidPrunesOldFiles(t *testing.T) {
+	// The record of deferrals and the baseline are written separately.
+	for _, tc := range []struct {
+		name  string
+		start bool
+	}{{"deferral", false}, {"baseline", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			if tc.start {
+				r.start(t, "sub")
+			}
+			dir := filepath.Join(r.root, ".punt-labs/local/ethos/handoff-said")
+			old, recent := filepath.Join(dir, "old"), filepath.Join(dir, "recent")
+			// A directory that is not empty cannot be removed.
+			stuck := filepath.Join(dir, "a-stuck")
+			writeFile(t, old, "x")
+			writeFile(t, recent, "x")
+			writeFile(t, filepath.Join(stuck, "child"), "x")
+			day := 24 * time.Hour
+			for path, age := range map[string]time.Duration{old: 8 * day, stuck: 8 * day, recent: 6 * day} {
+				then := time.Now().Add(-age)
+				require.NoError(t, os.Chtimes(path, then, then))
+			}
+			out := r.stop(t, "sub")
+			if tc.start {
+				require.Empty(t, out)
+			} else {
+				require.Contains(t, out, "handoff checks deferred")
+			}
+			require.NoFileExists(t, old)
+			require.FileExists(t, recent)
+			require.DirExists(t, stuck)
+		})
 	}
 }

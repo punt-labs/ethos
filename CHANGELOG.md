@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sandboxed handoff checks, and ethos's own mission records no longer count as
   its changes. (PL-2756)
 - The same "handoff checks deferred" message is given to an agent once, not at
-  every stop. (PL-2756)
+  every stop, until the named worktree's content changes. Records of it are
+  deleted after seven days. (PL-2756)
 
 ## [6.0.0] - 2026-12-29
 

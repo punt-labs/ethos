@@ -218,8 +218,38 @@ func saveBaseline(ctx context.Context, checkout, sessionID, agentID string, save
 	if err == nil {
 		err = os.WriteFile(path+".json", data, 0o600)
 	}
+	if err == nil {
+		pruneHandoffSaid(ctx, filepath.Dir(path))
+	}
 	if err != nil {
 		diagnostic.FromContext(ctx).Info("handoff baseline not recorded", "error_type", diagnostic.ErrorType(err))
+	}
+}
+
+// handoffSaidAge is how long a session agent's handoff record is kept.
+const handoffSaidAge = 7 * 24 * time.Hour
+
+// pruneHandoffSaid deletes the records in dir that are past their age. A
+// record it cannot delete stays for a later write; losing one only repeats a
+// message or runs a gate.
+func pruneHandoffSaid(ctx context.Context, dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		diagnostic.FromContext(ctx).Info("handoff records not pruned", "error_type", diagnostic.ErrorType(err))
+		return
+	}
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err == nil && time.Since(info.ModTime()) < handoffSaidAge {
+			continue
+		}
+		if err == nil {
+			err = os.Remove(filepath.Join(dir, entry.Name()))
+		}
+		// Another stop may have deleted it first.
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			diagnostic.FromContext(ctx).Info("handoff record not pruned", "error_type", diagnostic.ErrorType(err))
+		}
 	}
 }
 

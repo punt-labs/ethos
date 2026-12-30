@@ -371,10 +371,12 @@ record.
 The record does not see ignored files, changes outside the repository, or a
 change to a sandboxed check's system and runtime inputs.
 
-A deferral (the gate could not run) is said once per session and agent; the
-same message is not repeated at later stops. A failure from a check that ran
-is reported every time. The record of what was said is kept under
-`.punt-labs/local/ethos/handoff-said/`.
+A deferral (the gate could not run) is said once per session and agent for the
+same content of the worktree it names: a stop with no change since says
+nothing, and a further edit or commit there is reported again. A failure from a
+check that ran is reported every time. The record of what was said is kept
+under `.punt-labs/local/ethos/handoff-said/`. Writing there deletes records
+older than seven days; one that cannot be deleted never stops the hook.
 
 A blocking failure or broken policy returns
 `{"decision":"block","reason":...}` with exit zero. On `stop_hook_active`

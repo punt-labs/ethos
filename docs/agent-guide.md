@@ -117,7 +117,8 @@ Sometimes ethos cannot run a handoff check at all, for example when the host
 refuses to build the sandbox. The stop then reports "handoff checks deferred"
 with the command to run by hand. `on_unavailable` says what that report does.
 It is separate from `on_fail`, which covers a check that ran and failed.
-The same report is given to an agent once, not at every stop.
+The same report is given to an agent once, not at every stop. It is given
+again after the agent edits or commits in the named worktree.
 
 | `on_unavailable` | A deferred check |
 |------------------|------------------|

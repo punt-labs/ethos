@@ -95,15 +95,25 @@ var errHandoffXcodeUntrusted = errors.New("xcode developer dir untrusted in darw
 type saidDeferralsKey struct{}
 
 // withSaidDeferrals makes runHandoffGate report each deferral only once to
-// this session's agent. The record is machine-local.
+// this session's agent for the same content of the worktree it names. The
+// record is machine-local.
 func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) context.Context {
 	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
 	if err != nil {
 		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
 		return ctx
 	}
-	return context.WithValue(ctx, saidDeferralsKey{}, func(message string) bool {
-		sum := sha256.Sum256([]byte(message))
+	return context.WithValue(ctx, saidDeferralsKey{}, func(worktree, message string) bool {
+		// Without the worktree's content a new edit cannot be told from the
+		// old one, so the deferral is said and not remembered.
+		bounded, cancel := context.WithTimeout(ctx, handoffStateLimit)
+		defer cancel()
+		state, err := checkoutStateBudgeted(worktree, &gateHashBudget{ctx: bounded, remaining: gateBytes, exclude: ownRecords})
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+			return true
+		}
+		sum := sha256.Sum256([]byte(message + "\x00" + state))
 		line := hex.EncodeToString(sum[:]) + "\n"
 		said, err := os.ReadFile(path)
 		if err == nil && strings.Contains(string(said), line) {
@@ -122,15 +132,17 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 		if err != nil {
 			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
 		}
+		pruneHandoffSaid(ctx, filepath.Dir(path))
 		return true
 	})
 }
 
-// firstDeferral reports whether message has not yet been said. Callers
-// without a record, such as a direct RunStageChecks, hear it every time.
-func firstDeferral(ctx context.Context, message string) bool {
-	said, ok := ctx.Value(saidDeferralsKey{}).(func(string) bool)
-	return !ok || said(message)
+// firstDeferral reports whether message has not yet been said about this
+// content of worktree. Callers without a record, such as a direct
+// RunStageChecks, hear it every time.
+func firstDeferral(ctx context.Context, worktree, message string) bool {
+	said, ok := ctx.Value(saidDeferralsKey{}).(func(string, string) bool)
+	return !ok || said(worktree, message)
 }
 
 func runHandoffGate(ctx context.Context, root, agent string, files []string, check checkset.Check, policy []checkset.Check) StageFeedback {
@@ -184,12 +196,12 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 		case mode == "skip":
 			return StageFeedback{}
 		case mode == "advise", len(noticeOnly) > 0 && noticeOnly[0]:
-			if !firstDeferral(ctx, message) {
+			if !firstDeferral(ctx, manualRoot, message) {
 				return StageFeedback{}
 			}
 			return StageFeedback{Advisory: message}
 		}
-		if !firstDeferral(ctx, message) {
+		if !firstDeferral(ctx, manualRoot, message) {
 			return StageFeedback{}
 		}
 		f := feedback(message)
