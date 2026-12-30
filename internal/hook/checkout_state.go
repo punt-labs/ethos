@@ -427,25 +427,48 @@ func addChangedTrees(files map[string][]string, checkout string, trees map[strin
 		if root != store {
 			dirty, err := stageFiles(root, "handoff")
 			if err != nil {
-				return err
+				return fmt.Errorf("worktree %s: %w", root, err)
 			}
 			paths = append(paths, dirty...)
 		}
 		if base != "" {
-			out, err := gitenv.Output(root, "git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base+"...HEAD")
+			committed, err := committedPaths(root, base, "HEAD")
 			if err != nil {
-				return fmt.Errorf("git diff since %s: %w", base, err)
+				return fmt.Errorf("worktree %s: %w", root, err)
 			}
-			for _, file := range strings.Split(string(out), "\x00") {
-				if file != "" {
-					paths = append(paths, file)
-				}
-			}
+			paths = append(paths, committed...)
 		}
 		slices.Sort(paths)
 		files[root] = slices.Compact(paths)
 	}
 	return nil
+}
+
+// committedPaths lists what tip's history changed since it left base. With
+// no common commit, such as an orphan branch or an all-zero base, it lists
+// everything tip holds; an unborn tip holds nothing.
+func committedPaths(root, base, tip string) ([]string, error) {
+	if _, err := gitenv.Output(root, "git", "rev-parse", "--verify", "-q", tip+"^{commit}"); err != nil {
+		return nil, nil
+	}
+	from, err := gitenv.Output(root, "git", "merge-base", base, tip)
+	if err != nil {
+		from, err = gitenv.Output(root, "git", "hash-object", "-t", "tree", "--stdin")
+		if err != nil {
+			return nil, fmt.Errorf("git hash-object: %w", err)
+		}
+	}
+	since := strings.TrimSpace(string(from))
+	out, err := gitenv.Output(root, "git", "diff", "--name-only", "-z", "--diff-filter=ACMR", since, tip)
+	if err != nil {
+		return nil, fmt.Errorf("git diff %s %s: %w", since, tip, err)
+	}
+	return nulFields(out), nil
+}
+
+// nulFields splits git's NUL-terminated output.
+func nulFields(out []byte) []string {
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
 }
 
 func sessionAuditEntries(checkout, sessionID string) ([]auditEntry, error) {

@@ -126,3 +126,48 @@ func TestHandoffLogsUnreadableRecords(t *testing.T) {
 	startedParticipant(ctx, r.ss, "no-such-session", "sub")
 	require.Contains(t, log.String(), "handoff start record not read")
 }
+
+// commitFile writes, stages and commits one file in dir.
+func commitFile(t *testing.T, dir, name string) {
+	t.Helper()
+	writeFile(t, filepath.Join(dir, name), "package n\n")
+	stageGit(t, dir, "add", name)
+	commitAll(t, dir, "add "+name)
+}
+
+// Histories that git cannot compare with three dots are compared anyway.
+func TestHandoffUnrelatedHistory(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before, act func(t *testing.T, r handoffRepo)
+		want        string
+	}{
+		"no merge base": {act: func(t *testing.T, r handoffRepo) {
+			stageGit(t, r.linked, "checkout", "-q", "--orphan", "pages")
+			commitFile(t, r.linked, "new.go")
+		}, want: "wt-linked"},
+		"unborn HEAD": {act: func(t *testing.T, r handoffRepo) {
+			stageGit(t, r.linked, "checkout", "-q", "--orphan", "pages")
+			writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+		}, want: "wt-linked"},
+		"all-zero base": {
+			before: func(t *testing.T, r handoffRepo) { stageGit(t, r.root, "checkout", "-q", "--orphan", "unborn") },
+			act: func(t *testing.T, r handoffRepo) {
+				dir := filepath.Join(t.TempDir(), "wt-new")
+				stageGit(t, r.root, "worktree", "add", "-q", "-b", "new", dir, "linked")
+				commitFile(t, dir, "new.go")
+			}, want: "wt-new",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			if tc.before != nil {
+				tc.before(t, r)
+			}
+			r.start(t, "sub")
+			tc.act(t, r)
+			got := r.stop(t, "sub")
+			require.NotContains(t, got, "handoff files:")
+			require.Contains(t, got, tc.want)
+		})
+	}
+}
