@@ -1,0 +1,43 @@
+results:
+    - mission: m-2026-12-30-058
+      round: 1
+      created_at: "2026-12-30T23:30:27Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: cmd/ethos/handoff_approval_darwin_test.go
+          added: 33
+          removed: 0
+        - path: cmd/ethos/handoff_prehydrate_linux_test.go
+          added: 3
+          removed: 0
+        - path: cmd/ethos/handoff_snapshot_darwin_test.go
+          added: 8
+          removed: 1
+        - path: cmd/ethos/handoff_subprocess_linux_test.go
+          added: 38
+          removed: 5
+        - path: docs/agent-guide.md
+          added: 4
+          removed: 0
+        - path: docs/design-agent-checks.md
+          added: 2
+          removed: 1
+        - path: internal/hook/handoff_gate.go
+          added: 8
+          removed: 2
+        - path: internal/hook/handoff_unavailable_test.go
+          added: 22
+          removed: 0
+      evidence:
+        - name: TestHandoffDeferralRepeatsWhenItStartsToBlock failed on 5ff67d29 source, passes in be8dabfa
+          status: pass
+        - name: go test -race -p 2 ./internal/hook ./cmd/ethos at be8dabfa
+          status: pass
+        - name: go vet and GOOS=darwin go vet on cmd/ethos and internal/hook
+          status: pass
+        - name: 'two Linux tests: the no-start-record notice is gone up to the sandbox skip'
+          status: pass
+        - name: 'six CI tests past the sandbox, golangci-lint, make check, markdownlint: not run by the worker'
+          status: skip
