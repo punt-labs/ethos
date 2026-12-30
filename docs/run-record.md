@@ -116,8 +116,8 @@ shown. A `-` means the history does not say.
 `ethos mission publish <mission>...` copies the record of each published
 mission's run with it, stages it and lists it in the manifest. It names each
 run that has no record, in text and in JSON (`runs_without_record`). It also
-names the missions of those runs that the publication does not hold,
-replacements included (`missions_not_carried`).
+names the missions of those runs that neither the publication nor its base
+holds, replacements included (`missions_not_carried`).
 `provenance verify` refuses a commit that holds the record of a listed
 mission's run when the manifest does not list it.
 

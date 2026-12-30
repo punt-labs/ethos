@@ -233,3 +233,23 @@ func TestVerifyCommitChecksTheListedRunRecord(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `decoding run "run-1"`)
 }
+
+// A mission the base already holds is not missing.
+func TestPublicationDoesNotNameWhatTheBaseHolds(t *testing.T) {
+	p, _ := repositoryTest(t)
+	r := p.Repository
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	contract := []byte("mission_id: m-2026-04-07-098\npipeline: run-1\n")
+	writeTest(t, r.Root, ".punt-labs/ethos/missions/m-2026-04-07-098/contract.yaml", contract)
+	gitTest(t, r, "add", ".punt-labs/ethos/missions")
+	gitTest(t, r, "commit", "-m", "an earlier publication")
+	base := gitTest(t, r, "rev-parse", "HEAD")
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	writeTest(t, storeRoot, ".punt-labs/ethos/missions/m-2026-04-07-099/contract.yaml",
+		[]byte("mission_id: m-2026-04-07-099\npipeline: run-1\n"))
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{"m-2026-04-07-099"}}}, receipt.NotCarried)
+}

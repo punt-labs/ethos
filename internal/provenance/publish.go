@@ -34,7 +34,7 @@ type Receipt struct {
 	// to publish.
 	RunsWithoutRecord []string `json:"runs_without_record,omitempty"`
 	// NotCarried are the missions of the selected missions' runs, replacements
-	// included, that this publication does not hold.
+	// included, that neither this publication nor its base holds.
 	NotCarried []RunMissions `json:"missions_not_carried,omitempty"`
 	// Unread are missions whose contracts could not be read, so they may be
 	// missions of those runs too.
@@ -189,7 +189,7 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	if err != nil {
 		return receipt, err
 	}
-	if receipt.NotCarried, receipt.Unread, err = p.notCarried(snapshot); err != nil {
+	if receipt.NotCarried, receipt.Unread, err = p.notCarried(ctx, baseSHA, snapshot); err != nil {
 		return receipt, err
 	}
 	files := map[string][]byte{}
@@ -449,8 +449,8 @@ func (p Publisher) withRunRecords(records []mission.PublicationRecord) (out []mi
 }
 
 // notCarried names, for each run of the selected missions, those of its
-// missions that are not selected.
-func (p Publisher) notCarried(snapshot mission.PublicationSnapshot) (out []RunMissions, unread []string, err error) {
+// missions that are neither selected nor committed at base.
+func (p Publisher) notCarried(ctx context.Context, base string, snapshot mission.PublicationSnapshot) (out []RunMissions, unread []string, err error) {
 	runs, err := pipelines(snapshot.Records)
 	if err != nil {
 		return nil, nil, err
@@ -462,9 +462,21 @@ func (p Publisher) notCarried(snapshot mission.PublicationSnapshot) (out []RunMi
 			return nil, nil, err
 		}
 		unread = bad
-		ids = slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(snapshot.Missions, id) })
-		if len(ids) > 0 {
-			out = append(out, RunMissions{Run: run, Missions: ids})
+		var absent []string
+		for _, id := range ids {
+			if slices.Contains(snapshot.Missions, id) {
+				continue
+			}
+			held, err := p.Repository.missionPaths(ctx, base, missionPrefix(id)+"contract.yaml")
+			if err != nil {
+				return nil, nil, fmt.Errorf("reading the base %s for mission %s: %w", base, id, err)
+			}
+			if len(held) == 0 {
+				absent = append(absent, id)
+			}
+		}
+		if len(absent) > 0 {
+			out = append(out, RunMissions{Run: run, Missions: absent})
 		}
 	}
 	return out, unread, nil
