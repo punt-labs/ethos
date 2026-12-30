@@ -63,7 +63,7 @@ func subagentStartState(input map[string]any) string {
 type handoffRecord struct {
 	// Policy hashes the agent's handoff checks and their ignored inputs.
 	Policy string `json:"policy"`
-	// Refs maps each branch to its commit.
+	// Refs maps each branch, and the stash, to its commit.
 	Refs  map[string]string       `json:"refs"`
 	Trees map[string]worktreeSeen `json:"trees"`
 	// Failed says why a worktree could not be fingerprinted.
@@ -134,7 +134,7 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 	budget := func() *gateHashBudget {
 		return &gateHashBudget{ctx: ctx, remaining: gateBytes, exclude: ownRecords}
 	}
-	refs, err := fingerprintGit(checkout, budget(), "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
+	refs, err := fingerprintGit(checkout, budget(), "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/stash")
 	if err != nil {
 		return nil, fmt.Errorf("git for-each-ref: %w", err)
 	}
@@ -526,7 +526,7 @@ func knownCommits(record handoffRecord) map[string]bool {
 	return known
 }
 
-// unheldCommits reports the branches that gained commits no worktree holds,
+// unheldCommits reports the branches and stash that gained commits no worktree holds,
 // such as those made before switching back or removing a worktree, and the
 // paths the commits changed.
 func unheldCommits(checkout string, before, now handoffRecord) (branches, paths []string, err error) {
@@ -546,7 +546,7 @@ func unheldCommits(checkout string, before, now handoffRecord) (branches, paths 
 			return nil, nil, fmt.Errorf("%s: %w", name, err)
 		}
 		if len(committed) != 0 {
-			branches = append(branches, name)
+			branches = append(branches, strings.TrimPrefix(name, "refs/heads/"))
 			paths = append(paths, committed...)
 		}
 	}

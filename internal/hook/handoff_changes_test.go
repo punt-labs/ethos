@@ -250,3 +250,38 @@ func TestHandoffDeletedFile(t *testing.T) {
 	commitAll(t, r.linked, "delete")
 	require.Contains(t, r.stop(t, "sub"), "wt-linked")
 }
+
+// An agent's own changes are reported wherever it left them.
+func TestHandoffOwnChanges(t *testing.T) {
+	for name, tc := range map[string]struct {
+		act  func(t *testing.T, r handoffRepo)
+		want string
+	}{
+		"uncommitted in the main checkout": {act: func(t *testing.T, r handoffRepo) {
+			writeFile(t, filepath.Join(r.root, "new.go"), "package n\n")
+		}, want: "make check"},
+		"commit, then switch back": {act: func(t *testing.T, r handoffRepo) {
+			stageGit(t, r.linked, "checkout", "-q", "-b", "side")
+			commitFile(t, r.linked, "new.go")
+			stageGit(t, r.linked, "checkout", "-q", "linked")
+		}, want: "no worktree holds, on side."},
+		"removed worktree": {act: func(t *testing.T, r handoffRepo) {
+			dir := filepath.Join(t.TempDir(), "wt-gone")
+			stageGit(t, r.root, "worktree", "add", "-q", "-b", "gone", dir)
+			commitFile(t, dir, "new.go")
+			stageGit(t, r.root, "worktree", "remove", dir)
+		}, want: "no worktree holds, on gone."},
+		"stash": {act: func(t *testing.T, r handoffRepo) {
+			writeFile(t, filepath.Join(r.linked, "old.go"), "package changed\n")
+			stageGit(t, r.linked, "-c", "user.name=T", "-c", "user.email=t@t", "stash", "-q")
+		}, want: "no worktree holds, on refs/stash."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, handoffGoFiles)
+			commitFile(t, r.linked, "old.go")
+			r.start(t, "sub")
+			tc.act(t, r)
+			require.Contains(t, r.stop(t, "sub"), tc.want)
+		})
+	}
+}
