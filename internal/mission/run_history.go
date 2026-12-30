@@ -137,7 +137,7 @@ func (s *Store) carried(c historyCommit, report func(string)) []string {
 // history returns the commits git log selects with args, newest first, without
 // those that change only Ethos records.
 func (s *Store) history(args ...string) ([]historyCommit, error) {
-	full := append([]string{"-c", "core.quotePath=false", "log", "--no-renames", "--name-only",
+	full := append([]string{"-c", "core.quotePath=false", "log", "--no-renames", "--no-show-signature", "--name-only",
 		"--diff-merges=first-parent", "--format=%x01%H%x02%P%x02%B%x02"}, args...)
 	out, err := gitenv.Output(s.checkoutRoot, "git", append(full, "--")...)
 	if err != nil {

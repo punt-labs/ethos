@@ -2,6 +2,7 @@ package mission
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -190,4 +191,27 @@ func TestRunHistory_ShallowClone(t *testing.T) {
 	st, err := l.s.WithCheckoutRoot(dst).RunStatus("run-1")
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(st.Problems, "\n"), "this repository is shallow")
+}
+
+// With log.showSignature on, git prints each check into the log.
+func TestRunHistory_ShowSignature(t *testing.T) {
+	l := newLanded(t)
+	key := filepath.Join(t.TempDir(), "key")
+	out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).CombinedOutput()
+	require.NoError(t, err, string(out))
+	l.git(t, "config", "gpg.format", "ssh")
+	l.git(t, "config", "user.signingkey", key+".pub")
+	// The work is signed: git prints its check above the entry, which is the
+	// end of the newer commit's list of files.
+	writeRunFile(t, filepath.Join(l.repo, "a.go"), "package a")
+	l.git(t, "add", "a.go")
+	l.git(t, "commit", "-q", "-S", "-m", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+	work := l.git(t, "rev-parse", "HEAD")
+	l.commit(t, ".punt-labs/ethos/provenance/x.yaml", "x")
+	l.git(t, "commit", "-q", "--amend", "-m", "chore: records (#30)\n\nMission: "+l.a.MissionID)
+	l.git(t, "config", "log.showSignature", "true")
+
+	stage, problems := l.status(t)
+	assert.Equal(t, work, stage.MergeCommit)
+	assert.Empty(t, problems)
 }
