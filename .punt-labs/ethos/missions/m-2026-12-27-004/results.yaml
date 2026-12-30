@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-27-004
+      round: 1
+      created_at: "2026-12-27T05:52:38Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/review-workflow.md
+          added: 197
+          removed: 0
+      evidence:
+        - name: ethos mission publish/provenance message/provenance verify --help read; flags and args match the doc
+          status: pass
+        - name: 'Source checked: verify output text (cmd/ethos/provenance.go:85), refusal text (internal/provenance/provenance.go:600), manifest dir (provenance.go:26)'
+          status: pass
+        - name: 'Proposed mission-ID lookup run: git log origin/main..HEAD --format=%(trailers:key=Mission,valueonly) printed m-2026-12-27-001'
+          status: pass
+        - name: 'Doc verdict FAIL: 5 blocking (mission IDs, head SHA, merge SHA plus failure path, exempt-PR merge path, undefined ''changes code''), 8 minor'
+          status: fail
+      open_questions:
+        - B4/B5 replacement text must match the trailer placement and scope rule PL-2624's provenance check actually enforces
+      prose: |
+        Review delivered at .tmp/review-workflow.md in the merge-steps worktree.
+        The review task passed; the reviewed section fails. Commands and step
+        order are correct against the binary. A newcomer stalls on undefined
+        SHAs, on finding mission IDs, and on what an exempt PR does. Each
+        finding carries the line and a proposed replacement. markdownlint was
+        not run and no live merge was performed.

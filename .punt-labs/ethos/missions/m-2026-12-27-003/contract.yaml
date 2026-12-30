@@ -1,0 +1,31 @@
+mission_id: m-2026-12-27-003
+status: closed
+type: design
+created_at: "2026-12-27T05:50:04Z"
+updated_at: "2026-12-27T05:51:00Z"
+closed_at: "2026-12-27T05:51:00Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-27T05:50:04Z"
+    hash: 4f19e7af8f9ecc8b31e4795d2db5b96c849831ddf97772ed2319d6eacef57590
+inputs:
+    ticket: PL-2623
+write_set:
+    - docs/workflow.md
+success_criteria:
+    - covers problem, chosen approach, concrete examples
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Write or update documentation for workflow
+
+    Read first: docs/workflow.md, docs/example/07-pr-and-merge.md, .punt-labs/ethos/CLAUDE.md (Storage and sharing), cmd/ethos/mission_publish.go and cmd/ethos/provenance.go help text. Add a merge section to docs/workflow.md: publish the mission records (ethos mission publish <id>...; stage missions.jsonl first, because publish reads the git index), squash with ethos provenance message <head> as the body, then fetch and run ethos provenance verify <mergeSHA>. Mention that CI runs ethos provenance check (PL-2624) and the Ethos-Provenance-Exempt: <reason> trailer for a trivial chore with no mission. Say what to do when publish refuses (duplicate summary rows, PL-2519). Plain English, sentences under 30 words, no history or meta-commentary. First commit within 30 minutes. markdownlint must pass.
+pipeline: docs-2026-12-27-e16023
