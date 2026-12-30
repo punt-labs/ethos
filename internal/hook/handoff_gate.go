@@ -92,6 +92,53 @@ type handoffSystemInput struct {
 
 var errHandoffXcodeUntrusted = errors.New("xcode developer dir untrusted in darwin snapshot")
 
+type saidDeferralsKey struct{}
+
+// withSaidDeferrals makes runHandoffGate report each deferral only once to
+// this session's agent. The record is machine-local.
+func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) context.Context {
+	store, err := resolve.StoreOf(checkout)
+	if err != nil || store == "" {
+		return ctx
+	}
+	loc, err := (resolve.Located{Checkout: checkout, Store: store}).Layout()
+	if err != nil {
+		return ctx
+	}
+	dir := filepath.Join(loc.LocalRoot(), "handoff-said")
+	name := sha256.Sum256([]byte(sessionID + "\x00" + agentID))
+	path := filepath.Join(dir, hex.EncodeToString(name[:]))
+	return context.WithValue(ctx, saidDeferralsKey{}, func(message string) bool {
+		sum := sha256.Sum256([]byte(message))
+		line := hex.EncodeToString(sum[:]) + "\n"
+		said, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(said), line) {
+			return false
+		}
+		// An unrecorded deferral is only repeated, so a failure here is
+		// logged and the message is still said.
+		err = layout.EnsureLocalDir(loc, dir)
+		if err == nil {
+			var f *os.File
+			if f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				_, err = f.WriteString(line)
+				err = errors.Join(err, f.Close())
+			}
+		}
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+		}
+		return true
+	})
+}
+
+// firstDeferral reports whether message has not yet been said. Callers
+// without a record, such as a direct RunStageChecks, hear it every time.
+func firstDeferral(ctx context.Context, message string) bool {
+	said, ok := ctx.Value(saidDeferralsKey{}).(func(string) bool)
+	return !ok || said(message)
+}
+
 func runHandoffGate(ctx context.Context, root, agent string, files []string, check checkset.Check, policy []checkset.Check) StageFeedback {
 	manualRoot := root
 	manualCheck := check
@@ -143,7 +190,13 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 		case mode == "skip":
 			return StageFeedback{}
 		case mode == "advise", len(noticeOnly) > 0 && noticeOnly[0]:
+			if !firstDeferral(ctx, message) {
+				return StageFeedback{}
+			}
 			return StageFeedback{Advisory: message}
+		}
+		if !firstDeferral(ctx, message) {
+			return StageFeedback{}
 		}
 		f := feedback(message)
 		if mode == "block" {

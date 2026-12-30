@@ -5,6 +5,7 @@ package hook
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -44,5 +45,23 @@ func TestHandoffOnUnavailable(t *testing.T) {
 				require.Contains(t, got.Advisory, tc.advise)
 			}
 		})
+	}
+}
+
+func TestHandoffDeferralSaidOncePerAgent(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	// No start record: every stop reaches the gate.
+	require.Contains(t, r.stop(t, "sub"), "handoff checks deferred (full-gate)")
+	require.Empty(t, r.stop(t, "sub"))
+	require.Contains(t, r.stop(t, "other"), "handoff checks deferred (full-gate)")
+
+	// A different deferral is news.
+	checkPolicy(t, r.root, "project", strings.Replace(sidecarGate, "full-gate", "lint-gate", 1))
+	require.Contains(t, r.stop(t, "sub"), "handoff checks deferred (lint-gate)")
+
+	// A broken policy is not a deferral, and blocks every time.
+	writeFile(t, filepath.Join(r.root, ".punt-labs/ethos.yaml"), "checks: absent\n")
+	for range 2 {
+		require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
 	}
 }

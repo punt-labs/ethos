@@ -59,6 +59,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	if changes.ReadOnly {
 		return nil
 	}
+	ctx = withSaidDeferrals(ctx, checkout, sessionID, agentID)
 	var notes []string
 	var renameNotes []string
 	feedback := runStageRootChecks(ctx, checkout, agent, "handoff", func() (map[string][]string, error) {
