@@ -169,3 +169,13 @@ func TestRunHistory_SourceUnderTheRecordTree(t *testing.T) {
 	stage, _ := l.status(t)
 	assert.Equal(t, work, stage.MergeCommit)
 }
+
+// One early-dated commit must not hide the history below it.
+func TestRunHistory_EarlyDatedTip(t *testing.T) {
+	l := newLanded(t)
+	work := l.commit(t, "a.go", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+	t.Setenv("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z")
+	l.commit(t, "b.go", "chore: unrelated, dated early")
+	stage, _ := l.status(t)
+	assert.Equal(t, work, stage.MergeCommit)
+}

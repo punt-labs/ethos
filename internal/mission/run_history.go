@@ -45,6 +45,10 @@ func (c historyCommit) recordsOnly() bool {
 	})
 }
 
+// --first-parent visits one commit for each landing, so what a merge brought
+// is read once, by carried. --since-as-filter needs git 2.37; an older git
+// refuses it, which addMerges reports.
+
 // addMerges fills each passed stage's merge commit and pull request from the
 // first-parent history of the default branch, and returns what it could not
 // read. A commit carries a mission when its message, or that of a commit it
@@ -68,7 +72,7 @@ func (s *Store) addMerges(st *RunStatus) []string {
 	if ref == "" {
 		return problems
 	}
-	commits, err := s.history("--first-parent", "--since="+st.CreatedAt, ref)
+	commits, err := s.history("--first-parent", "--since-as-filter="+st.CreatedAt, ref)
 	if err != nil {
 		return append(problems, unknown+err.Error())
 	}
