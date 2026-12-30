@@ -155,6 +155,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The OpenTelemetry libraries are updated to 1.48.0, which fixes three
+  moderate security advisories in their network exporters. Ethos records usage
+  on the local machine only and sets up no network exporter.
 - A session's mission no longer follows it into a repository that holds no
   contract for that mission. Commits there get no `Mission` or `Delegation`
   trailer. Audit lines there name no mission. `ethos mission create` there no
