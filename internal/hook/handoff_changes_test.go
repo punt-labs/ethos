@@ -5,6 +5,7 @@ package hook
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -170,4 +171,82 @@ func TestHandoffUnrelatedHistory(t *testing.T) {
 			require.Contains(t, got, tc.want)
 		})
 	}
+}
+
+// peerWrites logs a Write of each file by the agent "peer". The lines are
+// written directly: the audit sink redacts a path under a home that is not
+// HOME, as a test's temporary one may be.
+func peerWrites(t *testing.T, r handoffRepo, files ...string) {
+	t.Helper()
+	var log bytes.Buffer
+	for _, file := range files {
+		require.NoError(t, json.NewEncoder(&log).Encode(auditEntry{Tool: "Write", AgentID: "peer", Session: "wt", Ts: time.Now().UTC().Format(time.RFC3339Nano), ToolInput: map[string]any{"file_path": file}, PathFormat: auditPathFormat}))
+	}
+	dir := filepath.Join(r.root, ".punt-labs/ethos/sessions/2026-12-30-wt")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	writeFile(t, filepath.Join(dir, "audit.jsonl"), log.String())
+}
+
+// A read-only agent is not gated on what others did meanwhile.
+func TestHandoffReadOnlyBesideOthers(t *testing.T) {
+	for name, act := range map[string]func(*testing.T, handoffRepo){
+		"peer writes": func(t *testing.T, r handoffRepo) {
+			file := filepath.Join(r.linked, "new.go")
+			writeFile(t, file, "package n\n")
+			peerWrites(t, r, file)
+		},
+		"peer writes and commits": func(t *testing.T, r handoffRepo) {
+			commitFile(t, r.linked, "new.go")
+			peerWrites(t, r, filepath.Join(r.linked, "new.go"))
+		},
+		"clean worktree appears": func(t *testing.T, r handoffRepo) {
+			stageGit(t, r.root, "worktree", "add", "-q", "--detach", filepath.Join(t.TempDir(), "coverage-base"), "HEAD")
+		},
+		"unborn worktree appears": func(t *testing.T, r handoffRepo) {
+			dir := filepath.Join(t.TempDir(), "wt-unborn")
+			stageGit(t, r.root, "worktree", "add", "-q", "--detach", dir, "HEAD")
+			stageGit(t, dir, "checkout", "-q", "--orphan", "unborn")
+			stageGit(t, dir, "rm", "-rqf", ".")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newHandoffRepo(t, sidecarGate)
+			r.start(t, "reader")
+			act(t, r)
+			require.Empty(t, r.stop(t, "reader"))
+		})
+	}
+	t.Run("clean worktree vanishes", func(t *testing.T) {
+		r := newHandoffRepo(t, sidecarGate)
+		r.start(t, "reader")
+		stageGit(t, r.root, "worktree", "remove", r.linked)
+		require.Empty(t, r.stop(t, "reader"))
+	})
+}
+
+// The peer whose calls made a change answers for it, and a change with no
+// known author is reported to every agent it may belong to.
+func TestHandoffChangesByAuthor(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "peer")
+	r.start(t, "reader")
+	file := filepath.Join(r.linked, "new.go")
+	writeFile(t, file, "package n\n")
+	peerWrites(t, r, file)
+	require.Empty(t, r.stop(t, "reader"))
+	require.Contains(t, r.stop(t, "peer"), "wt-linked")
+
+	r.start(t, "second")
+	writeFile(t, filepath.Join(r.linked, "bash.go"), "package n\n")
+	require.Contains(t, r.stop(t, "second"), "wt-linked")
+}
+
+// A committed deletion applies a files pattern.
+func TestHandoffDeletedFile(t *testing.T) {
+	r := newHandoffRepo(t, handoffGoFiles)
+	commitFile(t, r.linked, "old.go")
+	r.start(t, "sub")
+	stageGit(t, r.linked, "rm", "-q", "old.go")
+	commitAll(t, r.linked, "delete")
+	require.Contains(t, r.stop(t, "sub"), "wt-linked")
 }

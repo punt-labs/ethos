@@ -68,6 +68,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	}
 	stopped := time.Now().UTC().Format(time.RFC3339Nano)
 	ctx = withSaidDeferrals(ctx, checkout, sessionID, agentID)
+	ctx = context.WithValue(ctx, deletedPathsKey{}, changes.Deleted)
 	var notes []string
 	var renameNotes []string
 	feedback := runStageRootChecks(ctx, checkout, agent, "handoff", func() (map[string][]string, error) {
@@ -79,7 +80,8 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		if err != nil {
 			return nil, err
 		}
-		return files, addChangedTrees(files, checkout, changes.Trees)
+		addChangedTrees(files, checkout, changes.Trees)
+		return files, nil
 	})
 	if len(notes)+len(renameNotes) != 0 && handoffPolicySelected(checkout, agent) {
 		if len(renameNotes) != 0 {
@@ -88,6 +90,11 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		if len(notes) != 0 {
 			feedback.Advisory = strings.TrimSpace(strings.Join(append(notes, feedback.Advisory), "\n"))
 		}
+	}
+	if len(changes.Unheld) != 0 && handoffPolicySelected(checkout, agent) {
+		note := "ethos: handoff found new commits that no worktree holds, on " + strings.Join(changes.Unheld, ", ") +
+			". Checks do not read them."
+		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
 	}
 	if changes.Unavailable != "" && handoffPolicySelected(checkout, agent) {
 		note := "ethos: handoff could not compare the repository with this agent's start (" + changes.Unavailable +

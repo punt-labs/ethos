@@ -20,6 +20,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/layout"
+	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/resolve"
 	"github.com/punt-labs/ethos/v4/internal/session"
 )
@@ -62,17 +63,22 @@ func subagentStartState(input map[string]any) string {
 type handoffRecord struct {
 	// Policy hashes the agent's handoff checks and their ignored inputs.
 	Policy string `json:"policy"`
-	// Refs hashes the branches, which outlive a removed worktree.
-	Refs  string                  `json:"refs"`
+	// Refs maps each branch to its commit.
+	Refs  map[string]string       `json:"refs"`
 	Trees map[string]worktreeSeen `json:"trees"`
 	// Failed says why a worktree could not be fingerprinted.
 	Failed map[string]string `json:"failed,omitempty"`
+	// Owed marks a record kept for a blocked stop that had no start record:
+	// the session checkout is still to be answered for.
+	Owed bool `json:"owed,omitempty"`
 }
 
-// worktreeSeen is one worktree's content fingerprint and commit.
+// worktreeSeen is one worktree's commit and uncommitted files.
 type worktreeSeen struct {
-	State string `json:"state"`
-	Head  string `json:"head,omitempty"`
+	// Head is empty when the worktree has no commit yet.
+	Head string `json:"head,omitempty"`
+	// Dirty digests each changed, untracked or status-hidden path.
+	Dirty map[string]string `json:"dirty,omitempty"`
 }
 
 // ownRecords are what ethos writes while a read-only agent reports: they are
@@ -124,7 +130,7 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 		policy = append(append(policy, 0), proof...)
 	}
 	sum := sha256.Sum256(policy)
-	record := &handoffRecord{Policy: hex.EncodeToString(sum[:]), Trees: map[string]worktreeSeen{}}
+	record := &handoffRecord{Policy: hex.EncodeToString(sum[:]), Refs: map[string]string{}, Trees: map[string]worktreeSeen{}}
 	budget := func() *gateHashBudget {
 		return &gateHashBudget{ctx: ctx, remaining: gateBytes, exclude: ownRecords}
 	}
@@ -132,8 +138,11 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 	if err != nil {
 		return nil, fmt.Errorf("git for-each-ref: %w", err)
 	}
-	refSum := sha256.Sum256(refs)
-	record.Refs = hex.EncodeToString(refSum[:])
+	for _, line := range strings.Split(string(refs), "\n") {
+		if name, oid, ok := strings.Cut(line, " "); ok {
+			record.Refs[name] = oid
+		}
+	}
 	list, err := fingerprintGit(checkout, budget(), "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, fmt.Errorf("git worktree list: %w", err)
@@ -148,7 +157,9 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 			case "worktree":
 				root = value
 			case "HEAD":
-				head = value
+				if strings.Trim(value, "0") != "" {
+					head = value
+				}
 			case "bare", "prunable":
 				skip = true
 			}
@@ -160,15 +171,16 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 		if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		state, err := checkoutStateBudgeted(root, budget())
-		if err != nil {
+		files := budget()
+		files.paths = map[string]string{}
+		if _, err := checkoutStateBudgeted(root, files); err != nil {
 			if record.Failed == nil {
 				record.Failed = map[string]string{}
 			}
 			record.Failed[root] = err.Error()
 			continue
 		}
-		record.Trees[root] = worktreeSeen{State: state, Head: head}
+		record.Trees[root] = worktreeSeen{Head: head, Dirty: files.paths}
 	}
 	return record, nil
 }
@@ -290,24 +302,29 @@ func startedParticipant(ctx context.Context, ss *session.Store, sessionID, agent
 type handoffChanges struct {
 	// ReadOnly means the agent provably changed nothing.
 	ReadOnly bool
-	// Trees maps each changed worktree to the commit its work started from.
-	Trees map[string]string
+	// Trees maps each changed worktree to its changed paths.
+	Trees map[string][]string
 	// Now is the state this stop saw, or "" when it could not be recorded.
 	Now string
 	// Owed stands in for a missing start record when the stop is blocked:
-	// it is Now with the session checkout still unseen.
+	// it is Now with the session checkout still to be answered for.
 	Owed string
 	// Unavailable is why the comparison with the start could not be made.
 	Unavailable string
+	// Unheld names the branches whose new commits no worktree holds.
+	Unheld []string
+	// Deleted holds the changed paths that are gone, as absolute paths.
+	Deleted map[string]bool
 }
 
-// stopChanges compares the repository with the agent's start record. The
-// stop is read-only when no audited Write/Edit call is its own or
-// unattributed since it joined, and no worktree, branch or handoff policy
-// changed. Bash edits change a worktree's fingerprint. Changes made by others
-// meanwhile are reported too. When the comparison cannot be made, Unavailable
-// says why and the gate runs; the state seen now is still returned, so a
-// later stop can compare with it.
+// stopChanges compares the repository with the agent's start record. A path
+// changed when its uncommitted state differs or a commit brought it; a path
+// another agent wrote with Write or Edit meanwhile is left to that agent. The
+// stop is read-only when nothing else changed, no audited Write/Edit call is
+// its own or unattributed since it joined, and the handoff policy is the
+// same. When the comparison cannot be made, Unavailable says why and the gate
+// runs; the state seen now is still returned, so a later stop can compare
+// with it.
 // After an earlier stop, resumed limits the agent's audited calls to those
 // made since that stop.
 func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant, resumed bool) handoffChanges {
@@ -347,8 +364,7 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	changes.Now = string(data)
 	if unusable {
 		owed := *now
-		owed.Trees = maps.Clone(now.Trees)
-		owed.Trees[checkout] = worktreeSeen{Head: now.Trees[checkout].Head}
+		owed.Owed = true
 		if data, merr := json.Marshal(owed); merr == nil {
 			changes.Owed = string(data)
 		}
@@ -367,17 +383,17 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 		changes.Unavailable = fmt.Sprintf("cannot read %d worktree(s), first %s: %s", len(failed), root, failed[root])
 		logger.Info("handoff read-only check unavailable", "reason", "worktree", "cause", editRedact(changes.Unavailable))
 	}
-	changes.Trees = map[string]string{}
-	for root, seen := range now.Trees {
-		old, known := before.Trees[root]
-		if known && old.State == seen.State {
-			continue
-		}
-		if !known {
-			// A new worktree's work is measured from where the session started.
-			old = before.Trees[checkout]
-		}
-		changes.Trees[root] = old.Head
+	var unheld []string
+	if changes.Trees, err = changedPaths(before, *now); err == nil {
+		changes.Unheld, unheld, err = unheldCommits(checkout, before, *now)
+	}
+	if err != nil {
+		return unavailable("cannot compare the repository", err)
+	}
+	if len(unheld) != 0 {
+		paths := append(changes.Trees[checkout], unheld...)
+		slices.Sort(paths)
+		changes.Trees[checkout] = slices.Compact(paths)
 	}
 	joined, err := time.Parse(time.RFC3339Nano, start.Joined)
 	if err != nil {
@@ -387,88 +403,194 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	if err != nil {
 		return unavailable("cannot read the audit log", err)
 	}
+	wrote := false
+	others := map[string]bool{}
 	for _, entry := range entries {
 		if !mutatingTools[entry.Tool] {
 			continue
 		}
 		if entry.AgentID == start.AgentID && !resumed {
-			return changes
-		}
-		if entry.AgentID != "" && entry.AgentID != start.AgentID {
+			wrote = true
 			continue
 		}
 		ts, err := time.Parse(time.RFC3339Nano, entry.Ts)
-		if err != nil || !ts.Before(joined) {
-			return changes
+		since := err != nil || !ts.Before(joined)
+		switch {
+		case !since:
+		case entry.AgentID == "" || entry.AgentID == start.AgentID:
+			wrote = true
+		default:
+			if path := auditedPath(checkout, entry); path != "" {
+				others[path] = true
+			}
 		}
 	}
-	changes.ReadOnly = changes.Unavailable == "" && len(changes.Trees) == 0 && len(now.Trees) == len(before.Trees) &&
-		now.Policy == before.Policy && now.Refs == before.Refs
+	for root, paths := range changes.Trees {
+		paths = slices.DeleteFunc(paths, func(path string) bool { return others[filepath.Join(root, path)] })
+		if len(paths) == 0 {
+			delete(changes.Trees, root)
+			continue
+		}
+		changes.Trees[root] = paths
+	}
+	if _, listed := changes.Trees[checkout]; !listed {
+		changes.Unheld = nil
+	}
+	changes.Deleted = map[string]bool{}
+	for root, paths := range changes.Trees {
+		for _, path := range paths {
+			path = filepath.Join(root, path)
+			if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+				changes.Deleted[path] = true
+			}
+		}
+	}
+	if before.Owed {
+		changes.Trees[checkout] = changes.Trees[checkout]
+	}
+	changes.ReadOnly = !wrote && changes.Unavailable == "" && len(changes.Trees) == 0 && now.Policy == before.Policy
 	return changes
 }
 
-// addChangedTrees adds to files each worktree that changed, with its dirty
-// and newly committed paths, and drops an unchanged session checkout that is
-// listed only by default. The main checkout's dirty files are often others'
-// work, so only its commits are added.
-func addChangedTrees(files map[string][]string, checkout string, trees map[string]string) error {
-	if len(trees) == 0 {
-		return nil
+// auditedPath is the physical path an audited call wrote, or "" when the
+// entry does not say.
+func auditedPath(checkout string, entry auditEntry) string {
+	file, _ := entry.ToolInput["file_path"].(string)
+	if file == "" || file == redactedPath {
+		return ""
 	}
-	store, err := resolve.StoreOf(checkout)
+	file, err := mission.ExpandPath(file, checkout)
 	if err != nil {
-		return err
+		return ""
 	}
-	if _, changed := trees[checkout]; !changed && len(files[checkout]) == 0 {
-		delete(files, checkout)
+	_, physical, err := postEditRoot(checkout, file)
+	if err != nil {
+		return ""
 	}
-	for root, base := range trees {
-		paths := files[root]
-		if root != store {
-			dirty, err := stageFiles(root, "handoff")
-			if err != nil {
-				return fmt.Errorf("worktree %s: %w", root, err)
+	return physical
+}
+
+// changedPaths lists, for each worktree now present, the paths whose
+// uncommitted state differs from before and those its commits changed. A
+// worktree that appears or vanishes clean, at a commit already on a branch,
+// holds no change.
+func changedPaths(before, now handoffRecord) (map[string][]string, error) {
+	known := knownCommits(before)
+	trees := map[string][]string{}
+	for root, seen := range now.Trees {
+		old, had := before.Trees[root]
+		var paths []string
+		for path, digest := range seen.Dirty {
+			if old.Dirty[path] != digest {
+				paths = append(paths, path)
 			}
-			paths = append(paths, dirty...)
 		}
-		if base != "" {
-			committed, err := committedPaths(root, base, "HEAD")
+		for path := range old.Dirty {
+			if _, dirty := seen.Dirty[path]; !dirty {
+				paths = append(paths, path)
+			}
+		}
+		if had && old.Head != seen.Head && old.Head != "" && seen.Head != "" {
+			out, err := gitenv.Output(root, "git", "diff", "--name-only", "-z", "--no-renames", old.Head, seen.Head)
 			if err != nil {
-				return fmt.Errorf("worktree %s: %w", root, err)
+				return nil, fmt.Errorf("worktree %s: git diff %s %s: %w", root, old.Head, seen.Head, err)
+			}
+			paths = append(paths, nulFields(out)...)
+		}
+		if seen.Head != "" && !known[seen.Head] {
+			committed, err := newCommitPaths(root, []string{seen.Head}, slices.Collect(maps.Keys(known)))
+			if err != nil {
+				return nil, fmt.Errorf("worktree %s: %w", root, err)
 			}
 			paths = append(paths, committed...)
 		}
-		slices.Sort(paths)
-		files[root] = slices.Compact(paths)
-	}
-	return nil
-}
-
-// committedPaths lists what tip's history changed since it left base. With
-// no common commit, such as an orphan branch or an all-zero base, it lists
-// everything tip holds; an unborn tip holds nothing.
-func committedPaths(root, base, tip string) ([]string, error) {
-	if _, err := gitenv.Output(root, "git", "rev-parse", "--verify", "-q", tip+"^{commit}"); err != nil {
-		return nil, nil
-	}
-	from, err := gitenv.Output(root, "git", "merge-base", base, tip)
-	if err != nil {
-		from, err = gitenv.Output(root, "git", "hash-object", "-t", "tree", "--stdin")
-		if err != nil {
-			return nil, fmt.Errorf("git hash-object: %w", err)
+		if len(paths) != 0 {
+			slices.Sort(paths)
+			trees[root] = slices.Compact(paths)
 		}
 	}
-	since := strings.TrimSpace(string(from))
-	out, err := gitenv.Output(root, "git", "diff", "--name-only", "-z", "--diff-filter=ACMR", since, tip)
+	return trees, nil
+}
+
+// knownCommits is every commit a record names.
+func knownCommits(record handoffRecord) map[string]bool {
+	known := map[string]bool{}
+	for _, oid := range record.Refs {
+		known[oid] = true
+	}
+	for _, seen := range record.Trees {
+		if seen.Head != "" {
+			known[seen.Head] = true
+		}
+	}
+	return known
+}
+
+// unheldCommits reports the branches that gained commits no worktree holds,
+// such as those made before switching back or removing a worktree, and the
+// paths the commits changed.
+func unheldCommits(checkout string, before, now handoffRecord) (branches, paths []string, err error) {
+	known := knownCommits(before)
+	others := slices.Collect(maps.Keys(known))
+	for _, seen := range now.Trees {
+		if seen.Head != "" {
+			others = append(others, seen.Head)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(now.Refs)) {
+		if known[now.Refs[name]] {
+			continue
+		}
+		committed, err := newCommitPaths(checkout, []string{now.Refs[name]}, others)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if len(committed) != 0 {
+			branches = append(branches, name)
+			paths = append(paths, committed...)
+		}
+	}
+	return branches, paths, nil
+}
+
+// newCommitPaths lists the paths changed by commits reachable from tips and
+// from none of known.
+func newCommitPaths(root string, tips, known []string) ([]string, error) {
+	args := []string{"log", "--format=", "--name-only", "-z", "--no-renames", "--diff-merges=first-parent", "--ignore-missing"}
+	args = append(append(append(args, tips...), "--not"), known...)
+	out, err := gitenv.Output(root, "git", args...)
 	if err != nil {
-		return nil, fmt.Errorf("git diff %s %s: %w", since, tip, err)
+		return nil, fmt.Errorf("git log: %w", err)
 	}
 	return nulFields(out), nil
 }
 
-// nulFields splits git's NUL-terminated output.
+// nulFields splits git's NUL-terminated output, dropping the newlines it puts
+// between commits.
 func nulFields(out []byte) []string {
-	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
+	var fields []string
+	for _, field := range strings.Split(string(out), "\x00") {
+		if field = strings.TrimLeft(field, "\n"); field != "" {
+			fields = append(fields, field)
+		}
+	}
+	return fields
+}
+
+// addChangedTrees adds each worktree's changed paths to files, and drops an
+// unchanged session checkout that is listed only by default.
+func addChangedTrees(files map[string][]string, checkout string, trees map[string][]string) {
+	if len(trees) == 0 {
+		return
+	}
+	if _, changed := trees[checkout]; !changed && len(files[checkout]) == 0 {
+		delete(files, checkout)
+	}
+	for root, paths := range trees {
+		paths = append(files[root], paths...)
+		slices.Sort(paths)
+		files[root] = slices.Compact(paths)
+	}
 }
 
 func sessionAuditEntries(checkout, sessionID string) ([]auditEntry, error) {
@@ -502,6 +624,8 @@ type gateHashBudget struct {
 	remaining int64
 	// exclude adds pathspecs to the fingerprint's own exclusions.
 	exclude []string
+	// paths, when not nil, receives a digest of each path status reports.
+	paths map[string]string
 }
 
 func (b *gateHashBudget) Write(p []byte) (int, error) {
@@ -556,6 +680,12 @@ func checkoutStateBudgeted(checkout string, budget *gateHashBudget) (string, err
 		defer func() { budget.dst = old }()
 		writer = budget
 	}
+	// A nested repository is fingerprinted as one path of this one.
+	var paths map[string]string
+	if budget != nil {
+		paths, budget.paths = budget.paths, nil
+		defer func() { budget.paths = paths }()
+	}
 	fmt.Fprintf(writer, "%s\x00", checkout)
 	records := strings.Split(string(out), "\x00")
 	for i := 0; i < len(records); i++ {
@@ -577,6 +707,9 @@ func checkoutStateBudgeted(checkout string, budget *gateHashBudget) (string, err
 				return "", fmt.Errorf("git status: rename without source %q", record)
 			}
 			fmt.Fprintf(writer, "%s\x00", records[i])
+			if paths != nil {
+				paths[records[i]] = "renamed"
+			}
 		case 'u':
 			path = statusPath(record, 11)
 		case '?':
@@ -587,11 +720,11 @@ func checkoutStateBudgeted(checkout string, budget *gateHashBudget) (string, err
 		if path == "" {
 			return "", fmt.Errorf("git status: malformed record %q", record)
 		}
-		if err := hashWorktreePath(writer, filepath.Join(checkout, filepath.FromSlash(path)), budget); err != nil {
+		if err := hashListed(writer, paths, record, checkout, path, budget); err != nil {
 			return "", err
 		}
 	}
-	if err := hashHiddenPaths(writer, checkout, budget); err != nil {
+	if err := hashHiddenPaths(writer, checkout, budget, paths); err != nil {
 		return "", err
 	}
 	if budget != nil && (budget.remaining < 0 || budget.ctx.Err() != nil) {
@@ -602,7 +735,7 @@ func checkoutStateBudgeted(checkout string, budget *gateHashBudget) (string, err
 
 // hashHiddenPaths hashes tracked files marked assume-unchanged or
 // skip-worktree, whose edits git status does not report.
-func hashHiddenPaths(h io.Writer, checkout string, budget *gateHashBudget) error {
+func hashHiddenPaths(h io.Writer, checkout string, budget *gateHashBudget, paths map[string]string) error {
 	out, err := fingerprintGit(checkout, budget, "--no-optional-locks", "ls-files", "-v", "-z",
 		"--", ":(top)", ":(top,exclude).punt-labs/local", ":(top,exclude).punt-labs/ethos/sessions")
 	if err != nil {
@@ -617,11 +750,28 @@ func hashHiddenPaths(h io.Writer, checkout string, budget *gateHashBudget) error
 			continue
 		}
 		path := record[2:]
-		fmt.Fprintf(h, "hidden %c %s\x00", tag, path)
-		if err := hashWorktreePath(h, filepath.Join(checkout, filepath.FromSlash(path)), budget); err != nil {
+		listed := fmt.Sprintf("hidden %c %s", tag, path)
+		fmt.Fprintf(h, "%s\x00", listed)
+		if err := hashListed(h, paths, listed, checkout, path, budget); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// hashListed hashes the content of a path git listed into h and, when paths
+// is not nil, records the path's own digest of listing and content.
+func hashListed(h io.Writer, paths map[string]string, listing, checkout, path string, budget *gateHashBudget) error {
+	full := filepath.Join(checkout, filepath.FromSlash(path))
+	if paths == nil {
+		return hashWorktreePath(h, full, budget)
+	}
+	one := sha256.New()
+	fmt.Fprintf(one, "%s\x00", listing)
+	if err := hashWorktreePath(io.MultiWriter(h, one), full, budget); err != nil {
+		return err
+	}
+	paths[path] = hex.EncodeToString(one.Sum(nil))
 	return nil
 }
 

@@ -94,6 +94,9 @@ var errHandoffXcodeUntrusted = errors.New("xcode developer dir untrusted in darw
 
 type saidDeferralsKey struct{}
 
+// deletedPathsKey carries the absolute paths a handoff found deleted.
+type deletedPathsKey struct{}
+
 // withSaidDeferrals makes runHandoffGate report each deferral only once to
 // this session's agent for the same content of the worktree it names. The
 // record is machine-local.
@@ -165,6 +168,19 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 	plan := stageInvocationsAt(gateRoot, files, check, true)
 	if len(plan) == 0 {
 		return StageFeedback{}
+	}
+	// A deleted path selects the check but cannot be its argument. When the
+	// check applies only through deletions, it runs on the whole project.
+	deleted, _ := ctx.Value(deletedPathsKey{}).(map[string]bool)
+	files = slices.DeleteFunc(slices.Clone(files), func(file string) bool {
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(root, file)
+		}
+		return deleted[file]
+	})
+	if plan = stageInvocationsAt(gateRoot, files, check, true); len(plan) == 0 {
+		check.Files.All, manualCheck.Files.All = true, true
+		plan = stageInvocationsAt(gateRoot, files, check, true)
 	}
 	start := time.Now()
 	mode := checkset.IsolationSnapshot
