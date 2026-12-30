@@ -892,3 +892,86 @@ func TestCheckRun_ReadsTheBranch(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reading the branch")
 }
+
+// A passed mission decides its stage, though a replacement of an earlier one
+// is still open; and any open mission of the chain, not only the last, holds
+// the stage open.
+func TestStore_RunStatusAcrossAChain(t *testing.T) {
+	const old, next = "m-2026-04-07-004", "m-2026-04-07-005"
+	for name, tc := range map[string]struct {
+		first, last string // how the two replacements of the stage end
+		want        string
+		mission     string
+	}{
+		"passed beats open":        {first: "pass", last: "open", want: RunPassed, mission: old},
+		"open before an ended":     {first: "open", last: "abandon", want: RunOpen, mission: old},
+		"escalated is not dropped": {first: "abandon", last: "escalate", want: RunFailed, mission: next},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, _ := startedRun(t, s, RunInput{})
+			abandon(t, s, a)
+			for i, step := range []struct{ id, end string }{{old, tc.first}, {next, tc.last}} {
+				c := runContract(step.id, "run-1", a.MissionID)
+				c.CreatedAt = time.Now().Add(time.Duration(i+1) * time.Hour).UTC().Format(time.RFC3339)
+				c.UpdatedAt = c.CreatedAt
+				c.WriteSet = []string{step.id}
+				require.NoError(t, s.Create(c))
+				switch step.end {
+				case "pass":
+					finish(t, s, c, VerdictPass, StatusClosed)
+				case "abandon":
+					abandon(t, s, c)
+				case "escalate":
+					finish(t, s, c, VerdictEscalate, StatusEscalated)
+				}
+			}
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, st.Stages[0].State)
+			assert.Equal(t, tc.mission, st.Stages[0].Mission)
+		})
+	}
+}
+
+func TestStore_RunStatusShowsTheCurrentRoundsVerdict(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	require.NoError(t, s.AppendResult(a.MissionID, resultFor(a, VerdictFail)))
+	require.NoError(t, s.AppendReflection(a.MissionID, reflectionFor(a.MissionID, 1, RecommendationContinue)))
+	_, err := s.AdvanceRound(a.MissionID, "claude")
+	require.NoError(t, err)
+	a, err = s.Load(a.MissionID)
+	require.NoError(t, err)
+	finish(t, s, a, VerdictPass, StatusClosed)
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, VerdictPass, st.Stages[0].Verdict)
+}
+
+func TestStore_RunStatusReportsAnUnreadableMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	startedRun(t, s, RunInput{})
+	other := runMission(t, s, "m-2026-04-07-004", "other", "")
+	writeRunFile(t, s.pathSetFor(other.MissionID, s.writeLayer()).contract, "mission_id: [")
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), "could not be read and were not searched for replacements: "+other.MissionID)
+}
+
+// The record's own content is checked before a mission exists.
+func TestStartRun_ChecksTheRecordsContentFirst(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	p, contracts := expandedTwoStage(t)
+	p.Name = "wip-home-bob-src"
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+	require.Error(t, err)
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+}

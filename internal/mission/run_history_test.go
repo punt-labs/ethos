@@ -121,3 +121,43 @@ func TestRunHistory_UnreadableGit(t *testing.T) {
 		})
 	}
 }
+
+func TestRunHistory_NewestCommitWins(t *testing.T) {
+	l := newLanded(t)
+	l.commit(t, "a.go", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+	newest := l.commit(t, "b.go", "fix: b (#14)\n\nMission: "+l.a.MissionID)
+
+	stage, _ := l.status(t)
+	assert.Equal(t, newest, stage.MergeCommit)
+	assert.Equal(t, 14, stage.PullRequest)
+}
+
+// A commit dated before the run started cannot have brought its work.
+func TestRunHistory_IgnoresOlderCommits(t *testing.T) {
+	l := newLanded(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z")
+	l.commit(t, "a.go", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+
+	stage, _ := l.status(t)
+	assert.Empty(t, stage.MergeCommit)
+}
+
+// The remote's default branch is read before the local one.
+func TestRunHistory_RemoteBranch(t *testing.T) {
+	for _, ref := range []string{"refs/remotes/origin/main", "refs/remotes/origin/master", "refs/remotes/origin/HEAD"} {
+		t.Run(ref, func(t *testing.T) {
+			l := newLanded(t)
+			base := l.git(t, "rev-parse", "HEAD")
+			merged := l.commit(t, "a.go", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+			l.git(t, "reset", "-q", "--hard", base)
+			if ref == "refs/remotes/origin/HEAD" {
+				l.git(t, "update-ref", "refs/remotes/origin/trunk", merged)
+				l.git(t, "symbolic-ref", ref, "refs/remotes/origin/trunk")
+			} else {
+				l.git(t, "update-ref", ref, merged)
+			}
+			stage, _ := l.status(t)
+			assert.Equal(t, merged, stage.MergeCommit)
+		})
+	}
+}

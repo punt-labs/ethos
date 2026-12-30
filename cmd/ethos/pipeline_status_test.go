@@ -232,3 +232,13 @@ stages:
 	assert.NotContains(t, out, "\nState:     passed")
 	assert.Contains(t, out, `note="line1\nState:     passed"`)
 }
+
+// status prints its problems, on stderr.
+func TestPipelineStatus_PrintsProblems(t *testing.T) {
+	runStart(t)
+	require.NoError(t, os.WriteFile(filepath.Join(".punt-labs", "ethos", "missions.jsonl"),
+		[]byte(`{"id":"m-2026-04-07-009","pipeline":"q-1"}`+"\n"), 0o600))
+	_, stderr, err := execRunCapturingStderr(t, "pipeline", "status", "q-1")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stderr, "ethos: pipeline status: missions.jsonl lists m-2026-04-07-009")
+}

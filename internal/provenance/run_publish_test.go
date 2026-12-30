@@ -4,12 +4,14 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 )
 
@@ -143,4 +145,91 @@ func TestPublicationNamesTheMissionsItDoesNotCarry(t *testing.T) {
 	receipt, err := p.Publish(context.Background(), snapshot, base)
 	require.NoError(t, err)
 	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{"m-2026-04-07-099"}}}, receipt.NotCarried)
+}
+
+// runRecord writes the record of run id in root, in the form ethos stores.
+func runRecord(t *testing.T, root, id, missionID string) []byte {
+	t.Helper()
+	path := ".punt-labs/ethos/runs/" + id + ".yaml"
+	writeTest(t, root, path, yamlTest(t, mission.Run{ID: id, Pipeline: "build", TemplateHash: "abc", CreatedAt: stamp,
+		Leader: "lead", Stages: []mission.RunStage{{Name: "implement", Missions: []string{missionID}}}}))
+	stored, err := mission.PublicationRun(root, id)
+	require.NoError(t, err)
+	writeTest(t, root, path, stored.Data)
+	return stored.Data
+}
+
+// inRunAs puts the contract of mission id in run.
+func inRunAs(t *testing.T, s mission.PublicationSnapshot, id, run string) {
+	t.Helper()
+	for i, record := range s.Records {
+		if record.Path == ".punt-labs/ethos/missions/"+id+"/contract.yaml" {
+			var c mission.Contract
+			require.NoError(t, yaml.Unmarshal(record.Data, &c))
+			c.Pipeline = run
+			s.Records[i].Data = yamlTest(t, c)
+			return
+		}
+	}
+	t.Fatal("no contract for " + id)
+}
+
+func TestPublicationCarriesEveryRunsRecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	runRecord(t, r.Root, "run-1", missionA)
+	runRecord(t, r.Root, "run-2", missionB)
+	snapshot := selectedTest(t)
+	inRunAs(t, snapshot, missionA, "run-1")
+	inRunAs(t, snapshot, missionB, "run-2")
+
+	_, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	staged := gitTest(t, r, "ls-files", ".punt-labs/ethos/runs")
+	assert.Contains(t, staged, "run-1.yaml")
+	assert.Contains(t, staged, "run-2.yaml")
+}
+
+// In a linked worktree the record is in the shared store, not the checkout.
+func TestPublicationReadsTheRecordFromTheSharedStore(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	store := t.TempDir()
+	runRecord(t, store, "run-1", missionA)
+	policy, err := layout.NewRepository(store, r.Root, layout.RecordBlame)
+	require.NoError(t, err)
+	p.Policy = policy
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	_, err = p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Contains(t, gitTest(t, r, "ls-files", runPath), runPath)
+}
+
+// Verification checks a listed record itself, not only the helper.
+func TestVerifyCommitChecksTheListedRunRecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	good := runRecord(t, r.Root, "run-1", missionA)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+
+	bad := []byte("run: run-1\n")
+	manifest, err := os.ReadFile(filepath.Join(r.Root, receipt.Manifest))
+	require.NoError(t, err)
+	writeTest(t, r.Root, runPath, bad)
+	changed := []byte(strings.Replace(string(manifest), Digest(good), Digest(bad), 1))
+	// A manifest is named for its content.
+	name := strings.Replace(receipt.Manifest, Digest(manifest), Digest(changed), 1)
+	require.NotEqual(t, receipt.Manifest, name)
+	writeTest(t, r.Root, name, changed)
+	gitTest(t, r, "add", runPath, name)
+	gitTest(t, r, "commit", "-m", "publish\n\nEthos-Provenance: "+name)
+
+	_, err = r.VerifyCommit(context.Background(), "HEAD")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `decoding run "run-1"`)
 }

@@ -75,3 +75,13 @@ func TestPipelineTool_StatusOfAnAbsentMission(t *testing.T) {
 	assert.Equal(t, "unknown", got.State)
 	assert.Contains(t, strings.Join(got.Problems, "\n"), id)
 }
+
+// A dry run makes the run record's checks too.
+func TestPipelineTool_DryRunChecksTheRun(t *testing.T) {
+	_, c := pipelineFixture(t)
+	args := startArgs(map[string]any{"parent": "nosuch", "dry_run": true})
+	args["method"] = "start"
+	text, isErr := callVia(t, c, "pipeline", args)
+	assert.True(t, isErr, text)
+	assert.Contains(t, text, `parent run: no run "nosuch"`)
+}
