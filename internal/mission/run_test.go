@@ -1039,3 +1039,13 @@ func TestStore_RunStatusOfAnOtherMissionWithoutAResult(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(st.Problems, "\n"), "mission "+o.MissionID+" ended without a result for round 1")
 }
+
+// missions.jsonl lists the run, so "no run" would be wrong.
+func TestStore_LoadRunOfAListedRunNotHere(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	writeRunFile(t, RepoStatePath(s.repoRoot, "missions.jsonl"), `{"id":"m-2026-04-07-004","pipeline":"run-1"}`+"\n")
+
+	_, err := s.LoadRun("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "missions.jsonl lists m-2026-04-07-004 of it, which this copy does not hold")
+}

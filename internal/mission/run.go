@@ -339,6 +339,13 @@ func (s *Store) noRunRecord(id string) error {
 		return fmt.Errorf("run %q has no run record; these mission files could not be read, so it may have missions: %s",
 			id, strings.Join(scan.unread, ", "))
 	}
+	if listed := scan.listed[id]; len(listed) > 0 {
+		return fmt.Errorf("run %q has no run record here; missions.jsonl lists %s of it, which this copy does not hold",
+			id, strings.Join(listed, ", "))
+	}
+	if scan.listedErr != nil {
+		return fmt.Errorf("run %q has no run record, and missions.jsonl was not fully read: %w", id, scan.listedErr)
+	}
 	return fmt.Errorf("no run %q", id)
 }
 
