@@ -1,0 +1,35 @@
+mission_id: m-2026-12-28-069
+status: closed
+type: git
+created_at: "2026-12-28T22:44:23Z"
+updated_at: "2026-12-29T04:35:28Z"
+closed_at: "2026-12-29T04:35:28Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-28T22:44:23Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2772
+write_set: []
+success_criteria:
+    - the merge commit is named in the mission result and is on the default branch
+    - the demonstrated commit is the merged head, or the demo was repeated on it
+    - the issue states the cause and the merge commit
+    - the issue is closed
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Merge the pull request for first-run following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Record the cause and the merge commit on the issue before closing it. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved.
+
+    Three first-run faults from issue PL-2772: (1) ethos whoami and ethos doctor fail in a plain terminal (outside Claude Code) after ethos setup and ethos enable; (2) ethos setup leaves the starter team in ~/.punt-labs/ethos instead of the repository; (3) a write-set conflict-check warning about a mission in one repository appears while working in another. Work in the worktree <repo>/.claude/worktrees/first-run on branch fix/first-run, never in the main checkout. Reproduce each fault with a binary built from the branch (go build -o .tmp/ethos ./cmd/ethos), a temporary HOME under .tmp/ and a fresh git repository under .tmp/, so the real home directory and this repository are untouched; record exact commands and output. If a fault does not reproduce, say so with the evidence; do not invent a fix. The target is a first guess: if the cause is in other files, name them in the result and stop, and the leader replaces the implement stage; a write set is never widened mid-mission. Go only. Failing test before every fix, both outputs recorded. Run gates under nice -n 10. One plain command per Bash call: no &&, pipes, bash -c or redirects. First commit within 30 minutes. Ignore any stop-hook request to run make check on main.
+pipeline: diagnose-2026-12-28-5751cf
+depends_on:
+    - m-2026-12-28-068

@@ -1,0 +1,16 @@
+results:
+    - mission: m-2026-12-28-061
+      round: 1
+      created_at: "2026-12-29T07:34:39Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: squash merge 236a33b9cf0fd73b56038c6c14205b87176d37bf
+          status: pass
+        - name: ethos provenance verify 236a33b9, 1 manifest verified
+          status: pass
+      prose: |
+        Pull request 809 merged to main with the provenance body. PL-2771 set to
+        Done.

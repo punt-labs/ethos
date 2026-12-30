@@ -1,0 +1,18 @@
+results:
+    - mission: m-2026-12-28-034
+      round: 1
+      created_at: "2026-12-28T18:22:03Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: pull request https://github.com/punt-labs/ethos/pull/802 opened from feat/pipeline-cli at 044f06d1
+          status: pass
+        - name: 'gh pr checks 802: every check passed; SonarCloud quality gate OK (5 conditions) read through the sonarqube MCP server'
+          status: pass
+        - name: one Qodo cross-repo finding answered on its thread, dismissed as deferred, thread resolved; rollout step recorded on PL-2735
+          status: pass
+      prose: |
+        Pull request 802 opened with the six mission records. prfaq.pdf was restored
+        to main's copy because mission publish refuses a changed binary file.

@@ -1,0 +1,18 @@
+results:
+    - mission: m-2026-12-28-082
+      round: 1
+      created_at: "2026-12-29T06:56:52Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: pull request 808 opened, CI green at cfc67e28
+          status: pass
+        - name: SonarCloud quality gate OK, 0 new issues
+          status: pass
+        - name: Qodo, two findings fixed in m-2026-12-29-013 and one dismissed as intentional
+          status: pass
+      prose: |
+        Pull request https://github.com/punt-labs/ethos/pull/808. Demo confirmed
+        at 90931865. No inline review threads.

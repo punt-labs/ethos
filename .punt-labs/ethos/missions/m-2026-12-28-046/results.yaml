@@ -1,0 +1,18 @@
+results:
+    - mission: m-2026-12-28-046
+      round: 1
+      created_at: "2026-12-28T22:43:13Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: 'pull request opened: https://github.com/punt-labs/ethos/pull/805'
+          status: pass
+        - name: all CI checks pass on head 1bb493a6 (gh pr checks 805)
+          status: pass
+        - name: SonarCloud quality gate OK for pull request 805
+          status: pass
+        - name: Qodo review complete on 1bb493a6 with 0 findings; 0 review threads
+          status: pass
+      prose: Pushed feat/remove-ui and opened PR 805. Checks, SonarCloud and Qodo passed with no findings and no threads. No file in the write set needed a change at this stage.

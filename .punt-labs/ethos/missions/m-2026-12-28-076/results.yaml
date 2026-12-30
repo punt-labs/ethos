@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-28-076
+      round: 1
+      created_at: "2026-12-29T01:33:12Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: pull request 806 squash-merged as 733998fc14486da4bb9bd1d6e7c13109b310eb9e
+          status: pass
+        - name: ethos provenance verify 733998fc, 1 manifest
+          status: pass
+        - name: CI on head 990bf361, all jobs
+          status: pass
+        - name: SonarCloud gate on the pull request OK before merge
+          status: pass
+      prose: |
+        Merged with the body from ethos provenance message 990bf361, head pinned.
+        The demo confirmed comment names fc620354. Still to record in SonarCloud:
+        the five findings left with no code change (three go:S4036, two
+        pythonsecurity:S8705).

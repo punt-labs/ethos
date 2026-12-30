@@ -1,0 +1,16 @@
+results:
+    - mission: m-2026-12-28-069
+      round: 1
+      created_at: "2026-12-29T04:35:25Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: PR 807 squash-merged as a9ce1916 with the provenance body
+          status: pass
+        - name: ethos provenance verify a9ce1916 reports 1 provenance manifest verified
+          status: pass
+      prose: |
+        Merged with the body from ethos provenance message 4efb0883. After git fetch
+        origin main, ethos provenance verify passed on the merge commit.

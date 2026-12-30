@@ -1,0 +1,57 @@
+mission_id: m-2026-12-28-046
+status: closed
+type: git
+created_at: "2026-12-28T18:53:19Z"
+updated_at: "2026-12-28T22:43:24Z"
+closed_at: "2026-12-28T22:43:24Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-28T18:53:19Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2451
+write_set:
+    - cmd/ethos/ui.go
+    - cmd/ethos/ui_test.go
+    - internal/ui/
+    - cmd/ethos/store_refusal.go
+    - cmd/ethos/logging.go
+    - cmd/ethos/logging_signals_unix.go
+    - cmd/ethos/logging_test.go
+    - internal/diagnostic/
+    - internal/mission/correct.go
+    - internal/mission/correct_test.go
+    - internal/hook/pretooluse_dispatch.go
+    - tests/go-subprocess-tests.txt
+    - tests/e2e/fixtures/ethos-self/
+    - README.md
+    - CHANGELOG.md
+    - DESIGN.md
+    - prfaq.tex
+    - docs/development.md
+    - docs/agent-guide.md
+    - docs/user-guide.md
+    - docs/traceability-use-cases.md
+    - go.mod
+    - go.sum
+    - Makefile
+success_criteria:
+    - the pull request link is in the mission result
+    - checks pass and every review thread is answered and resolved
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass; if it did not, stop. Push the branch for remove-ui and open a pull request. Fix or answer every review finding and failing check in cmd/ethos/ui.go,cmd/ethos/ui_test.go,internal/ui/,cmd/ethos/store_refusal.go,cmd/ethos/logging.go,cmd/ethos/logging_signals_unix.go,cmd/ethos/logging_test.go,internal/diagnostic/,internal/mission/correct.go,internal/mission/correct_test.go,internal/hook/pretooluse_dispatch.go,tests/go-subprocess-tests.txt,tests/e2e/fixtures/ethos-self/,README.md,CHANGELOG.md,DESIGN.md,prfaq.tex,docs/development.md,docs/agent-guide.md,docs/user-guide.md,docs/traceability-use-cases.md,go.mod,go.sum,Makefile, following the repository's review rules. Do not merge.
+
+    Worktree: <repo>/.claude/worktrees/remove-ui, branch feat/remove-ui. Work only there, with absolute paths. Issue PL-2451: remove the ethos ui web dashboard. Delete the ethos ui command (cmd/ethos/ui.go, its tests) and the internal/ui package; remove every reference in code, tests, registries (store_refusal.go, tests/go-subprocess-tests.txt), help text and documents; drop Go module dependencies that only the dashboard used (go mod tidy). No compatibility code, no alias, no deprecation notice: ethos ui becomes an unknown command. Keep beginServerLogging and other helpers only if another command still uses them; delete what is left unused. Do not rewrite CHANGELOG history: add one Removed entry under Unreleased. Write the failing test first: a test that the root command has no ui subcommand, recorded failing before the deletion. One plain command per Bash call. Run make targets under nice -n 10. Run the full nice -n 10 make check before reporting, and report its real result. First commit within 30 minutes.
+pipeline: build-2026-12-28-ead8a0
+depends_on:
+    - m-2026-12-28-045

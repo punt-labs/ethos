@@ -1,0 +1,20 @@
+results:
+    - mission: m-2026-12-29-027
+      round: 1
+      created_at: "2026-12-29T20:47:58Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: merge commit a45a710638037295f0dda405f13e1306795e9ede is on origin/main
+          status: pass
+        - name: ethos provenance verify a45a7106
+          status: pass
+        - name: PL-2774 set to completed
+          status: pass
+      prose: |
+        Squash-merged https://github.com/punt-labs/ethos/pull/812 as
+        a45a710638037295f0dda405f13e1306795e9ede. The demo ran at 7aaa6f3e; the
+        merged head eeb4a2de adds only mission records to it. The leader removes the
+        branch and worktree after this result.
