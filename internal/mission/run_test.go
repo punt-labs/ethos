@@ -385,13 +385,25 @@ func TestStartRun_Refuses(t *testing.T) {
 
 	t.Run("record cannot be written", func(t *testing.T) {
 		s := testStore(t)
-		writeRunFile(t, filepath.Join(s.Root(), "runs"), "not a directory")
+		// The directory is taken after the checks passed.
+		pipelineCheckedHook = func() { writeRunFile(t, filepath.Join(s.Root(), "runs"), "not a directory") }
+		t.Cleanup(func() { pipelineCheckedHook = func() {} })
 		err := start(t, s, RunInput{})
 		require.Error(t, err)
 		ids, listErr := s.List()
 		require.NoError(t, listErr)
 		require.Len(t, ids, 2)
-		assert.Contains(t, err.Error(), "missions "+ids[0]+", "+ids[1]+" were created but the run record was not written")
+		assert.Contains(t, err.Error(), `run "run-1" stopped part way and has no record; stored missions: `+ids[0]+", "+ids[1])
+		assert.Contains(t, err.Error(), "ethos mission abandon")
+	})
+
+	t.Run("the runs directory is a file", func(t *testing.T) {
+		s := testStore(t)
+		writeRunFile(t, filepath.Join(s.Root(), "runs"), "not a directory")
+		require.Error(t, start(t, s, RunInput{}))
+		ids, err := s.List()
+		require.NoError(t, err)
+		assert.Empty(t, ids)
 	})
 
 	t.Run("contracts that do not match the stages", func(t *testing.T) {
@@ -695,4 +707,78 @@ func TestStore_RunStatusNewestByCreation(t *testing.T) {
 	assert.Equal(t, y.MissionID, st.Stages[0].Mission)
 	assert.Equal(t, RunFailed, st.Stages[0].State)
 	assert.Equal(t, []string{a.MissionID, x.MissionID, z.MissionID, y.MissionID}, st.Stages[0].Missions)
+}
+
+// An id whose file name Ethos keeps for another record is refused before any
+// mission is created, on the repository store a real start writes.
+func TestStartRun_RefusesBeforeCreating(t *testing.T) {
+	for _, id := range []string{"contract", "results", "reflections", "record"} {
+		t.Run(id, func(t *testing.T) {
+			s := NewStoreWithRoots(t.TempDir(), t.TempDir())
+			p, contracts := expandedTwoStage(t)
+			for _, c := range contracts {
+				c.Pipeline = id
+			}
+			require.Error(t, CheckRun(s, p, contracts, RunInput{}, time.Now()))
+			_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "choose another --id")
+			ids, err := s.List()
+			require.NoError(t, err)
+			assert.Empty(t, ids)
+		})
+	}
+}
+
+// A record outlives its missions; a new start must not replace it.
+func TestStartRun_KeepsAnExistingRecord(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	startedRun(t, s, RunInput{Vars: map[string]string{"which": "first"}})
+	require.NoError(t, os.RemoveAll(s.missionsDir()))
+	p, contracts := expandedTwoStage(t)
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{Vars: map[string]string{"which": "second"}}, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run id "run-1" already has a run record`)
+	r, err := s.LoadRun("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, "first", r.Vars["which"])
+}
+
+func TestStartRun_LeavesOutABranchItCannotStore(t *testing.T) {
+	repo := t.TempDir()
+	out, err := testhelpers.GitCommand("-C", repo, "init", "-q", "-b", "wip-home-bob-src").CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	s := NewStoreWithRoots(repo, t.TempDir()).WithCheckoutRoot(repo)
+	p, contracts := expandedTwoStage(t)
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	run, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+	require.NoError(t, err)
+	require.Len(t, run.Notes, 1)
+	assert.Contains(t, run.Notes[0], "branch name is left out")
+	r, err := s.LoadRun("run-1")
+	require.NoError(t, err)
+	assert.Empty(t, r.Branch)
+}
+
+// A later stage that cannot be stored leaves the earlier ones, and says so.
+func TestStartRun_StoppedPartWay(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	p, contracts := expandedTwoStage(t)
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	pipelineCheckedHook = func() {
+		c := runContract("m-2026-04-07-099", "other", "")
+		c.WriteSet = []string{contracts[1].WriteSet[0]}
+		require.NoError(t, s.Create(c))
+	}
+	t.Cleanup(func() { pipelineCheckedHook = func() {} })
+	_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run "run-1" stopped part way and has no record; stored missions: `+contracts[0].MissionID+";")
 }

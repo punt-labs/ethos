@@ -47,6 +47,8 @@ type Run struct {
 	ParentRun string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
 	Vars      map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
 	Stages    []RunStage        `yaml:"stages" json:"stages"`
+	// Notes are what the start has to tell its caller. They are not stored.
+	Notes []string `yaml:"-" json:"-"`
 }
 
 // RunStage is one stage of a run and the missions start created for it.
@@ -109,23 +111,52 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 	if err != nil {
 		return nil, err
 	}
-	if r.Branch, err = ms.checkoutBranch(); err != nil {
-		return nil, fmt.Errorf("pipeline start: reading the branch: %w", err)
-	}
-	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+	if err := ms.addBranch(r); err != nil {
 		return nil, err
 	}
+	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+		return nil, ms.stoppedPartWay(r.ID, contracts, err)
+	}
 	// The create path assigns the mission IDs.
-	ids := make([]string, len(contracts))
 	for i, c := range contracts {
-		ids[i] = c.MissionID
 		r.Stages[i].Missions = []string{c.MissionID}
 	}
 	if err := ms.writeRun(r); err != nil {
-		return nil, fmt.Errorf("pipeline start: missions %s were created but the run record was not written: %w",
-			strings.Join(ids, ", "), err)
+		return nil, ms.stoppedPartWay(r.ID, contracts, fmt.Errorf("writing the run record: %w", err))
 	}
 	return r, nil
+}
+
+// addBranch records the checkout's branch in r. A name the record cannot hold
+// is left out, with a note: it must not stop the start.
+func (s *Store) addBranch(r *Run) error {
+	branch, err := s.checkoutBranch()
+	if err != nil {
+		return fmt.Errorf("pipeline start: reading the branch: %w", err)
+	}
+	r.Branch = branch
+	if _, _, _, err := s.encodeRun(r); err != nil {
+		r.Branch = ""
+		r.Notes = append(r.Notes, "the branch name is left out of the run record: "+err.Error())
+	}
+	return nil
+}
+
+// stoppedPartWay adds to cause what a start that stored some missions leaves
+// and what to do about it. With none stored it returns cause.
+func (s *Store) stoppedPartWay(run string, contracts []*Contract, cause error) error {
+	var stored []string
+	for _, c := range contracts {
+		if m, err := s.Load(c.MissionID); err == nil && m.Pipeline == run {
+			stored = append(stored, c.MissionID)
+		}
+	}
+	if len(stored) == 0 {
+		return cause
+	}
+	return fmt.Errorf("pipeline start: run %q stopped part way and has no record; stored missions: %s; "+
+		"abandon each (ethos mission abandon <id> --reason <why>) and start again with another --id: %w",
+		run, strings.Join(stored, ", "), cause)
 }
 
 // checkedRun builds the record from the expanded contracts, one per stage,
@@ -155,12 +186,57 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 		Stages:       make([]RunStage, len(contracts)),
 	}
 	for i := range contracts {
-		r.Stages[i].Name = p.Stages[i].Name
+		// The ID is a stand-in until the mission is created.
+		r.Stages[i] = RunStage{Name: p.Stages[i].Name, Missions: []string{"m-1970-01-01-001"}}
 	}
-	if _, err := RedactedYAML(ms.repoRoot, *r); err != nil {
-		return nil, fmt.Errorf("pipeline start: run record: %w", err)
+	if err := ms.checkRunRecord(r); err != nil {
+		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
 	return r, nil
+}
+
+// checkRunRecord runs what writeRun will run into, before any mission exists:
+// the file name, the destination and the leak guard.
+func (s *Store) checkRunRecord(r *Run) error {
+	dest, _, _, err := s.encodeRun(r)
+	if artifactType(filepath.Base(dest)) != nil {
+		return fmt.Errorf("run id %q: ethos keeps the file name %s for mission records; choose another --id",
+			r.ID, filepath.Base(dest))
+	}
+	if err != nil {
+		return fmt.Errorf("run record: %w", err)
+	}
+	if s.twoTreeStorage && s.repoRoot != "" {
+		if err := validateRepositoryRecordPath(s.repoRoot, dest); err != nil {
+			return fmt.Errorf("run record: %w", err)
+		}
+	}
+	switch _, err := os.Lstat(dest); {
+	case err == nil:
+		_, runs, err := s.stored()
+		if err != nil {
+			return err
+		}
+		if runs[r.ID] {
+			return runIDUsedError(r.ID)
+		}
+		return fmt.Errorf("run id %q already has a run record; choose another --id", r.ID)
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("run record: %w", err)
+	}
+	return nil
+}
+
+// encodeRun returns where r's record goes and the bytes the leak guard lets
+// through, with the notice to say once they are written.
+func (s *Store) encodeRun(r *Run) (dest string, data []byte, say Announcement, err error) {
+	dest = filepath.Join(s.runsDir(), filepath.Base(r.ID)+".yaml")
+	data, say, err = RedactedYAMLNotify(s.repoRoot, *r)
+	if err != nil {
+		return dest, nil, nil, err
+	}
+	data, err = guardWrite(dest, data)
+	return dest, data, say, err
 }
 
 // templateHash identifies the template as loaded, so that a later edit to it
@@ -200,18 +276,20 @@ func (s *Store) writeRun(r *Run) error {
 	if s.policyErr != nil {
 		return s.policyErr
 	}
-	data, err := RedactedYAML(s.repoRoot, *r)
+	dest, data, say, err := s.encodeRun(r)
 	if err != nil {
 		return err
 	}
-	dest := filepath.Join(s.runsDir(), filepath.Base(r.ID)+".yaml")
 	if s.twoTreeStorage && s.repoRoot != "" {
-		return s.writeBytes(dest, data)
+		err = s.writeBytes(dest, data)
+	} else if err = os.MkdirAll(filepath.Dir(dest), 0o700); err == nil {
+		err = writeContractFile(dest, data)
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-		return fmt.Errorf("creating runs directory: %w", err)
+	if err != nil {
+		return err
 	}
-	return writeContractFile(dest, data)
+	say.Say()
+	return nil
 }
 
 // LoadRun reads the record of run id. A run that has missions and no record

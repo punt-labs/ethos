@@ -299,17 +299,23 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	in := mission.RunInput{Vars: vars, Parent: s[7]}
+	var notes []string
 	if dryRun {
 		if err = mission.CheckRun(h.missionStore, p, contracts, in, now); err == nil {
 			err = mission.CheckPipelineMissions(h.missionStore, sources, p, contracts, now)
 		}
 	} else {
-		_, err = mission.StartRun(h.missionStore, sources, p, contracts, in, now)
+		var run *mission.Run
+		if run, err = mission.StartRun(h.missionStore, sources, p, contracts, in, now); err == nil {
+			notes = run.Notes
+		}
 	}
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	return jsonResult(started(p, contracts, dryRun))
+	resp := started(p, contracts, dryRun)
+	resp.Warnings = append(resp.Warnings, notes...)
+	return jsonResult(resp)
 }
 
 func started(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) startResponse {

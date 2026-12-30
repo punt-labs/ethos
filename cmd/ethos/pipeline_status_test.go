@@ -192,3 +192,15 @@ func TestPipelineStatus_ListsMissionsOutsideTheStages(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Regexp(t, `(?m)^Missions outside the stages:\nMISSION\s+STATE\nm-\S+\s+open$`, stdout)
 }
+
+// A record the redactor rewrote says so, as the other writers do.
+func TestPipelineStart_AnnouncesARedactedRecord(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	_, stderr, err := execRunCapturingStderr(t,
+		"pipeline", "start", "quick-test", "--id", "q-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--var", "note=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCD")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stderr, "mission.Run record")
+}

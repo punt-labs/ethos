@@ -339,8 +339,12 @@ func runPipelineStart(name string) error {
 		}
 		return printStartResult(p.Stages, contracts, true)
 	}
-	if _, err := mission.StartRun(ms, sources, p, contracts, in, now); err != nil {
+	run, err := mission.StartRun(ms, sources, p, contracts, in, now)
+	if err != nil {
 		return err
+	}
+	for _, note := range run.Notes {
+		fmt.Fprintf(os.Stderr, "ethos: pipeline start: %s\n", note)
 	}
 	return printStartResult(p.Stages, contracts, false)
 }
