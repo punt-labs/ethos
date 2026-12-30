@@ -29,6 +29,9 @@ type Receipt struct {
 	Copied         []string `json:"copied"`
 	IndexInstalled bool     `json:"index_installed"`
 	Durability     string   `json:"durability"`
+	// RunsWithoutRecord are the runs of selected missions that have no record
+	// to publish.
+	RunsWithoutRecord []string `json:"runs_without_record,omitempty"`
 }
 
 // Publisher has an operation-scoped immutable policy and Git environment. The
@@ -168,7 +171,8 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 		}
 	}
 	m := Manifest{SchemaVersion: 1, BranchHead: head, Base: baseSHA, Missions: append([]string(nil), snapshot.Missions...)}
-	records, err := p.withRunRecords(snapshot.Records)
+	records, missing, err := p.withRunRecords(snapshot.Records)
+	receipt.RunsWithoutRecord = missing
 	if err != nil {
 		return receipt, err
 	}
@@ -406,25 +410,26 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 }
 
 // withRunRecords returns records plus the run record of every pipeline a
-// selected contract belongs to. A run without a record adds nothing.
-func (p Publisher) withRunRecords(records []mission.PublicationRecord) ([]mission.PublicationRecord, error) {
+// selected contract belongs to, and the runs that have none.
+func (p Publisher) withRunRecords(records []mission.PublicationRecord) (out []mission.PublicationRecord, missing []string, err error) {
 	runs, err := pipelines(records)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := append([]mission.PublicationRecord(nil), records...)
+	out = append([]mission.PublicationRecord(nil), records...)
 	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
 	for _, id := range runs {
 		record, err := mission.PublicationRun(storeRoot, id)
 		if errors.Is(err, fs.ErrNotExist) {
+			missing = append(missing, id)
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out = append(out, record)
 	}
-	return out, nil
+	return out, missing, nil
 }
 
 // pipelines returns the pipeline IDs the contracts among records name, sorted.

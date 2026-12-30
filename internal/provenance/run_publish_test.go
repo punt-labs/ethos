@@ -101,3 +101,32 @@ func TestVerifyRuns(t *testing.T) {
 	err = verifyRuns(map[string][]byte{runPath: []byte("run: other\n")}, snapshot.Records)
 	assert.ErrorContains(t, err, `run "run-1"`)
 }
+
+// The receipt names each run whose record there is none of to publish.
+func TestPublicationNamesARunWithoutARecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"run-1"}, receipt.RunsWithoutRecord)
+}
+
+// A commit that holds the record of a listed mission's run must list it: an
+// unlisted record is checked by nothing.
+func TestVerifyRefusesAnUnlistedRunRecord(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	writeTest(t, r.Root, runPath, []byte("run: [damaged\n"))
+	gitTest(t, r, "add", runPath)
+	gitTest(t, r, "commit", "-m", "publish\n\nEthos-Provenance: "+receipt.Manifest)
+
+	_, err = r.VerifyCommit(context.Background(), "HEAD")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "run record omitted from inventory: "+runPath)
+}

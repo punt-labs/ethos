@@ -68,6 +68,11 @@ Ethos makes no remote calls and does not report merge success itself.`,
 				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Manifest: %s\nActual index installed: %t\nIndex crash durability: %s\nCheckout files copied: %d\n", receipt.Manifest, receipt.IndexInstalled, receipt.Durability, len(receipt.Copied)); err != nil {
 					return errors.Join(publishErr, err)
 				}
+				for _, id := range receipt.RunsWithoutRecord {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Run without a record: %s (its missions are published without one)\n", id); err != nil {
+						return errors.Join(publishErr, err)
+					}
+				}
 				for _, path := range receipt.Copied {
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), path); err != nil {
 						return errors.Join(publishErr, err)

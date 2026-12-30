@@ -328,6 +328,9 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 	if err := verifyRuns(runs, snapshot.Records); err != nil {
 		return fmt.Errorf("manifest %s: %w", name, err)
 	}
+	if err := r.verifyRunsListed(ctx, ref, listed, snapshot.Records); err != nil {
+		return fmt.Errorf("manifest %s: %w", name, err)
+	}
 	for _, id := range m.Missions {
 		prefix := missionPrefix(id)
 		paths, err := r.missionPaths(ctx, ref, prefix)
@@ -413,6 +416,26 @@ func verifyRuns(runs map[string][]byte, records []mission.PublicationRecord) err
 		}
 		if _, err := mission.DecodeRun(id, data); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// verifyRunsListed refuses a tree that holds the record of a listed
+// mission's run when the manifest does not list it.
+func (r Repository) verifyRunsListed(ctx context.Context, ref string, listed map[string]bool, records []mission.PublicationRecord) error {
+	ids, err := pipelines(records)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	held, err := r.missionPaths(ctx, ref, mission.RunRecordDir)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		path := mission.RunRecordDir + id + ".yaml"
+		if !listed[path] && slices.Contains(held, path) {
+			return fmt.Errorf("run record omitted from inventory: %s", path)
 		}
 	}
 	return nil
