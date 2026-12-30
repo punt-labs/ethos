@@ -326,6 +326,14 @@ func (s *Store) noRunRecord(id string) error {
 		return fmt.Errorf("run %q has no run record: it was started before ethos wrote them, "+
 			"or its start failed part way; list its missions with: ethos mission list --pipeline %s --status all", id, id)
 	}
+	scan, err := s.scanMissions()
+	if err != nil {
+		return fmt.Errorf("run %q has no run record: %w", id, err)
+	}
+	if len(scan.unread) > 0 {
+		return fmt.Errorf("run %q has no run record; these mission files could not be read, so it may have missions: %s",
+			id, strings.Join(scan.unread, ", "))
+	}
 	return fmt.Errorf("no run %q", id)
 }
 

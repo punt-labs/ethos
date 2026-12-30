@@ -801,3 +801,14 @@ func TestDecodeRun_RequiresWhatStartWrites(t *testing.T) {
 		})
 	}
 }
+
+// With no record and the run's only mission unreadable, "no run" is a guess.
+func TestStore_LoadRunWithAnUnreadableMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	c := runMission(t, s, "m-2026-04-07-001", "run-1", "")
+	writeRunFile(t, s.pathSetFor(c.MissionID, s.writeLayer()).contract, "mission_id: [")
+
+	_, err := s.LoadRun("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "these mission files could not be read, so it may have missions: "+c.MissionID)
+}
