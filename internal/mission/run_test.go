@@ -621,3 +621,53 @@ func TestStore_RunStatusWithoutAResult(t *testing.T) {
 		})
 	}
 }
+
+// A mission dispatched into a run without replaces belongs to no stage. It is
+// listed apart, and the run is not passed while it is open.
+func TestStore_RunStatusOtherMissions(t *testing.T) {
+	const extra = "m-2026-04-07-004"
+	for name, tc := range map[string]struct {
+		end       func(t *testing.T, s *Store, c *Contract)
+		run, want string
+	}{
+		"open":      {func(*testing.T, *Store, *Contract) {}, RunOpen, RunOpen},
+		"passed":    {func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictPass, StatusClosed) }, RunPassed, RunPassed},
+		"failed":    {func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictFail, StatusClosed) }, RunPassed, RunFailed},
+		"abandoned": {func(t *testing.T, s *Store, c *Contract) { abandon(t, s, c) }, RunPassed, RunAbandoned},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, b := startedRun(t, s, RunInput{})
+			finish(t, s, a, VerdictPass, StatusClosed)
+			finish(t, s, b, VerdictPass, StatusClosed)
+			tc.end(t, s, runMission(t, s, extra, "run-1", ""))
+
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.run, st.State)
+			require.Len(t, st.OtherMissions, 1)
+			assert.Equal(t, extra, st.OtherMissions[0].Mission)
+			assert.Equal(t, tc.want, st.OtherMissions[0].State)
+
+			runs, err := s.RunList()
+			require.NoError(t, err)
+			assert.Equal(t, tc.run, runs[0].State)
+		})
+	}
+}
+
+// A replacement whose target is not in this copy cannot be given its stage.
+func TestStore_RunStatusReplacementOfAnAbsentMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	abandon(t, s, a)
+	x := replacement(t, s, "m-2026-04-07-004", a)
+	abandon(t, s, x)
+	y := replacement(t, s, "m-2026-04-07-005", x)
+	removeContract(t, s, x)
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(st.Problems, "\n"),
+		"mission "+y.MissionID+" replaces "+x.MissionID+", which is not in this copy")
+}

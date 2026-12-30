@@ -181,3 +181,14 @@ func TestPipelineList_RunsPrintsProblems(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, stdout, `"problems"`)
 }
+
+func TestPipelineStatus_ListsMissionsOutsideTheStages(t *testing.T) {
+	runStart(t)
+	_, stderr, err := execRun(t, "mission", "dispatch", "--worker", "bwk", "--evaluator", "djb",
+		"--write-set", "extra.txt", "--criteria", "done", "--pipeline", "q-1")
+	require.NoError(t, err, stderr)
+
+	stdout, stderr, err := execRun(t, "pipeline", "status", "q-1")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^Missions outside the stages:\nMISSION\s+STATE\nm-\S+\s+open$`, stdout)
+}

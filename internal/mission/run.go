@@ -64,9 +64,18 @@ type RunInput struct {
 // RunStatus is a run record with the state derived from its missions.
 type RunStatus struct {
 	Run
-	State    string        `json:"state"`
-	Stages   []StageStatus `json:"stages"`
-	Problems []string      `json:"problems,omitempty"`
+	State  string        `json:"state"`
+	Stages []StageStatus `json:"stages"`
+	// OtherMissions are the run's missions that belong to no stage:
+	// dispatched into it without replaces.
+	OtherMissions []OtherMission `json:"other_missions,omitempty"`
+	Problems      []string       `json:"problems,omitempty"`
+}
+
+// OtherMission is a mission of a run that belongs to none of its stages.
+type OtherMission struct {
+	Mission string `json:"mission"`
+	State   string `json:"state"`
 }
 
 // StageStatus is a stage's state and, once it has ended, what it left.
@@ -375,6 +384,7 @@ func (s *Store) RunList() ([]*RunStatus, error) {
 // missionScan is every stored mission, read once.
 type missionScan struct {
 	contracts map[string]*Contract
+	ids       []string // the IDs in contracts, in List order
 	damaged   map[string]error
 	unread    []string // the IDs in damaged, in List order
 	// replacedBy maps a run and a mission to the missions that replace it.
@@ -400,6 +410,7 @@ func (s *Store) scanMissions() (*missionScan, error) {
 			scan.unread = append(scan.unread, id)
 		default:
 			scan.contracts[id] = c
+			scan.ids = append(scan.ids, id)
 			if c.Replaces != "" {
 				key := [2]string{c.Pipeline, c.Replaces}
 				scan.replacedBy[key] = append(scan.replacedBy[key], c)
@@ -430,6 +441,10 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 		}
 	}
 	st.State = runState(st.Stages)
+	if err := s.addOthers(st, scan); err != nil {
+		damaged = append(damaged, err)
+		st.State = RunUnknown
+	}
 	if len(absent) > 0 {
 		st.Problems = append(st.Problems, "these missions are not in this copy: "+strings.Join(absent, ", ")+
 			"; they may not be published or fetched yet")
@@ -439,6 +454,45 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			strings.Join(scan.unread, ", "))
 	}
 	return st, errors.Join(damaged...)
+}
+
+// addOthers lists the run's missions that are in no stage. An open one keeps a
+// run from being passed; an ended one changes nothing.
+func (s *Store) addOthers(st *RunStatus, scan *missionScan) error {
+	staged := map[string]bool{}
+	for _, stage := range st.Stages {
+		for _, id := range stage.Missions {
+			staged[id] = true
+		}
+	}
+	for _, id := range scan.ids {
+		c := scan.contracts[id]
+		if c.Pipeline != st.ID || staged[id] {
+			continue
+		}
+		why, err := s.unpassedState(c)
+		if err != nil {
+			return fmt.Errorf("loading mission %s: %w", id, err)
+		}
+		other := OtherMission{Mission: id, State: RunFailed}
+		switch {
+		case why == "":
+			other.State = RunPassed
+		case c.Status == StatusOpen:
+			other.State = RunOpen
+			if st.State == RunPassed {
+				st.State = RunOpen
+			}
+		case c.Status == StatusAbandoned:
+			other.State = RunAbandoned
+		}
+		st.OtherMissions = append(st.OtherMissions, other)
+		if c.Replaces != "" && scan.contracts[c.Replaces] == nil {
+			st.Problems = append(st.Problems, fmt.Sprintf(
+				"mission %s replaces %s, which is not in this copy, so its stage is not known", id, c.Replaces))
+		}
+	}
+	return nil
 }
 
 // runState: unknown when any stage is; passed when every stage passed; else

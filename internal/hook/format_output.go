@@ -2229,6 +2229,17 @@ func formatPipelineStatus(w io.Writer, result string) error {
 		rows = append(rows, []string{text("name"), text("state"), text("mission"), text("verdict"), pr, commit[:min(12, len(commit))]})
 	}
 	ctx.WriteString(FormatTable([]string{"STAGE", "STATE", "MISSION", "VERDICT", "PR", "MERGE_COMMIT"}, rows))
+	if others, _ := p["other_missions"].([]any); len(others) > 0 {
+		rows = rows[:0]
+		for _, raw := range others {
+			m, _ := raw.(map[string]any)
+			id, _ := m["mission"].(string)
+			st, _ := m["state"].(string)
+			rows = append(rows, []string{id, st})
+		}
+		ctx.WriteString("\n\nMissions outside the stages:\n")
+		ctx.WriteString(FormatTable([]string{"MISSION", "STATE"}, rows))
+	}
 	writeMissionWarnings(&ctx, warnings, "pipeline.status")
 	return emit(w, fmt.Sprintf("Run %s: %s", run, state), ctx.String())
 }

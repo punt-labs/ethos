@@ -165,12 +165,13 @@ func TestFormatPipelineStatus(t *testing.T) {
 		"stages":[
 		{"name":"build","state":"passed","mission":"m-1","verdict":"pass","pull_request":12,"merge_commit":"0123456789abcdef0123456789abcdef01234567"},
 		{"name":"verify","state":"open","mission":"m-2"}],
+		"other_missions":[{"mission":"m-9","state":"abandoned"}],
 		"problems":["one mission file could not be read"]}`)
 	out := r.HookSpecificOutput
 	assert.Equal(t, "Run ship-1: open", out.UpdatedMCPToolOutput)
 	ctx := out.AdditionalContext
 	for _, want := range []string{"pipeline: ship", "ticket: PL-9", "branch: feat/x", "parent_run: top-1",
-		"var: a=1\nvar: b=2", "STAGE", "#12", "0123456789ab", "m-2", "Warnings:\n  - one mission file could not be read"} {
+		"var: a=1\nvar: b=2", "STAGE", "#12", "0123456789ab", "m-2", "Missions outside the stages:", "m-9", "abandoned", "Warnings:\n  - one mission file could not be read"} {
 		assert.Contains(t, ctx, want)
 	}
 	assert.NotContains(t, ctx, "0123456789abc")

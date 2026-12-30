@@ -559,6 +559,16 @@ func runPipelineStatus(id string) error {
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)
 	}
+	if len(st.OtherMissions) > 0 {
+		fmt.Println("\nMissions outside the stages:")
+		fmt.Fprintf(tw, "MISSION\tSTATE\n")
+		for _, m := range st.OtherMissions {
+			fmt.Fprintf(tw, "%s\t%s\n", m.Mission, m.State)
+		}
+		if err := tw.Flush(); err != nil {
+			return fmt.Errorf("pipeline status: %w", err)
+		}
+	}
 	for _, p := range st.Problems {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline status: %s\n", p)
 	}
