@@ -85,8 +85,10 @@ on a damaged mission file that a stage needs. `list --runs` shows that run as
 `unknown` and goes on.
 
 A clone holds only what was published. A stage whose mission is absent reads
-`unknown`. A replacement that was not published cannot be detected, so its
-stage reads as the replaced mission left it.
+`unknown`. A stage that reads `failed` or `abandoned` can have a replacement
+that this copy does not hold. A closed or abandoned replacement shows as a
+problem when `missions.jsonl` here lists it. Otherwise it cannot be detected,
+and the stage reads as the replaced mission left it.
 
 ## What a stage left
 
@@ -97,7 +99,8 @@ history of the default branch (`origin/HEAD`, else `origin/main`,
 `Mission: <id>` line, or an `Ethos-Provenance:` line naming a manifest that
 lists the mission. A merge commit also counts what it merged. A commit that
 changes only `.punt-labs/ethos/` does not count. The newest counting commit
-wins. The pull request number is the `(#N)` that ends the
+wins. Only commits dated at or after the run's start are read. The pull
+request number is the `(#N)` that ends the
 subject, or the number in a `Merge pull request #N` subject.
 
 Ethos asks no remote. Fetch first, or a pull request merged elsewhere is not
@@ -107,7 +110,9 @@ shown. A `-` means the history does not say.
 
 `ethos mission publish <mission>...` copies the record of each published
 mission's run with it, stages it and lists it in the manifest. It names each
-run that has no record, in text and in JSON (`runs_without_record`).
+run that has no record, in text and in JSON (`runs_without_record`). It also
+names the missions of those runs that the publication does not hold,
+replacements included (`missions_not_carried`).
 `provenance verify` refuses a commit that holds the record of a listed
 mission's run when the manifest does not list it.
 

@@ -878,16 +878,19 @@ RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned | rnUnknown
 
 \field{later} orders missions by creation time, and missions created at the
 same instant by ID. $a \mapsto b \in later$ reads ``a is newer than b''.
-\field{newest} picks the newest mission of a set.
+\field{createdAt} is a mission's creation time and \field{idOrder} the place
+of its ID in the order of IDs. \field{newest} picks the newest mission of a
+set.
 
 \begin{axdef}
+createdAt : MISSIONID \fun \nat \\
+idOrder : MISSIONID \inj \nat \\
 later : MISSIONID \rel MISSIONID \\
 newest : \finset_1 MISSIONID \pfun MISSIONID
 \where
-\forall a : MISSIONID @ a \mapsto a \notin later \\
-\forall a, b : MISSIONID | a \neq b @
-  a \mapsto b \in later \iff b \mapsto a \notin later \\
-later \comp later \subseteq later \\
+later = \{ a, b : MISSIONID |
+  createdAt~a > createdAt~b \lor
+  (createdAt~a = createdAt~b \land idOrder~a > idOrder~b) \} \\
 \forall ms : \dom newest @ newest~ms \in ms \land
   (\forall m : ms | m \neq newest~ms @ newest~ms \mapsto m \in later)
 \end{axdef}

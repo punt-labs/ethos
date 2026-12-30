@@ -850,3 +850,45 @@ func TestPrintable(t *testing.T) {
 	assert.Equal(t, "a b", Printable("a b"))
 	assert.Equal(t, `"a\nb\x1b"`, Printable("a\nb\x1b"))
 }
+
+// A closed replacement that was not published leaves a row in missions.jsonl,
+// which is the only sign of it in a clone.
+func TestStore_RunStatusOfAListedMissionNotHere(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	abandon(t, s, a)
+	writeRunFile(t, RepoStatePath(s.repoRoot, "missions.jsonl"),
+		`{"id":"`+a.MissionID+`","pipeline":"run-1"}`+"\n"+
+			`{"id":"m-2026-04-07-009","pipeline":"run-1"}`+"\n"+
+			`{"id":"m-2026-04-07-010","pipeline":"other"}`+"\n")
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	problems := strings.Join(st.Problems, "\n")
+	assert.Contains(t, problems, "missions.jsonl lists m-2026-04-07-009 of this run")
+	assert.NotContains(t, problems, "m-2026-04-07-010")
+}
+
+func TestStore_RunListNamesAFileThatIsNoRun(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	startedRun(t, s, RunInput{})
+	writeRunFile(t, filepath.Join(s.runsDir(), "Not A Run.yaml"), wholeRecord)
+
+	runs, err := s.RunList()
+	require.Len(t, runs, 1)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Not A Run.yaml")
+}
+
+// A dry run reads the branch, so it fails where the start would.
+func TestCheckRun_ReadsTheBranch(t *testing.T) {
+	s := testStore(t).WithCheckoutRoot(t.TempDir())
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(s.checkoutRoot))
+	p, contracts := expandedTwoStage(t)
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	err := CheckRun(s, p, contracts, RunInput{}, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reading the branch")
+}

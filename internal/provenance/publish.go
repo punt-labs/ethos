@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -32,6 +33,18 @@ type Receipt struct {
 	// RunsWithoutRecord are the runs of selected missions that have no record
 	// to publish.
 	RunsWithoutRecord []string `json:"runs_without_record,omitempty"`
+	// NotCarried are the missions of the selected missions' runs, replacements
+	// included, that this publication does not hold.
+	NotCarried []RunMissions `json:"missions_not_carried,omitempty"`
+	// Unread are missions whose contracts could not be read, so they may be
+	// missions of those runs too.
+	Unread []string `json:"missions_unread,omitempty"`
+}
+
+// RunMissions names some missions of one run.
+type RunMissions struct {
+	Run      string   `json:"run"`
+	Missions []string `json:"missions"`
 }
 
 // Publisher has an operation-scoped immutable policy and Git environment. The
@@ -174,6 +187,9 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	records, missing, err := p.withRunRecords(snapshot.Records)
 	receipt.RunsWithoutRecord = missing
 	if err != nil {
+		return receipt, err
+	}
+	if receipt.NotCarried, receipt.Unread, err = p.notCarried(snapshot); err != nil {
 		return receipt, err
 	}
 	files := map[string][]byte{}
@@ -430,6 +446,28 @@ func (p Publisher) withRunRecords(records []mission.PublicationRecord) (out []mi
 		out = append(out, record)
 	}
 	return out, missing, nil
+}
+
+// notCarried names, for each run of the selected missions, those of its
+// missions that are not selected.
+func (p Publisher) notCarried(snapshot mission.PublicationSnapshot) (out []RunMissions, unread []string, err error) {
+	runs, err := pipelines(snapshot.Records)
+	if err != nil {
+		return nil, nil, err
+	}
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	for _, run := range runs {
+		ids, bad, err := mission.RunMissionIDs(storeRoot, run)
+		if err != nil {
+			return nil, nil, err
+		}
+		unread = bad
+		ids = slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(snapshot.Missions, id) })
+		if len(ids) > 0 {
+			out = append(out, RunMissions{Run: run, Missions: ids})
+		}
+	}
+	return out, unread, nil
 }
 
 // pipelines returns the pipeline IDs the contracts among records name, sorted.

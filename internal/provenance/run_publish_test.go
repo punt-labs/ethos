@@ -130,3 +130,17 @@ func TestVerifyRefusesAnUnlistedRunRecord(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "run record omitted from inventory: "+runPath)
 }
+
+// Publishing one mission of a run says which others it leaves behind.
+func TestPublicationNamesTheMissionsItDoesNotCarry(t *testing.T) {
+	p, base := repositoryTest(t)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	writeTest(t, storeRoot, ".punt-labs/ethos/missions/m-2026-04-07-099/contract.yaml",
+		[]byte("mission_id: m-2026-04-07-099\npipeline: run-1\nreplaces: m-2026-04-07-001\n"))
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{"m-2026-04-07-099"}}}, receipt.NotCarried)
+}

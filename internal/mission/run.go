@@ -1,12 +1,15 @@
 package mission
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -111,9 +114,6 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 	if err != nil {
 		return nil, err
 	}
-	if err := ms.addBranch(r); err != nil {
-		return nil, err
-	}
 	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
@@ -188,6 +188,9 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 	for i := range contracts {
 		// The ID is a stand-in until the mission is created.
 		r.Stages[i] = RunStage{Name: p.Stages[i].Name, Missions: []string{"m-1970-01-01-001"}}
+	}
+	if err := ms.addBranch(r); err != nil {
+		return nil, err
 	}
 	if err := ms.checkRunRecord(r); err != nil {
 		return nil, fmt.Errorf("pipeline start: %w", err)
@@ -412,24 +415,33 @@ func PublicationRun(repoRoot, id string) (PublicationRecord, error) {
 
 // ListRuns returns the IDs of the runs that have a record, sorted.
 func (s *Store) ListRuns() ([]string, error) {
+	ids, _, err := s.listRuns()
+	return ids, err
+}
+
+// listRuns also returns the record files whose names are no run ID.
+func (s *Store) listRuns() (ids, stray []string, err error) {
 	if s.policyErr != nil {
-		return nil, s.policyErr
+		return nil, nil, s.policyErr
 	}
 	entries, err := os.ReadDir(s.runsDir())
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("listing runs: %w", err)
+		return nil, nil, fmt.Errorf("listing runs: %w", err)
 	}
-	var ids []string
 	for _, e := range entries {
-		if id, ok := strings.CutSuffix(e.Name(), ".yaml"); ok && PipelineIDValid(id) {
+		switch id, ok := strings.CutSuffix(e.Name(), ".yaml"); {
+		case !ok:
+		case PipelineIDValid(id):
 			ids = append(ids, id)
+		default:
+			stray = append(stray, e.Name())
 		}
 	}
 	sort.Strings(ids)
-	return ids, nil
+	return ids, stray, nil
 }
 
 // RunStatus reads run id and derives its state from its missions. A mission
@@ -465,7 +477,7 @@ func Printable(s string) string {
 // the run's problems. The error names the records that could not be read; the
 // runs returned with it are still good.
 func (s *Store) RunList() ([]*RunStatus, error) {
-	ids, err := s.ListRuns()
+	ids, stray, err := s.listRuns()
 	if err != nil {
 		return nil, err
 	}
@@ -475,6 +487,9 @@ func (s *Store) RunList() ([]*RunStatus, error) {
 	}
 	runs := []*RunStatus{}
 	var failed []error
+	for _, name := range stray {
+		failed = append(failed, fmt.Errorf("run record file %q is not named for a run id, so it is not listed", name))
+	}
 	for _, id := range ids {
 		r, err := s.LoadRun(id)
 		if err != nil {
@@ -494,6 +509,8 @@ func (s *Store) RunList() ([]*RunStatus, error) {
 
 // missionScan is every stored mission, read once.
 type missionScan struct {
+	listed    map[string][]string // by run, from missions.jsonl
+	listedErr error
 	contracts map[string]*Contract
 	ids       []string // the IDs in contracts, in List order
 	damaged   map[string]error
@@ -528,7 +545,55 @@ func (s *Store) scanMissions() (*missionScan, error) {
 			}
 		}
 	}
+	if scan.listed, err = s.listedMissions(); err != nil {
+		scan.listedErr = err
+	}
 	return scan, nil
+}
+
+// listedOnly returns the missions of the run that missions.jsonl names and
+// this copy holds no contract of, other than those a stage already names.
+func listedOnly(st *RunStatus, scan *missionScan) []string {
+	var only []string
+	for _, id := range scan.listed[st.ID] {
+		staged := slices.ContainsFunc(st.Stages, func(s StageStatus) bool { return slices.Contains(s.Missions, id) })
+		if !staged && scan.contracts[id] == nil && scan.damaged[id] == nil && !slices.Contains(only, id) {
+			only = append(only, id)
+		}
+	}
+	slices.Sort(only)
+	return only
+}
+
+// listedMissions reads missions.jsonl as the missions of each run. A closed or
+// abandoned mission has a row there even where its contract was not published.
+func (s *Store) listedMissions() (map[string][]string, error) {
+	if s.repoRoot == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(RepoStatePath(s.repoRoot, "missions.jsonl"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	listed := map[string][]string{}
+	bad := 0
+	for _, line := range bytes.Split(data, []byte{'\n'}) {
+		var row TraceSummary
+		switch {
+		case len(bytes.TrimSpace(line)) == 0:
+		case json.Unmarshal(line, &row) != nil:
+			bad++
+		case row.Pipeline != "" && missionIDPattern.MatchString(row.ID):
+			listed[row.Pipeline] = append(listed[row.Pipeline], row.ID)
+		}
+	}
+	if bad > 0 {
+		return listed, fmt.Errorf("%d lines cannot be read", bad)
+	}
+	return listed, nil
 }
 
 // derive states r from scan. A stage that needs a damaged file is unknown, and
@@ -551,6 +616,10 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			st.Problems = append(st.Problems, p)
 		}
 	}
+	if ids := listedOnly(st, scan); len(ids) > 0 {
+		st.Problems = append(st.Problems, "missions.jsonl lists "+strings.Join(ids, ", ")+
+			" of this run, which this copy does not hold; a stage's state may not count them")
+	}
 	st.State = runState(st.Stages)
 	if err := s.addOthers(st, scan); err != nil {
 		damaged = append(damaged, err)
@@ -559,6 +628,9 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 	if len(absent) > 0 {
 		st.Problems = append(st.Problems, "these missions are not in this copy: "+strings.Join(absent, ", ")+
 			"; they may not be published or fetched yet")
+	}
+	if scan.listedErr != nil {
+		st.Problems = append(st.Problems, "missions.jsonl was not fully read: "+scan.listedErr.Error())
 	}
 	if len(scan.unread) > 0 {
 		st.Problems = append(st.Problems, "these mission files could not be read and were not searched for replacements: "+
@@ -709,4 +781,49 @@ func noResult(stage StageStatus, c *Contract) string {
 	}
 	return fmt.Sprintf("stage %q: mission %s ended without a result for round %d; its results file may be missing",
 		stage.Name, c.MissionID, c.CurrentRound)
+}
+
+// RunMissionIDs returns the missions of run that the store at repoRoot holds
+// or that the run's record names, sorted. unread are the contracts that could
+// not be read, which may be missions of the run too.
+func RunMissionIDs(repoRoot, run string) (ids, unread []string, err error) {
+	dirs, err := os.ReadDir(RepoStatePath(repoRoot, "missions"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, fmt.Errorf("run %q: listing missions: %w", run, err)
+	}
+	found := map[string]bool{}
+	for _, d := range dirs {
+		if !d.IsDir() || !missionIDPattern.MatchString(d.Name()) {
+			continue
+		}
+		var c Contract
+		data, err := os.ReadFile(RepoStatePath(repoRoot, "missions", d.Name(), "contract.yaml"))
+		if err == nil {
+			err = yaml.Unmarshal(data, &c)
+		}
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			unread = append(unread, d.Name())
+		case c.Pipeline == run:
+			found[d.Name()] = true
+		}
+	}
+	record, err := PublicationRun(repoRoot, run)
+	if errors.Is(err, fs.ErrNotExist) {
+		return slices.Sorted(maps.Keys(found)), unread, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	r, err := DecodeRun(run, record.Data)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, stage := range r.Stages {
+		for _, id := range stage.Missions {
+			found[id] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(found)), unread, nil
 }
