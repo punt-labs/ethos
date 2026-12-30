@@ -35,7 +35,7 @@ func inRun(t *testing.T, s mission.PublicationSnapshot) {
 func TestPublicationCarriesTheRunRecord(t *testing.T) {
 	p, base := repositoryTest(t)
 	r := p.Repository
-	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", CreatedAt: stamp, Leader: "lead",
+	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", TemplateHash: "abc", CreatedAt: stamp, Leader: "lead",
 		Stages: []mission.RunStage{{Name: "implement", Missions: []string{missionA}}}})
 	writeTest(t, r.Root, runPath, record)
 	// Rewrite it in the form ethos stores: the guard canonicalizes every write.
@@ -92,7 +92,7 @@ func TestPublicationRefusesADamagedRunRecord(t *testing.T) {
 func TestVerifyRuns(t *testing.T) {
 	snapshot := selectedTest(t)
 	inRun(t, snapshot)
-	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", CreatedAt: stamp, Leader: "lead",
+	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", TemplateHash: "abc", CreatedAt: stamp, Leader: "lead",
 		Stages: []mission.RunStage{{Name: "implement", Missions: []string{missionA}}}})
 
 	require.NoError(t, verifyRuns(map[string][]byte{runPath: record}, snapshot.Records))

@@ -274,10 +274,12 @@ func (s *Store) writeRun(r *Run) error {
 	if s.policyErr != nil {
 		return s.policyErr
 	}
-	dest, data, say, err := s.encodeRun(r)
+	// Redacted here, in the writer itself; the write below runs the guard.
+	data, say, err := RedactedYAMLNotify(s.repoRoot, *r)
 	if err != nil {
 		return err
 	}
+	dest := filepath.Join(s.runsDir(), filepath.Base(r.ID)+".yaml")
 	if s.twoTreeStorage && s.repoRoot != "" {
 		err = s.writeBytes(dest, data)
 	} else if err = os.MkdirAll(filepath.Dir(dest), 0o700); err == nil {
@@ -340,7 +342,20 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 	if len(r.Stages) == 0 {
 		return nil, fmt.Errorf("decoding run %q: no stages", id)
 	}
-	for _, stage := range r.Stages {
+	for _, f := range []struct{ name, value string }{
+		{"pipeline", r.Pipeline}, {"template_hash", r.TemplateHash}, {"leader", r.Leader},
+	} {
+		if f.value == "" {
+			return nil, fmt.Errorf("decoding run %q: no %s", id, f.name)
+		}
+	}
+	if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
+		return nil, fmt.Errorf("decoding run %q: created_at: %w", id, err)
+	}
+	for i, stage := range r.Stages {
+		if stage.Name == "" {
+			return nil, fmt.Errorf("decoding run %q: stage %d has no name", id, i+1)
+		}
 		if len(stage.Missions) == 0 {
 			return nil, fmt.Errorf("decoding run %q: stage %q has no mission", id, stage.Name)
 		}

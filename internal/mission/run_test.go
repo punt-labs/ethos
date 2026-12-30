@@ -185,9 +185,9 @@ func TestStore_LoadRunRefuses(t *testing.T) {
 		"another run's id": {id: "run-2", body: string(good), want: `names run "run-1"`},
 		"no stages":        {id: "run-2", body: "run: run-2\n", want: "no stages"},
 		"stage without a mission": {id: "run-2",
-			body: "run: run-2\nstages:\n  - name: a\n    missions: []\n", want: `stage "a" has no mission`},
+			body: "run: run-2\npipeline: build\ntemplate_hash: abc\ncreated_at: \"2026-04-07T10:00:00Z\"\nleader: claude\nstages:\n  - name: a\n    missions: []\n", want: `stage "a" has no mission`},
 		"malformed mission": {id: "run-2",
-			body: "run: run-2\nstages:\n  - name: a\n    missions: [../x]\n", want: "invalid mission id"},
+			body: "run: run-2\npipeline: build\ntemplate_hash: abc\ncreated_at: \"2026-04-07T10:00:00Z\"\nleader: claude\nstages:\n  - name: a\n    missions: [../x]\n", want: "invalid mission id"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if tc.body != "" {
@@ -263,7 +263,7 @@ func writeRunFile(t *testing.T, path, body string) {
 }
 
 func TestPublicationRun(t *testing.T) {
-	const good = "run: run-1\nstages:\n  - name: a\n    missions: [m-2026-04-07-001]\n"
+	const good = wholeRecord
 	for name, tc := range map[string]struct {
 		id, body string
 		absent   bool
@@ -778,4 +778,26 @@ func TestStartRun_StoppedPartWay(t *testing.T) {
 	_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `run "run-1" stopped part way and has no record; stored missions: `+contracts[0].MissionID+";")
+}
+
+// wholeRecord is a record with every field a start always writes.
+const wholeRecord = "run: run-1\npipeline: build\ntemplate_hash: abc\ncreated_at: \"2026-04-07T10:00:00Z\"\n" +
+	"leader: claude\nstages:\n  - name: a\n    missions: [m-2026-04-07-001]\n"
+
+func TestDecodeRun_RequiresWhatStartWrites(t *testing.T) {
+	_, err := DecodeRun("run-1", []byte(wholeRecord))
+	require.NoError(t, err)
+	for field, damage := range map[string][2]string{
+		"pipeline":      {"pipeline: build\n", ""},
+		"template_hash": {"template_hash: abc\n", ""},
+		"created_at":    {"\"2026-04-07T10:00:00Z\"", "garbage"},
+		"leader":        {"leader: claude\n", ""},
+		"name":          {"name: a", "name: \"\""},
+	} {
+		t.Run(field, func(t *testing.T) {
+			_, err := DecodeRun("run-1", []byte(strings.Replace(wholeRecord, damage[0], damage[1], 1)))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), field)
+		})
+	}
 }
