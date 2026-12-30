@@ -601,3 +601,23 @@ func TestStore_RunListWithADamagedMission(t *testing.T) {
 	assert.Equal(t, RunUnknown, runs[0].State)
 	assert.Contains(t, strings.Join(runs[0].Problems, "\n"), a.MissionID)
 }
+
+// A mission that ended with its result gone reads as failed, which may be
+// wrong, so the status says the result is missing.
+func TestStore_RunStatusWithoutAResult(t *testing.T) {
+	for name, status := range map[string]string{"closed": StatusClosed, "failed": StatusFailed} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, b := startedRun(t, s, RunInput{})
+			finish(t, s, a, VerdictPass, StatusClosed)
+			finish(t, s, b, VerdictPass, status)
+			require.NoError(t, os.Remove(s.pathSetFor(b.MissionID, s.writeLayer()).results))
+
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, RunFailed, st.Stages[1].State)
+			assert.Contains(t, strings.Join(st.Problems, "\n"),
+				"mission "+b.MissionID+" ended without a result for round 1")
+		})
+	}
+}

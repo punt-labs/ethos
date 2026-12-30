@@ -425,6 +425,9 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			absent = append(absent, missing...)
 		}
 		st.Stages[i] = out
+		if p := noResult(out, scan.contracts[out.Mission]); p != "" {
+			st.Problems = append(st.Problems, p)
+		}
 	}
 	st.State = runState(st.Stages)
 	if len(absent) > 0 {
@@ -518,6 +521,16 @@ func (s *Store) stageStatus(run string, stage RunStage, scan *missionScan) (Stag
 		}
 	}
 	return out, nil, nil
+}
+
+// noResult says which ended mission of st has no result for its round, so
+// that a failed state it may not have is not taken as read.
+func noResult(stage StageStatus, c *Contract) string {
+	if c == nil || stage.State != RunFailed || stage.Verdict != "" {
+		return ""
+	}
+	return fmt.Sprintf("stage %q: mission %s ended without a result for round %d; its results file may be missing",
+		stage.Name, c.MissionID, c.CurrentRound)
 }
 
 var (
