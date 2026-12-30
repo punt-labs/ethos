@@ -88,7 +88,8 @@ A clone holds only what was published. A stage whose mission is absent reads
 `unknown`. A stage that reads `failed` or `abandoned` can have a replacement
 that this copy does not hold. A closed or abandoned replacement shows as a
 problem when `missions.jsonl` here lists it. Otherwise it cannot be detected,
-and the stage reads as the replaced mission left it.
+and the stage reads as the replaced mission left it. A failed or abandoned
+stage also names the mission directories here that hold no readable contract.
 
 ## What a stage left
 

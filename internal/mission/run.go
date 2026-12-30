@@ -527,6 +527,7 @@ func (s *Store) RunList() ([]*RunStatus, error) {
 
 // missionScan is every stored mission, read once.
 type missionScan struct {
+	bare      []string            // repository mission directories that List passes over
 	listed    map[string][]string // by run, from missions.jsonl
 	listedErr error
 	contracts map[string]*Contract
@@ -563,10 +564,36 @@ func (s *Store) scanMissions() (*missionScan, error) {
 			}
 		}
 	}
+	if scan.bare, err = s.bareMissionDirs(scan); err != nil {
+		return nil, err
+	}
 	if scan.listed, err = s.listedMissions(); err != nil {
 		scan.listedErr = err
 	}
 	return scan, nil
+}
+
+// bareMissionDirs returns the mission directories of the repository whose
+// contract cannot be found, which List leaves out.
+func (s *Store) bareMissionDirs(scan *missionScan) ([]string, error) {
+	if !s.twoTreeStorage || s.repoRoot == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(s.repoMissionsDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("listing mission directories: %w", err)
+	}
+	var bare []string
+	for _, e := range entries {
+		id := e.Name()
+		if e.IsDir() && missionIDPattern.MatchString(id) && scan.contracts[id] == nil && scan.damaged[id] == nil {
+			bare = append(bare, id)
+		}
+	}
+	return bare, nil
 }
 
 // listedOnly returns the missions of the run that missions.jsonl names and
@@ -637,6 +664,11 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 	if ids := listedOnly(st, scan); len(ids) > 0 {
 		st.Problems = append(st.Problems, "missions.jsonl lists "+strings.Join(ids, ", ")+
 			" of this run, which this copy does not hold; a stage's state may not count them")
+	}
+	ended := slices.ContainsFunc(st.Stages, func(s StageStatus) bool { return s.State == RunFailed || s.State == RunAbandoned })
+	if ended && len(scan.bare) > 0 {
+		st.Problems = append(st.Problems, "these mission directories hold no readable contract and may be replacements: "+
+			strings.Join(scan.bare, ", "))
 	}
 	st.State = runState(st.Stages)
 	if err := s.addOthers(st, scan); err != nil {

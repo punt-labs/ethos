@@ -1060,3 +1060,17 @@ func TestStore_StoppedPartWayNamesAnUnreadableMission(t *testing.T) {
 	assert.Contains(t, err.Error(), "stored missions: "+b.MissionID)
 	assert.Contains(t, err.Error(), "may be stored, but cannot be read: "+a.MissionID)
 }
+
+// A directory without its contract may be the replacement of a failed stage.
+func TestStore_RunStatusOfAReplacementWithoutAContract(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	s = NewStoreWithRoots(s.repoRoot, s.root)
+	a, _ := startedRun(t, s, RunInput{})
+	abandon(t, s, a)
+	r := replacement(t, s, "m-2026-04-07-004", a)
+	require.NoError(t, os.Remove(s.pathSetFor(r.MissionID, s.writeLayer()).contract))
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), "hold no readable contract and may be replacements: "+r.MissionID)
+}
