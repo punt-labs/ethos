@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -274,42 +275,62 @@ type handoffChanges struct {
 	Trees map[string]string
 	// Now is the state this stop saw, or "" when it could not be recorded.
 	Now string
+	// Owed stands in for a missing start record when the stop is blocked:
+	// it is Now with the session checkout still unseen.
+	Owed string
+	// Unavailable is why the comparison with the start could not be made.
+	Unavailable string
 }
 
 // stopChanges compares the repository with the agent's start record. The
 // stop is read-only when no audited Write/Edit call is its own or
 // unattributed since it joined, and no worktree, branch or handoff policy
 // changed. Bash edits change a worktree's fingerprint. Changes made by others
-// meanwhile are reported too. Without a start record, or when either record
-// cannot be taken in time, it reports nothing and the gate runs.
+// meanwhile are reported too. When the comparison cannot be made, Unavailable
+// says why and the gate runs; the state seen now is still returned, so a
+// later stop can compare with it.
 // After an earlier stop, resumed limits the agent's audited calls to those
 // made since that stop.
 func stopChanges(ctx context.Context, checkout, agent, sessionID string, start session.Participant, resumed bool) handoffChanges {
 	var changes handoffChanges
-	if start.CheckoutState == "" {
-		return changes
-	}
 	logger := diagnostic.FromContext(ctx)
 	unavailable := func(reason string, err error) handoffChanges {
 		logger.Info("handoff read-only check unavailable", "reason", reason, "error_type", diagnostic.ErrorType(err))
+		changes.Unavailable = reason
+		if err != nil {
+			changes.Unavailable += ": " + err.Error()
+		}
 		return changes
-	}
-	var before handoffRecord
-	if err := json.Unmarshal([]byte(start.CheckoutState), &before); err != nil {
-		return unavailable("start record", err)
 	}
 	now, err := recordHandoffState(checkout, agent)
 	if err != nil {
-		return unavailable("fingerprint", err)
+		return unavailable("cannot record the repository", err)
 	}
 	if now == nil {
 		return changes
 	}
 	data, err := json.Marshal(now)
 	if err != nil {
-		return unavailable("fingerprint", err)
+		return unavailable("cannot record the repository", err)
 	}
 	changes.Now = string(data)
+	var before handoffRecord
+	err = nil
+	if start.CheckoutState != "" {
+		err = json.Unmarshal([]byte(start.CheckoutState), &before)
+	}
+	if start.CheckoutState == "" || err != nil {
+		owed := *now
+		owed.Trees = maps.Clone(now.Trees)
+		owed.Trees[checkout] = worktreeSeen{Head: now.Trees[checkout].Head}
+		if data, merr := json.Marshal(owed); merr == nil {
+			changes.Owed = string(data)
+		}
+		if err != nil {
+			return unavailable("damaged start record", err)
+		}
+		return unavailable("no start record", nil)
+	}
 	changes.Trees = map[string]string{}
 	for root, seen := range now.Trees {
 		old, known := before.Trees[root]
@@ -324,11 +345,11 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	}
 	joined, err := time.Parse(time.RFC3339Nano, start.Joined)
 	if err != nil {
-		return unavailable("join time", err)
+		return unavailable("unreadable join time", err)
 	}
 	entries, err := sessionAuditEntries(checkout, sessionID)
 	if err != nil {
-		return unavailable("audit", err)
+		return unavailable("cannot read the audit log", err)
 	}
 	for _, entry := range entries {
 		if !mutatingTools[entry.Tool] {

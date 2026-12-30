@@ -89,10 +89,20 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 			feedback.Advisory = strings.TrimSpace(strings.Join(append(notes, feedback.Advisory), "\n"))
 		}
 	}
+	if changes.Unavailable != "" && handoffPolicySelected(checkout, agent) {
+		note := "ethos: handoff could not compare the repository with this agent's start (" + changes.Unavailable +
+			"). Checks cover the session checkout and audited edits only; changes elsewhere may be unchecked."
+		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
+	}
 	// A blocked agent has yet to answer for its changes, so the next stop
 	// compares with the same record.
-	if feedback.Blocking == "" {
-		baseline = handoffBaseline{State: changes.Now, Joined: stopped}
+	if changes.Now != "" {
+		switch {
+		case feedback.Blocking == "":
+			baseline = handoffBaseline{State: changes.Now, Joined: stopped}
+		case changes.Owed != "":
+			baseline = handoffBaseline{State: changes.Owed, Joined: stopped}
+		}
 	}
 	saveBaseline(ctx, checkout, sessionID, agentID, baseline)
 	stopFeedback(out, feedback, active)
