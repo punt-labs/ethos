@@ -99,14 +99,45 @@ type deletedPathsKey struct{}
 
 // withSaidDeferrals makes runHandoffGate report each deferral only once to
 // this session's agent for the same content of the worktree it names. The
-// record is machine-local.
-func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) context.Context {
+// record is machine-local. Nothing is recorded until the returned function is
+// called, once the response has been written; active says a blocking message
+// reached the agent only as a notice, so it must still block a later stop.
+func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) (context.Context, func(active bool)) {
 	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
 	if err != nil {
 		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
-		return ctx
+		return ctx, func(bool) {}
 	}
-	return context.WithValue(ctx, saidDeferralsKey{}, func(worktree, message string) bool {
+	type pendingLine struct {
+		line     string
+		blocking bool
+	}
+	var pending []pendingLine
+	record := func(active bool) {
+		var lines strings.Builder
+		for _, p := range pending {
+			if !p.blocking || !active {
+				lines.WriteString(p.line)
+			}
+		}
+		if lines.Len() == 0 {
+			return
+		}
+		// An unrecorded deferral is only repeated.
+		err := layout.EnsureLocalDir(loc, filepath.Dir(path))
+		if err == nil {
+			var f *os.File
+			if f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				_, err = f.WriteString(lines.String())
+				err = errors.Join(err, f.Close())
+			}
+		}
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
+		}
+		pruneHandoffSaid(ctx, filepath.Dir(path))
+	}
+	said := func(worktree, message string, blocking bool) bool {
 		// Without the worktree's content a new edit cannot be told from the
 		// old one, so the deferral is said and not remembered.
 		bounded, cancel := context.WithTimeout(ctx, handoffStateLimit)
@@ -122,30 +153,18 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 		if err == nil && strings.Contains(string(said), line) {
 			return false
 		}
-		// An unrecorded deferral is only repeated, so a failure here is
-		// logged and the message is still said.
-		err = layout.EnsureLocalDir(loc, filepath.Dir(path))
-		if err == nil {
-			var f *os.File
-			if f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-				_, err = f.WriteString(line)
-				err = errors.Join(err, f.Close())
-			}
-		}
-		if err != nil {
-			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "error_type", diagnostic.ErrorType(err))
-		}
-		pruneHandoffSaid(ctx, filepath.Dir(path))
+		pending = append(pending, pendingLine{line, blocking})
 		return true
-	})
+	}
+	return context.WithValue(ctx, saidDeferralsKey{}, said), record
 }
 
 // firstDeferral reports whether message has not yet been said about this
 // content of worktree. Callers without a record, such as a direct
 // RunStageChecks, hear it every time.
-func firstDeferral(ctx context.Context, worktree, message string) bool {
-	said, ok := ctx.Value(saidDeferralsKey{}).(func(string, string) bool)
-	return !ok || said(worktree, message)
+func firstDeferral(ctx context.Context, worktree, message string, blocking bool) bool {
+	said, ok := ctx.Value(saidDeferralsKey{}).(func(string, string, bool) bool)
+	return !ok || said(worktree, message, blocking)
 }
 
 func runHandoffGate(ctx context.Context, root, agent string, files []string, check checkset.Check, policy []checkset.Check) StageFeedback {
@@ -212,17 +231,17 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 		case mode == "skip":
 			return StageFeedback{}
 		case mode == "advise", len(noticeOnly) > 0 && noticeOnly[0]:
-			if !firstDeferral(ctx, manualRoot, message) {
+			if !firstDeferral(ctx, manualRoot, message, false) {
 				return StageFeedback{}
 			}
 			return StageFeedback{Advisory: message}
 		}
-		if !firstDeferral(ctx, manualRoot, message) {
-			return StageFeedback{}
-		}
 		f := feedback(message)
 		if mode == "block" {
 			f = StageFeedback{Blocking: message}
+		}
+		if !firstDeferral(ctx, manualRoot, message, f.Blocking != "") {
+			return StageFeedback{}
 		}
 		if f.Blocking != "" {
 			f.Notice = message

@@ -67,7 +67,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		return nil
 	}
 	stopped := time.Now().UTC().Format(time.RFC3339Nano)
-	ctx = withSaidDeferrals(ctx, checkout, sessionID, agentID)
+	ctx, recordSaid := withSaidDeferrals(ctx, checkout, sessionID, agentID)
 	ctx = context.WithValue(ctx, deletedPathsKey{}, changes.Deleted)
 	var notes []string
 	var renameNotes []string
@@ -101,8 +101,10 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 			"). Checks cover the session checkout and audited edits only; changes elsewhere may be unchecked."
 		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
 	}
-	// A blocked agent has yet to answer for its changes, so the next stop
+	// A blocked agent has yet to answer for its changes, and one whose
+	// response was not written has not heard of them, so the next stop
 	// compares with the same record.
+	previous := baseline
 	if changes.Now != "" {
 		switch {
 		case feedback.Blocking == "":
@@ -111,12 +113,18 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 			baseline = handoffBaseline{State: changes.Owed, Joined: stopped}
 		}
 	}
+	if err := stopFeedback(out, feedback, active); err != nil {
+		fmt.Fprintf(errOut, "ethos: subagent-stop: handoff response not written: %s\n", editRedact(err.Error()))
+		baseline = previous
+	} else {
+		recordSaid(active)
+	}
 	saveBaseline(ctx, checkout, sessionID, agentID, baseline)
-	stopFeedback(out, feedback, active)
 	return nil
 }
 
-func stopFeedback(out io.Writer, feedback StageFeedback, active bool) {
+// stopFeedback writes the hook's response, if it has one.
+func stopFeedback(out io.Writer, feedback StageFeedback, active bool) error {
 	response := map[string]string{}
 	notice := feedback.Advisory
 	if feedback.Blocking != "" {
@@ -136,9 +144,9 @@ func stopFeedback(out io.Writer, feedback StageFeedback, active bool) {
 		response["systemMessage"] = editRedact(notice)
 	}
 	if len(response) == 0 {
-		return
+		return nil
 	}
-	_ = json.NewEncoder(out).Encode(response)
+	return json.NewEncoder(out).Encode(response)
 }
 
 func handoffFiles(checkout, sessionID, agentID string) (map[string][]string, error) {

@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -284,4 +286,38 @@ func TestHandoffOwnChanges(t *testing.T) {
 			require.Contains(t, r.stop(t, "sub"), tc.want)
 		})
 	}
+}
+
+type brokenPipe struct{}
+
+func (brokenPipe) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+// A deferral that did not reach the harness is said again, about the same
+// changes.
+func TestHandoffUndeliveredDeferral(t *testing.T) {
+	r := newHandoffRepo(t, handoffGoFiles)
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+	require.NoError(t, HandleSubagentStopWithIO(context.Background(), bytes.NewReader(handoffPayload("sub")), r.ss, brokenPipe{}, io.Discard))
+	got := r.stop(t, "sub")
+	require.Contains(t, got, "wt-linked")
+	require.NotContains(t, got, notCompared)
+}
+
+// Under stop_hook_active a deferral is only a notice, so it still blocks the
+// next ordinary stop.
+func TestHandoffDeferralNoticeStillBlocks(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(handoffPayload("sub"), &payload))
+	payload["stop_hook_active"] = true
+	active, err := json.Marshal(payload)
+	require.NoError(t, err)
+	var out bytes.Buffer
+	require.NoError(t, HandleSubagentStopWithIO(context.Background(), bytes.NewReader(active), r.ss, &out, io.Discard))
+	require.Contains(t, out.String(), "wt-linked")
+	require.NotContains(t, out.String(), `"decision"`)
+	require.Contains(t, r.stop(t, "sub"), `"decision":"block"`)
 }
