@@ -112,16 +112,28 @@ At each stop ethos lists what changed since the agent started:
 - files in new commits on a branch or stash that no worktree holds.
 
 A file another subagent wrote with Write or Edit during the agent's life is
-left to that subagent. Every other change is listed, including one that
-another agent or person made with Bash. An agent with nothing listed, no Write
-or Edit call of its own and an unchanged handoff policy is not gated. Each
-worktree with listed files is named in the command to run.
+left to that subagent while its own gate has the file as it is: it is still
+running under handoff checks, or its last delivered stop saw the same content.
+A file the agent also wrote with Write or Edit, a file from commits no worktree
+holds, and a call with no readable time are always listed. A call logged in the
+second the agent started counts as earlier. Every other change is listed,
+including one that another agent or person made with Bash. An agent with nothing
+listed, no Write or Edit call of its own and an unchanged handoff policy is not
+gated. Each worktree with listed files is named in the command to run.
+
+Limits of this rule:
+
+- A subagent that is killed never stops. While the session still lists it as
+  running, its changes are left to it and no agent is gated on them.
+- Ethos subtracts another subagent's files only when the audit log records their
+  paths. A repository under a home directory other than `HOME` has them
+  redacted, so every subagent is gated on those files.
 
 These count as no change:
 
 - a worktree that appears or vanishes clean, at a commit already on a branch;
-- a branch that moves to commits the repository already had, unless a worktree
-  moved with it;
+- a branch that moves to commits a branch or worktree already held, unless a
+  worktree moved with it (commits that only a tag held do count);
 - ignored files, and files outside the repository;
 - a commit made on a detached HEAD that no worktree or branch still holds;
 - a change to a sandboxed check's system or runtime inputs.

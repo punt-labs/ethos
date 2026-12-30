@@ -17,11 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A subagent stop gates the files that changed since the subagent started, in
-  every worktree, and names each worktree in the command to run. This covers
-  Bash edits, commits, stashes and deletions. (PL-2756)
-- A subagent is no longer gated on files another subagent wrote with Write or
-  Edit, or on a clean worktree that appears or vanishes at a commit already on
-  a branch. A change with no known author still counts for every agent it may
+  every worktree, and names each worktree in the command to run. Changes made
+  with Bash, commits, stashes and deletions count. (PL-2756)
+- A subagent is no longer gated on a file another subagent wrote with Write or
+  Edit, while that subagent is still running or its stop saw the same content,
+  or on a clean worktree that appears or vanishes at a commit already on a
+  branch. A change with no known author still counts for every agent it may
   belong to. (PL-2756)
 - A stop that cannot compare the repository with the subagent's start says so
   and why, instead of staying silent. (PL-2756)

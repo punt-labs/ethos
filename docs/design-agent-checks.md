@@ -355,9 +355,14 @@ The stop lists the changed paths of each worktree: those whose digest differs,
 those `git diff` reports between an old and a new HEAD, and those of commits
 that no recorded branch or HEAD held. It then lists commits that only a branch
 or the stash holds, under the session checkout, and names those branches. A
-path that another subagent's audited Write or Edit named since the agent joined
-is dropped, because that subagent is gated on it. A path with no known author
-is kept, so it may be reported to more than one agent. A deleted path selects a
+path that another subagent wrote with Write or Edit since the agent joined is
+dropped only while that subagent's gate has its present content: it is still
+running under handoff checks, or its last delivered stop recorded the same
+digest. A path the agent wrote too, a path from commits no worktree holds and a
+call with no readable time are kept, and a call in the agent's start second
+counts as earlier. A killed subagent never stops, so its changes are left to it
+while the roster lists it. A path with no known author is kept, so it may be
+reported to more than one agent. A deleted path selects a
 check but is not passed to it; a check that applies only through deletions runs
 on the whole project.
 
