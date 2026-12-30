@@ -42,7 +42,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 		return nil
 	}
 
-	start := startedParticipant(ss, sessionID, agentID)
+	start := startedParticipant(ctx, ss, sessionID, agentID)
 	agent := stopAgent(input)
 	if agent == "" {
 		diagnostic.SetHookIdentity(ctx, "", "", start.Persona)
@@ -58,7 +58,7 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	}
 	resumed := start.AgentID == ""
 	if resumed {
-		start = priorBaseline(checkout, sessionID, agentID)
+		start = priorBaseline(ctx, checkout, sessionID, agentID)
 	}
 	changes := stopChanges(ctx, checkout, agent, sessionID, start, resumed)
 	baseline := handoffBaseline{State: start.CheckoutState, Joined: start.Joined}

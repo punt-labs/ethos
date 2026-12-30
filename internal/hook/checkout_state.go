@@ -43,14 +43,16 @@ func stopAgent(input map[string]any) string {
 
 // subagentStartState fingerprints the session checkout and handoff policy
 // for a starting subagent whose policy has handoff checks. Any failure
-// returns "", which makes the matching stop run its handoff checks.
+// is reported on stderr and returns "", which makes the matching stop say it
+// cannot compare and run its handoff checks.
 func subagentStartState(input map[string]any) string {
 	checkout, err := hookCheckout(context.Background())
-	if err != nil {
-		return ""
+	var state string
+	if err == nil {
+		state, err = handoffState(checkout, stopAgent(input))
 	}
-	state, err := handoffState(checkout, stopAgent(input))
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "ethos: subagent-start: handoff state not recorded: %s\n", editRedact(err.Error()))
 		return ""
 	}
 	return state
@@ -63,6 +65,8 @@ type handoffRecord struct {
 	// Refs hashes the branches, which outlive a removed worktree.
 	Refs  string                  `json:"refs"`
 	Trees map[string]worktreeSeen `json:"trees"`
+	// Failed says why a worktree could not be fingerprinted.
+	Failed map[string]string `json:"failed,omitempty"`
 }
 
 // worktreeSeen is one worktree's content fingerprint and commit.
@@ -152,9 +156,17 @@ func recordHandoffState(checkout, agent string) (*handoffRecord, error) {
 		if root == "" || skip {
 			continue
 		}
+		// A locked worktree whose directory is gone is not "prunable".
+		if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		state, err := checkoutStateBudgeted(root, budget())
 		if err != nil {
-			return nil, fmt.Errorf("worktree %s: %w", root, err)
+			if record.Failed == nil {
+				record.Failed = map[string]string{}
+			}
+			record.Failed[root] = err.Error()
+			continue
 		}
 		record.Trees[root] = worktreeSeen{State: state, Head: head}
 	}
@@ -188,16 +200,22 @@ type handoffBaseline struct {
 
 // priorBaseline returns the record an earlier stop left, or a participant
 // with no state, which runs the gate.
-func priorBaseline(checkout, sessionID, agentID string) session.Participant {
+func priorBaseline(ctx context.Context, checkout, sessionID, agentID string) session.Participant {
 	p := session.Participant{AgentID: agentID}
 	_, path, err := handoffAgentFile(checkout, sessionID, agentID)
-	if err != nil {
-		return p
+	var data []byte
+	if err == nil {
+		data, err = os.ReadFile(path + ".json")
 	}
-	data, err := os.ReadFile(path + ".json")
 	var saved handoffBaseline
-	if err == nil && json.Unmarshal(data, &saved) == nil {
+	if err == nil {
+		err = json.Unmarshal(data, &saved)
+	}
+	switch {
+	case err == nil:
 		p.CheckoutState, p.Joined = saved.State, saved.Joined
+	case !errors.Is(err, fs.ErrNotExist):
+		diagnostic.FromContext(ctx).Info("handoff baseline not read", "cause", editRedact(err.Error()))
 	}
 	return p
 }
@@ -256,9 +274,10 @@ func pruneHandoffSaid(ctx context.Context, dir string) {
 
 // startedParticipant returns the stopping agent's roster entry, or an
 // empty one when it cannot be read.
-func startedParticipant(ss *session.Store, sessionID, agentID string) session.Participant {
+func startedParticipant(ctx context.Context, ss *session.Store, sessionID, agentID string) session.Participant {
 	roster, err := ss.Load(sessionID)
 	if err != nil {
+		diagnostic.FromContext(ctx).Info("handoff start record not read", "cause", editRedact(err.Error()))
 		return session.Participant{}
 	}
 	if p := roster.FindParticipant(agentID); p != nil {
@@ -295,11 +314,11 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	var changes handoffChanges
 	logger := diagnostic.FromContext(ctx)
 	unavailable := func(reason string, err error) handoffChanges {
-		logger.Info("handoff read-only check unavailable", "reason", reason, "error_type", diagnostic.ErrorType(err))
 		changes.Unavailable = reason
 		if err != nil {
 			changes.Unavailable += ": " + err.Error()
 		}
+		logger.Info("handoff read-only check unavailable", "reason", reason, "cause", editRedact(changes.Unavailable))
 		return changes
 	}
 	now, err := recordHandoffState(checkout, agent)
@@ -309,17 +328,24 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 	if now == nil {
 		return changes
 	}
-	data, err := json.Marshal(now)
-	if err != nil {
-		return unavailable("cannot record the repository", err)
-	}
-	changes.Now = string(data)
 	var before handoffRecord
 	err = nil
 	if start.CheckoutState != "" {
 		err = json.Unmarshal([]byte(start.CheckoutState), &before)
 	}
-	if start.CheckoutState == "" || err != nil {
+	unusable := start.CheckoutState == "" || err != nil
+	// A worktree that cannot be read now keeps what was last seen of it.
+	for root := range now.Failed {
+		if old, ok := before.Trees[root]; ok && !unusable {
+			now.Trees[root] = old
+		}
+	}
+	data, merr := json.Marshal(now)
+	if merr != nil {
+		return unavailable("cannot record the repository", merr)
+	}
+	changes.Now = string(data)
+	if unusable {
 		owed := *now
 		owed.Trees = maps.Clone(now.Trees)
 		owed.Trees[checkout] = worktreeSeen{Head: now.Trees[checkout].Head}
@@ -330,6 +356,16 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 			return unavailable("damaged start record", err)
 		}
 		return unavailable("no start record", nil)
+	}
+	failed := maps.Clone(before.Failed)
+	if failed == nil {
+		failed = map[string]string{}
+	}
+	maps.Copy(failed, now.Failed)
+	if len(failed) != 0 {
+		root := slices.Min(slices.Collect(maps.Keys(failed)))
+		changes.Unavailable = fmt.Sprintf("cannot read %d worktree(s), first %s: %s", len(failed), root, failed[root])
+		logger.Info("handoff read-only check unavailable", "reason", "worktree", "cause", editRedact(changes.Unavailable))
 	}
 	changes.Trees = map[string]string{}
 	for root, seen := range now.Trees {
@@ -366,7 +402,7 @@ func stopChanges(ctx context.Context, checkout, agent, sessionID string, start s
 			return changes
 		}
 	}
-	changes.ReadOnly = len(changes.Trees) == 0 && len(now.Trees) == len(before.Trees) &&
+	changes.ReadOnly = changes.Unavailable == "" && len(changes.Trees) == 0 && len(now.Trees) == len(before.Trees) &&
 		now.Policy == before.Policy && now.Refs == before.Refs
 	return changes
 }

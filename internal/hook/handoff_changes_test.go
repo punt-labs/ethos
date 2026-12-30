@@ -3,10 +3,15 @@
 package hook
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/diagnostic"
 	"github.com/punt-labs/ethos/v4/internal/session"
 	"github.com/stretchr/testify/require"
 )
@@ -66,4 +71,58 @@ func TestHandoffRecoversWithoutStartRecord(t *testing.T) {
 			require.NotContains(t, second, notCompared)
 		})
 	}
+}
+
+// A locked worktree whose directory is gone is not "prunable".
+func lockedMissingWorktree(t *testing.T, r handoffRepo) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "wt-locked")
+	stageGit(t, r.root, "worktree", "add", "-q", "-b", "locked", dir)
+	stageGit(t, r.root, "worktree", "lock", dir)
+	require.NoError(t, os.RemoveAll(dir))
+}
+
+func TestHandoffIgnoresMissingWorktree(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	lockedMissingWorktree(t, r)
+	r.start(t, "reader")
+	require.Empty(t, r.stop(t, "reader"))
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+	got := r.stop(t, "sub")
+	require.Contains(t, got, "wt-linked")
+	require.NotContains(t, got, notCompared)
+}
+
+// One unreadable worktree leaves the others compared, and is named.
+func TestHandoffUnreadableWorktree(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	r := newHandoffRepo(t, handoffGoFiles)
+	dir := filepath.Join(t.TempDir(), "wt-closed")
+	stageGit(t, r.root, "worktree", "add", "-q", "-b", "closed", dir)
+	writeFile(t, filepath.Join(dir, "secret"), "x\n")
+	require.NoError(t, os.Chmod(filepath.Join(dir, "secret"), 0))
+	r.start(t, "sub")
+	writeFile(t, filepath.Join(r.linked, "new.go"), "package n\n")
+	got := r.stop(t, "sub")
+	require.Contains(t, got, "wt-linked")
+	require.Contains(t, got, notCompared)
+	require.Contains(t, got, "wt-closed")
+}
+
+// Records that cannot be read are logged with their cause.
+func TestHandoffLogsUnreadableRecords(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	var log bytes.Buffer
+	ctx := diagnostic.WithLogger(context.Background(), slog.New(slog.NewTextHandler(&log, nil)))
+	_, path, err := handoffAgentFile(r.root, "wt", "sub")
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	writeFile(t, path+".json", "{")
+	priorBaseline(ctx, r.root, "wt", "sub")
+	require.Contains(t, log.String(), "handoff baseline not read")
+	startedParticipant(ctx, r.ss, "no-such-session", "sub")
+	require.Contains(t, log.String(), "handoff start record not read")
 }
