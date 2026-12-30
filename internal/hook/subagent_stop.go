@@ -100,12 +100,12 @@ func HandleSubagentStopWithIO(ctx context.Context, r io.Reader, ss *session.Stor
 	if len(changes.Unheld) != 0 && handoffPolicySelected(checkout, agent) {
 		note := "ethos: handoff found new commits that no worktree holds, on " + strings.Join(changes.Unheld, ", ") +
 			". Checks do not read them."
-		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
+		feedback.Advisory = strings.TrimSpace(feedback.Advisory + "\n" + note)
 	}
 	if changes.Unavailable != "" && handoffPolicySelected(checkout, agent) {
 		note := "ethos: handoff could not compare the repository with this agent's start (" + changes.Unavailable +
 			"). Checks may miss some changes."
-		feedback.Advisory = strings.TrimSpace(note + "\n" + feedback.Advisory)
+		feedback.Advisory = strings.TrimSpace(feedback.Advisory + "\n" + note)
 	}
 	// A blocked agent has yet to answer for its changes, and one whose
 	// response was not written has not heard of them, so the next stop
