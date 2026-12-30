@@ -1024,3 +1024,18 @@ func TestStore_RunListNamesADamagedMissionOnce(t *testing.T) {
 	}
 	assert.Len(t, naming, 1, "%v", naming)
 }
+
+// A mission outside the stages that lost its results says so, as a stage does.
+func TestStore_RunStatusOfAnOtherMissionWithoutAResult(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, b := startedRun(t, s, RunInput{})
+	finish(t, s, a, VerdictPass, StatusClosed)
+	finish(t, s, b, VerdictPass, StatusClosed)
+	o := runMission(t, s, "m-2026-04-07-004", "run-1", "")
+	finish(t, s, o, VerdictPass, StatusClosed)
+	require.NoError(t, os.Remove(s.pathSetFor(o.MissionID, s.writeLayer()).results))
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), "mission "+o.MissionID+" ended without a result for round 1")
+}

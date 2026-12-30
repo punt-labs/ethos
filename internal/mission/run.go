@@ -675,6 +675,16 @@ func (s *Store) addOthers(st *RunStatus, scan *missionScan) error {
 			other.State = RunAbandoned
 		}
 		st.OtherMissions = append(st.OtherMissions, other)
+		if other.State == RunFailed {
+			results, err := s.LoadResults(id)
+			if err != nil {
+				return fmt.Errorf("loading mission %s: %w", id, err)
+			}
+			if !slices.ContainsFunc(results, func(r Result) bool { return r.Round == c.CurrentRound }) {
+				st.Problems = append(st.Problems, fmt.Sprintf(
+					"mission %s ended without a result for round %d; its results file may be missing", id, c.CurrentRound))
+			}
+		}
 		if c.Replaces != "" && scan.contracts[c.Replaces] == nil {
 			st.Problems = append(st.Problems, fmt.Sprintf(
 				"mission %s replaces %s, which is not in this copy, so its stage is not known", id, c.Replaces))
