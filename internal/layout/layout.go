@@ -188,6 +188,7 @@ var Table = []Entry{
 	{Pattern: ".punt-labs/ethos/missions/*/delegations/*/record.yaml", Class: Blame},
 	{Pattern: ".punt-labs/ethos/adrs/*.yaml", Class: Blame},
 	{Pattern: ".punt-labs/ethos/provenance/*.yaml", Class: Blame},
+	{Pattern: ".punt-labs/ethos/runs/*.yaml", Class: Blame},
 
 	// Class 1: source and configuration.
 	{Pattern: ".punt-labs/ethos.yaml", Class: Source},
