@@ -84,53 +84,45 @@ type StageStatus struct {
 // CheckRun runs the checks StartRun runs on the run record itself: the parent
 // run has a record, and the record can be redacted. Nothing is stored.
 func CheckRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) error {
-	if in.Parent != "" {
-		if _, err := ms.LoadRun(in.Parent); err != nil {
-			return fmt.Errorf("pipeline start: parent run: %w", err)
-		}
-	}
-	r, err := newRun(p, contracts, in, now)
-	if err != nil {
-		return err
-	}
-	if _, err := RedactedYAML(ms.repoRoot, *r); err != nil {
-		return fmt.Errorf("pipeline start: run record: %w", err)
-	}
-	return nil
+	_, err := checkedRun(ms, p, contracts, in, now)
+	return err
 }
 
 // StartRun creates the missions of a run and then writes its record. A
 // refusal creates nothing. When a stage fails part way, the missions already
 // stored remain and no record is written.
 func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
-	if err := CheckRun(ms, p, contracts, in, now); err != nil {
+	r, err := checkedRun(ms, p, contracts, in, now)
+	if err != nil {
 		return nil, err
 	}
-	branch, err := ms.checkoutBranch()
-	if err != nil {
+	if r.Branch, err = ms.checkoutBranch(); err != nil {
 		return nil, fmt.Errorf("pipeline start: reading the branch: %w", err)
 	}
 	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return nil, err
 	}
-	r, err := newRun(p, contracts, in, now)
-	if err != nil {
-		return nil, err
+	// The create path assigns the mission IDs.
+	ids := make([]string, len(contracts))
+	for i, c := range contracts {
+		ids[i] = c.MissionID
+		r.Stages[i].Missions = []string{c.MissionID}
 	}
-	r.Branch = branch
 	if err := ms.writeRun(r); err != nil {
-		ids := make([]string, len(contracts))
-		for i, c := range contracts {
-			ids[i] = c.MissionID
-		}
 		return nil, fmt.Errorf("pipeline start: missions %s were created but the run record was not written: %w",
 			strings.Join(ids, ", "), err)
 	}
 	return r, nil
 }
 
-// newRun builds the record from the expanded contracts, one per stage.
-func newRun(p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
+// checkedRun builds the record from the expanded contracts, one per stage,
+// and checks it. The stages have no mission IDs yet.
+func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
+	if in.Parent != "" {
+		if _, err := ms.LoadRun(in.Parent); err != nil {
+			return nil, fmt.Errorf("pipeline start: parent run: %w", err)
+		}
+	}
 	if len(contracts) == 0 || len(contracts) != len(p.Stages) {
 		return nil, fmt.Errorf("pipeline start: %d contracts for %d stages", len(contracts), len(p.Stages))
 	}
@@ -149,8 +141,11 @@ func newRun(p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Ru
 		Vars:         in.Vars,
 		Stages:       make([]RunStage, len(contracts)),
 	}
-	for i, c := range contracts {
-		r.Stages[i] = RunStage{Name: p.Stages[i].Name, Missions: []string{c.MissionID}}
+	for i := range contracts {
+		r.Stages[i].Name = p.Stages[i].Name
+	}
+	if _, err := RedactedYAML(ms.repoRoot, *r); err != nil {
+		return nil, fmt.Errorf("pipeline start: run record: %w", err)
 	}
 	return r, nil
 }

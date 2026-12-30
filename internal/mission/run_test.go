@@ -1,9 +1,11 @@
 package mission
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -244,4 +246,284 @@ func TestStore_RunStatusShowsMergeCommitAndPullRequest(t *testing.T) {
 	assert.Equal(t, 12, got[0].PullRequest)
 	assert.Equal(t, second, got[1].MergeCommit)
 	assert.Equal(t, 13, got[1].PullRequest)
+}
+
+// writeRunFile writes body to path, creating its directory.
+func writeRunFile(t *testing.T, path, body string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+}
+
+func TestPublicationRun(t *testing.T) {
+	const good = "run: run-1\nstages:\n  - name: a\n    missions: [m-2026-04-07-001]\n"
+	for name, tc := range map[string]struct {
+		id, body string
+		absent   bool
+		want     string
+	}{
+		"found":                {id: "run-1", body: good},
+		"no record":            {id: "run-1", absent: true},
+		"damaged":              {id: "run-1", body: "run: [", want: `decoding run "run-1"`},
+		"not a run id":         {id: "../x", want: "not a run id"},
+		"a directory in place": {id: "run-1", body: "dir", want: `run "run-1"`},
+		"symlinked record":     {id: "run-1", body: "link", want: `run "run-1"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := t.TempDir() // no runs directory unless the case writes one
+			path := filepath.Join(repo, ".punt-labs", "ethos", "runs", "run-1.yaml")
+			switch tc.body {
+			case "":
+			case "dir":
+				require.NoError(t, os.MkdirAll(path, 0o700))
+			case "link":
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+				require.NoError(t, os.Symlink(filepath.Join(repo, "elsewhere"), path))
+			default:
+				writeRunFile(t, path, tc.body)
+			}
+
+			rec, err := PublicationRun(repo, tc.id)
+			switch {
+			case tc.absent:
+				assert.ErrorIs(t, err, fs.ErrNotExist)
+			case tc.want != "":
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tc.want)
+				assert.NotErrorIs(t, err, fs.ErrNotExist, "a damaged record is not a missing one")
+			default:
+				require.NoError(t, err)
+				assert.Equal(t, ".punt-labs/ethos/runs/run-1.yaml", rec.Path)
+				r, err := DecodeRun("run-1", rec.Data)
+				require.NoError(t, err)
+				assert.Equal(t, "a", r.Stages[0].Name)
+			}
+		})
+	}
+}
+
+func TestStore_LoadRunWithoutARecord(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	_, err := s.LoadRun("run-1")
+	require.EqualError(t, err, `no run "run-1"`)
+
+	runMission(t, s, "m-2026-04-07-001", "run-1", "")
+	_, err = s.LoadRun("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "ethos mission list --pipeline run-1 --status all")
+
+	// The missions cannot be listed, so whether run-1 has any is unknown.
+	require.NoError(t, os.RemoveAll(s.missionsDir()))
+	writeRunFile(t, s.missionsDir(), "not a directory")
+	_, err = s.LoadRun("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run "run-1" has no run record: listing missions`)
+}
+
+func TestStore_RunsUnreadable(t *testing.T) {
+	s := testStore(t)
+	ids, err := s.ListRuns()
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+
+	writeRunFile(t, filepath.Join(s.Root(), "runs"), "not a directory")
+	_, err = s.ListRuns()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "listing runs")
+	_, err = s.RunStatus("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `reading run "run-1"`)
+
+	repo := t.TempDir()
+	linked := NewStoreWithRoots(repo, t.TempDir())
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, ".punt-labs", "ethos"), 0o700))
+	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(repo, ".punt-labs", "ethos", "runs")))
+	_, err = linked.LoadRun("run-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "symlink")
+}
+
+func TestStartRun_Refuses(t *testing.T) {
+	start := func(t *testing.T, s *Store, in RunInput) error {
+		t.Helper()
+		p, contracts := expandedTwoStage(t)
+		for _, c := range contracts {
+			c.Pipeline = "run-1"
+		}
+		_, err := StartRun(s, sourcesFor("e"), p, contracts, in, time.Now())
+		return err
+	}
+
+	t.Run("id already used", func(t *testing.T) {
+		s := testStore(t).WithRepoRoot(t.TempDir())
+		require.NoError(t, start(t, s, RunInput{}))
+		before, err := os.ReadFile(filepath.Join(s.Root(), "runs", "run-1.yaml"))
+		require.NoError(t, err)
+		err = start(t, s, RunInput{Vars: map[string]string{"second": "yes"}})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `id "run-1" is already the pipeline of a stored mission`)
+		after, err := os.ReadFile(filepath.Join(s.Root(), "runs", "run-1.yaml"))
+		require.NoError(t, err)
+		assert.Equal(t, string(before), string(after))
+	})
+
+	t.Run("checkout that is no repository", func(t *testing.T) {
+		s := testStore(t).WithCheckoutRoot(t.TempDir())
+		t.Setenv("GIT_CEILING_DIRECTORIES", os.TempDir())
+		err := start(t, s, RunInput{})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "reading the branch")
+		ids, err := s.List()
+		require.NoError(t, err)
+		assert.Empty(t, ids, "a refused start creates nothing")
+	})
+
+	t.Run("record cannot be written", func(t *testing.T) {
+		s := testStore(t)
+		writeRunFile(t, filepath.Join(s.Root(), "runs"), "not a directory")
+		err := start(t, s, RunInput{})
+		require.Error(t, err)
+		ids, listErr := s.List()
+		require.NoError(t, listErr)
+		require.Len(t, ids, 2)
+		assert.Contains(t, err.Error(), "missions "+ids[0]+", "+ids[1]+" were created but the run record was not written")
+	})
+
+	t.Run("contracts that do not match the stages", func(t *testing.T) {
+		p, contracts := expandedTwoStage(t)
+		err := CheckRun(testStore(t), p, contracts[:1], RunInput{}, time.Now())
+		require.EqualError(t, err, "pipeline start: 1 contracts for 2 stages")
+	})
+}
+
+// Both starts pass the checks before either creates a mission, the widest
+// window there is. Exactly one wins; the other stores nothing.
+func TestStartRun_SameIDAtOnce(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	var arrived sync.WaitGroup
+	arrived.Add(2)
+	pipelineCheckedHook = func() { arrived.Done(); arrived.Wait() }
+	t.Cleanup(func() { pipelineCheckedHook = func() {} })
+
+	var wg sync.WaitGroup
+	var errs [2]error
+	var runs [2]*Run
+	for i := range errs {
+		p, contracts := expandedTwoStage(t)
+		for _, c := range contracts {
+			c.Pipeline = "run-1"
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			runs[i], errs[i] = StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+		}()
+	}
+	wg.Wait()
+
+	won := 0
+	if errs[0] != nil {
+		won = 1
+	}
+	require.NoError(t, errs[won])
+	require.Error(t, errs[1-won])
+	assert.Contains(t, errs[1-won].Error(), "already the pipeline of a stored mission")
+
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Len(t, ids, 2, "only the winner's missions are stored")
+	r, err := s.LoadRun("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, runs[won].Stages, r.Stages)
+}
+
+// A replaced stage takes the state of its replacement, whatever that is.
+func TestStore_RunStatusFollowsTheReplacementsState(t *testing.T) {
+	const id = "m-2026-04-07-004"
+	for name, tc := range map[string]struct {
+		act  func(t *testing.T, s *Store, next *Contract)
+		want string
+	}{
+		"open":      {func(*testing.T, *Store, *Contract) {}, RunOpen},
+		"passed":    {func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictPass, StatusClosed) }, RunPassed},
+		"failed":    {func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictFail, StatusClosed) }, RunFailed},
+		"abandoned": {func(t *testing.T, s *Store, c *Contract) { abandon(t, s, c) }, RunAbandoned},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, _ := startedRun(t, s, RunInput{})
+			abandon(t, s, a)
+			tc.act(t, s, replacement(t, s, id, a))
+
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, id, st.Stages[0].Mission)
+			assert.Equal(t, tc.want, st.Stages[0].State)
+		})
+	}
+}
+
+// A mission or result file that cannot be read fails the status and is named.
+func TestStore_RunStatusNamesWhatItCannotRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		damage func(t *testing.T, s *Store, a *Contract)
+		want   string
+	}{
+		"a stage's mission": {func(t *testing.T, s *Store, a *Contract) {
+			writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).contract, "mission_id: [")
+		}, "loading mission m-"},
+		"a finished stage's results": {func(t *testing.T, s *Store, a *Contract) {
+			// Closed as failed, so the pass check never reads the results.
+			finish(t, s, a, VerdictFail, StatusFailed)
+			writeRunFile(t, s.pathSetFor(a.MissionID, s.writeLayer()).results, "results: [")
+		}, `stage "a"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, _ := startedRun(t, s, RunInput{})
+			tc.damage(t, s, a)
+			_, err := s.RunStatus("run-1")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+}
+
+// What git's history cannot say is a problem on the status, not a failure.
+func TestStore_RunStatusReportsUnreadableHistory(t *testing.T) {
+	for name, tc := range map[string]struct{ branch, message, want string }{
+		"manifest the commit lacks": {"main",
+			"x\n\nEthos-Provenance: .punt-labs/ethos/provenance/gone.yaml", "gone.yaml"},
+		"pull request number out of range": {"main",
+			"x (#99999999999999999999)\n\nMission: %s", "pull request number"},
+		"no default branch": {"topic", "x (#1)\n\nMission: %s", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := t.TempDir()
+			git := func(args ...string) {
+				t.Helper()
+				cmd := testhelpers.GitCommand(append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com",
+					"-c", "commit.gpgsign=false"}, args...)...)
+				out, err := cmd.CombinedOutput()
+				require.NoError(t, err, "git %v: %s", args, out)
+			}
+			git("init", "-q", "-b", tc.branch)
+			git("commit", "-q", "--allow-empty", "-m", "initial")
+			s := testStore(t).WithRepoRoot(repo).WithCheckoutRoot(repo)
+			a, _ := startedRun(t, s, RunInput{})
+			finish(t, s, a, VerdictPass, StatusClosed)
+			git("commit", "-q", "--allow-empty", "-m", strings.ReplaceAll(tc.message, "%s", a.MissionID))
+
+			st, err := s.RunStatus("run-1")
+			require.NoError(t, err)
+			assert.Equal(t, RunPassed, st.Stages[0].State)
+			if tc.want == "" {
+				assert.Empty(t, st.Problems)
+				assert.Empty(t, st.Stages[0].MergeCommit)
+				return
+			}
+			require.Len(t, st.Problems, 1)
+			assert.Contains(t, st.Problems[0], tc.want)
+		})
+	}
 }
