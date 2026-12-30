@@ -858,6 +858,72 @@ refuses a mission, \field{Abandon} ignores its delegation records: such a
 mission can never record a result, so no work is recoverable through
 \field{Close}. The result gate still applies.
 
+\subsection{Pipeline runs}
+\label{sec:runs}
+
+One pipeline start is a \emph{run}. Its record is written once
+(\field{StartRun}, run.go) and names, for each stage, the missions start
+created. The record holds no state: the state of a stage and of the run is
+derived from the missions on every read (\field{RunStatus}), so no
+operation in this specification changes a run. A replacement belongs to
+the stage of the mission it replaces.
+
+\begin{zed}
+[STAGE]
+\end{zed}
+
+\begin{zed}
+RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned
+\end{zed}
+
+\field{newest} picks the latest mission of a set.
+
+\begin{axdef}
+newest : \finset_1 MISSIONID \pfun MISSIONID
+\where
+\forall ms : \dom newest @ newest~ms \in ms
+\end{axdef}
+
+\begin{schema}{RunView}
+Dependencies \\
+theRun : RUN \\
+roots : STAGE \pfun \finset_1 MISSIONID \\
+replacedBy : MISSIONID \rel MISSIONID \\
+chain : STAGE \pfun \finset_1 MISSIONID \\
+stageState : STAGE \pfun RunState \\
+runState : RunState
+\where
+theRun \neq noRun \\
+replacedBy = \{ d, r : \dom records |
+  r \mapsto d \in replaces \land (records~r).run = theRun \} \\
+\dom chain = \dom roots \\
+\dom stageState = \dom roots \\
+\forall s : \dom roots @
+  chain~s = replacedBy \star \limg roots~s \rimg \\
+\forall s : \dom roots @
+  stageState~s = rnPassed \iff chain~s \cap passed \neq \emptyset \\
+\forall s : \dom roots | chain~s \cap passed = \emptyset @
+  stageState~s = rnOpen \iff
+  (\exists m : chain~s @ (records~m).status = stOpen) \\
+\forall s : \dom roots |
+  chain~s \cap passed = \emptyset \land
+  (\forall m : chain~s @ (records~m).status \neq stOpen) @
+  (stageState~s = rnAbandoned \iff
+     (records~(newest~(chain~s))).status = stAbandoned) \land
+  (stageState~s = rnFailed \iff
+     (records~(newest~(chain~s))).status \neq stAbandoned) \\
+runState = rnOpen \iff rnOpen \in \ran stageState \\
+runState = rnFailed \iff
+  rnOpen \notin \ran stageState \land rnFailed \in \ran stageState \\
+runState = rnAbandoned \iff
+  rnOpen \notin \ran stageState \land rnFailed \notin \ran stageState
+  \land rnAbandoned \in \ran stageState \\
+runState = rnPassed \iff \ran stageState \subseteq \{ rnPassed \}
+\end{schema}
+
+A run with a failed stage and an open one is open: the failed stage can
+still be replaced, and the other missions are still to be finished.
+
 \subsection{SubmitResult}
 
 Models \field{Store.AppendResult} (store.go:3334--3450): a result is
