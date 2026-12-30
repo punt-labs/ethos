@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A handoff check may set `on_unavailable: block`, `advise` or `skip`. It says
+  what a stop does when ethos cannot run the check, for example when the host
+  refuses the sandbox. Without it the check follows `on_fail`, as before.
+  Older ethos versions reject a check set that uses the field. (PL-2756)
+
 ## [6.0.0] - 2026-12-29
 
 ### Added

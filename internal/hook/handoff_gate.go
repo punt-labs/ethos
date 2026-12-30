@@ -133,10 +133,22 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 	deferGate := func(reason string, noticeOnly ...bool) StageFeedback {
 		diagnostic.LogHookCheck(ctx, root, root, "handoff", check.Name, "deferred", time.Since(start), baseDetails)
 		message := fmt.Sprintf("handoff checks deferred (%s): %s. Run the explicit project gate: %s", check.Name, reason, handoffManualCommand(manualRoot, files, manualCheck))
-		if len(noticeOnly) > 0 && noticeOnly[0] {
+		// A rejected sidecar is a configuration error, so on_unavailable
+		// cannot quiet it.
+		mode := check.OnUnavailable
+		if check.InvalidSnapshotSidecar {
+			mode = ""
+		}
+		switch {
+		case mode == "skip":
+			return StageFeedback{}
+		case mode == "advise", len(noticeOnly) > 0 && noticeOnly[0]:
 			return StageFeedback{Advisory: message}
 		}
 		f := feedback(message)
+		if mode == "block" {
+			f = StageFeedback{Blocking: message}
+		}
 		if f.Blocking != "" {
 			f.Notice = message
 		}

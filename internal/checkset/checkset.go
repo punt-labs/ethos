@@ -42,10 +42,12 @@ type Check struct {
 	Script       string            `yaml:"script,omitempty" json:"script,omitempty"`
 	OnFail       string            `yaml:"on_fail,omitempty" json:"on_fail,omitempty"`
 	FailOnOutput bool              `yaml:"fail_on_output,omitempty" json:"fail_on_output,omitempty"`
-	Timeout      string            `yaml:"timeout,omitempty" json:"timeout,omitempty"`
-	Cwd          string            `yaml:"cwd,omitempty" json:"cwd,omitempty"`
-	Snapshot     *Snapshot         `yaml:"snapshot,omitempty" json:"snapshot,omitempty"`
-	fields       map[string]bool
+	// OnUnavailable applies to a handoff gate that cannot run; empty follows on_fail.
+	OnUnavailable string    `yaml:"on_unavailable,omitempty" json:"on_unavailable,omitempty"`
+	Timeout       string    `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+	Cwd           string    `yaml:"cwd,omitempty" json:"cwd,omitempty"`
+	Snapshot      *Snapshot `yaml:"snapshot,omitempty" json:"snapshot,omitempty"`
+	fields        map[string]bool
 
 	WorktreeSnapshot             *WorktreeSnapshot `yaml:"-" json:"worktree_snapshot,omitempty"`
 	InvalidSnapshotSidecar       bool              `yaml:"-" json:"invalid_snapshot_sidecar,omitempty"`
@@ -326,6 +328,16 @@ func (c *Check) validate() error {
 	}
 	if c.OnFail != "advisory" && c.OnFail != "block" {
 		return fmt.Errorf("unknown on_fail %q", c.OnFail)
+	}
+	if c.fields["on_unavailable"] || c.OnUnavailable != "" {
+		if c.Stage != "handoff" {
+			return fmt.Errorf("on_unavailable is only valid at handoff")
+		}
+		switch c.OnUnavailable {
+		case "block", "advise", "skip":
+		default:
+			return fmt.Errorf("unknown on_unavailable %q; want block, advise or skip", c.OnUnavailable)
+		}
 	}
 	if c.Cwd == "" {
 		c.Cwd = "root"

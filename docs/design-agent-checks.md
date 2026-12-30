@@ -186,6 +186,7 @@ checks: none
 | `run` | argv list | required for explicit or implicit `exec` | Executed without a shell; forbidden for other adapters |
 | `adapter` | string | none | §4 |
 | `on_fail` | `advisory\|block` | `advisory` at edit, `block` elsewhere | |
+| `on_unavailable` | `block\|advise\|skip` | follows `on_fail` | Handoff only. Applies when the gate cannot run, so it has no verdict. A rejected snapshot sidecar follows `on_fail` |
 | `fail_on_output` | bool | false | Non-empty stdout counts as a failure |
 | `timeout` | duration | 10s edit, 120s commit, 10m handoff | Capped by the stage budget (§6) |
 | `cwd` | `root\|package_dir\|file_dir` | `root` | |

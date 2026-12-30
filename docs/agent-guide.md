@@ -102,6 +102,34 @@ capped at 29m. The plugin's 30-minute handoff hook timeout leaves one minute
 for wrapper overhead and feedback.
 `ethos mission result` integration remains a future slice.
 
+### When a handoff gate cannot run
+
+Sometimes ethos cannot run a handoff check at all, for example when the host
+refuses to build the sandbox. The stop then reports "handoff checks deferred"
+with the command to run by hand. `on_unavailable` says what that report does.
+It is separate from `on_fail`, which covers a check that ran and failed.
+
+| `on_unavailable` | A deferred check |
+|------------------|------------------|
+| `block` | blocks the stop |
+| `advise` | adds a message and lets the agent stop |
+| `skip` | says nothing |
+| absent | follows `on_fail` |
+
+The setting is valid only on handoff checks. Any other value makes the check
+set invalid. A rejected snapshot sidecar (the file under
+`checks/snapshots/` that describes the sandbox) is a configuration error and
+follows `on_fail`.
+
+```yaml
+- name: full-gate
+  stage: handoff
+  files: all
+  run: [make, check]
+  on_fail: block
+  on_unavailable: advise
+```
+
 ### Build-system adapters
 
 Each example is a complete check entry within a set's `checks` list:
