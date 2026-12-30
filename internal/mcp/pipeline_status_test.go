@@ -85,3 +85,13 @@ func TestPipelineTool_DryRunChecksTheRun(t *testing.T) {
 	assert.True(t, isErr, text)
 	assert.Contains(t, text, `parent run: no run "nosuch"`)
 }
+
+func TestPipelineTool_StartNamesTheRun(t *testing.T) {
+	_, c := pipelineFixture(t)
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"id": "run-1"}))
+	require.False(t, isErr, text)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	assert.Equal(t, "run-1", got["run"])
+	assert.Equal(t, "run-1", got["pipeline"])
+}

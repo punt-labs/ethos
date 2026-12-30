@@ -242,3 +242,13 @@ func TestPipelineStatus_PrintsProblems(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stderr, "ethos: pipeline status: missions.jsonl lists m-2026-04-07-009")
 }
+
+func TestPipelineStart_JSONNamesTheRun(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	out, stderr, err := execRun(t, "pipeline", "start", "quick-test", "--id", "q-1", "--json",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", "target=internal/foo/")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, out, `"run": "q-1"`)
+	assert.Contains(t, out, `"pipeline": "q-1"`)
+}

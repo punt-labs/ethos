@@ -417,11 +417,13 @@ func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dry
 		}
 		type output struct {
 			Pipeline string         `json:"pipeline"`
+			Run      string         `json:"run"` // the same ID, as status names it
 			DryRun   bool           `json:"dry_run,omitempty"`
 			Missions []missionEntry `json:"missions"`
 		}
 		out := output{
 			Pipeline: pipelineID,
+			Run:      pipelineID,
 			DryRun:   dryRun,
 			Missions: make([]missionEntry, len(contracts)),
 		}

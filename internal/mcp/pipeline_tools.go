@@ -221,6 +221,7 @@ type startedMission struct {
 // plus the notes the CLI prints on stderr.
 type startResponse struct {
 	Pipeline string           `json:"pipeline"`
+	Run      string           `json:"run"` // the same ID, as status names it
 	DryRun   bool             `json:"dry_run,omitempty"`
 	Missions []startedMission `json:"missions"`
 	Warnings []string         `json:"warnings,omitempty"`
@@ -326,7 +327,7 @@ func started(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) st
 	}
 	for i, c := range contracts {
 		if i == 0 {
-			out.Pipeline = c.Pipeline
+			out.Pipeline, out.Run = c.Pipeline, c.Pipeline
 		}
 		dep := c.DependsOn
 		if dep == nil {
