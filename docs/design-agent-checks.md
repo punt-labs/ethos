@@ -392,7 +392,8 @@ a commit already on a branch is no change.
 A deferral (the gate could not run) is said once per session and agent for the
 same content of the worktree it names: a stop with no change since says
 nothing, and a further edit or commit there is reported again. A return to
-content already reported is not. A worktree that cannot be fingerprinted in
+content already reported is not. A block is remembered apart from a message,
+so a deferral first given as a message is given again once it blocks. A worktree that cannot be fingerprinted in
 time is reported at every stop. It is remembered only after the response is
 written, and a blocking deferral shown as a notice under `stop_hook_active` is
 not remembered. A failure from a

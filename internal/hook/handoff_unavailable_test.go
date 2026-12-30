@@ -141,3 +141,25 @@ func TestHandoffOnUnavailableLiveVerified(t *testing.T) {
 		})
 	}
 }
+
+// A deferral given as a message is given again when it starts to block; one
+// that blocked is not repeated as a message.
+func TestHandoffDeferralRepeatsWhenItStartsToBlock(t *testing.T) {
+	r := newHandoffRepo(t, sidecarGate)
+	checks, _, err := configuredStageChecks(r.linked, "worker", "handoff")
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	stop := func(mode string) StageFeedback {
+		ctx, record := withSaidDeferrals(context.Background(), r.root, "wt", "sub")
+		check := checks[0]
+		check.OnUnavailable = mode
+		feedback := runHandoffGate(ctx, r.linked, "worker", []string{"new.go"}, check, checks)
+		record(false)
+		return feedback
+	}
+	require.NotEmpty(t, stop("advise").Advisory)
+	require.Empty(t, stop("advise"))
+	require.NotEmpty(t, stop("block").Blocking)
+	require.Empty(t, stop("block"))
+	require.Empty(t, stop("advise"))
+}

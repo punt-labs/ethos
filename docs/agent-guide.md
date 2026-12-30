@@ -163,6 +163,10 @@ return to content already reported does not. A report that was not delivered
 is given again. A worktree that cannot be fingerprinted within five seconds
 gets the report at every stop.
 
+A blocking deferral blocks once for the same content; a new change there
+blocks again. A report first given as a message is given again as a block
+when the check's mode becomes `block`.
+
 | `on_unavailable` | A deferred check |
 |------------------|------------------|
 | `block` | blocks the stop |

@@ -148,10 +148,16 @@ func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string)
 			return true
 		}
 		sum := sha256.Sum256([]byte(message + "\x00" + state))
-		line := hex.EncodeToString(sum[:]) + "\n"
+		// A block is remembered apart from a message: a deferral given only
+		// as a message is given again once it blocks.
+		heard, block := hex.EncodeToString(sum[:])+"\n", hex.EncodeToString(sum[:])+" block\n"
 		said, err := os.ReadFile(path)
-		if err == nil && strings.Contains(string(said), line) {
+		if err == nil && (strings.Contains(string(said), block) || !blocking && strings.Contains(string(said), heard)) {
 			return false
+		}
+		line := heard
+		if blocking {
+			line = block
 		}
 		pending = append(pending, pendingLine{line, blocking})
 		return true
