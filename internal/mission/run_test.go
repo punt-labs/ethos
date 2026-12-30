@@ -19,6 +19,8 @@ import (
 func startedRun(t *testing.T, s *Store, in RunInput) (a, b *Contract) {
 	t.Helper()
 	p, contracts := expandedTwoStage(t)
+	// The variables these tests pass, so that the record keeps them.
+	p.Stages[0].Context = "{which} {key} {target}"
 	for _, c := range contracts {
 		c.Pipeline = "run-1"
 	}
@@ -811,4 +813,35 @@ func TestStore_LoadRunWithAnUnreadableMission(t *testing.T) {
 	_, err := s.LoadRun("run-1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "these mission files could not be read, so it may have missions: "+c.MissionID)
+}
+
+// A variable no stage takes is in no contract, so the record does not keep it.
+func TestStartRun_DropsAnUnusedVariable(t *testing.T) {
+	s := testStore(t)
+	p, contracts := expandedTwoStage(t)
+	for _, c := range contracts {
+		c.Pipeline = "run-1"
+	}
+	p.Stages[0].Context = "work on {which}"
+	vars := map[string]string{"which": "a", "typo": "x"}
+	_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{Vars: vars}, time.Now())
+	require.NoError(t, err)
+	r, err := s.LoadRun("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"which": "a"}, r.Vars)
+	notes := UnusedVarNotes(p, vars)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0], `"typo" is used by no stage`)
+}
+
+func TestStore_RunListByDate(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	for id, at := range map[string]string{"a-new": "2026-05-02T00:00:00Z", "z-old": "2026-04-02T00:00:00Z"} {
+		writeRunFile(t, filepath.Join(s.runsDir(), id+".yaml"), strings.NewReplacer(
+			"run-1", id, "2026-04-07T10:00:00Z", at).Replace(wholeRecord))
+	}
+	runs, err := s.RunList()
+	require.NoError(t, err)
+	require.Len(t, runs, 2)
+	assert.Equal(t, "z-old", runs[0].ID)
 }

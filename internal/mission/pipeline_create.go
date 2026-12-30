@@ -2,6 +2,8 @@ package mission
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -337,6 +339,36 @@ func upstreamOf(p *Pipeline, i int, ids []string) ([]string, error) {
 	}
 	return nil, fmt.Errorf("pipeline start: stage %q references unknown upstream stage %q via inputs_from",
 		p.Stages[i].Name, from)
+}
+
+// UnusedVarNotes names each variable that no stage of p takes. Start does
+// not record such a variable: no contract holds its value.
+func UnusedVarNotes(p *Pipeline, vars map[string]string) []string {
+	used := usedVars(p, vars)
+	var notes []string
+	for _, k := range slices.Sorted(maps.Keys(vars)) {
+		if _, ok := used[k]; !ok {
+			notes = append(notes, fmt.Sprintf(
+				"pipeline start: variable %q is used by no stage, so it is not recorded", k))
+		}
+	}
+	return notes
+}
+
+// usedVars returns the variables some stage of p takes.
+func usedVars(p *Pipeline, vars map[string]string) map[string]string {
+	used := map[string]string{}
+	for _, stage := range p.Stages {
+		texts := append(append([]string{stage.Context}, stage.WriteSet...), stage.SuccessCriteria...)
+		for _, text := range texts {
+			for _, k := range templateKeys(text) {
+				if v, ok := vars[k]; ok {
+					used[k] = v
+				}
+			}
+		}
+	}
+	return used
 }
 
 // WriteSetNotes names every stage whose write_set grew during template

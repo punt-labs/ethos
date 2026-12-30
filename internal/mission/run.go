@@ -11,8 +11,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 
@@ -180,7 +182,7 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 		Leader:       contracts[0].Leader,
 		Ticket:       contracts[0].Inputs.Ticket,
 		ParentRun:    in.Parent,
-		Vars:         in.Vars,
+		Vars:         usedVars(p, in.Vars),
 		Stages:       make([]RunStage, len(contracts)),
 	}
 	for i := range contracts {
@@ -449,6 +451,15 @@ func (s *Store) RunStatus(id string) (*RunStatus, error) {
 	return st, nil
 }
 
+// Printable returns s as it can be printed on one line of a report: quoted,
+// with its control characters escaped, when it holds any.
+func Printable(s string) string {
+	if strings.IndexFunc(s, unicode.IsControl) < 0 {
+		return s
+	}
+	return strconv.Quote(s)
+}
+
 // RunList returns every run that has a readable record, without pull requests
 // and merge commits. A damaged mission makes its stage unknown and is named in
 // the run's problems. The error names the records that could not be read; the
@@ -476,6 +487,8 @@ func (s *Store) RunList() ([]*RunStatus, error) {
 		}
 		runs = append(runs, st)
 	}
+	// Every date is RFC 3339 in UTC, so the strings order as the times do.
+	slices.SortStableFunc(runs, func(a, b *RunStatus) int { return cmp.Compare(a.CreatedAt, b.CreatedAt) })
 	return runs, errors.Join(failed...)
 }
 

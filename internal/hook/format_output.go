@@ -2163,7 +2163,7 @@ func formatPipelineStart(w io.Writer, result string) error {
 		writeMissionWarnings(&ctx, warnings, "pipeline.start")
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
-	summary := fmt.Sprintf("Created pipeline %s (%d missions)", payload.Pipeline, len(payload.Missions))
+	summary := fmt.Sprintf("Created pipeline run %s (%d missions)", payload.Pipeline, len(payload.Missions))
 	if payload.DryRun {
 		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
 	}
@@ -2180,6 +2180,9 @@ func formatPipelineStart(w io.Writer, result string) error {
 	}
 	var ctx strings.Builder
 	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
+	if !payload.DryRun {
+		fmt.Fprintf(&ctx, "\nState of the run: pipeline status, id %s", payload.Pipeline)
+	}
 	writeMissionWarnings(&ctx, warnings, "pipeline.start")
 	return emit(w, summary, ctx.String())
 }
@@ -2204,12 +2207,12 @@ func formatPipelineStatus(w io.Writer, result string) error {
 	var ctx strings.Builder
 	for _, key := range []string{"pipeline", "ticket", "branch", "parent_run", "leader", "created_at"} {
 		if v, _ := p[key].(string); v != "" {
-			fmt.Fprintf(&ctx, "%s: %s\n", key, v)
+			fmt.Fprintf(&ctx, "%s: %s\n", key, mission.Printable(v))
 		}
 	}
 	vars, _ := p["vars"].(map[string]any)
 	for _, k := range slices.Sorted(maps.Keys(vars)) {
-		fmt.Fprintf(&ctx, "var: %s=%v\n", k, vars[k])
+		fmt.Fprintf(&ctx, "var: %s=%s\n", mission.Printable(k), mission.Printable(fmt.Sprint(vars[k])))
 	}
 	stages, _ := p["stages"].([]any)
 	rows := make([][]string, 0, len(stages))

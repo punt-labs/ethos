@@ -314,7 +314,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	resp := started(p, contracts, dryRun)
-	resp.Warnings = append(resp.Warnings, notes...)
+	resp.Warnings = append(append(resp.Warnings, mission.UnusedVarNotes(p, vars)...), notes...)
 	return jsonResult(resp)
 }
 

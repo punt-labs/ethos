@@ -54,7 +54,7 @@ var pipelineCmd = &cobra.Command{
 
 var pipelineListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List available pipelines",
+	Short: "List available pipelines, or runs",
 	Long: `List available pipelines.
 
 Discovers pipeline YAML files from four layers: repo-local
@@ -183,7 +183,7 @@ func init() {
 	pipelineStartCmd.Flags().StringVar(&pipelineStartWorker, "worker", "",
 		"Default worker handle (stage.worker overrides)")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartID, "id", "",
-		"Pipeline ID (auto-generated if omitted)")
+		"Run ID (generated if omitted)")
 	pipelineStartCmd.Flags().BoolVar(&pipelineStartDryRun, "dry-run", false,
 		"Check every stage and print the contracts without saving")
 	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartStageWorkers, "stage-worker", nil,
@@ -321,6 +321,9 @@ func runPipelineStart(name string) error {
 		return err
 	}
 	warnWriteSetExpanded(p.Stages, contracts)
+	for _, note := range mission.UnusedVarNotes(p, vars) {
+		fmt.Fprintf(os.Stderr, "ethos: %s\n", note)
+	}
 
 	// Check, and save, each contract via the create-path store.
 	ms := missionStoreForCreate()
@@ -442,7 +445,7 @@ func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dry
 	if dryRun {
 		fmt.Printf("Dry run pipeline %s (mission IDs are placeholders, not allocated):\n", pipelineID)
 	} else {
-		fmt.Printf("Created pipeline %s:\n", pipelineID)
+		fmt.Printf("Created pipeline run %s:\n", pipelineID)
 	}
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
@@ -455,7 +458,13 @@ func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dry
 		name := stages[i].Name
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", name, c.MissionID, c.Type, dep)
 	}
-	return tw.Flush()
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	if !dryRun {
+		fmt.Printf("State of the run: ethos pipeline status %s\n", pipelineID)
+	}
+	return nil
 }
 
 func runPipelineShow(name string) error {
@@ -534,7 +543,7 @@ func runPipelineStatus(id string) error {
 		{"Started", st.CreatedAt},
 	} {
 		if row.value != "" {
-			fmt.Fprintf(tw, "%s:\t%s\n", row.label, row.value)
+			fmt.Fprintf(tw, "%s:\t%s\n", row.label, mission.Printable(row.value))
 		}
 	}
 	keys := make([]string, 0, len(st.Vars))
@@ -543,7 +552,7 @@ func runPipelineStatus(id string) error {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		fmt.Fprintf(tw, "Var:\t%s=%s\n", k, st.Vars[k])
+		fmt.Fprintf(tw, "Var:\t%s=%s\n", mission.Printable(k), mission.Printable(st.Vars[k]))
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)
@@ -592,7 +601,7 @@ func runPipelineRuns() error {
 		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintf(tw, "RUN\tPIPELINE\tSTATE\tTICKET\tBRANCH\n")
 		for _, r := range runs {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, r.Pipeline, r.State, orDash(r.Ticket), orDash(r.Branch))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, mission.Printable(r.Pipeline), r.State, mission.Printable(orDash(r.Ticket)), mission.Printable(orDash(r.Branch)))
 		}
 		if err := tw.Flush(); err != nil {
 			return fmt.Errorf("pipeline list: %w", err)

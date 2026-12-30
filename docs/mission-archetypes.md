@@ -527,12 +527,13 @@ ethos pipeline start design \
   --leader claude --worker bwk --evaluator djb \
   --var feature=walk-diff --var target=docs/walk-diff.md
 
-# Query pipeline status, with the ID the command printed
-ethos mission list --pipeline <pipeline-id> --json
+# The state of the run, with the ID the command printed
+ethos pipeline status <run>
 ```
 
-The list returns every mission in the run with its status, type and
-dependencies. The leader, or beadle, starts each stage when the one it
+[Pipeline run records](run-record.md) says how the state is read.
+`ethos mission list --pipeline <run> --json` returns every mission in the
+run with its status, type and dependencies. The leader, or beadle, starts each stage when the one it
 depends on has closed with a pass, or has been replaced by a mission
 that did.
 

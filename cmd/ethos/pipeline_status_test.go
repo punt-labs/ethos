@@ -200,7 +200,35 @@ func TestPipelineStart_AnnouncesARedactedRecord(t *testing.T) {
 	_, stderr, err := execRunCapturingStderr(t,
 		"pipeline", "start", "quick-test", "--id", "q-1",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
-		"--var", "target=internal/foo/", "--var", "note=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCD")
+		"--var", "target=internal/foo/", "--ticket", "PL-1 sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCD")
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stderr, "mission.Run record")
+}
+
+// A value with a line break must not print as a second line of the report.
+func TestPipelineStatus_EscapesControlCharacters(t *testing.T) {
+	const pipeline = `name: quick-test
+description: two stages
+stages:
+  - name: design
+    archetype: implement
+    write_set: ["{target}"]
+    context: "{note}"
+    success_criteria: ["designed"]
+`
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", pipeline)
+	out, stderr, err := execRunCapturingStderr(t,
+		"pipeline", "start", "quick-test", "--id", "q-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--var", "note=line1\nState:     passed", "--var", "typo=x")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, out, "Created pipeline run q-1:")
+	assert.Contains(t, out, "ethos pipeline status q-1")
+	assert.Contains(t, stderr, `"typo" is used by no stage`)
+
+	out, stderr, err = execRunCapturingStderr(t, "pipeline", "status", "q-1")
+	require.NoError(t, err, stderr)
+	assert.NotContains(t, out, "\nState:     passed")
+	assert.Contains(t, out, `note="line1\nState:     passed"`)
 }
