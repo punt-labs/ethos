@@ -179,3 +179,15 @@ func TestRunHistory_EarlyDatedTip(t *testing.T) {
 	stage, _ := l.status(t)
 	assert.Equal(t, work, stage.MergeCommit)
 }
+
+// A shallow clone may not hold the commit, and says so.
+func TestRunHistory_ShallowClone(t *testing.T) {
+	l := newLanded(t)
+	l.commit(t, "a.go", "feat: a (#12)\n\nMission: "+l.a.MissionID)
+	l.commit(t, "b.go", "chore: later")
+	dst := filepath.Join(t.TempDir(), "shallow")
+	l.git(t, "clone", "-q", "--depth", "1", "file://"+l.repo, dst)
+	st, err := l.s.WithCheckoutRoot(dst).RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), "this repository is shallow")
+}

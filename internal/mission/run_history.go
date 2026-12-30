@@ -104,6 +104,16 @@ func (s *Store) addMerges(st *RunStatus) []string {
 			}
 		}
 	}
+	if len(want) == 0 {
+		return problems
+	}
+	out, err := gitenv.Output(s.checkoutRoot, "git", "rev-parse", "--is-shallow-repository")
+	switch {
+	case err != nil:
+		report(unknown + gitFailure(err).Error())
+	case strings.TrimSpace(string(out)) == "true":
+		report(unknown + "for some stages: this repository is shallow, so its history is incomplete")
+	}
 	return problems
 }
 

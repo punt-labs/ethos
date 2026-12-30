@@ -105,6 +105,9 @@ or later; an older git reports that it cannot read the history. The pull
 request number is the `(#N)` that ends the
 subject, or the number in a `Merge pull request #N` subject.
 
+A shallow clone holds part of the history, and `status` says so when a passed
+stage has no commit.
+
 Ethos asks no remote. Fetch first, or a pull request merged elsewhere is not
 shown. A `-` means the history does not say.
 
