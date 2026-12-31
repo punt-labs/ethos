@@ -95,9 +95,11 @@ To start a run:
 1. Start with `dry_run` and read the contracts. The dry run also
    reports write-set overlaps with open missions; a real start creates
    no mission at all if any stage would overlap.
-2. Set what the template cannot know: a worker and evaluator per stage
-   (`stage_workers`, `stage_evaluators`), the shared `context` (files to read
-   first, rules), the `ticket`, and the time box (`budget_minutes`).
+2. Set what the template cannot know: the shared `context` (files to read
+   first, rules), the `ticket`, and the time box (`budget_minutes`). Each
+   stage names roles, and the team named by `team:` in
+   `.punt-labs/ethos.yaml` fills them; the first member listed with a role
+   wins. `stage_workers` and `stage_evaluators` give one stage someone else.
 3. Spawn a stage's worker when every stage it depends on has passed (closed
    with a pass, or was replaced by a mission that did) and that work is
    merged into the unit's branch. Start

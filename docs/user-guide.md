@@ -143,21 +143,20 @@ Preview the missions before creating them:
 ```bash
 ethos pipeline start build \
   --var feature=login --var target=internal/login --ticket PL-1 \
-  --leader claude --worker foundation-implementer --evaluator foundation-reviewer \
-  --stage-worker review=foundation-reviewer --stage-evaluator review=foundation-architect \
+  --leader claude \
   --dry-run
 ```
 
 ```text
 Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
 STAGE      MISSION_ID         TYPE       WORKER                  EVALUATOR             DEPENDS_ON
-open       m-placeholder-001  git        foundation-implementer  foundation-reviewer   (none)
+open       m-placeholder-001  git        foundation-coo          foundation-reviewer   (none)
 implement  m-placeholder-002  implement  foundation-implementer  foundation-reviewer   m-placeholder-001
 review     m-placeholder-003  review     foundation-reviewer     foundation-architect  m-placeholder-002
 fix        m-placeholder-004  implement  foundation-implementer  foundation-reviewer   m-placeholder-003
-demo       m-placeholder-005  demo       foundation-implementer  foundation-reviewer   m-placeholder-004
-pr         m-placeholder-006  git        foundation-implementer  foundation-reviewer   m-placeholder-005
-land       m-placeholder-007  git        foundation-implementer  foundation-reviewer   m-placeholder-006
+demo       m-placeholder-005  demo       foundation-implementer  foundation-product    m-placeholder-004
+pr         m-placeholder-006  git        foundation-coo          foundation-reviewer   m-placeholder-005
+land       m-placeholder-007  git        foundation-coo          foundation-reviewer   m-placeholder-006
 ```
 
 Under the table is one block per stage. This is the `review` stage's, with
@@ -185,9 +184,10 @@ When a pipeline has more than one stage, text given with `--context` is
 printed once under the table, as the context of every stage, and each block
 shows the stage's own.
 
-`--worker` sets the worker of every stage that names none. In this run the
-implementer also opens and merges the pull request; use `--stage-worker` where
-another agent should.
+Each stage names a role for its worker and one for its evaluator, and your team
+fills them. To give a stage someone else, use `--stage-worker stage=handle` or
+`--stage-evaluator stage=handle`. `--worker` and `--evaluator` serve only a
+stage with no handle and no role.
 
 The handles come from the starter team that `ethos setup` installs;
 `ethos identity list` shows the ones you have. The leader, `claude`, is the
@@ -195,10 +195,8 @@ agent identity setup creates for your Claude Code session.
 
 `ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
-the same command without `--dry-run` to create the missions. `--stage-worker` and
-`--stage-evaluator` (`stage=handle`) set one stage's worker or evaluator; the
-example uses them so that another agent reviews the implementer's code.
-`--context`, `--ticket` and `--budget-minutes` apply to every stage.
+the same command without `--dry-run` to create the missions. `ethos pipeline
+show <name>` also prints each stage's roles and who fills them.
 
 Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
 `/ethos:pipeline`. Its `pick` recommends a template for what you describe, and

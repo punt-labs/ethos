@@ -101,12 +101,27 @@ stages:
 | `stages[].archetype` | yes | Archetype name (must exist in the archetype store) |
 | `stages[].description` | no | One-line stage label |
 | `stages[].write_set` | no | Write set template; `{key}` is expanded at start |
-| `stages[].worker` | no | Default worker handle; `--stage-worker` overrides it |
+| `stages[].worker` | no | Worker handle; wins over the role and `--worker` |
+| `stages[].worker_role` | no | Role whose first team member is the worker |
 | `stages[].inputs_from` | no | Name of the upstream stage this stage depends on |
-| `stages[].evaluator` | no | Default evaluator handle; `--stage-evaluator` overrides it |
+| `stages[].evaluator` | no | Evaluator handle; wins over the role and `--evaluator` |
+| `stages[].evaluator_role` | no | Role whose first team member is the evaluator |
 | `stages[].budget` | no | Override for the archetype's budget default |
 | `stages[].success_criteria` | no | Stage-specific criteria |
 | `stages[].context` | no | Stage-specific context template |
+
+A stage's worker is the first of these that is set, and its evaluator the same
+way:
+
+1. `--stage-worker stage=handle` (`--stage-evaluator`).
+2. The stage's `worker` (`evaluator`) handle.
+3. The first member holding the stage's `worker_role` (`evaluator_role`) in the
+   team named by `team:` in `.punt-labs/ethos.yaml`, else by the active bundle.
+4. `--worker` (`--evaluator`).
+
+A role that no member holds stops the start before any mission is created. So
+does one identity as both worker and evaluator of a stage. All twelve built-in
+templates name roles; the stages the leader acts in name `coo` as worker.
 
 ### Template Variables
 

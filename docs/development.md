@@ -79,13 +79,14 @@ nobody has decided to pursue:
 ```bash
 ethos pipeline start conceive \
   --var feature=<name> --var target=<prfaq-file> \
-  --leader claude --worker bwk --evaluator rsc \
-  --stage-worker prfaq=mcg --stage-evaluator prfaq=dna \
+  --leader claude \
+  --stage-evaluator prfaq=dna \
   --budget-minutes 60 --context "<files to read, rules>"
 ```
 
-`--worker` and `--evaluator` set the default for every stage;
-`--stage-worker` and `--stage-evaluator` override one stage.
+Each stage names roles, and the engineering team fills them. The first member
+listed with a role wins. `--stage-worker` and `--stage-evaluator` give one
+stage someone else; `--worker` and `--evaluator` do not replace a role's member.
 
 **Technical design** uses `design`, when how it should work inside is
 undecided: architecture, a protocol or a state machine. Its document is
@@ -94,7 +95,7 @@ critiqued and ruled on by a person before it is merged.
 ```bash
 ethos pipeline start design \
   --var feature=<name> --var target=<document-file> \
-  --leader claude --worker bwk --evaluator rsc \
+  --leader claude \
   --stage-worker design=dna --stage-evaluator design=mdm \
   --budget-minutes 60 --context "<files to read, rules>"
 ```
