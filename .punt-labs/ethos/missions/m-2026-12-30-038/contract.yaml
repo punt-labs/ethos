@@ -1,0 +1,42 @@
+mission_id: m-2026-12-30-038
+status: closed
+type: implement
+created_at: "2026-12-30T20:18:04Z"
+updated_at: "2026-12-30T21:13:19Z"
+closed_at: "2026-12-30T21:13:19Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-30T20:18:04Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2756
+write_set:
+    - internal/hook/handoff_gate.go
+    - internal/hook/subagent_stop.go
+    - internal/hook/checkout_state.go
+    - internal/hook/handoff_unavailable_test.go
+    - internal/hook/subagent_stop_readonly_test.go
+    - internal/mission/redact_coverage_test.go
+    - docs/agent-guide.md
+    - docs/design-agent-checks.md
+    - docs/design-safe-handoff-gates.md
+    - CHANGELOG.md
+success_criteria:
+    - With on_fail block and a gate that cannot run, a stop after a further edit of the same file blocks again; a test fails on today's code
+    - A stop with no change since the last one says nothing, as now; a test covers it
+    - Writing a handoff-said file also deletes files in that directory older than 7 days, and a failed deletion never stops the hook; a test covers both
+    - Both behaviours are shown with the built binary in a throwaway repository
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Follows m-2026-12-30-034 in worktree <repo>/.claude/worktrees/handoff-gate, branch fix/handoff-gate-unavailable. The remembered deferral must include the state of the worktrees it names, so new content is a new deferral. The path-class entry for handoff-said in internal/layout/layout.go and docs/storage-layout.md is a separate mission: m-2026-12-30-022 claims layout.go until it closes. The leader runs make check.'
+pipeline: build-2026-12-30-606091
+depends_on:
+    - m-2026-12-30-014

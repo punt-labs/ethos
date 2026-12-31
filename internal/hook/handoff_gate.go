@@ -92,6 +92,87 @@ type handoffSystemInput struct {
 
 var errHandoffXcodeUntrusted = errors.New("xcode developer dir untrusted in darwin snapshot")
 
+type saidDeferralsKey struct{}
+
+// deletedPathsKey carries the absolute paths a handoff found deleted.
+type deletedPathsKey struct{}
+
+// withSaidDeferrals makes runHandoffGate report each deferral only once to
+// this session's agent for the same content of the worktree it names. The
+// record is machine-local. Nothing is recorded until the returned function is
+// called, once the response has been written; active says a blocking message
+// reached the agent only as a notice, so it must still block a later stop.
+func withSaidDeferrals(ctx context.Context, checkout, sessionID, agentID string) (context.Context, func(active bool)) {
+	loc, path, err := handoffAgentFile(checkout, sessionID, agentID)
+	if err != nil {
+		diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
+		return ctx, func(bool) {}
+	}
+	type pendingLine struct {
+		line     string
+		blocking bool
+	}
+	var pending []pendingLine
+	record := func(active bool) {
+		var lines strings.Builder
+		for _, p := range pending {
+			if !p.blocking || !active {
+				lines.WriteString(p.line)
+			}
+		}
+		if lines.Len() == 0 {
+			return
+		}
+		// An unrecorded deferral is only repeated.
+		err := layout.EnsureLocalDir(loc, filepath.Dir(path))
+		if err == nil {
+			var f *os.File
+			if f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				_, err = f.WriteString(lines.String())
+				err = errors.Join(err, f.Close())
+			}
+		}
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
+		}
+		pruneHandoffSaid(ctx, filepath.Dir(path))
+	}
+	said := func(worktree, message string, blocking bool) bool {
+		// Without the worktree's content a new edit cannot be told from the
+		// old one, so the deferral is said and not remembered.
+		bounded, cancel := context.WithTimeout(ctx, handoffStateLimit)
+		defer cancel()
+		state, err := checkoutStateBudgeted(worktree, &gateHashBudget{ctx: bounded, remaining: gateBytes, exclude: ownRecords})
+		if err != nil {
+			diagnostic.FromContext(ctx).Info("handoff deferral not recorded", "cause", editRedact(err.Error()))
+			return true
+		}
+		sum := sha256.Sum256([]byte(message + "\x00" + state))
+		// A block is remembered apart from a message: a deferral given only
+		// as a message is given again once it blocks.
+		heard, block := hex.EncodeToString(sum[:])+"\n", hex.EncodeToString(sum[:])+" block\n"
+		said, err := os.ReadFile(path)
+		if err == nil && (strings.Contains(string(said), block) || !blocking && strings.Contains(string(said), heard)) {
+			return false
+		}
+		line := heard
+		if blocking {
+			line = block
+		}
+		pending = append(pending, pendingLine{line, blocking})
+		return true
+	}
+	return context.WithValue(ctx, saidDeferralsKey{}, said), record
+}
+
+// firstDeferral reports whether message has not yet been said about this
+// content of worktree. Callers without a record, such as a direct
+// RunStageChecks, hear it every time.
+func firstDeferral(ctx context.Context, worktree, message string, blocking bool) bool {
+	said, ok := ctx.Value(saidDeferralsKey{}).(func(string, string, bool) bool)
+	return !ok || said(worktree, message, blocking)
+}
+
 func runHandoffGate(ctx context.Context, root, agent string, files []string, check checkset.Check, policy []checkset.Check) StageFeedback {
 	manualRoot := root
 	manualCheck := check
@@ -113,6 +194,19 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 	if len(plan) == 0 {
 		return StageFeedback{}
 	}
+	// A deleted path selects the check but cannot be its argument. When the
+	// check applies only through deletions, it runs on the whole project.
+	deleted, _ := ctx.Value(deletedPathsKey{}).(map[string]bool)
+	files = slices.DeleteFunc(slices.Clone(files), func(file string) bool {
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(root, file)
+		}
+		return deleted[file]
+	})
+	if plan = stageInvocationsAt(gateRoot, files, check, true); len(plan) == 0 {
+		check.Files.All, manualCheck.Files.All = true, true
+		plan = stageInvocationsAt(gateRoot, files, check, true)
+	}
 	start := time.Now()
 	mode := checkset.IsolationSnapshot
 	if check.WorktreeSnapshot != nil && check.WorktreeSnapshot.Isolation != "" {
@@ -133,10 +227,28 @@ func runHandoffGate(ctx context.Context, root, agent string, files []string, che
 	deferGate := func(reason string, noticeOnly ...bool) StageFeedback {
 		diagnostic.LogHookCheck(ctx, root, root, "handoff", check.Name, "deferred", time.Since(start), baseDetails)
 		message := fmt.Sprintf("handoff checks deferred (%s): %s. Run the explicit project gate: %s", check.Name, reason, handoffManualCommand(manualRoot, files, manualCheck))
-		if len(noticeOnly) > 0 && noticeOnly[0] {
+		// A rejected sidecar is a configuration error, so on_unavailable
+		// cannot quiet it.
+		mode := check.OnUnavailable
+		if check.InvalidSnapshotSidecar {
+			mode = ""
+		}
+		switch {
+		case mode == "skip":
+			return StageFeedback{}
+		case mode == "advise", mode != "block" && len(noticeOnly) > 0 && noticeOnly[0]:
+			if !firstDeferral(ctx, manualRoot, message, false) {
+				return StageFeedback{}
+			}
 			return StageFeedback{Advisory: message}
 		}
 		f := feedback(message)
+		if mode == "block" {
+			f = StageFeedback{Blocking: message}
+		}
+		if !firstDeferral(ctx, manualRoot, message, f.Blocking != "") {
+			return StageFeedback{}
+		}
 		if f.Blocking != "" {
 			f.Notice = message
 		}

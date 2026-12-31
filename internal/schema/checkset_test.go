@@ -170,3 +170,31 @@ func TestAdapterSchemaRuntimeParity(t *testing.T) {
 		t.Run(fmt.Sprint(c), func(t *testing.T) { validate(t, c, false) })
 	}
 }
+
+// on_unavailable is valid only at handoff, and only with a known value.
+func TestOnUnavailableSchemaRuntimeParity(t *testing.T) {
+	compiler := jsonschema.NewCompiler()
+	data, err := json.Marshal(CheckSet.JSONSchema())
+	require.NoError(t, err)
+	var document any
+	require.NoError(t, json.Unmarshal(data, &document))
+	require.NoError(t, compiler.AddResource("urn:unavailable", document))
+	schema, err := compiler.Compile("urn:unavailable")
+	require.NoError(t, err)
+	for _, stage := range []string{"edit", "commit", "handoff"} {
+		for _, mode := range []any{"block", "advise", "skip", "ignore", "", nil} {
+			t.Run(fmt.Sprintf("%s/%#v", stage, mode), func(t *testing.T) {
+				c := map[string]any{"name": "probe", "stage": stage, "files": []string{"**"}, "run": []string{"true"}, "on_unavailable": mode}
+				data, err := json.Marshal(map[string]any{"name": "probe", "checks": []any{c}})
+				require.NoError(t, err)
+				var value any
+				require.NoError(t, json.Unmarshal(data, &value))
+				valid := stage == "handoff" && (mode == "block" || mode == "advise" || mode == "skip")
+				_, runtimeErr := checkset.Decode(data)
+				require.Equal(t, valid, runtimeErr == nil, "runtime: %v", runtimeErr)
+				schemaErr := schema.Validate(value)
+				require.Equal(t, valid, schemaErr == nil, "schema: %v", schemaErr)
+			})
+		}
+	}
+}

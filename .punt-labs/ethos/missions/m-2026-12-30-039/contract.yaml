@@ -1,0 +1,56 @@
+mission_id: m-2026-12-30-039
+status: closed
+type: implement
+created_at: "2026-12-30T21:19:10Z"
+updated_at: "2026-12-30T23:10:06Z"
+closed_at: "2026-12-30T23:10:06Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-30T21:19:10Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2756
+write_set:
+    - internal/hook/checkout_state.go
+    - internal/hook/handoff_gate.go
+    - internal/hook/subagent_stop.go
+    - internal/hook/stage_checks.go
+    - internal/hook/handoff_unavailable_test.go
+    - internal/hook/subagent_stop_readonly_test.go
+    - internal/hook/handoff_changes_test.go
+    - internal/mission/redact_coverage_test.go
+    - docs/agent-guide.md
+    - docs/design-agent-checks.md
+    - docs/design-safe-handoff-gates.md
+    - CHANGELOG.md
+success_criteria:
+    - When the comparison is unavailable for any reason, a stop with handoff checks configured always says so and is never suppressed
+    - 'Every changed path is reported to at least one agent: the one the audit log shows made it, otherwise every agent it may belong to'
+    - A read-only agent is silent beside a peer whose Write/Edit calls made the change, beside an orphan or unborn worktree, beside a locked worktree with no directory, and when a clean worktree at a commit already on a branch appears or vanishes
+    - Each review finding is fixed at a named commit with a test that failed before, or answered with evidence
+    - The docs and CHANGELOG state what the code does, exclusions included
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 0dd01544980989ecfafa873b7f477bcf
+          round: 1
+          created_at: "2026-12-30T22:21:39Z"
+          author: claude
+          recommendation: continue
+        - id: fd37a995acea14794ad000f25a6b483a
+          round: 2
+          created_at: "2026-12-30T22:33:37Z"
+          author: claude
+          recommendation: continue
+context: 'Worktree <repo>/.claude/worktrees/handoff-gate, branch fix/handoff-gate-unavailable, head da07f58d. Findings: .tmp/handoff-gate-unavailable/review.md in that worktree (rsc), plus the code-reviewer and silent-failure-hunter findings the leader sends by message. Leader''s ruling on overlapping agents: subtract from an agent''s changes the paths the audit log shows another agent wrote with Write or Edit during its life, because that agent is gated on them; a change with no known author is still reported. The path-class entry in internal/layout/layout.go is a separate mission. The leader runs make check.'
+pipeline: build-2026-12-30-606091
+depends_on:
+    - m-2026-12-30-016
+replaces: m-2026-12-30-017

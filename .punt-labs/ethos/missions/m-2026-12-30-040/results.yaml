@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-30-040
+      round: 1
+      created_at: "2026-12-30T21:38:54Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: internal/schema/render.go
+          added: 5
+          removed: 0
+        - path: internal/schema/checkset_test.go
+          added: 28
+          removed: 0
+      evidence:
+        - name: TestOnUnavailableSchemaRuntimeParity failed before (block, advise, skip accepted at edit and commit), passes after; commit c9392033
+          status: pass
+        - name: go test ./internal/schema
+          status: pass
+        - name: 'make check: not run by the worker'
+          status: skip

@@ -1,0 +1,129 @@
+results:
+    - mission: m-2026-12-30-039
+      round: 1
+      created_at: "2026-12-30T22:11:26Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/hook/checkout_state.go
+          added: 323
+          removed: 93
+        - path: internal/hook/handoff_gate.go
+          added: 62
+          removed: 27
+        - path: internal/hook/subagent_stop.go
+          added: 46
+          removed: 15
+        - path: internal/hook/stage_checks.go
+          added: 8
+          removed: 2
+        - path: internal/hook/handoff_unavailable_test.go
+          added: 21
+          removed: 0
+        - path: internal/hook/subagent_stop_readonly_test.go
+          added: 34
+          removed: 23
+        - path: internal/hook/handoff_changes_test.go
+          added: 423
+          removed: 0
+        - path: internal/mission/redact_coverage_test.go
+          added: 1
+          removed: 1
+        - path: docs/agent-guide.md
+          added: 45
+          removed: 9
+        - path: docs/design-agent-checks.md
+          added: 43
+          removed: 26
+        - path: docs/design-safe-handoff-gates.md
+          added: 1
+          removed: 1
+        - path: CHANGELOG.md
+          added: 16
+          removed: 8
+      evidence:
+        - name: items 1-13 committed fde15132..5cfda3d1 and 919e7242, behaviour items each with a test that failed before
+          status: pass
+        - name: go test -race on hook, mission, checkset, cmd/ethos, layout, schema, doctor at f9b4945f content
+          status: pass
+        - name: real-binary run of read-only and overlapping cases
+          status: pass
+        - name: 'make check and markdownlint: not run by the worker'
+          status: skip
+    - mission: m-2026-12-30-039
+      round: 2
+      created_at: "2026-12-30T22:31:10Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/hook/checkout_state.go
+          added: 97
+          removed: 31
+        - path: internal/hook/subagent_stop.go
+          added: 23
+          removed: 5
+        - path: internal/hook/handoff_gate.go
+          added: 3
+          removed: 3
+        - path: internal/hook/handoff_changes_test.go
+          added: 101
+          removed: 5
+        - path: docs/agent-guide.md
+          added: 18
+          removed: 6
+        - path: docs/design-agent-checks.md
+          added: 8
+          removed: 3
+        - path: docs/design-safe-handoff-gates.md
+          added: 1
+          removed: 1
+        - path: CHANGELOG.md
+          added: 6
+          removed: 5
+      evidence:
+        - name: peer rule fixed in 21441300; docs in bcda33f2
+          status: pass
+        - name: new cases edited, deleted, edited and committed, record lost and start-second fail on bc412341 sources, pass now
+          status: pass
+        - name: go test -race ./internal/hook ./cmd/ethos at bcda33f2
+          status: pass
+        - name: hunter tests and controls pass; rsc attack.py run against the new binary
+          status: pass
+        - name: 'make check, golangci-lint, markdownlint: not run by the worker'
+          status: skip
+    - mission: m-2026-12-30-039
+      round: 3
+      created_at: "2026-12-30T22:40:58Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/hook/checkout_state.go
+          added: 74
+          removed: 31
+        - path: internal/hook/subagent_stop.go
+          added: 1
+          removed: 1
+        - path: internal/hook/handoff_changes_test.go
+          added: 30
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 2
+          removed: 2
+        - path: docs/design-agent-checks.md
+          added: 2
+          removed: 2
+        - path: CHANGELOG.md
+          added: 2
+          removed: 1
+      evidence:
+        - name: 'TestHandoffPeerWithOtherPolicyDoesNotCover running and stopped: failed before, pass in 941cb859'
+          status: pass
+        - name: go test -race -p 2 ./internal/hook ./cmd/ethos at 941cb859 content
+          status: pass
+        - name: 'rsc run.py with the new binary: other-policy peer running and stopped now block'
+          status: pass
+        - name: 'make check, golangci-lint, markdownlint: not run by the worker'
+          status: skip

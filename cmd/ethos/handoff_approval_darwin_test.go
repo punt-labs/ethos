@@ -56,6 +56,12 @@ func testHandoffApprovalTTY(t *testing.T, agentOverride bool) {
 	env := testhelpers.CoverEnv([]string{"HOME=" + home, "PATH=" + os.Getenv("PATH")})
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
+	startSubagents(t, func(name string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, ethosBinary, "hook", name)
+		cmd.Dir, cmd.Env = root, env
+		return cmd
+	}, "worker")
+	commitChange(t, root)
 	args := []string{"-q", "/dev/null", ethosBinary, "handoff", "approve-live", "project"}
 	if agentOverride {
 		args = append(args, "--agent", "implementer")
@@ -101,4 +107,31 @@ func testHandoffApprovalTTY(t *testing.T, agentOverride bool) {
 	output, err := revoke.CombinedOutput()
 	require.NoError(t, err, "%s", output)
 	require.Equal(t, before, status(), "revocation changed checkout")
+}
+
+// startSubagents starts a session and then each agent through the real hooks:
+// a stop says it cannot compare when no start recorded the repository.
+func startSubagents(t *testing.T, hook func(name string) *exec.Cmd, agents ...string) {
+	t.Helper()
+	run := func(name, payload string) {
+		cmd := hook(name)
+		cmd.Stdin = strings.NewReader(payload)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+		require.NotContains(t, string(out), "handoff state not recorded")
+		require.NotContains(t, string(out), "failed to join")
+	}
+	run("session-start", `{"session_id":"fixture"}`)
+	for _, agent := range agents {
+		run("subagent-start", `{"session_id":"fixture","agent_id":"`+agent+`","agent_type":"implementer"}`)
+	}
+}
+
+// commitChange is the change a started subagent answers for. It also commits
+// the .gitignore entry that session-start adds, so the checkout is clean.
+func commitChange(t *testing.T, root string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "change.txt"), []byte("change\n"), 0o600))
+	runGit(t, root, "add", "--", "change.txt", ".gitignore")
+	runGit(t, root, "commit", "-qm", "subagent change")
 }

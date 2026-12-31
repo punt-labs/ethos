@@ -1,0 +1,26 @@
+results:
+    - mission: m-2026-12-30-042
+      round: 1
+      created_at: "2026-12-30T22:11:26Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: internal/layout/layout.go
+          added: 3
+          removed: 0
+        - path: internal/layout/layout_test.go
+          added: 2
+          removed: 0
+        - path: docs/storage-layout.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: 'ethos doctor before: Unclassified files WARN, 2 handoff-said files; after: PASS; commit f9b4945f'
+          status: pass
+        - name: TestClassify failed before on both handoff-said paths, passes after
+          status: pass
+        - name: go test ./internal/layout
+          status: pass
+        - name: 'make check and markdownlint: not run by the worker'
+          status: skip

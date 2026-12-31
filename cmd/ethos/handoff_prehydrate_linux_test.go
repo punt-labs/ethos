@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,6 +115,8 @@ checks:
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "value"), []byte("ready\n"), 0o600))
 	runGit(t, repo, "add", "--", ".punt-labs/ethos.yaml", ".punt-labs/ethos/checks", "value")
 	runGit(t, repo, "commit", "-qm", "prehydrate fixture")
+	startSubagents(t, func(name string) *exec.Cmd { return loggingProcess(t, home, repo, "hook", name) }, "worker")
+	commitChange(t, repo)
 	run := func() string {
 		t.Helper()
 		cmd := loggingProcess(t, home, repo, "hook", "subagent-stop")

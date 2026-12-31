@@ -1,0 +1,23 @@
+results:
+    - mission: m-2026-12-30-037
+      round: 1
+      created_at: "2026-12-30T20:17:37Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: internal/mission/redact_coverage_test.go
+          added: 2
+          removed: 0
+      evidence:
+        - name: TestTrackedWritersAreRedacted and TestTrackedSinksCallTheGuard failed on f8639425, naming saveBaseline and withSaidDeferrals
+          status: pass
+        - name: go test ./internal/mission passes after the two registrations
+          status: pass
+        - name: 'Read publication_snapshot.go and export_trace.go: neither reads .punt-labs/local/ethos/handoff-said'
+          status: pass
+        - name: 'make check: not run by the worker'
+          status: skip
+      open_questions:
+        - ethos doctor warns that handoff-said files match no path class; needs internal/layout and docs/storage-layout.md
+        - With on_fail block, further edits of the same files after a deferral pass silently
