@@ -47,9 +47,9 @@ stages:
     inputs_from: revise
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. For {feature}, commit {target} on a branch, open a pull request, clear its review and merge it, following the repository's rules. If the ruling was stop or reject, merge nothing and say so."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. For {feature}, commit {target} on a branch, open a pull request, clear its review and merge it, following the repository's rules. If the ruling was stop or reject, there is nothing to merge: close land as escalated, and say why in the result."
     success_criteria:
-      - "the merge commit is in the mission result and is on the default branch, or the result says why nothing was merged"
+      - "the merge commit is in the mission result and is on the default branch, or the ruling was stop or reject, there was nothing to merge, and land was closed as escalated"
   - name: tracker
     archetype: tracker
     description: "Create the issues that build the accepted design"

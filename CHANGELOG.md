@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ethos pipeline publish <run>` publishes every ended mission of a run with
+  its run record. It takes `--base` and `--adr` as `mission publish` does.
+  (PL-2740)
 - `ethos pipeline start` writes a run record. A run is one pipeline start,
   and `.punt-labs/ethos/runs/<run-id>.yaml` names the mission of each stage.
   See [run records](docs/run-record.md). (PL-2736)
@@ -34,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Closing an `open`, `pr` or `land` stage of a run with a pass now checks git
+  and the hosting service, on the command line and over MCP. A failed check
+  leaves the mission open. See [run records](docs/run-record.md). (PL-2740)
+- A run record gains `pull_request` and `revision`. An ethos built before this
+  change refuses a record that has them. (PL-2740)
 - `pipeline start` prints the run ID and the command that shows its state.
   Its JSON gains `run`, beside `pipeline`.
 - `pipeline start` reports a `--var` that no stage uses, and does not record
