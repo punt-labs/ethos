@@ -1320,8 +1320,8 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if err != nil {
 			return err
 		}
-		if check == nil && status == StatusClosed && gated.Verdict == VerdictPass {
-			r, stage, err := s.gitStage(c)
+		if (check == nil || check.run == "") && status == StatusClosed && gated.Verdict == VerdictPass {
+			r, stage, _, err := s.gitStage(c)
 			if err != nil {
 				return fmt.Errorf("close: %w", err)
 			}
@@ -1343,15 +1343,16 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 			return fmt.Errorf("close: %w", err)
 		}
 		// The run record first: a failure here leaves the mission open.
+		undo := func() error { return nil }
 		if check != nil {
-			if err := s.recordStage(check, out); err != nil {
+			if undo, err = s.recordStage(check, out); err != nil {
 				return fmt.Errorf("close: recording on the run: %w", err)
 			}
 		}
 		var writeOutcome MutationOutcome
 		sayContract, wErr := s.writeContractNoteWithOutcome(c, &writeOutcome)
 		if wErr != nil {
-			return wErr
+			return errors.Join(wErr, undo())
 		}
 		closeDetails := map[string]any{
 			"status":  status,
@@ -1364,7 +1365,7 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 			Actor:   c.Leader,
 			Details: closeDetails,
 		}); err != nil {
-			if rbErr := s.restoreContract(dest, oldData); rbErr != nil {
+			if rbErr := errors.Join(s.restoreContract(dest, oldData), undo()); rbErr != nil {
 				return fmt.Errorf("close: event append failed: %w; rollback failed: %v", err, rbErr)
 			}
 			return fmt.Errorf("close: event append failed, contract rolled back: %w", err)

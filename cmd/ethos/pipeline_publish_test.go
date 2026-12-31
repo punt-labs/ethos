@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -679,4 +680,135 @@ func TestGitStageOpen_NoDefaultBranchSaysWhy(t *testing.T) {
 	said := closePasses(t, stages["open"])
 	assert.Contains(t, said, "cannot tell which branch is the default one")
 	assert.Contains(t, said, "none of origin/HEAD, origin/main")
+}
+
+// replaceMission abandons old and dispatches its replacement in run gs-1.
+func replaceMission(t *testing.T, old string, extra ...string) string {
+	t.Helper()
+	_, stderr, err := execRun(t, "mission", "abandon", old, "--reason", "redo")
+	require.NoError(t, err, stderr)
+	// Flag values outlive a command on the shared tree.
+	clearFlags := func() {
+		dispatchReplaces, dispatchType = "", mission.DefaultDispatchType
+		missionDispatchCmd.Flags().Lookup("replaces").Changed = false
+		missionDispatchCmd.Flags().Lookup("type").Changed = false
+	}
+	defer clearFlags()
+	_, stderr, err = execRun(t, append([]string{"mission", "dispatch", "--pipeline", "gs-1", "--replaces", old,
+		"--worker", "bwk", "--evaluator", "djb", "--write-set", "extra.txt", "--criteria", "done"}, extra...)...)
+	require.NoError(t, err, stderr)
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	ids, _, err := mission.RunMissionIDs(wd, "gs-1")
+	require.NoError(t, err)
+	return ids[len(ids)-1]
+}
+
+// A replacement stands in the stage of what it replaces, whatever its type.
+func TestGitStage_ReplacementOfAnotherTypeIsChecked(t *testing.T) {
+	stages := gitStageRepo(t)
+	id := replaceMission(t, stages["open"])
+	submitResult(t, id)
+	closeIsRefused(t, id, `stage "open"`, "main, the default branch")
+}
+
+// Each check that does not run says why.
+func TestGitStage_SaysWhyACheckDidNotRun(t *testing.T) {
+	gitOnly := func(t *testing.T) string {
+		git, err := exec.LookPath("git")
+		require.NoError(t, err)
+		dir := t.TempDir()
+		require.NoError(t, os.Symlink(git, filepath.Join(dir, "git")))
+		t.Setenv("PATH", dir)
+		return dir
+	}
+	t.Run("CLI not installed", func(t *testing.T) {
+		stages := toPRStage(t)
+		gitOut(t, "remote", "add", "origin", "https://github.com/o/r.git")
+		gitOnly(t)
+		assert.Contains(t, closePasses(t, stages["pr"]), "gh is not installed")
+	})
+	t.Run("CLI that cannot run", func(t *testing.T) {
+		stages := toPRStage(t)
+		gitOut(t, "remote", "add", "origin", "https://github.com/o/r.git")
+		gh := filepath.Join(gitOnly(t), "gh")
+		require.NoError(t, os.WriteFile(gh, []byte("#!/bin/sh\n"), 0o600))
+		said := closePasses(t, stages["pr"])
+		assert.Contains(t, said, "gh at "+gh+" cannot be run")
+		assert.NotContains(t, said, "not installed")
+	})
+	t.Run("timeout", func(t *testing.T) {
+		stages := toPRStage(t)
+		fakeHost(t, "gh", "https://github.com/o/r.git", "hang")
+		prev := mission.SetHostTimeout(200 * time.Millisecond)
+		t.Cleanup(func() { mission.SetHostTimeout(prev) })
+		said := closePasses(t, stages["pr"])
+		assert.Contains(t, said, "gh did not answer within 200ms")
+		assert.NotContains(t, said, "git did not answer")
+	})
+	t.Run("no run record", func(t *testing.T) {
+		stages := gitStageRepo(t)
+		submitResult(t, stages["open"])
+		require.NoError(t, os.Remove(filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")))
+		assert.Contains(t, closePasses(t, stages["open"]), `run "gs-1" has no record`)
+	})
+	t.Run("on a refusal", func(t *testing.T) {
+		stages, _ := toLandStage(t)
+		fakeHost(t, "gh", "https://github.com/o/r.git", "fail")
+		_, stderr, err := closeMission(t, stages["land"])
+		require.Error(t, err)
+		assert.Contains(t, stderr, "gh could not answer")
+	})
+}
+
+func damageRunRecord(t *testing.T, line string) {
+	t.Helper()
+	path := filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, append(data, []byte(line+"\n")...), 0o600))
+}
+
+// A run record that cannot be decoded blocks only the missions of its stages.
+func TestGitStage_DamagedRunRecord(t *testing.T) {
+	for _, damage := range []string{"unknown_field: 1", "mission_id: ["} {
+		t.Run(damage, func(t *testing.T) {
+			stages := gitStageRepo(t)
+			_, stderr, err := execRun(t, "mission", "dispatch", "--pipeline", "gs-1", "--type", "git", "--worker", "bwk",
+				"--evaluator", "djb", "--criteria", "tagged", "--context", "tag it", "--write-set", "zz.txt")
+			require.NoError(t, err, stderr)
+			wd, err := os.Getwd()
+			require.NoError(t, err)
+			ids, _, err := mission.RunMissionIDs(wd, "gs-1")
+			require.NoError(t, err)
+			extra := ids[len(ids)-1]
+			submitResult(t, extra)
+			submitResult(t, stages["open"])
+			damageRunRecord(t, damage)
+
+			assert.Contains(t, closePasses(t, extra), "cannot be decoded")
+			closeIsRefused(t, stages["open"], `decoding run "gs-1"`)
+		})
+	}
+}
+
+// A close that fails after the run record was written puts it back.
+func TestGitStage_FailedCloseLeavesTheRunRecord(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "switch", "-c", "feat/x")
+	path := filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+	logs, err := filepath.Glob(filepath.Join(".punt-labs", "local", "ethos", "missions", stages["open"], "*.jsonl"))
+	require.NoError(t, err)
+	require.NotEmpty(t, logs)
+	for _, l := range logs {
+		require.NoError(t, os.Remove(l))
+		require.NoError(t, os.Mkdir(l, 0o700))
+	}
+	closeIsRefused(t, stages["open"], "event append failed")
+	after, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, string(before), string(after))
 }

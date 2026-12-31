@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -46,47 +47,77 @@ type stageCheck struct {
 }
 
 // gitStage returns c's run record and the name of the stage c stands in, or a
-// nil record when c's close is not checked: another type, no run record, or a
-// mission that belongs to no checked stage.
-func (s *Store) gitStage(c *Contract) (*Run, string, error) {
-	if c.Type != gitStageType || !PipelineIDValid(c.Pipeline) {
-		return nil, "", nil
+// nil record when c's close is not checked. A replacement stands in the stage
+// of the mission it replaces, and that mission's type says whether the stage is
+// checked. notes says why a git stage is not checked when it cannot be told.
+func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err error) {
+	if !PipelineIDValid(c.Pipeline) {
+		return nil, "", nil, nil
 	}
 	path := filepath.Join(s.runsDir(), c.Pipeline+".yaml")
 	switch _, err := os.Lstat(path); {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, "", nil
+		if c.Type == gitStageType {
+			notes = []string{fmt.Sprintf("run %q has no record here, so no git stage is checked", c.Pipeline)}
+		}
+		return nil, "", notes, nil
 	case err != nil:
-		return nil, "", fmt.Errorf("reading the record of run %q: %w", c.Pipeline, err)
+		return nil, "", nil, fmt.Errorf("reading the record of run %q: %w", c.Pipeline, err)
 	}
-	r, err := s.LoadRun(c.Pipeline)
+	chain, err := s.replacedChain(c)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
-	// A replacement stands in the stage of the mission it replaces.
-	seen := map[string]bool{}
-	for m := c; !seen[m.MissionID]; {
-		seen[m.MissionID] = true
-		for _, stage := range r.Stages {
-			for _, id := range stage.Missions {
-				if id == m.MissionID {
-					return r, checkedStage(stage.Name), nil
-				}
+	r, err = s.LoadRun(c.Pipeline)
+	if err != nil {
+		// Only a mission of a stage needs the record. The IDs are still
+		// readable as text in a record that does not decode.
+		data, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return nil, "", nil, errors.Join(err, readErr)
+		}
+		for _, m := range chain {
+			if m.Type == gitStageType && bytes.Contains(data, []byte(m.MissionID)) {
+				return nil, "", nil, err
 			}
 		}
-		if m.Replaces == "" {
-			break
+		if c.Type == gitStageType {
+			notes = []string{fmt.Sprintf("the record of run %q cannot be decoded; it does not name this mission, "+
+				"so no git stage is checked: %v", c.Pipeline, err)}
 		}
+		return nil, "", notes, nil
+	}
+	for _, m := range chain {
+		for _, st := range r.Stages {
+			if !slices.Contains(st.Missions, m.MissionID) {
+				continue
+			}
+			if m.Type != gitStageType {
+				return nil, "", nil, nil
+			}
+			return r, checkedStage(st.Name), nil, nil
+		}
+	}
+	return nil, "", nil, nil
+}
+
+// replacedChain returns c and the missions it replaces, the nearest first.
+func (s *Store) replacedChain(c *Contract) ([]*Contract, error) {
+	chain := []*Contract{c}
+	seen := map[string]bool{c.MissionID: true}
+	for m := c; m.Replaces != "" && !seen[m.Replaces]; {
+		seen[m.Replaces] = true
 		replaced, err := s.Load(m.Replaces)
 		if errors.Is(err, fs.ErrNotExist) {
 			break
 		}
 		if err != nil {
-			return nil, "", fmt.Errorf("finding the stage of mission %s: %w", c.MissionID, err)
+			return nil, fmt.Errorf("finding the stage of mission %s: %w", c.MissionID, err)
 		}
 		m = replaced
+		chain = append(chain, m)
 	}
-	return nil, "", nil
+	return chain, nil
 }
 
 // checkedStage returns name when a stage of that name is checked, else "".
@@ -110,9 +141,14 @@ func (s *Store) checkGitStage(id, status string) (*stageCheck, error) {
 	if err != nil || c.Status != StatusOpen {
 		return nil, nil
 	}
-	r, stage, err := s.gitStage(c)
-	if err != nil || r == nil || stage == "" {
+	r, stage, notes, err := s.gitStage(c)
+	switch {
+	case err != nil:
 		return nil, err
+	case r == nil && notes != nil:
+		return &stageCheck{notes: notes}, nil
+	case r == nil || stage == "":
+		return nil, nil
 	}
 	results, err := s.LoadResults(id)
 	if err != nil {
@@ -453,24 +489,19 @@ func (s *Store) namedDefaultBranch() (string, []string) {
 }
 
 // recordStage writes what check found on its run record, under a lock of the
-// run's own: two stages of a run can close at once.
-func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
+// run's own: two stages of a run can close at once. undo takes the write back,
+// for a close that fails after it.
+func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) (undo func() error, err error) {
+	undo = func() error { return nil }
 	if check.branch == "" && check.pr == 0 {
-		return nil
+		return undo, nil
 	}
-	lock := filepath.Join(s.runsDir(), "."+filepath.Base(check.run)+".lock")
-	if s.twoTreeStorage {
-		var err error
-		if lock, err = s.policy.LockPath("pipeline-run", check.run); err != nil {
-			return err
-		}
-	}
-	return s.withStateFileLock(lock, s.twoTreeStorage, func() error {
+	err = s.withRunLock(check.run, func() error {
 		r, err := s.LoadRun(check.run)
 		if err != nil {
 			return err
 		}
-		was := r.Branch
+		was, wasPR := r.Branch, r.PullRequest
 		if check.branch != "" {
 			r.Branch = check.branch
 			if _, _, _, err := s.encodeRun(r); err != nil {
@@ -478,14 +509,54 @@ func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
 				r.Branch = was
 			}
 		}
-		if r.Branch == was && (check.pr == 0 || check.pr == r.PullRequest) {
-			return nil
-		}
 		if check.pr != 0 {
 			r.PullRequest = check.pr
 		}
+		branch, pr := r.Branch, r.PullRequest
+		if branch == was && pr == wasPR {
+			return nil
+		}
+		if err := s.writeRun(r); err != nil {
+			return err
+		}
+		undo = func() error { return s.restoreRun(check.run, branch, was, pr, wasPR) }
+		return nil
+	})
+	return undo, err
+}
+
+// restoreRun puts back the branch and pull request of run id that recordStage
+// replaced, each only while it still holds what was written.
+func (s *Store) restoreRun(id, branch, was string, pr, wasPR int) error {
+	err := s.withRunLock(id, func() error {
+		r, err := s.LoadRun(id)
+		if err != nil {
+			return err
+		}
+		if r.Branch == branch {
+			r.Branch = was
+		}
+		if r.PullRequest == pr {
+			r.PullRequest = wasPR
+		}
 		return s.writeRun(r)
 	})
+	if err != nil {
+		return fmt.Errorf("the record of run %q keeps what this close wrote: %w", id, err)
+	}
+	return nil
+}
+
+// withRunLock runs fn under the lock of run id's record.
+func (s *Store) withRunLock(id string, fn func() error) error {
+	lock := filepath.Join(s.runsDir(), "."+filepath.Base(id)+".lock")
+	if s.twoTreeStorage {
+		var err error
+		if lock, err = s.policy.LockPath("pipeline-run", id); err != nil {
+			return err
+		}
+	}
+	return s.withStateFileLock(lock, s.twoTreeStorage, fn)
 }
 
 // The hosting service is asked through the CLI the repository already uses: gh
@@ -537,9 +608,24 @@ func (s *Store) repositoryHost() (h *host, why string, err error) {
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
-		return nil, name + " is not installed", nil
+		return nil, whyNoCLI(name, err), nil
 	}
 	return &host{name: name, path: path, dir: s.checkoutRoot}, "", nil
+}
+
+// whyNoCLI says why the CLI name cannot be used, after LookPath failed with
+// err: one that is on PATH and cannot run is installed.
+func whyNoCLI(name string, err error) string {
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		path := filepath.Join(dir, name)
+		if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
+			return name + " at " + path + " cannot be run"
+		}
+	}
+	if !errors.Is(err, exec.ErrNotFound) {
+		return name + " cannot be run: " + err.Error()
+	}
+	return name + " is not installed"
 }
 
 // hostCLIName is the CLI for a remote URL: "" for a path on this machine, gh
@@ -568,11 +654,15 @@ func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, erro
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
+	limit := time.Duration(hostTimeout.Load())
 	out, err := gitenv.Run(gitenv.Spec{
 		Git: h.path, Dir: h.dir, Args: args,
 		Env:   append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_PROMPT=1", "NO_COLOR=1"),
-		Limit: time.Duration(hostTimeout.Load()),
+		Limit: limit,
 	})
+	if errors.Is(err, gitenv.ErrTimeout) {
+		return nil, fmt.Errorf("%s did not answer within %v", h.name, limit)
+	}
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
