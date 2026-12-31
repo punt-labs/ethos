@@ -106,6 +106,25 @@ func verifierReturns(t *testing.T, err error) {
 	t.Cleanup(func() { commitVerifier = was })
 }
 
+// publish commits to the checked-out branch a manifest listing the missions,
+// with a contract of each naming run, as a publication does.
+func (f *stageFixture) publish(run, message string, missions ...string) string {
+	f.t.Helper()
+	write := func(path, body string) {
+		full := filepath.Join(f.repo, path)
+		require.NoError(f.t, os.MkdirAll(filepath.Dir(full), 0o700))
+		require.NoError(f.t, os.WriteFile(full, []byte(body), 0o600))
+		f.git("add", path)
+	}
+	manifest := EthosRepoStateRoot + "/provenance/m.yaml"
+	write(manifest, "missions: ["+strings.Join(missions, ", ")+"]\n")
+	for _, id := range missions {
+		write(EthosRepoStateRoot+"/missions/"+id+"/contract.yaml", "pipeline: "+run+"\n")
+	}
+	write("source.txt", message)
+	return f.commit(message + "\n\nEthos-Provenance: " + manifest)
+}
+
 // wantClose checks a close's refusal, or that it passed, and what it warned.
 func wantClose(t *testing.T, f *stageFixture, stage, refusal, warned string) {
 	t.Helper()
@@ -229,17 +248,7 @@ func TestClosePRStage(t *testing.T) {
 }
 
 func TestCloseLandStage(t *testing.T) {
-	const manifest = EthosRepoStateRoot + "/provenance/m.yaml"
-	// publishes puts a manifest on main listing the missions, in the commit it
-	// returns.
-	publishes := func(f *stageFixture, message string, missions ...string) string {
-		path := filepath.Join(f.repo, manifest)
-		require.NoError(f.t, os.MkdirAll(filepath.Dir(path), 0o700))
-		require.NoError(f.t, os.WriteFile(path, []byte("missions: ["+strings.Join(missions, ", ")+"]\n"), 0o600))
-		require.NoError(f.t, os.WriteFile(filepath.Join(f.repo, "source.txt"), []byte(message), 0o600))
-		f.git("add", manifest, "source.txt")
-		return f.commit(message + "\n\nEthos-Provenance: " + manifest)
-	}
+	publishes := func(f *stageFixture, message string, missions ...string) { f.publish("gs-1", message, missions...) }
 	recordBranch := func(f *stageFixture) {
 		r := f.run()
 		r.Branch = "feat/x"
@@ -266,6 +275,9 @@ func TestCloseLandStage(t *testing.T) {
 			setup:   func(f *stageFixture) { publishes(f, "land", f.stage["open"]) },
 			refusal: "carries no verified provenance manifest: altered"},
 		"nothing landed": {publishes: true, setup: func(*stageFixture) {}, refusal: "no commit on main brought"},
+		"another run's same IDs": {publishes: true, setup: func(f *stageFixture) {
+			f.publish("other-1", "theirs", f.stage["open"])
+		}, refusal: "no commit on main brought"},
 		"nothing fetched": {publishes: true, setup: func(f *stageFixture) {
 			f.git("update-ref", "refs/remotes/origin/main", "HEAD")
 		}, refusal: "git fetch origin"},
@@ -296,7 +308,7 @@ func TestCloseLandStage(t *testing.T) {
 			verifierReturns(t, tc.verify)
 			// A repository that publishes holds a manifest from before.
 			if tc.publishes {
-				publishes(f, "earlier", "m-2000-01-01-001")
+				f.publish("earlier-run", "earlier", "m-2000-01-01-001")
 			}
 			tc.setup(f)
 			wantClose(t, f, "land", tc.refusal, tc.warned)
@@ -489,4 +501,16 @@ func TestCloseStageReplacingAMissingMission(t *testing.T) {
 			wantClose(t, f, "extra", tc.refusal, tc.warned)
 		})
 	}
+}
+
+// status does not take another run's commit for its own, though the mission
+// IDs are the same.
+func TestRunStatusSkipsAnotherRunsSameIDs(t *testing.T) {
+	f := newStageFixture(t)
+	f.publish("other-1", "theirs (#9)", f.stage["open"])
+	st := &RunStatus{Run: Run{ID: "gs-1", CreatedAt: "2026-01-01T00:00:00Z"},
+		Stages: []StageStatus{{State: RunPassed, Mission: f.stage["open"]}}}
+	require.Empty(t, f.s.addMerges(st))
+	assert.Empty(t, st.Stages[0].MergeCommit)
+	assert.Zero(t, st.Stages[0].PullRequest)
 }

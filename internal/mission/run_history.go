@@ -89,6 +89,10 @@ func (s *Store) addMerges(st *RunStatus) []string {
 			if stage == nil {
 				continue
 			}
+			// Another machine's run can hand out the same mission ID.
+			if run, ok := s.pipelineAt(c.sha, id); ok && run != st.ID {
+				continue
+			}
 			delete(want, id)
 			stage.MergeCommit = c.sha
 			subject, _, _ := strings.Cut(c.message, "\n")
@@ -119,6 +123,25 @@ func (s *Store) addMerges(st *RunStatus) []string {
 		report(unknown + "for some stages: this repository is shallow, so its history is incomplete")
 	}
 	return problems
+}
+
+// pipelineAt returns the run the contract of mission id names at commit sha,
+// and whether that commit holds a readable contract for it.
+func (s *Store) pipelineAt(sha, id string) (string, bool) {
+	if !missionIDPattern.MatchString(id) {
+		return "", false
+	}
+	data, err := gitenv.Output(s.checkoutRoot, "git", "show", sha+":"+EthosRepoStateRoot+"/missions/"+id+"/contract.yaml")
+	if err != nil {
+		return "", false
+	}
+	var c struct {
+		Pipeline string `yaml:"pipeline"`
+	}
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return "", false
+	}
+	return c.Pipeline, true
 }
 
 // carried returns the missions c brought: those it names, and those named by

@@ -446,10 +446,13 @@ func (h *host) notMerged(number int) error {
 		"then merge with: %s", number, h.mergeCommand(number))
 }
 
-// landedCommit looks through ref since the run started for the commits that
-// brought a mission of the run. It returns the newest one that names a
-// manifest listing such a mission, which may be a commit a merge brought in;
-// with none, the newest that brought a mission; else "".
+// landedCommit looks through ref since the run started for the newest commit
+// that names a manifest listing a mission of the run, which may be a commit a
+// merge brought in. Mission IDs come from a counter on each machine, so a
+// listed mission is the run's only when its contract at that commit names the
+// run. With no such commit, it returns the newest whose Mission line names one,
+// unless a contract there says otherwise: that commit cannot pass, having no
+// manifest. "" when there is neither.
 func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, error) {
 	ended, open, err := s.RunMissions(r.ID)
 	if err != nil {
@@ -459,7 +462,6 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 	for _, stage := range r.Stages {
 		ids = append(ids, stage.Missions...)
 	}
-	ours := func(id string) bool { return slices.Contains(ids, id) }
 	commits, err := s.history("--first-parent", "--since-as-filter="+r.CreatedAt, ref)
 	if err != nil {
 		return "", err
@@ -469,21 +471,23 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 			check.notes = append(check.notes, p)
 		}
 	}
-	newest := ""
+	claimed := ""
 	for _, c := range commits {
-		if !slices.ContainsFunc(s.carried(c, report), ours) {
-			continue
-		}
 		for _, m := range append([]historyCommit{c}, s.mergedBy(c, report)...) {
-			if slices.ContainsFunc(s.manifestMissions(m, report), ours) {
-				return m.sha, nil
+			for _, id := range s.manifestMissions(m, report) {
+				if run, ok := s.pipelineAt(m.sha, id); ok && run == r.ID {
+					return m.sha, nil
+				}
 			}
 		}
-		if newest == "" {
-			newest = c.sha
+		if claimed == "" && slices.ContainsFunc(s.carried(c, report), func(id string) bool {
+			run, ok := s.pipelineAt(c.sha, id)
+			return slices.Contains(ids, id) && (!ok || run == r.ID)
+		}) {
+			claimed = c.sha
 		}
 	}
-	return newest, nil
+	return claimed, nil
 }
 
 // unlessShallow returns refusal, or notes it in a shallow repository, whose
