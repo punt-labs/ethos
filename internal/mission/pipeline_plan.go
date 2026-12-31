@@ -2,6 +2,7 @@ package mission
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -105,45 +106,34 @@ func (p PipelinePlan) Details() string {
 	return b.String()
 }
 
-// splitContext splits off the trailing paragraphs that the context of every
-// stage ends with, as --context does. One stage shares nothing.
+// splitContext splits off the trailing paragraphs that every context ends with.
 func (p PipelinePlan) splitContext() (shared string, own []string) {
 	own = make([]string, len(p.Missions))
-	lines := make([][]string, len(p.Missions))
+	paras := make([][]string, len(p.Missions))
 	for i, m := range p.Missions {
 		own[i] = m.Context
-		lines[i] = strings.Split(m.Context, "\n")
+		paras[i] = strings.Split(m.Context, "\n\n")
 	}
-	if len(lines) < 2 {
+	if len(paras) < 2 {
 		return "", own
 	}
-	// line is the n-th line from the end of context i.
-	line := func(i, n int) string { return lines[i][len(lines[i])-n] }
+	// back is the paragraph n from the end of context i.
+	back := func(i, n int) string { return strings.Trim(paras[i][len(paras[i])-1-n], "\r\n") }
 	n := 0
-	for same := true; same; {
-		for i := range lines {
-			same = same && n < len(lines[i]) && line(i, n+1) == line(0, n+1)
-		}
-		if same {
-			n++
-		}
-	}
-	// The shared part starts a paragraph in every stage.
-	starts := func(i int) bool { return n == len(lines[i]) || line(i, n+1) == "" }
-	for i := 0; i < len(lines); i++ {
-		for n > 0 && !starts(i) {
-			n, i = n-1, 0
+common:
+	for ; n < len(paras[0]); n++ {
+		for i := range paras {
+			if n >= len(paras[i]) || back(i, n) != back(0, n) {
+				break common
+			}
 		}
 	}
-	if n == 0 {
-		return "", own
-	}
-	shared = strings.Trim(strings.Join(lines[0][len(lines[0])-n:], "\n"), "\r\n")
+	shared = strings.Trim(strings.Join(paras[0][len(paras[0])-n:], "\n\n"), "\r\n")
 	if strings.TrimSpace(shared) == "" {
 		return "", own
 	}
-	for i := range lines {
-		own[i] = strings.TrimRight(strings.Join(lines[i][:len(lines[i])-n], "\n"), "\r\n")
+	for i := range paras {
+		own[i] = strings.TrimRight(strings.Join(paras[i][:len(paras[i])-n], "\n\n"), "\r\n")
 	}
 	return shared, own
 }
@@ -189,6 +179,9 @@ func writeList(b *strings.Builder, label string, items []string) {
 	}
 }
 
+// listItem matches the start of a bulleted or numbered line.
+var listItem = regexp.MustCompile(`^([-*]|[0-9]+[.)]) `)
+
 // planWidth is the column a plan's text is wrapped at.
 const planWidth = 76
 
@@ -209,10 +202,16 @@ func writeIndented(b *strings.Builder, first, rest, text string) {
 		body := strings.TrimLeft(line, " ")
 		lead := line[:len(line)-len(body)]
 		hang := rest + lead
-		if strings.HasPrefix(body, "- ") || strings.HasPrefix(body, "* ") {
+		item := listItem.MatchString(body)
+		if item {
 			hang += "  "
 		}
-		for i, part := range wrap(body, planWidth-len(indent)-len(lead), planWidth-len(hang)) {
+		parts := []string{body}
+		// An indented line that is no list item is a command or code to paste.
+		if item || len(lead) < 4 {
+			parts = wrap(body, planWidth-len(indent)-len(lead), planWidth-len(hang))
+		}
+		for i, part := range parts {
 			if i == 0 {
 				fmt.Fprintf(b, "%s%s%s\n", indent, lead, part)
 			} else {
@@ -224,17 +223,19 @@ func writeIndented(b *strings.Builder, first, rest, text string) {
 }
 
 // wrap breaks line at spaces into parts of at most first and then rest
-// characters. A word longer than that, and a `quoted command`, stay whole.
+// characters. A word longer than that stays whole, and so do the words from a
+// backtick to the one that closes it. A backtick with none after it is text.
 func wrap(line string, first, rest int) []string {
 	var words []string
-	open := false
+	open, seen, ticks := false, 0, strings.Count(line, "`")
 	for _, w := range strings.Split(line, " ") {
 		if open {
 			words[len(words)-1] += " " + w
 		} else {
 			words = append(words, w)
 		}
-		open = open != (strings.Count(w, "`")%2 == 1)
+		seen += strings.Count(w, "`")
+		open = seen%2 == 1 && seen < ticks
 	}
 	var parts []string
 	part, width := words[0], first

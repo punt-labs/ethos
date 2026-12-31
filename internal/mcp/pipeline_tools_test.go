@@ -777,3 +777,30 @@ func TestPipelineTool_BuildDryRunTextFits(t *testing.T) {
 	assert.Less(t, len(ctx), 10000)
 	assert.Equal(t, 1, strings.Count(ctx, "context of every stage:"))
 }
+
+// A home path in the ticket or a criterion is shown as it is stored.
+func TestPipelineTool_StartShowsStoredTicketAndCriteria(t *testing.T) {
+	for name, dry := range map[string]bool{"dry run": true, "real start": false} {
+		t.Run(name, func(t *testing.T) {
+			_, c := pipelineFixture(t)
+			home, err := os.UserHomeDir()
+			require.NoError(t, err)
+			noted := strings.Replace(strings.Replace(testPipelineYAML, "name: ship", "name: noted", 1),
+				"- builds", `- "{note}"`, 1)
+			require.NoError(t, os.WriteFile(filepath.Join(home, ".punt-labs", "ethos", "pipelines", "noted.yaml"),
+				[]byte(noted), 0o644))
+
+			text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{
+				"name": "noted", "dry_run": dry, "ticket": home + "/ticket.md",
+				"vars": map[string]any{"target": "pkg/widget", "note": home + "/criteria.md"},
+			}))
+			require.False(t, isErr, text)
+
+			var got mission.PipelinePlan
+			require.NoError(t, json.Unmarshal([]byte(text), &got))
+			require.Len(t, got.Missions, 2)
+			assert.Equal(t, "~/ticket.md", got.Missions[0].Ticket)
+			assert.Equal(t, []string{"~/criteria.md"}, got.Missions[0].SuccessCriteria)
+		})
+	}
+}

@@ -181,8 +181,9 @@ review (m-placeholder-003)
     ...
 ```
 
-Text given with `--context` is printed once under the table, as the context
-of every stage, and each block shows the stage's own.
+When a pipeline has more than one stage, text given with `--context` is
+printed once under the table, as the context of every stage, and each block
+shows the stage's own.
 
 `--worker` sets the worker of every stage that names none. In this run the
 implementer also opens and merges the pull request; use `--stage-worker` where

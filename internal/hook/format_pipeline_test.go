@@ -256,3 +256,25 @@ func TestFormatPipelineStart_RealTextStaysShort(t *testing.T) {
 		assert.NotContains(t, ctx, block)
 	}
 }
+
+func TestFormatPipelineStart_IndentedAndQuotedCommands(t *testing.T) {
+	const command = "nice -n 10 go test -count=1 ./cmd/ethos ./internal/mission -run 'Pipeline|PlanPipeline|FormatPipeline'"
+	long := strings.TrimSpace(strings.Repeat("abcdefghi ", 9))
+	for _, tc := range []struct{ name, context, want string }{
+		{"indented command", `Run:\n\n    ` + command, "    Run:\n\n        " + command + "\n"},
+		{"tab-indented list item still wraps", `\t- ` + long,
+			"        - " + strings.TrimSpace(strings.Repeat("abcdefghi ", 6)) + "\n" +
+				"          abcdefghi abcdefghi abcdefghi\n"},
+		{"stray backtick", "Do not use the ` character in a name, and keep every line within eighty columns of the left margin.",
+			"    Do not use the ` character in a name, and keep every line within eighty\n    columns of the left margin.\n"},
+		{"quoted command across the margin", strings.Repeat("abcdefghi ", 6) + "`ethos mission show <id>` now",
+			"    " + strings.TrimSpace(strings.Repeat("abcdefghi ", 6)) + "\n    `ethos mission show <id>` now\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := dryRunBlocks(t, `{"stage":"s","id":"m1","context":"`+tc.context+`"}`)
+			_, block, ok := strings.Cut(got, "  context:\n")
+			require.True(t, ok, got)
+			assert.Equal(t, tc.want, block)
+		})
+	}
+}

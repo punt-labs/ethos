@@ -1479,3 +1479,29 @@ func storedAsPlanned(t *testing.T, stage string, c *mission.Contract) map[string
 	require.NoError(t, json.Unmarshal(data, &out))
 	return out
 }
+
+// A home path in the ticket or a criterion is shown as it is stored.
+func TestPipelineCLI_StartShowsStoredTicketAndCriteria(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	for name, extra := range map[string][]string{"dry run": {"--dry-run"}, "real start": nil} {
+		t.Run(name, func(t *testing.T) {
+			home := pipelineTestEnv(t)
+			seedPipelineYAML(t, home, "noted", strings.Replace(strings.Replace(quickPipeline,
+				"name: quick-test", "name: noted", 1), `"make check passes"`, `"{note}"`, 1))
+			se := &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: append(os.Environ(), "HOME="+home)}
+			out, stderr, code := runCLI(t, se, append([]string{"pipeline", "start", "noted", "--json",
+				"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+				"--var", "target=internal/foo/", "--var", "note=" + home + "/criteria.md",
+				"--ticket", home + "/ticket.md"}, extra...)...)
+			require.Equal(t, 0, code, stderr)
+
+			var got mission.PipelinePlan
+			require.NoError(t, json.Unmarshal([]byte(out), &got))
+			require.Len(t, got.Missions, 2)
+			assert.Equal(t, "~/ticket.md", got.Missions[0].Ticket)
+			assert.Equal(t, []string{"~/criteria.md"}, got.Missions[0].SuccessCriteria)
+		})
+	}
+}
