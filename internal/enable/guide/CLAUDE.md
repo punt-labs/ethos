@@ -110,9 +110,11 @@ refused: give each run's document stage its own files, or run them in turn.
 
 To change a stage's contract before `next` creates it, pass the new values
 to `next`. To redo a stage that ended without a pass, or to change one
-already created, abandon it and dispatch a replacement with the run's `pipeline` id,
-the same `depends_on`, and `replaces` set to the abandoned mission; `next`
-prints that command in full. Without `replaces` the later stages stay blocked. Dispatch a mission outside a
+already created: if its mission is still open, abandon it. Then run `next`,
+which prints the command that dispatches the replacement, with the run's
+`pipeline` id, the same `depends_on` and `replaces` set. Change its values as
+needed. Without `replaces` the later stages stay blocked. Dispatch a mission
+outside a
 pipeline only for one-step work.
 
 ## Delegation (missions)
