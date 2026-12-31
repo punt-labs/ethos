@@ -40,7 +40,7 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 		return refuse(err)
 	}
 	if !p.DryRun && len(res.Missions) == 1 {
-		plan.Warnings = h.bindStage(req, res.Missions[0].Contract)
+		plan.Warnings = append(plan.Warnings, h.bindStage(req, res.Missions[0].Contract)...)
 	}
 	return jsonResult(plan)
 }

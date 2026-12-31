@@ -10,7 +10,7 @@ import (
 )
 
 // PipelinePlan is the JSON of a pipeline start, one shape for the CLI and the
-// MCP tool. Only the MCP tool sets Warnings; the CLI prints them on stderr.
+// MCP tool. The CLI also prints Warnings on stderr.
 type PipelinePlan struct {
 	Pipeline string           `json:"pipeline"`
 	Run      string           `json:"run"` // the same ID, as status names it
@@ -87,6 +87,7 @@ func NextPlan(repoRoot string, res *NextResult, dryRun bool) (PipelinePlan, erro
 		return PipelinePlan{}, err
 	}
 	plan.Pipeline, plan.Run, plan.Message = res.Run.ID, res.Run.ID, res.Message
+	plan.Warnings = res.Warnings
 	for i, m := range res.Missions {
 		plan.Missions[i].Existing = m.Existing
 	}

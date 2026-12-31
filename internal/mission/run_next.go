@@ -40,6 +40,8 @@ type NextResult struct {
 	Missions []NextMission // in run order
 	// Message is set when there is no mission to name: the run has passed.
 	Message string
+	// Warnings says what next read differently from how it was given.
+	Warnings []string
 }
 
 // NextStages creates the mission of every stage of run id that is ready, or of
@@ -61,6 +63,10 @@ func (s *Store) nextStages(sources HashSources, id string, p NextParams, now tim
 	if err := p.check(); err != nil {
 		return nil, err
 	}
+	var notes []string
+	if p.WriteSet != nil {
+		p.WriteSet, notes = SplitPaths(argName(p.ArgPrefix, "write_set", "write-set"), p.WriteSet)
+	}
 	// LoadRun first, so that an unknown run takes no lock.
 	r, err := s.LoadRun(id)
 	if err != nil {
@@ -78,6 +84,9 @@ func (s *Store) nextStages(sources HashSources, id string, p NextParams, now tim
 	// may run under it.
 	err = s.withRunFileLock("pipeline-next", ".next", id, func() error {
 		res, err = s.nextLocked(sources, id, p, now)
+		if res != nil {
+			res.Warnings = append(res.Warnings, notes...)
+		}
 		return err
 	})
 	return res, err
