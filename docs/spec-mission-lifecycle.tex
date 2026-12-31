@@ -1084,7 +1084,8 @@ named \field{open}, \field{pr} or \field{land}, the stage's own mission is not o
 type \field{git}, or the result's verdict is not pass --- and when the check
 that applies succeeds. Of the checks that cannot be made, only a missing
 repository, default branch or hosting answer, or a shallow history, counts as
-met. A default branch with no provenance manifest asks only for the merge.
+met. A default branch with no provenance manifest asks only for the merge. A
+pull request that is open, or merged into another branch, is not met.
 The check reads git and the hosting service before the mission lock is taken. A close under the lock that finds a
 check now applies, and none was made, refuses. A refusal changes no
 \field{Mission} state. The branch and pull request it records are on the run

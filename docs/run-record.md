@@ -52,7 +52,9 @@ refused as damaged.
 
 Closing with a pass checks a mission of type `git` when its run has a record
 and its stage is named `open`, `pr` or `land`. A replacement stands in the
-stage of the mission it replaces, whatever its own type. Any other close runs
+stage of the mission it replaces, whatever its own type. When the replaced
+mission has no files here, the replacement's type decides, and the close says
+so. Any other close runs
 no check, and so does `--status failed` or `escalated`. A check that fails says
 what is missing and how to fix it, and leaves the mission open. A check that
 does not run says why. A record that cannot be decoded refuses only the
@@ -62,11 +64,16 @@ missions it names. `ethos mission close` and the MCP
 | Stage | The close needs | It records |
 |-------|-----------------|------------|
 | `open` | A branch other than the default one checked out in the checkout that closes | `branch` |
-| `pr` | An open or merged pull request for the run's branch. One from a fork, or merged before the run started, does not count | `pull_request`, and the checked-out branch when only it has the pull request |
+| `pr` | An open or merged pull request for the run's branch. One from a stranger's fork, or merged before the run started, does not count | `pull_request`, and the checked-out branch when only it has the pull request |
 | `land` | A commit on the default branch that brought a mission of this run, carrying a verified provenance manifest | nothing |
 
 The default branch is `origin/HEAD`, else `origin/main`, `origin/master`,
 `main` or `master`. Ethos does not fetch.
+
+A fork is the user's own when `origin` names it. `gh` names a fork's owner,
+which must be `origin`'s. `glab` does not. When `origin` is the project that
+takes the merge request, one from another project does not count. When
+`origin` is a fork, every merge request listed counts.
 
 The `pr` and `land` stages ask `gh` for a GitHub `origin` and `glab` for
 another remote host. Each call is bounded at 15 seconds. When there is no
@@ -74,8 +81,10 @@ remote or CLI, or the CLI cannot answer, `pr` passes on the leader's evidence.
 
 `land` reads the default branch's first-parent history since the run started.
 It takes the commit that names a manifest listing a mission of the run, also
-when a merge commit brought it in. It asks the hosting service only to say that
-the pull request is not merged.
+when a merge commit brought it in. It asks the hosting service when it finds no
+such commit, or when the record has a pull request. An open one refuses the
+close. So does one merged into a branch other than the default one. When the
+recorded one merged elsewhere, only `--status escalated` ends the stage.
 
 A default branch with no provenance manifest belongs to a repository that does
 not publish. `land` then does not check provenance. It still needs the merge:
