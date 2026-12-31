@@ -214,6 +214,22 @@ mission:
 ethos mission claim <mission-id>
 ```
 
+Closing the `open`, `pr` or `land` stage with a pass checks git:
+
+1. Close `open` from the checkout that has the work's branch checked out.
+2. Close `pr` after the pull request exists.
+3. Close `land` after the merge and `git fetch origin`.
+
+A failed check says what is missing and leaves the mission open. Publish the
+run's records on the branch before you merge it:
+
+```bash
+ethos pipeline publish <run> --base origin/main
+```
+
+Commit them, and take the merge message from `ethos provenance message HEAD`.
+[Run records](run-record.md) has the rules for each check.
+
 For a single task that needs no pipeline, `ethos mission dispatch` (or the
 `mission` MCP tool's `dispatch` method) creates one mission and binds the next
 spawn in one step. `ethos mission claim` needs a session; see

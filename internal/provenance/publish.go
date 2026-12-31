@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -24,7 +25,10 @@ import (
 // failure callers receive the receipt AND an error; copied files are retained
 // for an explicit retry, never rolled back over another writer's work.
 type Receipt struct {
-	Manifest       string   `json:"manifest"`
+	Manifest string `json:"manifest"`
+	// Replaced are uncommitted manifests of an earlier publication that the
+	// new one takes the place of. They are removed.
+	Replaced       []string `json:"replaced_manifests,omitempty"`
 	Head           string   `json:"head"`
 	Index          string   `json:"index"`
 	Copied         []string `json:"copied"`
@@ -296,10 +300,16 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 				return receipt, err
 			}
 			desired := fileState{data: files[path], exists: true}
-			if !sameState(staged, base) && !sameState(staged, desired) {
+			// An earlier publication that was not committed leaves the run
+			// record as it was then.
+			superseded := func(state fileState) bool {
+				id, ok := strings.CutPrefix(path, mission.RunRecordDir)
+				return ok && state.exists && earlierRun(strings.TrimSuffix(id, ".yaml"), state.data, desired.data)
+			}
+			if !sameState(staged, base) && !sameState(staged, desired) && !superseded(staged) {
 				return receipt, fmt.Errorf("selected indexed target diverges: %s", path)
 			}
-			if !sameState(work, base) && !sameState(work, desired) {
+			if !sameState(work, base) && !sameState(work, desired) && !superseded(work) {
 				return receipt, fmt.Errorf("selected checkout target diverges: %s", path)
 			}
 		}
@@ -310,6 +320,10 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 		if err := cr.stageBytes(ctx, path, indexed); err != nil {
 			return receipt, err
 		}
+	}
+	replaced, err := cr.replaceManifests(ctx, name, &m, files)
+	if err != nil {
+		return receipt, err
 	}
 	if err := cr.verifyManifest(ctx, ":", name, &m); err != nil {
 		return receipt, fmt.Errorf("candidate index: %w", err)
@@ -417,12 +431,67 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	}
 	locked = false
 	receipt.IndexInstalled = true
+	for _, old := range replaced {
+		if err := os.Remove(filepath.Join(r.Root, filepath.FromSlash(old))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return receipt, fmt.Errorf("actual index installed; removing the replaced manifest: %w", err)
+		}
+		receipt.Replaced = append(receipt.Replaced, old)
+	}
 	receipt.Durability = "unconfirmed"
 	if err := p.syncParents(index); err != nil {
 		return receipt, fmt.Errorf("actual index installed; crash durability unconfirmed: %w", err)
 	}
 	receipt.Durability = directoryDurability
 	return receipt, nil
+}
+
+// replaceManifests takes out of r's index the manifests that are staged, not
+// committed, and list an earlier state of a run record among files: they could
+// no longer verify. name, whose manifest m is, must list all their missions.
+func (r Repository) replaceManifests(ctx context.Context, name string, m *Manifest, files map[string][]byte) ([]string, error) {
+	staged, err := r.stagedProvenance(ctx, "--diff-filter=A")
+	if err != nil {
+		return nil, fmt.Errorf("reading the staged manifests: %w", err)
+	}
+	var replaced []string
+	for _, old := range staged {
+		if old == name {
+			continue
+		}
+		was, err := r.LoadManifest(ctx, ":", old)
+		if err != nil {
+			return nil, err
+		}
+		outdated := slices.ContainsFunc(was.Records, func(record Record) bool {
+			data, ok := files[record.Path]
+			return ok && strings.HasPrefix(record.Path, mission.RunRecordDir) && Digest(data) != record.SHA256
+		})
+		if !outdated {
+			continue
+		}
+		if slices.ContainsFunc(was.Missions, func(id string) bool { return !slices.Contains(m.Missions, id) }) {
+			return nil, fmt.Errorf("the staged manifest %s lists an earlier run record and missions this "+
+				"publication does not; commit it, then publish again", old)
+		}
+		// The file goes with the index entry, so an edit there would be lost.
+		staged, err := r.record(ctx, ":", old)
+		if err != nil {
+			return nil, err
+		}
+		work, err := readState(filepath.Join(r.Root, filepath.FromSlash(old)))
+		if err != nil {
+			return nil, err
+		}
+		if work.exists && !bytes.Equal(work.data, staged) {
+			return nil, fmt.Errorf("the checkout's %s differs from the staged one, and this publication "+
+				"replaces it; restore it with: git restore %s, then publish again", old, old)
+		}
+		if _, err := r.git(ctx, "update-index", "--force-remove", "--", old); err != nil {
+			return nil, fmt.Errorf("unstaging the replaced manifest %s: %w", old, err)
+		}
+		replaced = append(replaced, old)
+	}
+	return replaced, nil
 }
 
 // withRunRecords returns records plus the run record of every pipeline a
@@ -449,7 +518,8 @@ func (p Publisher) withRunRecords(ctx context.Context, head string, records []mi
 
 // runRecord returns the record of run id: the shared store's, or the one head
 // holds when the store has none, as on a branch that brought the record with
-// it. Two that differ are refused. The error matches fs.ErrNotExist when
+// it. Two that differ are refused, unless HEAD's is an earlier state of the
+// store's, as it is after an earlier publication of the run. The error matches fs.ErrNotExist when
 // neither has one.
 func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.PublicationRecord, error) {
 	var none mission.PublicationRecord
@@ -473,7 +543,7 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 		if err != nil {
 			return none, fmt.Errorf("run %q: %w", id, err)
 		}
-		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) {
+		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) && !earlierRun(id, held.data, stored.Data) {
 			return none, fmt.Errorf("run %q: its record in %s differs from the one HEAD holds at %s; make them the same and publish again", id, storeRoot, path)
 		}
 		return stored, nil
@@ -482,6 +552,25 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 		return none, fmt.Errorf("reading %s at HEAD %s: %w", path, head, err)
 	}
 	return mission.PublicationRecord{Path: path, Data: held.data}, nil
+}
+
+// earlierRun reports whether the record held is the one now stored as it was
+// before git stages wrote to it: stored counts more writes, and the two differ
+// only in what a git stage writes.
+func earlierRun(id string, held, stored []byte) bool {
+	was, err := mission.DecodeRun(id, held)
+	if err != nil {
+		return false
+	}
+	now, err := mission.DecodeRun(id, stored)
+	if err != nil {
+		return false
+	}
+	if now.Revision <= was.Revision || now.Branch == "" && was.Branch != "" || now.PullRequest == 0 && was.PullRequest != 0 {
+		return false
+	}
+	was.Revision, was.Branch, was.PullRequest = now.Revision, now.Branch, now.PullRequest
+	return reflect.DeepEqual(was, now)
 }
 
 // notCarried names, for each run of the selected missions, those of its

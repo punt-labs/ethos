@@ -1,0 +1,37 @@
+mission_id: m-2026-12-31-025
+status: closed
+type: demo
+created_at: "2026-12-31T06:25:46Z"
+updated_at: "2026-12-31T09:36:55Z"
+closed_at: "2026-12-31T09:36:55Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T06:25:46Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2740
+write_set: []
+success_criteria:
+    - the tested commit is recorded
+    - each command run and its actual output are recorded
+    - any difference from the expected behaviour is reported
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 150
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Demonstrate pipeline-git-stages through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files.
+
+    Issue PL-2740: check git stages by machine, and add ethos pipeline publish. Read AGENTS.md, docs/development.md, docs/run-record.md, docs/spec-mission-lifecycle.tex, internal/mission/run.go, cmd/ethos/mission_publish.go and internal/provenance first.
+    Done when: ethos pipeline publish <run> publishes every closed mission of the run (replacements and missions outside the stages included) and its run record with no list of ids, taking the same --base as mission publish; closing with a pass the stage named open checks that a branch other than the default one is checked out and records it on the run; closing the stage named pr checks that a pull request exists for the run's branch and records its number on the run; closing the stage named land checks that the merge commit is on the default branch and carries a verified provenance manifest; each failed check says what is missing and gives the command that fixes it, and leaves the mission open.
+    Leader's design decisions: the checks apply only to a stage of type git in a run that has a record, found by its stage name (open, pr, land); any other mission closes as before. Closing with status failed or escalated runs no check. Use git, and the hosting CLI the repository already has (gh or glab, chosen from the remote); with neither, or when it cannot answer, say so in the output and pass on the leader's evidence. Never let a network call hang: bound it. The run record's branch and pull request are updated under the store's lock with an atomic write; a published record must still verify. pipeline status shows the recorded pull request before the merge. Put the shared logic in internal/mission/git_stage.go so the command line and the MCP mission close behave the same. Amend docs/spec-mission-lifecycle.tex for the new guard on Close.
+    Register the new command from an init in cmd/ethos/pipeline_publish.go. Another run is changing cmd/ethos/pipeline.go, internal/mission/pipeline*.go, internal/mcp/pipeline_tools.go, internal/seed, docs/agent-guide.md, docs/user-guide.md and CHANGELOG.md: do not edit those; put the text they need in your mission result. Write the failing test first. Commit on branch feat/pipeline-git-stages in the worktree .claude/worktrees/pipeline-git-stages; first commit within 30 minutes. Agents do not run make; the leader does.
+pipeline: build-2026-12-31-ff80e1
+depends_on:
+    - m-2026-12-31-024

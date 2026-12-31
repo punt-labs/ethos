@@ -1094,6 +1094,19 @@ Via MCP:
 Call mcp__plugin_ethos_self__mission with method="close", mission_id="...", status="closed"
 ```
 
+In a run with a record, closing the `open`, `pr` or `land` stage with a pass
+checks git, on the command line and over MCP:
+
+- `open`: the closing checkout is on a branch other than the default one.
+- `pr`: the run's branch has an open or merged pull request.
+- `land`: the merge has happened. A repository that publishes provenance also
+  needs a verified manifest of the run on the default branch.
+
+Ethos fetches nothing, so run `git fetch origin` before closing `land`. Each
+`gh` or `glab` call gets 15 seconds. A failed check leaves the mission open.
+`--status failed` and `--status escalated` run no check. A check that cannot
+run says so; [run records](run-record.md) says when it then passes.
+
 ### Audit Trail
 
 Every mission operation appends to a per-mission JSONL event log:
@@ -1124,6 +1137,7 @@ timestamp-collision rules distinct.
 | Command | Behavior |
 |---|---|
 | `ethos mission publish <id>...` | Snapshot selected complete blame records from S into C and its actual index; no implicit trace under blame |
+| `ethos pipeline publish <run> [--base <ref>] [--adr <id>]` | Publish every ended mission of a run with its run record; names the missions still open |
 | `ethos provenance message <ref>` | Generate the squash body for the final publication commit |
 | `ethos provenance verify <ref>` | Verify inventory, references and source associations against the actual commit |
 | `ethos mission export <id> [--dir]` | Existing portability operation: redacted contract and final result, without staging |

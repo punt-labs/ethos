@@ -74,6 +74,9 @@ type Store struct {
 	// persistenceCheck is a per-store fault seam for interruption tests. It is
 	// unset in production and configured before any concurrent use in tests.
 	persistenceCheck func(string) error
+	// beforeCloseLock is the same seam between a close's git stage check and
+	// its lock.
+	beforeCloseLock func()
 
 	// sessionID, when set alongside repoRoot, routes mission event
 	// appends to the DES-058 per-(mission, session) live log under
@@ -1265,10 +1268,24 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 	if _, err := NewPathRedactor(s.repoRoot); err != nil {
 		return nil, fmt.Errorf("close: building path redactor: %w", err)
 	}
+	// A git stage is checked before the lock: the check may ask a remote.
+	check, err := s.checkGitStage(missionID, status)
+	if check != nil {
+		// What was not checked is said, whether the close passes or not.
+		for _, note := range check.notes {
+			out.warn(note)
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("close: %w", err)
+	}
+	if s.beforeCloseLock != nil {
+		s.beforeCloseLock()
+	}
 	var satisfying *Result
 	var traceLine []byte
 	var traceSay Announcement
-	err := s.withLockWithOutcome(missionID, out, func() error {
+	err = s.withLockWithOutcome(missionID, out, func() error {
 		dest, err := s.contractPath(missionID)
 		if err != nil {
 			return err
@@ -1309,6 +1326,15 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if err != nil {
 			return err
 		}
+		if (check == nil || check.run == "") && status == StatusClosed && gated.Verdict == VerdictPass {
+			r, stage, _, err := s.gitStage(c)
+			if err != nil {
+				return fmt.Errorf("close: %w", err)
+			}
+			if r != nil && stage != "" {
+				return fmt.Errorf("close: mission %q changed while its %s stage was checked; close it again", missionID, stage)
+			}
+		}
 		now := time.Now().UTC().Format(time.RFC3339)
 		c.Status = status
 		c.ClosedAt = now
@@ -1322,10 +1348,17 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if traceLine, traceSay, err = s.prepareTraceSummary(c, gated); err != nil {
 			return fmt.Errorf("close: %w", err)
 		}
+		// The run record first: a failure here leaves the mission open.
+		undo := func() error { return nil }
+		if check != nil {
+			if undo, err = s.recordStage(check, out); err != nil {
+				return fmt.Errorf("close: recording on the run: %w", err)
+			}
+		}
 		var writeOutcome MutationOutcome
 		sayContract, wErr := s.writeContractNoteWithOutcome(c, &writeOutcome)
 		if wErr != nil {
-			return wErr
+			return errors.Join(wErr, undo())
 		}
 		closeDetails := map[string]any{
 			"status":  status,
@@ -1338,7 +1371,7 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 			Actor:   c.Leader,
 			Details: closeDetails,
 		}); err != nil {
-			if rbErr := s.restoreContract(dest, oldData); rbErr != nil {
+			if rbErr := errors.Join(s.restoreContract(dest, oldData), undo()); rbErr != nil {
 				return fmt.Errorf("close: event append failed: %w; rollback failed: %v", err, rbErr)
 			}
 			return fmt.Errorf("close: event append failed, contract rolled back: %w", err)

@@ -13,8 +13,24 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 )
+
+// The land stage of a pipeline run verifies its merge commit through this.
+func init() {
+	mission.SetCommitVerifier(func(ctx context.Context, root, sha string, merged bool) error {
+		r := Repository{Root: root, Env: gitenv.Parsed()}
+		if !merged {
+			_, err := r.VerifyCommit(ctx, sha)
+			return err
+		}
+		return r.verifyMerged(ctx, sha)
+	})
+	mission.SetKeptVerifier(func(ctx context.Context, root, sha, landing string) error {
+		return Repository{Root: root, Env: gitenv.Parsed()}.VerifyKept(ctx, sha, landing)
+	})
+}
 
 // recordRoot holds every record a manifest may list.
 const recordRoot = ".punt-labs/ethos/"
@@ -251,6 +267,88 @@ func (r Repository) VerifyCommit(ctx context.Context, ref string) (Verification,
 		result.Manifests = append(result.Manifests, name)
 	}
 	return result, nil
+}
+
+// published returns the manifests commit sha names in its message, or those
+// it adds when the message names none: a publication commit merged as it is
+// names its manifest nowhere else.
+func (r Repository) published(ctx context.Context, sha string) ([]string, error) {
+	body, err := r.git(ctx, "log", "-1", "--format=%B", sha)
+	if err != nil {
+		return nil, err
+	}
+	if names := trailerValues(string(body), "Ethos-Provenance"); len(names) > 0 {
+		return names, nil
+	}
+	out, err := r.git(ctx, "diff-tree", "--root", "--no-commit-id", "--name-only", "--diff-filter=A", "-r", "-z", sha, "--", Directory)
+	if err != nil {
+		return nil, err
+	}
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }), nil
+}
+
+// verifyMerged verifies the manifests of a commit a merge brought in.
+func (r Repository) verifyMerged(ctx context.Context, sha string) error {
+	names, err := r.published(ctx, sha)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("commit %s has no Ethos-Provenance reference and adds no manifest", sha)
+	}
+	for _, name := range names {
+		m, err := r.LoadManifest(ctx, sha, name)
+		if err != nil {
+			return err
+		}
+		if err := r.verifyManifest(ctx, sha, name, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// VerifyKept checks that commit ref still holds what the manifests commit sha
+// published list: each manifest, its records and its summary rows.
+// Sources are not compared, since a merge may change them.
+func (r Repository) VerifyKept(ctx context.Context, sha, ref string) error {
+	names, err := r.published(ctx, sha)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		// The error names the manifest.
+		m, err := r.LoadManifest(ctx, ref, name)
+		if err != nil {
+			return err
+		}
+		for _, record := range m.Records {
+			data, err := r.record(ctx, ref, record.Path)
+			if err != nil {
+				return err
+			}
+			if Digest(data) != record.SHA256 {
+				return fmt.Errorf("required record altered: %s", record.Path)
+			}
+		}
+		if len(m.Summaries) == 0 {
+			continue
+		}
+		data, err := r.record(ctx, ref, SummaryPath)
+		if err != nil {
+			return err
+		}
+		rows, _, err := SummaryRows(data)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", SummaryPath, err)
+		}
+		for _, row := range m.Summaries {
+			if summary, ok := rows[row.Mission]; !ok || Digest(summary) != row.SHA256 {
+				return fmt.Errorf("selected summary missing or altered in %s: %s", SummaryPath, row.Mission)
+			}
+		}
+	}
+	return nil
 }
 
 func (r Repository) LoadManifest(ctx context.Context, ref, name string) (*Manifest, error) {

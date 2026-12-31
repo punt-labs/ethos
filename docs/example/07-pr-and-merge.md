@@ -101,11 +101,17 @@ set -eu
 PR=212
 BASE=origin/main
 ethos mission publish m-2026-04-10-003 --base "$BASE"
+# For the missions of a pipeline run, name the run instead of the ids:
+#   ethos pipeline publish <run> --base "$BASE"
 # Inspect selected publication plus unrelated staged content before committing.
 git diff --cached --stat
 git commit -m "docs(provenance): publish selected mission records"
 git push
 ```
+
+In a pipeline run, the `land` stage does not close with a pass until the
+merge commit is on the default branch and its manifest verifies. See
+[git stages](../run-record.md#git-stages).
 
 Publication is not plain export: it includes all accepted results, decisions,
 delegation records, corrections, selected summary rows and applicable ADRs.
