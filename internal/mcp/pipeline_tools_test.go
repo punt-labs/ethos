@@ -11,6 +11,7 @@ import (
 
 	"github.com/punt-labs/ethos/v4/internal/hook"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/team"
 
 	"github.com/mark3labs/mcp-go/client"
 	mcplib "github.com/mark3labs/mcp-go/mcp"
@@ -803,4 +804,28 @@ func TestPipelineTool_StartShowsStoredTicketAndCriteria(t *testing.T) {
 			assert.Equal(t, []string{"~/criteria.md"}, got.Missions[0].SuccessCriteria)
 		})
 	}
+}
+
+// show names who fills each role and start uses that member over the run-wide
+// default. The team is the one the repository's config names.
+func TestPipelineTool_Roles(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"roled.yaml": "name: roled\nstages:\n  - name: only\n" +
+		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"})
+	root := t.TempDir()
+	h.missionStore = mission.NewStore(h.store.Root()).WithRepoRoot(root)
+	file := filepath.Join(root, ".punt-labs", "ethos", "teams", "crew.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+	require.NoError(t, os.WriteFile(file, []byte("name: crew\nmembers:\n  - identity: bwk\n    role: builder\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("team: crew\n"), 0o644))
+	h.teams = team.NewLayeredStore(filepath.Join(root, ".punt-labs", "ethos"), h.store.Root())
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"worker_role_member": "bwk"`)
+
+	args := startArgs(map[string]any{"name": "roled", "dry_run": true, "worker": "mdm"})
+	delete(args, "vars")
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"worker": "bwk"`)
 }

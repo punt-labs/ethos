@@ -278,3 +278,12 @@ func TestFormatPipelineStart_IndentedAndQuotedCommands(t *testing.T) {
 		})
 	}
 }
+
+// A role prints with who fills it, or that no member does.
+func TestFormatPipelineShow_Roles(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
+		`"worker_role":"implementer","worker_role_member":"bwk","evaluator_role":"reviewer"}]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "team: crew")
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "worker_role: implementer (bwk)")
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "evaluator_role: reviewer (no member)")
+}
