@@ -135,17 +135,22 @@ talents:
     - ux
     - z-notation
 roles:
+    - architect
     - b-specialist
     - ceo
     - cli-minimalist
     - cli-specialist
     - cloud-native-engineer
     - coo
+    - designer
     - go-specialist
     - go-toolchain
+    - implementer
     - infra-engineer
+    - product
     - product-strategy
     - python-specialist
+    - reviewer
     - security-architect
     - security-engineer
     - ux-cognitive
