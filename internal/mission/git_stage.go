@@ -158,7 +158,11 @@ func (s *Store) checkOpenStage(check *stageCheck) error {
 	if branch == "" {
 		return errors.New("no branch is checked out; create one with: git switch -c <branch>")
 	}
-	switch def := s.defaultBranchName(); def {
+	def, problems := s.namedDefaultBranch()
+	for _, p := range problems {
+		check.notes = append(check.notes, "reading the default branch: "+p)
+	}
+	switch def {
 	case "":
 		check.notes = append(check.notes, "cannot tell which branch is the default one, so "+branch+" is accepted")
 	case branch:
@@ -166,6 +170,7 @@ func (s *Store) checkOpenStage(check *stageCheck) error {
 			"(if another worktree has the branch, close from there)", def)
 	}
 	check.branch = branch
+	check.notes = append(check.notes, "recorded branch "+branch+", checked out in "+s.checkoutRoot)
 	return nil
 }
 
@@ -428,13 +433,23 @@ func (s *Store) runBranch(r *Run) (string, error) {
 
 // defaultBranchName is the short name of the default branch, or "".
 func (s *Store) defaultBranchName() string {
-	out, err := gitenv.Output(s.checkoutRoot, "git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-	if err == nil {
-		return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/remotes/origin/")
+	name, _ := s.namedDefaultBranch()
+	return name
+}
+
+// namedDefaultBranch is defaultBranchName with what could not be read on the
+// way. origin/HEAD counts only while the branch it names exists.
+func (s *Store) namedDefaultBranch() (string, []string) {
+	ref, problems := s.defaultBranch()
+	if ref == "refs/remotes/origin/HEAD" {
+		out, err := gitenv.Output(s.checkoutRoot, "git", "symbolic-ref", "--quiet", ref)
+		if err != nil {
+			return "", append(problems, "git cannot read "+ref+": "+gitFailure(err).Error())
+		}
+		ref = strings.TrimSpace(string(out))
 	}
-	ref, _ := s.defaultBranch()
 	ref = strings.TrimPrefix(ref, "refs/remotes/origin/")
-	return strings.TrimPrefix(ref, "refs/heads/")
+	return strings.TrimPrefix(ref, "refs/heads/"), problems
 }
 
 // recordStage writes what check found on its run record, under a lock of the

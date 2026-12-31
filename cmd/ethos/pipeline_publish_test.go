@@ -651,3 +651,32 @@ func TestGitStagePR_TakesTheCheckedOutBranch(t *testing.T) {
 	assert.Equal(t, "feat/right", r.Branch)
 	assert.Equal(t, 9, r.PullRequest)
 }
+
+func TestGitStageOpen_SaysWhatItRecorded(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "switch", "-c", "feat/x")
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	assert.Contains(t, closePasses(t, stages["open"]), "recorded branch feat/x, checked out in "+wd)
+}
+
+// origin/HEAD can name a branch that is gone, as after the default branch was
+// renamed. It does not say which branch is the default one.
+func TestGitStageOpen_DanglingOriginHead(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitOut(t, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+	closeIsRefused(t, stages["open"], "main, the default branch")
+}
+
+func TestGitStageOpen_NoDefaultBranchSaysWhy(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "switch", "-c", "feat/x")
+	gitOut(t, "branch", "-D", "main")
+	said := closePasses(t, stages["open"])
+	assert.Contains(t, said, "cannot tell which branch is the default one")
+	assert.Contains(t, said, "none of origin/HEAD, origin/main")
+}
