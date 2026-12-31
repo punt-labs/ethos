@@ -54,7 +54,9 @@ func (d DispatchSpec) Validate() error {
 		return fmt.Errorf("worker is required")
 	case strings.TrimSpace(d.Evaluator) == "":
 		return fmt.Errorf("evaluator is required")
-	case len(d.WriteSet) == 0:
+	// A replacement of a stage that claims no files gives no write set; the
+	// contract's archetype decides whether that is allowed.
+	case len(d.WriteSet) == 0 && d.Replaces == "":
 		return fmt.Errorf("write_set is required")
 	case len(d.Criteria) == 0:
 		return fmt.Errorf("criteria is required")

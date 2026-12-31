@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/punt-labs/ethos/v4/internal/audit"
 )
 
 // NextParams is what a caller of next may give. A nil or empty field leaves the
@@ -129,7 +132,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 			res.Missions = append(res.Missions, NextMission{Stage: stage.Name, Contract: c, Existing: true})
 		}
 	default:
-		if res.Message, err = nothingReady(st, p.Stage); err != nil {
+		if res.Message, err = s.nothingReady(st, p.Stage); err != nil {
 			return nil, err
 		}
 	}
@@ -138,21 +141,25 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 
 // nothingReady says that the run, or stage, has passed, or returns why no
 // stage can be given a mission.
-func nothingReady(st *RunStatus, stage string) (string, error) {
-	for _, s := range st.Stages {
-		if stage != "" && s.Name != stage {
+func (s *Store) nothingReady(st *RunStatus, stage string) (string, error) {
+	for _, stg := range st.Stages {
+		if stage != "" && stg.Name != stage {
 			continue
 		}
-		switch s.State {
+		switch stg.State {
 		case RunFailed, RunAbandoned:
-			return "", fmt.Errorf("nothing is ready: stage %q (mission %s) is %s; replace it: "+
-				"ethos mission dispatch --pipeline %s --replaces %s", s.Name, s.Mission, s.State, st.ID, s.Mission)
+			c, err := s.Load(stg.Mission)
+			if err != nil {
+				return "", fmt.Errorf("stage %q is %s: loading mission %s: %w", stg.Name, stg.State, stg.Mission, err)
+			}
+			return "", fmt.Errorf("nothing is ready: stage %q (mission %s) is %s; replace it with:\n%s",
+				stg.Name, stg.Mission, stg.State, replacementCommand(st.ID, c))
 		case RunUnknown:
 			return "", fmt.Errorf("nothing is ready: stage %q is unknown: mission %s is not in this copy; fetch it",
-				s.Name, s.Mission)
+				stg.Name, stg.Mission)
 		case StageWaiting:
 			if stage != "" {
-				return "", fmt.Errorf("stage %q waits on stage %q, which has not passed", s.Name, s.After)
+				return "", fmt.Errorf("stage %q waits on stage %q, which has not passed", stg.Name, stg.After)
 			}
 		}
 	}
@@ -169,6 +176,45 @@ func nothingReady(st *RunStatus, stage string) (string, error) {
 		}
 	}
 	return message, nil
+}
+
+// maxPrintedContext is the longest context the replacement command repeats. A
+// longer one is pointed at, so the command stays short enough to copy.
+const maxPrintedContext = 300
+
+// replacementCommand is the shell command that dispatches c's replacement in
+// run, on c's terms.
+func replacementCommand(run string, c *Contract) string {
+	words := []string{"ethos", "mission", "dispatch"}
+	add := func(flag, value string) {
+		if value != "" {
+			words = append(words, flag, audit.ShellQuote(value))
+		}
+	}
+	add("--pipeline", run)
+	add("--replaces", c.MissionID)
+	add("--type", c.Type)
+	add("--worker", c.Worker)
+	add("--evaluator", c.Evaluator.Handle)
+	add("--write-set", strings.Join(c.WriteSet, ","))
+	add("--extract-into", strings.Join(c.ExtractInto, ","))
+	for _, criterion := range c.SuccessCriteria {
+		add("--criteria", criterion)
+	}
+	for _, id := range c.DependsOn {
+		add("--depends-on", id)
+	}
+	add("--ticket", c.Inputs.Ticket)
+	context := c.Context
+	if len(context) > maxPrintedContext {
+		context = fmt.Sprintf("Read the context of mission %s first: ethos mission show %s", c.MissionID, c.MissionID)
+	}
+	add("--context", context)
+	add("--budget", strconv.Itoa(c.Budget.Rounds))
+	if c.Budget.Minutes > 0 {
+		add("--budget-minutes", strconv.Itoa(c.Budget.Minutes))
+	}
+	return strings.Join(words, " ")
 }
 
 // stageMission creates the mission of the ready stage i, or in a dry run

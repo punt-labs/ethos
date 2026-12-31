@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (PL-2737)
 - `ethos pipeline start` and `next` bind your next spawn of the stage's worker
   to its mission, so a pipeline stage needs no `ethos mission claim`. (PL-2737)
+- For a failed or abandoned stage, `next` prints the `mission dispatch` command
+  that replaces it, on the same terms. `dispatch` with `--replaces` may omit
+  `--write-set` when the mission type needs none. (PL-2737)
 - `ethos pipeline publish <run>` publishes every ended mission of a run with
   its run record. It takes `--base` and `--adr` as `mission publish` does.
   (PL-2740)

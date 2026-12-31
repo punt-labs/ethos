@@ -126,9 +126,13 @@ func bindStage(verb, id, worker, leader string) {
 		return
 	}
 	session, _, err := resolveSessionContext()
-	if errors.Is(err, errNoSession) || err == nil && session == "" {
+	if err != nil || session == "" {
+		cause := ""
+		if err != nil && !errors.Is(err, errNoSession) {
+			cause = ": " + err.Error()
+		}
 		fmt.Fprintf(os.Stderr, "ethos: pipeline %s: no session here, so no spawn is bound to mission %s; "+
-			"run ethos mission claim %s in the session that spawns %s\n", verb, id, id, worker)
+			"run ethos mission claim %s in the session that spawns %s%s\n", verb, id, id, worker, cause)
 		return
 	}
 	bindDispatchedMission("pipeline "+verb, id, worker)

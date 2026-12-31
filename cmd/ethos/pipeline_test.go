@@ -124,6 +124,9 @@ func resetPipelineFlags(t *testing.T) {
 	resetHelpFlags(rootCmd)
 	missionDispatchCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	dispatchPipeline, dispatchReplaces = "", ""
+	dispatchCriteria, dispatchDependsOn = nil, nil
+	dispatchWriteSet, dispatchExtractInto, dispatchContext, dispatchTicket = "", "", "", ""
+	dispatchType, dispatchBudget, dispatchBudgetMinutes = mission.DefaultDispatchType, mission.DefaultDispatchBudget, 0
 	pipelineNextCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	pipelineNextParams = mission.NextParams{}
 	pipelineNextContext, pipelineNextWorker, pipelineNextEvaluator, pipelineNextMinutes = "", "", "", 0
