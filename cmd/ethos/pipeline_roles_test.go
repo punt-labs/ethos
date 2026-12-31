@@ -98,3 +98,12 @@ func TestCLI_PipelineRolesOutsideARepository(t *testing.T) {
 	assert.NotEqual(t, 0, code)
 	assert.Contains(t, stderr, `for role "builder": this is not in a repository`)
 }
+
+func TestCLI_PipelineRefusesABlankHandle(t *testing.T) {
+	se := pipelineRolesEnv(t)
+	for _, flag := range []string{"--worker", "--evaluator"} {
+		_, stderr, code := runCLI(t, se, "pipeline", "start", "roled", "--leader", "claude", flag, "", "--dry-run")
+		assert.NotEqual(t, 0, code, flag)
+		assert.Contains(t, stderr, flag+" is empty; name an identity or leave it out")
+	}
+}

@@ -184,6 +184,14 @@ Example (check the seven stages of build, creating nothing):
   ethos pipeline start build --leader <leader> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		for _, flag := range []string{"worker", "evaluator"} {
+			if !cmd.Flags().Changed(flag) {
+				continue
+			}
+			if err := mission.CheckGiven("--"+flag, cmd.Flags().Lookup(flag).Value.String()); err != nil {
+				return fmt.Errorf("pipeline start: %w", err)
+			}
+		}
 		return runPipelineStart(args[0])
 	},
 }

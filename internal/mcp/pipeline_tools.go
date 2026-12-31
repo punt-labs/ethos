@@ -246,6 +246,13 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
 	name, leader, worker, evaluator, id := s[0], s[1], s[2], s[3], s[4]
+	for key, handle := range map[string]string{"worker": worker, "evaluator": evaluator} {
+		if _, given := req.GetArguments()[key]; given {
+			if err := mission.CheckGiven(key, handle); err != nil {
+				return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
+			}
+		}
+	}
 	stageWorkers, err := stringMapArg(req, "stage_workers")
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil

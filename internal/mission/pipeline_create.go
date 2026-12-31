@@ -84,6 +84,16 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 	return contracts, nil
 }
 
+// CheckGiven refuses a worker or evaluator the caller gave and left blank:
+// ignoring it would let a role fill the handle the caller meant to set. arg
+// is the argument as the caller spells it.
+func CheckGiven(arg, handle string) error {
+	if strings.TrimSpace(handle) == "" {
+		return fmt.Errorf("%s is empty; name an identity or leave it out", arg)
+	}
+	return nil
+}
+
 // checkOverrides refuses an override that names no stage of p, an empty
 // handle, and a negative time box, each in the caller's own words.
 func checkOverrides(p *Pipeline, params PipelineParams) error {

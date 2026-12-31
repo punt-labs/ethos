@@ -857,3 +857,12 @@ func TestPipelineTool_RolesSayWhyThereIsNoTeam(t *testing.T) {
 	require.False(t, isErr, text)
 	assert.Contains(t, text, "parsing repo config: line 1")
 }
+
+func TestPipelineTool_RefusesABlankHandle(t *testing.T) {
+	_, c := pipelineFixture(t)
+	for _, key := range []string{"worker", "evaluator"} {
+		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{key: " ", "dry_run": true}))
+		require.True(t, isErr, text)
+		assert.Contains(t, text, key+" is empty; name an identity or leave it out")
+	}
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -117,6 +118,8 @@ func pipelineInProcessEnv(t *testing.T) string {
 // --dry-run from one test leaks into the next.
 func resetPipelineFlags(t *testing.T) {
 	t.Helper()
+	// cobra keeps Changed across executions in one process.
+	pipelineStartCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	jsonOutput = false
 	pipelineStartVars = nil
 	pipelineStartLeader = ""
