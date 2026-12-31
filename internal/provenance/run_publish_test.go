@@ -298,3 +298,53 @@ func TestPublicationDoesNotCountAnotherRunsMission(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{held, missionB}}}, receipt.NotCarried)
 }
+
+// branchRecord commits the record of run-1 on the branch and returns a
+// publisher whose shared store is elsewhere, as a linked worktree's is when
+// the main checkout does not have the record.
+func branchRecord(t *testing.T, p Publisher, stages ...mission.RunStage) (Publisher, string) {
+	t.Helper()
+	r := p.Repository
+	writeTest(t, r.Root, runPath, yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", TemplateHash: "abc",
+		CreatedAt: stamp, Leader: "lead", Stages: stages}))
+	stored, err := mission.PublicationRun(r.Root, "run-1")
+	require.NoError(t, err)
+	writeTest(t, r.Root, runPath, stored.Data)
+	gitTest(t, r, "add", runPath)
+	gitTest(t, r, "commit", "-m", "run record")
+	store := t.TempDir()
+	policy, err := layout.NewRepository(store, r.Root, layout.RecordBlame)
+	require.NoError(t, err)
+	p.Policy = policy
+	return p, store
+}
+
+// The record HEAD holds is the run's record when the shared store has none.
+func TestPublicationCarriesTheRecordHeadHolds(t *testing.T) {
+	p, base := repositoryTest(t)
+	p, _ = branchRecord(t, p, mission.RunStage{Name: "a", Missions: []string{missionA}},
+		mission.RunStage{Name: "b", Missions: []string{"m-2026-04-07-097"}})
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Empty(t, receipt.RunsWithoutRecord)
+	// The stages HEAD's record names count as the run's.
+	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{"m-2026-04-07-097"}}}, receipt.NotCarried)
+	require.NoError(t, p.Repository.VerifyIndex(context.Background(), []string{receipt.Manifest}))
+}
+
+// A store and a HEAD that disagree about a run are not chosen between.
+func TestPublicationRefusesTwoDifferentRunRecords(t *testing.T) {
+	p, base := repositoryTest(t)
+	p, store := branchRecord(t, p, mission.RunStage{Name: "a", Missions: []string{missionA}})
+	runRecord(t, store, "run-1", missionB)
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	_, err := p.Publish(context.Background(), snapshot, base)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `run "run-1": its record in `+store)
+	assert.Contains(t, err.Error(), "differs from the one HEAD holds")
+}
