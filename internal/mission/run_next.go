@@ -254,7 +254,8 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 			return out, s.recordStageMission(st.ID, i, c.MissionID)
 		}
 	}
-	c := p.apply(planned(&st.Run, i, upstream))
+	plan := p.apply(*stage.Plan)
+	c := planned(&st.Run, plan, upstream)
 	out.Contract = c
 	if p.DryRun {
 		return out, s.checkPlanned(sources, c, fmt.Sprintf("m-1970-01-01-%03d", n+1), now)
@@ -269,8 +270,13 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 	if err := s.CheckCreate(c); err != nil {
 		return out, err
 	}
-	if err := s.updateStage(st.ID, i, func(rs *RunStage) { rs.Creating = c.MissionID }); err != nil {
+	// The plan is saved as changed, so a call that stops here loses nothing.
+	err := s.updateStage(st.ID, i, func(rs *RunStage) { rs.Creating, rs.Plan = c.MissionID, &plan })
+	if err != nil {
 		return out, fmt.Errorf("reserving mission %s: %w", c.MissionID, err)
+	}
+	if err := nextReservedHook(); err != nil {
+		return out, err
 	}
 	if err := s.Create(c); err != nil {
 		return out, fmt.Errorf("mission %s: %w", c.MissionID, err)
@@ -381,28 +387,33 @@ func (p NextParams) check() error {
 	return nil
 }
 
-// apply changes c by the arguments of p.
-func (p NextParams) apply(c *Contract) *Contract {
+// apply returns plan changed by the arguments of p. Context replaces what an
+// earlier call added, so the same call made twice adds it once.
+func (p NextParams) apply(plan StagePlan) StagePlan {
 	if p.WriteSet != nil {
-		c.WriteSet = p.WriteSet
+		plan.WriteSet = p.WriteSet
 	}
 	if p.Criteria != nil {
-		c.SuccessCriteria = p.Criteria
+		plan.SuccessCriteria = p.Criteria
 	}
 	if p.Context != nil {
-		c.Context = joinContext(c.Context, *p.Context)
+		plan.Added = *p.Context
 	}
 	if p.Worker != nil {
-		c.Worker = *p.Worker
+		plan.Worker = *p.Worker
 	}
 	if p.Evaluator != nil {
-		c.Evaluator.Handle = *p.Evaluator
+		plan.Evaluator = *p.Evaluator
 	}
 	if p.BudgetMinutes != nil {
-		c.Budget.Minutes = *p.BudgetMinutes
+		plan.Budget.Minutes = *p.BudgetMinutes
 	}
-	return c
+	return plan
 }
+
+// nextReservedHook runs between the reservation of a mission ID and Create. It
+// is a test seam; the zero value lets next go on.
+var nextReservedHook = func() error { return nil }
 
 func joinContext(first, then string) string {
 	if first == "" || then == "" {
@@ -430,10 +441,9 @@ func planStage(c *Contract, shared string) *StagePlan {
 	}
 }
 
-// planned is the contract of stage i of r, which waits on upstream, before the
+// planned is the contract plan describes in r, waiting on upstream, before the
 // server fields.
-func planned(r *Run, i int, upstream string) *Contract {
-	plan := r.Stages[i].Plan
+func planned(r *Run, plan StagePlan, upstream string) *Contract {
 	return &Contract{
 		Type:            plan.Type,
 		Leader:          r.Leader,
@@ -444,7 +454,7 @@ func planned(r *Run, i int, upstream string) *Contract {
 		SuccessCriteria: plan.SuccessCriteria,
 		Budget:          plan.Budget,
 		CurrentRound:    1,
-		Context:         joinContext(plan.Context, r.Context),
+		Context:         joinContext(joinContext(plan.Context, r.Context), plan.Added),
 		Pipeline:        r.ID,
 		DependsOn:       []string{upstream},
 	}

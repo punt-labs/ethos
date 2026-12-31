@@ -91,8 +91,10 @@ type StagePlan struct {
 	WriteSet        []string `yaml:"write_set" json:"write_set" redact:"path"`
 	SuccessCriteria []string `yaml:"success_criteria" json:"success_criteria"`
 	Context         string   `yaml:"context,omitempty" json:"context,omitempty"`
-	Ticket          string   `yaml:"ticket,omitempty" json:"ticket,omitempty" redact:"path"`
-	Budget          Budget   `yaml:"budget" json:"budget"`
+	// Added is the context next was given, which follows the run's.
+	Added  string `yaml:"added,omitempty" json:"added,omitempty"`
+	Ticket string `yaml:"ticket,omitempty" json:"ticket,omitempty" redact:"path"`
+	Budget Budget `yaml:"budget" json:"budget"`
 }
 
 // RunInput is what the run record holds that the contracts do not.
