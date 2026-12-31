@@ -1,0 +1,35 @@
+mission_id: m-2026-12-31-036
+status: closed
+type: implement
+created_at: "2026-12-31T11:01:55Z"
+updated_at: "2026-12-31T11:18:41Z"
+closed_at: "2026-12-31T11:18:41Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T11:01:55Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2740
+write_set:
+    - internal/mission/git_stage.go
+    - internal/mission/git_stage_test.go
+    - internal/mission/git_stage_close_test.go
+    - internal/mission/run_history.go
+    - internal/provenance
+    - docs/run-record.md
+    - docs/spec-mission-lifecycle.tex
+success_criteria:
+    - land refuses a merge whose own tree lacks the run's manifest or holds an altered record
+    - a second publication never removes a manifest file that differs from the staged one
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Two findings of the Qodo review of pull request 822: d4a085ca (High) and d02749aa (Medium).'
+pipeline: build-2026-12-31-ff80e1
