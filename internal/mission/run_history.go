@@ -28,6 +28,7 @@ type historyCommit struct {
 	sha, message string
 	parents      []string
 	files        []string
+	merged       bool // a merge brought it in
 }
 
 // recordPaths are what Ethos writes about work, under EthosRepoStateRoot. The
@@ -159,12 +160,17 @@ func (s *Store) carried(c historyCommit, report func(string)) []string {
 func (s *Store) mergedBy(c historyCommit, report func(string)) []historyCommit {
 	var all []historyCommit
 	for i := 1; i < len(c.parents); i++ {
-		merged, err := s.history(c.parents[0] + ".." + c.parents[i])
+		// The landing already changes more than records, so a records-only
+		// commit it merged counts: it is the publication of that work.
+		merged, err := s.gitLog(c.parents[0] + ".." + c.parents[i])
 		if err != nil {
 			report(fmt.Sprintf("commit %s: reading what it merged: %v", c.sha, err))
 			continue
 		}
-		all = append(all, merged...)
+		for _, m := range merged {
+			m.merged = true
+			all = append(all, m)
+		}
 	}
 	return all
 }
@@ -172,6 +178,12 @@ func (s *Store) mergedBy(c historyCommit, report func(string)) []historyCommit {
 // history returns the commits git log selects with args, newest first, without
 // those that change only Ethos records.
 func (s *Store) history(args ...string) ([]historyCommit, error) {
+	commits, err := s.gitLog(args...)
+	return slices.DeleteFunc(commits, historyCommit.recordsOnly), err
+}
+
+// gitLog returns every commit git log lists for args.
+func (s *Store) gitLog(args ...string) ([]historyCommit, error) {
 	full := append([]string{"-c", "core.quotePath=false", "log", "--no-renames", "--no-show-signature", "--name-only",
 		"--diff-merges=first-parent", "--format=%x01%H%x02%P%x02%B%x02"}, args...)
 	out, err := gitenv.Output(s.checkoutRoot, "git", append(full, "--")...)
@@ -185,9 +197,7 @@ func (s *Store) history(args ...string) ([]historyCommit, error) {
 			return nil, fmt.Errorf("unreadable git log entry %.40q", chunk)
 		}
 		c := historyCommit{sha: f[0], parents: strings.Fields(f[1]), message: f[2], files: strings.FieldsFunc(f[3], func(r rune) bool { return r == '\n' })}
-		if !c.recordsOnly() {
-			commits = append(commits, c)
-		}
+		commits = append(commits, c)
 	}
 	return commits, nil
 }
@@ -241,7 +251,17 @@ func (s *Store) commitMissions(c historyCommit, report func(string)) []string {
 // message names.
 func (s *Store) manifestMissions(c historyCommit, report func(string)) []string {
 	var ids []string
-	for _, line := range strings.Split(c.message, "\n") {
+	lines := strings.Split(c.message, "\n")
+	// A publication commit merged as it is names its manifest nowhere but in
+	// what it adds.
+	if c.merged && !strings.Contains(c.message, "Ethos-Provenance: ") {
+		for _, file := range c.files {
+			if strings.HasPrefix(file, EthosRepoStateRoot+"/provenance/") {
+				lines = append(lines, "Ethos-Provenance: "+file)
+			}
+		}
+	}
+	for _, line := range lines {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
 		switch {
 		case !ok:

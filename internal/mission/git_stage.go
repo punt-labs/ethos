@@ -31,7 +31,7 @@ const gitStageType = "git"
 // commitVerifier verifies the provenance manifests that commit sha of the
 // repository at root names. internal/provenance, which imports this package,
 // sets it.
-var commitVerifier func(ctx context.Context, root, sha string) error
+var commitVerifier func(ctx context.Context, root, sha string, merged bool) error
 
 // keptVerifier checks that commit landing still holds what the manifests of
 // commit sha list. It is set beside commitVerifier.
@@ -44,7 +44,7 @@ func SetKeptVerifier(verify func(ctx context.Context, root, sha, landing string)
 }
 
 // SetCommitVerifier sets how the land stage verifies a merge commit.
-func SetCommitVerifier(verify func(ctx context.Context, root, sha string) error) {
+func SetCommitVerifier(verify func(ctx context.Context, root, sha string, merged bool) error) {
 	commitVerifier = verify
 }
 
@@ -408,7 +408,7 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if commitVerifier == nil || keptVerifier == nil {
 		return errors.New("this build cannot verify provenance manifests")
 	}
-	if err := commitVerifier(context.Background(), s.checkoutRoot, sha); err != nil {
+	if err := commitVerifier(context.Background(), s.checkoutRoot, sha, landing != sha); err != nil {
 		return finalRefusal{fmt.Errorf("the merge commit %s carries no verified provenance manifest: %w; see: "+
 			"ethos provenance verify %s (a merged commit cannot gain one; to end the stage without it, "+
 			"close with --status escalated)", sha, err, sha)}

@@ -102,7 +102,7 @@ func (f *stageFixture) run() *Run {
 func verifierReturns(t *testing.T, err error) {
 	t.Helper()
 	was, kept := commitVerifier, keptVerifier
-	SetCommitVerifier(func(context.Context, string, string) error { return err })
+	SetCommitVerifier(func(context.Context, string, string, bool) error { return err })
 	SetKeptVerifier(func(context.Context, string, string, string) error { return nil })
 	t.Cleanup(func() { commitVerifier, keptVerifier = was, kept })
 }

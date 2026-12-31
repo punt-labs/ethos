@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1027,10 +1028,6 @@ func TestGitStageLand_ChecksTheTreeOfAMergeCommit(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			stages, body := toLandStage(t)
-			// The publication commit names the manifest, and changes more than
-			// records, so it counts as the run's work.
-			require.NoError(t, os.WriteFile("notes.txt", []byte("notes\n"), 0o600))
-			gitOut(t, "add", "notes.txt")
 			gitOut(t, "commit", "--amend", "-m", body)
 			_, manifest, _ := strings.Cut(body, "Ethos-Provenance: ")
 			manifest = strings.TrimSpace(manifest)
@@ -1048,6 +1045,42 @@ func TestGitStageLand_ChecksTheTreeOfAMergeCommit(t *testing.T) {
 				return
 			}
 			closeIsRefused(t, stages["land"], landing, path, "--status escalated")
+		})
+	}
+}
+
+// A merge commit keeps git's default message, and the publication commit it
+// brings changes only records and names nothing in its message.
+func TestGitStageLand_FindsAPublicationInsideAMergeCommit(t *testing.T) {
+	for name, alreadyThere := range map[string]bool{"with the work": false, "only records": true} {
+		t.Run(name, func(t *testing.T) {
+			stages, _ := toLandStage(t)
+			dir := filepath.Join(t.TempDir(), "main")
+			gitOut(t, "worktree", "add", dir, "main")
+			if alreadyThere {
+				gitOut(t, "-C", dir, "checkout", "feat/x", "--", "source.txt")
+				gitOut(t, "-C", dir, "commit", "-m", "the work, by itself")
+			}
+			gitOut(t, "-C", dir, "merge", "--no-ff", "--no-edit", "feat/x")
+			merge := gitOut(t, "rev-parse", "main")
+
+			if alreadyThere {
+				closeIsRefused(t, stages["land"], "no commit on main brought a mission of this run")
+			} else {
+				closePasses(t, stages["land"])
+			}
+
+			stdout, stderr, err := execRunCapturingStderr(t, "pipeline", "status", "gs-1", "--json")
+			require.NoError(t, err, stderr)
+			var status mission.RunStatus
+			require.NoError(t, json.Unmarshal([]byte(stdout), &status), stdout)
+			i := slices.IndexFunc(status.Stages, func(s mission.StageStatus) bool { return s.Name == "implement" })
+			require.GreaterOrEqual(t, i, 0, stdout)
+			if alreadyThere {
+				assert.Empty(t, status.Stages[i].MergeCommit)
+				return
+			}
+			assert.Equal(t, merge, status.Stages[i].MergeCommit)
 		})
 	}
 }

@@ -91,7 +91,9 @@ remote or CLI, or the CLI cannot answer, `pr` passes on the leader's evidence.
 The history is the default branch's first parents since the run started. It
 holds the run's work when a commit, or one a merge brought in, names a manifest
 listing a mission of this run. Mission IDs are counted per machine, so a listed
-mission counts only when its contract at that commit names the run.
+mission counts only when its contract at that commit names the run. A merged
+commit whose message names no manifest, such as a publication commit, names
+those it adds.
 
 When a merge commit brought that commit in, the merge can have dropped or
 changed what it published. So `land` also reads the commit on the default branch
@@ -191,8 +193,9 @@ history of the default branch (`origin/HEAD`, else `origin/main`,
 lists the mission. A commit whose contract for that mission names another run
 does not count. A merge commit also counts what it merged. A commit that
 changes only Ethos records under `.punt-labs/ethos/` (`missions/`,
-`missions.jsonl`, `provenance/`, `runs/`, `adrs/`) does not count. The newest counting commit
-wins. Only commits dated at or after the run's start are read, which needs git 2.37
+`missions.jsonl`, `provenance/`, `runs/`, `adrs/`) does not count, unless a
+merge brought it in and the merge as a whole changes more than those records.
+The newest counting commit wins. Only commits dated at or after the run's start are read, which needs git 2.37
 or later; an older git reports that it cannot read the history. The pull
 request number is the `(#N)` that ends the
 subject, or the number in a `Merge pull request #N` subject.

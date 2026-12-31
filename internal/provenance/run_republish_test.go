@@ -337,3 +337,33 @@ func TestVerifyKept(t *testing.T) {
 		})
 	}
 }
+
+// A publication commit a merge brought in names no manifest in its message, so
+// the manifests it adds are the ones verified and kept. A commit that does not
+// come from a merge must name them.
+func TestLandVerifiesAPublicationThatNamesNothing(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	receipt, err := p.Publish(context.Background(), selectedTest(t), base)
+	require.NoError(t, err)
+	gitTest(t, r, "commit", "-m", "records")
+	sha := gitTest(t, r, "rev-parse", "HEAD")
+	ctx := context.Background()
+
+	require.NoError(t, r.verifyMerged(ctx, sha))
+	require.NoError(t, r.VerifyKept(ctx, sha, sha))
+	_, err = r.VerifyCommit(ctx, sha)
+	require.ErrorContains(t, err, "no Ethos-Provenance reference")
+
+	gitTest(t, r, "rm", "-q", receipt.Manifest)
+	gitTest(t, r, "commit", "-q", "-m", "removed")
+	require.ErrorContains(t, r.VerifyKept(ctx, sha, "HEAD"), receipt.Manifest)
+	require.ErrorContains(t, r.verifyMerged(ctx, "HEAD"), "adds no manifest")
+
+	writeTest(t, r.Root, Directory+"bad.yaml", []byte("not: a manifest\n"))
+	gitTest(t, r, "add", Directory+"bad.yaml")
+	gitTest(t, r, "commit", "-q", "-m", "bad")
+	require.ErrorContains(t, r.verifyMerged(ctx, "HEAD"), "bad.yaml")
+	require.Error(t, r.verifyMerged(ctx, "nowhere"))
+	require.Error(t, r.VerifyKept(ctx, "nowhere", "HEAD"))
+}
