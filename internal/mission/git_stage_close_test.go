@@ -447,3 +447,15 @@ func TestCloseLandStageMergedElsewhereOnGitLab(t *testing.T) {
 		`"merged_at":"2026-02-01T00:00:00Z","target_branch":"develop"}]'`)
 	wantClose(t, f, "land", "pull request #7 merged into develop", "")
 }
+
+// land says what it could not read of the default branch, even when another
+// ref answers.
+func TestCloseLandStageNotesADamagedOriginHead(t *testing.T) {
+	f := newStageFixture(t)
+	verifierReturns(t, nil)
+	f.commit("land\n\nMission: " + f.stage["open"])
+	f.git("update-ref", "refs/remotes/origin/main", "HEAD")
+	require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "refs", "remotes", "origin", "HEAD"),
+		[]byte("garbage\n"), 0o600))
+	wantClose(t, f, "land", "", "reading the default branch: ")
+}

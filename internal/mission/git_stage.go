@@ -271,6 +271,9 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 		check.notes = append(check.notes, "the merge is not checked: "+strings.Join(problems, "; "))
 		return nil
 	}
+	for _, p := range problems {
+		check.notes = append(check.notes, "reading the default branch: "+p)
+	}
 	name := strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/"), "refs/heads/")
 	if name == "origin/HEAD" {
 		name = "origin/" + s.defaultBranchName()
