@@ -38,6 +38,7 @@ run's own.
 | `ticket` | The `--ticket` value |
 | `branch` | The branch checked out where the run started, until the `open` stage closes; then the branch checked out there. Absent on a detached HEAD, and when the name cannot be stored |
 | `pull_request` | The pull request found when the `pr` stage closed |
+| `revision` | How many times git stages have written the record. Of two copies, the higher one is the later. Absent until a git stage writes |
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `stages` | One entry per stage: its name and the mission created for it |
@@ -51,28 +52,35 @@ refused as damaged.
 
 Closing with a pass checks a mission of type `git` when its run has a record
 and its stage is named `open`, `pr` or `land`. A replacement stands in the
-stage of the mission it replaces. Any other close runs no check, and so does
-`--status failed` or `escalated`. A check that fails says what is missing and
-how to fix it, and leaves the mission open. `ethos mission close` and the MCP
+stage of the mission it replaces, whatever its own type. Any other close runs
+no check, and so does `--status failed` or `escalated`. A check that fails says
+what is missing and how to fix it, and leaves the mission open. A check that
+does not run says why. A record that cannot be decoded refuses only the
+missions it names. `ethos mission close` and the MCP
 `mission` close run the same checks.
 
 | Stage | The close needs | It records |
 |-------|-----------------|------------|
 | `open` | A branch other than the default one checked out in the checkout that closes | `branch` |
-| `pr` | An open or merged pull request for the run's branch | `pull_request` |
-| `land` | The merge commit on the default branch, carrying a verified provenance manifest | nothing |
+| `pr` | An open or merged pull request for the run's branch. One from a fork, or merged before the run started, does not count | `pull_request`, and the checked-out branch when only it has the pull request |
+| `land` | A commit on the default branch that brought a mission of this run, carrying a verified provenance manifest | nothing |
 
 The default branch is `origin/HEAD`, else `origin/main`, `origin/master`,
 `main` or `master`. Ethos does not fetch.
 
 The `pr` and `land` stages ask `gh` for a GitHub `origin` and `glab` for
 another remote host. Each call is bounded at 15 seconds. When there is no
-remote or CLI, or the CLI cannot answer, the close says so:
+remote or CLI, or the CLI cannot answer, `pr` passes on the leader's evidence.
 
-- `pr` passes on the leader's evidence.
-- `land` looks for the merge in the default branch's history instead: the
-  newest first-parent commit since the run started that brought a mission of
-  the run. None is a refusal.
+`land` reads the default branch's first-parent history since the run started.
+It takes the commit that names a manifest listing a mission of the run, also
+when a merge commit brought it in. It asks the hosting service only to say that
+the pull request is not merged.
+
+A default branch with no provenance manifest belongs to a repository that does
+not publish. `land` then does not check provenance. It still needs the merge:
+a commit that brought a mission of the run, or a merged pull request. With
+neither a commit nor a hosting answer, it passes and says so.
 
 A shallow repository that does not show the merge passes with a note. A merged
 commit without a manifest cannot gain one. To end its `land` stage, close it
@@ -176,8 +184,13 @@ shown. A `-` means the history does not say.
 
 `ethos pipeline publish <run>` publishes every mission of the run that has
 ended: each stage's, replacements, and missions outside the stages. It names
-those still open. It takes `--base` and `--adr` as `mission publish` does. To
-publish a run again after committing an earlier publication, use `--base
+those still open. It takes `--base` and `--adr` as `mission publish` does.
+Close the `pr` stage before publishing, or publish again after it, so that the
+published record holds the pull request. A second publication before a commit
+replaces the first one's manifest. A damaged mission older than the run does
+not stop publication; it is named as unreadable.
+
+To publish a run again after committing an earlier publication, use `--base
 origin/main`; the new manifest covers the whole branch, and `ethos provenance
 message HEAD` names it.
 
@@ -186,7 +199,7 @@ mission's run with it, stages it and lists it in the manifest. It takes the
 record from the shared store, or from `HEAD` when the store has none, as in a
 linked worktree whose branch brought the record. When both hold one and they
 differ, it refuses. The same file in both is not a difference, nor is a `HEAD`
-record that lacks only what a git stage has since recorded. What is published
+record with a lower `revision` that differs only in what git stages record. What is published
 is redacted. It names each run that has no record in either, in text
 and in JSON (`runs_without_record`). It also
 names the missions of those runs that neither the publication nor `HEAD`

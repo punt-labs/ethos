@@ -1079,11 +1079,13 @@ current round (store.go:3522: ``\emph{Round == c.CurrentRound}'').
 
 The git-stage guard (\field{Store.checkGitStage}, git\_stage.go) applies only
 to a close with status \field{closed}. \field{gitStageMet?} is \field{ztrue}
-when no check applies --- the mission is not of type \field{git}, its run has no
-record, its stage is not named \field{open}, \field{pr} or \field{land}, or the
-result's verdict is not pass --- and when the check that applies succeeds, a
-check that cannot be made included. The check reads git and the hosting
-service before the mission lock is taken. A close under the lock that finds a
+when no check applies --- the run has no record, the mission is in no stage
+named \field{open}, \field{pr} or \field{land}, the stage's own mission is not of
+type \field{git}, or the result's verdict is not pass --- and when the check
+that applies succeeds. Of the checks that cannot be made, only a missing
+repository, default branch or hosting answer, or a shallow history, counts as
+met. A default branch with no provenance manifest asks only for the merge.
+The check reads git and the hosting service before the mission lock is taken. A close under the lock that finds a
 check now applies, and none was made, refuses. A refusal changes no
 \field{Mission} state. The branch and pull request it records are on the run
 record, which is outside this model.

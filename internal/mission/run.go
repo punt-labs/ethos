@@ -36,7 +36,8 @@ const (
 	RunUnknown = "unknown"
 )
 
-// Run is the record of one pipeline start, written once.
+// Run is the record of one pipeline start. Start writes it, and a git stage
+// that closes with a pass may write it again.
 type Run struct {
 	ID           string `yaml:"run" json:"run" redact:"keep"`
 	Pipeline     string `yaml:"pipeline" json:"pipeline" redact:"keep"`
@@ -44,8 +45,9 @@ type Run struct {
 	CreatedAt    string `yaml:"created_at" json:"created_at" redact:"keep"`
 	Leader       string `yaml:"leader" json:"leader" redact:"handle"`
 	Ticket       string `yaml:"ticket,omitempty" json:"ticket,omitempty"`
-	// Branch is the branch of the checkout that started the run; empty on a
-	// detached HEAD or outside a repository.
+	// Branch is the branch of the checkout that started the run, until a git
+	// stage records the branch of the run's work; empty on a detached HEAD or
+	// outside a repository.
 	Branch string `yaml:"branch,omitempty" json:"branch,omitempty"`
 	// PullRequest is the run's pull request, recorded when its pr stage passed.
 	PullRequest int `yaml:"pull_request,omitempty" json:"pull_request,omitempty"`
@@ -98,8 +100,9 @@ type StageStatus struct {
 	Mission  string   `json:"mission"`
 	Missions []string `json:"missions"`
 	Verdict  string   `json:"verdict,omitempty"`
-	// PullRequest and MergeCommit are read from the default branch's history
-	// and are absent when it does not say.
+	// MergeCommit is read from the default branch's history. PullRequest is the
+	// number on the run record for a passed pr stage, else the one the merge
+	// commit's subject names. Each is absent when neither says.
 	PullRequest int    `json:"pull_request,omitempty"`
 	MergeCommit string `json:"merge_commit,omitempty"`
 }
@@ -297,8 +300,9 @@ func (s *Store) runsDir() string {
 	return filepath.Join(s.root, "runs")
 }
 
-// writeRun installs r atomically. It takes no lock: a run ID is written only
-// by the start that the create lock admitted it for.
+// writeRun installs r atomically and takes no lock itself. Start needs none: a
+// run ID is written only by the start that the create lock admitted it for.
+// Every later write holds the run's lock (withRunLock).
 func (s *Store) writeRun(r *Run) error {
 	if s.policyErr != nil {
 		return s.policyErr
