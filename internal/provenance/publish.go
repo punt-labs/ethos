@@ -467,7 +467,13 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 		return stored, storeErr
 	}
 	if storeErr == nil {
-		if !bytes.Equal(stored.Data, held.data) {
+		// The same file as HEAD's is the same record, though redaction, which
+		// depends on HOME, may now change it. The redacted bytes are published.
+		file, err := os.ReadFile(mission.RepoStatePath(storeRoot, "runs", id+".yaml"))
+		if err != nil {
+			return none, fmt.Errorf("run %q: %w", id, err)
+		}
+		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) {
 			return none, fmt.Errorf("run %q: its record in %s differs from the one HEAD holds at %s; make them the same and publish again", id, storeRoot, path)
 		}
 		return stored, nil

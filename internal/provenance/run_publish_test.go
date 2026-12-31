@@ -348,3 +348,33 @@ func TestPublicationRefusesTwoDifferentRunRecords(t *testing.T) {
 	assert.Contains(t, err.Error(), `run "run-1": its record in `+store)
 	assert.Contains(t, err.Error(), "differs from the one HEAD holds")
 }
+
+// A record that redaction would now change, because HOME differs from the
+// writer's, is still the record HEAD holds: the files are the same. What is
+// published is the redacted one.
+func TestPublicationAcceptsTheRecordFileHeadHolds(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	p, store := branchRecord(t, p, mission.RunStage{Name: "a", Missions: []string{missionA}})
+	record := yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", TemplateHash: "abc", CreatedAt: stamp,
+		Leader: "lead", Vars: map[string]string{"feature": "/srv/agent/work"},
+		Stages: []mission.RunStage{{Name: "a", Missions: []string{missionA}}}})
+	writeTest(t, r.Root, runPath, record)
+	writeTest(t, store, runPath, record)
+	gitTest(t, r, "add", runPath)
+	gitTest(t, r, "commit", "-m", "run record with a path")
+	t.Setenv("HOME", "/srv/agent")
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+
+	published := gitTest(t, r, "show", ":"+runPath)
+	assert.Contains(t, published, "feature:")
+	assert.NotContains(t, published, "/srv/agent", "publishing does not undo a redaction")
+	require.NoError(t, r.VerifyIndex(context.Background(), []string{receipt.Manifest}))
+	gitTest(t, r, "commit", "-m", "publish\n\nEthos-Provenance: "+receipt.Manifest)
+	_, err = r.VerifyCommit(context.Background(), "HEAD")
+	require.NoError(t, err)
+}

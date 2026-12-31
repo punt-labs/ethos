@@ -139,7 +139,8 @@ shown. A `-` means the history does not say.
 mission's run with it, stages it and lists it in the manifest. It takes the
 record from the shared store, or from `HEAD` when the store has none, as in a
 linked worktree whose branch brought the record. When both hold one and they
-differ, it refuses. It names each run that has no record in either, in text
+differ, it refuses. The same file in both is not a difference, and what is
+published is redacted. It names each run that has no record in either, in text
 and in JSON (`runs_without_record`). It also
 names the missions of those runs that neither the publication nor `HEAD`
 holds, replacements included (`missions_not_carried`).
