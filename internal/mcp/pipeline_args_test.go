@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,10 +116,10 @@ func passAndNext(t *testing.T, h *Handler, run string, first *mission.Contract) 
 	require.NoError(t, err)
 	sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
 	require.NoError(t, err)
-	res, err := mission.NextStages(h.missionStore, sources, run, time.Now())
+	res, err := mission.NextStages(h.missionStore, sources, run, mission.NextParams{}, time.Now())
 	require.NoError(t, err)
-	require.Len(t, res.Contracts, 1)
-	return res.Contracts[0]
+	require.Len(t, res.Missions, 1)
+	return res.Missions[0].Contract
 }
 
 // TestPipelineTool_StageWorkerOverridesStageDefault: a pipeline stage that
@@ -332,29 +333,6 @@ func TestPipelineTool_LaterStageInvalidCreatesNothing(t *testing.T) {
 	}
 }
 
-// TestPipelineTool_ReportsEveryRefusedStage: both stages overlap open
-// missions. dry_run and start name both, and create nothing.
-func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
-	for _, dry := range []bool{false, true} {
-		h, c := pipelineFixture(t)
-		for _, f := range []string{"pkg/widget/build.go", "pkg/widget/verify.go"} {
-			_, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"write_set": []any{f}}))
-			require.False(t, isErr)
-		}
-		before, err := h.missionStore.List()
-		require.NoError(t, err)
-
-		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
-		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
-		assert.Contains(t, text, `stage "build"`, "dry_run=%v", dry)
-		assert.Contains(t, text, `stage "verify"`, "dry_run=%v", dry)
-		assert.NotContains(t, text, "1970", "dry_run=%v", dry)
-		after, err := h.missionStore.List()
-		require.NoError(t, err)
-		assert.Equal(t, before, after, "dry_run=%v", dry)
-	}
-}
-
 // TestPipelineTool_ExplicitIDOfAStoredRunIsRefused: a second run that takes
 // the first run's id would share its write-set exemption.
 func TestPipelineTool_ExplicitIDOfAStoredRunIsRefused(t *testing.T) {
@@ -397,26 +375,29 @@ func TestMissionTool_DispatchRefusesUnknownPipelineAndDependsOn(t *testing.T) {
 	}
 }
 
-// TestPipelineTool_LaterStageOverlapCreatesNothing: an open mission already
-// claims the second stage's file. The overlap is found before the first
-// stage is stored, and dry_run finds it too.
-func TestPipelineTool_LaterStageOverlapCreatesNothing(t *testing.T) {
+// TestPipelineTool_LaterStageOverlapIsANote: an open mission claims the
+// second stage's file. That stage is not created yet, so start and dry_run go
+// on and warn.
+func TestPipelineTool_LaterStageOverlapIsANote(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		h, c := pipelineFixture(t)
 		_, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{
 			"write_set": []any{"pkg/widget/verify.go"},
 		}))
 		require.False(t, isErr)
-		before, err := h.missionStore.List()
-		require.NoError(t, err)
 
 		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
-		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
-		assert.Contains(t, text, `"verify"`, "dry_run=%v", dry)
-		assert.Contains(t, text, "verify.go", "dry_run=%v", dry)
-		after, err := h.missionStore.List()
+		require.False(t, isErr, "dry_run=%v: %s", dry, text)
+		var got mission.PipelinePlan
+		require.NoError(t, json.Unmarshal([]byte(text), &got))
+		assert.Contains(t, strings.Join(got.Warnings, "\n"), `stage "verify" is not created yet`, "dry_run=%v", dry)
+		ids, err := h.missionStore.List()
 		require.NoError(t, err)
-		assert.Equal(t, before, after, "dry_run=%v: no mission may be added", dry)
+		want := 2
+		if dry {
+			want = 1
+		}
+		assert.Len(t, ids, want, "dry_run=%v", dry)
 	}
 }
 

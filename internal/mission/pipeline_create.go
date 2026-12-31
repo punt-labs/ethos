@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -198,7 +199,11 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 	}
 	var refused []string
 	for i, c := range contracts {
-		if err := checkStage(ms, sources, p, i, c, standIn); err != nil {
+		err := checkStage(ms, sources, p, i, c, standIn)
+		if errors.As(err, new(writeSetError)) && p.Stages[i].InputsFrom != "" {
+			err = nil
+		}
+		if err != nil {
 			refused = append(refused, stageRefusal(p.Stages[i].Name, standIn[i], err))
 		}
 	}

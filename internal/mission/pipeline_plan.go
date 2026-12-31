@@ -16,7 +16,9 @@ type PipelinePlan struct {
 	Run      string           `json:"run"` // the same ID, as status names it
 	DryRun   bool             `json:"dry_run,omitempty"`
 	Missions []PlannedMission `json:"missions"`
-	Warnings []string         `json:"warnings,omitempty"`
+	// Message is what next says when there is no mission to name.
+	Message  string   `json:"message,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // PlannedMission is one stage's contract, as a dry run plans it or a start
@@ -33,6 +35,10 @@ type PlannedMission struct {
 	Context         string   `json:"context"`
 	Ticket          string   `json:"ticket"`
 	BudgetMinutes   int      `json:"budget_minutes"`
+	// After is the stage a stage start does not create waits on.
+	After string `json:"after,omitempty"`
+	// Existing is set by next for a mission it did not make.
+	Existing bool `json:"existing,omitempty"`
 }
 
 // PlanPipeline describes the contracts of a start of stages, one per stage and
@@ -63,9 +69,36 @@ func PlanPipeline(repoRoot string, stages []Stage, contracts []*Contract, dryRun
 			Context:         stored.Context,
 			Ticket:          stored.Inputs.Ticket,
 			BudgetMinutes:   stored.Budget.Minutes,
+			After:           stages[i].InputsFrom,
 		}
 	}
 	return plan, nil
+}
+
+// NextPlan describes what next did, in the shape of a start.
+func NextPlan(repoRoot string, res *NextResult, dryRun bool) (PipelinePlan, error) {
+	stages := make([]Stage, len(res.Missions))
+	contracts := make([]*Contract, len(res.Missions))
+	for i, m := range res.Missions {
+		stages[i], contracts[i] = Stage{Name: m.Stage}, m.Contract
+	}
+	plan, err := PlanPipeline(repoRoot, stages, contracts, dryRun)
+	if err != nil {
+		return PipelinePlan{}, err
+	}
+	plan.Pipeline, plan.Run, plan.Message = res.Run.ID, res.Run.ID, res.Message
+	for i, m := range res.Missions {
+		plan.Missions[i].Existing = m.Existing
+	}
+	return plan, nil
+}
+
+// Cell is the mission cell of a stage's table row.
+func (m PlannedMission) Cell() string {
+	if m.After != "" {
+		return "(after " + m.After + ")"
+	}
+	return m.ID
 }
 
 // asStored returns c as its contract file reads back.
@@ -145,8 +178,12 @@ func (m PlannedMission) writeBlock(b *strings.Builder, context string, hasShared
 	if m.BudgetMinutes > 0 {
 		minutes = fmt.Sprintf("%d minutes", m.BudgetMinutes)
 	}
+	head := m.ID
+	if m.After != "" {
+		head = "made by pipeline next, after " + m.After
+	}
 	fmt.Fprintf(b, "%s (%s)\n  worker: %s\n  evaluator: %s\n  ticket: %s\n  time box: %s\n",
-		m.Stage, m.ID, PlanCell(m.Worker), PlanCell(m.Evaluator), PlanCell(m.Ticket), minutes)
+		m.Stage, head, PlanCell(m.Worker), PlanCell(m.Evaluator), PlanCell(m.Ticket), minutes)
 	writeList(b, "write set", m.WriteSet)
 	writeList(b, "success criteria", m.SuccessCriteria)
 	switch {

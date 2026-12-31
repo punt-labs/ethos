@@ -3896,7 +3896,10 @@ func (s *Store) checkWriteSetConflicts(c *Contract, ids []string) error {
 	if len(conflicts) == 0 {
 		return nil
 	}
-	return formatConflictError(conflicts)
+	if err := formatConflictError(conflicts); err != nil {
+		return writeSetError{err}
+	}
+	return nil
 }
 
 // --- 3.6: result artifacts and close gate ---

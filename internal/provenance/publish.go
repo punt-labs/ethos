@@ -571,9 +571,15 @@ func earlierRun(id string, held, stored []byte) bool {
 	}
 	was.Revision, was.Branch, was.PullRequest = now.Revision, now.Branch, now.PullRequest
 	for i := range min(len(was.Stages), len(now.Stages)) {
-		if a, b := was.Stages[i], now.Stages[i]; len(a.Missions) == 0 && len(b.Missions) > 0 &&
-			a.Name == b.Name && a.After == b.After {
+		a, b := was.Stages[i], now.Stages[i]
+		if len(a.Missions) > 0 || a.Name != b.Name || a.After != b.After {
+			continue
+		}
+		if len(b.Missions) > 0 {
 			was.Stages[i] = b
+		} else {
+			// next has reserved an ID and not yet recorded the mission.
+			was.Stages[i].Creating = b.Creating
 		}
 	}
 	return reflect.DeepEqual(was, now)

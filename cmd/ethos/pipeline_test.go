@@ -121,6 +121,11 @@ func resetPipelineFlags(t *testing.T) {
 	// cobra keeps Changed across executions in one process.
 	pipelineStartCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	jsonOutput = false
+	missionDispatchCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
+	dispatchPipeline, dispatchReplaces = "", ""
+	pipelineNextCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
+	pipelineNextParams = mission.NextParams{}
+	pipelineNextContext, pipelineNextWorker, pipelineNextEvaluator, pipelineNextMinutes = "", "", "", 0
 	pipelineStartVars = nil
 	pipelineStartLeader = ""
 	pipelineStartEvaluator = ""
@@ -1144,29 +1149,6 @@ func contractDirs(t *testing.T) []string {
 // An open mission from another run claims the review stage's file. The first
 // stage is fine, but the refusal must come before it is stored, and --dry-run
 // must refuse too.
-func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
-	home := pipelineInProcessEnv(t)
-	seedPipelineYAML(t, home, "quick-test", quickPipeline)
-	base := []string{
-		"pipeline", "start", "quick-test",
-		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
-	}
-	_, _, err := execPipelineHandler(t, "mission", "dispatch", "--worker", "bwk",
-		"--evaluator", "djb", "--write-set", ".tmp/review.md", "--criteria", "done", "--pipeline", "")
-	require.NoError(t, err)
-	before := contractDirs(t)
-	require.Len(t, before, 1)
-
-	for _, extra := range [][]string{nil, {"--dry-run"}} {
-		args := append(append([]string{}, base...), "--var", "target=internal/bar/")
-		_, _, err = execPipelineHandler(t, append(args, extra...)...)
-		require.Error(t, err, "%v", extra)
-		assert.Contains(t, err.Error(), `stage "review"`, "%v", extra)
-		assert.Contains(t, err.Error(), "write_set conflict", "%v", extra)
-		assert.Equal(t, before, contractDirs(t), "%v: a refused run must add no mission", extra)
-	}
-}
-
 // --- when / ends_with ---
 
 const guidedPipeline = `name: guided
@@ -1363,13 +1345,13 @@ func TestPipelineCLI_StartDryRunShowsContracts(t *testing.T) {
 
 	assert.Regexp(t, `(?m)^STAGE\s+MISSION_ID\s+TYPE\s+WORKER\s+EVALUATOR\s+DEPENDS_ON$`, out)
 	assert.Regexp(t, `(?m)^implement\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)$`, out)
-	assert.Regexp(t, `(?m)^review\s+m-placeholder-002\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
+	assert.Regexp(t, `(?m)^review\s+\(after implement\)\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
 	for _, want := range []string{
 		"implement (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n" +
 			"  write set:\n    - internal/foo/\n  success criteria:\n    - make check passes\n" +
 			"  context:\n    Implement in internal/foo/\n",
 		"context of every stage:\n    Shared rules.\n\nimplement (m-placeholder-001)\n",
-		"review (m-placeholder-002)\n",
+		"review (made by pipeline next, after implement)\n",
 		"    - findings reported\n",
 	} {
 		assert.Contains(t, out, want)

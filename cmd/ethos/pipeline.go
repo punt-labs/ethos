@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -400,7 +401,19 @@ func runPipelineStart(name string) error {
 	for _, note := range run.Notes {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline start: %s\n", note)
 	}
-	return printStartResult(ms.RepoRoot(), p.Stages, contracts, false)
+	if err := printStartResult(ms.RepoRoot(), p.Stages, contracts, false); err != nil {
+		return err
+	}
+	var made []*mission.Contract
+	for _, c := range contracts {
+		if c.MissionID != "" {
+			made = append(made, c)
+		}
+	}
+	if len(made) == 1 {
+		bindStage("start", made[0].MissionID, made[0].Worker, made[0].Leader)
+	}
+	return nil
 }
 
 // warnWriteSetExpanded prints mission.WriteSetNotes on stderr.
@@ -473,21 +486,28 @@ func printStartResult(repoRoot string, stages []mission.Stage, contracts []*miss
 		fmt.Printf("Created pipeline run %s:\n", plan.Pipeline)
 	}
 
-	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
-	for _, m := range plan.Missions {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type,
-			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
-	}
-	if err := tw.Flush(); err != nil {
+	if err := printPlanTable(plan); err != nil {
 		return err
 	}
 	if !dryRun {
+		if slices.ContainsFunc(plan.Missions, func(m mission.PlannedMission) bool { return m.After != "" }) {
+			fmt.Printf("Make a later stage's mission when it is ready: ethos pipeline next %s\n", plan.Pipeline)
+		}
 		fmt.Printf("State of the run: ethos pipeline status %s\n", plan.Pipeline)
 		return nil
 	}
 	fmt.Printf("\n%s", plan.Details())
 	return nil
+}
+
+func printPlanTable(plan mission.PipelinePlan) error {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
+	for _, m := range plan.Missions {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.Cell(), m.Type,
+			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
+	}
+	return tw.Flush()
 }
 
 func runPipelineShow(name string) error {
@@ -603,7 +623,11 @@ func runPipelineStatus(id string) error {
 		if s.MergeCommit != "" {
 			commit = s.MergeCommit[:min(12, len(s.MergeCommit))]
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, s.Mission, orDash(s.Verdict), pr, commit)
+		id := s.Mission
+		if s.After != "" {
+			id = "(after " + s.After + ")"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, id, orDash(s.Verdict), pr, commit)
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)

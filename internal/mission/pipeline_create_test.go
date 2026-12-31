@@ -176,6 +176,8 @@ func storeRival(t *testing.T, s *Store, from *Contract, writeSet []string) {
 func TestCreatePipelineMissions_WriteSetOverlapNamesStage(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
+	// Two stages start creates: a later stage's overlap is only a note.
+	p.Stages[1].InputsFrom = ""
 	storeRival(t, s, contracts[1], []string{"x/b.go"})
 	err := CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
 	require.Error(t, err)
@@ -189,6 +191,8 @@ func TestCreatePipelineMissions_WriteSetOverlapNamesStage(t *testing.T) {
 func TestCheckPipelineMissions_ReportsEveryRefusedStage(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
+	// Two stages start creates: a later stage's overlap is only a note.
+	p.Stages[1].InputsFrom = ""
 	storeRival(t, s, contracts[1], []string{"x/a.go", "x/b.go"})
 	err := CheckPipelineMissions(s, sourcesFor("e"), p, contracts, time.Now())
 	require.Error(t, err)

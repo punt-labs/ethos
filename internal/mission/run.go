@@ -77,6 +77,9 @@ type RunStage struct {
 	After    string     `yaml:"after,omitempty" json:"after,omitempty" redact:"keep"`
 	Missions []string   `yaml:"missions,omitempty" json:"missions,omitempty" redact:"keep"`
 	Plan     *StagePlan `yaml:"plan,omitempty" json:"plan,omitempty"`
+	// Creating is the mission ID next has reserved for the stage and not yet
+	// recorded.
+	Creating string `yaml:"creating,omitempty" json:"creating,omitempty" redact:"keep"`
 }
 
 // StagePlan is the contract of a stage that has no mission yet, with the
@@ -269,6 +272,11 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 	if err := ms.checkRunRecord(r); err != nil {
 		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
+	notes, err := ms.overlapNotes(p, contracts)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline start: %w", err)
+	}
+	r.Notes = append(r.Notes, notes...)
 	return r, nil
 }
 

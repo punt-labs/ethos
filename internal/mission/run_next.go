@@ -1,58 +1,261 @@
 package mission
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"slices"
 	"strings"
 	"time"
 )
 
-// NextResult is what NextStages did.
-type NextResult struct {
-	Run    *Run
-	Stages []string // the stages given a mission, in run order
-	// Contracts are their missions, one for each name in Stages.
-	Contracts []*Contract
+// NextParams is what a caller of next may give. A nil or empty field leaves the
+// plan as it is. WriteSet and Criteria replace the plan's; Context is added
+// after it.
+type NextParams struct {
+	Stage             string
+	WriteSet          []string // non-nil and empty is a refusal
+	Criteria          []string // non-nil and empty is a refusal
+	Context           *string
+	Worker, Evaluator *string
+	BudgetMinutes     *int
+	DryRun            bool
+	// ArgPrefix is "--" for the command and empty for the tool.
+	ArgPrefix string
 }
 
-// NextStages creates the mission of every stage of run id that has none and
-// whose upstream stage has passed, from the plan in the run's record.
-func NextStages(ms *Store, sources HashSources, id string, now time.Time) (*NextResult, error) {
-	res := &NextResult{}
-	// LoadRun first, so that an unknown run takes no lock.
-	if _, err := ms.LoadRun(id); err != nil {
-		return nil, fmt.Errorf("pipeline next: %w", err)
-	}
-	err := ms.withRunLock(id, func() error {
-		st, err := ms.RunStatus(id)
-		if err != nil {
-			return err
-		}
-		r := &st.Run
-		res.Run = r
-		for i := range r.Stages {
-			// st.Run.Stages is the record; st.Stages is its state.
-			if st.Stages[i].State != StageReady {
-				continue
-			}
-			c, err := ms.createPlanned(sources, r, i, decider(st, r.Stages[i].After), now)
-			if err != nil {
-				return fmt.Errorf("stage %q: %w", r.Stages[i].Name, err)
-			}
-			r.Stages[i].Missions = []string{c.MissionID}
-			r.Stages[i].Plan = nil
-			r.Revision++
-			if err := ms.writeRun(r); err != nil {
-				return fmt.Errorf("stage %q: recording mission %s: %w", r.Stages[i].Name, c.MissionID, err)
-			}
-			res.Stages = append(res.Stages, r.Stages[i].Name)
-			res.Contracts = append(res.Contracts, c)
-		}
-		return nil
-	})
+// NextMission is a stage's mission: one next made, or one already open.
+type NextMission struct {
+	Stage    string
+	Contract *Contract
+	Existing bool
+}
+
+// NextResult is what NextStages did.
+type NextResult struct {
+	Run      *Run
+	Missions []NextMission // in run order
+	// Message is set when there is no mission to name: the run has passed.
+	Message string
+}
+
+// NextStages creates the mission of every stage of run id that is ready, or of
+// p.Stage alone, from the plan in the run's record. With none ready it returns
+// the open ones.
+func NextStages(ms *Store, sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
+	res, err := ms.nextStages(sources, id, p, now)
 	if err != nil {
 		return nil, fmt.Errorf("pipeline next: %w", err)
 	}
 	return res, nil
+}
+
+func (s *Store) nextStages(sources HashSources, id string, p NextParams, now time.Time) (res *NextResult, err error) {
+	if err := p.check(); err != nil {
+		return nil, err
+	}
+	// LoadRun first, so that an unknown run takes no lock.
+	r, err := s.LoadRun(id)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(r.Stages))
+	for i, stage := range r.Stages {
+		names[i] = stage.Name
+	}
+	if p.Stage != "" && !slices.Contains(names, p.Stage) {
+		return nil, fmt.Errorf("run %q: unknown stage %q (stages: %s)", id, p.Stage, strings.Join(names, ", "))
+	}
+	// The next lock serializes calls of next. It is not the record's lock:
+	// that one is taken by a close that holds a mission's lock, so no create
+	// may run under it.
+	err = s.withRunFileLock("pipeline-next", ".next", id, func() error {
+		res, err = s.nextLocked(sources, id, p, now)
+		return err
+	})
+	return res, err
+}
+
+func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
+	st, err := s.RunStatus(id)
+	if err != nil {
+		return nil, err
+	}
+	res := &NextResult{Run: &st.Run}
+	var ready, open []int
+	for i, stage := range st.Stages {
+		if p.Stage != "" && stage.Name != p.Stage {
+			continue
+		}
+		switch stage.State {
+		case StageReady:
+			ready = append(ready, i)
+		case RunOpen:
+			open = append(open, i)
+		}
+	}
+	args := p.given()
+	switch {
+	case len(ready) > 1 && len(args) > 0:
+		names := make([]string, len(ready))
+		for n, i := range ready {
+			names[n] = st.Stages[i].Name
+		}
+		return nil, fmt.Errorf("several stages are ready, and %s is for one of them; name one with %s: %s",
+			strings.Join(args, ", "), argName(p.ArgPrefix, "stage", "stage"), strings.Join(names, ", "))
+	case len(ready) > 0:
+		for _, i := range ready {
+			m, err := s.stageMission(sources, st, i, p, now, len(res.Missions))
+			if err != nil {
+				return nil, fmt.Errorf("stage %q: %w", st.Stages[i].Name, err)
+			}
+			res.Missions = append(res.Missions, m)
+		}
+	case len(open) > 0:
+		for _, i := range open {
+			stage := st.Stages[i]
+			if len(args) > 0 {
+				return nil, fmt.Errorf("stage %q already has mission %s, which is open; %s cannot change it",
+					stage.Name, stage.Mission, strings.Join(args, ", "))
+			}
+			c, err := s.Load(stage.Mission)
+			if err != nil {
+				return nil, fmt.Errorf("stage %q: %w", stage.Name, err)
+			}
+			res.Missions = append(res.Missions, NextMission{Stage: stage.Name, Contract: c, Existing: true})
+		}
+	default:
+		if res.Message, err = nothingReady(st, p.Stage); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+// nothingReady says that the run, or stage, has passed, or returns why no
+// stage can be given a mission.
+func nothingReady(st *RunStatus, stage string) (string, error) {
+	for _, s := range st.Stages {
+		if stage != "" && s.Name != stage {
+			continue
+		}
+		switch s.State {
+		case RunFailed, RunAbandoned:
+			return "", fmt.Errorf("nothing is ready: stage %q (mission %s) is %s; replace it: "+
+				"ethos mission dispatch --pipeline %s --replaces %s", s.Name, s.Mission, s.State, st.ID, s.Mission)
+		case RunUnknown:
+			return "", fmt.Errorf("nothing is ready: stage %q is unknown: mission %s is not in this copy; fetch it",
+				s.Name, s.Mission)
+		case StageWaiting:
+			if stage != "" {
+				return "", fmt.Errorf("stage %q waits on stage %q, which has not passed", s.Name, s.After)
+			}
+		}
+	}
+	if stage != "" {
+		return "", fmt.Errorf("stage %q has passed", stage)
+	}
+	if st.State != RunPassed {
+		return "", fmt.Errorf("nothing is ready: run %q is %s", st.ID, st.State)
+	}
+	message := fmt.Sprintf("run %s has passed: every stage has passed", st.ID)
+	for _, m := range st.OtherMissions {
+		if m.State == RunOpen {
+			message += fmt.Sprintf("; mission %s is still open", m.Mission)
+		}
+	}
+	return message, nil
+}
+
+// stageMission creates the mission of the ready stage i, or in a dry run
+// describes it. n counts the missions before it, for a dry run's stand-in ID.
+func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextParams, now time.Time, n int) (NextMission, error) {
+	stage := st.Run.Stages[i]
+	out := NextMission{Stage: stage.Name}
+	upstream := decider(st, stage.After)
+	if stage.Creating != "" {
+		// An earlier call reserved this ID and stopped before recording it.
+		c, err := s.Load(stage.Creating)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return out, fmt.Errorf("mission %s, which this run reserved for it: %w", stage.Creating, err)
+		case c.Pipeline != st.ID:
+			return out, fmt.Errorf("mission %s, which run %q reserved for it, belongs to run %q; "+
+				"repair the run record before going on", stage.Creating, st.ID, c.Pipeline)
+		default:
+			if args := p.given(); len(args) > 0 {
+				return out, fmt.Errorf("mission %s is already made; %s cannot change it",
+					c.MissionID, strings.Join(args, ", "))
+			}
+			out.Contract, out.Existing = c, true
+			if p.DryRun {
+				return out, nil
+			}
+			return out, s.recordStageMission(st.ID, i, c.MissionID)
+		}
+	}
+	c := p.apply(planned(&st.Run, i, upstream))
+	out.Contract = c
+	if p.DryRun {
+		return out, s.checkPlanned(sources, c, fmt.Sprintf("m-1970-01-01-%03d", n+1), now)
+	}
+	if err := s.ApplyServerFields(c, now, sources); err != nil {
+		return out, err
+	}
+	if stage.Creating != "" {
+		c.MissionID = stage.Creating
+	}
+	// Refused here, nothing is written to the record.
+	if err := s.CheckCreate(c); err != nil {
+		return out, err
+	}
+	if err := s.updateStage(st.ID, i, func(rs *RunStage) { rs.Creating = c.MissionID }); err != nil {
+		return out, fmt.Errorf("reserving mission %s: %w", c.MissionID, err)
+	}
+	if err := s.Create(c); err != nil {
+		return out, fmt.Errorf("mission %s: %w", c.MissionID, err)
+	}
+	return out, s.recordStageMission(st.ID, i, c.MissionID)
+}
+
+// checkPlanned runs the create checks on c, as a dry run.
+func (s *Store) checkPlanned(sources HashSources, c *Contract, id string, now time.Time) error {
+	hash, err := pinEvaluator(c.Evaluator.Handle, sources)
+	if err != nil {
+		return err
+	}
+	at := now.UTC().Format(time.RFC3339)
+	c.MissionID, c.Status, c.CreatedAt, c.UpdatedAt = id, StatusOpen, at, at
+	c.Evaluator.Hash, c.Evaluator.PinnedAt = hash, at
+	return s.CheckCreate(c)
+}
+
+func (s *Store) recordStageMission(run string, i int, id string) error {
+	err := s.updateStage(run, i, func(rs *RunStage) {
+		rs.Missions, rs.Plan, rs.Creating = []string{id}, nil, ""
+	})
+	if err != nil {
+		return fmt.Errorf("recording mission %s: %w", id, err)
+	}
+	return nil
+}
+
+// updateStage changes stage i of run's record under the record's lock, which
+// it holds for this write alone.
+func (s *Store) updateStage(run string, i int, change func(*RunStage)) error {
+	return s.withRunLock(run, func() error {
+		r, err := s.LoadRun(run)
+		if err != nil {
+			return err
+		}
+		if i >= len(r.Stages) {
+			return fmt.Errorf("run %q: its record no longer has stage %d", run, i+1)
+		}
+		change(&r.Stages[i])
+		r.Revision++
+		return s.writeRun(r)
+	})
 }
 
 // decider is the mission that decides the state of the stage called name: its
@@ -64,6 +267,89 @@ func decider(st *RunStatus, name string) string {
 		}
 	}
 	return ""
+}
+
+// given names the arguments of p that are set, as the caller spells them.
+func (p NextParams) given() []string {
+	var out []string
+	for _, a := range []struct {
+		set       bool
+		arg, flag string
+	}{
+		{p.WriteSet != nil, "write_set", "write-set"},
+		{p.Criteria != nil, "criteria", "criteria"},
+		{p.Context != nil, "context", "context"},
+		{p.Worker != nil, "worker", "worker"},
+		{p.Evaluator != nil, "evaluator", "evaluator"},
+		{p.BudgetMinutes != nil, "budget_minutes", "budget-minutes"},
+	} {
+		if a.set {
+			out = append(out, argName(p.ArgPrefix, a.arg, a.flag))
+		}
+	}
+	return out
+}
+
+// check refuses an argument that is given and says nothing.
+func (p NextParams) check() error {
+	for _, list := range []struct {
+		values    []string
+		arg, flag string
+	}{{p.WriteSet, "write_set", "write-set"}, {p.Criteria, "criteria", "criteria"}} {
+		blank := func(v string) bool { return strings.TrimSpace(v) == "" }
+		if list.values != nil && (len(list.values) == 0 || slices.ContainsFunc(list.values, blank)) {
+			return fmt.Errorf("%s is empty; give a value or leave it out", argName(p.ArgPrefix, list.arg, list.flag))
+		}
+	}
+	if p.Context != nil && strings.TrimSpace(*p.Context) == "" {
+		return fmt.Errorf("%s is empty; give a value or leave it out", argName(p.ArgPrefix, "context", "context"))
+	}
+	for _, h := range []struct {
+		handle *string
+		arg    string
+	}{{p.Worker, "worker"}, {p.Evaluator, "evaluator"}} {
+		if h.handle == nil {
+			continue
+		}
+		if err := CheckGiven(argName(p.ArgPrefix, h.arg, h.arg), *h.handle); err != nil {
+			return err
+		}
+	}
+	if p.BudgetMinutes != nil && *p.BudgetMinutes <= 0 {
+		return fmt.Errorf("%s %d must be positive",
+			argName(p.ArgPrefix, "budget_minutes", "budget-minutes"), *p.BudgetMinutes)
+	}
+	return nil
+}
+
+// apply changes c by the arguments of p.
+func (p NextParams) apply(c *Contract) *Contract {
+	if p.WriteSet != nil {
+		c.WriteSet = p.WriteSet
+	}
+	if p.Criteria != nil {
+		c.SuccessCriteria = p.Criteria
+	}
+	if p.Context != nil {
+		c.Context = joinContext(c.Context, *p.Context)
+	}
+	if p.Worker != nil {
+		c.Worker = *p.Worker
+	}
+	if p.Evaluator != nil {
+		c.Evaluator.Handle = *p.Evaluator
+	}
+	if p.BudgetMinutes != nil {
+		c.Budget.Minutes = *p.BudgetMinutes
+	}
+	return c
+}
+
+func joinContext(first, then string) string {
+	if first == "" || then == "" {
+		return first + then
+	}
+	return first + "\n\n" + then
 }
 
 // planStage keeps what a mission for c will need. shared is the context the
@@ -85,17 +371,11 @@ func planStage(c *Contract, shared string) *StagePlan {
 	}
 }
 
-// createPlanned stores the mission of stage i of r, which waits on upstream.
-func (s *Store) createPlanned(sources HashSources, r *Run, i int, upstream string, now time.Time) (*Contract, error) {
+// planned is the contract of stage i of r, which waits on upstream, before the
+// server fields.
+func planned(r *Run, i int, upstream string) *Contract {
 	plan := r.Stages[i].Plan
-	context := plan.Context
-	if r.Context != "" {
-		if context != "" {
-			context += "\n\n"
-		}
-		context += r.Context
-	}
-	c := &Contract{
+	return &Contract{
 		Type:            plan.Type,
 		Leader:          r.Leader,
 		Worker:          plan.Worker,
@@ -105,15 +385,30 @@ func (s *Store) createPlanned(sources HashSources, r *Run, i int, upstream strin
 		SuccessCriteria: plan.SuccessCriteria,
 		Budget:          plan.Budget,
 		CurrentRound:    1,
-		Context:         context,
+		Context:         joinContext(plan.Context, r.Context),
 		Pipeline:        r.ID,
 		DependsOn:       []string{upstream},
 	}
-	if err := s.ApplyServerFields(c, now, sources); err != nil {
-		return nil, err
-	}
-	if err := s.Create(c); err != nil {
-		return nil, fmt.Errorf("mission %s: %w", c.MissionID, err)
-	}
-	return c, nil
+}
+
+// overlapNotes names each stage made later whose write set overlaps an open
+// mission now. Start does not refuse it: next checks again when it creates the
+// mission.
+func (s *Store) overlapNotes(p *Pipeline, contracts []*Contract) ([]string, error) {
+	var notes []string
+	err := s.withAdmissionLock("", func(scanIDs []string) error {
+		for i, c := range contracts {
+			if p.Stages[i].InputsFrom == "" {
+				continue
+			}
+			err := s.checkWriteSetConflicts(c, scanIDs)
+			if err == nil {
+				continue
+			}
+			notes = append(notes, fmt.Sprintf("stage %q is not created yet, and cannot be while this holds: %v",
+				p.Stages[i].Name, err))
+		}
+		return nil
+	})
+	return notes, err
 }
