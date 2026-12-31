@@ -251,32 +251,41 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 		return err
 	}
 	check.branch = branch
+	def := s.defaultBranchName()
+	current, err := s.checkoutBranch()
+	if err != nil {
+		return fmt.Errorf("reading the branch: %w", gitFailure(err))
+	}
+	other := ""
+	if current != branch && current != def {
+		other = current
+	}
 	pr, err := h.pullRequest(branch, r)
 	// The work may have left the branch the run records: the one checked out
-	// is taken when it has the pull request.
-	if err == nil && pr == nil {
-		var other string
-		if other, err = s.checkoutBranch(); err != nil {
-			return fmt.Errorf("reading the branch: %w", gitFailure(err))
-		}
-		def := s.defaultBranchName()
-		if other != "" && other != branch && other != def {
-			if pr, err = h.pullRequest(other, r); pr != nil {
-				check.notes = append(check.notes, fmt.Sprintf("branch %s has no pull request; "+
-					"took and recorded %s, which is checked out", branch, other))
-				check.branch = other
-			}
+	// is taken when it has the pull request and the recorded one has none.
+	if err == nil && pr == nil && other != "" {
+		if pr, err = h.pullRequest(other, r); pr != nil {
+			check.notes = append(check.notes, fmt.Sprintf("branch %s has no pull request; "+
+				"took and recorded %s, which is checked out", branch, other))
+			branch, other = other, ""
+			check.branch = branch
 		}
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		check.notes = append(check.notes, h.name+" could not answer, so the pull request is not checked: "+err.Error())
-		return nil
+	case pr != nil:
+		check.pr = pr.number
+		check.notes = append(check.notes, fmt.Sprintf("recorded pull request #%d of branch %s", pr.number, branch))
 	}
-	if pr == nil {
+	// A branch with its own pull request is kept: name the one checked out too.
+	if other != "" {
+		check.notes = append(check.notes, "this checkout is on "+other)
+	}
+	if err == nil && pr == nil {
 		return fmt.Errorf("no pull request is open or merged for branch %s; push it with: git push -u origin %s, "+
 			"then run: %s", branch, branch, h.createCommand(branch))
 	}
-	check.pr = pr.number
 	return nil
 }
 
@@ -373,6 +382,18 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	}
 	if !publishes {
 		return nil
+	}
+	// With no pull request to go by, one commit of the run is enough, so say
+	// which passed work it left behind.
+	if pr == nil {
+		left, err := s.notOnBranch(r, ref, check)
+		if err != nil {
+			check.notes = append(check.notes, "which passed missions are not on "+name+" is not checked: "+err.Error())
+		}
+		if len(left) > 0 {
+			check.notes = append(check.notes, "these missions of the run passed and are not on "+name+": "+
+				strings.Join(left, ", "))
+		}
 	}
 	if commitVerifier == nil {
 		return errors.New("this build cannot verify provenance manifests")
@@ -509,6 +530,51 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 		}
 	}
 	return claimed, nil
+}
+
+// notOnBranch returns the missions of the run that passed before its pr stage
+// and that no manifest on ref lists for the run.
+func (s *Store) notOnBranch(r *Run, ref string, check *stageCheck) ([]string, error) {
+	ended, _, err := s.RunMissions(r.ID)
+	if err != nil {
+		return nil, err
+	}
+	var want []string
+	for _, id := range ended {
+		if stage, ok := r.stageOf(id); ok && (stage == "pr" || stage == "land") {
+			continue
+		}
+		c, err := s.Load(id)
+		if err != nil {
+			return nil, fmt.Errorf("loading mission %s: %w", id, err)
+		}
+		why, err := s.unpassedState(c)
+		if err != nil {
+			return nil, fmt.Errorf("loading mission %s: %w", id, err)
+		}
+		if why == "" {
+			want = append(want, id)
+		}
+	}
+	commits, err := s.history("--first-parent", "--since-as-filter="+r.CreatedAt, ref)
+	if err != nil {
+		return nil, err
+	}
+	report := func(p string) {
+		if !slices.Contains(check.notes, p) {
+			check.notes = append(check.notes, p)
+		}
+	}
+	for _, c := range commits {
+		for _, m := range append([]historyCommit{c}, s.mergedBy(c, report)...) {
+			for _, id := range s.manifestMissions(m, report) {
+				if run, ok := s.pipelineAt(m.sha, id); ok && run == r.ID {
+					want = slices.DeleteFunc(want, func(w string) bool { return w == id })
+				}
+			}
+		}
+	}
+	return want, nil
 }
 
 // unlessShallow returns refusal, or notes it in a shallow repository, whose

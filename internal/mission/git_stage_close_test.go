@@ -173,6 +173,16 @@ func TestClosePRStage(t *testing.T) {
 	answers := func(rows string) func(*stageFixture) {
 		return func(f *stageFixture) { onBranch(f); f.answer(rows) }
 	}
+	// left records feat/left on the run and checks out feat/x.
+	left := func(body string) func(*stageFixture) {
+		return func(f *stageFixture) {
+			r := f.run()
+			r.Branch = "feat/left"
+			require.NoError(f.t, f.s.writeRun(r))
+			onBranch(f)
+			f.host("gh", "https://github.com/o/r.git", body)
+		}
+	}
 	gitlab := func(url, rows string) func(*stageFixture) {
 		return func(f *stageFixture) { onBranch(f); f.host("glab", url, "echo '"+rows+"'") }
 	}
@@ -183,7 +193,8 @@ func TestClosePRStage(t *testing.T) {
 		refusal, warned string
 		pr              int
 	}{
-		"open":   {setup: answers(`[{"number":7,"state":"OPEN"}]`), pr: 7},
+		"open": {setup: answers(`[{"number":7,"state":"OPEN"}]`), pr: 7,
+			warned: "recorded pull request #7 of branch feat/x"},
 		"merged": {setup: answers(`[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z"}]`), pr: 7},
 		"earlier and fork": {setup: answers(`[{"number":3,"state":"MERGED","mergedAt":"2000-01-01T00:00:00Z"},` +
 			`{"number":4,"state":"OPEN","isCrossRepository":true}]`), refusal: "no pull request is open or merged"},
@@ -229,14 +240,12 @@ func TestClosePRStage(t *testing.T) {
 		}, warned: "not on a hosting service"},
 		"no repository": {setup: func(f *stageFixture) { f.s.checkoutRoot = "" }, warned: "not in a git repository"},
 		"no branch":     {setup: func(f *stageFixture) { f.answer(`[]`) }, refusal: "the run has no branch recorded"},
-		"checked-out branch": {setup: func(f *stageFixture) {
-			r := f.run()
-			r.Branch = "feat/left"
-			require.NoError(f.t, f.s.writeRun(r))
-			onBranch(f)
-			f.host("gh", "https://github.com/o/r.git",
-				`case "$*" in *feat/x*) echo '[{"number":9,"state":"OPEN"}]';; *) echo '[]';; esac`)
-		}, warned: "took and recorded feat/x", pr: 9},
+		"checked-out branch": {setup: left(`case "$*" in *feat/x*) echo '[{"number":9,"state":"OPEN"}]';; *) echo '[]';; esac`),
+			warned: "took and recorded feat/x, which is checked out\nrecorded pull request #9 of branch feat/x", pr: 9},
+		"neither branch has one": {setup: left(`echo '[]'`),
+			refusal: "no pull request is open or merged for branch feat/left", warned: "this checkout is on feat/x"},
+		"the run's branch is recorded": {setup: left(`echo '[{"number":9,"state":"OPEN"}]'`),
+			warned: "recorded pull request #9 of branch feat/left\nthis checkout is on feat/x", pr: 9},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newStageFixture(t)
@@ -549,6 +558,36 @@ func TestCloseLandStageMergedWithoutAManifest(t *testing.T) {
 			assert.ErrorContains(t, err, "--status escalated")
 			assert.NotContains(t, err.Error(), "then close again")
 			assert.NotContains(t, err.Error(), "git fetch")
+		})
+	}
+}
+
+// With no host to ask about the run's pull request, land names the passed
+// missions that are not on the default branch.
+func TestCloseLandStageNamesWhatHasNotLanded(t *testing.T) {
+	for name, allThere := range map[string]bool{"one missing": false, "all there": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			verifierReturns(t, nil)
+			extra := f.mission("m-2026-01-01-009").MissionID
+			f.stage["extra"] = extra
+			_, err := f.close("extra")
+			require.NoError(t, err)
+			_, err = f.close("pr")
+			require.NoError(t, err)
+			landed := []string{f.stage["open"]}
+			if allThere {
+				landed = append(landed, extra)
+			}
+			f.publish("gs-1", "land", landed...)
+			said, err := f.close("land")
+			require.NoError(t, err)
+			if allThere {
+				assert.NotContains(t, said, "not on main")
+				return
+			}
+			assert.Contains(t, said, "passed and are not on main: "+extra)
+			assert.NotContains(t, said, f.stage["pr"])
 		})
 	}
 }
