@@ -166,10 +166,10 @@ A stage's worker is the first of these that is set, and its evaluator the
 same way:
   1. --stage-worker stage=handle (--stage-evaluator)
   2. the stage's own worker (evaluator) in the template
-  3. the member holding the stage's worker_role (evaluator_role) in the
+  3. --worker (--evaluator)
+  4. the member holding the stage's worker_role (evaluator_role) in the
      team named by team: in .punt-labs/ethos.yaml, else by the active
      bundle; the first member listed wins
-  4. --worker (--evaluator)
 
 An unknown stage name is refused. A role with no member is refused, and so
 is one identity as both worker and evaluator of a stage. --context, --ticket and
@@ -196,9 +196,9 @@ func init() {
 		"Leader handle for all stages (required)")
 	_ = pipelineStartCmd.MarkFlagRequired("leader")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartEvaluator, "evaluator", "",
-		"Default evaluator handle, for a stage with no handle or role")
+		"Evaluator for every stage with no handle of its own; wins over its role")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartWorker, "worker", "",
-		"Default worker handle, for a stage with no handle or role")
+		"Worker for every stage with no handle of its own; wins over its role")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartID, "id", "",
 		"Run ID (generated if omitted)")
 	pipelineStartCmd.Flags().BoolVar(&pipelineStartDryRun, "dry-run", false,

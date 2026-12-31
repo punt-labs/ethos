@@ -61,8 +61,8 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    variables (`feature`, `target`), the shared `context` (files to read
    first, tests, rules), the `ticket` and `budget_minutes`. To give a stage
    someone else, pass `stage_workers` or `stage_evaluators` (Step 1 and
-   Step 3 say how to pick them). `worker` and `evaluator` serve only a stage
-   with no handle and no role.
+   Step 3 say how to pick them). `worker` and `evaluator` replace the
+   roles' members in every stage, so leave them out unless the user wants that.
 3. Start it for real. Every mission carries the run's id in
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.

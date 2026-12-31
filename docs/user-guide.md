@@ -186,8 +186,8 @@ shows the stage's own.
 
 Each stage names a role for its worker and one for its evaluator, and your team
 fills them. To give a stage someone else, use `--stage-worker stage=handle` or
-`--stage-evaluator stage=handle`. `--worker` and `--evaluator` serve only a
-stage with no handle and no role.
+`--stage-evaluator stage=handle`. `--worker` and `--evaluator` replace the
+role's member in every stage.
 
 The handles come from the starter team that `ethos setup` installs;
 `ethos identity list` shows the ones you have. The leader, `claude`, is the

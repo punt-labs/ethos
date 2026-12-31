@@ -107,30 +107,31 @@ type slot struct {
 	flag             string // the handle the stage flag gives
 	own, role, dflt  string // the stage's handle, its role, the run-wide one
 	handle, fromRole string // the result, and the role that gave it
+	fromArg          string // the caller's argument that gave the result
 }
 
-// resolve picks the handle: stage flag, the stage's own, role, run-wide
-// default. It returns why it cannot, or "".
+// resolve picks the handle: stage flag, the stage's own, run-wide flag,
+// role. It returns why it cannot, or "".
 func (s *slot) resolve(b TeamBinding, stage, prefix string) string {
 	stageArg := argName(prefix, s.plural, "stage-"+s.noun)
 	switch {
 	case s.flag != "":
-		s.handle = s.flag
+		s.handle, s.fromArg = s.flag, stageArg
 	case s.own != "":
 		s.handle = s.own
-	case s.role != "" && b.Team != nil:
+	case s.dflt != "":
+		s.handle, s.fromArg = s.dflt, prefix+s.noun
+	case s.role == "":
+		return fmt.Sprintf("stage %q has no %s (set stage.%s or pass %s%s)", stage, s.noun, s.noun, prefix, s.noun)
+	case b.Team == nil:
+		return fmt.Sprintf("stage %q has no %s for role %q: %s (or pass %s%s)",
+			stage, s.noun, s.role, b.Missing, prefix, s.noun)
+	default:
 		s.handle, s.fromRole = b.Holder(s.role), s.role
 		if s.handle == "" {
 			return fmt.Sprintf("stage %q: no member of team %q holds role %q for its %s (add one to the team, or pass %s)",
 				stage, b.Team.Name, s.role, s.noun, stageArg)
 		}
-	case s.dflt != "":
-		s.handle = s.dflt
-	case s.role != "":
-		return fmt.Sprintf("stage %q has no %s for role %q: %s (or pass %s%s)",
-			stage, s.noun, s.role, b.Missing, prefix, s.noun)
-	default:
-		return fmt.Sprintf("stage %q has no %s (set stage.%s or pass %s%s)", stage, s.noun, s.noun, prefix, s.noun)
 	}
 	return ""
 }
@@ -162,12 +163,25 @@ func resolveStages(p *Pipeline, params PipelineParams) (*Pipeline, error) {
 	return &out, nil
 }
 
-// sameIdentity words the refusal of one identity as worker and evaluator.
+// sameIdentity words the refusal of one identity as worker and evaluator,
+// saying where each side came from.
 func sameIdentity(stage string, w, e slot) string {
+	fix := "name another identity"
 	if w.fromRole != "" && e.fromRole != "" {
-		return fmt.Sprintf("stage %q: %q is both worker (role %q) and evaluator (role %q); give one role to another identity",
-			stage, w.handle, w.fromRole, e.fromRole)
+		fix = "give one role to another identity"
 	}
-	return fmt.Sprintf("stage %q: %q is both worker and evaluator (role %q); name another identity",
-		stage, w.handle, w.fromRole+e.fromRole)
+	return fmt.Sprintf("stage %q: %q is both worker%s and evaluator%s; %s",
+		stage, w.handle, w.source(), e.source(), fix)
+}
+
+// source says what gave the handle: a role, an argument, or nothing to say
+// for the template's own handle.
+func (s slot) source() string {
+	switch {
+	case s.fromRole != "":
+		return fmt.Sprintf(" (role %q)", s.fromRole)
+	case s.fromArg != "":
+		return fmt.Sprintf(" (from %s)", s.fromArg)
+	}
+	return ""
 }

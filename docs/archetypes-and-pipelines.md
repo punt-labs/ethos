@@ -329,9 +329,9 @@ ethos pipeline start design --leader claude \
 ```
 
 The preview shows each stage's worker, evaluator, write set, success
-criteria, context, ticket and time box. `--worker` and `--evaluator` apply only
-to a stage with no handle and no role. Use `--stage-worker` or
-`--stage-evaluator` to replace a role's member.
+criteria, context, ticket and time box. `--worker` and `--evaluator` replace the
+role's member in every stage with no handle of its own, so check who reviews
+and who merges.
 
 ### Template variables
 
@@ -434,9 +434,9 @@ Field reference:
 | `stages[].name` | Stage slug; unique within the pipeline |
 | `stages[].archetype` | Archetype name (must exist) |
 | `stages[].description` | One-line human-readable label |
-| `stages[].worker` | Worker handle for this stage (wins over the role and `--worker`; `--stage-worker` wins over it) |
+| `stages[].worker` | Worker handle for this stage (wins over `--worker` and the role; `--stage-worker` wins over it) |
 | `stages[].worker_role` | Role whose first team member is the worker |
-| `stages[].evaluator` | Evaluator handle for this stage (wins over the role and `--evaluator`; `--stage-evaluator` wins over it) |
+| `stages[].evaluator` | Evaluator handle for this stage (wins over `--evaluator` and the role; `--stage-evaluator` wins over it) |
 | `stages[].evaluator_role` | Role whose first team member is the evaluator |
 | `stages[].inputs_from` | Upstream stage name; populates `depends_on` |
 | `stages[].write_set` | Template write-set (supports `{key}` expansion) |

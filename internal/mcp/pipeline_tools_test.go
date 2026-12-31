@@ -806,8 +806,8 @@ func TestPipelineTool_StartShowsStoredTicketAndCriteria(t *testing.T) {
 	}
 }
 
-// show names who fills each role and start uses that member over the run-wide
-// default. The team is the one the repository's config names.
+// show names who fills each role, start uses that member, and worker wins
+// over it. The team is the one the repository's config names.
 func TestPipelineTool_Roles(t *testing.T) {
 	h, c := pipelineFixtureWith(t, map[string]string{"roled.yaml": "name: roled\nstages:\n  - name: only\n" +
 		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"})
@@ -825,6 +825,11 @@ func TestPipelineTool_Roles(t *testing.T) {
 
 	args := startArgs(map[string]any{"name": "roled", "dry_run": true, "worker": "mdm"})
 	delete(args, "vars")
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"worker": "mdm"`)
+
+	delete(args, "worker")
 	text, isErr = callVia(t, c, "pipeline", args)
 	require.False(t, isErr, text)
 	assert.Contains(t, text, `"worker": "bwk"`)

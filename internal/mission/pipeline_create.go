@@ -18,8 +18,8 @@ type PipelineParams struct {
 	Vars      map[string]string
 
 	// Team fills the roles stages name. A stage's handle is, in this order:
-	// its StageWorkers or StageEvaluators entry, its own handle, the member
-	// of Team that holds its role, Worker or Evaluator above.
+	// its StageWorkers or StageEvaluators entry, its own handle, Worker or
+	// Evaluator above, the member of Team that holds its role.
 	Team TeamBinding
 
 	// StageWorkers and StageEvaluators map a stage name to the handle that

@@ -86,7 +86,8 @@ ethos pipeline start conceive \
 
 Each stage names roles, and the engineering team fills them. The first member
 listed with a role wins. `--stage-worker` and `--stage-evaluator` give one
-stage someone else; `--worker` and `--evaluator` do not replace a role's member.
+stage someone else. `--worker` and `--evaluator` replace the role's member in
+every stage.
 
 **Technical design** uses `design`, when how it should work inside is
 undecided: architecture, a protocol or a state machine. Its document is

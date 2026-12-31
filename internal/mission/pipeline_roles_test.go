@@ -33,10 +33,10 @@ func TestExpandPipeline_RoleOrder(t *testing.T) {
 		flag        map[string]string
 		want        string
 	}{
-		"role beats the run-wide default": {"", nil, "bwk"},
-		"the stage's handle beats a role": {"own", nil, "own"},
+		"the run-wide flag beats a role":  {"", nil, "dflt"},
+		"the stage's handle beats both":   {"own", nil, "own"},
 		"the stage flag beats the handle": {"own", map[string]string{"a": "flag"}, "flag"},
-		"the stage flag beats a role":     {"", map[string]string{"a": "flag"}, "flag"},
+		"the stage flag beats both":       {"", map[string]string{"a": "flag"}, "flag"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := rolesPipeline()
@@ -52,13 +52,20 @@ func TestExpandPipeline_RoleOrder(t *testing.T) {
 	}
 }
 
+func TestExpandPipeline_RoleDecidesWithoutFlags(t *testing.T) {
+	got, err := ExpandPipeline(rolesPipeline(), PipelineParams{Leader: "claude", Team: rolesTeam(fullCrew...)}, nil, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, "bwk", got[0].Worker)
+	assert.Equal(t, "rsc", got[0].Evaluator.Handle)
+}
+
 func TestExpandPipeline_RoleRefusals(t *testing.T) {
 	for name, tc := range map[string]struct {
 		params PipelineParams
 		want   []string
 	}{
-		"no member, even with a default": {
-			PipelineParams{Worker: "w", Evaluator: "e", Team: rolesTeam(fullCrew[0])},
+		"no member": {
+			PipelineParams{Team: rolesTeam(fullCrew[0])},
 			[]string{`stage "a"`, `no member of team "crew" holds role "reviewer"`, "stage_evaluators"},
 		},
 		"one identity for both": {
@@ -67,7 +74,15 @@ func TestExpandPipeline_RoleRefusals(t *testing.T) {
 		},
 		"a flag equal to the role's member": {
 			PipelineParams{StageWorkers: map[string]string{"a": "rsc"}, Team: rolesTeam(fullCrew...)},
-			[]string{`stage "a"`, `"rsc" is both worker and evaluator (role "reviewer")`},
+			[]string{`stage "a"`, `"rsc" is both worker (from stage_workers) and evaluator (role "reviewer")`},
+		},
+		"the run-wide flag equal to the role's member": {
+			PipelineParams{ArgPrefix: "--", Worker: "rsc", Team: rolesTeam(fullCrew...)},
+			[]string{`stage "a"`, `"rsc" is both worker (from --worker) and evaluator (role "reviewer")`},
+		},
+		"the role's member equal to the evaluator flag": {
+			PipelineParams{ArgPrefix: "--", Evaluator: "bwk", Team: rolesTeam(fullCrew...)},
+			[]string{`stage "a"`, `"bwk" is both worker (role "implementer") and evaluator (from --evaluator)`},
 		},
 		"no team": {
 			PipelineParams{Team: TeamBinding{Missing: "set team: <name> in .punt-labs/ethos.yaml"}},
