@@ -104,6 +104,20 @@ func TestCLI_PipelinePickRefusesABrokenTemplate(t *testing.T) {
 // usage lines cobra prints are not examples.
 func TestCLI_PipelineHelpExamplesRun(t *testing.T) {
 	se := pipelineTopEnv(t)
+	// The start example names no worker, so the team fills the roles.
+	ethos := filepath.Join(se.repo, ".punt-labs", "ethos")
+	write := func(path, body string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	}
+	members := ""
+	for role, identity := range map[string]string{"coo": "test-agent", "implementer": "test-agent",
+		"architect": "test-agent", "reviewer": "djb", "product": "djb"} {
+		write(filepath.Join(ethos, "roles", role+".yaml"), "name: "+role+"\n")
+		members += "  - identity: " + identity + "\n    role: " + role + "\n"
+	}
+	write(filepath.Join(ethos, "teams", "crew.yaml"), "name: crew\nmembers:\n"+members)
+	write(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"), "agent: test-agent\nteam: crew\n")
 	values := strings.NewReplacer("<leader>", "claude", "<worker>", "bwk",
 		"<evaluator>", "djb", "<name>", "build")
 

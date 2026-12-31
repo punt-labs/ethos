@@ -10,6 +10,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/bundle"
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/spf13/cobra"
@@ -91,6 +93,8 @@ var pipelineShowCmd = &cobra.Command{
 	Long: `Show pipeline details including all stages.
 
 Accepts a pipeline name (the filename without .yaml extension).
+In a repository, each worker_role and evaluator_role is followed by the
+member of its team who fills it.
 Use --json for the full pipeline object.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -158,9 +162,17 @@ dependencies, then the context every stage shares, then each stage's
 ticket, time box, write_set, success criteria and own context; "-" marks
 one that is not set.
 
---stage-worker and --stage-evaluator (stage=handle, repeatable) set one
-stage's worker or evaluator; an unknown stage name is refused, and a
-stage's worker and evaluator must differ. --context, --ticket and
+A stage's worker is the first of these that is set, and its evaluator the
+same way:
+  1. --stage-worker stage=handle (--stage-evaluator)
+  2. the stage's own worker (evaluator) in the template
+  3. the member holding the stage's worker_role (evaluator_role) in the
+     team named by team: in .punt-labs/ethos.yaml, else by the active
+     bundle; the first member listed wins
+  4. --worker (--evaluator)
+
+An unknown stage name is refused. A role with no member is refused, and so
+is one identity as both worker and evaluator of a stage. --context, --ticket and
 --budget-minutes apply to every stage; --context is added after the
 stage's own context.
 
@@ -169,7 +181,7 @@ type, depends_on, worker, evaluator, write_set, success_criteria, context,
 ticket and budget_minutes, in a dry run and in a real start.
 
 Example (check the seven stages of build, creating nothing):
-  ethos pipeline start build --leader <leader> --worker <worker> --evaluator <evaluator> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
+  ethos pipeline start build --leader <leader> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runPipelineStart(args[0])
@@ -184,17 +196,17 @@ func init() {
 		"Leader handle for all stages (required)")
 	_ = pipelineStartCmd.MarkFlagRequired("leader")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartEvaluator, "evaluator", "",
-		"Default evaluator handle (stage.evaluator overrides)")
+		"Default evaluator handle, for a stage with no handle or role")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartWorker, "worker", "",
-		"Default worker handle (stage.worker overrides)")
+		"Default worker handle, for a stage with no handle or role")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartID, "id", "",
 		"Run ID (generated if omitted)")
 	pipelineStartCmd.Flags().BoolVar(&pipelineStartDryRun, "dry-run", false,
 		"Check every stage and print the contracts without saving")
 	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartStageWorkers, "stage-worker", nil,
-		"Worker for one stage as stage=handle (repeatable); wins over the stage's worker and --worker")
+		"Worker for one stage as stage=handle (repeatable); wins over everything else")
 	pipelineStartCmd.Flags().StringArrayVar(&pipelineStartStageEvaluators, "stage-evaluator", nil,
-		"Evaluator for one stage as stage=handle (repeatable); wins over the stage's evaluator and --evaluator")
+		"Evaluator for one stage as stage=handle (repeatable); wins over everything else")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartContext, "context", "",
 		"Context added to every stage, after the stage's own")
 	pipelineStartCmd.Flags().StringVar(&pipelineStartTicket, "ticket", "",
@@ -275,6 +287,18 @@ func printPipelines(pipelines []*mission.Pipeline) error {
 	return tw.Flush()
 }
 
+// teamBinding is the team that fills the roles of a template here.
+func teamBinding(is identity.IdentityStore) mission.TeamBinding {
+	var configTeam, bundleName string
+	if cfg := currentRoots().Config; cfg != nil {
+		configTeam = cfg.Team
+	}
+	if b := activeBundle(); b != nil && b.Source != bundle.SourceLegacy {
+		bundleName = b.Name
+	}
+	return mission.BindTeam(configTeam, bundleName, layeredTeamStore(is))
+}
+
 func runPipelineStart(name string) error {
 	ps := pipelineStore()
 	p, err := ps.Load(name)
@@ -307,6 +331,7 @@ func runPipelineStart(name string) error {
 	repoRoot := repoLayerForStores()
 	as := mission.NewArchetypeStoreWithBundle(repoRoot, resolveBundleRoot(), globalRoot)
 
+	is := identityStore()
 	now := time.Now()
 	contracts, err := mission.ExpandPipeline(p, mission.PipelineParams{
 		Leader:    pipelineStartLeader,
@@ -315,6 +340,7 @@ func runPipelineStart(name string) error {
 		ID:        pipelineStartID,
 		Vars:      vars,
 		ArgPrefix: "--",
+		Team:      teamBinding(is),
 
 		StageWorkers:    stageWorkers,
 		StageEvaluators: stageEvaluators,
@@ -332,7 +358,6 @@ func runPipelineStart(name string) error {
 
 	// Check, and save, each contract via the create-path store.
 	ms := missionStoreForCreate()
-	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	if err != nil {
 		return fmt.Errorf("pipeline start: %w", err)
@@ -462,8 +487,13 @@ func runPipelineShow(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline show: %w", err)
 	}
+	var binding mission.TeamBinding
+	if storeRootForStores() != "" {
+		binding = teamBinding(identityStore())
+	}
+	shown := mission.Show(p, binding)
 	if jsonOutput {
-		printJSON(p)
+		printJSON(shown)
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
@@ -476,12 +506,17 @@ func runPipelineShow(name string) error {
 		fmt.Fprintf(tw, "Ends with:\t%s\n", p.EndsWith)
 	}
 	fmt.Fprintf(tw, "Stages:\t%d\n", len(p.Stages))
+	if shown.Team != "" {
+		fmt.Fprintf(tw, "Team:\t%s\n", shown.Team)
+	} else if shown.Missing != "" {
+		fmt.Fprintf(tw, "Team:\t(%s)\n", shown.Missing)
+	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline show: %w", err)
 	}
 	if len(p.Stages) > 0 {
 		fmt.Println()
-		for i, s := range p.Stages {
+		for i, s := range shown.Stages {
 			fmt.Printf("  %d. %s", i+1, s.Name)
 			if s.Archetype != "" {
 				fmt.Printf(" (%s)", s.Archetype)
@@ -493,8 +528,14 @@ func runPipelineShow(name string) error {
 			if s.Worker != "" {
 				fmt.Printf("     worker: %s\n", s.Worker)
 			}
+			if s.WorkerRole != "" {
+				fmt.Printf("     worker_role: %s\n", mission.RoleLine(s.WorkerRole, s.WorkerRoleMember, binding.Team != nil))
+			}
 			if s.Evaluator != "" {
 				fmt.Printf("     evaluator: %s\n", s.Evaluator)
+			}
+			if s.EvaluatorRole != "" {
+				fmt.Printf("     evaluator_role: %s\n", mission.RoleLine(s.EvaluatorRole, s.EvaluatorRoleMember, binding.Team != nil))
 			}
 			if s.InputsFrom != "" {
 				fmt.Printf("     inputs_from: %s\n", s.InputsFrom)

@@ -24,7 +24,7 @@ var pipelineMethods = []string{"list", "show", "start", "status"}
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions and write the run record), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions and write the run record), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. A stage's worker or evaluator is, in this order: its stage_workers or stage_evaluators entry, its own handle in the template, the member holding its worker_role or evaluator_role in the team named by team: in .punt-labs/ethos.yaml (else by the active bundle; first listed wins), then worker or evaluator. A role with no member is refused. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum(pipelineMethods...),
 			mcplib.Description("Operation to perform."),
@@ -36,17 +36,17 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.Description("Leader handle for every stage. Required for start."),
 		),
 		mcplib.WithString("worker",
-			mcplib.Description("Default worker handle; a stage's own worker overrides it. Required for start unless every stage names a worker."),
+			mcplib.Description("Default worker handle, used for a stage with no handle of its own and no role. Required for start only when some stage gets none otherwise."),
 		),
 		mcplib.WithString("evaluator",
-			mcplib.Description("Default evaluator handle; a stage's own evaluator overrides it. Required for start unless every stage names an evaluator."),
+			mcplib.Description("Default evaluator handle, used for a stage with no handle of its own and no role. Required for start only when some stage gets none otherwise."),
 		),
 		mcplib.WithObject("stage_workers",
-			mcplib.Description("For start: worker handle per stage, as stage name to handle. It wins over the stage's own worker and over worker. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
+			mcplib.Description("For start: worker handle per stage, as stage name to handle. It wins over the stage's own worker, its role and worker. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithObject("stage_evaluators",
-			mcplib.Description("For start: evaluator handle per stage, as stage name to handle. It wins over the stage's own evaluator and over evaluator. A name that is not a stage of the pipeline is refused. A stage's worker and evaluator must differ."),
+			mcplib.Description("For start: evaluator handle per stage, as stage name to handle. It wins over the stage's own evaluator, its role and evaluator. A name that is not a stage of the pipeline is refused. A stage's worker and evaluator must differ."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("context",
@@ -98,31 +98,43 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 // does: repo layer, the active bundle, built-in, then global. The repo root is
 // the mission store's own, so the pipeline tool reads the repository the
 // mission tool writes to.
-func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, error) {
+func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeStore, mission.TeamBinding, error) {
+	none := mission.TeamBinding{}
 	global, err := layout.MachineRoot()
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot determine home directory: %w", err)
+		return nil, nil, none, fmt.Errorf("cannot determine home directory: %w", err)
 	}
-	var repoEthos, bundleRoot string
+	var repoEthos, bundleRoot, configTeam, bundleName string
 	if repo := h.missionStore.RepoRoot(); repo != "" {
 		// EthosDirOf refuses a directory ethos cannot read. The stores take
 		// the path even when it is absent: they read the repository's
 		// resolution through it, and a bundle-only repository may be
 		// repo-only.
 		if _, err := resolve.EthosDirOf(repo); err != nil {
-			return nil, nil, fmt.Errorf("locating .punt-labs/ethos: %w", err)
+			return nil, nil, none, fmt.Errorf("locating .punt-labs/ethos: %w", err)
 		}
 		repoEthos = filepath.Join(repo, ".punt-labs", "ethos")
 		cfg, err := resolve.ConfigOf(repo)
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading repository config: %w", err)
+			return nil, nil, none, fmt.Errorf("reading repository config: %w", err)
 		}
-		if bundleRoot, _, err = bundle.ResolveRootFromConfig(repo, global, cfg); err != nil {
-			return nil, nil, fmt.Errorf("bundle resolution failed: %w", err)
+		var active *bundle.Bundle
+		if bundleRoot, active, err = bundle.ResolveRootFromConfig(repo, global, cfg); err != nil {
+			return nil, nil, none, fmt.Errorf("bundle resolution failed: %w", err)
+		}
+		if cfg != nil {
+			configTeam = cfg.Team
+		}
+		if active != nil && active.Source != bundle.SourceLegacy {
+			bundleName = active.Name
 		}
 	}
+	var binding mission.TeamBinding
+	if h.missionStore.RepoRoot() != "" {
+		binding = mission.BindTeam(configTeam, bundleName, h.teams)
+	}
 	return mission.NewPipelineStoreWithBundle(repoEthos, bundleRoot, global),
-		mission.NewArchetypeStoreWithBundle(repoEthos, bundleRoot, global), nil
+		mission.NewArchetypeStoreWithBundle(repoEthos, bundleRoot, global), binding, nil
 }
 
 // pipelineListEntry is one row of list.
@@ -143,7 +155,7 @@ type pipelineListResponse struct {
 }
 
 func (h *Handler) handleListPipelines() (*mcplib.CallToolResult, error) {
-	ps, _, err := h.pipelineStores()
+	ps, _, _, err := h.pipelineStores()
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline list: %v", err)), nil
 	}
@@ -181,7 +193,7 @@ func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallTo
 	if name == "" {
 		return mcplib.NewToolResultError("name is required for show"), nil
 	}
-	ps, _, err := h.pipelineStores()
+	ps, _, binding, err := h.pipelineStores()
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline show: %v", err)), nil
 	}
@@ -189,7 +201,7 @@ func (h *Handler) handleShowPipeline(req mcplib.CallToolRequest) (*mcplib.CallTo
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline show: %v", err)), nil
 	}
-	return jsonResult(p)
+	return jsonResult(mission.Show(p, binding))
 }
 
 // handlePipelineStatus returns a run's record with the state derived from its
@@ -252,7 +264,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
-	ps, as, err := h.pipelineStores()
+	ps, as, binding, err := h.pipelineStores()
 	if err != nil {
 		return mcplib.NewToolResultError(fmt.Sprintf("pipeline start: %v", err)), nil
 	}
@@ -267,6 +279,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		Evaluator: evaluator,
 		ID:        id,
 		Vars:      vars,
+		Team:      binding,
 
 		StageWorkers:    stageWorkers,
 		StageEvaluators: stageEvaluators,

@@ -2096,6 +2096,12 @@ func formatPipelineShow(w io.Writer, result string) error {
 	for _, line := range pipelineGuidance(p) {
 		ctx.WriteString("\n" + line)
 	}
+	teamName, _ := p["team"].(string)
+	if teamName != "" {
+		ctx.WriteString("\nteam: " + teamName)
+	} else if why, _ := p["team_missing"].(string); why != "" {
+		ctx.WriteString("\nteam: (" + why + ")")
+	}
 	for i, raw := range stages {
 		s, _ := raw.(map[string]any)
 		sname, _ := s["name"].(string)
@@ -2103,12 +2109,20 @@ func formatPipelineShow(w io.Writer, result string) error {
 		if arch, _ := s["archetype"].(string); arch != "" {
 			fmt.Fprintf(&ctx, " (%s)", arch)
 		}
-		for _, f := range []struct{ key, label string }{
-			{"description", ""}, {"worker", "worker: "}, {"evaluator", "evaluator: "}, {"inputs_from", "inputs_from: "},
+		for _, f := range []struct{ key, label, member string }{
+			{"description", "", ""}, {"worker", "worker: ", ""},
+			{"worker_role", "worker_role: ", "worker_role_member"}, {"evaluator", "evaluator: ", ""},
+			{"evaluator_role", "evaluator_role: ", "evaluator_role_member"}, {"inputs_from", "inputs_from: ", ""},
 		} {
-			if v, _ := s[f.key].(string); v != "" {
-				fmt.Fprintf(&ctx, "\n   %s%s", f.label, v)
+			v, _ := s[f.key].(string)
+			if v == "" {
+				continue
 			}
+			if f.member != "" {
+				member, _ := s[f.member].(string)
+				v = mission.RoleLine(v, member, teamName != "")
+			}
+			fmt.Fprintf(&ctx, "\n   %s%s", f.label, v)
 		}
 		if ws := jsonNestedStrings(s["write_set"]); len(ws) > 0 {
 			fmt.Fprintf(&ctx, "\n   write_set: %s", strings.Join(ws, " "))

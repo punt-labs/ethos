@@ -5,6 +5,8 @@ ends_with: "An accepted, merged decision record or specification, and issues to 
 stages:
   - name: design
     archetype: write
+    worker_role: architect
+    evaluator_role: reviewer
     description: "Write the decision record or specification"
     write_set:
       - "{target}"
@@ -15,6 +17,8 @@ stages:
       - "if the design has a state machine, its formal specification passes the repository's checker and the output is recorded"
   - name: critique
     archetype: review
+    worker_role: reviewer
+    evaluator_role: implementer
     description: "Review the design"
     inputs_from: design
     write_set:
@@ -25,6 +29,8 @@ stages:
       - "the findings end with a verdict: accept, or what must change"
   - name: decide
     archetype: decide
+    worker_role: coo
+    evaluator_role: ceo
     description: "A person rules on whether to accept the design"
     inputs_from: critique
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Prepare the ruling on whether to accept the design for {feature}. Read {target} and the critique in .tmp/{feature}/critique.md. Put one question to the person, with your recommendation first. Options: accept; accept with changes; revise; reject. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
@@ -33,6 +39,8 @@ stages:
       - "the result gives the person's name, the date, where they answered and their exact words"
   - name: revise
     archetype: write
+    worker_role: architect
+    evaluator_role: reviewer
     description: "Apply the ruling to the design"
     inputs_from: decide
     write_set:
@@ -43,6 +51,8 @@ stages:
       - "each accepted finding is applied, unless the ruling was stop or reject"
   - name: land
     archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
     description: "Commit and merge the approved design"
     inputs_from: revise
     write_set:
@@ -52,6 +62,8 @@ stages:
       - "the merge commit is in the mission result and is on the default branch, or the result says why nothing was merged"
   - name: tracker
     archetype: tracker
+    worker_role: coo
+    evaluator_role: product
     description: "Create the issues that build the accepted design"
     inputs_from: land
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Create the issues that build the accepted design for {feature}. Read the merged {target} and the ruling in the result of the decide mission of this run (ethos mission results <id>). If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files."
