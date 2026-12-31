@@ -113,10 +113,10 @@ func (s *Store) Load(name string) (*Team, error) {
 	}
 	var t Team
 	if err := yaml.Unmarshal(data, &t); err != nil {
-		return nil, fmt.Errorf("parsing team %q: %w", name, err)
+		return nil, fmt.Errorf("parsing team %q (%s): %w", name, p, err)
 	}
 	if err := ValidateStructural(&t); err != nil {
-		return nil, fmt.Errorf("validating team %q: %w", name, err)
+		return nil, fmt.Errorf("validating team %q (%s): %w", name, p, err)
 	}
 	return &t, nil
 }

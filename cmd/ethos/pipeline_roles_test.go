@@ -107,3 +107,42 @@ func TestCLI_PipelineRefusesABlankHandle(t *testing.T) {
 		assert.Contains(t, stderr, flag+" is empty; name an identity or leave it out")
 	}
 }
+
+// The refusals and show, through the real command with a team of several
+// members.
+func TestCLI_PipelineRolesSeveralMembers(t *testing.T) {
+	se := pipelineRolesEnv(t)
+	global := filepath.Join(se.home, ".punt-labs", "ethos")
+	for _, h := range []string{"w2", "e2"} {
+		require.NoError(t, os.WriteFile(filepath.Join(global, "identities", h+".yaml"),
+			[]byte("name: "+h+"\nhandle: "+h+"\nkind: agent\n"), 0o600))
+	}
+	crew := func(members ...string) {
+		body := "name: crew\nmembers:\n"
+		for _, m := range members {
+			handle, role, _ := strings.Cut(m, ":")
+			body += "  - identity: " + handle + "\n    role: " + role + "\n"
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos", "teams", "crew.yaml"), []byte(body), 0o600))
+	}
+	start := []string{"pipeline", "start", "roled", "--leader", "claude", "--dry-run"}
+
+	crew("test-agent:builder", "test-agent:checker", "w2:builder", "e2:checker")
+	_, stderr, code := runCLI(t, se, start...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "pass --stage-worker only=w2 and --stage-evaluator only=e2")
+	_, stderr, code = runCLI(t, se, append(start, "--stage-worker", "only=w2", "--stage-evaluator", "only=e2")...)
+	assert.Equal(t, 0, code, "the suggested flags pass every check: %s", stderr)
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "show", "roled")
+	require.Equal(t, 0, code, "show: %s", stderr)
+	assert.Contains(t, stdout, "worker_role: builder (test-agent; also w2)")
+	stdout, stderr, code = runCLI(t, se, "pipeline", "show", "roled", "--json")
+	require.Equal(t, 0, code, "show: %s", stderr)
+	assert.Contains(t, stdout, `"worker_role_others"`)
+
+	crew("ghost:builder", "djb:checker")
+	_, stderr, code = runCLI(t, se, start...)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, `team "crew" gives role "builder" to "ghost", which is not an identity here`)
+}

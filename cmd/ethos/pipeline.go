@@ -356,6 +356,7 @@ func runPipelineStart(name string) error {
 		Vars:      vars,
 		ArgPrefix: "--",
 		Team:      teamBinding(is),
+		Exists:    is.Exists,
 
 		StageWorkers:    stageWorkers,
 		StageEvaluators: stageEvaluators,
@@ -541,13 +542,13 @@ func runPipelineShow(name string) error {
 				fmt.Printf("     worker: %s\n", s.Worker)
 			}
 			if s.WorkerRole != "" {
-				fmt.Printf("     worker_role: %s\n", mission.RoleLine(s.WorkerRole, s.WorkerRoleMember, binding.Team != nil))
+				fmt.Printf("     worker_role: %s\n", mission.RoleLine(s.WorkerRole, s.WorkerRoleMember, s.WorkerRoleOthers, binding.Team != nil && s.Worker == ""))
 			}
 			if s.Evaluator != "" {
 				fmt.Printf("     evaluator: %s\n", s.Evaluator)
 			}
 			if s.EvaluatorRole != "" {
-				fmt.Printf("     evaluator_role: %s\n", mission.RoleLine(s.EvaluatorRole, s.EvaluatorRoleMember, binding.Team != nil))
+				fmt.Printf("     evaluator_role: %s\n", mission.RoleLine(s.EvaluatorRole, s.EvaluatorRoleMember, s.EvaluatorRoleOthers, binding.Team != nil && s.Evaluator == ""))
 			}
 			if s.InputsFrom != "" {
 				fmt.Printf("     inputs_from: %s\n", s.InputsFrom)

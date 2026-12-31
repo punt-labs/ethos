@@ -287,3 +287,14 @@ func TestFormatPipelineShow_Roles(t *testing.T) {
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "worker_role: implementer (bwk)")
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "evaluator_role: reviewer (no member)")
 }
+
+// Show's text names the other holders of a role, and leaves a side whose
+// handle the stage names without a member.
+func TestFormatPipelineShow_RoleMembers(t *testing.T) {
+	out := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
+		`"worker_role":"builder","worker_role_member":"ann","worker_role_others":["bob"],`+
+		`"evaluator":"own","evaluator_role":"checker"}]}`).HookSpecificOutput.AdditionalContext
+	assert.Contains(t, out, "worker_role: builder (ann; also bob)")
+	assert.Contains(t, out, "evaluator_role: checker")
+	assert.NotContains(t, out, "no member")
+}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/hook"
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/team"
 
@@ -819,6 +820,7 @@ func TestPipelineTool_Roles(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, []byte("name: crew\nmembers:\n  - identity: bwk\n    role: builder\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("team: crew\n"), 0o644))
 	h.teams = team.NewLayeredStore(filepath.Join(root, ".punt-labs", "ethos"), h.store.Root())
+	require.NoError(t, h.store.Save(&identity.Identity{Name: "B W K", Handle: "bwk", Kind: "agent"}))
 
 	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
 	require.False(t, isErr, text)

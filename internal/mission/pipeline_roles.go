@@ -35,31 +35,59 @@ func BindTeam(configTeam, bundleName string, teams *team.LayeredStore) TeamBindi
 	t, err := teams.Load(name)
 	switch {
 	case errors.Is(err, team.ErrNotFound):
-		return TeamBinding{Missing: fmt.Sprintf("team %q is not found; add its file, teams/%s.yaml, or change team: in .punt-labs/ethos.yaml", name, name)}
+		// The store's reason says where it looked. With no team: set, the
+		// name is the bundle's, and there is nothing to change.
+		set := "add team: <name> to"
+		if configTeam != "" {
+			set = "change team: in"
+		}
+		return TeamBinding{Missing: fmt.Sprintf("%v; add its file, teams/%s.yaml, or %s .punt-labs/ethos.yaml", err, name, set)}
 	case err != nil:
 		return TeamBinding{Missing: fmt.Sprintf("team %q cannot be read: %v", name, err)}
 	}
 	return TeamBinding{Team: t}
 }
 
-// Holder is the first member of the team that holds role, or "" when there is
-// no team, no role or no such member.
-func (b TeamBinding) Holder(role string) string {
+// Holders is every member of the team that holds role, in the file's order.
+// It is empty when there is no team, no role or no such member.
+func (b TeamBinding) Holders(role string) []string {
 	if b.Team == nil || role == "" {
-		return ""
+		return nil
 	}
-	i := slices.IndexFunc(b.Team.Members, func(m team.Member) bool { return m.Role == role })
-	if i < 0 {
-		return ""
+	var out []string
+	for _, m := range b.Team.Members {
+		if m.Role == role {
+			out = append(out, m.Identity)
+		}
 	}
-	return b.Team.Members[i].Identity
+	return out
 }
 
-// ShownStage is a template stage with the identities that fill its roles.
+// Holder is the member who fills role, the first listed, or "".
+func (b TeamBinding) Holder(role string) string {
+	if h := b.Holders(role); len(h) > 0 {
+		return h[0]
+	}
+	return ""
+}
+
+// shareRole reports whether x and y hold a role in common, which a mission's
+// worker and evaluator may not.
+func (b TeamBinding) shareRole(x, y string) bool {
+	return slices.ContainsFunc(b.Team.Members, func(m team.Member) bool {
+		return m.Identity == x && slices.Contains(b.Holders(m.Role), y)
+	})
+}
+
+// ShownStage is a template stage with the identities that fill its roles. A
+// side whose handle the stage names has none. Others are the further members
+// holding the role, whom a stage flag can pick.
 type ShownStage struct {
 	Stage
-	WorkerRoleMember    string `json:"worker_role_member,omitempty"`
-	EvaluatorRoleMember string `json:"evaluator_role_member,omitempty"`
+	WorkerRoleMember    string   `json:"worker_role_member,omitempty"`
+	WorkerRoleOthers    []string `json:"worker_role_others,omitempty"`
+	EvaluatorRoleMember string   `json:"evaluator_role_member,omitempty"`
+	EvaluatorRoleOthers []string `json:"evaluator_role_others,omitempty"`
 }
 
 // ShownPipeline is what pipeline show prints: the template and, when there is
@@ -83,9 +111,24 @@ func Show(p *Pipeline, b TeamBinding) ShownPipeline {
 		out.Team = b.Team.Name
 	}
 	for i, s := range p.Stages {
-		out.Stages[i] = ShownStage{Stage: s, WorkerRoleMember: b.Holder(s.WorkerRole), EvaluatorRoleMember: b.Holder(s.EvaluatorRole)}
+		shown := ShownStage{Stage: s}
+		if s.Worker == "" {
+			shown.WorkerRoleMember, shown.WorkerRoleOthers = filled(b.Holders(s.WorkerRole))
+		}
+		if s.Evaluator == "" {
+			shown.EvaluatorRoleMember, shown.EvaluatorRoleOthers = filled(b.Holders(s.EvaluatorRole))
+		}
+		out.Stages[i] = shown
 	}
 	return out
+}
+
+// filled splits a role's holders into the one who fills it and the rest.
+func filled(holders []string) (string, []string) {
+	if len(holders) == 0 {
+		return "", nil
+	}
+	return holders[0], holders[1:]
 }
 
 // NamesRoles reports whether any stage of p names a role.
@@ -94,12 +137,15 @@ func (p *Pipeline) NamesRoles() bool {
 }
 
 // RoleLine is a stage's role as show prints it, with who fills it: the
-// member, "no member", or the bare role when there is no team to ask.
-func RoleLine(role, member string, hasTeam bool) string {
+// member and any others holding the role, "no member", or the bare role when
+// there is no member to ask for.
+func RoleLine(role, member string, others []string, ask bool) string {
 	switch {
+	case member != "" && len(others) > 0:
+		return fmt.Sprintf("%s (%s; also %s)", role, member, strings.Join(others, ", "))
 	case member != "":
 		return fmt.Sprintf("%s (%s)", role, member)
-	case hasTeam:
+	case ask:
 		return role + " (no member)"
 	}
 	return role
@@ -116,7 +162,8 @@ type slot struct {
 
 // resolve picks the handle: stage flag, the stage's own, run-wide flag,
 // role. It returns why it cannot, or "".
-func (s *slot) resolve(b TeamBinding, stage, prefix string) string {
+func (s *slot) resolve(params PipelineParams, stage string) string {
+	b, prefix := params.Team, params.ArgPrefix
 	stageArg := argName(prefix, s.plural, "stage-"+s.noun)
 	switch {
 	case s.flag != "":
@@ -136,6 +183,10 @@ func (s *slot) resolve(b TeamBinding, stage, prefix string) string {
 			return fmt.Sprintf("stage %q: no member of team %q holds role %q for its %s (add one to the team, or pass %s)",
 				stage, b.Team.Name, s.role, s.noun, stageArg)
 		}
+		if params.Exists != nil && !params.Exists(s.handle) {
+			return fmt.Sprintf("stage %q: team %q gives role %q to %q, which is not an identity here "+
+				"(create it, correct the team, or pass %s)", stage, b.Team.Name, s.role, s.handle, stageArg)
+		}
 	}
 	return ""
 }
@@ -152,12 +203,12 @@ func resolveStages(p *Pipeline, params PipelineParams) (*Pipeline, error) {
 		e := slot{noun: "evaluator", plural: "stage_evaluators", flag: params.StageEvaluators[st.Name], own: st.Evaluator, role: st.EvaluatorRole, dflt: params.Evaluator}
 		before := len(refused)
 		for _, s := range []*slot{&w, &e} {
-			if why := s.resolve(params.Team, st.Name, params.ArgPrefix); why != "" {
+			if why := s.resolve(params, st.Name); why != "" {
 				refused = append(refused, why)
 			}
 		}
 		if len(refused) == before && w.handle == e.handle && w.fromRole+e.fromRole != "" {
-			refused = append(refused, sameIdentity(st.Name, w, e))
+			refused = append(refused, sameIdentity(params, st.Name, w, e))
 		}
 		out.Stages[i].Worker, out.Stages[i].Evaluator = w.handle, e.handle
 	}
@@ -169,13 +220,35 @@ func resolveStages(p *Pipeline, params PipelineParams) (*Pipeline, error) {
 
 // sameIdentity words the refusal of one identity as worker and evaluator,
 // saying where each side came from.
-func sameIdentity(stage string, w, e slot) string {
+func sameIdentity(params PipelineParams, stage string, w, e slot) string {
 	fix := "name another identity"
 	if w.fromRole != "" && e.fromRole != "" {
-		fix = "give one role to another identity"
+		fix = otherHolders(params, stage, w, e)
 	}
 	return fmt.Sprintf("stage %q: %q is both worker%s and evaluator%s; %s",
 		stage, w.handle, w.source(), e.source(), fix)
+}
+
+// otherHolders is what to change when one identity fills both of a stage's
+// roles. Replacing one side cannot work, since the identity kept on the other
+// holds the replacement's role too. So it takes two other members who share
+// no role, one for each side; failing that, the team has to change.
+func otherHolders(params PipelineParams, stage string, w, e slot) string {
+	b := params.Team
+	usable := func(h string) bool { return h != w.handle && (params.Exists == nil || params.Exists(h)) }
+	for _, worker := range b.Holders(w.role) {
+		for _, evaluator := range b.Holders(e.role) {
+			if !usable(worker) || !usable(evaluator) || b.shareRole(worker, evaluator) {
+				continue
+			}
+			pick := fmt.Sprintf("--stage-worker %s=%s and --stage-evaluator %s=%s", stage, worker, stage, evaluator)
+			if params.ArgPrefix != "--" {
+				pick = fmt.Sprintf("stage_workers {%q: %q} and stage_evaluators {%q: %q}", stage, worker, stage, evaluator)
+			}
+			return fmt.Sprintf("%q and %q also hold these roles: pass %s", worker, evaluator, pick)
+		}
+	}
+	return fmt.Sprintf("give one role to another identity and take it from %q", w.handle)
 }
 
 // source says what gave the handle: a role, an argument, or nothing to say

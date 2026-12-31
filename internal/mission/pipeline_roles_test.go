@@ -3,6 +3,7 @@ package mission
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -131,8 +132,9 @@ func TestBindTeam(t *testing.T) {
 		"the configured team wins":        {config: "crew", bundle: "bundled", holder: "bwk"},
 		"the bundle's name":               {bundle: "bundled", holder: "rsc"},
 		"no name":                         {missing: []string{"no team is set", "team: <name>", ".punt-labs/ethos.yaml"}},
-		"a team that does not exist":      {config: "nobody", missing: []string{`team "nobody" is not found`, "teams/nobody.yaml"}},
-		"a team file that cannot be read": {config: "damaged", missing: []string{`team "damaged" cannot be read`}},
+		"a team that does not exist":      {config: "nobody", missing: []string{`team "nobody": team not found`, "teams/nobody.yaml", "or change team: in"}},
+		"a bundle with no team":           {bundle: "nobody", missing: []string{`team "nobody": team not found`, "or add team: <name> to"}},
+		"a team file that cannot be read": {config: "damaged", missing: []string{`team "damaged" cannot be read`, filepath.Join(root, "teams", "damaged.yaml")}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := BindTeam(tc.config, tc.bundle, teams)
@@ -189,9 +191,10 @@ func TestNamesRoles(t *testing.T) {
 }
 
 func TestRoleLine(t *testing.T) {
-	assert.Equal(t, "reviewer (rsc)", RoleLine("reviewer", "rsc", true))
-	assert.Equal(t, "reviewer (no member)", RoleLine("reviewer", "", true))
-	assert.Equal(t, "reviewer", RoleLine("reviewer", "", false))
+	assert.Equal(t, "reviewer (rsc)", RoleLine("reviewer", "rsc", nil, true))
+	assert.Equal(t, "reviewer (rsc; also bob, cy)", RoleLine("reviewer", "rsc", []string{"bob", "cy"}, true))
+	assert.Equal(t, "reviewer (no member)", RoleLine("reviewer", "", nil, true))
+	assert.Equal(t, "reviewer", RoleLine("reviewer", "", nil, false))
 }
 
 // Each refusal names the stage and what to change, in the caller's spelling.
@@ -216,7 +219,7 @@ func TestResolveStagesRefusals(t *testing.T) {
 		}},
 		"both from roles": {roled, PipelineParams{Team: rolesTeam(
 			team.Member{Identity: "x", Role: "implementer"}, team.Member{Identity: "x", Role: "reviewer"})}, []string{
-			`stage "a": "x" is both worker (role "implementer") and evaluator (role "reviewer"); give one role to another identity`,
+			`stage "a": "x" is both worker (role "implementer") and evaluator (role "reviewer"); give one role to another identity and take it from "x"`,
 		}},
 		"the template's handle and a role": {
 			Stage{Name: "a", Worker: "rsc", EvaluatorRole: "reviewer"},
@@ -252,4 +255,54 @@ func TestResolveStagesLeavesSameHandlesWithoutRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "w", got.Stages[0].Worker)
 	assert.Equal(t, "w", got.Stages[0].Evaluator)
+}
+
+func TestShowSeveralMembersAndOwnHandles(t *testing.T) {
+	p := rolesPipeline()
+	p.Stages[0].Evaluator = "own"
+	got := Show(p, rolesTeam(fullCrew...))
+	assert.Equal(t, "bwk", got.Stages[0].WorkerRoleMember)
+	assert.Equal(t, []string{"second"}, got.Stages[0].WorkerRoleOthers)
+	assert.Empty(t, got.Stages[0].EvaluatorRoleMember, "the stage names its own evaluator")
+	assert.Empty(t, got.Stages[0].EvaluatorRoleOthers)
+}
+
+// A handle a role gives must be an identity; one the caller names is left to
+// the checks every contract gets.
+func TestExpandPipeline_RoleHolderMustExist(t *testing.T) {
+	params := PipelineParams{Leader: "claude", ArgPrefix: "--", Team: rolesTeam(fullCrew...),
+		Exists: func(h string) bool { return h == "rsc" }}
+	_, err := ExpandPipeline(rolesPipeline(), params, nil, time.Now())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "a": team "crew" gives role "implementer" to "bwk", which is not an identity here`)
+	assert.Contains(t, err.Error(), "--stage-worker")
+
+	params.Worker = "typed"
+	_, err = ExpandPipeline(rolesPipeline(), params, nil, time.Now())
+	require.NoError(t, err)
+}
+
+// Replacing one side cannot work while one identity holds both roles, so the
+// refusal names two other members, one for each.
+func TestExpandPipeline_SameIdentityNamesOtherHolders(t *testing.T) {
+	both := []team.Member{{Identity: "x", Role: "implementer"}, {Identity: "x", Role: "reviewer"}}
+	with := func(more ...team.Member) PipelineParams {
+		return PipelineParams{ArgPrefix: "--", Team: rolesTeam(append(slices.Clone(both), more...)...)}
+	}
+	worker := team.Member{Identity: "w", Role: "implementer"}
+	evaluator := team.Member{Identity: "e", Role: "reviewer"}
+
+	_, err := resolveStages(rolesPipeline(), with(worker, evaluator))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"w" and "e" also hold these roles: pass --stage-worker a=w and --stage-evaluator a=e`)
+
+	mcp := with(worker, evaluator)
+	mcp.ArgPrefix = ""
+	_, err = resolveStages(rolesPipeline(), mcp)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `pass stage_workers {"a": "w"} and stage_evaluators {"a": "e"}`)
+
+	_, err = resolveStages(rolesPipeline(), with(evaluator))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `give one role to another identity and take it from "x"`)
 }

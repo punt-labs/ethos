@@ -2109,18 +2109,19 @@ func formatPipelineShow(w io.Writer, result string) error {
 		if arch, _ := s["archetype"].(string); arch != "" {
 			fmt.Fprintf(&ctx, " (%s)", arch)
 		}
-		for _, f := range []struct{ key, label, member string }{
+		for _, f := range []struct{ key, label, side string }{
 			{"description", "", ""}, {"worker", "worker: ", ""},
-			{"worker_role", "worker_role: ", "worker_role_member"}, {"evaluator", "evaluator: ", ""},
-			{"evaluator_role", "evaluator_role: ", "evaluator_role_member"}, {"inputs_from", "inputs_from: ", ""},
+			{"worker_role", "worker_role: ", "worker"}, {"evaluator", "evaluator: ", ""},
+			{"evaluator_role", "evaluator_role: ", "evaluator"}, {"inputs_from", "inputs_from: ", ""},
 		} {
 			v, _ := s[f.key].(string)
 			if v == "" {
 				continue
 			}
-			if f.member != "" {
-				member, _ := s[f.member].(string)
-				v = mission.RoleLine(v, member, teamName != "")
+			if f.side != "" {
+				member, _ := s[f.side+"_role_member"].(string)
+				own, _ := s[f.side].(string)
+				v = mission.RoleLine(v, member, jsonNestedStrings(s[f.side+"_role_others"]), teamName != "" && own == "")
 			}
 			fmt.Fprintf(&ctx, "\n   %s%s", f.label, v)
 		}

@@ -292,6 +292,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		ID:        id,
 		Vars:      vars,
 		Team:      binding,
+		Exists:    h.store.Exists,
 
 		StageWorkers:    stageWorkers,
 		StageEvaluators: stageEvaluators,

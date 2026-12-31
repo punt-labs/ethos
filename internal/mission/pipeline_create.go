@@ -22,6 +22,10 @@ type PipelineParams struct {
 	// Evaluator above, the member of Team that holds its role.
 	Team TeamBinding
 
+	// Exists reports whether a handle is an identity, and is asked of every
+	// handle a role gives. Nil asks nothing.
+	Exists func(handle string) bool
+
 	// StageWorkers and StageEvaluators map a stage name to the handle that
 	// stage uses. A name that is not a stage of the pipeline is an error.
 	StageWorkers    map[string]string
