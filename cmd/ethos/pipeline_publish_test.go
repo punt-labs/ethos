@@ -977,3 +977,77 @@ func TestGitStage_AnEndedMissionIsNotCheckedAgain(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already in terminal state")
 }
+
+// A merge commit's conflict resolution can drop or change what the merged
+// commit published, so land also checks the commit that brought it in.
+func TestGitStageLand_ChecksTheTreeOfAMergeCommit(t *testing.T) {
+	read := func(t *testing.T, path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		return data
+	}
+	write := func(t *testing.T, path string, data []byte) {
+		t.Helper()
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+	}
+	const summary = ".punt-labs/ethos/missions.jsonl"
+	for name, tc := range map[string]struct {
+		// resolve changes the merge in dir before it is committed and
+		// returns the path a refusal names, or "" for a merge that passes.
+		resolve func(t *testing.T, dir, manifest, mission string) string
+	}{
+		"manifest removed": {func(t *testing.T, dir, manifest, _ string) string {
+			gitOut(t, "-C", dir, "rm", "-q", "-f", manifest)
+			return manifest
+		}},
+		"record altered": {func(t *testing.T, dir, _, mission string) string {
+			path := ".punt-labs/ethos/missions/" + mission + "/results.yaml"
+			write(t, filepath.Join(dir, path), append(read(t, filepath.Join(dir, path)), "# resolved\n"...))
+			gitOut(t, "-C", dir, "add", path)
+			return path
+		}},
+		"summary row lost": {func(t *testing.T, dir, _, _ string) string {
+			write(t, filepath.Join(dir, summary), nil)
+			gitOut(t, "-C", dir, "add", summary)
+			return summary
+		}},
+		"main gained missions": {func(t *testing.T, dir, _, mission string) string {
+			rows := read(t, filepath.Join(dir, summary))
+			first, _, _ := strings.Cut(string(rows), "\n")
+			var row map[string]any
+			require.NoError(t, json.Unmarshal([]byte(first), &row))
+			other := strings.ReplaceAll(first, row["id"].(string), "m-2000-01-01-001")
+			write(t, filepath.Join(dir, summary), append([]byte(other+"\n"), rows...))
+			write(t, filepath.Join(dir, ".punt-labs/ethos/missions/m-2000-01-01-001/contract.yaml"), []byte("pipeline: other\n"))
+			gitOut(t, "-C", dir, "add", ".punt-labs/ethos")
+			return ""
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stages, body := toLandStage(t)
+			// The publication commit names the manifest, and changes more than
+			// records, so it counts as the run's work.
+			require.NoError(t, os.WriteFile("notes.txt", []byte("notes\n"), 0o600))
+			gitOut(t, "add", "notes.txt")
+			gitOut(t, "commit", "--amend", "-m", body)
+			_, manifest, _ := strings.Cut(body, "Ethos-Provenance: ")
+			manifest = strings.TrimSpace(manifest)
+			dir := filepath.Join(t.TempDir(), "main")
+			gitOut(t, "worktree", "add", dir, "main")
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "other.txt"), []byte("main moved\n"), 0o600))
+			gitOut(t, "-C", dir, "add", "other.txt")
+			gitOut(t, "-C", dir, "commit", "-m", "main moved")
+			gitOut(t, "-C", dir, "merge", "--no-ff", "--no-commit", "feat/x")
+			path := tc.resolve(t, dir, manifest, stages["implement"])
+			gitOut(t, "-C", dir, "commit", "-m", "Merge pull request #7")
+			landing := gitOut(t, "rev-parse", "main")
+			if path == "" {
+				closePasses(t, stages["land"])
+				return
+			}
+			closeIsRefused(t, stages["land"], landing, path, "--status escalated")
+		})
+	}
+}

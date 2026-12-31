@@ -23,6 +23,9 @@ func init() {
 		_, err := Repository{Root: root, Env: gitenv.Parsed()}.VerifyCommit(ctx, sha)
 		return err
 	})
+	mission.SetKeptVerifier(func(ctx context.Context, root, sha, landing string) error {
+		return Repository{Root: root, Env: gitenv.Parsed()}.VerifyKept(ctx, sha, landing)
+	})
 }
 
 // recordRoot holds every record a manifest may list.
@@ -260,6 +263,49 @@ func (r Repository) VerifyCommit(ctx context.Context, ref string) (Verification,
 		result.Manifests = append(result.Manifests, name)
 	}
 	return result, nil
+}
+
+// VerifyKept checks that commit ref still holds what the manifests named by
+// commit published list: each manifest, its records and its summary rows.
+// Sources are not compared, since a merge may change them.
+func (r Repository) VerifyKept(ctx context.Context, published, ref string) error {
+	body, err := r.git(ctx, "log", "-1", "--format=%B", published)
+	if err != nil {
+		return err
+	}
+	for _, name := range trailerValues(string(body), "Ethos-Provenance") {
+		// The error names the manifest.
+		m, err := r.LoadManifest(ctx, ref, name)
+		if err != nil {
+			return err
+		}
+		for _, record := range m.Records {
+			data, err := r.record(ctx, ref, record.Path)
+			if err != nil {
+				return err
+			}
+			if Digest(data) != record.SHA256 {
+				return fmt.Errorf("required record altered: %s", record.Path)
+			}
+		}
+		if len(m.Summaries) == 0 {
+			continue
+		}
+		data, err := r.record(ctx, ref, SummaryPath)
+		if err != nil {
+			return err
+		}
+		rows, _, err := SummaryRows(data)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", SummaryPath, err)
+		}
+		for _, row := range m.Summaries {
+			if summary, ok := rows[row.Mission]; !ok || Digest(summary) != row.SHA256 {
+				return fmt.Errorf("selected summary missing or altered in %s: %s", SummaryPath, row.Mission)
+			}
+		}
+	}
+	return nil
 }
 
 func (r Repository) LoadManifest(ctx context.Context, ref, name string) (*Manifest, error) {

@@ -33,6 +33,16 @@ const gitStageType = "git"
 // sets it.
 var commitVerifier func(ctx context.Context, root, sha string) error
 
+// keptVerifier checks that commit landing still holds what the manifests of
+// commit sha list. It is set beside commitVerifier.
+var keptVerifier func(ctx context.Context, root, sha, landing string) error
+
+// SetKeptVerifier sets how the land stage checks the commit that brought a
+// verified commit to the default branch.
+func SetKeptVerifier(verify func(ctx context.Context, root, sha, landing string) error) {
+	keptVerifier = verify
+}
+
 // SetCommitVerifier sets how the land stage verifies a merge commit.
 func SetCommitVerifier(verify func(ctx context.Context, root, sha string) error) {
 	commitVerifier = verify
@@ -317,9 +327,9 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	}
 	// Without manifests the history cannot say which run a commit belongs to,
 	// so only the hosting service is asked.
-	sha := ""
+	sha, landing := "", ""
 	if publishes {
-		if sha, err = s.landedCommit(r, ref, check); err != nil {
+		if sha, landing, err = s.landedCommit(r, ref, check); err != nil {
 			return err
 		}
 	} else {
@@ -395,13 +405,22 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 				strings.Join(left, ", "))
 		}
 	}
-	if commitVerifier == nil {
+	if commitVerifier == nil || keptVerifier == nil {
 		return errors.New("this build cannot verify provenance manifests")
 	}
 	if err := commitVerifier(context.Background(), s.checkoutRoot, sha); err != nil {
 		return finalRefusal{fmt.Errorf("the merge commit %s carries no verified provenance manifest: %w; see: "+
 			"ethos provenance verify %s (a merged commit cannot gain one; to end the stage without it, "+
 			"close with --status escalated)", sha, err, sha)}
+	}
+	// A merge can drop or change what the merged commit published. Later
+	// commits may change records properly, so only the landing one is read.
+	if landing != sha {
+		if err := keptVerifier(context.Background(), s.checkoutRoot, sha, landing); err != nil {
+			return finalRefusal{fmt.Errorf("commit %s on %s does not keep what its merged commit %s published: %w "+
+				"(a merged commit cannot change; to end the stage without it, close with --status escalated)",
+				landing, name, sha, err)}
+		}
 	}
 	return nil
 }
@@ -490,15 +509,16 @@ func (h *host) notMerged(number int) error {
 
 // landedCommit looks through ref since the run started for the newest commit
 // that names a manifest listing a mission of the run, which may be a commit a
-// merge brought in. Mission IDs come from a counter on each machine, so a
+// merge brought in. It returns that commit and the one on ref that brought it,
+// which are the same unless a merge did. Mission IDs come from a counter on each machine, so a
 // listed mission is the run's only when its contract at that commit names the
 // run. With no such commit, it returns the newest whose Mission line names one,
 // unless a contract there says otherwise: that commit cannot pass, having no
 // manifest. "" when there is neither.
-func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, error) {
+func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (work, landing string, err error) {
 	ended, open, err := s.RunMissions(r.ID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	ids := append(ended, open...)
 	for _, stage := range r.Stages {
@@ -506,7 +526,7 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 	}
 	commits, err := s.history("--first-parent", "--since-as-filter="+r.CreatedAt, ref)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	report := func(p string) {
 		if !slices.Contains(check.notes, p) {
@@ -518,7 +538,7 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 		for _, m := range append([]historyCommit{c}, s.mergedBy(c, report)...) {
 			for _, id := range s.manifestMissions(m, report) {
 				if run, ok := s.pipelineAt(m.sha, id); ok && run == r.ID {
-					return m.sha, nil
+					return m.sha, c.sha, nil
 				}
 			}
 		}
@@ -529,7 +549,7 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 			claimed = c.sha
 		}
 	}
-	return claimed, nil
+	return claimed, claimed, nil
 }
 
 // notOnBranch returns the missions of the run that passed before its pr stage

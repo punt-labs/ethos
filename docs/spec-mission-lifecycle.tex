@@ -1087,6 +1087,8 @@ repository, default branch or hosting answer, or a shallow history, counts as
 met. A default branch with no provenance manifest asks only the hosting service
 for the merge. A recorded pull request that is open is not met. One merged into
 another branch is not met while the default branch holds no commit of the run.
+A commit that a merge brought in is not met when the merge commit lacks its
+manifest or a record the manifest lists.
 The check reads git and the hosting service before the mission lock is taken. A close under the lock that finds a
 check now applies, and none was made, refuses. A refusal changes no
 \field{Mission} state. The branch and pull request it records are on the run

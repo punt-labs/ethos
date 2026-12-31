@@ -91,7 +91,13 @@ remote or CLI, or the CLI cannot answer, `pr` passes on the leader's evidence.
 The history is the default branch's first parents since the run started. It
 holds the run's work when a commit, or one a merge brought in, names a manifest
 listing a mission of this run. Mission IDs are counted per machine, so a listed
-mission counts only when its contract at that commit names the run. With no
+mission counts only when its contract at that commit names the run.
+
+When a merge commit brought that commit in, the merge can have dropped or
+changed what it published. So `land` also reads the commit on the default branch
+that brought it: each manifest must be there, with every record and summary row
+it lists. Other rows in `missions.jsonl` do not matter. Later commits are not
+read. With no
 pull request to go by, `land` names the passed missions of the run that no such
 manifest lists.
 
@@ -206,7 +212,8 @@ ended: each stage's, replacements, and missions outside the stages. It names
 those still open. It takes `--base` and `--adr` as `mission publish` does.
 Close the `pr` stage before publishing, or publish again after it, so that the
 published record holds the pull request. A second publication before a commit
-replaces the first one's manifest. A damaged mission older than the run does
+replaces the first one's manifest. It refuses when
+the checkout's copy of that manifest was edited. A damaged mission older than the run does
 not stop publication; it is named as unreadable.
 
 To publish a run again after committing an earlier publication, use `--base

@@ -473,6 +473,19 @@ func (r Repository) replaceManifests(ctx context.Context, name string, m *Manife
 			return nil, fmt.Errorf("the staged manifest %s lists an earlier run record and missions this "+
 				"publication does not; commit it, then publish again", old)
 		}
+		// The file goes with the index entry, so an edit there would be lost.
+		staged, err := r.record(ctx, ":", old)
+		if err != nil {
+			return nil, err
+		}
+		work, err := readState(filepath.Join(r.Root, filepath.FromSlash(old)))
+		if err != nil {
+			return nil, err
+		}
+		if work.exists && !bytes.Equal(work.data, staged) {
+			return nil, fmt.Errorf("the checkout's %s differs from the staged one, and this publication "+
+				"replaces it; restore it with: git restore %s, then publish again", old, old)
+		}
 		if _, err := r.git(ctx, "update-index", "--force-remove", "--", old); err != nil {
 			return nil, fmt.Errorf("unstaging the replaced manifest %s: %w", old, err)
 		}

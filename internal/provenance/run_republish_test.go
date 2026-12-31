@@ -272,3 +272,68 @@ func TestPublicationRefusals(t *testing.T) {
 		})
 	}
 }
+
+// A replaced manifest is removed from the checkout, so one edited there is not
+// replaced.
+func TestPublicationRefusesAnEditedReplacedManifest(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	storeRun(t, r.Root, runOne())
+	first, err := p.Publish(context.Background(), inRunSnapshot(t), base)
+	require.NoError(t, err)
+	edited := []byte("edited by hand\n")
+	writeTest(t, r.Root, first.Manifest, edited)
+	record := storeRun(t, r.Root, staged())
+	index, before := indexBytesTest(t, r)
+
+	_, err = p.Publish(context.Background(), inRunSnapshot(t), base)
+
+	require.ErrorContains(t, err, "the checkout's "+first.Manifest+" differs from the staged one")
+	after, readErr := os.ReadFile(index)
+	require.NoError(t, readErr)
+	assert.Equal(t, before, after)
+	for path, want := range map[string][]byte{first.Manifest: edited, runPath: record} {
+		got, err := os.ReadFile(filepath.Join(r.Root, path))
+		require.NoError(t, err)
+		assert.Equal(t, string(want), string(got), path)
+	}
+}
+
+// The commit that brought published work must still hold what was published.
+func TestVerifyKept(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	receipt, err := p.Publish(context.Background(), selectedTest(t), base)
+	require.NoError(t, err)
+	gitTest(t, r, "commit", "-m", "publish\n\nEthos-Provenance: "+receipt.Manifest)
+	published := gitTest(t, r, "rev-parse", "HEAD")
+	m, err := r.LoadManifest(context.Background(), published, receipt.Manifest)
+	require.NoError(t, err)
+	record := m.Records[0].Path
+	require.NoError(t, r.VerifyKept(context.Background(), published, published))
+
+	for name, tc := range map[string]struct {
+		path string
+		data []byte // nil: the file is removed
+		says string
+	}{
+		"no manifest":     {receipt.Manifest, nil, receipt.Manifest},
+		"no record":       {record, nil, "required record missing: " + record},
+		"no summaries":    {SummaryPath, nil, "required record missing: " + SummaryPath},
+		"altered":         {record, []byte("resolved: true\n"), "required record altered: " + record},
+		"row lost":        {SummaryPath, []byte("\n"), "selected summary missing or altered in " + SummaryPath},
+		"rows unreadable": {SummaryPath, []byte("{\n"), "reading " + SummaryPath},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gitTest(t, r, "reset", "-q", "--hard", published)
+			if tc.data == nil {
+				gitTest(t, r, "rm", "-q", tc.path)
+			} else {
+				writeTest(t, r.Root, tc.path, tc.data)
+				gitTest(t, r, "add", tc.path)
+			}
+			gitTest(t, r, "commit", "-q", "-m", name)
+			require.ErrorContains(t, r.VerifyKept(context.Background(), published, "HEAD"), tc.says)
+		})
+	}
+}
