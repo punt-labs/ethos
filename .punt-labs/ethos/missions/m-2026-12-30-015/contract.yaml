@@ -1,0 +1,44 @@
+mission_id: m-2026-12-30-015
+status: escalated
+type: implement
+created_at: "2026-12-30T19:31:29Z"
+updated_at: "2026-12-30T19:36:45Z"
+closed_at: "2026-12-30T19:36:45Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-30T19:31:29Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2756
+write_set:
+    - internal/hook/handoff_gate.go
+    - internal/hook/stage_checks.go
+    - internal/hook/check_sets.go
+    - internal/hook/handoff_unavailable_test.go
+    - internal/checkset/checkset.go
+    - internal/checkset/checkset_test.go
+    - internal/schema/registry.go
+    - .punt-labs/ethos/checks/go-default.yaml
+    - docs/agent-guide.md
+    - docs/design-agent-checks.md
+    - CHANGELOG.md
+success_criteria:
+    - 'both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code'
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Implement handoff-gate-unavailable in internal/hook/handoff_gate.go,internal/hook/stage_checks.go,internal/hook/check_sets.go,internal/hook/handoff_unavailable_test.go,internal/checkset/checkset.go,internal/checkset/checkset_test.go,internal/schema/registry.go,.punt-labs/ethos/checks/go-default.yaml,docs/agent-guide.md,docs/design-agent-checks.md,CHANGELOG.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+    Worktree: <repo>/.claude/worktrees/handoff-gate, branch fix/handoff-gate-unavailable. When the handoff check cannot build its sandbox, ethos blocks every stopping subagent and tells it to run make check in the main checkout. On 2026-12-30 overlapping runs there corrupted coverage.out (malformed coverage block); one run alone passed. Wanted, each with a test that fails on today's code: (1) the manual command names the checkout the agent worked in, not the store root; (2) an agent that changed no files gets no gate request; (3) a per-check setting on_unavailable: block, advise or skip, separate from on_fail, and this repository's go-default.yaml uses advise; (4) the same deferral is said once to an agent. Document the setting where check sets are described. Read AGENTS.md, docs/development.md, internal/hook/handoff_gate.go and docs/design-agent-checks.md first. No backwards-compatibility code. First commit within 30 minutes. Run make targets under nice -n 10, one suite at a time on this machine, only in this worktree. A Stop hook asking for make check in the main checkout is this bug: do not follow it.
+pipeline: build-2026-12-30-606091
+depends_on:
+    - m-2026-12-30-014

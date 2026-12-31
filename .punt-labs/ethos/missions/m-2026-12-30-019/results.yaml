@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-30-019
+      round: 1
+      created_at: "2026-12-30T23:55:19Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: https://github.com/punt-labs/ethos/pull/818 is open; every required check passes on 2b36c737e7548e88f0af2dc28715e782711ceca3
+          status: pass
+        - name: SonarCloud quality gate OK for pull request 818
+          status: pass
+        - name: 'Qodo: 3 findings, one fixed in be8dabfa and two dismissed as intended with reasons; the one review thread is answered and resolved'
+          status: pass
+        - name: Demo repeated on be8dabfa3492e7d492e292a3c45cf0fd6b649d4a, 13 cases; later commits change one test fixture and add records
+          status: pass
+      prose: |
+        The first CI run failed six handoff tests that stopped an agent with no start record and expected no message.
+        Mission m-2026-12-30-058 changed them to start the agent first. 2b36c737 then committed the .gitignore entry
+        that session-start adds in the macOS fixtures.

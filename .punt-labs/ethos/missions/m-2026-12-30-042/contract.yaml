@@ -1,0 +1,34 @@
+mission_id: m-2026-12-30-042
+status: closed
+type: implement
+created_at: "2026-12-30T21:44:23Z"
+updated_at: "2026-12-30T22:21:40Z"
+closed_at: "2026-12-30T22:21:40Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-30T21:44:23Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2756
+write_set:
+    - internal/layout/layout.go
+    - internal/layout/layout_test.go
+    - docs/storage-layout.md
+success_criteria:
+    - The built binary's ethos doctor no longer reports .punt-labs/local/ethos/handoff-said files as unclassified; before and after output recorded
+    - 'docs/storage-layout.md has a row for the directory: what it holds, that it is machine-local, and the 7-day deletion'
+    - go test ./internal/layout passes
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Companion to m-2026-12-30-039, same worktree and branch, same worker, after m-2026-12-30-040. Add the path-class entry for .punt-labs/local/ethos/handoff-said. The run-record branch also edits layout.go and storage-layout.md, at the runs/*.yaml entries: keep this change small and away from those lines so the two merge cleanly.'
+pipeline: build-2026-12-30-606091
+depends_on:
+    - m-2026-12-30-016

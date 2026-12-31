@@ -1,0 +1,51 @@
+mission_id: m-2026-12-30-034
+status: closed
+type: implement
+created_at: "2026-12-30T19:36:45Z"
+updated_at: "2026-12-30T21:13:19Z"
+closed_at: "2026-12-30T21:13:19Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-30T19:36:45Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2756
+write_set:
+    - internal/hook/subagent_stop.go
+    - internal/hook/checkout_state.go
+    - internal/hook/subagent_stop_readonly_test.go
+    - docs/design-safe-handoff-gates.md
+    - internal/hook/handoff_gate.go
+    - internal/hook/stage_checks.go
+    - internal/hook/check_sets.go
+    - internal/hook/handoff_unavailable_test.go
+    - internal/checkset/checkset.go
+    - internal/checkset/checkset_test.go
+    - internal/schema/registry.go
+    - docs/design-agent-checks.md
+    - docs/agent-guide.md
+    - CHANGELOG.md
+success_criteria:
+    - The manual command names every worktree the agent changed, not only the session checkout; a test fails on today's code
+    - An agent that changed nothing gets no gate request, sandboxed checks included; a test fails on today's code
+    - When the state cannot be determined, or its time limit is reached, the gate runs as today; a test covers it
+    - The same deferral is said once per session and agent; a test fails on today's code
+    - on_unavailable (commits c2c6f00d, 7e4b9106) stays covered by tests; an absent setting follows on_fail
+    - The time to record every worktree's state in this repository is measured and reported
+    - 'The docs say what the no-change detection does not see: ignored files, changes outside the repository, and a system or runtime change'
+    - go-default.yaml is unchanged
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Continues m-2026-12-30-015 in worktree <repo>/.claude/worktrees/handoff-gate, branch fix/handoff-gate-unavailable. Ruling: an agent that changed nothing skips a sandboxed check even though a runtime change during its life goes unchecked at its stop; the next agent that changes a file, and CI, still run the gate. Do not commit on_unavailable to go-default.yaml: ethos 6.0.0 refuses it. The leader runs make check.'
+pipeline: build-2026-12-30-606091
+depends_on:
+    - m-2026-12-30-014
+replaces: m-2026-12-30-015

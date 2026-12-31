@@ -72,6 +72,11 @@ func (e Entity) JSONSchema() map[string]any {
 		timeout["allOf"] = []any{map[string]any{"pattern": "[1-9]"}}
 		adapterSchema(items)
 		snapshotSchema(items)
+		// Only a handoff check can be unavailable, as checkset.Decode requires.
+		items["allOf"] = append(items["allOf"].([]any), map[string]any{
+			"if":   map[string]any{"required": []string{"on_unavailable"}},
+			"then": map[string]any{"required": []string{"stage"}, "properties": map[string]any{"stage": map[string]any{"const": "handoff"}}},
+		})
 	}
 	return obj
 }

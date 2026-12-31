@@ -1,0 +1,985 @@
+schema_version: 1
+branch_head: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+base: 5ff67d294ebbce07dc747340c30982944a59f8a4
+missions:
+    - m-2026-12-30-058
+associations: []
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-30-058/contract.yaml
+      sha256: 14a34269a3aec17ace9acfcbbb4cafd2092c44bb31ca1644ff7991d967b260cf
+    - path: .punt-labs/ethos/missions/m-2026-12-30-058/corrections.yaml
+      sha256: 20879c6a61843ec4371cd4675fc26a876a76f262cdd9795ca793662acc92fcaa
+    - path: .punt-labs/ethos/missions/m-2026-12-30-058/results.yaml
+      sha256: 355936ba5867050442639988fdf233c1cc97f0b4ad003b4e91f1d02ef694dafa
+summaries:
+    - mission: m-2026-12-30-058
+      sha256: 4913fd50d74b201906c4beecafad939be62fb3c012c091c0384dfb697e8b9858
+sources:
+    - path: cmd/ethos/handoff_approval_darwin_test.go
+      blob: 6bda22a936cc1f5386b61af780ca11b9e1027832
+      ranges:
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_approval_darwin_test.go
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/handoff_prehydrate_linux_test.go
+      blob: e6ba7f57a4598f0769cfd47e7cb67fa0efc35fb0
+      ranges:
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_prehydrate_linux_test.go
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_prehydrate_linux_test.go
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_prehydrate_linux_test.go
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/handoff_snapshot_darwin_test.go
+      blob: 6bc9b810cfa0dfe808d5342d04513e34b06b98cc
+      ranges:
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_snapshot_darwin_test.go
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: cmd/ethos/handoff_subprocess_linux_test.go
+      blob: fee23a9ec51510a8047c8202c05d5ed6d8f1e003
+      ranges:
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 79d011faeb6456f068737c729e45479429e61836
+            path: cmd/ethos/handoff_subprocess_linux_test.go
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/agent-guide.md
+      blob: 20510d1613f36a30ca5f73c34b404759d5c44e56
+      ranges:
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/agent-guide.md
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/agent-guide.md
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/agent-guide.md
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/agent-guide.md
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/design-agent-checks.md
+      blob: d4d6e4ad9a77b55e279c9be7a85198b29fce5b40
+      ranges:
+        - start: 395
+          end: 395
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/design-agent-checks.md
+            line: 395
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 396
+          end: 396
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: docs/design-agent-checks.md
+            line: 396
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_gate.go
+      blob: d4889735f2dc7e0c1fe4c0af8c65999219a7b5c4
+      ranges:
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_gate.go
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: internal/hook/handoff_unavailable_test.go
+      blob: 62082e847b29610d4a2d0eb90a2f7136d8ba1b2f
+      ranges:
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 163
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: be8dabfa3492e7d492e292a3c45cf0fd6b649d4a
+            path: internal/hook/handoff_unavailable_test.go
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple

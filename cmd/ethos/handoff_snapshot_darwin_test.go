@@ -64,10 +64,17 @@ func TestHandoffSnapshotLaunchVerdicts(t *testing.T) {
 				require.NoError(t, err, "%s", out)
 				require.Empty(t, out)
 			}
+			env := testhelpers.CoverEnv([]string{"HOME=" + home, "PATH=" + os.Getenv("PATH")})
+			startSubagents(t, func(name string) *exec.Cmd {
+				cmd := exec.CommandContext(t.Context(), ethosBinary, "hook", name)
+				cmd.Dir, cmd.Env = root, env
+				return cmd
+			}, "worker")
+			commitChange(t, root)
 			status()
 			hook := exec.CommandContext(t.Context(), ethosBinary, "hook", "subagent-stop")
 			hook.Dir = root
-			hook.Env = testhelpers.CoverEnv([]string{"HOME=" + home, "PATH=" + os.Getenv("PATH")})
+			hook.Env = env
 			hook.Stdin = strings.NewReader(`{"session_id":"fixture","agent_id":"worker","agent_type":"implementer"}`)
 			var stderr strings.Builder
 			hook.Stderr = &stderr

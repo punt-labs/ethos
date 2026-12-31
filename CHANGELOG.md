@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A handoff check may set `on_unavailable: block`, `advise` or `skip`. It says
+  what a stop does when ethos cannot run the check, for example when the host
+  refuses the sandbox. Without it the check follows `on_fail`, as before.
+  Ethos 6.0.0 and older reject a check set that uses the field. (PL-2756)
+
+### Fixed
+
+- A subagent stop gates the files that changed since the subagent started, in
+  every worktree, and names each worktree in the command to run. Changes made
+  with Bash, commits, stashes and deletions count. (PL-2756)
+- A subagent is no longer gated on a file another subagent wrote with Write or
+  Edit, if that subagent runs the same handoff checks and is still running or
+  its stop saw the same content,
+  or on a clean worktree that appears or vanishes at a commit already on a
+  branch. A change with no known author still counts for every agent it may
+  belong to. (PL-2756)
+- A stop that cannot compare the repository with the subagent's start says so
+  and why, instead of staying silent. (PL-2756)
+- A stop is no longer blocked by an orphan or unborn worktree. A locked
+  worktree with no directory no longer stops the comparison. (PL-2756)
+- The same "handoff checks deferred" message is given to an agent once for the
+  same content of the named worktree, and only after it is delivered. The
+  records kept for this under `.punt-labs/local/ethos/handoff-said/` are
+  deleted after seven days. (PL-2756)
+- `on_unavailable: block` also blocks `live-verified` and untrusted-Xcode
+  deferrals. (PL-2756)
+
 ## [6.0.0] - 2026-12-29
 
 ### Added
