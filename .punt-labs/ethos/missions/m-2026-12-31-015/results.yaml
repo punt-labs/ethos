@@ -1,0 +1,195 @@
+results:
+    - mission: m-2026-12-31-015
+      round: 1
+      created_at: "2026-12-31T06:57:53Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 5
+          removed: 3
+        - path: .punt-labs/ethos/roles/architect.yaml
+          added: 5
+          removed: 0
+        - path: .punt-labs/ethos/roles/designer.yaml
+          added: 5
+          removed: 0
+        - path: .punt-labs/ethos/roles/implementer.yaml
+          added: 5
+          removed: 0
+        - path: .punt-labs/ethos/roles/product.yaml
+          added: 5
+          removed: 0
+        - path: .punt-labs/ethos/roles/reviewer.yaml
+          added: 5
+          removed: 0
+        - path: .punt-labs/ethos/teams/engineering.yaml
+          added: 12
+          removed: 0
+        - path: AGENTS.md
+          added: 2
+          removed: 1
+        - path: CHANGELOG.md
+          added: 6
+          removed: 0
+        - path: cmd/ethos/pipeline.go
+          added: 56
+          removed: 11
+        - path: cmd/ethos/pipeline_roles_test.go
+          added: 83
+          removed: 0
+        - path: cmd/ethos/pipeline_top_test.go
+          added: 14
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 3
+          removed: 3
+        - path: docs/archetypes-and-pipelines.md
+          added: 14
+          removed: 9
+        - path: docs/development.md
+          added: 7
+          removed: 5
+        - path: docs/integration/mcp.md
+          added: 4
+          removed: 3
+        - path: docs/mission-pipelines.md
+          added: 17
+          removed: 2
+        - path: docs/user-guide.md
+          added: 11
+          removed: 13
+        - path: internal/enable/guide/CLAUDE.md
+          added: 5
+          removed: 3
+        - path: internal/hook/format_output.go
+          added: 18
+          removed: 4
+        - path: internal/hook/format_pipeline_test.go
+          added: 9
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 30
+          removed: 17
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 30
+          removed: 0
+        - path: internal/mission/pipeline.go
+          added: 2
+          removed: 0
+        - path: internal/mission/pipeline_create.go
+          added: 10
+          removed: 28
+        - path: internal/mission/pipeline_roles.go
+          added: 187
+          removed: 0
+        - path: internal/mission/pipeline_roles_test.go
+          added: 110
+          removed: 0
+        - path: internal/seed/pipeline_roles_test.go
+          added: 59
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/accept.yaml
+          added: 7
+          removed: 1
+        - path: internal/seed/sidecar/pipelines/build.yaml
+          added: 14
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/conceive.yaml
+          added: 14
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/design.yaml
+          added: 12
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/diagnose.yaml
+          added: 16
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/document.yaml
+          added: 12
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/groom.yaml
+          added: 8
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/prototype.yaml
+          added: 8
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/release.yaml
+          added: 10
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/shape.yaml
+          added: 6
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/spike.yaml
+          added: 7
+          removed: 1
+        - path: internal/seed/templates_test.go
+          added: 2
+          removed: 0
+        - path: plugin/commands/pipeline-dev.md
+          added: 2
+          removed: 2
+        - path: plugin/commands/pipeline.md
+          added: 2
+          removed: 2
+        - path: plugin/skills/mission/SKILL.md
+          added: 7
+          removed: 7
+      evidence:
+        - name: 'TestCLI_PipelineRoles before the change: failed, stage has no worker'
+          status: pass
+        - name: 'TestCLI_PipelineRoles and TestExpandPipeline_RoleOrder before the order change: failed, --worker ignored; after: passed'
+          status: pass
+        - name: 'TestShippedPipelineRoles and the foundation start test with spike roles removed: failed'
+          status: pass
+        - name: 'go test ./... on 9c226890: one failure, TestNoFunctionTurnsALocateFailureIntoEmpty'
+          status: fail
+        - name: go test ./internal/resolve and ./cmd/ethos -run Pipeline on 3a7129a3
+          status: pass
+        - name: 'go test ./... on 3a7129a3: not run by the worker'
+          status: skip
+      prose: |
+        The leader changed the precedence after the contract was written. The order
+        is now: stage flag, the stage's own handle, --worker or --evaluator, then
+        the role.
+
+        Head is 3a7129a3. go test ./... on 9c226890 failed one test because
+        teamBinding read the repository config without checking its error. 3a7129a3
+        fixes it.
+
+        The engineering team gained five generic roles with no tools. Regenerating
+        agents in a copy of the repository before and after left all files
+        identical. The evaluator hash of rsc changed, as for any role change. After
+        the merge, open missions whose evaluator is bwk, rsc, rop, mcg or dna will
+        report drift.
+
+        Upstream team repository: add roles implementer, reviewer, architect,
+        product and designer, and the five engineering memberships. .vendor.yaml is
+        unchanged, so a new vendor apply would drop the memberships.
+
+        README.md is outside the write set and was not edited.
+    - mission: m-2026-12-31-015
+      round: 2
+      created_at: "2026-12-31T07:27:40Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/mission/pipeline_roles_test.go
+          added: 145
+          removed: 0
+      evidence:
+        - name: 'go test -cover ./internal/mission on e8946c1c: pass, 83.9% (main 83.8%)'
+          status: pass
+        - name: 'BindTeam and RoleLine tests against a broken copy of pipeline_roles.go: failed as expected'
+          status: pass
+        - name: 'make check on e8946c1c: not run by the worker'
+          status: skip
+      prose: |
+        e8946c1c adds direct tests in internal/mission for BindTeam, Holder, Show,
+        NamesRoles, RoleLine and each refusal in resolve and sameIdentity. No product
+        code changed. The broken copy was applied with go test -overlay, so the
+        worktree was not modified.

@@ -1,0 +1,80 @@
+mission_id: m-2026-12-31-015
+status: closed
+type: implement
+created_at: "2026-12-31T06:25:25Z"
+updated_at: "2026-12-31T08:35:42Z"
+closed_at: "2026-12-31T08:35:42Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-31T06:25:25Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2738
+write_set:
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - cmd/ethos/pipeline_top_test.go
+    - cmd/ethos/pipeline_roles_test.go
+    - internal/mission/pipeline.go
+    - internal/mission/pipeline_test.go
+    - internal/mission/pipeline_create.go
+    - internal/mission/pipeline_create_test.go
+    - internal/mission/pipeline_roles.go
+    - internal/mission/pipeline_roles_test.go
+    - internal/mission/pipeline_plan.go
+    - internal/mission/pipeline_plan_test.go
+    - internal/mcp/pipeline_tools.go
+    - internal/mcp/pipeline_tools_test.go
+    - internal/mcp/pipeline_args_test.go
+    - internal/mcp/pipeline_strict_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_pipeline_test.go
+    - internal/team
+    - internal/seed
+    - internal/enable/guide/CLAUDE.md
+    - .punt-labs/ethos/teams
+    - .punt-labs/ethos/roles
+    - .punt-labs/ethos/CLAUDE.md
+    - .punt-labs/ethos/.vendor.yaml
+    - .claude/agents
+    - cmd/validate-content
+    - plugin/commands/pipeline.md
+    - plugin/commands/pipeline-dev.md
+    - plugin/skills/mission/SKILL.md
+    - docs/development.md
+    - docs/archetypes-and-pipelines.md
+    - docs/mission-pipelines.md
+    - docs/agent-guide.md
+    - docs/user-guide.md
+    - docs/integration/mcp.md
+    - docs/opencode-workflow.md
+    - AGENTS.md
+    - CHANGELOG.md
+success_criteria:
+    - 'both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code'
+    - the repository's checks pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 4c3bfcd706957368db95da33531e02c8
+          round: 1
+          created_at: "2026-12-31T07:25:08Z"
+          author: claude
+          recommendation: continue
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Implement pipeline-roles in cmd/ethos/pipeline.go cmd/ethos/pipeline_test.go cmd/ethos/pipeline_top_test.go cmd/ethos/pipeline_roles_test.go internal/mission/pipeline.go internal/mission/pipeline_test.go internal/mission/pipeline_create.go internal/mission/pipeline_create_test.go internal/mission/pipeline_roles.go internal/mission/pipeline_roles_test.go internal/mission/pipeline_plan.go internal/mission/pipeline_plan_test.go internal/mcp/pipeline_tools.go internal/mcp/pipeline_tools_test.go internal/mcp/pipeline_args_test.go internal/mcp/pipeline_strict_test.go internal/hook/format_output.go internal/hook/format_pipeline_test.go internal/team internal/seed internal/enable/guide/CLAUDE.md .punt-labs/ethos/teams .punt-labs/ethos/roles .punt-labs/ethos/CLAUDE.md .punt-labs/ethos/.vendor.yaml .claude/agents cmd/validate-content plugin/commands/pipeline.md plugin/commands/pipeline-dev.md plugin/skills/mission/SKILL.md docs/development.md docs/archetypes-and-pipelines.md docs/mission-pipelines.md docs/agent-guide.md docs/user-guide.md docs/integration/mcp.md docs/opencode-workflow.md AGENTS.md CHANGELOG.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+    Issue PL-2738: templates name roles; the team binds each role to an identity when a run starts. Read AGENTS.md, docs/development.md, docs/archetypes-and-pipelines.md, internal/mission/pipeline_create.go and internal/team/team.go first.
+    Done when: a template stage may name worker_role and evaluator_role; start resolves each through the team named by team: in .punt-labs/ethos.yaml (else the active bundle's team); flags still win (stage flag, then the stage's own handle, then role, then the run-wide default; show the order in the help); a role with no member, or one identity for both worker and evaluator of a stage, stops the start before any mission exists, naming the stage and the role; all twelve built-in templates name roles; pipeline show prints the roles and, in a repository, who fills them; dry run shows the resolved handles.
+    Leader's design decisions: the team file is the one place that binds. An identity may hold several roles (the model allows it). Two members in one role: the first in the file is used. This repository's engineering team has only specialist roles, so give it the generic roles too, without changing any generated agent's tools. An unset or missing team is an error that says what to add, unless flags supply every handle.
+    No code for old template formats. Write the failing test first. Commit on branch feat/pipeline-roles in the worktree .claude/worktrees/pipeline-roles; first commit within 30 minutes. Another run works on git stages in internal/mission/run.go and store.go: do not edit those. Agents do not run make; the leader does.
+pipeline: build-2026-12-31-87a2b8
+depends_on:
+    - m-2026-12-31-014
