@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -1181,4 +1182,34 @@ func TestStore_RunStatusCountsAnotherRunsMissionAsAbsent(t *testing.T) {
 	problems := strings.Join(st.Problems, "\n")
 	assert.Contains(t, problems, "missions.jsonl lists "+listed+" of this run")
 	assert.Contains(t, problems, "mission "+other+" replaces "+replaced+", which is not in this copy")
+}
+
+// A start refused before any ID was assigned returns its cause alone.
+func TestStartRun_RefusedStartNamesNoMission(t *testing.T) {
+	for name, block := range map[string]func(t *testing.T, s *Store, contracts []*Contract){
+		"a write set an open mission claims": func(t *testing.T, s *Store, contracts []*Contract) {
+			c := runContract("m-2026-04-07-099", "other", "")
+			c.WriteSet = []string{contracts[0].WriteSet[0]}
+			require.NoError(t, s.Create(c))
+		},
+		"an ID counter behind the stored missions": func(t *testing.T, s *Store, _ []*Contract) {
+			ids, err := PeekIDsAt(s.Root(), NamespaceMissions, 1, time.Now())
+			require.NoError(t, err)
+			require.NoError(t, s.Create(runContract(ids[0], "other", "")))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			p, contracts := expandedTwoStage(t)
+			// As Instantiate leaves them.
+			for i, c := range contracts {
+				c.MissionID, c.Pipeline = fmt.Sprintf("m-placeholder-%03d", i+1), "run-1"
+			}
+			block(t, s, contracts)
+			_, err := StartRun(s, sourcesFor("e"), p, contracts, RunInput{}, time.Now())
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), "placeholder")
+			assert.NotContains(t, err.Error(), "stopped part way")
+		})
+	}
 }

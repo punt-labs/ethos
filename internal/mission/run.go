@@ -150,8 +150,13 @@ func (s *Store) addBranch(r *Run) error {
 func (s *Store) stoppedPartWay(run string, contracts []*Contract, cause error) error {
 	var stored, unsure []string
 	for _, c := range contracts {
+		// A contract the create path never reached carries a stand-in ID,
+		// which names no mission.
+		if !missionIDPattern.MatchString(c.MissionID) {
+			continue
+		}
 		switch m, err := s.Load(c.MissionID); {
-		case errors.Is(err, fs.ErrNotExist) || c.MissionID == "":
+		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
 			unsure = append(unsure, c.MissionID)
 		case m.Pipeline == run:

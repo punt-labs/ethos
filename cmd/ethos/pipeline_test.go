@@ -1337,3 +1337,16 @@ func TestPipelineRepoOnlyIgnoresTheMachineStore(t *testing.T) {
 	assert.NotEqual(t, 0, code)
 	assert.Contains(t, stderr, `unknown mission type "machine-type"`)
 }
+
+// A start refused before any mission exists says why and nothing else: the
+// contracts still carry stand-in IDs, which name no mission to abandon.
+func TestPipelineHandler_RefusedStartNamesNoMission(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	_, _, err := execPipelineHandler(t, "pipeline", "start", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=/home/x/thing")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "placeholder")
+	assert.NotContains(t, err.Error(), "stopped part way")
+}
