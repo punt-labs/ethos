@@ -2119,9 +2119,9 @@ func formatPipelineShow(w io.Writer, result string) error {
 				continue
 			}
 			if f.side != "" {
-				member, _ := s[f.side+"_role_member"].(string)
+				members, _ := p["role_members"].(map[string]any)
 				own, _ := s[f.side].(string)
-				v = mission.RoleLine(v, member, jsonNestedStrings(s[f.side+"_role_others"]), teamName != "" && own == "")
+				v = mission.RoleLine(v, own, jsonNestedStrings(members[v]), teamName != "")
 			}
 			fmt.Fprintf(&ctx, "\n   %s%s", f.label, v)
 		}

@@ -167,13 +167,12 @@ func TestShow(t *testing.T) {
 	assert.Empty(t, got.Missing)
 	require.Len(t, got.Stages, 1)
 	assert.Equal(t, "implementer", got.Stages[0].WorkerRole)
-	assert.Equal(t, "bwk", got.Stages[0].WorkerRoleMember)
-	assert.Empty(t, got.Stages[0].EvaluatorRoleMember, "no member holds reviewer")
+	assert.Equal(t, map[string][]string{"implementer": {"bwk"}}, got.RoleMembers, "no member holds reviewer")
 
 	got = Show(p, TeamBinding{Missing: "why not"})
 	assert.Empty(t, got.Team)
 	assert.Equal(t, "why not", got.Missing)
-	assert.Empty(t, got.Stages[0].WorkerRoleMember)
+	assert.Empty(t, got.RoleMembers)
 
 	plain := twoStagePipeline()
 	for _, b := range []TeamBinding{rolesTeam(fullCrew...), {Missing: "why not"}} {
@@ -191,10 +190,12 @@ func TestNamesRoles(t *testing.T) {
 }
 
 func TestRoleLine(t *testing.T) {
-	assert.Equal(t, "reviewer (rsc)", RoleLine("reviewer", "rsc", nil, true))
-	assert.Equal(t, "reviewer (rsc; also bob, cy)", RoleLine("reviewer", "rsc", []string{"bob", "cy"}, true))
+	one, three := []string{"rsc"}, []string{"rsc", "bob", "cy"}
+	assert.Equal(t, "reviewer (rsc)", RoleLine("reviewer", "", one, true))
+	assert.Equal(t, "reviewer (rsc; also bob, cy)", RoleLine("reviewer", "", three, true))
 	assert.Equal(t, "reviewer (no member)", RoleLine("reviewer", "", nil, true))
 	assert.Equal(t, "reviewer", RoleLine("reviewer", "", nil, false))
+	assert.Equal(t, "reviewer", RoleLine("reviewer", "own", one, true), "the stage's own handle decides")
 }
 
 // Each refusal names the stage and what to change, in the caller's spelling.
@@ -257,14 +258,9 @@ func TestResolveStagesLeavesSameHandlesWithoutRoles(t *testing.T) {
 	assert.Equal(t, "w", got.Stages[0].Evaluator)
 }
 
-func TestShowSeveralMembersAndOwnHandles(t *testing.T) {
-	p := rolesPipeline()
-	p.Stages[0].Evaluator = "own"
-	got := Show(p, rolesTeam(fullCrew...))
-	assert.Equal(t, "bwk", got.Stages[0].WorkerRoleMember)
-	assert.Equal(t, []string{"second"}, got.Stages[0].WorkerRoleOthers)
-	assert.Empty(t, got.Stages[0].EvaluatorRoleMember, "the stage names its own evaluator")
-	assert.Empty(t, got.Stages[0].EvaluatorRoleOthers)
+func TestShowSeveralMembers(t *testing.T) {
+	got := Show(rolesPipeline(), rolesTeam(fullCrew...))
+	assert.Equal(t, map[string][]string{"implementer": {"bwk", "second"}, "reviewer": {"rsc"}}, got.RoleMembers)
 }
 
 // A handle a role gives must be an identity; one the caller names is left to

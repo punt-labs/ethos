@@ -79,56 +79,36 @@ func (b TeamBinding) shareRole(x, y string) bool {
 	})
 }
 
-// ShownStage is a template stage with the identities that fill its roles. A
-// side whose handle the stage names has none. Others are the further members
-// holding the role, whom a stage flag can pick.
-type ShownStage struct {
-	Stage
-	WorkerRoleMember    string   `json:"worker_role_member,omitempty"`
-	WorkerRoleOthers    []string `json:"worker_role_others,omitempty"`
-	EvaluatorRoleMember string   `json:"evaluator_role_member,omitempty"`
-	EvaluatorRoleOthers []string `json:"evaluator_role_others,omitempty"`
-}
-
 // ShownPipeline is what pipeline show prints: the template and, when there is
-// a team, who fills its roles. Missing says why there is no team.
+// a team, the members holding each role it names, the one who fills it first.
+// Missing says why there is no team.
 type ShownPipeline struct {
 	Pipeline
-	Stages  []ShownStage `json:"stages"`
-	Team    string       `json:"team,omitempty"`
-	Missing string       `json:"team_missing,omitempty"`
+	RoleMembers map[string][]string `json:"role_members,omitempty"`
+	Team        string              `json:"team,omitempty"`
+	Missing     string              `json:"team_missing,omitempty"`
 }
 
-// Show pairs each role of p with the member of b who holds it.
+// Show pairs each role p names with the members of b who hold it.
 func Show(p *Pipeline, b TeamBinding) ShownPipeline {
-	out := ShownPipeline{Pipeline: *p, Stages: make([]ShownStage, len(p.Stages))}
+	out := ShownPipeline{Pipeline: *p}
 	// A template that names no role has no use for a team.
 	if !p.NamesRoles() {
-		b = TeamBinding{}
+		return out
 	}
 	out.Missing = b.Missing
-	if b.Team != nil {
-		out.Team = b.Team.Name
+	if b.Team == nil {
+		return out
 	}
-	for i, s := range p.Stages {
-		shown := ShownStage{Stage: s}
-		if s.Worker == "" {
-			shown.WorkerRoleMember, shown.WorkerRoleOthers = filled(b.Holders(s.WorkerRole))
+	out.Team, out.RoleMembers = b.Team.Name, map[string][]string{}
+	for _, s := range p.Stages {
+		for _, role := range []string{s.WorkerRole, s.EvaluatorRole} {
+			if h := b.Holders(role); len(h) > 0 {
+				out.RoleMembers[role] = h
+			}
 		}
-		if s.Evaluator == "" {
-			shown.EvaluatorRoleMember, shown.EvaluatorRoleOthers = filled(b.Holders(s.EvaluatorRole))
-		}
-		out.Stages[i] = shown
 	}
 	return out
-}
-
-// filled splits a role's holders into the one who fills it and the rest.
-func filled(holders []string) (string, []string) {
-	if len(holders) == 0 {
-		return "", nil
-	}
-	return holders[0], holders[1:]
 }
 
 // NamesRoles reports whether any stage of p names a role.
@@ -136,19 +116,19 @@ func (p *Pipeline) NamesRoles() bool {
 	return slices.ContainsFunc(p.Stages, func(s Stage) bool { return s.WorkerRole != "" || s.EvaluatorRole != "" })
 }
 
-// RoleLine is a stage's role as show prints it, with who fills it: the
-// member and any others holding the role, "no member", or the bare role when
-// there is no member to ask for.
-func RoleLine(role, member string, others []string, ask bool) string {
+// RoleLine is a stage's role as show prints it, with who fills it: the first
+// member and any others holding it, or "no member". It is the bare role when
+// there is no team to ask, or when own, the stage's own handle, decides.
+func RoleLine(role, own string, members []string, hasTeam bool) string {
 	switch {
-	case member != "" && len(others) > 0:
-		return fmt.Sprintf("%s (%s; also %s)", role, member, strings.Join(others, ", "))
-	case member != "":
-		return fmt.Sprintf("%s (%s)", role, member)
-	case ask:
+	case own != "" || !hasTeam:
+		return role
+	case len(members) == 0:
 		return role + " (no member)"
+	case len(members) == 1:
+		return fmt.Sprintf("%s (%s)", role, members[0])
 	}
-	return role
+	return fmt.Sprintf("%s (%s; also %s)", role, members[0], strings.Join(members[1:], ", "))
 }
 
 // slot is one of the two handles of a stage, and how to resolve it.

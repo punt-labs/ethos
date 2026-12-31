@@ -284,7 +284,7 @@ func TestFormatPipelineStart_IndentedAndQuotedCommands(t *testing.T) {
 // A role prints with who fills it, or that no member does.
 func TestFormatPipelineShow_Roles(t *testing.T) {
 	r := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
-		`"worker_role":"implementer","worker_role_member":"bwk","evaluator_role":"reviewer"}]}`)
+		`"worker_role":"implementer","evaluator_role":"reviewer"}],"role_members":{"implementer":["bwk"]}}`)
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "team: crew")
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "worker_role: implementer (bwk)")
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "evaluator_role: reviewer (no member)")
@@ -294,9 +294,10 @@ func TestFormatPipelineShow_Roles(t *testing.T) {
 // handle the stage names without a member.
 func TestFormatPipelineShow_RoleMembers(t *testing.T) {
 	out := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
-		`"worker_role":"builder","worker_role_member":"ann","worker_role_others":["bob"],`+
-		`"evaluator":"own","evaluator_role":"checker"}]}`).HookSpecificOutput.AdditionalContext
+		`"worker_role":"builder",`+
+		`"evaluator":"own","evaluator_role":"checker"}],"role_members":{"builder":["ann","bob"],"checker":["cy"]}}`).HookSpecificOutput.AdditionalContext
 	assert.Contains(t, out, "worker_role: builder (ann; also bob)")
 	assert.Contains(t, out, "evaluator_role: checker")
 	assert.NotContains(t, out, "no member")
+	assert.NotContains(t, out, "(cy)")
 }

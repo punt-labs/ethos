@@ -143,7 +143,7 @@ func TestCLI_PipelineRolesSeveralMembers(t *testing.T) {
 	assert.Contains(t, stdout, "worker_role: builder (test-agent; also w2)")
 	stdout, stderr, code = runCLI(t, se, "pipeline", "show", "roled", "--json")
 	require.Equal(t, 0, code, "show: %s", stderr)
-	assert.Contains(t, stdout, `"worker_role_others"`)
+	assert.Contains(t, stdout, `"role_members"`)
 
 	crew("ghost:builder", "djb:checker")
 	_, stderr, code = runCLI(t, se, start...)

@@ -824,7 +824,8 @@ func TestPipelineTool_Roles(t *testing.T) {
 
 	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
 	require.False(t, isErr, text)
-	assert.Contains(t, text, `"worker_role_member": "bwk"`)
+	assert.Contains(t, text, `"role_members"`)
+	assert.Contains(t, text, `"bwk"`)
 
 	args := startArgs(map[string]any{"name": "roled", "dry_run": true, "worker": "mdm"})
 	delete(args, "vars")

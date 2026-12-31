@@ -522,7 +522,7 @@ func runPipelineShow(name string) error {
 	}
 	if len(p.Stages) > 0 {
 		fmt.Println()
-		for i, s := range shown.Stages {
+		for i, s := range p.Stages {
 			fmt.Printf("  %d. %s", i+1, s.Name)
 			if s.Archetype != "" {
 				fmt.Printf(" (%s)", s.Archetype)
@@ -535,13 +535,13 @@ func runPipelineShow(name string) error {
 				fmt.Printf("     worker: %s\n", s.Worker)
 			}
 			if s.WorkerRole != "" {
-				fmt.Printf("     worker_role: %s\n", mission.RoleLine(s.WorkerRole, s.WorkerRoleMember, s.WorkerRoleOthers, binding.Team != nil && s.Worker == ""))
+				fmt.Printf("     worker_role: %s\n", mission.RoleLine(s.WorkerRole, s.Worker, shown.RoleMembers[s.WorkerRole], shown.Team != ""))
 			}
 			if s.Evaluator != "" {
 				fmt.Printf("     evaluator: %s\n", s.Evaluator)
 			}
 			if s.EvaluatorRole != "" {
-				fmt.Printf("     evaluator_role: %s\n", mission.RoleLine(s.EvaluatorRole, s.EvaluatorRoleMember, s.EvaluatorRoleOthers, binding.Team != nil && s.Evaluator == ""))
+				fmt.Printf("     evaluator_role: %s\n", mission.RoleLine(s.EvaluatorRole, s.Evaluator, shown.RoleMembers[s.EvaluatorRole], shown.Team != ""))
 			}
 			if s.InputsFrom != "" {
 				fmt.Printf("     inputs_from: %s\n", s.InputsFrom)
