@@ -88,6 +88,10 @@ file is damaged.
 A run with a failed stage and an open one is `open`. The newest mission is
 the one created last; missions created at the same instant are ordered by ID.
 
+Mission IDs restart every day. A contract under an ID the run names counts
+only when its `pipeline` is this run. Another run's contract gives no state,
+verdict or pull request, and the run's mission is not in this copy.
+
 A mission dispatched into the run without `--replaces` belongs to no stage.
 `status` lists these missions apart. An open one keeps the run from being
 `passed`. An ended one changes nothing.

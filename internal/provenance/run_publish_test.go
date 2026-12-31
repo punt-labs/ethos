@@ -273,3 +273,28 @@ func TestPublicationDoesNotNameWhatHeadHolds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{"m-2026-04-07-099"}}}, receipt.NotCarried)
 }
+
+// A mission of another run under an ID this run names carries nothing for this
+// run, whether HEAD holds it or the publication selects it.
+func TestPublicationDoesNotCountAnotherRunsMission(t *testing.T) {
+	p, base := repositoryTest(t)
+	r := p.Repository
+	const held = "m-2026-04-07-098"
+	writeTest(t, r.Root, runPath, yamlTest(t, mission.Run{ID: "run-1", Pipeline: "build", TemplateHash: "abc", CreatedAt: stamp,
+		Leader: "lead", Stages: []mission.RunStage{{Name: "a", Missions: []string{missionA}},
+			{Name: "b", Missions: []string{missionB}}, {Name: "c", Missions: []string{held}}}}))
+	stored, err := mission.PublicationRun(r.Root, "run-1")
+	require.NoError(t, err)
+	writeTest(t, r.Root, runPath, stored.Data)
+	writeTest(t, r.Root, ".punt-labs/ethos/missions/"+held+"/contract.yaml",
+		[]byte("mission_id: "+held+"\npipeline: run-2\n"))
+	gitTest(t, r, "add", ".punt-labs/ethos/missions")
+	gitTest(t, r, "commit", "-m", "another run's mission")
+	snapshot := selectedTest(t)
+	inRun(t, snapshot)
+	inRunAs(t, snapshot, missionB, "run-2")
+
+	receipt, err := p.Publish(context.Background(), snapshot, base)
+	require.NoError(t, err)
+	assert.Equal(t, []RunMissions{{Run: "run-1", Missions: []string{held, missionB}}}, receipt.NotCarried)
+}

@@ -906,6 +906,7 @@ theRun : RUN \\
 roots : STAGE \pfun \finset_1 MISSIONID \\
 replacedBy : MISSIONID \rel MISSIONID \\
 chain : STAGE \pfun \finset_1 MISSIONID \\
+held : \power MISSIONID \\
 stageState : STAGE \pfun RunState \\
 unreadable, others : \power MISSIONID \\
 stagesState : RunState \\
@@ -914,24 +915,25 @@ runState : RunState
 theRun \neq noRun \\
 replacedBy = \{ d : MISSIONID; r : \dom records |
   r \mapsto d \in replaces \land (records~r).run = theRun \} \\
+held = \{ m : \dom records | (records~m).run = theRun \} \\
 \dom chain = \dom roots \\
 \dom stageState = \dom roots \\
 \forall s : \dom roots @
   chain~s = replacedBy \star \limg roots~s \rimg \\
 \forall s : \dom roots @
   stageState~s = rnPassed \iff
-  chain~s \cap passed \neq \emptyset \land chain~s \cap unreadable = \emptyset \\
+  chain~s \cap held \cap passed \neq \emptyset \land chain~s \cap unreadable = \emptyset \\
 \forall s : \dom roots @
   stageState~s = rnUnknown \iff
   chain~s \cap unreadable \neq \emptyset \lor
-  (chain~s \cap passed = \emptyset \land \lnot chain~s \subseteq \dom records) \\
+  (chain~s \cap held \cap passed = \emptyset \land \lnot chain~s \subseteq held) \\
 \forall s : \dom roots |
-  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records
+  chain~s \cap passed = \emptyset \land chain~s \subseteq held
   \land chain~s \cap unreadable = \emptyset @
   stageState~s = rnOpen \iff
   (\exists m : chain~s @ (records~m).status = stOpen) \\
 \forall s : \dom roots |
-  chain~s \cap passed = \emptyset \land chain~s \subseteq \dom records
+  chain~s \cap passed = \emptyset \land chain~s \subseteq held
   \land chain~s \cap unreadable = \emptyset \land
   (\forall m : chain~s @ (records~m).status \neq stOpen) @
   (stageState~s = rnAbandoned \iff

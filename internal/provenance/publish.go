@@ -465,14 +465,29 @@ func (p Publisher) notCarried(ctx context.Context, head string, snapshot mission
 		unread = bad
 		var absent []string
 		for _, id := range ids {
-			if slices.Contains(snapshot.Missions, id) {
+			// Mission IDs restart every day: a contract under this ID counts
+			// only when it is of this run.
+			path := missionPrefix(id) + "contract.yaml"
+			selected := slices.IndexFunc(snapshot.Records, func(r mission.PublicationRecord) bool { return r.Path == path })
+			var data []byte
+			if selected >= 0 {
+				data = snapshot.Records[selected].Data
+			}
+			of, err := contractRun(data)
+			if err != nil {
+				return nil, nil, fmt.Errorf("reading %s: %w", path, err)
+			}
+			if of == run {
 				continue
 			}
-			held, err := p.Repository.missionPaths(ctx, head, missionPrefix(id)+"contract.yaml")
+			held, err := p.Repository.optionalCommit(ctx, head, path)
 			if err != nil {
 				return nil, nil, fmt.Errorf("reading HEAD %s for mission %s: %w", head, id, err)
 			}
-			if len(held) == 0 {
+			if of, err = contractRun(held.data); err != nil {
+				return nil, nil, fmt.Errorf("reading %s at HEAD %s: %w", path, head, err)
+			}
+			if of != run {
 				absent = append(absent, id)
 			}
 		}
@@ -481,6 +496,15 @@ func (p Publisher) notCarried(ctx context.Context, head string, snapshot mission
 		}
 	}
 	return out, unread, nil
+}
+
+// contractRun returns the pipeline the contract data names, "" for no data.
+func contractRun(data []byte) (string, error) {
+	var c mission.Contract
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return "", err
+	}
+	return c.Pipeline, nil
 }
 
 // pipelines returns the pipeline IDs the contracts among records name, sorted.

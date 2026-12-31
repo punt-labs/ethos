@@ -1143,3 +1143,42 @@ func TestStore_RunStatusReadsOnlySomeResultsFiles(t *testing.T) {
 		})
 	}
 }
+
+// Mission IDs restart every day, so a store can hold another run's mission
+// under an ID this run names. It is not this run's: it gives no state, verdict,
+// pull request or merge commit, and the run's mission is not in this copy.
+func TestStore_RunStatusIgnoresAnotherRunsMission(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	a, _ := startedRun(t, s, RunInput{})
+	removeContract(t, s, a)
+	foreign := runMission(t, s, a.MissionID, "run-2", "")
+	finish(t, s, foreign, VerdictPass, StatusClosed)
+	writeRunFile(t, RepoStatePath(s.repoRoot, "missions.jsonl"), `{"id":"`+a.MissionID+`","pipeline":"run-1"}`+"\n")
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Equal(t, RunUnknown, st.Stages[0].State)
+	assert.Empty(t, st.Stages[0].Verdict)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), "not in this copy: "+a.MissionID)
+}
+
+// The same for the two places that ask whether a mission is here at all.
+func TestStore_RunStatusCountsAnotherRunsMissionAsAbsent(t *testing.T) {
+	const listed, replaced, other = "m-2026-04-07-008", "m-2026-04-07-009", "m-2026-04-07-010"
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	startedRun(t, s, RunInput{})
+	runMission(t, s, listed, "run-2", "")
+	// Dispatched while the replaced mission was here; another run's has its ID now.
+	old := runMission(t, s, replaced, "run-1", "")
+	abandon(t, s, old)
+	runMission(t, s, other, "run-1", replaced)
+	removeContract(t, s, old)
+	runMission(t, s, replaced, "run-2", "")
+	writeRunFile(t, RepoStatePath(s.repoRoot, "missions.jsonl"), `{"id":"`+listed+`","pipeline":"run-1"}`+"\n")
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	problems := strings.Join(st.Problems, "\n")
+	assert.Contains(t, problems, "missions.jsonl lists "+listed+" of this run")
+	assert.Contains(t, problems, "mission "+other+" replaces "+replaced+", which is not in this copy")
+}

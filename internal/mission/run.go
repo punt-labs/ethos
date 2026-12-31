@@ -619,13 +619,23 @@ func sinceStart(ids []string, createdAt string) []string {
 	return since
 }
 
+// of returns the contract of mission id when it is one of run's, else nil.
+// Mission IDs restart every day, so a store can hold another run's mission
+// under an ID this run names; for this run that mission is not in this copy.
+func (scan *missionScan) of(run, id string) *Contract {
+	if c := scan.contracts[id]; c != nil && c.Pipeline == run {
+		return c
+	}
+	return nil
+}
+
 // listedOnly returns the missions of the run that missions.jsonl names and
 // this copy holds no contract of, other than those a stage already names.
 func listedOnly(st *RunStatus, scan *missionScan) []string {
 	var only []string
 	for _, id := range scan.listed[st.ID] {
 		staged := slices.ContainsFunc(st.Stages, func(s StageStatus) bool { return slices.Contains(s.Missions, id) })
-		if !staged && scan.contracts[id] == nil && scan.damaged[id] == nil && !slices.Contains(only, id) {
+		if !staged && scan.of(st.ID, id) == nil && scan.damaged[id] == nil && !slices.Contains(only, id) {
 			only = append(only, id)
 		}
 	}
@@ -758,7 +768,7 @@ func (s *Store) addOthers(st *RunStatus, scan *missionScan) error {
 					"mission %s ended without a result for round %d; its results file may be missing", id, c.CurrentRound))
 			}
 		}
-		if c.Replaces != "" && scan.contracts[c.Replaces] == nil {
+		if c.Replaces != "" && scan.of(st.ID, c.Replaces) == nil {
 			st.Problems = append(st.Problems, fmt.Sprintf(
 				"mission %s replaces %s, which is not in this copy, so its stage is not known", id, c.Replaces))
 		}
@@ -799,7 +809,7 @@ func (s *Store) stageStatus(run string, stage RunStage, scan *missionScan) (Stag
 	// of an earlier mission can be newer than one deeper in the chain. A
 	// mission not in this copy has no creation time and sorts first.
 	created := func(id string) string {
-		if c := scan.contracts[id]; c != nil {
+		if c := scan.of(run, id); c != nil {
 			return c.CreatedAt
 		}
 		return ""
@@ -815,7 +825,7 @@ func (s *Store) stageStatus(run string, stage RunStage, scan *missionScan) (Stag
 		if err := scan.damaged[id]; err != nil {
 			return out, nil, fmt.Errorf("loading mission %s: %w", id, err)
 		}
-		c := scan.contracts[id]
+		c := scan.of(run, id)
 		if c == nil {
 			missing = append(missing, id)
 			continue
