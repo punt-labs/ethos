@@ -930,3 +930,34 @@ func RunMissionIDs(repoRoot, run string) (ids, unread []string, err error) {
 	}
 	return slices.Sorted(maps.Keys(found)), unread, nil
 }
+
+// RunMissions returns the missions of run that this store holds, split into
+// those that have ended and those still open: the stages' own, replacements and
+// missions dispatched into the run. A run with no mission is an error, and so
+// is one with a mission file that cannot be read.
+func (s *Store) RunMissions(run string) (ended, open []string, err error) {
+	if !PipelineIDValid(run) {
+		return nil, nil, fmt.Errorf("run id %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", run)
+	}
+	scan, err := s.scanMissions()
+	if err != nil {
+		return nil, nil, fmt.Errorf("run %q: %w", run, err)
+	}
+	if len(scan.unread) > 0 {
+		return nil, nil, fmt.Errorf("run %q: these mission files cannot be read and may be its missions: %s",
+			run, strings.Join(scan.unread, ", "))
+	}
+	for _, id := range scan.ids {
+		switch c := scan.contracts[id]; {
+		case c.Pipeline != run:
+		case c.Status == StatusOpen:
+			open = append(open, id)
+		default:
+			ended = append(ended, id)
+		}
+	}
+	if len(ended) == 0 && len(open) == 0 {
+		return nil, nil, fmt.Errorf("no run %q: no mission here belongs to it", run)
+	}
+	return ended, open, nil
+}

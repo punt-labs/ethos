@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -449,7 +450,8 @@ func (p Publisher) withRunRecords(ctx context.Context, head string, records []mi
 
 // runRecord returns the record of run id: the shared store's, or the one head
 // holds when the store has none, as on a branch that brought the record with
-// it. Two that differ are refused. The error matches fs.ErrNotExist when
+// it. Two that differ are refused, unless HEAD's is an earlier state of the
+// store's, as it is after an earlier publication of the run. The error matches fs.ErrNotExist when
 // neither has one.
 func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.PublicationRecord, error) {
 	var none mission.PublicationRecord
@@ -473,7 +475,7 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 		if err != nil {
 			return none, fmt.Errorf("run %q: %w", id, err)
 		}
-		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) {
+		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) && !earlierRun(id, held.data, stored.Data) {
 			return none, fmt.Errorf("run %q: its record in %s differs from the one HEAD holds at %s; make them the same and publish again", id, storeRoot, path)
 		}
 		return stored, nil
@@ -482,6 +484,21 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 		return none, fmt.Errorf("reading %s at HEAD %s: %w", path, head, err)
 	}
 	return mission.PublicationRecord{Path: path, Data: held.data}, nil
+}
+
+// earlierRun reports whether the record held is the one now stored as it was
+// before a git stage wrote to it: the two differ only in the branch.
+func earlierRun(id string, held, stored []byte) bool {
+	was, err := mission.DecodeRun(id, held)
+	if err != nil {
+		return false
+	}
+	now, err := mission.DecodeRun(id, stored)
+	if err != nil || now.Branch == "" {
+		return false
+	}
+	was.Branch = now.Branch
+	return reflect.DeepEqual(was, now)
 }
 
 // notCarried names, for each run of the selected missions, those of its
