@@ -154,6 +154,11 @@ func TestClosePRStage(t *testing.T) {
 	answers := func(rows string) func(*stageFixture) {
 		return func(f *stageFixture) { onBranch(f); f.answer(rows) }
 	}
+	gitlab := func(url, rows string) func(*stageFixture) {
+		return func(f *stageFixture) { onBranch(f); f.host("glab", url, "echo '"+rows+"'") }
+	}
+	const gitlabFork = `[{"iid":7,"state":"opened","source_project_id":2,"target_project_id":1,` +
+		`"web_url":"https://gitlab.example.com/o/r/-/merge_requests/7"}]`
 	for name, tc := range map[string]struct {
 		setup           func(*stageFixture)
 		refusal, warned string
@@ -168,6 +173,18 @@ func TestClosePRStage(t *testing.T) {
 		"no number":     {setup: answers(`[{}]`), warned: "with no number"},
 		"unknown state": {setup: answers(`[{"number":7,"state":"x"}]`), warned: `with the state "x"`},
 		"no merge time": {setup: answers(`[{"number":7,"state":"MERGED"}]`), warned: "no time it merged"},
+		"own fork": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.host("gh", "https://github.com/Me/r.git", `echo '[{"number":7,"state":"OPEN","isCrossRepository":true,`+
+				`"headRepositoryOwner":{"login":"me"}}]'`)
+		}, pr: 7},
+		"stranger's fork": {setup: answers(`[{"number":7,"state":"OPEN","isCrossRepository":true,` +
+			`"headRepositoryOwner":{"login":"them"}}]`), refusal: "no pull request is open or merged"},
+		"glab own fork": {setup: gitlab("git@gitlab.example.com:me/r.git", gitlabFork), pr: 7},
+		"glab stranger's fork": {setup: gitlab("git@gitlab.example.com:o/r.git", gitlabFork),
+			refusal: "no pull request is open or merged"},
+		"glab fork with no project": {setup: gitlab("git@gitlab.example.com:o/r.git",
+			`[{"iid":7,"state":"opened","source_project_id":2,"target_project_id":1}]`), warned: "no web_url"},
 		"glab": {setup: func(f *stageFixture) {
 			onBranch(f)
 			f.host("glab", "git@gitlab.example.com:o/r.git", `echo '[{"iid":7,"state":"opened"}]'`)

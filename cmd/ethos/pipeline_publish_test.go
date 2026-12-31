@@ -601,7 +601,7 @@ func TestGitStagePR_IgnoresOtherPullRequests(t *testing.T) {
 		"gh merged before the run":   {"gh", "https://github.com/o/r.git", `[{"number":3,"state":"MERGED","mergedAt":"2000-01-01T00:00:00Z"}]`},
 		"gh from a fork":             {"gh", "https://github.com/o/r.git", `[{"number":3,"state":"OPEN","isCrossRepository":true}]`},
 		"glab merged before the run": {"glab", "git@gitlab.example.com:o/r.git", `[{"iid":3,"state":"merged","merged_at":"2000-01-01T00:00:00.000Z"}]`},
-		"glab from a fork":           {"glab", "git@gitlab.example.com:o/r.git", `[{"iid":3,"state":"opened","source_project_id":2,"target_project_id":1}]`},
+		"glab from a fork":           {"glab", "git@gitlab.example.com:o/r.git", `[{"iid":3,"state":"opened","source_project_id":2,"target_project_id":1,"web_url":"https://gitlab.example.com/o/r/-/merge_requests/3"}]`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stages := toPRStage(t)
@@ -610,7 +610,7 @@ func TestGitStagePR_IgnoresOtherPullRequests(t *testing.T) {
 			if tc.cli == "gh" {
 				data, err := os.ReadFile(calls)
 				require.NoError(t, err)
-				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository")
+				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository,headRepositoryOwner")
 			}
 		})
 	}

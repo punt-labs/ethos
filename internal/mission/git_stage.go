@@ -574,8 +574,9 @@ type pullRequest struct {
 	state  string
 }
 
-// host is the hosting CLI of the repository.
-type host struct{ name, path, dir string }
+// host is the hosting CLI of the repository. project is the path of the origin
+// remote, such as "owner/repo".
+type host struct{ name, path, dir, project string }
 
 // repositoryHost returns the CLI for the origin remote. With none to ask, why
 // says so.
@@ -591,7 +592,8 @@ func (s *Store) repositoryHost() (h *host, why string, err error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("reading the origin remote: %w", gitFailure(err))
 	}
-	name := hostCLIName(strings.TrimSpace(string(out)))
+	remote := strings.TrimSpace(string(out))
+	name := hostCLIName(remote)
 	if name == "" {
 		return nil, "the origin remote is not on a hosting service", nil
 	}
@@ -599,7 +601,8 @@ func (s *Store) repositoryHost() (h *host, why string, err error) {
 	if err != nil {
 		return nil, whyNoCLI(name, err), nil
 	}
-	return &host{name: name, path: path, dir: s.checkoutRoot}, "", nil
+	_, project := splitRemote(remote)
+	return &host{name: name, path: path, dir: s.checkoutRoot, project: project}, "", nil
 }
 
 // whyNoCLI says why the CLI name cannot be used, after LookPath failed with
@@ -620,26 +623,34 @@ func whyNoCLI(name string, err error) string {
 // hostCLIName is the CLI for a remote URL: "" for a path on this machine, gh
 // for GitHub, else glab.
 func hostCLIName(remote string) string {
-	var hostname, path string
-	if u, err := url.Parse(remote); err == nil && strings.Contains(remote, "://") {
-		hostname, path = u.Hostname(), u.Path
-	} else if at, rest, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) && len(at) > 1 {
-		hostname, path = at[strings.LastIndex(at, "@")+1:], rest
-	}
+	hostname, path := splitRemote(remote)
 	switch {
 	case hostname == "":
 		return ""
-	case strings.Contains(hostname, "github"), strings.HasPrefix(strings.TrimPrefix(path, "/"), "github/"):
+	case strings.Contains(hostname, "github"), strings.HasPrefix(path, "github/"):
 		return "gh"
 	}
 	return "glab"
 }
 
-// pullRequests returns the pull requests from branch of this repository that
-// are not already merged at since. A fork's branch of the same name is not the
-// run's, and a pull request merged before the run started is an earlier one.
+// splitRemote returns the host and the project path of a remote URL, both ""
+// for a path on this machine.
+func splitRemote(remote string) (hostname, path string) {
+	if u, err := url.Parse(remote); err == nil && strings.Contains(remote, "://") {
+		hostname, path = u.Hostname(), u.Path
+	} else if at, rest, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) && len(at) > 1 {
+		hostname, path = at[strings.LastIndex(at, "@")+1:], rest
+	}
+	return hostname, strings.TrimSuffix(strings.Trim(path, "/"), ".git")
+}
+
+// pullRequests returns the pull requests from branch that are not a stranger's
+// and not already merged at since. A branch of the same name in someone else's
+// fork is not the run's, and a pull request merged before the run started is an
+// earlier one.
 func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, error) {
-	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json", "number,state,mergedAt,isCrossRepository"}
+	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json",
+		"number,state,mergedAt,isCrossRepository,headRepositoryOwner"}
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
@@ -660,23 +671,28 @@ func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, erro
 		}
 		return nil, err
 	}
-	return readPullRequests(h.name, out, since)
+	return h.readPullRequests(out, since)
 }
 
 // readPullRequests reads what gh or glab listed. An answer that is not a list
 // of pull requests is an error: it must not read as "none".
-func readPullRequests(name string, out []byte, since time.Time) ([]pullRequest, error) {
+func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, error) {
+	name := h.name
 	var rows []struct {
 		State string `json:"state"`
 		// gh
 		Number   int    `json:"number"`
 		MergedAt string `json:"mergedAt"`
 		Fork     bool   `json:"isCrossRepository"`
+		Owner    struct {
+			Login string `json:"login"`
+		} `json:"headRepositoryOwner"`
 		// glab, which answers with the fields of GitLab's REST API
 		IID           int    `json:"iid"`
 		GitLabMerged  string `json:"merged_at"`
 		SourceProject int    `json:"source_project_id"`
 		TargetProject int    `json:"target_project_id"`
+		WebURL        string `json:"web_url"`
 	}
 	if err := json.Unmarshal(out, &rows); err != nil {
 		return nil, fmt.Errorf("reading what %s answered: %w", name, err)
@@ -700,8 +716,17 @@ func readPullRequests(name string, out []byte, since time.Time) ([]pullRequest, 
 		default:
 			return nil, fmt.Errorf("%s answered pull request #%d with the state %q", name, pr.number, r.State)
 		}
-		if r.Fork || r.SourceProject != r.TargetProject {
+		if r.Fork && !strings.EqualFold(r.Owner.Login, h.owner()) {
 			continue
+		}
+		if r.SourceProject != r.TargetProject {
+			target, err := h.isOrigin(r.WebURL)
+			if err != nil {
+				return nil, fmt.Errorf("%s answered pull request #%d from a fork with %w", name, pr.number, err)
+			}
+			if target {
+				continue
+			}
 		}
 		if pr.state == prMerged {
 			merged, err := time.Parse(time.RFC3339, cmp.Or(r.MergedAt, r.GitLabMerged))
@@ -715,6 +740,28 @@ func readPullRequests(name string, out []byte, since time.Time) ([]pullRequest, 
 		prs = append(prs, pr)
 	}
 	return prs, nil
+}
+
+// owner is the account that holds origin.
+func (h *host) owner() string {
+	parts := strings.Split(h.project, "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[len(parts)-2]
+}
+
+// isOrigin reports whether the merge request at webURL belongs to origin's
+// project. When it does not, origin is the fork the request comes from. Either
+// path may carry a prefix the other lacks, as behind a gateway.
+func (h *host) isOrigin(webURL string) (bool, error) {
+	_, path := splitRemote(webURL)
+	project, _, ok := strings.Cut(path, "/-/")
+	if !ok {
+		return false, fmt.Errorf("no web_url that names a project: %q", webURL)
+	}
+	a, b := "/"+strings.ToLower(h.project), "/"+strings.ToLower(project)
+	return strings.HasSuffix(a, b) || strings.HasSuffix(b, a), nil
 }
 
 // choosePullRequest returns the pull request numbered recorded, else the newest
