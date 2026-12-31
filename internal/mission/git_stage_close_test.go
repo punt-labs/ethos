@@ -1,0 +1,355 @@
+//go:build !windows
+
+package mission
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/ethos/v4/internal/testhelpers"
+)
+
+// stageFixture is a repository on main and a store with one run, "gs-1", of
+// the stages open, pr and land.
+type stageFixture struct {
+	t     *testing.T
+	s     *Store
+	repo  string
+	stage map[string]string
+}
+
+func newStageFixture(t *testing.T) *stageFixture {
+	t.Helper()
+	f := &stageFixture{t: t, repo: t.TempDir(), stage: map[string]string{}}
+	f.git("init", "-q", "-b", "main")
+	f.git("config", "user.name", "Fixture")
+	f.git("config", "user.email", "fixture@example.invalid")
+	f.commit("base")
+	f.s = testStore(t).WithCheckoutRoot(f.repo)
+	run := &Run{ID: "gs-1", Pipeline: "gs", TemplateHash: "h", CreatedAt: "2026-01-01T00:00:00Z", Leader: "claude"}
+	for i, name := range []string{"open", "pr", "land"} {
+		c := f.mission("m-2026-01-01-00" + string(rune('1'+i)))
+		f.stage[name] = c.MissionID
+		run.Stages = append(run.Stages, RunStage{Name: name, Missions: []string{c.MissionID}})
+	}
+	require.NoError(t, f.s.writeRun(run))
+	return f
+}
+
+// mission creates a git mission of the run with a passing result.
+func (f *stageFixture) mission(id string) *Contract {
+	f.t.Helper()
+	c := newContract(id)
+	c.Type, c.Pipeline = gitStageType, "gs-1"
+	c.WriteSet = []string{id + ".txt"}
+	require.NoError(f.t, f.s.Create(c))
+	result := validResult()
+	result.Mission, result.FilesChanged = c.MissionID, []FileChange{{Path: c.WriteSet[0]}}
+	require.NoError(f.t, f.s.AppendResult(c.MissionID, &result))
+	return c
+}
+
+func (f *stageFixture) git(args ...string) string {
+	f.t.Helper()
+	out, err := testhelpers.GitCommand(append([]string{"-C", f.repo}, args...)...).CombinedOutput()
+	require.NoError(f.t, err, "git %v: %s", args, out)
+	return strings.TrimSpace(string(out))
+}
+
+func (f *stageFixture) commit(message string) string {
+	f.t.Helper()
+	f.git("commit", "-q", "--allow-empty", "-m", message)
+	return f.git("rev-parse", "HEAD")
+}
+
+// host gives the repository an origin at url and makes the script body the
+// only hosting CLI called name.
+func (f *stageFixture) host(name, url, body string) {
+	f.t.Helper()
+	f.git("remote", "add", "origin", url)
+	dir := f.t.TempDir()
+	require.NoError(f.t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o700))
+	f.t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func (f *stageFixture) answer(rows string) {
+	f.host("gh", "https://github.com/o/r.git", "echo '"+rows+"'")
+}
+
+// close closes the stage's mission with a pass and returns what it warned.
+func (f *stageFixture) close(stage string) (string, error) {
+	f.t.Helper()
+	_, out, err := f.s.CloseWithOutcome(f.stage[stage], StatusClosed)
+	return strings.Join(out.Warnings, "\n"), err
+}
+
+func (f *stageFixture) run() *Run {
+	f.t.Helper()
+	r, err := f.s.LoadRun("gs-1")
+	require.NoError(f.t, err)
+	return r
+}
+
+func verifierReturns(t *testing.T, err error) {
+	t.Helper()
+	was := commitVerifier
+	SetCommitVerifier(func(context.Context, string, string) error { return err })
+	t.Cleanup(func() { commitVerifier = was })
+}
+
+// wantClose checks a close's refusal, or that it passed, and what it warned.
+func wantClose(t *testing.T, f *stageFixture, stage, refusal, warned string) {
+	t.Helper()
+	said, err := f.close(stage)
+	if refusal == "" {
+		require.NoError(t, err)
+	} else {
+		require.ErrorContains(t, err, refusal)
+	}
+	assert.Contains(t, said, warned)
+}
+
+func TestCloseOpenStage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		setup           func(*stageFixture)
+		refusal, warned string
+		branch          string
+	}{
+		"default branch": {setup: func(*stageFixture) {}, refusal: "the default branch"},
+		"detached": {setup: func(f *stageFixture) { f.git("switch", "-q", "--detach") },
+			refusal: "no branch is checked out"},
+		"a branch": {setup: func(f *stageFixture) { f.git("switch", "-q", "-c", "feat/x") },
+			warned: "recorded branch feat/x", branch: "feat/x"},
+		"origin/HEAD": {setup: func(f *stageFixture) {
+			f.git("switch", "-q", "-c", "feat/x")
+			f.git("update-ref", "refs/remotes/origin/trunk", "HEAD")
+			f.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+		}, warned: "recorded branch feat/x", branch: "feat/x"},
+		"no default branch": {setup: func(f *stageFixture) {
+			f.git("switch", "-q", "-c", "feat/x")
+			f.git("branch", "-q", "-D", "main")
+		}, warned: "cannot tell which branch", branch: "feat/x"},
+		"no repository": {setup: func(f *stageFixture) { f.s.checkoutRoot = "" }, warned: "not in a git repository"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			tc.setup(f)
+			wantClose(t, f, "open", tc.refusal, tc.warned)
+			assert.Equal(t, tc.branch, f.run().Branch)
+		})
+	}
+}
+
+func TestClosePRStage(t *testing.T) {
+	onBranch := func(f *stageFixture) { f.git("switch", "-q", "-c", "feat/x") }
+	answers := func(rows string) func(*stageFixture) {
+		return func(f *stageFixture) { onBranch(f); f.answer(rows) }
+	}
+	for name, tc := range map[string]struct {
+		setup           func(*stageFixture)
+		refusal, warned string
+		pr              int
+	}{
+		"open":   {setup: answers(`[{"number":7,"state":"OPEN"}]`), pr: 7},
+		"merged": {setup: answers(`[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z"}]`), pr: 7},
+		"earlier and fork": {setup: answers(`[{"number":3,"state":"MERGED","mergedAt":"2000-01-01T00:00:00Z"},` +
+			`{"number":4,"state":"OPEN","isCrossRepository":true}]`), refusal: "no pull request is open or merged"},
+		"null":          {setup: answers(`null`), warned: "answered no list"},
+		"not JSON":      {setup: answers(`<html>`), warned: "reading what gh answered"},
+		"no number":     {setup: answers(`[{}]`), warned: "with no number"},
+		"unknown state": {setup: answers(`[{"number":7,"state":"x"}]`), warned: `with the state "x"`},
+		"no merge time": {setup: answers(`[{"number":7,"state":"MERGED"}]`), warned: "no time it merged"},
+		"glab": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.host("glab", "git@gitlab.example.com:o/r.git", `echo '[{"iid":7,"state":"opened"}]'`)
+		}, pr: 7},
+		"glab closed": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.host("glab", "git@gitlab.example.com:o/r.git", `echo '[{"iid":7,"state":"closed"}]'`)
+		}, refusal: "glab mr create --source-branch feat/x"},
+		"CLI fails": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.host("gh", "https://github.com/o/r.git", "echo 'no credentials' >&2; exit 1")
+		}, warned: "no credentials"},
+		"CLI hangs": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.host("gh", "https://github.com/o/r.git", "exec sleep 60")
+			prev := SetHostTimeout(200 * time.Millisecond)
+			f.t.Cleanup(func() { SetHostTimeout(prev) })
+		}, warned: "gh did not answer within 200ms"},
+		"no remote": {setup: onBranch, warned: "there is no origin remote"},
+		"local remote": {setup: func(f *stageFixture) {
+			onBranch(f)
+			f.git("remote", "add", "origin", "/srv/git/r.git")
+		}, warned: "not on a hosting service"},
+		"no repository": {setup: func(f *stageFixture) { f.s.checkoutRoot = "" }, warned: "not in a git repository"},
+		"no branch":     {setup: func(f *stageFixture) { f.answer(`[]`) }, refusal: "the run has no branch recorded"},
+		"checked-out branch": {setup: func(f *stageFixture) {
+			r := f.run()
+			r.Branch = "feat/left"
+			require.NoError(f.t, f.s.writeRun(r))
+			onBranch(f)
+			f.host("gh", "https://github.com/o/r.git",
+				`case "$*" in *feat/x*) echo '[{"number":9,"state":"OPEN"}]';; *) echo '[]';; esac`)
+		}, warned: "took and recorded feat/x", pr: 9},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			tc.setup(f)
+			wantClose(t, f, "pr", tc.refusal, tc.warned)
+			assert.Equal(t, tc.pr, f.run().PullRequest)
+		})
+	}
+}
+
+func TestCloseLandStage(t *testing.T) {
+	const manifest = EthosRepoStateRoot + "/provenance/m.yaml"
+	// publishes puts a manifest on main listing the missions, in the commit it
+	// returns.
+	publishes := func(f *stageFixture, message string, missions ...string) string {
+		path := filepath.Join(f.repo, manifest)
+		require.NoError(f.t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(f.t, os.WriteFile(path, []byte("missions: ["+strings.Join(missions, ", ")+"]\n"), 0o600))
+		require.NoError(f.t, os.WriteFile(filepath.Join(f.repo, "source.txt"), []byte(message), 0o600))
+		f.git("add", manifest, "source.txt")
+		return f.commit(message + "\n\nEthos-Provenance: " + manifest)
+	}
+	recordBranch := func(f *stageFixture) {
+		r := f.run()
+		r.Branch = "feat/x"
+		require.NoError(f.t, f.s.writeRun(r))
+	}
+	hosted := func(rows string) func(*stageFixture) {
+		return func(f *stageFixture) { recordBranch(f); f.answer(rows) }
+	}
+	const openPR = `[{"number":7,"state":"OPEN"}]`
+	for name, tc := range map[string]struct {
+		publishes       bool
+		setup           func(*stageFixture)
+		verify          error
+		refusal, warned string
+	}{
+		"landed": {publishes: true, setup: func(f *stageFixture) { publishes(f, "land", f.stage["open"]) }},
+		"landed by a merge": {publishes: true, setup: func(f *stageFixture) {
+			f.git("switch", "-q", "-c", "feat/x")
+			publishes(f, "land", f.stage["open"])
+			f.git("switch", "-q", "main")
+			f.git("merge", "-q", "--no-ff", "-m", "merge", "feat/x")
+		}},
+		"bad manifest": {publishes: true, verify: errors.New("altered"),
+			setup:   func(f *stageFixture) { publishes(f, "land", f.stage["open"]) },
+			refusal: "carries no verified provenance manifest: altered"},
+		"nothing landed": {publishes: true, setup: func(*stageFixture) {}, refusal: "no commit on main brought"},
+		"nothing fetched": {publishes: true, setup: func(f *stageFixture) {
+			f.git("update-ref", "refs/remotes/origin/main", "HEAD")
+		}, refusal: "git fetch origin"},
+		"unmerged":      {publishes: true, setup: hosted(openPR), refusal: "pull request #7 is not merged"},
+		"merged unseen": {publishes: true, setup: hosted(`[]`), refusal: "no commit on main brought"},
+		"no host":       {publishes: true, setup: recordBranch, refusal: "no commit", warned: "there is no origin remote"},
+		"shallow": {publishes: true, setup: func(f *stageFixture) {
+			require.NoError(f.t, os.WriteFile(filepath.Join(f.repo, ".git", "shallow"),
+				[]byte(f.git("rev-parse", "HEAD")+"\n"), 0o600))
+		}, warned: "this repository is shallow"},
+		"never publishes, landed": {setup: func(f *stageFixture) { f.commit("land\n\nMission: " + f.stage["open"]) },
+			warned: "provenance is not checked"},
+		"never publishes, no host": {setup: recordBranch, warned: "the merge is not checked"},
+		"never publishes, no branch": {setup: func(f *stageFixture) { f.answer(`[]`) },
+			warned: "no branch of its own"},
+		"never publishes, merged":       {setup: hosted(`[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z"}]`)},
+		"never publishes, open":         {setup: hosted(openPR), refusal: "gh pr merge 7 --squash"},
+		"never publishes, none":         {setup: hosted(`[]`), refusal: "no pull request for branch feat/x is merged"},
+		"never publishes, failing host": {setup: hosted(`null`), warned: "gh could not answer"},
+		"no default branch": {setup: func(f *stageFixture) {
+			f.git("switch", "-q", "-c", "feat/x")
+			f.git("branch", "-q", "-D", "main")
+		}, warned: "the merge is not checked"},
+		"no repository": {setup: func(f *stageFixture) { f.s.checkoutRoot = "" }, warned: "not in a git repository"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			verifierReturns(t, tc.verify)
+			// A repository that publishes holds a manifest from before.
+			if tc.publishes {
+				publishes(f, "earlier", "m-2000-01-01-001")
+			}
+			tc.setup(f)
+			wantClose(t, f, "land", tc.refusal, tc.warned)
+		})
+	}
+}
+
+// A damaged record blocks only the missions it names, and a mission with no
+// record says so.
+func TestCloseStageWithoutAUsableRecord(t *testing.T) {
+	record := func(f *stageFixture) string { return filepath.Join(f.s.runsDir(), "gs-1.yaml") }
+	t.Run("damaged", func(t *testing.T) {
+		f := newStageFixture(t)
+		f.stage["extra"] = f.mission("m-2026-01-01-009").MissionID
+		require.NoError(t, os.WriteFile(record(f), []byte("x: [\n"+f.stage["open"]+"\n"), 0o600))
+		wantClose(t, f, "open", `decoding run "gs-1"`, "")
+		wantClose(t, f, "extra", "", "cannot be decoded")
+	})
+	t.Run("missing", func(t *testing.T) {
+		f := newStageFixture(t)
+		require.NoError(t, os.Remove(record(f)))
+		wantClose(t, f, "open", "", `run "gs-1" has no record here`)
+	})
+}
+
+// Damaged missions older than the run are not taken for its own.
+func TestRunMissionsSkipsOlderDamage(t *testing.T) {
+	f := newStageFixture(t)
+	damage := func(id string) {
+		path, err := f.s.contractPath(id)
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte("x: [\n"), 0o600))
+	}
+	damage("m-2000-01-01-001")
+	_, open, err := f.s.RunMissions("gs-1")
+	require.NoError(t, err)
+	assert.Len(t, open, 3)
+	damage("m-2999-01-01-001")
+	_, _, err = f.s.RunMissions("gs-1")
+	require.ErrorContains(t, err, "m-2999-01-01-001")
+	assert.NotContains(t, err.Error(), "m-2000-01-01-001")
+}
+
+func TestWhyNoCLI(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	_, err := exec.LookPath("gh")
+	assert.Equal(t, "gh is not installed", whyNoCLI("gh", err))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "gh"), nil, 0o600))
+	assert.Contains(t, whyNoCLI("gh", err), "cannot be run")
+}
+
+// undo puts back what a close wrote on the record.
+func TestRecordStageUndo(t *testing.T) {
+	f := newStageFixture(t)
+	undo, err := f.s.recordStage(&stageCheck{run: "gs-1", branch: "feat/x", pr: 7}, &MutationOutcome{})
+	require.NoError(t, err)
+	assert.Equal(t, "feat/x", f.run().Branch)
+	require.NoError(t, undo())
+	assert.Equal(t, []any{"", 0, 0}, []any{f.run().Branch, f.run().PullRequest, f.run().Revision})
+
+	undo, err = f.s.recordStage(&stageCheck{run: "gs-1", pr: 7}, &MutationOutcome{})
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filepath.Join(f.s.runsDir(), "gs-1.yaml")))
+	require.ErrorContains(t, undo(), "keeps what this close wrote")
+}
+
+func TestHostCommands(t *testing.T) {
+	gl := &host{name: "glab"}
+	assert.Equal(t, "glab mr create --source-branch feat/x", gl.createCommand("feat/x"))
+	assert.Contains(t, gl.notMerged(7).Error(), "glab mr merge 7 --squash")
+}
