@@ -125,10 +125,11 @@ func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err
 	}
 }
 
-// stageOf returns the name of the stage of r that lists mission id.
+// stageOf returns the name of the stage of r that lists mission id, or has
+// reserved it: a stopped call of next leaves the ID only in creating.
 func (r *Run) stageOf(id string) (string, bool) {
 	for _, st := range r.Stages {
-		if slices.Contains(st.Missions, id) {
+		if slices.Contains(st.Missions, id) || id != "" && st.Creating == id {
 			return st.Name, true
 		}
 	}
