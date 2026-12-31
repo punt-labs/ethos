@@ -124,7 +124,10 @@ for a bug whose cause is unknown. Both need `--ticket PL-<n>`. Two specialists p
 The team gives `implement` and `fix` to `bwk`, evaluated by `rsc`. The "Go
 internals" and "Bundle layout" rows need no stage flags. The "Cryptographic
 primitives" and "Persona-animation" rows need `--stage-evaluator` for both
-stages. Every other row needs `--stage-worker` and `--stage-evaluator` for both.
+stages. The rows that name `claude` need no stage flags either: ethos refuses
+the leader as the worker of `implement` and `fix`, so the team's members do
+those stages. Every other row needs `--stage-worker` and `--stage-evaluator`
+for both.
 
 **Never solo-design in plan mode.** Start a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
 
