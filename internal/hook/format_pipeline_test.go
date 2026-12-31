@@ -190,3 +190,14 @@ func TestFormatPipelineStatus_EscapesControlCharacters(t *testing.T) {
 	assert.Contains(t, ctx, `ticket: "a\nstate: passed"`)
 	assert.Contains(t, ctx, `var: note="line1\nState: passed"`)
 }
+
+func TestFormatPipelineStart_DryRunShowsContracts(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"ship-1","dry_run":true,"missions":[
+		{"stage":"build","id":"m-placeholder-001","type":"implement","depends_on":[],
+		 "worker":"bwk","evaluator":"djb","write_set":["a.go"],"success_criteria":["builds"],
+		 "context":"line one\nline two","ticket":"PL-7","budget_minutes":30}]}`)
+	ctx := r.HookSpecificOutput.AdditionalContext
+	assert.Regexp(t, `build\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)`, ctx)
+	assert.Contains(t, ctx, "build (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n"+
+		"  write set:\n    - a.go\n  success criteria:\n    - builds\n  context:\n    line one\n    line two\n")
+}

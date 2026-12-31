@@ -698,3 +698,30 @@ func TestPipelineTool_RepoOnlyDoesNotReadTheMachineStore(t *testing.T) {
 	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
 	assert.True(t, isErr, "a machine template is shown: %s", text)
 }
+
+func TestPipelineTool_StartDryRunCarriesContracts(t *testing.T) {
+	_, c := pipelineFixture(t)
+
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{
+		"dry_run": true, "ticket": "PL-7", "budget_minutes": 30, "context": "Shared rules.",
+	}))
+	require.False(t, isErr, text)
+
+	var got struct {
+		Missions []map[string]any `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Missions, 2)
+	m := got.Missions[0]
+	assert.Equal(t, "bwk", m["worker"])
+	assert.Equal(t, "djb", m["evaluator"])
+	assert.Equal(t, []any{"pkg/widget/build.go"}, m["write_set"])
+	assert.Equal(t, []any{"builds"}, m["success_criteria"])
+	assert.Equal(t, "Shared rules.", m["context"])
+	assert.Equal(t, "PL-7", m["ticket"])
+	assert.EqualValues(t, 30, m["budget_minutes"])
+
+	_, ctx := formatWire(t, "pipeline", "start", text)
+	assert.Regexp(t, `build\s+m-placeholder-001\s+implement\s+bwk\s+djb`, ctx)
+	assert.Contains(t, ctx, "- pkg/widget/build.go")
+}

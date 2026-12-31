@@ -1350,3 +1350,56 @@ func TestPipelineHandler_RefusedStartNamesNoMission(t *testing.T) {
 	assert.NotContains(t, err.Error(), "placeholder")
 	assert.NotContains(t, err.Error(), "stopped part way")
 }
+
+// runQuickDryRun dry-runs quickPipeline with every per-stage field set.
+func runQuickDryRun(t *testing.T, extra ...string) string {
+	t.Helper()
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	home := pipelineTestEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	env := append(os.Environ(), "HOME="+home)
+	args := append([]string{"pipeline", "start", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--ticket", "PL-7", "--budget-minutes", "30",
+		"--context", "Shared rules.", "--dry-run"}, extra...)
+	stdout, stderr, code := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, args...)
+	require.Equal(t, 0, code, stderr)
+	return stdout
+}
+
+func TestPipelineCLI_StartDryRunShowsContracts(t *testing.T) {
+	out := runQuickDryRun(t)
+
+	assert.Regexp(t, `(?m)^STAGE\s+MISSION_ID\s+TYPE\s+WORKER\s+EVALUATOR\s+DEPENDS_ON$`, out)
+	assert.Regexp(t, `(?m)^implement\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)$`, out)
+	assert.Regexp(t, `(?m)^review\s+m-placeholder-002\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
+	for _, want := range []string{
+		"implement (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n" +
+			"  write set:\n    - internal/foo/\n  success criteria:\n    - make check passes\n" +
+			"  context:\n    Implement in internal/foo/\n\n    Shared rules.\n",
+		"review (m-placeholder-002)\n",
+		"    - findings reported\n",
+	} {
+		assert.Contains(t, out, want)
+	}
+}
+
+func TestPipelineCLI_StartDryRunJSONCarriesContracts(t *testing.T) {
+	out := runQuickDryRun(t, "--json")
+
+	var got struct {
+		Missions []map[string]any `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	require.Len(t, got.Missions, 2)
+	m := got.Missions[0]
+	assert.Equal(t, "bwk", m["worker"])
+	assert.Equal(t, "djb", m["evaluator"])
+	assert.Equal(t, []any{"internal/foo/"}, m["write_set"])
+	assert.Equal(t, []any{"make check passes"}, m["success_criteria"])
+	assert.Equal(t, "Implement in internal/foo/\n\nShared rules.", m["context"])
+	assert.Equal(t, "PL-7", m["ticket"])
+	assert.EqualValues(t, 30, m["budget_minutes"])
+}

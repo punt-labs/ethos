@@ -402,7 +402,8 @@ func parseStageFlags(flag string, values []string) (map[string]string, error) {
 	return out, nil
 }
 
-// printStartResult outputs the table or JSON for start.
+// printStartResult outputs the table or JSON for start. A dry run also prints
+// each stage's worker and evaluator in the table and its contract under it.
 // stages provides the stage names from the pipeline template.
 func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dryRun bool) error {
 	if len(contracts) == 0 {
@@ -410,65 +411,41 @@ func printStartResult(stages []mission.Stage, contracts []*mission.Contract, dry
 		return nil
 	}
 
-	pipelineID := contracts[0].Pipeline
-
+	plan := mission.PlanPipeline(stages, contracts, dryRun)
 	if jsonOutput {
-		type missionEntry struct {
-			Stage     string   `json:"stage"`
-			ID        string   `json:"id"`
-			Type      string   `json:"type"`
-			DependsOn []string `json:"depends_on"`
-		}
-		type output struct {
-			Pipeline string         `json:"pipeline"`
-			Run      string         `json:"run"` // the same ID, as status names it
-			DryRun   bool           `json:"dry_run,omitempty"`
-			Missions []missionEntry `json:"missions"`
-		}
-		out := output{
-			Pipeline: pipelineID,
-			Run:      pipelineID,
-			DryRun:   dryRun,
-			Missions: make([]missionEntry, len(contracts)),
-		}
-		for i, c := range contracts {
-			dep := c.DependsOn
-			if dep == nil {
-				dep = []string{}
-			}
-			name := stages[i].Name
-			out.Missions[i] = missionEntry{
-				Stage:     name,
-				ID:        c.MissionID,
-				Type:      c.Type,
-				DependsOn: dep,
-			}
-		}
-		printJSON(out)
+		printJSON(plan)
 		return nil
 	}
 
 	if dryRun {
-		fmt.Printf("Dry run pipeline %s (mission IDs are placeholders, not allocated):\n", pipelineID)
+		fmt.Printf("Dry run pipeline %s (mission IDs are placeholders, not allocated):\n", plan.Pipeline)
 	} else {
-		fmt.Printf("Created pipeline run %s:\n", pipelineID)
+		fmt.Printf("Created pipeline run %s:\n", plan.Pipeline)
 	}
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tDEPENDS_ON\n")
-	for i, c := range contracts {
-		dep := "(none)"
-		if len(c.DependsOn) > 0 {
-			dep = strings.Join(c.DependsOn, ", ")
+	if dryRun {
+		fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
+	} else {
+		fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tDEPENDS_ON\n")
+	}
+	for _, m := range plan.Missions {
+		if dryRun {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type,
+				mission.Printable(m.Worker), mission.Printable(m.Evaluator), m.Depends())
+		} else {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type, m.Depends())
 		}
-		name := stages[i].Name
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", name, c.MissionID, c.Type, dep)
 	}
 	if err := tw.Flush(); err != nil {
 		return err
 	}
 	if !dryRun {
-		fmt.Printf("State of the run: ethos pipeline status %s\n", pipelineID)
+		fmt.Printf("State of the run: ethos pipeline status %s\n", plan.Pipeline)
+		return nil
+	}
+	for _, m := range plan.Missions {
+		fmt.Printf("\n%s", m.Details())
 	}
 	return nil
 }
