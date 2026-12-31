@@ -10,3 +10,5 @@ tools:
   - Read
   - Grep
   - Glob
+  - Write
+  - Bash

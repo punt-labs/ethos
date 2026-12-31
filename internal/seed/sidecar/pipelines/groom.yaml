@@ -5,6 +5,8 @@ ends_with: "Every open issue checked, ranked and updated in the tracker"
 stages:
   - name: enumerate
     archetype: investigate
+    worker_role: product
+    evaluator_role: architect
     description: "List and check every open issue"
     write_set:
       - ".tmp/{feature}/enumerate.md"
@@ -14,6 +16,8 @@ stages:
       - "each has a status and the evidence for it"
   - name: assess
     archetype: review
+    worker_role: architect
+    evaluator_role: product
     description: "Rank the issues and propose changes"
     inputs_from: enumerate
     write_set:
@@ -24,6 +28,8 @@ stages:
       - "each proposed close, merge or edit gives its reason"
   - name: decide
     archetype: decide
+    worker_role: coo
+    evaluator_role: ceo
     description: "A person rules on the ranking and the proposed closes and merges"
     inputs_from: assess
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Prepare the ruling on the ranking and the proposed closes and merges for {feature}. Read .tmp/{feature}/assess.md. Put one question to the person, with your recommendation first. Options: accept the list; accept with named exceptions; redo. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
@@ -32,6 +38,8 @@ stages:
       - "the result gives the person's name, the date, where they answered and their exact words"
   - name: tracker
     archetype: tracker
+    worker_role: coo
+    evaluator_role: product
     description: "Update every issue to match the ruling"
     inputs_from: decide
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Update every issue to match the ruling for {feature}. Read .tmp/{feature}/assess.md and the ruling in the result of the decide mission this one depends on (ethos mission results <id>). If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If the ruling is stop, reject or drop, record it on the issue if there is one and create nothing. If it is revise or redo, do not start: the leader repeats the earlier stages. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. The ruling counts as that approval if the list is exactly what was ruled on. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."

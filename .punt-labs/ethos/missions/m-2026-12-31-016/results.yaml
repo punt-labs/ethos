@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-31-016
+      round: 1
+      created_at: "2026-12-31T08:46:27Z"
+      author: rop
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/pipeline-roles/review.md
+          added: 82
+          removed: 0
+      evidence:
+        - name: read origin/main..e8946c1c by commit with git show, git diff and git grep; nothing built or run
+          status: pass
+        - name: foundation reviewer role grants Read, Grep and Glob only, yet four template stages make reviewer the writing worker
+          status: fail
+        - name: sprint team yaml is not embedded, so ethos seed does not deploy it
+          status: fail
+      prose: |
+        Review complete. Verdict in the findings file: accept after the high finding
+        is resolved. The order of precedence stands. Findings are in
+        .tmp/pipeline-roles/review.md in the pipeline-roles worktree.

@@ -1,0 +1,34 @@
+mission_id: m-2026-12-31-014
+status: closed
+type: git
+created_at: "2026-12-31T06:25:25Z"
+updated_at: "2026-12-31T06:25:54Z"
+closed_at: "2026-12-31T06:25:54Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-31T06:25:25Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2738
+write_set: []
+success_criteria:
+    - the branch exists and its name is in the mission result
+    - the issue is marked in progress
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Start work on pipeline-roles. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files.
+
+    Issue PL-2738: templates name roles; the team binds each role to an identity when a run starts. Read AGENTS.md, docs/development.md, docs/archetypes-and-pipelines.md, internal/mission/pipeline_create.go and internal/team/team.go first.
+    Done when: a template stage may name worker_role and evaluator_role; start resolves each through the team named by team: in .punt-labs/ethos.yaml (else the active bundle's team); flags still win (stage flag, then the stage's own handle, then role, then the run-wide default; show the order in the help); a role with no member, or one identity for both worker and evaluator of a stage, stops the start before any mission exists, naming the stage and the role; all twelve built-in templates name roles; pipeline show prints the roles and, in a repository, who fills them; dry run shows the resolved handles.
+    Leader's design decisions: the team file is the one place that binds. An identity may hold several roles (the model allows it). Two members in one role: the first in the file is used. This repository's engineering team has only specialist roles, so give it the generic roles too, without changing any generated agent's tools. An unset or missing team is an error that says what to add, unless flags supply every handle.
+    No code for old template formats. Write the failing test first. Commit on branch feat/pipeline-roles in the worktree .claude/worktrees/pipeline-roles; first commit within 30 minutes. Another run works on git stages in internal/mission/run.go and store.go: do not edit those. Agents do not run make; the leader does.
+pipeline: build-2026-12-31-87a2b8

@@ -59,6 +59,18 @@ members:
   # Formal methods — Event-B (evaluator on Z spec design)
   - identity: jra
     role: b-specialist
+  # Generic roles that pipeline templates name. The first member listed
+  # with a role fills it.
+  - identity: bwk
+    role: implementer
+  - identity: rsc
+    role: reviewer
+  - identity: rop
+    role: architect
+  - identity: mcg
+    role: product
+  - identity: dna
+    role: designer
 collaborations:
   - from: coo
     to: ceo

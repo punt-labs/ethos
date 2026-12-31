@@ -1,0 +1,37 @@
+mission_id: m-2026-12-31-018
+status: closed
+type: demo
+created_at: "2026-12-31T06:25:25Z"
+updated_at: "2026-12-31T09:59:05Z"
+closed_at: "2026-12-31T09:59:05Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-31T06:25:25Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2738
+write_set: []
+success_criteria:
+    - the tested commit is recorded
+    - each command run and its actual output are recorded
+    - any difference from the expected behaviour is reported
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Demonstrate pipeline-roles through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files.
+
+    Issue PL-2738: templates name roles; the team binds each role to an identity when a run starts. Read AGENTS.md, docs/development.md, docs/archetypes-and-pipelines.md, internal/mission/pipeline_create.go and internal/team/team.go first.
+    Done when: a template stage may name worker_role and evaluator_role; start resolves each through the team named by team: in .punt-labs/ethos.yaml (else the active bundle's team); flags still win (stage flag, then the stage's own handle, then role, then the run-wide default; show the order in the help); a role with no member, or one identity for both worker and evaluator of a stage, stops the start before any mission exists, naming the stage and the role; all twelve built-in templates name roles; pipeline show prints the roles and, in a repository, who fills them; dry run shows the resolved handles.
+    Leader's design decisions: the team file is the one place that binds. An identity may hold several roles (the model allows it). Two members in one role: the first in the file is used. This repository's engineering team has only specialist roles, so give it the generic roles too, without changing any generated agent's tools. An unset or missing team is an error that says what to add, unless flags supply every handle.
+    No code for old template formats. Write the failing test first. Commit on branch feat/pipeline-roles in the worktree .claude/worktrees/pipeline-roles; first commit within 30 minutes. Another run works on git stages in internal/mission/run.go and store.go: do not edit those. Agents do not run make; the leader does.
+pipeline: build-2026-12-31-87a2b8
+depends_on:
+    - m-2026-12-31-017

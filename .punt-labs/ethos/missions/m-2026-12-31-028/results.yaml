@@ -1,0 +1,31 @@
+results:
+    - mission: m-2026-12-31-028
+      round: 1
+      created_at: "2026-12-31T09:04:14Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: README.md
+          added: 3
+          removed: 4
+        - path: internal/hook/persona.go
+          added: 44
+          removed: 19
+        - path: internal/hook/persona_test.go
+          added: 31
+          removed: 0
+        - path: scripts/storage_acceptance_test.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: TestBuildTeamContext_SeveralRoles failed before and passes after
+          status: pass
+        - name: storage_acceptance_test.py, 20 tests
+          status: pass
+      prose: |
+        Items 16-18 are in 2ee360b1, 5896b9f1 and e67fa241.
+        Item 17 has no failing test first: the change is the limit inside a test.
+        Item 18: the README example now runs with no worker or evaluator flags; the same command was run in a fresh repository.
+        On 3be88ba6 the internal/hook package fails one test, TestSidecarIntegration.
+        It asserts the reviewer role has no Write, which mission m-2026-12-31-017 changed. It does not touch this mission's files.

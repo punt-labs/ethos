@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-31-018
+      round: 1
+      created_at: "2026-12-31T09:59:05Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: make check on 970a9fcc
+          status: pass
+        - name: demo with the binary built from 970a9fcc in throwaway repositories, 18 checks
+          status: pass
+        - name: make docs on 93929348, which changes only CHANGELOG.md
+          status: pass
+      prose: |
+        After seed and setup, a start that names nobody is staffed by the starter team, and all twelve templates pass a dry
+        run. The real start prints each stage's worker and evaluator. The generated reviewer has Write and Bash. This
+        repository's team fills the roles; stage flags and --worker beat them. Show names every holder of a role. A blank
+        worker, a member who is no identity, a role with no member and no team are refused, and no refusal leaves a mission.
+        A person with two roles appears once in the session text.
+        Not run: the upgrade of a repository that ethos setup prepared with an older version.

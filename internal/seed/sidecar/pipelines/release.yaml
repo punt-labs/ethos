@@ -5,6 +5,8 @@ ends_with: "A published release and its issues closed"
 stages:
   - name: scope
     archetype: investigate
+    worker_role: implementer
+    evaluator_role: reviewer
     description: "List what the release contains"
     write_set:
       - ".tmp/{feature}/scope.md"
@@ -14,6 +16,8 @@ stages:
       - "unfinished milestone issues are named"
   - name: notes
     archetype: write
+    worker_role: product
+    evaluator_role: reviewer
     description: "Write the release notes"
     inputs_from: scope
     write_set:
@@ -24,6 +28,8 @@ stages:
       - "breaking changes come first"
   - name: decide
     archetype: decide
+    worker_role: coo
+    evaluator_role: ceo
     description: "A person rules on publishing this version with these contents"
     inputs_from: notes
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Prepare the ruling on publishing this version with these contents for {feature}. Read {target} and the unfinished items in .tmp/{feature}/scope.md. Put one question to the person, with your recommendation first. Options: publish; publish without the named unfinished items; hold. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
@@ -32,6 +38,8 @@ stages:
       - "the result gives the person's name, the date, where they answered and their exact words"
   - name: release
     archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
     description: "Publish the release"
     inputs_from: decide
     write_set:
@@ -42,6 +50,8 @@ stages:
       - "the published artifact was installed and its output recorded, unless nothing was published"
   - name: tracker
     archetype: tracker
+    worker_role: coo
+    evaluator_role: product
     description: "Close the released issues"
     inputs_from: release
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If nothing was published, change nothing. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."

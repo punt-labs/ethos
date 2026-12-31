@@ -220,6 +220,8 @@ func stagesOf(t *testing.T, name string) (map[string]shippedStage, []string) {
 type shippedStage struct {
 	Name            string   `yaml:"name"`
 	Archetype       string   `yaml:"archetype"`
+	WorkerRole      string   `yaml:"worker_role"`
+	EvaluatorRole   string   `yaml:"evaluator_role"`
 	WriteSet        []string `yaml:"write_set"`
 	Context         string   `yaml:"context"`
 	SuccessCriteria []string `yaml:"success_criteria"`

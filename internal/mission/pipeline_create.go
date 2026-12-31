@@ -17,9 +17,17 @@ type PipelineParams struct {
 	ID        string // pipeline ID; generated when empty
 	Vars      map[string]string
 
+	// Team fills the roles stages name. A stage's handle is, in this order:
+	// its StageWorkers or StageEvaluators entry, its own handle, Worker or
+	// Evaluator above, the member of Team that holds its role.
+	Team TeamBinding
+
+	// Exists reports whether a handle is an identity, and is asked of every
+	// handle a role gives. Nil asks nothing.
+	Exists func(handle string) bool
+
 	// StageWorkers and StageEvaluators map a stage name to the handle that
-	// stage uses. They win over the stage's own handle and the defaults
-	// above. A name that is not a stage of the pipeline is an error.
+	// stage uses. A name that is not a stage of the pipeline is an error.
 	StageWorkers    map[string]string
 	StageEvaluators map[string]string
 
@@ -47,10 +55,11 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 	if err := checkOverrides(p, params); err != nil {
 		return nil, err
 	}
-	if err := unresolvedStages(p, params); err != nil {
+	resolved, err := resolveStages(p, params)
+	if err != nil {
 		return nil, err
 	}
-	contracts, err := Instantiate(p, InstantiateOptions{
+	contracts, err := Instantiate(resolved, InstantiateOptions{
 		PipelineID: params.ID,
 		Vars:       params.Vars,
 		Leader:     params.Leader,
@@ -62,14 +71,7 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 	if err != nil {
 		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
-	for i, c := range contracts {
-		name := p.Stages[i].Name
-		if h, ok := params.StageWorkers[name]; ok {
-			c.Worker = h
-		}
-		if h, ok := params.StageEvaluators[name]; ok {
-			c.Evaluator.Handle = h
-		}
+	for _, c := range contracts {
 		if params.Context != "" {
 			if c.Context != "" {
 				c.Context += "\n\n"
@@ -84,6 +86,16 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 		}
 	}
 	return contracts, nil
+}
+
+// CheckGiven refuses a worker or evaluator the caller gave and left blank:
+// ignoring it would let a role fill the handle the caller meant to set. arg
+// is the argument as the caller spells it.
+func CheckGiven(arg, handle string) error {
+	if strings.TrimSpace(handle) == "" {
+		return fmt.Errorf("%s is empty; name an identity or leave it out", arg)
+	}
+	return nil
 }
 
 // checkOverrides refuses an override that names no stage of p, an empty
@@ -139,22 +151,6 @@ func argName(prefix, mcp, flag string) string {
 func CheckPipelineID(prefix, id string) error {
 	if id != "" && !PipelineIDValid(id) {
 		return fmt.Errorf("%sid %q: must match ^[a-z0-9][a-z0-9-]*$ (max 128 chars)", prefix, id)
-	}
-	return nil
-}
-
-func unresolvedStages(p *Pipeline, params PipelineParams) error {
-	var missing []string
-	for _, stage := range p.Stages {
-		if stage.Worker == "" && params.Worker == "" && params.StageWorkers[stage.Name] == "" {
-			missing = append(missing, fmt.Sprintf("stage %q has no worker (set stage.worker or pass %sworker)", stage.Name, params.ArgPrefix))
-		}
-		if stage.Evaluator == "" && params.Evaluator == "" && params.StageEvaluators[stage.Name] == "" {
-			missing = append(missing, fmt.Sprintf("stage %q has no evaluator (set stage.evaluator or pass %sevaluator)", stage.Name, params.ArgPrefix))
-		}
-	}
-	if len(missing) > 0 {
-		return fmt.Errorf("pipeline %q: cannot resolve required fields:\n  - %s", p.Name, strings.Join(missing, "\n  - "))
 	}
 	return nil
 }

@@ -5,6 +5,8 @@ ends_with: "The cause recorded, the fix merged, the issue closed"
 stages:
   - name: open
     archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
     description: "Claim the issue and open the branch"
     context: "Start work on {feature}. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files."
     success_criteria:
@@ -12,6 +14,8 @@ stages:
       - "the issue is marked in progress"
   - name: investigate
     archetype: investigate
+    worker_role: implementer
+    evaluator_role: reviewer
     description: "Reproduce the bug and find its cause"
     inputs_from: open
     write_set:
@@ -23,6 +27,8 @@ stages:
       - "other places with the same mistake are listed"
   - name: implement
     archetype: implement
+    worker_role: implementer
+    evaluator_role: reviewer
     description: "Write the test, then the code"
     inputs_from: investigate
     write_set:
@@ -33,6 +39,8 @@ stages:
       - "the repository's checks pass"
   - name: review
     archetype: review
+    worker_role: reviewer
+    evaluator_role: architect
     description: "Review the change"
     inputs_from: implement
     write_set:
@@ -43,6 +51,8 @@ stages:
       - "the findings end with a verdict: accept, or what must change"
   - name: fix
     archetype: implement
+    worker_role: implementer
+    evaluator_role: reviewer
     description: "Fix what the review found"
     inputs_from: review
     write_set:
@@ -53,6 +63,8 @@ stages:
       - "the repository's checks pass"
   - name: demo
     archetype: demo
+    worker_role: implementer
+    evaluator_role: product
     description: "Run the change through its real entry point"
     inputs_from: fix
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
@@ -62,6 +74,8 @@ stages:
       - "any difference from the expected behaviour is reported"
   - name: pr
     archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
     description: "Open the pull request and clear its review"
     inputs_from: demo
     write_set:
@@ -72,6 +86,8 @@ stages:
       - "checks pass and every review thread is answered and resolved"
   - name: land
     archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
     description: "Merge, verify and close the issue"
     inputs_from: pr
     context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Merge the pull request for {feature} following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Record the cause and the merge commit on the issue before closing it. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved."

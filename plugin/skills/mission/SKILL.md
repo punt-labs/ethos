@@ -56,13 +56,15 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    `pipeline` show the one you picked.
 2. `pipeline` start with `dry_run` set, and read the contracts
    and any write-set overlap it reports. Check each stage's worker and
-   evaluator: the default worker also reviews and merges unless a stage
-   names another. Pass the leader, the default
-   worker and evaluator, a worker and evaluator per stage where the
-   default does not fit (`stage_workers`, `stage_evaluators`; Step 1
-   and Step 3 say how to pick them), the template variables (`feature`,
-   `target`), the shared `context` (files to read first, tests, rules),
-   the `ticket` and `budget_minutes`.
+   evaluator. A stage names roles, and the team named by `team:` in
+   `.punt-labs/ethos.yaml` fills them. Pass the leader, the template
+   variables (`feature`, `target`), the shared `context` (files to read
+   first, tests, rules), the `ticket` and `budget_minutes`. To give a stage
+   someone else, pass `stage_workers` or `stage_evaluators` (Step 1 and
+   Step 3 say how to pick them). `worker` and `evaluator` replace the
+   roles' members in every stage with no handle of its own, except where a
+   stage entry names one. So leave them out unless the user wants that. With no
+   `team:`, the team with the active bundle's name fills the roles.
 3. Start it for real. Every mission carries the run's id in
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.

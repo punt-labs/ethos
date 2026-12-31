@@ -257,7 +257,7 @@ upstream stage.
 >
 > ```bash
 > ethos pipeline start build \
->   --leader claude --worker bwk --evaluator djb --ticket PL-1 \
+>   --leader claude --ticket PL-1 \
 >   --var feature=walk-diff \
 >   --var target=internal/walk-diff/
 > ```
@@ -286,11 +286,14 @@ upstream stage.
 A stage that needs a ticket reads it from the mission's ticket field, so
 pass `--ticket`. `{target}` may name several paths, separated by commas.
 
+Each built-in stage names a `worker_role` and an `evaluator_role`. The team
+named by `team:` in `.punt-labs/ethos.yaml`, else the team with the active
+bundle's name, fills them; the first member listed with a role wins. A worker
+and evaluator who share a role are refused.
+
 ```bash
 ethos pipeline start design \
   --leader claude \
-  --worker bwk \
-  --evaluator djb \
   --var feature=walk-diff \
   --var target=docs/walk-diff.md
 ```
@@ -322,13 +325,14 @@ ethos mission list --pipeline design-2026-04-13-a3f901
 Use `--dry-run` to preview generated contracts without creating them:
 
 ```bash
-ethos pipeline start design --leader claude --worker bwk \
-  --evaluator djb --var feature=walk-diff --var target=docs/walk-diff.md --dry-run
+ethos pipeline start design --leader claude \
+  --var feature=walk-diff --var target=docs/walk-diff.md --dry-run
 ```
 
 The preview shows each stage's worker, evaluator, write set, success
-criteria, context, ticket and time box. `--worker` and `--evaluator` apply to
-every stage that names none, so check who reviews and who merges.
+criteria, context, ticket and time box. `--worker` and `--evaluator` replace the
+role's member in every stage with no handle of its own, so check who reviews
+and who merges.
 
 ### Template variables
 
@@ -431,8 +435,10 @@ Field reference:
 | `stages[].name` | Stage slug; unique within the pipeline |
 | `stages[].archetype` | Archetype name (must exist) |
 | `stages[].description` | One-line human-readable label |
-| `stages[].worker` | Default worker for this stage (wins over `--worker`; `--stage-worker` wins over it) |
-| `stages[].evaluator` | Default evaluator for this stage (wins over `--evaluator`; `--stage-evaluator` wins over it) |
+| `stages[].worker` | Worker handle for this stage (wins over `--worker` and the role; `--stage-worker` wins over it) |
+| `stages[].worker_role` | Role whose first team member is the worker |
+| `stages[].evaluator` | Evaluator handle for this stage (wins over `--evaluator` and the role; `--stage-evaluator` wins over it) |
+| `stages[].evaluator_role` | Role whose first team member is the evaluator |
 | `stages[].inputs_from` | Upstream stage name; populates `depends_on` |
 | `stages[].write_set` | Template write-set (supports `{key}` expansion) |
 | `stages[].context` | Template context (supports `{key}` expansion) |
