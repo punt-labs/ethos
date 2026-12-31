@@ -1,7 +1,7 @@
 # Pipeline run records
 
 A **run** is one `ethos pipeline start`. Ethos writes one record for it and
-reads the run's state from its missions.
+reads the run's state from its missions. Closing a git stage adds to the record.
 
 ## Commands
 
@@ -9,9 +9,10 @@ reads the run's state from its missions.
 ethos pipeline start build ... [--parent <run>]
 ethos pipeline status <run>
 ethos pipeline list --runs
+ethos pipeline publish <run> [--base <ref>] [--adr <id>]
 ```
 
-All three take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
+All four take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
 ID as `id`. The MCP tool does not list runs.
 
 `start` checks the run record before it creates a mission. It refuses a run
@@ -23,8 +24,9 @@ the run, the missions it stored and what to do.
 
 `.punt-labs/ethos/runs/<run>.yaml`, in the shared record tree (the main
 checkout of a repository with linked worktrees). Outside a repository it is
-`~/.punt-labs/ethos/runs/<run>.yaml`. Start writes it once, after it has
-created the missions.
+`~/.punt-labs/ethos/runs/<run>.yaml`. Start writes it after it has created the
+missions. A git stage that closes with a pass updates it under a lock of the
+run's own.
 
 | Field | Holds |
 |-------|-------|
@@ -34,7 +36,8 @@ created the missions.
 | `created_at` | When the run started |
 | `leader` | The leader's handle |
 | `ticket` | The `--ticket` value |
-| `branch` | The branch checked out where the run started. Absent on a detached HEAD, and when the name cannot be stored; `start` says so |
+| `branch` | The branch checked out where the run started, until the `open` stage closes; then the branch checked out there. Absent on a detached HEAD, and when the name cannot be stored |
+| `pull_request` | The pull request found when the `pr` stage closed |
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `stages` | One entry per stage: its name and the mission created for it |
@@ -43,6 +46,40 @@ Ethos redacts the record as it does other records: a credential or a home
 path in a variable is not written. A record that lacks `pipeline`,
 `template_hash`, `leader`, an RFC 3339 `created_at` or a stage name is
 refused as damaged.
+
+## Git stages
+
+Closing with a pass checks a mission of type `git` when its run has a record
+and its stage is named `open`, `pr` or `land`. A replacement stands in the
+stage of the mission it replaces. Any other close runs no check, and so does
+`--status failed` or `escalated`. A check that fails says what is missing and
+how to fix it, and leaves the mission open. `ethos mission close` and the MCP
+`mission` close run the same checks.
+
+| Stage | The close needs | It records |
+|-------|-----------------|------------|
+| `open` | A branch other than the default one checked out in the checkout that closes | `branch` |
+| `pr` | An open or merged pull request for the run's branch | `pull_request` |
+| `land` | The merge commit on the default branch, carrying a verified provenance manifest | nothing |
+
+The default branch is `origin/HEAD`, else `origin/main`, `origin/master`,
+`main` or `master`. Ethos does not fetch.
+
+The `pr` and `land` stages ask `gh` for a GitHub `origin` and `glab` for
+another remote host. Each call is bounded at 15 seconds. When there is no
+remote or CLI, or the CLI cannot answer, the close says so:
+
+- `pr` passes on the leader's evidence.
+- `land` looks for the merge in the default branch's history instead: the
+  newest first-parent commit since the run started that brought a mission of
+  the run. None is a refusal.
+
+A shallow repository that does not show the merge passes with a note. A merged
+commit without a manifest cannot gain one. To end its `land` stage, close it
+with `--status escalated`.
+
+The `land` mission is closed after the merge, so its record is not in the merge
+commit, and the check does not ask for it.
 
 ## State
 
@@ -130,17 +167,27 @@ subject, or the number in a `Merge pull request #N` subject.
 A shallow clone holds part of the history, and `status` says so when a passed
 stage has no commit.
 
-Ethos asks no remote. Fetch first, or a pull request merged elsewhere is not
+A passed `pr` stage shows the recorded pull request, before history does.
+
+`status` asks no remote. Fetch first, or a pull request merged elsewhere is not
 shown. A `-` means the history does not say.
 
 ## Publishing
+
+`ethos pipeline publish <run>` publishes every mission of the run that has
+ended: each stage's, replacements, and missions outside the stages. It names
+those still open. It takes `--base` and `--adr` as `mission publish` does. To
+publish a run again after committing an earlier publication, use `--base
+origin/main`; the new manifest covers the whole branch, and `ethos provenance
+message HEAD` names it.
 
 `ethos mission publish <mission>...` copies the record of each published
 mission's run with it, stages it and lists it in the manifest. It takes the
 record from the shared store, or from `HEAD` when the store has none, as in a
 linked worktree whose branch brought the record. When both hold one and they
-differ, it refuses. The same file in both is not a difference, and what is
-published is redacted. It names each run that has no record in either, in text
+differ, it refuses. The same file in both is not a difference, nor is a `HEAD`
+record that lacks only what a git stage has since recorded. What is published
+is redacted. It names each run that has no record in either, in text
 and in JSON (`runs_without_record`). It also
 names the missions of those runs that neither the publication nor `HEAD`
 holds, replacements included (`missions_not_carried`).

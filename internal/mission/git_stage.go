@@ -358,11 +358,13 @@ func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
 	if check.branch == "" && check.pr == 0 {
 		return nil
 	}
-	createLock, err := s.checkedCreateLockPath()
-	if err != nil {
-		return err
+	lock := filepath.Join(s.runsDir(), "."+filepath.Base(check.run)+".lock")
+	if s.twoTreeStorage {
+		var err error
+		if lock, err = s.policy.LockPath("pipeline-run", check.run); err != nil {
+			return err
+		}
 	}
-	lock := filepath.Join(filepath.Dir(createLock), "run-"+check.run+".lock")
 	return s.withStateFileLock(lock, s.twoTreeStorage, func() error {
 		r, err := s.LoadRun(check.run)
 		if err != nil {

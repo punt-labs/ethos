@@ -1077,14 +1077,27 @@ Models \field{Store.Close} (store.go:956--1187). The result gate,
 unconditionally unless a result exists for exactly the mission's
 current round (store.go:3522: ``\emph{Round == c.CurrentRound}'').
 
+The git-stage guard (\field{Store.checkGitStage}, git\_stage.go) applies only
+to a close with status \field{closed}. \field{gitStageMet?} is \field{ztrue}
+when no check applies --- the mission is not of type \field{git}, its run has no
+record, its stage is not named \field{open}, \field{pr} or \field{land}, or the
+result's verdict is not pass --- and when the check that applies succeeds, a
+check that cannot be made included. The check reads git and the hosting
+service before the mission lock is taken. A close under the lock that finds a
+check now applies, and none was made, refuses. A refusal changes no
+\field{Mission} state. The branch and pull request it records are on the run
+record, which is outside this model.
+
 \begin{schema}{Close}
 \Delta Mission \\
 newStatus? : Status \\
-dependsMet? : ZBOOL
+dependsMet? : ZBOOL \\
+gitStageMet? : ZBOOL
 \where
 status = stOpen \\
 dependsMet? = ztrue \\
 newStatus? \in CloseableStatus \\
+newStatus? = stClosed \implies gitStageMet? = ztrue \\
 currentRound \in resultRounds \\
 status' = newStatus? \\
 currentRound' = currentRound \\
