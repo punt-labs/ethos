@@ -2,7 +2,6 @@ package mission
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -134,8 +133,12 @@ func (s *Store) checkGitStage(id, status string) (*stageCheck, error) {
 	case "land":
 		err = s.checkLandStage(r, check)
 	}
-	if err != nil {
-		return nil, fmt.Errorf("stage %q of run %q: %w; then close again: ethos mission close %s", stage, r.ID, err, id)
+	var final finalRefusal
+	switch {
+	case errors.As(err, &final):
+		return check, fmt.Errorf("stage %q of run %q: %w", stage, r.ID, err)
+	case err != nil:
+		return check, fmt.Errorf("stage %q of run %q: %w; then close again: ethos mission close %s", stage, r.ID, err, id)
 	}
 	return check, nil
 }
@@ -195,10 +198,11 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 	return nil
 }
 
-// checkLandStage wants the merge commit on the default branch with a verified
-// provenance manifest. The hosting service names the commit; without one that
-// can answer, the default branch's history does. The land stage's own record
-// cannot be in the commit and is not asked for.
+// checkLandStage wants a commit of the default branch that brought a mission
+// of the run, with a verified provenance manifest. The hosting service only
+// words the refusal when there is none. A repository whose default branch holds
+// no manifest does not publish, and only its merge is asked for. The land
+// stage's own record cannot be in the commit and is not asked for.
 func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if s.checkoutRoot == "" {
 		check.notes = append(check.notes, "not in a git repository, so the merge is not checked")
@@ -213,69 +217,106 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if name == "origin/HEAD" {
 		name = "origin/" + s.defaultBranchName()
 	}
-	sha, err := s.hostMergeCommit(r, check)
+	publishes, err := s.publishes(ref)
 	if err != nil {
 		return err
 	}
+	sha, err := s.landedCommit(r, ref, check)
+	if err != nil {
+		return err
+	}
+	if !publishes {
+		check.notes = append(check.notes, name+" holds no provenance manifest, so provenance is not checked")
+		if sha != "" {
+			return nil
+		}
+		return s.askHostAboutMerge(r, check)
+	}
 	if sha == "" {
-		if sha, err = s.landedCommit(r, ref, check); err != nil {
+		if h, pr, why, err := s.runPullRequest(r); err != nil {
 			return err
+		} else if why != "" {
+			check.notes = append(check.notes, why+", so the pull request is not checked")
+		} else if pr != nil && pr.state != prMerged {
+			return h.notMerged(pr.number)
 		}
-		if sha == "" {
-			return s.unlessShallow(check, fmt.Errorf("no commit on %s brought a mission of this run; "+
-				"merge the run's pull request, then run: git fetch origin", name))
+		fetch := ""
+		if strings.HasPrefix(ref, "refs/remotes/") {
+			fetch = ", then run: git fetch origin"
 		}
-	}
-	if ok, err := s.gitSays("rev-parse", "--verify", "--quiet", sha+"^{commit}"); err != nil {
-		return err
-	} else if !ok {
-		return s.unlessShallow(check, fmt.Errorf("the merge commit %s is not in this repository; run: git fetch origin", sha))
-	}
-	if ok, err := s.gitSays("merge-base", "--is-ancestor", sha, ref); err != nil {
-		return err
-	} else if !ok {
-		return s.unlessShallow(check, fmt.Errorf("the merge commit %s is not on %s; run: git fetch origin", sha, name))
+		return s.unlessShallow(check, fmt.Errorf("no commit on %s brought a mission of this run; "+
+			"merge the run's pull request%s", name, fetch))
 	}
 	if commitVerifier == nil {
 		return errors.New("this build cannot verify provenance manifests")
 	}
 	if err := commitVerifier(context.Background(), s.checkoutRoot, sha); err != nil {
-		return fmt.Errorf("the merge commit %s carries no verified provenance manifest: %w; see: ethos provenance verify %s "+
-			"(a merged commit cannot gain one; to end the stage without it, close with --status escalated)", sha, err, sha)
+		return finalRefusal{fmt.Errorf("the merge commit %s carries no verified provenance manifest: %w; see: "+
+			"ethos provenance verify %s (a merged commit cannot gain one; to end the stage without it, "+
+			"close with --status escalated)", sha, err, sha)}
 	}
 	return nil
 }
 
-// hostMergeCommit asks the hosting service for the run's merge commit. It
-// returns "" when there is no answer to use, and refuses an unmerged pull
-// request.
-func (s *Store) hostMergeCommit(r *Run, check *stageCheck) (string, error) {
-	h, _, err := s.repositoryHost()
-	if err != nil || h == nil || r.Branch == "" {
-		return "", err
+// finalRefusal is a refusal that closing again cannot lift.
+type finalRefusal struct{ error }
+
+func (f finalRefusal) Unwrap() error { return f.error }
+
+// publishes reports whether ref holds any provenance manifest.
+func (s *Store) publishes(ref string) (bool, error) {
+	out, err := gitenv.Output(s.checkoutRoot, "git", "ls-tree", "--name-only", ref, "--",
+		EthosRepoStateRoot+"/provenance/")
+	if err != nil {
+		return false, fmt.Errorf("looking for provenance manifests on %s: %w", ref, gitFailure(err))
+	}
+	return len(out) > 0, nil
+}
+
+// askHostAboutMerge is the merge check where the history cannot name the
+// commit: the hosting service's answer, or with none the leader's evidence.
+func (s *Store) askHostAboutMerge(r *Run, check *stageCheck) error {
+	h, pr, why, err := s.runPullRequest(r)
+	switch {
+	case err != nil:
+		return err
+	case why != "":
+		check.notes = append(check.notes, why+", so the merge is not checked")
+	case pr == nil:
+		return fmt.Errorf("no pull request for branch %s is merged; merge the run's work", r.Branch)
+	case pr.state != prMerged:
+		return h.notMerged(pr.number)
+	}
+	return nil
+}
+
+// runPullRequest asks the hosting service for the pull request of the run's
+// branch. why says why it cannot answer.
+func (s *Store) runPullRequest(r *Run) (h *host, pr *pullRequest, why string, err error) {
+	h, why, err = s.repositoryHost()
+	if err != nil || h == nil {
+		return nil, nil, why, err
+	}
+	if r.Branch == "" || r.Branch == s.defaultBranchName() {
+		return nil, nil, "the run has no branch of its own recorded", nil
 	}
 	prs, err := h.pullRequests(r.Branch)
 	if err != nil {
-		check.notes = append(check.notes, h.name+" could not answer, so the merge is looked for in the history: "+err.Error())
-		return "", nil
+		return nil, nil, h.name + " could not answer: " + err.Error(), nil
 	}
-	pr := choosePullRequest(prs, r.PullRequest)
-	switch {
-	case pr == nil:
-		return "", nil
-	case pr.state != prMerged:
-		return "", fmt.Errorf("pull request #%d is not merged; write the body with: ethos provenance message HEAD, "+
-			"then merge with: %s", pr.number, h.mergeCommand(pr.number))
-	}
-	// The answer comes from outside, and goes to git as a revision.
-	if _, err := hex.DecodeString(pr.mergeCommit); err != nil {
-		return "", nil
-	}
-	return pr.mergeCommit, nil
+	return h, choosePullRequest(prs, r.PullRequest), "", nil
 }
 
-// landedCommit returns the newest commit of ref since the run started that
-// brought a mission of the run, or "".
+// notMerged refuses an unmerged pull request.
+func (h *host) notMerged(number int) error {
+	return fmt.Errorf("pull request #%d is not merged; write the body with: ethos provenance message HEAD, "+
+		"then merge with: %s", number, h.mergeCommand(number))
+}
+
+// landedCommit looks through ref since the run started for the commits that
+// brought a mission of the run. It returns the newest one that names a
+// manifest listing such a mission, which may be a commit a merge brought in;
+// with none, the newest that brought a mission; else "".
 func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, error) {
 	ended, open, err := s.RunMissions(r.ID)
 	if err != nil {
@@ -285,17 +326,31 @@ func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, err
 	for _, stage := range r.Stages {
 		ids = append(ids, stage.Missions...)
 	}
+	ours := func(id string) bool { return slices.Contains(ids, id) }
 	commits, err := s.history("--first-parent", "--since-as-filter="+r.CreatedAt, ref)
 	if err != nil {
 		return "", err
 	}
-	report := func(p string) { check.notes = append(check.notes, p) }
-	for _, c := range commits {
-		if slices.ContainsFunc(s.carried(c, report), func(id string) bool { return slices.Contains(ids, id) }) {
-			return c.sha, nil
+	report := func(p string) {
+		if !slices.Contains(check.notes, p) {
+			check.notes = append(check.notes, p)
 		}
 	}
-	return "", nil
+	newest := ""
+	for _, c := range commits {
+		if !slices.ContainsFunc(s.carried(c, report), ours) {
+			continue
+		}
+		for _, m := range append([]historyCommit{c}, s.mergedBy(c, report)...) {
+			if slices.ContainsFunc(s.manifestMissions(m, report), ours) {
+				return m.sha, nil
+			}
+		}
+		if newest == "" {
+			newest = c.sha
+		}
+	}
+	return newest, nil
 }
 
 // unlessShallow returns refusal, or notes it in a shallow repository, whose
@@ -356,9 +411,6 @@ func (s *Store) defaultBranchName() string {
 // recordStage writes what check found on its run record, under a lock of the
 // run's own: two stages of a run can close at once.
 func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
-	for _, note := range check.notes {
-		out.warn(note)
-	}
 	if check.branch == "" && check.pr == 0 {
 		return nil
 	}
@@ -414,9 +466,8 @@ const (
 )
 
 type pullRequest struct {
-	number      int
-	state       string
-	mergeCommit string // "" until merged
+	number int
+	state  string
 }
 
 // host is the hosting CLI of the repository.
@@ -467,7 +518,7 @@ func hostCLIName(remote string) string {
 
 // pullRequests returns the pull requests whose source is branch.
 func (h *host) pullRequests(branch string) ([]pullRequest, error) {
-	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json", "number,state,mergeCommit"}
+	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json", "number,state"}
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
@@ -485,14 +536,9 @@ func (h *host) pullRequests(branch string) ([]pullRequest, error) {
 		return nil, err
 	}
 	var rows []struct {
-		Number      int    `json:"number"` // gh
-		IID         int    `json:"iid"`    // glab
-		State       string `json:"state"`
-		MergeCommit *struct {
-			OID string `json:"oid"`
-		} `json:"mergeCommit"`
-		SquashSHA string `json:"squash_commit_sha"`
-		MergeSHA  string `json:"merge_commit_sha"`
+		Number int    `json:"number"` // gh
+		IID    int    `json:"iid"`    // glab
+		State  string `json:"state"`
 	}
 	if err := json.Unmarshal(out, &rows); err != nil {
 		return nil, fmt.Errorf("reading what %s answered: %w", h.name, err)
@@ -503,14 +549,6 @@ func (h *host) pullRequests(branch string) ([]pullRequest, error) {
 		switch pr.state {
 		case "opened", "locked":
 			pr.state = prOpen
-		}
-		switch {
-		case r.MergeCommit != nil:
-			pr.mergeCommit = r.MergeCommit.OID
-		case r.MergeSHA != "":
-			pr.mergeCommit = r.MergeSHA
-		default:
-			pr.mergeCommit = r.SquashSHA
 		}
 		prs = append(prs, pr)
 	}

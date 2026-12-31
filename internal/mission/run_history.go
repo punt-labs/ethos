@@ -121,17 +121,25 @@ func (s *Store) addMerges(st *RunStatus) []string {
 // the commits a merge brought in.
 func (s *Store) carried(c historyCommit, report func(string)) []string {
 	ids := s.commitMissions(c, report)
+	for _, m := range s.mergedBy(c, report) {
+		ids = append(ids, s.commitMissions(m, report)...)
+	}
+	return ids
+}
+
+// mergedBy returns the commits c merged in; none for a commit that is not a
+// merge.
+func (s *Store) mergedBy(c historyCommit, report func(string)) []historyCommit {
+	var all []historyCommit
 	for i := 1; i < len(c.parents); i++ {
 		merged, err := s.history(c.parents[0] + ".." + c.parents[i])
 		if err != nil {
 			report(fmt.Sprintf("commit %s: reading what it merged: %v", c.sha, err))
 			continue
 		}
-		for _, m := range merged {
-			ids = append(ids, s.commitMissions(m, report)...)
-		}
+		all = append(all, merged...)
 	}
-	return ids
+	return all
 }
 
 // history returns the commits git log selects with args, newest first, without
@@ -193,13 +201,23 @@ func (s *Store) defaultBranch() (string, []string) {
 // commitMissions returns the missions a commit's message claims. A manifest it
 // cannot read is reported, and the message's other claims still count.
 func (s *Store) commitMissions(c historyCommit, report func(string)) []string {
+	ids := s.manifestMissions(c, report)
+	for _, line := range strings.Split(c.message, "\n") {
+		if key, value, ok := strings.Cut(strings.TrimSpace(line), ": "); ok && key == "Mission" {
+			ids = append(ids, value)
+		}
+	}
+	return ids
+}
+
+// manifestMissions returns the missions listed by the manifests a commit's
+// message names.
+func (s *Store) manifestMissions(c historyCommit, report func(string)) []string {
 	var ids []string
 	for _, line := range strings.Split(c.message, "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
 		switch {
 		case !ok:
-		case key == "Mission":
-			ids = append(ids, value)
 		case key == "Ethos-Provenance" && strings.HasPrefix(value, EthosRepoStateRoot+"/provenance/"):
 			data, err := gitenv.Output(s.checkoutRoot, "git", "show", c.sha+":"+value)
 			if err != nil {

@@ -65,6 +65,8 @@ func resetHelpFlags(c *cobra.Command) {
 	}
 }
 
+const earlierManifest = ".punt-labs/ethos/provenance/earlier.yaml"
+
 // gitStageRepo makes a repository on main with one commit and a run "gs-1" of
 // the git-stage pipeline. It returns the missions of the run by stage.
 func gitStageRepo(t *testing.T) map[string]string {
@@ -77,7 +79,10 @@ func gitStageRepo(t *testing.T) map[string]string {
 	gitOut(t, "config", "user.name", "Fixture")
 	gitOut(t, "config", "user.email", "fixture@example.invalid")
 	require.NoError(t, os.WriteFile("source.txt", []byte("base\n"), 0o600))
-	gitOut(t, "add", "source.txt", ".punt-labs/ethos.yaml")
+	// A repository that has published before: main holds a manifest.
+	require.NoError(t, os.MkdirAll(filepath.Dir(earlierManifest), 0o755))
+	require.NoError(t, os.WriteFile(earlierManifest, []byte("earlier: true\n"), 0o600))
+	gitOut(t, "add", "source.txt", ".punt-labs/ethos.yaml", earlierManifest)
 	gitOut(t, "commit", "-m", "base")
 	_, stderr, err := execRun(t,
 		"pipeline", "start", "gs", "--id", "gs-1",
@@ -400,7 +405,7 @@ func squashMerge(t *testing.T, message string) string {
 // branch. The land stage's own record is not in the merge and is not asked for.
 func TestGitStageLand_PassesAfterAMergeWithItsManifest(t *testing.T) {
 	stages, body := toLandStage(t)
-	closeIsRefused(t, stages["land"], "no commit on main brought", "git fetch origin")
+	closeIsRefused(t, stages["land"], "no commit on main brought")
 	squashMerge(t, "feat: change (#7)\n\n"+body)
 	gitOut(t, "switch", "--detach")
 	closePasses(t, stages["land"])
@@ -418,29 +423,30 @@ func TestGitStageLand_AsksTheHostingService(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name   string
-		answer func(sha, branchHead string) string
+		merge  bool
+		answer func(sha string) string
 		want   []string // nil: the close passes
-		said   string
 	}{
-		{name: "merged", answer: func(sha, _ string) string { return merged(sha) }},
-		{name: "not merged", answer: func(_, _ string) string { return `[{"number":7,"state":"OPEN"}]` },
+		{name: "merged", merge: true, answer: merged},
+		{name: "not merged", answer: func(string) string { return `[{"number":7,"state":"OPEN"}]` },
 			want: []string{"pull request #7 is not merged", "gh pr merge 7 --squash"}},
-		{name: "commit not fetched", answer: func(_, _ string) string { return merged(strings.Repeat("a", 40)) },
-			want: []string{"is not in this repository", "git fetch origin"}},
-		{name: "not on the default branch", answer: func(_, head string) string { return merged(head) },
-			want: []string{"is not on main", "git fetch origin"}},
-		{name: "the CLI fails", answer: func(_, _ string) string { return "fail" }, said: "gh could not answer"},
+		{name: "merged and not fetched", answer: func(string) string { return merged(strings.Repeat("a", 40)) },
+			want: []string{"no commit on main brought"}},
+		// The history names the merge, so the host's answer is not needed.
+		{name: "the CLI fails", merge: true, answer: func(string) string { return "fail" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stages, body := toLandStage(t)
-			head := gitOut(t, "rev-parse", "HEAD")
-			sha := squashMerge(t, "feat: change (#7)\n\n"+body)
-			fakeHost(t, "gh", "https://github.com/o/r.git", tc.answer(sha, head))
+			var sha string
+			if tc.merge {
+				sha = squashMerge(t, "feat: change (#7)\n\n"+body)
+			}
+			fakeHost(t, "gh", "https://github.com/o/r.git", tc.answer(sha))
 			if tc.want != nil {
 				closeIsRefused(t, stages["land"], tc.want...)
 				return
 			}
-			assert.Contains(t, closePasses(t, stages["land"]), tc.said)
+			closePasses(t, stages["land"])
 		})
 	}
 }
@@ -450,4 +456,139 @@ func TestGitStageLand_ShallowRepository(t *testing.T) {
 	stages, _ := toLandStage(t)
 	require.NoError(t, os.WriteFile(filepath.Join(".git", "shallow"), []byte(gitOut(t, "rev-parse", "main")+"\n"), 0o600))
 	assert.Contains(t, closePasses(t, stages["land"]), "shallow")
+}
+
+// startSecondRun starts run gs-2 beside gs-1 and passes the stages before land.
+func startSecondRun(t *testing.T) map[string]string {
+	t.Helper()
+	_, stderr, err := execRun(t, "pipeline", "start", "gs", "--id", "gs-2",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", "target=other.txt")
+	require.NoError(t, err, stderr)
+	stages := map[string]string{}
+	for _, s := range readRunRecord(t, "gs-2").Stages {
+		stages[s.Name] = s.Missions[0]
+	}
+	for _, name := range []string{"open", "implement", "pr"} {
+		submitResult(t, stages[name])
+		closePasses(t, stages[name])
+	}
+	submitResult(t, stages["land"])
+	return stages
+}
+
+// Another run's merge never passes land, whether the branch name is reused
+// after that merge or two runs share the branch and one of them published.
+func TestGitStageLand_RefusesAnotherRunsMerge(t *testing.T) {
+	for _, when := range []string{"started after the merge", "started before the merge"} {
+		t.Run(when, func(t *testing.T) {
+			_, body := toLandStage(t)
+			var two map[string]string
+			if when == "started before the merge" {
+				two = startSecondRun(t)
+			}
+			sha := squashMerge(t, "feat: change (#7)\n\n"+body)
+			if two == nil {
+				two = startSecondRun(t)
+			}
+			fakeHost(t, "gh", "https://github.com/o/r.git",
+				`[{"number":7,"state":"MERGED","mergeCommit":{"oid":"`+sha+`"}}]`)
+			closeIsRefused(t, two["land"], "no commit on main brought a mission of this run")
+		})
+	}
+}
+
+// GitLab lands a squash commit, which holds the message, and a merge commit
+// around it. The commit that names the manifest is the one to verify.
+func TestGitStageLand_SquashCommitInsideAMergeCommit(t *testing.T) {
+	stages, body := toLandStage(t)
+	dir := filepath.Join(t.TempDir(), "main")
+	gitOut(t, "worktree", "add", dir, "main")
+	gitOut(t, "-C", dir, "switch", "-c", "squash")
+	gitOut(t, "-C", dir, "merge", "--squash", "feat/x")
+	gitOut(t, "-C", dir, "commit", "-m", "feat: change\n\n"+body)
+	squash := gitOut(t, "-C", dir, "rev-parse", "HEAD")
+	gitOut(t, "-C", dir, "switch", "main")
+	gitOut(t, "-C", dir, "merge", "--no-ff", "-m", "Merge branch 'feat/x' into 'main'", "squash")
+	merge := gitOut(t, "-C", dir, "rev-parse", "HEAD")
+	fakeHost(t, "glab", "git@gitlab.example.com:o/r.git",
+		`[{"iid":7,"state":"merged","merge_commit_sha":"`+merge+`","squash_commit_sha":"`+squash+`"}]`)
+	closePasses(t, stages["land"])
+}
+
+// forgetProvenance removes every manifest from main, as in a repository that
+// has never published.
+func forgetProvenance(t *testing.T) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "forget")
+	gitOut(t, "worktree", "add", dir, "main")
+	gitOut(t, "-C", dir, "rm", "-q", earlierManifest)
+	gitOut(t, "-C", dir, "commit", "-m", "no provenance")
+	gitOut(t, "worktree", "remove", dir)
+}
+
+func TestGitStageLand_RepositoryThatDoesNotPublish(t *testing.T) {
+	// land passes the stages before land, lands them or not without a
+	// manifest, and submits the land stage's result.
+	land := func(t *testing.T, merge bool) map[string]string {
+		stages := toPRStage(t)
+		require.NoError(t, os.WriteFile("source.txt", []byte("changed\n"), 0o600))
+		gitOut(t, "commit", "-m", "change", "source.txt")
+		closePasses(t, stages["pr"])
+		forgetProvenance(t)
+		if merge {
+			squashMerge(t, "feat: change (#7)\n\nMission: "+stages["implement"])
+		}
+		submitResult(t, stages["land"])
+		return stages
+	}
+	t.Run("merge found", func(t *testing.T) {
+		said := closePasses(t, land(t, true)["land"])
+		assert.Contains(t, said, "provenance is not checked")
+		assert.NotContains(t, said, "merge is not checked")
+	})
+	t.Run("no merge found and no host", func(t *testing.T) {
+		said := closePasses(t, land(t, false)["land"])
+		assert.Contains(t, said, "there is no origin remote, so the merge is not checked")
+		assert.Contains(t, said, "provenance is not checked")
+	})
+	t.Run("host says merged", func(t *testing.T) {
+		stages := land(t, false)
+		fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"MERGED"}]`)
+		assert.Contains(t, closePasses(t, stages["land"]), "provenance is not checked")
+	})
+	t.Run("host says open", func(t *testing.T) {
+		stages := land(t, false)
+		fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"OPEN"}]`)
+		closeIsRefused(t, stages["land"], "pull request #7 is not merged")
+	})
+	t.Run("host has none", func(t *testing.T) {
+		stages := land(t, false)
+		fakeHost(t, "gh", "https://github.com/o/r.git", `[]`)
+		closeIsRefused(t, stages["land"], "no pull request for branch feat/x is merged")
+	})
+}
+
+// A refusal that no action can lift does not ask for another close, and only a
+// remote default branch is fetched.
+func TestGitStageLand_RefusalWording(t *testing.T) {
+	t.Run("no manifest in the merge", func(t *testing.T) {
+		stages, _ := toLandStage(t)
+		squashMerge(t, "feat: change (#7)\n\nMission: "+stages["implement"])
+		_, _, err := closeMission(t, stages["land"])
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "close with --status escalated")
+		assert.NotContains(t, err.Error(), "then close again")
+	})
+	t.Run("local default branch", func(t *testing.T) {
+		stages, _ := toLandStage(t)
+		_, _, err := closeMission(t, stages["land"])
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "git fetch")
+		assert.Contains(t, err.Error(), "then close again")
+	})
+	t.Run("remote default branch", func(t *testing.T) {
+		stages, _ := toLandStage(t)
+		gitOut(t, "update-ref", "refs/remotes/origin/main", "main")
+		closeIsRefused(t, stages["land"], "no commit on origin/main brought", "git fetch origin", "then close again")
+	})
 }

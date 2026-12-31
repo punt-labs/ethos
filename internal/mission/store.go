@@ -1267,6 +1267,12 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 	}
 	// A git stage is checked before the lock: the check may ask a remote.
 	check, err := s.checkGitStage(missionID, status)
+	if check != nil {
+		// What was not checked is said, whether the close passes or not.
+		for _, note := range check.notes {
+			out.warn(note)
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("close: %w", err)
 	}
