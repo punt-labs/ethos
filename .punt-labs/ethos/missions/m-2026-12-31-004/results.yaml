@@ -1,0 +1,58 @@
+results:
+    - mission: m-2026-12-31-004
+      round: 1
+      created_at: "2026-12-31T01:25:36Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: docs/run-record.md
+          added: 9
+          removed: 2
+        - path: docs/spec-mission-lifecycle.tex
+          added: 6
+          removed: 4
+        - path: internal/hook/pre_compact_test.go
+          added: 6
+          removed: 6
+        - path: internal/hook/session_test.go
+          added: 5
+          removed: 5
+        - path: internal/hook/store_note_test.go
+          added: 2
+          removed: 2
+        - path: internal/hook/subagent_start_test.go
+          added: 6
+          removed: 6
+        - path: internal/mission/run.go
+          added: 14
+          removed: 4
+        - path: internal/mission/run_test.go
+          added: 39
+          removed: 0
+        - path: internal/provenance/publish.go
+          added: 76
+          removed: 9
+        - path: internal/provenance/run_publish_test.go
+          added: 75
+          removed: 0
+      evidence:
+        - name: 'fix 1 red: TestStore_RunStatusIgnoresAnotherRunsMission got stage passed, verdict pass, want unknown; CountsAnotherRunsMissionAsAbsent reported neither problem'
+          status: pass
+        - name: 'fix 1 red: TestPublicationDoesNotCountAnotherRunsMission got NotCarried nil with the old publish.go; green after'
+          status: pass
+        - name: 'fix 2 red: TestPublicationCarriesTheRecordHeadHolds failed with ''run record omitted from inventory''; TestPublicationRefusesTwoDifferentRunRecords got no error; green after'
+          status: pass
+        - name: 'fix 3 red: with the fixture ID set to process.LegacyClaudePID(), LoudSkipStaysQuietWithoutOpenMissionEvaluator printed the resolveParentLine warning; green with leader-pid'
+          status: pass
+        - name: 'go test -race under nice -n 10, two at a time: internal/mission, internal/provenance, internal/hook, cmd/ethos all ok'
+          status: pass
+        - name: fuzz -t on the lifecycle specification exit 0; markdownlint on run-record.md 0 issues
+          status: pass
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - 'A damaged contract under a stage''s ID still makes the stage unknown even if it is another run''s: its pipeline cannot be read. It gives no state or verdict.'
+        - 'The history lookup needed no change: it asks only for passed stages, which are now this run''s own.'
+        - 'internal/hook/format_output_test.go keeps agent_id 37569: it is formatter input with no process lookup, and the file is outside the write set.'
+      prose: 'Commits on 79d371af: 01aad409 another run''s mission; fd233296 record from HEAD; 5144195d hook fixtures.'
