@@ -7,12 +7,13 @@ responsibilities:
   - Check adherence to project conventions
 tools:
   - Read
+  - Write
   - Grep
   - Glob
   - Bash
 safety_constraints:
   - tool: Write|Edit
-    message: "Never modify code — report findings only"
+    message: "Write only your findings file; never modify what you review"
   - tool: Bash
     message: "Run tests and linters for verification only — never modify files via shell"
 output_format: |

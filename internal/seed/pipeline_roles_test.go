@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,5 +56,41 @@ func TestShippedPipelineRoles(t *testing.T) {
 			assert.NotEqual(t, holder[s.WorkerRole], holder[s.EvaluatorRole], "%s %s", name, id)
 		}
 		assert.Equal(t, want, strings.Join(got, " "), name)
+	}
+}
+
+// The agent file of a role lists only the role's tools. So whoever works a
+// stage needs Bash, to submit its result, and Write when the stage has a
+// write set. Both the starter roles and the foundation bundle's must have
+// them, and every role a template names must be in both.
+func TestShippedRolesCanWorkTheirStages(t *testing.T) {
+	layers := map[string]func(string) ([]byte, error){
+		"sidecar/roles":                    Roles.ReadFile,
+		"sidecar/bundles/foundation/roles": Bundles.ReadFile,
+	}
+	for dir, read := range layers {
+		tools := func(name string) []string {
+			var r struct {
+				Tools []string `yaml:"tools"`
+			}
+			data, err := read(dir + "/" + name + ".yaml")
+			if !assert.NoError(t, err, "%s has no role %q", dir, name) {
+				return nil
+			}
+			require.NoError(t, yaml.Unmarshal(data, &r))
+			return r.Tools
+		}
+		for name := range shippedPipelines {
+			stages, order := stagesOf(t, name)
+			for _, id := range order {
+				s := stages[id]
+				assert.NotEmpty(t, tools(s.EvaluatorRole))
+				has := tools(s.WorkerRole)
+				assert.Truef(t, slices.Contains(has, "Bash"), "%s: %s cannot submit the result of %s %s", dir, s.WorkerRole, name, id)
+				if len(s.WriteSet) > 0 {
+					assert.Truef(t, slices.Contains(has, "Write"), "%s: %s cannot write for %s %s", dir, s.WorkerRole, name, id)
+				}
+			}
+		}
 	}
 }

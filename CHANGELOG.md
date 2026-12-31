@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stage's worker and evaluator. Giving a member a second role changes their
   evaluator hash, so open missions they evaluate refuse new evaluator spawns.
   (PL-2738)
+- The starter roles gain `product` and `designer`. Starter and foundation
+  `reviewer` and `coo` gain `Write`, the foundation `reviewer` and the starter
+  `architect` gain `Bash`, so each can do the stages the templates give it.
+  Run `ethos seed` to upgrade the role files you have not edited. (PL-2738)
 - `ethos pipeline start` writes a run record. A run is one pipeline start,
   and `.punt-labs/ethos/runs/<run-id>.yaml` names the mission of each stage.
   See [run records](docs/run-record.md). (PL-2736)
