@@ -86,10 +86,23 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 	)
 }
 
+// otherMethodArgs are the arguments of the tool that start and next each
+// refuse: they belong to the other method, and ignoring one would make a
+// mission other than the one asked for.
+var otherMethodArgs = map[string][]string{
+	"start": {"stage", "write_set", "criteria"},
+	"next":  {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
+}
+
 // handlePipeline dispatches on the method argument. An unknown method is a
 // tool error result so the client sees a structured failure.
 func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 	method := stringArg(req, "method", "")
+	for _, name := range otherMethodArgs[method] {
+		if _, given := req.GetArguments()[name]; given {
+			return mcplib.NewToolResultError(fmt.Sprintf("pipeline %s takes no %s", method, name)), nil
+		}
+	}
 	switch method {
 	case "list":
 		return h.handleListPipelines()

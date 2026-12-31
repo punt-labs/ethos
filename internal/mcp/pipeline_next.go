@@ -74,6 +74,9 @@ func nextParams(req mcplib.CallToolRequest) (p mission.NextParams, err error) {
 		return p, err
 	}
 	args := req.GetArguments()
+	if _, given := args["stage"]; given && p.Stage == "" {
+		return p, fmt.Errorf("stage is empty; name a stage or leave it out")
+	}
 	for _, list := range []struct {
 		key string
 		to  *[]string

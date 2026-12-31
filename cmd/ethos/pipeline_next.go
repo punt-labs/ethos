@@ -30,6 +30,9 @@ A single mission whose worker is not the leader takes the next agent spawn.`,
 		p := pipelineNextParams
 		p.ArgPrefix = "--"
 		changed := cmd.Flags().Changed
+		if changed("stage") && p.Stage == "" {
+			return fmt.Errorf("pipeline next: --stage is empty; name a stage or leave it out")
+		}
 		if !changed("write-set") {
 			p.WriteSet = nil
 		} else if p.WriteSet == nil {
