@@ -610,7 +610,7 @@ func TestGitStagePR_IgnoresOtherPullRequests(t *testing.T) {
 			if tc.cli == "gh" {
 				data, err := os.ReadFile(calls)
 				require.NoError(t, err)
-				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository,headRepositoryOwner")
+				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName")
 			}
 		})
 	}

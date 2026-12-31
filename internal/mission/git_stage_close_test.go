@@ -396,3 +396,54 @@ func TestCloseLandStageWithARecordedPullRequest(t *testing.T) {
 		})
 	}
 }
+
+// A pull request merged into another branch has not landed the run.
+func TestCloseLandStageMergedElsewhere(t *testing.T) {
+	row := func(base string) string {
+		return `[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z"` + base + `}]`
+	}
+	const refused = "pull request #7 merged into develop, not the default branch main"
+	for name, tc := range map[string]struct {
+		rows               string
+		publishes, carried bool
+		recorded           int
+		refusal, warned    string
+	}{
+		"no manifest":  {rows: row(`,"baseRefName":"develop"`), refusal: refused},
+		"no commit":    {rows: row(`,"baseRefName":"develop"`), publishes: true, refusal: refused},
+		"recorded":     {rows: row(`,"baseRefName":"develop"`), carried: true, recorded: 7, refusal: refused},
+		"into default": {rows: row(`,"baseRefName":"main"`)},
+		"no base":      {rows: row(""), warned: "pull request #7 names no base branch"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			verifierReturns(t, nil)
+			if tc.publishes {
+				path := filepath.Join(f.repo, EthosRepoStateRoot, "provenance", "m.yaml")
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+				require.NoError(t, os.WriteFile(path, []byte("missions: []\n"), 0o600))
+				f.git("add", path)
+				f.commit("earlier")
+			}
+			if tc.carried {
+				f.commit("land\n\nMission: " + f.stage["open"])
+			}
+			r := f.run()
+			r.Branch, r.PullRequest = "feat/x", tc.recorded
+			require.NoError(t, f.s.writeRun(r))
+			f.answer(tc.rows)
+			wantClose(t, f, "land", tc.refusal, tc.warned)
+		})
+	}
+}
+
+// GitLab names the branch a merge request went into target_branch.
+func TestCloseLandStageMergedElsewhereOnGitLab(t *testing.T) {
+	f := newStageFixture(t)
+	r := f.run()
+	r.Branch = "feat/x"
+	require.NoError(t, f.s.writeRun(r))
+	f.host("glab", "git@gitlab.example.com:o/r.git", `echo '[{"iid":7,"state":"merged",`+
+		`"merged_at":"2026-02-01T00:00:00Z","target_branch":"develop"}]'`)
+	wantClose(t, f, "land", "pull request #7 merged into develop", "")
+}

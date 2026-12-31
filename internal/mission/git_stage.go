@@ -312,6 +312,13 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 		if pr != nil && pr.state != prMerged {
 			return h.notMerged(pr.number)
 		}
+		// Another pull request than the recorded one says nothing about where
+		// the run's commit went.
+		if pr != nil && (sha == "" || pr.number == r.PullRequest) {
+			if err := s.mergedIntoDefault(r, pr, check); err != nil {
+				return err
+			}
+		}
 	}
 	if sha == "" {
 		switch {
@@ -339,6 +346,26 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 			"close with --status escalated)", sha, err, sha)}
 	}
 	return nil
+}
+
+// mergedIntoDefault refuses the merged pull request pr when it went into a
+// branch other than the default one. The recorded one stays the run's, so
+// closing again cannot lift its refusal.
+func (s *Store) mergedIntoDefault(r *Run, pr *pullRequest, check *stageCheck) error {
+	def := s.defaultBranchName()
+	switch {
+	case pr.base == "":
+		check.notes = append(check.notes, fmt.Sprintf("pull request #%d names no base branch, "+
+			"so it is not checked", pr.number))
+		return nil
+	case def == "" || pr.base == def:
+		return nil
+	}
+	elsewhere := fmt.Sprintf("pull request #%d merged into %s, not the default branch %s", pr.number, pr.base, def)
+	if pr.number == r.PullRequest {
+		return finalRefusal{fmt.Errorf("%s (to end the stage, close with --status escalated)", elsewhere)}
+	}
+	return fmt.Errorf("%s; merge the work into %s", elsewhere, def)
 }
 
 // finalRefusal is a refusal that closing again cannot lift.
@@ -581,6 +608,7 @@ const (
 type pullRequest struct {
 	number int
 	state  string
+	base   string // the branch it merges into, "" when the answer has none
 }
 
 // host is the hosting CLI of the repository. project is the path of the origin
@@ -659,7 +687,7 @@ func splitRemote(remote string) (hostname, path string) {
 // earlier one.
 func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, error) {
 	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json",
-		"number,state,mergedAt,isCrossRepository,headRepositoryOwner"}
+		"number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName"}
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
@@ -693,6 +721,7 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 		Number   int    `json:"number"`
 		MergedAt string `json:"mergedAt"`
 		Fork     bool   `json:"isCrossRepository"`
+		Base     string `json:"baseRefName"`
 		Owner    struct {
 			Login string `json:"login"`
 		} `json:"headRepositoryOwner"`
@@ -702,6 +731,7 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 		SourceProject int    `json:"source_project_id"`
 		TargetProject int    `json:"target_project_id"`
 		WebURL        string `json:"web_url"`
+		TargetBranch  string `json:"target_branch"`
 	}
 	if err := json.Unmarshal(out, &rows); err != nil {
 		return nil, fmt.Errorf("reading what %s answered: %w", name, err)
@@ -711,7 +741,7 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 	}
 	prs := make([]pullRequest, 0, len(rows))
 	for _, r := range rows {
-		pr := pullRequest{number: max(r.Number, r.IID)}
+		pr := pullRequest{number: max(r.Number, r.IID), base: cmp.Or(r.Base, r.TargetBranch)}
 		if pr.number <= 0 {
 			return nil, fmt.Errorf("%s answered a pull request with no number", name)
 		}
