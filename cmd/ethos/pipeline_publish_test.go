@@ -553,7 +553,7 @@ func TestGitStageLand_RepositoryThatDoesNotPublish(t *testing.T) {
 	})
 	t.Run("host says merged", func(t *testing.T) {
 		stages := land(t, false)
-		fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"MERGED"}]`)
+		fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"MERGED","mergedAt":"2999-01-01T00:00:00Z"}]`)
 		assert.Contains(t, closePasses(t, stages["land"]), "provenance is not checked")
 	})
 	t.Run("host says open", func(t *testing.T) {
@@ -591,4 +591,63 @@ func TestGitStageLand_RefusalWording(t *testing.T) {
 		gitOut(t, "update-ref", "refs/remotes/origin/main", "main")
 		closeIsRefused(t, stages["land"], "no commit on origin/main brought", "git fetch origin", "then close again")
 	})
+}
+
+// A branch name used again, or by a stranger's fork, does not bring an old or
+// a foreign pull request with it.
+func TestGitStagePR_IgnoresOtherPullRequests(t *testing.T) {
+	for name, tc := range map[string]struct{ cli, url, answer string }{
+		"gh merged before the run":   {"gh", "https://github.com/o/r.git", `[{"number":3,"state":"MERGED","mergedAt":"2000-01-01T00:00:00Z"}]`},
+		"gh from a fork":             {"gh", "https://github.com/o/r.git", `[{"number":3,"state":"OPEN","isCrossRepository":true}]`},
+		"glab merged before the run": {"glab", "git@gitlab.example.com:o/r.git", `[{"iid":3,"state":"merged","merged_at":"2000-01-01T00:00:00.000Z"}]`},
+		"glab from a fork":           {"glab", "git@gitlab.example.com:o/r.git", `[{"iid":3,"state":"opened","source_project_id":2,"target_project_id":1}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stages := toPRStage(t)
+			calls := fakeHost(t, tc.cli, tc.url, tc.answer)
+			closeIsRefused(t, stages["pr"], "no pull request is open or merged for branch feat/x")
+			if tc.cli == "gh" {
+				data, err := os.ReadFile(calls)
+				require.NoError(t, err)
+				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository")
+			}
+		})
+	}
+}
+
+// An answer that is not a list of pull requests is no answer, not "none".
+func TestGitStagePR_UnreadableAnswers(t *testing.T) {
+	for name, answer := range map[string]string{
+		"null":                `null`,
+		"no number":           `[{"state":"OPEN"}]`,
+		"no state":            `[{"number":7}]`,
+		"unknown state":       `[{"number":7,"state":"DRAFTED"}]`,
+		"merged with no time": `[{"number":7,"state":"MERGED"}]`,
+		"not JSON":            `<html>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			stages := toPRStage(t)
+			fakeHost(t, "gh", "https://github.com/o/r.git", answer)
+			assert.Contains(t, closePasses(t, stages["pr"]), "gh could not answer")
+			assert.Zero(t, readRunRecord(t, "gs-1").PullRequest)
+		})
+	}
+}
+
+// open recorded a branch the work then left: the checked-out branch with the
+// pull request is taken instead.
+func TestGitStagePR_TakesTheCheckedOutBranch(t *testing.T) {
+	stages := toPRStage(t)
+	gitOut(t, "switch", "-c", "feat/right")
+	calls := fakeHost(t, "gh", "https://github.com/o/r.git", `[]`)
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >>'" + calls + "'\n" +
+		"case \"$*\" in *feat/right*) echo '[{\"number\":9,\"state\":\"OPEN\"}]';; *) echo '[]';; esac\n"
+	require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(calls), "gh"), []byte(script), 0o700))
+
+	said := closePasses(t, stages["pr"])
+	assert.Contains(t, said, "feat/x has no pull request")
+	assert.Contains(t, said, "recorded feat/right")
+	r := readRunRecord(t, "gs-1")
+	assert.Equal(t, "feat/right", r.Branch)
+	assert.Equal(t, 9, r.PullRequest)
 }

@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -184,12 +185,27 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 		return err
 	}
 	check.branch = branch
-	prs, err := h.pullRequests(branch)
+	pr, err := h.pullRequest(branch, r)
+	// The work may have left the branch the run records: the one checked out
+	// is taken when it has the pull request.
+	if err == nil && pr == nil {
+		var other string
+		if other, err = s.checkoutBranch(); err != nil {
+			return fmt.Errorf("reading the branch: %w", gitFailure(err))
+		}
+		def := s.defaultBranchName()
+		if other != "" && other != branch && other != def {
+			if pr, err = h.pullRequest(other, r); pr != nil {
+				check.notes = append(check.notes, fmt.Sprintf("branch %s has no pull request; "+
+					"took and recorded %s, which is checked out", branch, other))
+				check.branch = other
+			}
+		}
+	}
 	if err != nil {
 		check.notes = append(check.notes, h.name+" could not answer, so the pull request is not checked: "+err.Error())
 		return nil
 	}
-	pr := choosePullRequest(prs, r.PullRequest)
 	if pr == nil {
 		return fmt.Errorf("no pull request is open or merged for branch %s; push it with: git push -u origin %s, "+
 			"then run: %s", branch, branch, h.createCommand(branch))
@@ -300,11 +316,24 @@ func (s *Store) runPullRequest(r *Run) (h *host, pr *pullRequest, why string, er
 	if r.Branch == "" || r.Branch == s.defaultBranchName() {
 		return nil, nil, "the run has no branch of its own recorded", nil
 	}
-	prs, err := h.pullRequests(r.Branch)
+	pr, err = h.pullRequest(r.Branch, r)
 	if err != nil {
 		return nil, nil, h.name + " could not answer: " + err.Error(), nil
 	}
-	return h, choosePullRequest(prs, r.PullRequest), "", nil
+	return h, pr, "", nil
+}
+
+// pullRequest is the run's pull request from branch, or nil when there is none.
+func (h *host) pullRequest(branch string, r *Run) (*pullRequest, error) {
+	since, err := time.Parse(time.RFC3339, r.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("reading when run %q started: %w", r.ID, err)
+	}
+	prs, err := h.pullRequests(branch, since)
+	if err != nil {
+		return nil, err
+	}
+	return choosePullRequest(prs, r.PullRequest), nil
 }
 
 // notMerged refuses an unmerged pull request.
@@ -516,9 +545,11 @@ func hostCLIName(remote string) string {
 	return "glab"
 }
 
-// pullRequests returns the pull requests whose source is branch.
-func (h *host) pullRequests(branch string) ([]pullRequest, error) {
-	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json", "number,state"}
+// pullRequests returns the pull requests from branch of this repository that
+// are not already merged at since. A fork's branch of the same name is not the
+// run's, and a pull request merged before the run started is an earlier one.
+func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, error) {
+	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json", "number,state,mergedAt,isCrossRepository"}
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
@@ -535,20 +566,57 @@ func (h *host) pullRequests(branch string) ([]pullRequest, error) {
 		}
 		return nil, err
 	}
+	return readPullRequests(h.name, out, since)
+}
+
+// readPullRequests reads what gh or glab listed. An answer that is not a list
+// of pull requests is an error: it must not read as "none".
+func readPullRequests(name string, out []byte, since time.Time) ([]pullRequest, error) {
 	var rows []struct {
-		Number int    `json:"number"` // gh
-		IID    int    `json:"iid"`    // glab
-		State  string `json:"state"`
+		State string `json:"state"`
+		// gh
+		Number   int    `json:"number"`
+		MergedAt string `json:"mergedAt"`
+		Fork     bool   `json:"isCrossRepository"`
+		// glab, which answers with the fields of GitLab's REST API
+		IID           int    `json:"iid"`
+		GitLabMerged  string `json:"merged_at"`
+		SourceProject int    `json:"source_project_id"`
+		TargetProject int    `json:"target_project_id"`
 	}
 	if err := json.Unmarshal(out, &rows); err != nil {
-		return nil, fmt.Errorf("reading what %s answered: %w", h.name, err)
+		return nil, fmt.Errorf("reading what %s answered: %w", name, err)
+	}
+	if rows == nil {
+		return nil, fmt.Errorf("%s answered no list", name)
 	}
 	prs := make([]pullRequest, 0, len(rows))
 	for _, r := range rows {
-		pr := pullRequest{number: max(r.Number, r.IID), state: strings.ToLower(r.State)}
-		switch pr.state {
-		case "opened", "locked":
+		pr := pullRequest{number: max(r.Number, r.IID)}
+		if pr.number <= 0 {
+			return nil, fmt.Errorf("%s answered a pull request with no number", name)
+		}
+		switch strings.ToLower(r.State) {
+		case "open", "opened", "locked":
 			pr.state = prOpen
+		case "merged":
+			pr.state = prMerged
+		case "closed":
+			pr.state = prClosed
+		default:
+			return nil, fmt.Errorf("%s answered pull request #%d with the state %q", name, pr.number, r.State)
+		}
+		if r.Fork || r.SourceProject != r.TargetProject {
+			continue
+		}
+		if pr.state == prMerged {
+			merged, err := time.Parse(time.RFC3339, cmp.Or(r.MergedAt, r.GitLabMerged))
+			if err != nil {
+				return nil, fmt.Errorf("%s answered pull request #%d with no time it merged: %w", name, pr.number, err)
+			}
+			if merged.Before(since) {
+				continue
+			}
 		}
 		prs = append(prs, pr)
 	}
