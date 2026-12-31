@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-31-026
+      round: 1
+      created_at: "2026-12-31T11:33:24Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: https://github.com/punt-labs/ethos/pull/822 is open at 8ff3a6bda990ecd64e74c5338cedfba9b0b195ec
+          status: pass
+        - name: every GitHub check and the SonarCloud gate
+          status: pass
+        - name: 'Qodo: two reviews complete, both findings fixed, no finding open'
+          status: pass
+        - name: every review thread answered and resolved
+          status: pass
+      prose: |
+        Pull request 822 carries the git stage checks and ethos pipeline publish.
+        Missions m-2026-12-31-036 and m-2026-12-31-037 fixed the review findings and
+        one related fault: land did not find a publication commit that a plain merge
+        commit brought in.
