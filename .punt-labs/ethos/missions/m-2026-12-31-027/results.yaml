@@ -1,0 +1,17 @@
+results:
+    - mission: m-2026-12-31-027
+      round: 1
+      created_at: "2026-12-31T11:46:24Z"
+      author: claude
+      verdict: pass
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: pull request 822 is squash-merged as 4c7aa9626505dcd9b156d616bf7ae11de6b4d299
+          status: pass
+        - name: 'ethos provenance verify 4c7aa9626505dcd9b156d616bf7ae11de6b4d299: 1 manifest verified'
+          status: pass
+        - name: 'make check on the merged branch head 8ff3a6bd: exit 0, 1607 s'
+          status: pass
+      prose: |
+        The git stage checks and ethos pipeline publish are on main.
