@@ -87,7 +87,9 @@ ethos pipeline start conceive \
 Each stage names roles, and the engineering team fills them. The first member
 listed with a role wins. `--stage-worker` and `--stage-evaluator` give one
 stage someone else. `--worker` and `--evaluator` replace the role's member in
-every stage.
+every stage with no handle of its own, except where a stage flag names one.
+Without `team:`, the team with the active bundle's name fills the roles. A
+worker and evaluator who share a role are refused.
 
 **Technical design** uses `design`, when how it should work inside is
 undecided: architecture, a protocol or a state machine. Its document is
@@ -118,6 +120,11 @@ for a bug whose cause is unknown. Both need `--ticket PL-<n>`. Two specialists p
 | Bundle layout / resolution | `bwk` | `rsc` (compatibility / migration cost) |
 | Persona-animation (SessionStart, PreCompact) | `bwk` | `mdm` |
 | Z spec for the contract or session schemas | `jms` (Spivey) | `jra` (Abrial) |
+
+The team gives `implement` and `fix` to `bwk`, evaluated by `rsc`. The "Go
+internals" and "Bundle layout" rows need no stage flags. The "Cryptographic
+primitives" and "Persona-animation" rows need `--stage-evaluator` for both
+stages. Every other row needs `--stage-worker` and `--stage-evaluator` for both.
 
 **Never solo-design in plan mode.** Start a pipeline, delegate to specialists, review their output. The system exists for this purpose. The full org roster is available via `ethos identity list`.
 

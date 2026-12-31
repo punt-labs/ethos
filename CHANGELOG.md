@@ -10,11 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A pipeline stage may name `worker_role` and `evaluator_role`. The team named
-  by `team:` in `.punt-labs/ethos.yaml`, else by the active bundle, fills them.
-  All twelve built-in templates name roles, so a start needs no worker or
-  evaluator flags. `pipeline show` prints each role and who fills it. The
+  by `team:` in `.punt-labs/ethos.yaml`, else the team with the active bundle's
+  name, fills them. All twelve built-in templates name roles, so a start needs
+  no worker or evaluator flags when the repository's team fills those roles.
+  `pipeline show` prints each role, who fills it and who else holds it. The
   `--worker`, `--evaluator`, `--stage-worker` and `--stage-evaluator` flags
-  all win over a role. (PL-2738)
+  all win over a role. A blank `--worker` or `--evaluator` is refused. A worker
+  and evaluator who share a role are refused. A real start now prints each
+  stage's worker and evaluator. Giving a member a second role changes their
+  evaluator hash, so open missions they evaluate refuse new evaluator spawns.
+  (PL-2738)
 - `ethos pipeline start` writes a run record. A run is one pipeline start,
   and `.punt-labs/ethos/runs/<run-id>.yaml` names the mission of each stage.
   See [run records](docs/run-record.md). (PL-2736)

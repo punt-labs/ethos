@@ -168,11 +168,12 @@ same way:
   2. the stage's own worker (evaluator) in the template
   3. --worker (--evaluator)
   4. the member holding the stage's worker_role (evaluator_role) in the
-     team named by team: in .punt-labs/ethos.yaml, else by the active
-     bundle; the first member listed wins
+     team named by team: in .punt-labs/ethos.yaml, else in the team with
+     the active bundle's name; the first member listed wins
 
 An unknown stage name is refused. A role with no member is refused, and so
-is one identity as both worker and evaluator of a stage. --context, --ticket and
+is one identity as both worker and evaluator of a stage. A worker and
+evaluator who share a role are refused. --context, --ticket and
 --budget-minutes apply to every stage; --context is added after the
 stage's own context.
 

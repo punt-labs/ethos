@@ -117,10 +117,12 @@ way:
 2. The stage's `worker` (`evaluator`) handle.
 3. `--worker` (`--evaluator`).
 4. The first member holding the stage's `worker_role` (`evaluator_role`) in the
-   team named by `team:` in `.punt-labs/ethos.yaml`, else by the active bundle.
+   team named by `team:` in `.punt-labs/ethos.yaml`, else in the team with the
+   active bundle's name.
 
 A role that no member holds stops the start before any mission is created. So
-does one identity as both worker and evaluator of a stage. All twelve built-in
+does one identity as both worker and evaluator of a stage. A worker and
+evaluator who share a role are refused. All twelve built-in
 templates name roles; the stages the leader acts in name `coo` as worker.
 
 ### Template Variables

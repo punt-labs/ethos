@@ -150,13 +150,13 @@ ethos pipeline start build \
 ```text
 Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
 STAGE      MISSION_ID         TYPE       WORKER                  EVALUATOR             DEPENDS_ON
-open       m-placeholder-001  git        foundation-coo          foundation-reviewer   (none)
+open       m-placeholder-001  git        claude                  foundation-reviewer   (none)
 implement  m-placeholder-002  implement  foundation-implementer  foundation-reviewer   m-placeholder-001
 review     m-placeholder-003  review     foundation-reviewer     foundation-architect  m-placeholder-002
 fix        m-placeholder-004  implement  foundation-implementer  foundation-reviewer   m-placeholder-003
 demo       m-placeholder-005  demo       foundation-implementer  foundation-product    m-placeholder-004
-pr         m-placeholder-006  git        foundation-coo          foundation-reviewer   m-placeholder-005
-land       m-placeholder-007  git        foundation-coo          foundation-reviewer   m-placeholder-006
+pr         m-placeholder-006  git        claude                  foundation-reviewer   m-placeholder-005
+land       m-placeholder-007  git        claude                  foundation-reviewer   m-placeholder-006
 ```
 
 Under the table is one block per stage. This is the `review` stage's, with
@@ -187,9 +187,13 @@ shows the stage's own.
 Each stage names a role for its worker and one for its evaluator, and your team
 fills them. To give a stage someone else, use `--stage-worker stage=handle` or
 `--stage-evaluator stage=handle`. `--worker` and `--evaluator` replace the
-role's member in every stage.
+role's member in every stage with no handle of its own, except where a stage
+flag names one. A worker and evaluator who share a role are refused. Your team
+is the one `team:` names in `.punt-labs/ethos.yaml`, else the team with the
+active bundle's name.
 
-The handles come from the starter team that `ethos setup` installs;
+The handles come from the starter team that `ethos setup` installs, where
+`claude` holds the `coo` role;
 `ethos identity list` shows the ones you have. The leader, `claude`, is the
 agent identity setup creates for your Claude Code session.
 

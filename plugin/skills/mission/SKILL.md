@@ -62,7 +62,9 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    first, tests, rules), the `ticket` and `budget_minutes`. To give a stage
    someone else, pass `stage_workers` or `stage_evaluators` (Step 1 and
    Step 3 say how to pick them). `worker` and `evaluator` replace the
-   roles' members in every stage, so leave them out unless the user wants that.
+   roles' members in every stage with no handle of its own, except where a
+   stage entry names one. So leave them out unless the user wants that. With no
+   `team:`, the team with the active bundle's name fills the roles.
 3. Start it for real. Every mission carries the run's id in
    `pipeline` and `depends_on` from the stage it takes input from. If
    any stage would overlap an open mission, no mission is created.

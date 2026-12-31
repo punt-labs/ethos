@@ -99,7 +99,7 @@ Call mcp__plugin_ethos_self__pipeline with:
   name: "build"
   leader: "claude"
   vars: {"feature": "widget", "target": "internal/widget"}
-  stage_evaluators: {"review": "rsc"}
+  stage_evaluators: {"review": "djb"}
   ticket: "PL-123"
   budget_minutes: 60
   dry_run: true
@@ -123,8 +123,9 @@ checks. An `id` that a stored mission already carries is refused.
 `stage_workers` and `stage_evaluators` map a stage name to a handle and win
 over the stage's own handle, `worker`, `evaluator` and its role. A stage's role
 (`worker_role`, `evaluator_role`) is filled by the team named by `team:` in
-`.punt-labs/ethos.yaml`, else by the active bundle. `worker` and `evaluator`
-win over it. A role with no member is refused. A name that is not a stage is
+`.punt-labs/ethos.yaml`, else the team with the active bundle's name. `worker`
+and `evaluator` win over it, and a blank one is refused. A worker and evaluator
+who share a role are refused. A role with no member is refused. A name that is not a stage is
 refused, and a stage's worker and evaluator must differ. `context` is added
 after each stage's own context; `ticket` and `budget_minutes` are set on every
 stage. After the checks pass, only a mission another process stores in the

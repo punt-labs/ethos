@@ -287,8 +287,9 @@ A stage that needs a ticket reads it from the mission's ticket field, so
 pass `--ticket`. `{target}` may name several paths, separated by commas.
 
 Each built-in stage names a `worker_role` and an `evaluator_role`. The team
-named by `team:` in `.punt-labs/ethos.yaml`, else by the active bundle, fills
-them; the first member listed with a role wins.
+named by `team:` in `.punt-labs/ethos.yaml`, else the team with the active
+bundle's name, fills them; the first member listed with a role wins. A worker
+and evaluator who share a role are refused.
 
 ```bash
 ethos pipeline start design \
