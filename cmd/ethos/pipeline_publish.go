@@ -32,4 +32,8 @@ adds a new manifest; use --base origin/main to cover the whole branch.`,
 	return cmd
 }
 
-func init() { pipelineCmd.AddCommand(newPipelinePublishCommand()) }
+func init() {
+	pipelineCmd.AddCommand(newPipelinePublishCommand())
+	// Like mission publish, it reads and writes a repository store.
+	storeUses["ethos pipeline publish"] = storeRefuses
+}

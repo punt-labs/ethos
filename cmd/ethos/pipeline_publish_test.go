@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -52,10 +53,23 @@ func gitOut(t *testing.T, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// resetHelpFlags clears a --help an earlier test left set: cobra keeps flag
+// values on the shared command tree, and a command with it set only prints help.
+func resetHelpFlags(c *cobra.Command) {
+	if f := c.Flags().Lookup("help"); f != nil {
+		f.Changed = false
+		_ = f.Value.Set("false")
+	}
+	for _, sub := range c.Commands() {
+		resetHelpFlags(sub)
+	}
+}
+
 // gitStageRepo makes a repository on main with one commit and a run "gs-1" of
 // the git-stage pipeline. It returns the missions of the run by stage.
 func gitStageRepo(t *testing.T) map[string]string {
 	t.Helper()
+	resetHelpFlags(rootCmd)
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "gs", gitStagePipeline)
 	seedArchetypeYAML(t, home, "git", "name: git\ndescription: git\nbudget_default:\n  rounds: 1\n  reflection_after_each: true\nallow_empty_write_set: true\n")
