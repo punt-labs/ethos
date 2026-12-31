@@ -91,6 +91,9 @@ func publishMissions(cmd *cobra.Command, ids []string, flags publishFlags, open 
 	var out strings.Builder
 	fmt.Fprintf(&out, "Manifest: %s\nActual index installed: %t\nIndex crash durability: %s\nCheckout files copied: %d\n",
 		receipt.Manifest, receipt.IndexInstalled, receipt.Durability, len(receipt.Copied))
+	for _, path := range receipt.Replaced {
+		fmt.Fprintf(&out, "Replaced uncommitted manifest: %s\n", path)
+	}
 	for _, id := range receipt.RunsWithoutRecord {
 		fmt.Fprintf(&out, "Run without a record: %s (its missions are published without one)\n", id)
 	}

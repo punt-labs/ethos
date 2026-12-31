@@ -687,6 +687,12 @@ func replaceMission(t *testing.T, old string, extra ...string) string {
 	t.Helper()
 	_, stderr, err := execRun(t, "mission", "abandon", old, "--reason", "redo")
 	require.NoError(t, err, stderr)
+	return dispatchReplacement(t, old, extra...)
+}
+
+// dispatchReplacement dispatches the replacement of old, which has ended.
+func dispatchReplacement(t *testing.T, old string, extra ...string) string {
+	t.Helper()
 	// Flag values outlive a command on the shared tree.
 	clearFlags := func() {
 		dispatchReplaces, dispatchType = "", mission.DefaultDispatchType
@@ -694,7 +700,7 @@ func replaceMission(t *testing.T, old string, extra ...string) string {
 		missionDispatchCmd.Flags().Lookup("type").Changed = false
 	}
 	defer clearFlags()
-	_, stderr, err = execRun(t, append([]string{"mission", "dispatch", "--pipeline", "gs-1", "--replaces", old,
+	_, stderr, err := execRun(t, append([]string{"mission", "dispatch", "--pipeline", "gs-1", "--replaces", old,
 		"--worker", "bwk", "--evaluator", "djb", "--write-set", "extra.txt", "--criteria", "done"}, extra...)...)
 	require.NoError(t, err, stderr)
 	wd, err := os.Getwd()
@@ -811,4 +817,118 @@ func TestGitStage_FailedCloseLeavesTheRunRecord(t *testing.T) {
 	after, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, string(before), string(after))
+}
+
+// publishedPRStage passes the stages before pr, publishes the run without
+// committing, and gives the run a host with one open pull request.
+func publishedPRStage(t *testing.T) (map[string]string, string, string) {
+	t.Helper()
+	stages := toPRStage(t)
+	base := gitOut(t, "rev-parse", "main")
+	require.NoError(t, os.WriteFile("source.txt", []byte("changed\n"), 0o600))
+	gitOut(t, "commit", "-m", "change", "source.txt")
+	calls := fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"OPEN"}]`)
+	return stages, base, calls
+}
+
+// publishedHead commits the staged publication and checks that the message for
+// the squash merge accepts it and names the manifest.
+func publishedHead(t *testing.T, manifest string) {
+	t.Helper()
+	gitOut(t, "commit", "-m", "publication")
+	stdout, stderr, err := execRunCapturingStderr(t, "provenance", "message", "HEAD", "--json")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stdout, manifest)
+	assert.Equal(t, 1, strings.Count(stdout, "Ethos-Provenance: "), stdout)
+}
+
+// The record changes between two publications and nothing is committed: the
+// second one replaces the first.
+func TestPipelinePublish_AgainWithoutACommit(t *testing.T) {
+	stages, base, _ := publishedPRStage(t)
+	first := publishRun(t, "gs-1", base)
+	closePasses(t, stages["pr"])
+	second := publishRun(t, "gs-1", base)
+	assert.NotEqual(t, first.Manifest, second.Manifest)
+	assert.NoFileExists(t, first.Manifest)
+	publishedHead(t, second.Manifest)
+}
+
+// A replaced pr stage passes and publishes over the committed record.
+func TestPipelinePublish_ReplacementPRStage(t *testing.T) {
+	stages, base, _ := publishedPRStage(t)
+	publishRun(t, "gs-1", base)
+	gitOut(t, "commit", "-m", "publication 1")
+	_, stderr, err := closeMission(t, stages["pr"], "--status", "failed")
+	require.NoError(t, err, stderr)
+	id := dispatchReplacement(t, stages["pr"], "--type", "git", "--context", "open it")
+	submitResult(t, id)
+	closePasses(t, id)
+	require.Equal(t, 7, readRunRecord(t, "gs-1").PullRequest)
+
+	receipt := publishRun(t, "gs-1", base)
+	manifest, err := provenance.Repository{Root: ".", Env: os.Environ()}.LoadManifest(t.Context(), ":", receipt.Manifest)
+	require.NoError(t, err)
+	assert.Contains(t, manifest.Missions, id)
+	assert.Contains(t, manifest.Missions, stages["pr"])
+	assert.Contains(t, gitOut(t, "show", ":.punt-labs/ethos/runs/gs-1.yaml"), "pull_request: 7")
+	publishedHead(t, receipt.Manifest)
+}
+
+// A store that is behind HEAD does not publish its older record over it.
+func TestPipelinePublish_OlderRecordThanHead(t *testing.T) {
+	stages := gitStageRepo(t)
+	base := gitOut(t, "rev-parse", "HEAD")
+	path := filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")
+	old, err := os.ReadFile(path)
+	require.NoError(t, err)
+	gitOut(t, "switch", "-c", "feat/x")
+	submitResult(t, stages["open"])
+	closePasses(t, stages["open"])
+	publishRun(t, "gs-1", base)
+	gitOut(t, "commit", "-m", "publication")
+	require.NoError(t, os.WriteFile(path, old, 0o600))
+	_, _, err = execRunCapturingStderr(t, "pipeline", "publish", "gs-1", "--base", base)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "differs from the one HEAD holds")
+}
+
+func writeDamagedMission(t *testing.T, id string) {
+	t.Helper()
+	dir := filepath.Join(".punt-labs", "ethos", "missions", id)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "contract.yaml"), []byte("mission_id: [\n"), 0o600))
+}
+
+// A damaged mission from before the run cannot be one of its missions.
+func TestPipelinePublish_UnreadableMissionOlderThanTheRun(t *testing.T) {
+	stages := gitStageRepo(t)
+	base := gitOut(t, "rev-parse", "HEAD")
+	gitOut(t, "switch", "-c", "feat/x")
+	submitResult(t, stages["open"])
+	closePasses(t, stages["open"])
+	writeDamagedMission(t, "m-2020-01-01-001")
+	stdout, stderr, err := execRunCapturingStderr(t, "pipeline", "publish", "gs-1", "--base", base)
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stdout, "Unreadable missions, which may belong to these runs: m-2020-01-01-001")
+
+	writeDamagedMission(t, "m-2999-01-01-001")
+	_, _, err = execRunCapturingStderr(t, "pipeline", "publish", "gs-1", "--base", base)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "m-2999-01-01-001")
+	assert.NotContains(t, err.Error(), "m-2020-01-01-001")
+}
+
+// The merge subject's number is the merge's, not the run's pull request.
+func TestPipelineStatus_KeepsTheRecordedPullRequest(t *testing.T) {
+	stages, body := toLandStage(t)
+	_ = stages
+	path := filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, append(data, []byte("pull_request: 7\n")...), 0o600))
+	squashMerge(t, "fix: crash on start (#12)\n\n"+body)
+	stdout, stderr, err := execRun(t, "pipeline", "status", "gs-1")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^pr\s.*#7\b`, stdout)
 }

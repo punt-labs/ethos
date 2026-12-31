@@ -516,6 +516,7 @@ func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) (undo func(
 		if branch == was && pr == wasPR {
 			return nil
 		}
+		r.Revision++
 		if err := s.writeRun(r); err != nil {
 			return err
 		}
@@ -539,6 +540,7 @@ func (s *Store) restoreRun(id, branch, was string, pr, wasPR int) error {
 		if r.PullRequest == pr {
 			r.PullRequest = wasPR
 		}
+		r.Revision--
 		return s.writeRun(r)
 	})
 	if err != nil {

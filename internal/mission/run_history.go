@@ -92,6 +92,10 @@ func (s *Store) addMerges(st *RunStatus) []string {
 			delete(want, id)
 			stage.MergeCommit = c.sha
 			subject, _, _ := strings.Cut(c.message, "\n")
+			// The number the run recorded stands.
+			if stage.PullRequest != 0 {
+				continue
+			}
 			m := squashSubject.FindStringSubmatch(subject)
 			if m == nil {
 				m = mergeSubject.FindStringSubmatch(subject)

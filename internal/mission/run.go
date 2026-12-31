@@ -48,10 +48,13 @@ type Run struct {
 	// detached HEAD or outside a repository.
 	Branch string `yaml:"branch,omitempty" json:"branch,omitempty"`
 	// PullRequest is the run's pull request, recorded when its pr stage passed.
-	PullRequest int               `yaml:"pull_request,omitempty" json:"pull_request,omitempty"`
-	ParentRun   string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
-	Vars        map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
-	Stages      []RunStage        `yaml:"stages" json:"stages"`
+	PullRequest int `yaml:"pull_request,omitempty" json:"pull_request,omitempty"`
+	// Revision counts the writes git stages have made since the start. Of two
+	// copies of a record, the higher one is the later.
+	Revision  int               `yaml:"revision,omitempty" json:"revision,omitempty"`
+	ParentRun string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
+	Vars      map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
+	Stages    []RunStage        `yaml:"stages" json:"stages"`
 	// Notes are what the start has to tell its caller. They are not stored.
 	Notes []string `yaml:"-" json:"-"`
 }
@@ -949,9 +952,9 @@ func (s *Store) RunMissions(run string) (ended, open []string, err error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("run %q: %w", run, err)
 	}
-	if len(scan.unread) > 0 {
+	if unread := s.unreadSince(run, scan.unread); len(unread) > 0 {
 		return nil, nil, fmt.Errorf("run %q: these mission files cannot be read and may be its missions: %s",
-			run, strings.Join(scan.unread, ", "))
+			run, strings.Join(unread, ", "))
 	}
 	for _, id := range scan.ids {
 		switch c := scan.contracts[id]; {
@@ -966,4 +969,32 @@ func (s *Store) RunMissions(run string) (ended, open []string, err error) {
 		return nil, nil, fmt.Errorf("no run %q: no mission here belongs to it", run)
 	}
 	return ended, open, nil
+}
+
+// unreadSince drops from unread the missions created before the run's first:
+// none of them can be its own. Mission IDs sort in the order they were made.
+// Without a record to say which is first, all are kept.
+func (s *Store) unreadSince(run string, unread []string) []string {
+	if len(unread) == 0 {
+		return nil
+	}
+	r, err := s.LoadRun(run)
+	if err != nil {
+		return unread
+	}
+	first := ""
+	for _, stage := range r.Stages {
+		for _, id := range stage.Missions {
+			if first == "" || id < first {
+				first = id
+			}
+		}
+	}
+	var since []string
+	for _, id := range unread {
+		if id >= first {
+			since = append(since, id)
+		}
+	}
+	return since
 }
