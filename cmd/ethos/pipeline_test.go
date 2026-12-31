@@ -121,6 +121,7 @@ func resetPipelineFlags(t *testing.T) {
 	// cobra keeps Changed across executions in one process.
 	pipelineStartCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	jsonOutput = false
+	resetHelpFlags(rootCmd)
 	missionDispatchCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	dispatchPipeline, dispatchReplaces = "", ""
 	pipelineNextCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })

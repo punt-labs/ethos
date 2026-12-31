@@ -69,7 +69,7 @@ var storeWrites = map[string][]string{
 	"role":          {"create", "delete"},
 	"team":          {"create", "delete", "add_member", "remove_member", "add_collab"},
 	"mission":       {"create", "dispatch", "close", "abandon", "reflect", "advance", "result", "correct"},
-	"pipeline":      {"start"},
+	"pipeline":      {"start", "next"},
 	"adr":           {"create"},
 	"vendor":        {""},
 }

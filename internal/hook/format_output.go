@@ -853,6 +853,7 @@ var pipelineFormatters = map[string]func(io.Writer, string) error{
 	"list":   formatPipelineList,
 	"show":   formatPipelineShow,
 	"start":  formatPipelineStart,
+	"next":   formatPipelineNext,
 	"status": formatPipelineStatus,
 }
 
@@ -2022,7 +2023,7 @@ func truncate(s string, maxLen int) string {
 //
 //	list        → {pipelines: [{name, description, stages}], warnings}
 //	show        → a Pipeline object {name, description, stages: [...]}
-//	start       → a mission.PipelinePlan
+//	start, next → a mission.PipelinePlan
 func formatPipeline(w io.Writer, method, result string) error {
 	if f, ok := pipelineFormatters[method]; ok {
 		return f(w, result)
@@ -2180,16 +2181,21 @@ func formatPipelineStart(w io.Writer, result string) error {
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
 	summary := fmt.Sprintf("Created pipeline run %s (%d missions)", payload.Pipeline, len(payload.Missions))
-	header := []string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}
+	later := 0
+	for _, m := range payload.Missions {
+		if m.After != "" {
+			later++
+		}
+	}
+	if later > 0 {
+		summary = fmt.Sprintf("Created pipeline run %s (%s; %d to make with next)",
+			payload.Pipeline, missionCount(len(payload.Missions)-later), later)
+	}
 	if payload.DryRun {
 		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
 	}
-	rows := make([][]string, len(payload.Missions))
-	for i, m := range payload.Missions {
-		rows[i] = []string{m.Stage, m.ID, m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
-	}
 	var ctx strings.Builder
-	ctx.WriteString(FormatTable(header, rows))
+	ctx.WriteString(missionTable(payload.Missions))
 	if payload.DryRun {
 		fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
 	} else {
@@ -2197,6 +2203,66 @@ func formatPipelineStart(w io.Writer, result string) error {
 	}
 	writeMissionWarnings(&ctx, warnings, "pipeline.start")
 	return emit(w, summary, ctx.String())
+}
+
+// missionTable is one row per stage of a plan.
+func missionTable(missions []mission.PlannedMission) string {
+	rows := make([][]string, len(missions))
+	for i, m := range missions {
+		rows[i] = []string{m.Stage, m.Cell(), m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
+	}
+	return FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}, rows)
+}
+
+func missionCount(n int) string {
+	if n == 1 {
+		return "1 mission"
+	}
+	return fmt.Sprintf("%d missions", n)
+}
+
+// formatPipelineNext renders what next made or named, matching
+// `ethos pipeline next`.
+func formatPipelineNext(w io.Writer, result string) error {
+	var payload struct {
+		Run      string                   `json:"run"`
+		DryRun   bool                     `json:"dry_run"`
+		Missions []mission.PlannedMission `json:"missions"`
+		Message  string                   `json:"message"`
+		Warnings any                      `json:"warnings"`
+	}
+	if err := json.Unmarshal([]byte(result), &payload); err != nil || payload.Run == "" {
+		return emitSimple(w, truncate(result, 200))
+	}
+	warnings, err := checkWarnings("pipeline.next", payload.Warnings)
+	if err != nil {
+		return err
+	}
+	var ctx strings.Builder
+	summary := payload.Message
+	if summary == "" {
+		summary = fmt.Sprintf("Run %s: %s", payload.Run, missionCount(len(payload.Missions)))
+		ctx.WriteString(missionTable(payload.Missions))
+		for _, m := range payload.Missions {
+			if m.Existing {
+				fmt.Fprintf(&ctx, "\nStage %s already has mission %s; worker %s.", m.Stage, m.ID, mission.PlanCell(m.Worker))
+			}
+		}
+		if payload.DryRun {
+			summary = fmt.Sprintf("Dry run of next for run %s (IDs are placeholders, not allocated)", payload.Run)
+			fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
+		}
+	}
+	writeMissionWarnings(&ctx, warnings, "pipeline.next")
+	return emit(w, summary, ctx.String())
+}
+
+// missionCell is the mission column of a stage's status row.
+func missionCell(text func(string) string) string {
+	if after := text("after"); after != "-" {
+		return "(after " + after + ")"
+	}
+	return text("mission")
 }
 
 // formatPipelineStatus renders a run's header, one row per stage, and what
@@ -2241,7 +2307,7 @@ func formatPipelineStatus(w io.Writer, result string) error {
 			pr = "#" + strconv.Itoa(int(n))
 		}
 		commit := text("merge_commit")
-		rows = append(rows, []string{text("name"), text("state"), text("mission"), text("verdict"), pr, commit[:min(12, len(commit))]})
+		rows = append(rows, []string{text("name"), text("state"), missionCell(text), text("verdict"), pr, commit[:min(12, len(commit))]})
 	}
 	ctx.WriteString(FormatTable([]string{"STAGE", "STATE", "MISSION", "VERDICT", "PR", "MERGE_COMMIT"}, rows))
 	if others, _ := p["other_missions"].([]any); len(others) > 0 {
