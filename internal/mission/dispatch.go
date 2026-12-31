@@ -114,6 +114,13 @@ func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) 
 	if err := checkJoins(ms, spec); err != nil {
 		return nil, err
 	}
+	// A replacement stands in the run under the leader of what it replaces. A
+	// target that does not load is left for Create to refuse.
+	if spec.Replaces != "" {
+		if target, err := ms.Load(spec.Replaces); err == nil {
+			c.Leader = target.Leader
+		}
+	}
 	if err := ms.ApplyServerFields(&c, now, sources); err != nil {
 		return nil, err
 	}

@@ -97,6 +97,26 @@ type StagePlan struct {
 	Budget Budget `yaml:"budget" json:"budget"`
 }
 
+// missing names a field a mission cannot be made without, or is empty. A write
+// set may be empty: the mission's type decides.
+func (p *StagePlan) missing() string {
+	for _, f := range []struct {
+		name   string
+		absent bool
+	}{
+		{"type", p.Type == ""},
+		{"worker", p.Worker == ""},
+		{"evaluator", p.Evaluator == ""},
+		{"success_criteria", len(p.SuccessCriteria) == 0},
+		{"budget rounds", p.Budget.Rounds == 0},
+	} {
+		if f.absent {
+			return f.name
+		}
+	}
+	return ""
+}
+
 // RunInput is what the run record holds that the contracts do not.
 type RunInput struct {
 	Vars   map[string]string
@@ -465,6 +485,9 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 			if stage.Plan == nil {
 				return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
 			}
+			if missing := stage.Plan.missing(); missing != "" {
+				return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+			}
 			if !slices.ContainsFunc(r.Stages[:i], func(s RunStage) bool { return s.Name == stage.After }) {
 				return nil, fmt.Errorf("decoding run %q: stage %q waits on %q, which is not an earlier stage",
 					id, stage.Name, stage.After)
@@ -758,6 +781,10 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 	var damaged []error
 	var absent []string
 	for i, stage := range r.Stages {
+		// A mission next made and did not record is still its stage's.
+		if len(stage.Missions) == 0 && stage.Creating != "" && scan.of(r.ID, stage.Creating) != nil {
+			stage.Missions = []string{stage.Creating}
+		}
 		if len(stage.Missions) == 0 {
 			// An earlier stage, so its state is already set.
 			out := StageStatus{Name: stage.Name, After: stage.After, State: StageWaiting, Missions: []string{}}

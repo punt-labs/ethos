@@ -90,14 +90,14 @@ func TestNextStages_ReservedMissionTakesNoArguments(t *testing.T) {
 	c.Pipeline, c.WriteSet = "gs-1", []string{"reserved.md"}
 	require.NoError(t, f.s.Create(c))
 
-	_, err := f.nextWith(NextParams{Criteria: []string{"x"}})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "is already made")
-
 	res, err := f.nextWith(NextParams{DryRun: true})
 	require.NoError(t, err)
 	assert.True(t, res.Missions[0].Existing)
 	assert.Equal(t, reserved, f.run().Stages[1].Creating, "a dry run records nothing")
+
+	_, err = f.nextWith(NextParams{Criteria: []string{"x"}})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already has mission "+reserved)
 }
 
 func TestNextStages_NothingReady(t *testing.T) {
@@ -127,7 +127,7 @@ func TestNextStages_NothingReady(t *testing.T) {
 		// The run's missions outside the next stages are still open.
 		_, err = f.next()
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), `run "gs-1" is open`)
+		assert.Contains(t, err.Error(), "these missions of the run are still open")
 		for _, other := range []string{"pr", "land"} {
 			_, err = f.close(other)
 			require.NoError(t, err)

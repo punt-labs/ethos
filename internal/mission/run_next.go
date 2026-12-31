@@ -93,6 +93,13 @@ func (s *Store) nextStages(sources HashSources, id string, p NextParams, now tim
 }
 
 func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
+	if !p.DryRun {
+		if err := s.adopt(id); err != nil {
+			return nil, err
+		}
+	}
+	// Read after adopting: an adopted mission decides its stage, and may
+	// have ended. RunStatus counts a reserved mission in a dry run too.
 	st, err := s.RunStatus(id)
 	if err != nil {
 		return nil, err
@@ -122,6 +129,9 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	case len(ready) > 0:
 		for _, i := range ready {
 			m, err := s.stageMission(sources, st, i, p, now, len(res.Missions))
+			if errors.As(err, new(notRecordedError)) {
+				res.Missions = append(res.Missions, m)
+			}
 			if err != nil {
 				return res, fmt.Errorf("stage %q: %w", st.Stages[i].Name, err)
 			}
@@ -145,46 +155,153 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 			return nil, err
 		}
 	}
-	return res, nil
+	res.Warnings = append(res.Warnings, st.Problems...)
+	return res, s.warnOfBlocked(st, p, res)
 }
 
-// nothingReady says that the run, or stage, has passed, or returns why no
-// stage can be given a mission.
-func (s *Store) nothingReady(st *RunStatus, stage string) (string, error) {
-	for _, stg := range st.Stages {
-		if stage != "" && stg.Name != stage {
+// adopt records each mission an earlier call of this run created and stopped
+// before recording. A reserved ID that another run's mission took stays, and
+// stageMission refuses it.
+func (s *Store) adopt(id string) error {
+	r, err := s.LoadRun(id)
+	if err != nil {
+		return err
+	}
+	for i, stage := range r.Stages {
+		if stage.Creating == "" {
 			continue
 		}
-		switch stg.State {
-		case RunFailed, RunAbandoned:
-			c, err := s.Load(stg.Mission)
-			if err != nil {
-				return "", fmt.Errorf("stage %q is %s: loading mission %s: %w", stg.Name, stg.State, stg.Mission, err)
-			}
-			return "", fmt.Errorf("nothing is ready: stage %q (mission %s) is %s; replace it with:\n%s",
-				stg.Name, stg.Mission, stg.State, replacementCommand(st.ID, c))
-		case RunUnknown:
-			return "", fmt.Errorf("nothing is ready: stage %q is unknown: mission %s is not in this copy; fetch it",
-				stg.Name, stg.Mission)
-		case StageWaiting:
-			if stage != "" {
-				return "", fmt.Errorf("stage %q waits on stage %q, which has not passed", stg.Name, stg.After)
+		c, err := s.Load(stage.Creating)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return fmt.Errorf("stage %q: mission %s, which this run reserved for it: %w", stage.Name, stage.Creating, err)
+		case c.Pipeline == id:
+			if err := s.recordStageMission(id, i, c.MissionID); err != nil {
+				return fmt.Errorf("stage %q: %w", stage.Name, err)
 			}
 		}
+	}
+	return nil
+}
+
+// warnOfBlocked adds what else the caller must know when next names missions:
+// the other stages that ended without a pass, and that two missions leave the
+// spawns unbound.
+func (s *Store) warnOfBlocked(st *RunStatus, p NextParams, res *NextResult) error {
+	if len(res.Missions) == 0 {
+		return nil
+	}
+	for _, stg := range st.Stages {
+		if p.Stage != "" || stg.State != RunFailed && stg.State != RunAbandoned && stg.State != RunUnknown {
+			continue
+		}
+		why, err := s.blocked(st, stg, "")
+		if err != nil {
+			return err
+		}
+		res.Warnings = append(res.Warnings, why)
+	}
+	spawned := slices.ContainsFunc(res.Missions, func(m NextMission) bool { return m.Contract.Worker != m.Contract.Leader })
+	if !p.DryRun && len(res.Missions) > 1 && spawned {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("no spawn is bound, since %d missions are named; "+
+			"run pipeline next with %s before each spawn", len(res.Missions), argName(p.ArgPrefix, "stage", "stage")))
+	}
+	return nil
+}
+
+// nothingReady says that the run has passed, or returns why no stage, or not
+// the named one, can be given a mission. The run's problems come before any
+// command, which is last so that it can be copied.
+func (s *Store) nothingReady(st *RunStatus, stage string) (string, error) {
+	problems := ""
+	if len(st.Problems) > 0 {
+		problems = "; " + strings.Join(st.Problems, "; ")
 	}
 	if stage != "" {
-		return "", fmt.Errorf("stage %q has passed", stage)
+		i := slices.IndexFunc(st.Stages, func(s StageStatus) bool { return s.Name == stage })
+		stg := st.Stages[i]
+		switch stg.State {
+		case RunPassed:
+			return "", fmt.Errorf("stage %q has passed%s", stage, problems)
+		case StageWaiting:
+			return "", s.waiting(st, stg, problems)
+		}
+		why, err := s.blocked(st, stg, problems)
+		if err != nil {
+			return "", err
+		}
+		return "", errors.New(why)
 	}
-	if st.State != RunPassed {
-		return "", fmt.Errorf("nothing is ready: run %q is %s", st.ID, st.State)
-	}
-	message := fmt.Sprintf("run %s has passed: every stage has passed", st.ID)
-	for _, m := range st.OtherMissions {
-		if m.State == RunOpen {
-			message += fmt.Sprintf("; mission %s is still open", m.Mission)
+	passed := true
+	for _, stg := range st.Stages {
+		passed = passed && stg.State == RunPassed
+		if stg.State == RunFailed || stg.State == RunAbandoned || stg.State == RunUnknown {
+			why, err := s.blocked(st, stg, problems)
+			if err != nil {
+				return "", err
+			}
+			return "", fmt.Errorf("nothing is ready: %s", why)
 		}
 	}
-	return message, nil
+	if st.State == RunPassed {
+		return fmt.Sprintf("run %s has passed: every stage has passed", st.ID), nil
+	}
+	var open []string
+	for _, m := range st.OtherMissions {
+		if m.State == RunOpen {
+			open = append(open, m.Mission)
+		}
+	}
+	if passed && len(open) > 0 {
+		return "", fmt.Errorf("nothing is ready: every stage has passed, and these missions of the run are still open: %s%s",
+			strings.Join(open, ", "), problems)
+	}
+	return "", fmt.Errorf("nothing is ready: run %q is %s%s", st.ID, st.State, problems)
+}
+
+// waiting is the refusal for stg, whose upstream stage has not passed: it
+// names the mission in the way, or says that next can make it.
+func (s *Store) waiting(st *RunStatus, stg StageStatus, problems string) error {
+	i := slices.IndexFunc(st.Stages, func(s StageStatus) bool { return s.Name == stg.After })
+	up := st.Stages[i]
+	switch up.State {
+	case StageWaiting:
+		return fmt.Errorf("stage %q waits on stage %q: %w", stg.Name, up.Name, s.waiting(st, up, problems))
+	case StageReady:
+		return fmt.Errorf("stage %q waits on stage %q, which has no mission yet; run pipeline next%s",
+			stg.Name, up.Name, problems)
+	}
+	why, err := s.blocked(st, up, problems)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("stage %q waits on stage %q, which has not passed: %s", stg.Name, up.Name, why)
+}
+
+// blocked says why stg, which has a mission and has not passed, stands in the
+// way, and what to run.
+func (s *Store) blocked(st *RunStatus, stg StageStatus, problems string) (string, error) {
+	switch stg.State {
+	case RunUnknown:
+		return fmt.Sprintf("stage %q is unknown: mission %s is not in this copy; fetch it%s",
+			stg.Name, stg.Mission, problems), nil
+	case RunOpen:
+		return fmt.Sprintf("stage %q (mission %s) is open%s; submit its result, then run:\nethos mission close %s",
+			stg.Name, stg.Mission, problems, stg.Mission), nil
+	}
+	c, err := s.Load(stg.Mission)
+	if err != nil {
+		return "", fmt.Errorf("stage %q is %s: loading mission %s: %w", stg.Name, stg.State, stg.Mission, err)
+	}
+	// A leader's stop ruling closes a stage as escalated.
+	if c.Status == StatusEscalated {
+		return fmt.Sprintf("stage %q (mission %s) was closed as escalated, so the run ends there "+
+			"unless someone decides otherwise%s; to go on, replace it with:\n%s",
+			stg.Name, stg.Mission, problems, replacementCommand(st.ID, c)), nil
+	}
+	return fmt.Sprintf("stage %q (mission %s) is %s%s; replace it with:\n%s",
+		stg.Name, stg.Mission, stg.State, problems, replacementCommand(st.ID, c)), nil
 }
 
 // maxPrintedContext is the longest context the replacement command repeats. A
@@ -233,25 +350,17 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 	out := NextMission{Stage: stage.Name}
 	upstream := decider(st, stage.After)
 	if stage.Creating != "" {
-		// An earlier call reserved this ID and stopped before recording it.
+		// An earlier call reserved this ID and stopped before Create. A mission
+		// of this run under it would have decided the stage, so one that
+		// loads belongs to another run.
 		c, err := s.Load(stage.Creating)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
 			return out, fmt.Errorf("mission %s, which this run reserved for it: %w", stage.Creating, err)
-		case c.Pipeline != st.ID:
+		default:
 			return out, fmt.Errorf("mission %s, which run %q reserved for it, belongs to run %q; "+
 				"repair the run record before going on", stage.Creating, st.ID, c.Pipeline)
-		default:
-			if args := p.given(); len(args) > 0 {
-				return out, fmt.Errorf("mission %s is already made; %s cannot change it",
-					c.MissionID, strings.Join(args, ", "))
-			}
-			out.Contract, out.Existing = c, true
-			if p.DryRun {
-				return out, nil
-			}
-			return out, s.recordStageMission(st.ID, i, c.MissionID)
 		}
 	}
 	plan := p.apply(*stage.Plan)
@@ -281,8 +390,15 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 	if err := s.Create(c); err != nil {
 		return out, fmt.Errorf("mission %s: %w", c.MissionID, err)
 	}
-	return out, s.recordStageMission(st.ID, i, c.MissionID)
+	if err := s.recordStageMission(st.ID, i, c.MissionID); err != nil {
+		return out, notRecordedError{fmt.Errorf("mission %s was created and not recorded; "+
+			"run pipeline next again: %w", c.MissionID, err)}
+	}
+	return out, nil
 }
+
+// notRecordedError marks a failure after the mission was stored.
+type notRecordedError struct{ error }
 
 // checkPlanned runs the create checks on c, as a dry run.
 func (s *Store) checkPlanned(sources HashSources, c *Contract, id string, now time.Time) error {
