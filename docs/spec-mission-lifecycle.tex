@@ -861,19 +861,20 @@ mission can never record a result, so no work is recoverable through
 \subsection{Pipeline runs}
 \label{sec:runs}
 
-One pipeline start is a \emph{run}. Its record is written once
-(\field{StartRun}, run.go) and names, for each stage, the missions start
-created. The record holds no state: the state of a stage and of the run is
-derived from the missions on every read (\field{RunStatus}), so no
-operation in this specification changes a run. A replacement belongs to
-the stage of the mission it replaces.
+One pipeline start is a \emph{run}. \field{StartRun} (run.go) creates the
+missions of the stages that wait on no other and writes the run's record,
+which plans every later stage. \field{NextStages} (run\_next.go) creates a
+later stage's mission and writes it into the record. The record holds no
+state: the state of a stage and of the run is derived from the record and the
+missions on every read (\field{RunStatus}). A replacement belongs to the
+stage of the mission it replaces.
 
 \begin{zed}
 [STAGE]
 \end{zed}
 
 \begin{zed}
-RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned | rnUnknown
+RunState ::= rnOpen | rnPassed | rnFailed | rnAbandoned | rnUnknown | rnWaiting | rnReady
 \end{zed}
 
 \field{later} orders missions by creation time, and missions created at the
@@ -904,6 +905,7 @@ missions dispatched into the run without \field{replaces}.
 Dependencies \\
 theRun : RUN \\
 roots : STAGE \pfun \finset_1 MISSIONID \\
+planned : STAGE \pfun STAGE \\
 replacedBy : MISSIONID \rel MISSIONID \\
 chain : STAGE \pfun \finset_1 MISSIONID \\
 held : \power MISSIONID \\
@@ -916,8 +918,14 @@ theRun \neq noRun \\
 replacedBy = \{ d : MISSIONID; r : \dom records |
   r \mapsto d \in replaces \land (records~r).run = theRun \} \\
 held = \{ m : \dom records | (records~m).run = theRun \} \\
+\dom planned \cap \dom roots = \emptyset \\
+\ran planned \subseteq \dom planned \cup \dom roots \\
 \dom chain = \dom roots \\
-\dom stageState = \dom roots \\
+\dom stageState = \dom roots \cup \dom planned \\
+\forall s : \dom planned @
+  stageState~s = rnReady \iff stageState~(planned~s) = rnPassed \\
+\forall s : \dom planned @
+  stageState~s = rnWaiting \iff stageState~(planned~s) \neq rnPassed \\
 \forall s : \dom roots @
   chain~s = replacedBy \star \limg roots~s \rimg \\
 \forall s : \dom roots @
@@ -944,12 +952,16 @@ others = \{ m : \dom records | (records~m).run = theRun \land
   (\forall s : \dom chain @ m \notin chain~s) \} \\
 stagesState = rnUnknown \iff rnUnknown \in \ran stageState \\
 stagesState = rnOpen \iff
-  rnUnknown \notin \ran stageState \land rnOpen \in \ran stageState \\
+  rnUnknown \notin \ran stageState \land
+  (rnReady \in \ran stageState \lor rnOpen \in \ran stageState \lor
+   (rnWaiting \in \ran stageState \land rnFailed \notin \ran stageState
+    \land rnAbandoned \notin \ran stageState)) \\
 stagesState = rnFailed \iff
-  rnUnknown \notin \ran stageState \land rnOpen \notin \ran stageState
-  \land rnFailed \in \ran stageState \\
+  rnUnknown \notin \ran stageState \land rnReady \notin \ran stageState
+  \land rnOpen \notin \ran stageState \land rnFailed \in \ran stageState \\
 stagesState = rnAbandoned \iff
-  rnUnknown \notin \ran stageState \land rnOpen \notin \ran stageState
+  rnUnknown \notin \ran stageState \land rnReady \notin \ran stageState
+  \land rnOpen \notin \ran stageState
   \land rnFailed \notin \ran stageState
   \land rnAbandoned \in \ran stageState \\
 stagesState = rnPassed \iff \ran stageState \subseteq \{ rnPassed \} \\
@@ -979,6 +991,33 @@ published.
 
 A run with a failed stage and an open one is open: the failed stage can
 still be replaced, and the other missions are still to be finished.
+
+\field{planned} maps each stage that has no mission to the stage it waits on.
+Such a stage is ready once that stage has passed, and waiting until then.
+
+\field{NextStage} is one stage of \field{next}: it creates the mission
+\field{m?} of a ready stage and records it. The mission depends on the one
+that passed the upstream stage, so \field{depends\_on} holds from its creation
+(\S\ref{sec:depends}). The mission itself is created by the same
+\field{Create} as any other, with its write-set, role and evaluator-hash
+checks. \field{next} holds a lock of its own for the whole operation and the
+record's lock only for each write of the record.
+
+\begin{schema}{NextStage}
+RunView \\
+s? : STAGE \\
+m? : MISSIONID \\
+upstream! : MISSIONID \\
+roots' : STAGE \pfun \finset_1 MISSIONID \\
+planned' : STAGE \pfun STAGE
+\where
+s? \in \dom planned \\
+stageState~s? = rnReady \\
+m? \notin \dom records \\
+upstream! \in chain~(planned~s?) \cap held \cap passed \\
+roots' = roots \cup \{ s? \mapsto \{ m? \} \} \\
+planned' = \{ s? \} \ndres planned
+\end{schema}
 
 \subsection{SubmitResult}
 

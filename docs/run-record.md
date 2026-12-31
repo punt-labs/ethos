@@ -7,12 +7,13 @@ reads the run's state from its missions. Closing a git stage adds to the record.
 
 ```bash
 ethos pipeline start build ... [--parent <run>]
+ethos pipeline next <run> [--stage <name>] [--dry-run]
 ethos pipeline status <run>
 ethos pipeline list --runs
 ethos pipeline publish <run> [--base <ref>] [--adr <id>]
 ```
 
-All four take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
+All take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `next` and `status` take the run
 ID as `id`. The MCP tool does not list runs.
 
 `start` checks the run record before it creates a mission. It refuses a run
@@ -25,7 +26,7 @@ the run, the missions it stored and what to do.
 `.punt-labs/ethos/runs/<run>.yaml`, in the shared record tree (the main
 checkout of a repository with linked worktrees). Outside a repository it is
 `~/.punt-labs/ethos/runs/<run>.yaml`. Start writes it after it has created the
-missions. A git stage that closes with a pass updates it under a lock of the
+first mission. `next` writes it when it creates a later one. A git stage that closes with a pass updates it under a lock of the
 run's own.
 
 | Field | Holds |
@@ -38,15 +39,33 @@ run's own.
 | `ticket` | The `--ticket` value |
 | `branch` | The branch checked out where the run started, until the `open` stage closes; then the branch checked out there. Absent on a detached HEAD, and when the name cannot be stored |
 | `pull_request` | The pull request found when the `pr` stage closed |
-| `revision` | How many times git stages have written the record. Of two copies, the higher one is the later. Absent until a git stage writes |
+| `revision` | How many times `next` and git stages have written the record. Of two copies, the higher one is the later. Absent until the first such write |
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
-| `stages` | One entry per stage: its name and the mission created for it |
+| `context` | The `--context` value, added to each later mission |
+| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded |
 
 Ethos redacts the record as it does other records: a credential or a home
 path in a variable is not written. A record that lacks `pipeline`,
 `template_hash`, `leader`, an RFC 3339 `created_at` or a stage name is
 refused as damaged.
+
+## Next
+
+A stage with no mission is `waiting` until the stage it waits on has passed,
+and then `ready`. `next` creates the mission of each ready stage from its plan,
+which has the variables and roles already filled in. The evaluator's content is
+hashed when the mission is created. `--write-set` and `--criteria` replace the
+plan's, `--context` is added after it, and `--worker`, `--evaluator` and
+`--budget-minutes` change them.
+
+`next` writes the reserved ID to the record before it creates the mission. A
+call that stops in between is finished by the next one, under the same ID. It
+refuses when that ID now belongs to another run.
+
+With nothing ready, `next` names the open mission, or says which stage blocks
+the run and how to replace its mission. A replacement joins the run with
+`ethos mission dispatch --pipeline <run> --replaces <mission>`.
 
 ## Git stages
 

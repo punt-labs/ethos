@@ -175,9 +175,7 @@ review (m-placeholder-003)
       screenshot or state
     - the findings end with a verdict: accept, or what must change
   context:
-    First check with ethos mission show that the mission this one depends on
-    closed with a pass, or was replaced by a mission that did; if not, stop.
-    ...
+    Review the change for login: ...
 ```
 
 When a pipeline has more than one stage, text given with `--context` is
@@ -199,20 +197,31 @@ agent identity setup creates for your Claude Code session.
 
 `ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
-the same command without `--dry-run` to create the missions. `ethos pipeline
+the same command without `--dry-run` to start the run. It creates the first
+stage's mission; `ethos pipeline next` creates the others. `ethos pipeline
 show <name>` also prints each stage's roles and who fills them.
 
 Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
 `/ethos:pipeline`. Its `pick` recommends a template for what you describe, and
-`start <name>` creates the missions after showing you the plan. Both use the
-`pipeline` MCP tool, which has the methods `list`, `show`, `start` and `status`.
+`start <name>` starts the run after showing you the plan. Both use the
+`pipeline` MCP tool, which has the methods `list`, `show`, `start`, `next` and
+`status`.
 
-Before spawning a stage's worker, bind the next agent spawn to that stage's
-mission:
+When a stage has passed and its work is merged, create the next mission:
 
 ```bash
-ethos mission claim <mission-id>
+ethos pipeline next <run>
 ```
+
+The mission comes from the plan in the run's record, so a later edit to the
+template does not change the run. `--write-set` and `--criteria` replace the
+plan's, `--context` is added after it, and `--worker`, `--evaluator` and
+`--budget-minutes` change them. Name one stage with `--stage` when more than one
+is ready. `--dry-run` shows the mission without creating it.
+
+`start` and `next` bind your next spawn of the stage's worker to its mission.
+Run `next` again to see the open mission and bind it again. When nothing is
+ready, `next` names the blocking stage and the command that moves it on.
 
 Closing the `open`, `pr` or `land` stage with a pass checks git:
 

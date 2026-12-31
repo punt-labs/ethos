@@ -65,22 +65,23 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    roles' members in every stage with no handle of its own, except where a
    stage entry names one. So leave them out unless the user wants that. With no
    `team:`, the team with the active bundle's name fills the roles.
-3. Start it for real. Every mission carries the run's id in
-   `pipeline` and `depends_on` from the stage it takes input from. If
-   any stage would overlap an open mission, no mission is created.
-4. Spawn each stage's worker (Step 5) once the stages it depends on
-   have passed (or were replaced by a mission that did) and their work is
-   merged into the unit's branch. Run
-   `ethos mission claim <stage-mission-id>` just before each spawn:
-   start, unlike `mission` dispatch, does not bind the next spawn
-   to a mission, so without the claim the worker's delegation is not
-   recorded under its stage. `ethos mission release` clears the
-   binding. The seeded templates are straight chains, so stages run
-   one after another; parallel work comes from separate units.
-5. Close each stage's mission (Step 6) before spawning the next.
+3. Start it for real. Start creates only the first stage's mission; the
+   run record plans the rest. If the first stage would overlap an open
+   mission, nothing is created. A later stage's overlap is only a warning.
+4. Close each stage's mission (Step 6). Once its work is merged into the
+   unit's branch, call `pipeline` next with the run ID (or `ethos pipeline
+   next <run>`). It creates the mission of each stage that is now ready.
+   Its `write_set`, `criteria`, `context`, `worker`, `evaluator` and
+   `budget_minutes` change the plan for that stage.
+5. Spawn the stage's worker (Step 5). Start and next bind your next spawn
+   of that worker to the mission, so no `mission claim` is needed. Run next
+   again to bind it again. The seeded templates are straight chains, so
+   stages run one after another; parallel work comes from separate units.
 
-Use Steps 1–4 below for one-step work. To change one stage's contract
-before its worker starts, abandon that stage's mission and create a
+Use Steps 1–4 below for one-step work, and `ethos mission claim` only for
+a mission outside a run. To change a stage's contract, give next the new
+values. To redo a stage whose mission ended without a pass, or to change one
+already created, abandon it and create a
 replacement with the run's `pipeline` id, the same `depends_on`, and
 `replaces` set to the abandoned mission (`mission` dispatch takes all
 three). Without `replaces` the later stages stay blocked.

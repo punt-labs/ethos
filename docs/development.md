@@ -43,7 +43,8 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos pipeline list           # List available pipeline templates
 ./ethos pipeline pick           # Show which pipeline fits which situation
 ./ethos pipeline show <name>    # Show pipeline stages and defaults
-./ethos pipeline start <name> --var key=value  # Create N missions from a pipeline template
+./ethos pipeline start <name> --var key=value  # Start a run: the first stage's mission and a plan
+./ethos pipeline next <run>     # Create the mission of the stage that is ready
 ./ethos pipeline start <name> --parent <run>   # ... as part of another run
 ./ethos pipeline status <run>   # A run's state and what each stage left
 ./ethos pipeline list --runs    # Every run with a record (docs/run-record.md)
@@ -61,11 +62,12 @@ This project uses its own pipeline and mission system for ALL work —
 design, implementation, review, documentation. Not just code.
 
 Drive it through the Ethos MCP tools first: `pipeline` (list, show,
-start, status) starts a unit's missions, and `mission` (dispatch, show, list,
+start, next, status) makes a unit's missions, and `mission` (dispatch, show, list,
 result, reflect, advance, close) runs them. The command lines below are the
-fallback and write the same records. Spawn a stage's worker when the stages
-it depends on have passed (or were replaced by a mission that did) and their
-work is merged into the unit's branch.
+fallback and write the same records. Start makes the first stage's mission.
+When a stage has passed (or was replaced by a mission that did) and its work
+is merged into the unit's branch, `next` makes the following one and binds the
+worker's spawn to it.
 The seeded templates are straight chains; independent units run at once,
 each in its own worktree. Before editing shared files, list the open missions
 and the files their write sets claim.

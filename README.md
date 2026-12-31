@@ -59,7 +59,7 @@ ethos pipeline start build \
 
 The command prints the seven steps and creates no missions. Each step names a role for its worker and its evaluator, and the starter team fills them. So another agent reviews the implementer's code. The `foundation-` names are agents from that team, `claude` is your Claude Code session, and `PL-1` stands for your issue number. To give a step to another agent, add `--stage-worker step=name` or `--stage-evaluator step=name`.
 
-To run the pipeline, restart Claude Code twice so that it loads the plugin, then type `/ethos:pipeline start build`. Claude Code asks for the feature and its files, shows you the plan with each step's agents, and creates the missions once you confirm. When your team fills the roles, it does not ask for agents. It then offers to start the first step's agent. Each later agent starts after the step before it has passed.
+To run the pipeline, restart Claude Code twice so that it loads the plugin, then type `/ethos:pipeline start build`. Claude Code asks for the feature and its files, shows you the plan with each step's agents, and starts the run once you confirm. When your team fills the roles, it does not ask for agents. It then offers to start the first step's agent. Each later step gets its mission, and then its agent, after the step before it has passed.
 
 The [User Guide](docs/user-guide.md) covers running each step, [installing without the plugin](docs/user-guide.md#install-without-the-plugin) and [checking the installation](docs/user-guide.md#check-the-installation).
 
@@ -71,7 +71,8 @@ The [User Guide](docs/user-guide.md) covers running each step, [installing witho
 | `ethos enable` / `ethos disable` | Turn Ethos on or off in this repository |
 | `ethos pipeline pick` | Show which pipeline fits which situation |
 | `ethos pipeline show <name>` | Show a pipeline's steps |
-| `ethos pipeline start <name>` | Create a contract, called a mission, for each step; `--dry-run` previews them; `--parent <run>` makes it part of a run |
+| `ethos pipeline start <name>` | Start a run and create the first step's contract, called a mission; `--dry-run` previews every step; `--parent <run>` makes it part of a run |
+| `ethos pipeline next <run>` | Create the next step's mission once the step before it has passed |
 | `ethos pipeline status <run>` | Show what a [run](docs/run-record.md), one pipeline start, has reached |
 | `ethos pipeline list --runs` | List the runs and their states |
 | `ethos mission show <id>` | Show a mission's contract, results and decisions |

@@ -1,5 +1,5 @@
 ---
-description: Start work from a pipeline template — list, show, pick, start, status
+description: Start work from a pipeline template — list, show, pick, start, next, status
 argument-hint: "list|show <name>|pick [goal]|start <name> [ticket]|status <run>"
 allowed-tools: ["mcp__plugin_ethos-dev_self__pipeline", "mcp__plugin_ethos-dev_self__identity"]
 ---
@@ -13,7 +13,8 @@ Start work from a pipeline template via `mcp__plugin_ethos-dev_self__pipeline`. 
 - `/ethos-dev:pipeline-dev list` — list the templates
 - `/ethos-dev:pipeline-dev show <name>` — show a template's stages
 - `/ethos-dev:pipeline-dev pick [what you want to do]` — recommend a template
-- `/ethos-dev:pipeline-dev start <name> [ticket]` — create the missions for a template
+- `/ethos-dev:pipeline-dev start <name> [ticket]` — start a run of a template
+- `/ethos-dev:pipeline-dev next <run>` — create the mission of the stage that is ready
 - `/ethos-dev:pipeline-dev status <run>` — show the state of a run
 
 Parse $ARGUMENTS: the first word is the subcommand. If no argument is provided, default to `list`. If the subcommand is not one of these, say so and show this usage.
@@ -52,7 +53,11 @@ Do not create anything. Offer `/ethos-dev:pipeline-dev start <name>`.
 4. If the dry run fails, show the whole error. A missing var is reported one at a time, so get its value and dry run again until the dry run passes. A write set that overlaps an open mission, or a worker or evaluator that is refused, needs the user's decision.
 5. Show the plan from the dry run and ask the user to confirm: each stage's mission type, dependencies, worker, evaluator and write set, and every warning. The mission IDs are placeholders. Say which stages one agent holds, so the user sees who reviews and who merges.
 6. Call `method: start` again with the same values and without `dry_run`. Report the run ID, each stage's mission ID and every warning. If this call fails, show the whole error and do not call it again. A start that stopped part way names the run ID and the missions it stored. Tell the user that `ethos mission abandon <id> --reason <text>` retires each one, and that a retry needs another `id`.
-7. Offer the next action: run `ethos mission claim <first stage's mission id>`, then spawn that stage's worker with the mission ID. Each later stage follows the same way once the stages it depends on have passed (or were replaced by a mission that did) and their work is merged.
+7. Start creates only the first stage's mission and binds your next spawn of its worker. Offer the next action: spawn that worker with the mission ID. Once the stage has passed and its work is merged, run `next`.
+
+## next
+
+Call `method: next` with the run ID as `id`. If the user gave none, ask for it. It creates the mission of each stage that is ready, or names the open one, and binds your next spawn of its worker when there is one mission. Report each mission and every warning, then offer to spawn the worker. Pass `stage`, `write_set`, `criteria`, `context`, `worker`, `evaluator`, `budget_minutes` or `dry_run` only when the user asks. If nothing is ready, show the whole error; it names the blocking stage and the command that moves it on.
 
 ## status
 
