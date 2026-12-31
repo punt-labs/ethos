@@ -202,9 +202,18 @@ func BuildTeamContext(t *team.Team, roles *role.LayeredStore, identities identit
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n", MarkerTeamPrefix, t.Name)
 
+	// An identity is listed once per role it holds; its block is written once.
+	var order []string
+	held := map[string][]string{}
 	for _, m := range t.Members {
-		isSelf := selfHandle != "" && m.Identity == selfHandle
-		writeMemberBlock(&b, m, roles, identities, isSelf)
+		if _, ok := held[m.Identity]; !ok {
+			order = append(order, m.Identity)
+		}
+		held[m.Identity] = append(held[m.Identity], m.Role)
+	}
+	for _, handle := range order {
+		isSelf := selfHandle != "" && handle == selfHandle
+		writeMemberBlock(&b, handle, held[handle], roles, identities, isSelf)
 	}
 
 	if len(t.Collaborations) > 0 {
@@ -217,23 +226,23 @@ func BuildTeamContext(t *team.Team, roles *role.LayeredStore, identities identit
 	return b.String()
 }
 
-// writeMemberBlock renders a single team member's context block. When
-// isSelf is true, only role responsibilities are emitted since the full
-// persona block is already present above.
-func writeMemberBlock(b *strings.Builder, m team.Member, roles *role.LayeredStore, identities identity.IdentityStore, isSelf bool) {
-	name := m.Identity
+// writeMemberBlock renders one identity of a team and every role it holds
+// there. When isSelf is true, only role responsibilities are emitted since
+// the full persona block is already present above.
+func writeMemberBlock(b *strings.Builder, handle string, held []string, roles *role.LayeredStore, identities identity.IdentityStore, isSelf bool) {
+	name := handle
 	var id *identity.Identity
 	if identities != nil {
 		var err error
-		id, err = identities.Load(m.Identity)
+		id, err = identities.Load(handle)
 		if err == nil {
 			name = fmt.Sprintf("%s (%s)", id.Name, id.Handle)
 		} else {
-			fmt.Fprintf(os.Stderr, "ethos: team context: failed to load identity %q: %v\n", m.Identity, err)
+			fmt.Fprintf(os.Stderr, "ethos: team context: failed to load identity %q: %v\n", handle, err)
 		}
 	}
 
-	fmt.Fprintf(b, "\n### %s — %s\n", name, m.Role)
+	fmt.Fprintf(b, "\n### %s — %s\n", name, strings.Join(held, ", "))
 
 	if !isSelf {
 		if id != nil && id.PersonalityContent != "" {
@@ -251,19 +260,35 @@ func writeMemberBlock(b *strings.Builder, m team.Member, roles *role.LayeredStor
 	}
 
 	if roles != nil {
-		if r, err := roles.Load(m.Role); err == nil && len(r.Responsibilities) > 0 {
-			if !isSelf {
-				fmt.Fprintf(b, "\n#### Responsibilities\n")
-			}
-			for _, resp := range r.Responsibilities {
-				fmt.Fprintf(b, "- %s\n", resp)
-			}
-		} else if err != nil {
-			fmt.Fprintf(os.Stderr, "ethos: team context: failed to load role %q: %v\n", m.Role, err)
+		for _, slug := range held {
+			writeResponsibilities(b, slug, roles, len(held) > 1, isSelf)
 		}
 	}
 
 	if !isSelf && id != nil && len(id.Talents) > 0 {
 		fmt.Fprintf(b, "Talents: %s\n", strings.Join(id.Talents, ", "))
+	}
+}
+
+// writeResponsibilities renders one role's responsibilities. The heading
+// names the role when the member holds several; a member's own block with one
+// role has no heading.
+func writeResponsibilities(b *strings.Builder, slug string, roles *role.LayeredStore, several, isSelf bool) {
+	r, err := roles.Load(slug)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ethos: team context: failed to load role %q: %v\n", slug, err)
+		return
+	}
+	if len(r.Responsibilities) == 0 {
+		return
+	}
+	switch {
+	case several:
+		fmt.Fprintf(b, "\n#### Responsibilities (%s)\n", slug)
+	case !isSelf:
+		b.WriteString("\n#### Responsibilities\n")
+	}
+	for _, resp := range r.Responsibilities {
+		fmt.Fprintf(b, "- %s\n", resp)
 	}
 }

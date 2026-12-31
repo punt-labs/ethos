@@ -530,3 +530,34 @@ func TestBuildTeamSection_TeamLoadError(t *testing.T) {
 	assert.Contains(t, got, "## Team")
 	assert.Contains(t, got, "team load failed")
 }
+
+// A member listed once per role is written once, with every role.
+func TestBuildTeamContext_SeveralRoles(t *testing.T) {
+	dir := t.TempDir()
+	s := identity.NewStore(dir)
+	rs := role.NewLayeredStore("", dir)
+	require.NoError(t, attribute.NewStore(dir, attribute.Personalities).Save(
+		&attribute.Attribute{Slug: "plain", Content: "# Plain\n\nSays it once."}))
+	require.NoError(t, attribute.NewStore(dir, attribute.WritingStyles).Save(
+		&attribute.Attribute{Slug: "short", Content: "# Short\n\nShort words."}))
+	require.NoError(t, attribute.NewStore(dir, attribute.Talents).Save(
+		&attribute.Attribute{Slug: "go", Content: "# Go\n\nGo."}))
+	require.NoError(t, s.Save(&identity.Identity{Name: "Bee", Handle: "bee", Kind: "agent",
+		Personality: "plain", WritingStyle: "short", Talents: []string{"go"}}))
+	require.NoError(t, rs.Save(&role.Role{Name: "specialist", Responsibilities: []string{"Writes packages"}}))
+	require.NoError(t, rs.Save(&role.Role{Name: "implementer", Responsibilities: []string{"Implements stages"}}))
+	tm := &team.Team{Name: "t", Members: []team.Member{
+		{Identity: "bee", Role: "specialist"}, {Identity: "bee", Role: "implementer"},
+	}}
+
+	got := BuildTeamContext(tm, rs, s, "")
+	for _, once := range []string{"### Bee (bee) — specialist, implementer\n", "Says it once.", "Short words.", "Talents: go",
+		"#### Responsibilities (specialist)\n- Writes packages\n", "#### Responsibilities (implementer)\n- Implements stages\n"} {
+		assert.Equal(t, 1, strings.Count(got, once), "%q in:\n%s", once, got)
+	}
+
+	self := BuildTeamContext(tm, rs, s, "bee")
+	assert.NotContains(t, self, "Says it once.")
+	assert.Contains(t, self, "#### Responsibilities (specialist)\n- Writes packages\n")
+	assert.Contains(t, self, "#### Responsibilities (implementer)\n- Implements stages\n")
+}
