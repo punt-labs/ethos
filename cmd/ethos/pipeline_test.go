@@ -374,7 +374,7 @@ func TestPipelineHandler_StartReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
+	require.Len(t, contractDirs, 1, "start creates the first stage only")
 	// Each must hold a contract.yaml.
 	for _, d := range contractDirs {
 		_, statErr := os.Stat(filepath.Join(missionsDir, d, "contract.yaml"))
@@ -467,7 +467,6 @@ func TestPipelineHandler_StartRefusesWriteSetOverlap(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "write_set conflict")
 	assert.Contains(t, err.Error(), `stage "implement"`)
-	assert.Contains(t, err.Error(), `stage "review"`)
 	assert.NotContains(t, err.Error(), "1970")
 }
 
@@ -499,7 +498,7 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
-	// Start to create 2 missions.
+	// Start creates the first stage's mission.
 	stdout, _, err := execPipelineHandler(t,
 		"pipeline", "start", "quick-test",
 		"--leader", "claude",
@@ -521,14 +520,14 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 	require.Len(t, instOut.Missions, 2)
 	pipelineID := instOut.Pipeline
 
-	// List with pipeline filter — should match 2.
+	// List with pipeline filter — should match 1.
 	filtered, _, err := execPipelineHandler(t,
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.NoError(t, err)
 	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filtered), &filteredEntries))
-	assert.Len(t, filteredEntries, 2)
+	assert.Len(t, filteredEntries, 1)
 
 	// Non-matching pipeline — should match 0.
 	empty, _, err := execPipelineHandler(t,
@@ -815,7 +814,7 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
+	require.Len(t, contractDirs, 1, "start creates the first stage only")
 
 	// Parse each contract and verify Pipeline field and DependsOn wiring.
 	var pipelineIDs []string
@@ -845,22 +844,7 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 		}
 	}
 
-	// All missions share the same pipeline ID.
-	assert.Equal(t, pipelineIDs[0], pipelineIDs[1],
-		"both missions must share the same pipeline ID")
-
-	// Exactly one mission should depend on the other (review depends
-	// on implement via inputs_from).
-	hasDep := false
-	for _, dep := range dependsOns {
-		if len(dep) > 0 {
-			hasDep = true
-			// The dependency should reference a real mission ID, not a placeholder.
-			assert.NotContains(t, dep[0], "placeholder",
-				"real instantiation must not use placeholder IDs")
-		}
-	}
-	assert.True(t, hasDep, "review stage must depend on implement stage")
+	assert.Nil(t, dependsOns[0], "the first stage waits on no other")
 }
 
 func TestPipelineCLI_StartMissingVar(t *testing.T) {
@@ -983,23 +967,23 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 	require.Len(t, instOut.Missions, 2)
 	pipelineID := instOut.Pipeline
 
-	// List all missions (no filter) — should have 2.
+	// List all missions (no filter) — should have 1.
 	allOut, _, allCode := runCLI(t, se,
 		"mission", "list", "--json",
 	)
 	require.Equal(t, 0, allCode)
 	var allEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(allOut), &allEntries))
-	assert.Len(t, allEntries, 2)
+	assert.Len(t, allEntries, 1)
 
-	// List with --pipeline filter — should have exactly 2.
+	// List with --pipeline filter — should have exactly 1.
 	filteredOut, _, filteredCode := runCLI(t, se,
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.Equal(t, 0, filteredCode)
 	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filteredOut), &filteredEntries))
-	assert.Len(t, filteredEntries, 2)
+	assert.Len(t, filteredEntries, 1)
 
 	// List with a non-matching pipeline — should have 0.
 	emptyOut, _, emptyCode := runCLI(t, se,
@@ -1038,8 +1022,8 @@ func seedSecondEvaluator(t *testing.T, home string) {
 	}))
 }
 
-// startedContracts runs `start --json` with args and returns the
-// stored contracts by stage name.
+// startedContracts runs `start --json` with args, passes the first stage,
+// runs next, and returns the stored contracts by stage name.
 func startedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
 	t.Helper()
 	base := []string{
@@ -1050,14 +1034,15 @@ func startedContracts(t *testing.T, args ...string) map[string]*mission.Contract
 	stdout, _, err := execPipelineHandler(t, append(base, args...)...)
 	require.NoError(t, err)
 	var out struct {
+		Pipeline string                       `json:"pipeline"`
 		Missions []struct{ Stage, ID string } `json:"missions"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &out))
 	got := map[string]*mission.Contract{}
-	for _, m := range out.Missions {
-		c, lerr := missionStore().Load(m.ID)
+	for stage, id := range passAndNext(t, out.Pipeline, out.Missions[0].ID) {
+		c, lerr := missionStore().Load(id)
 		require.NoError(t, lerr)
-		got[m.Stage] = c
+		got[stage] = c
 	}
 	return got
 }
@@ -1166,10 +1151,11 @@ func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
 		"pipeline", "start", "quick-test",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 	}
-	_, _, err := execPipelineHandler(t, append(base, "--var", "target=internal/foo/")...)
+	_, _, err := execPipelineHandler(t, "mission", "dispatch", "--worker", "bwk",
+		"--evaluator", "djb", "--write-set", ".tmp/review.md", "--criteria", "done", "--pipeline", "")
 	require.NoError(t, err)
 	before := contractDirs(t)
-	require.Len(t, before, 2)
+	require.Len(t, before, 1)
 
 	for _, extra := range [][]string{nil, {"--dry-run"}} {
 		args := append(append([]string{}, base...), "--var", "target=internal/bar/")
@@ -1460,7 +1446,8 @@ func TestPipelineCLI_StartRealJSONMatchesStoredContracts(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(out), &got))
 	require.Len(t, got.Missions, 2)
-	for i, stage := range []string{"implement", "review"} {
+	assert.Empty(t, got.Missions[1]["id"], "review has no mission yet")
+	for i, stage := range []string{"implement"} {
 		id, _ := got.Missions[i]["id"].(string)
 		var c mission.Contract
 		require.NoError(t, json.Unmarshal([]byte(run("mission", "show", id, "--json")), &c))

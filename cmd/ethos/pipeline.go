@@ -379,7 +379,7 @@ func runPipelineStart(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline start: %w", err)
 	}
-	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent}
+	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent, Context: pipelineStartContext}
 	if pipelineStartDryRun {
 		notes, err := mission.CheckRun(ms, p, contracts, in, now)
 		if err != nil {

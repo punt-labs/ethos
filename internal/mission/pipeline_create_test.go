@@ -124,18 +124,18 @@ func expandedTwoStage(t *testing.T) (*Pipeline, []*Contract) {
 	return p, contracts
 }
 
-func TestCreatePipelineMissions_StoresStagesInOrderWithDependencies(t *testing.T) {
+func TestCreatePipelineMissions_StoresOnlyStagesThatWaitOnNothing(t *testing.T) {
 	s := testStore(t)
 	p, contracts := expandedTwoStage(t)
 	require.NoError(t, CreatePipelineMissions(s, sourcesFor("e"), p, contracts, time.Now()))
 
 	a, err := s.Load(contracts[0].MissionID)
 	require.NoError(t, err)
-	b, err := s.Load(contracts[1].MissionID)
-	require.NoError(t, err)
-	assert.Equal(t, contracts[0].Pipeline, b.Pipeline, "the pipeline ID survives ApplyServerFields")
+	assert.Equal(t, contracts[0].Pipeline, a.Pipeline, "the pipeline ID survives ApplyServerFields")
 	assert.Empty(t, a.DependsOn)
-	assert.Equal(t, []string{a.MissionID}, b.DependsOn, "b depends on a's server-assigned ID")
+	ids, err := s.List()
+	require.NoError(t, err)
+	assert.Equal(t, []string{a.MissionID}, ids, "stage b waits on a")
 }
 
 func TestCreatePipelineMissions_UnknownUpstreamStage(t *testing.T) {
@@ -301,7 +301,7 @@ func TestCreatePipelineMissions_SecondRunWithSameIDRefusedUnderCreateLock(t *tes
 	assert.Contains(t, err.Error(), `"shared-run" is already the pipeline of a stored mission`)
 	ids, lerr := s.List()
 	require.NoError(t, lerr)
-	assert.Len(t, ids, 2, "only run A's two stages are stored")
+	assert.Len(t, ids, 1, "only run A's first stage is stored")
 }
 
 func TestCheckPipelineMissions_StoresNothingAndBurnsNoID(t *testing.T) {

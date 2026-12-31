@@ -274,11 +274,11 @@ func stageRefusal(name, standIn string, err error) string {
 // a no-op.
 var pipelineCheckedHook = func() {}
 
-// CreatePipelineMissions stores the contracts ExpandPipeline returned, in
-// stage order, through the same create path as `mission create`: evaluator
-// pinning, write-set overlap and archetype checks run per stage. Each
-// stage's DependsOn is re-derived from InputsFrom once the upstream
-// mission has its server-assigned ID.
+// CreatePipelineMissions stores, of the contracts ExpandPipeline returned,
+// those of the stages with no inputs_from, in stage order, through the same
+// create path as `mission create`: evaluator pinning, write-set overlap and
+// archetype checks run per stage. A later stage's mission is made by NextStages
+// once the stage it waits on has passed.
 //
 // CheckPipelineMissions runs first, for every stage, so a stage the store
 // would refuse leaves nothing behind. Store.Create still runs its own checks
@@ -290,7 +290,11 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 		return err
 	}
 	pipelineCheckedHook()
+	create := ms.CreateFirstStage
 	for i, c := range contracts {
+		if p.Stages[i].InputsFrom != "" {
+			continue
+		}
 		// ApplyServerFields overwrites MissionID, timestamps and hash, and
 		// does not set Pipeline, so carry it across.
 		pipeline := c.Pipeline
@@ -298,26 +302,20 @@ func CreatePipelineMissions(ms *Store, sources HashSources, p *Pipeline, contrac
 			return fmt.Errorf("pipeline start: stage %q: %w", p.Stages[i].Name, err)
 		}
 		c.Pipeline = pipeline
+		c.DependsOn = nil
 
-		ids := make([]string, i)
-		for j := range ids {
-			ids[j] = contracts[j].MissionID
-		}
-		var err error
-		if c.DependsOn, err = upstreamOf(p, i, ids); err != nil {
-			return err
-		}
-
-		create := ms.Create
-		if i == 0 {
-			create = ms.CreateFirstStage
-		}
 		if err := create(c); err != nil {
 			return fmt.Errorf("pipeline start: stage %q (mission %s): %w",
 				p.Stages[i].Name, c.MissionID, err)
 		}
+		create = ms.Create
 	}
 	return nil
+}
+
+// stageIndex returns the index of the stage of p called name, or -1.
+func stageIndex(p *Pipeline, name string) int {
+	return slices.IndexFunc(p.Stages, func(s Stage) bool { return s.Name == name })
 }
 
 // upstreamOf returns the mission ID stage i waits on: the ID in ids of the

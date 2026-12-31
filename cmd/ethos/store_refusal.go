@@ -115,6 +115,7 @@ var storeUses = map[string]storeUse{
 	"ethos mission reflect": storeRefuses,
 	"ethos pipeline list":   storeRefuses, "ethos pipeline pick": storeRefuses,
 	"ethos pipeline show": storeRefuses, "ethos pipeline start": storeRefuses,
+	"ethos pipeline next":       storeRefuses,
 	"ethos pipeline status":     storeRefuses,
 	"ethos mission publish":     storeRefuses,
 	"ethos mission reflections": storeRefuses, "ethos mission release": storeRefuses,

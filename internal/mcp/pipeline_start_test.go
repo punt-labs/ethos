@@ -23,5 +23,5 @@ func TestPipelineTool_StartIsTheOnlyNameForStarting(t *testing.T) {
 	require.False(t, isErr, text)
 	ids, err = h.missionStore.List()
 	require.NoError(t, err)
-	assert.Len(t, ids, 2)
+	assert.Len(t, ids, 1)
 }

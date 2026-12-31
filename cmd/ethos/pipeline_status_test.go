@@ -117,7 +117,7 @@ func TestPipelineStart_Parent(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `parent run: no run "nosuch"`)
 	}
-	assert.Len(t, contractDirs(t), 2, "a refused start creates nothing")
+	assert.Len(t, contractDirs(t), 1, "a refused start creates nothing")
 
 	require.NoError(t, start("q-2", "q-1"))
 	stdout, stderr, err := execRun(t, "pipeline", "status", "q-2")
@@ -141,8 +141,8 @@ func TestPipelineStatus_MissionNotInThisCopy(t *testing.T) {
 	runStart(t)
 	dirs, err := filepath.Glob(filepath.Join(".punt-labs", "ethos", "missions", "m-*"))
 	require.NoError(t, err)
-	require.Len(t, dirs, 2)
-	require.NoError(t, os.RemoveAll(dirs[1]))
+	require.Len(t, dirs, 1)
+	require.NoError(t, os.RemoveAll(dirs[0]))
 
 	stdout, stderr, err := execRun(t, "pipeline", "status", "q-1")
 	require.NoError(t, err, stderr)
