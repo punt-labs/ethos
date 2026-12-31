@@ -1,0 +1,25 @@
+results:
+    - mission: m-2026-12-31-025
+      round: 1
+      created_at: "2026-12-31T09:36:55Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: demo with the built binary of f976e71e in a throwaway repository, 16 checks
+          status: pass
+        - name: make check on 4626572e, every test and every coverage limit except internal/provenance
+          status: pass
+        - name: go test -race -cover ./internal/provenance on f976e71e, 84.0 percent
+          status: pass
+        - name: make lint docs validate-content fuzz-check check-opencode check-storage check-plugin-cache check-scripts on f976e71e
+          status: pass
+      prose: |
+        The demo ran the build template end to end. Open is refused on main and records the branch elsewhere. Pr is refused
+        with no pull request, with a fork's, and with one merged before the run; it closes with the run's own and status
+        shows its number. Land is refused while the pull request is open though another run has merged, when main lacks this
+        run's merge, and before the fetch; it closes after both. The run publishes twice. Without a usable gh the pr stage
+        closes with a note. Land closed as escalated runs no check.
+        The hosting command was a stand-in. The real gh was asked once for pull request 820 and answers with the fields the
+        code reads. GitLab's documentation has the glab options and fields; glab itself was not run.

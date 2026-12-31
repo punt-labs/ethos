@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-31-033
+      round: 1
+      created_at: "2026-12-31T10:04:02Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: cmd/ethos/pipeline_publish_test.go
+          added: 4
+          removed: 4
+        - path: docs/run-record.md
+          added: 29
+          removed: 10
+        - path: docs/spec-mission-lifecycle.tex
+          added: 3
+          removed: 1
+        - path: internal/mission/git_stage.go
+          added: 310
+          removed: 98
+        - path: internal/mission/git_stage_close_test.go
+          added: 261
+          removed: 23
+        - path: internal/mission/run_history.go
+          added: 23
+          removed: 0
+      evidence:
+        - name: new cases observed failing before each fix, then passing
+          status: pass
+        - name: go test -race -cover ./internal/mission (84.0%, limit 83.7) at ff9ce9d8
+          status: pass
+        - name: go test -race -cover ./internal/provenance (84.0%, limit 83.5)
+          status: pass
+        - name: go test -race -cover ./cmd/ethos (73.0%, limit 72.1)
+          status: pass
+        - name: go test -race -cover ./internal/mcp (89.4%, limit 89.3)
+          status: pass
+        - name: fuzz -t docs/spec-mission-lifecycle.tex
+          status: pass

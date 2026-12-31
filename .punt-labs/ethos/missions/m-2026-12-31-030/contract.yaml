@@ -1,0 +1,29 @@
+mission_id: m-2026-12-31-030
+status: closed
+type: implement
+created_at: "2026-12-31T09:06:27Z"
+updated_at: "2026-12-31T09:36:37Z"
+closed_at: "2026-12-31T09:36:37Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T09:06:27Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2740
+write_set:
+    - internal/mission/git_stage_close_test.go
+success_criteria:
+    - internal/mission coverage is at least 83.8%
+    - the tests close git stages from inside the package, with a stand-in hosting command
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: A test file outside the fix stage's write set. The git stage checks were exercised mostly from cmd/ethos, which does not count toward the coverage of internal/mission.
+pipeline: build-2026-12-31-ff80e1

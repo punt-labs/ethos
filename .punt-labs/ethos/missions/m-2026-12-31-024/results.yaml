@@ -1,0 +1,64 @@
+results:
+    - mission: m-2026-12-31-024
+      round: 1
+      created_at: "2026-12-31T09:10:01Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: cmd/ethos/mission_publish.go
+          added: 3
+          removed: 0
+        - path: cmd/ethos/pipeline_publish_test.go
+          added: 541
+          removed: 15
+        - path: docs/run-record.md
+          added: 26
+          removed: 13
+        - path: docs/spec-mission-lifecycle.tex
+          added: 7
+          removed: 5
+        - path: internal/mcp/mission_tools_test.go
+          added: 48
+          removed: 0
+        - path: internal/mission/git_stage.go
+          added: 340
+          removed: 140
+        - path: internal/mission/git_stage_test.go
+          added: 54
+          removed: 0
+        - path: internal/mission/run.go
+          added: 48
+          removed: 13
+        - path: internal/mission/run_history.go
+          added: 28
+          removed: 6
+        - path: internal/mission/store.go
+          added: 18
+          removed: 5
+        - path: internal/provenance/publish.go
+          added: 63
+          removed: 10
+      evidence:
+        - name: nice -n 10 go test ./... on 1ff91e14, all packages
+          status: pass
+        - name: go vet on internal/mission, internal/provenance, internal/mcp and cmd/ethos
+          status: pass
+        - name: fuzz -t on docs/spec-mission-lifecycle.tex
+          status: pass
+      open_questions:
+        - The run record has a new field, revision. The leader accepted it (point 14).
+        - With no provenance manifest on the default branch and no hosting answer, land passes with a note. The leader accepted it (point 2).
+      prose: |
+        All 18 review findings are fixed, in commits 38a755c9, d8fdbb29, c06ac92b,
+        ff5da1cc, 4d98f79d, 0d50a99d and 1ff91e14. The leader then removed an unused
+        function in 2a03d5df.
+
+        Failing tests were observed before the fixes for LAND, PR, OPEN and most of
+        ALL THREE and PUBLISH. The damaged record test first failed on its own setup,
+        so its failure for the product reason was not observed. The MCP close test
+        and the replacement publish test add coverage only. The six guard tests each
+        failed when their guard was removed.
+
+        The glab field names were unchecked by me; the leader confirmed them in
+        GitLab's documentation.

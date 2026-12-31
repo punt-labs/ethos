@@ -1,0 +1,20 @@
+results:
+    - mission: m-2026-12-31-023
+      round: 1
+      created_at: "2026-12-31T08:49:59Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/pipeline-git-stages/review.md
+          added: 150
+          removed: 0
+      evidence:
+        - name: go test -v -run TestProbe_ ./cmd/ethos in a clone at 8eaeae9e, driving the built binary
+          status: pass
+        - name: every finding names severity and file:line, and the file ends with a verdict
+          status: pass
+      prose: |
+        Review complete. Changes required: land passes on another run's merge (high),
+        a wrong recorded branch cannot be corrected, and a second publish before
+        committing the first fails. See .tmp/pipeline-git-stages/review.md.

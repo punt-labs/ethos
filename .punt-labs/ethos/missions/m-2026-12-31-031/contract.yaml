@@ -1,0 +1,29 @@
+mission_id: m-2026-12-31-031
+status: closed
+type: implement
+created_at: "2026-12-31T09:31:47Z"
+updated_at: "2026-12-31T09:36:37Z"
+closed_at: "2026-12-31T09:36:37Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T09:31:47Z"
+    hash: 010f8751d3600952c16fe6934fefbad31e70f15e3226029caaaa2610dbcec9c0
+inputs:
+    ticket: PL-2740
+write_set:
+    - internal/provenance
+success_criteria:
+    - go test -race -cover ./internal/provenance reports at least 83.6%
+    - 'the tests publish a run from inside the package: a first and a second publication, a replaced uncommitted manifest, and each refusal'
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 40
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'make check on 4626572e passes every test and fails the coverage gate: internal/provenance is 82.1%, and the merge base has 83.6%. The code that publishes a run record is tested from cmd/ethos, which does not count toward this package.'
+pipeline: build-2026-12-31-ff80e1
