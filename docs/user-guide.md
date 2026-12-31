@@ -150,15 +150,37 @@ ethos pipeline start build \
 
 ```text
 Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
-STAGE      MISSION_ID         TYPE       DEPENDS_ON
-open       m-placeholder-001  git        (none)
-implement  m-placeholder-002  implement  m-placeholder-001
-review     m-placeholder-003  review     m-placeholder-002
-fix        m-placeholder-004  implement  m-placeholder-003
-demo       m-placeholder-005  demo       m-placeholder-004
-pr         m-placeholder-006  git        m-placeholder-005
-land       m-placeholder-007  git        m-placeholder-006
+STAGE      MISSION_ID         TYPE       WORKER                  EVALUATOR             DEPENDS_ON
+open       m-placeholder-001  git        foundation-implementer  foundation-reviewer   (none)
+implement  m-placeholder-002  implement  foundation-implementer  foundation-reviewer   m-placeholder-001
+review     m-placeholder-003  review     foundation-reviewer     foundation-architect  m-placeholder-002
+fix        m-placeholder-004  implement  foundation-implementer  foundation-reviewer   m-placeholder-003
+demo       m-placeholder-005  demo       foundation-implementer  foundation-reviewer   m-placeholder-004
+pr         m-placeholder-006  git        foundation-implementer  foundation-reviewer   m-placeholder-005
+land       m-placeholder-007  git        foundation-implementer  foundation-reviewer   m-placeholder-006
 ```
+
+Under the table is one block per stage. This is the `review` stage's, with
+its context shortened here:
+
+```text
+review (m-placeholder-003)
+  worker: foundation-reviewer
+  evaluator: foundation-architect
+  ticket: PL-1
+  time box: -
+  write set:
+    - .tmp/login/review.md
+  success criteria:
+    - every finding has a severity and names the file:line, section, screenshot or state
+    - the findings end with a verdict: accept, or what must change
+  context:
+    First check with ethos mission show that the mission this one depends on closed with a pass, ...
+```
+
+`--worker` sets the worker of every stage that names none. In this run the
+implementer also opens and merges the pull request; use `--stage-worker` where
+another agent should.
 
 The handles come from the starter team that `ethos setup` installs;
 `ethos identity list` shows the ones you have. The leader, `claude`, is the
@@ -174,7 +196,7 @@ example uses them so that another agent reviews the implementer's code.
 Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
 `/ethos:pipeline`. Its `pick` recommends a template for what you describe, and
 `start <name>` creates the missions after showing you the plan. Both use the
-`pipeline` MCP tool, which has the methods `list`, `show` and `start`.
+`pipeline` MCP tool, which has the methods `list`, `show`, `start` and `status`.
 
 Before spawning a stage's worker, bind the next agent spawn to that stage's
 mission:

@@ -153,7 +153,9 @@ Every stage is checked before any mission is created: contract
 validation, evaluator resolution, and write_set overlap with the
 missions already open. A failure creates nothing and names the stage.
 Use --dry-run to run the same checks and preview contracts without
-creating them.
+creating them. It prints a table with each stage's worker, evaluator and
+dependencies, then each stage's ticket, time box, write_set, success
+criteria and context; "-" marks one that is not set.
 
 --stage-worker and --stage-evaluator (stage=handle, repeatable) set one
 stage's worker or evaluator; an unknown stage name is refused, and a
@@ -161,7 +163,9 @@ stage's worker and evaluator must differ. --context, --ticket and
 --budget-minutes apply to every stage; --context is added after the
 stage's own context.
 
-Use --json for machine-readable output.
+Use --json for machine-readable output. Each mission carries stage, id,
+type, depends_on, worker, evaluator, write_set, success_criteria, context,
+ticket and budget_minutes, in a dry run and in a real start.
 
 Example (check the seven stages of build, creating nothing):
   ethos pipeline start build --leader <leader> --worker <worker> --evaluator <evaluator> --ticket PL-1 --var feature=login --var target=internal/login --dry-run`,

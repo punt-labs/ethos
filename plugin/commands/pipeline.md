@@ -50,9 +50,7 @@ Do not create anything. Offer `/ethos:pipeline start <name>`.
    For handles, call `mcp__plugin_ethos_self__identity` with `method: list`. The `leader` is your own handle, from `method: whoami`. If there are fewer than two identities, `ethos setup` creates them.
 3. Call `method: start` with `dry_run: true`, `leader` and those values. A dry run creates nothing.
 4. If the dry run fails, show the whole error. A missing var is reported one at a time, so get its value and dry run again until the dry run passes. A write set that overlaps an open mission, or a worker or evaluator that is refused, needs the user's decision.
-5. Show the plan and ask the user to confirm.
-   - From the dry run: each stage's mission type and dependencies, and every warning. The mission IDs are placeholders.
-   - From `show` and the user's values (the dry run does not return them): each stage's worker, evaluator and write set, with the vars filled in.
+5. Show the plan from the dry run and ask the user to confirm: each stage's mission type, dependencies, worker, evaluator and write set, and every warning. The mission IDs are placeholders. One `worker` serves every stage that names none, so say which stages the implementer also reviews or merges.
 6. Call `method: start` again with the same values and without `dry_run`. Report the run ID, each stage's mission ID and every warning. If this call fails, show the whole error and do not call it again. A start that stopped part way names the run ID and the missions it stored. Tell the user that `ethos mission abandon <id> --reason <text>` retires each one, and that a retry needs another `id`.
 7. Offer the next action: run `ethos mission claim <first stage's mission id>`, then spawn that stage's worker with the mission ID. Each later stage follows the same way once the stages it depends on have passed (or were replaced by a mission that did) and their work is merged.
 

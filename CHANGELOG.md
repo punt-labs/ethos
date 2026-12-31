@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ethos pipeline start --parent <run>` records that a run is part of another.
 - The `pipeline` MCP tool gains the `status` method, and `start` takes
   `parent`.
+- A pipeline dry run shows each stage's contract: worker, evaluator, write
+  set, success criteria, context, ticket and time box. The CLI prints them,
+  and `--json` and the `pipeline` MCP tool return them, also for a real
+  start. (PL-2846)
 - `ethos mission publish` carries the record of each published mission's run.
   It names the runs without a record and the missions it does not carry.
   Ethos 6.0.0 and older refuse a provenance manifest that lists a run record.
