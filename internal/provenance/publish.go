@@ -189,7 +189,7 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	if err != nil {
 		return receipt, err
 	}
-	if receipt.NotCarried, receipt.Unread, err = p.notCarried(ctx, baseSHA, snapshot); err != nil {
+	if receipt.NotCarried, receipt.Unread, err = p.notCarried(ctx, head, snapshot); err != nil {
 		return receipt, err
 	}
 	files := map[string][]byte{}
@@ -449,8 +449,9 @@ func (p Publisher) withRunRecords(records []mission.PublicationRecord) (out []mi
 }
 
 // notCarried names, for each run of the selected missions, those of its
-// missions that are neither selected nor committed at base.
-func (p Publisher) notCarried(ctx context.Context, base string, snapshot mission.PublicationSnapshot) (out []RunMissions, unread []string, err error) {
+// missions that are neither selected nor committed at head. The base is not
+// asked: it predates a mission of the run published one commit ago.
+func (p Publisher) notCarried(ctx context.Context, head string, snapshot mission.PublicationSnapshot) (out []RunMissions, unread []string, err error) {
 	runs, err := pipelines(snapshot.Records)
 	if err != nil {
 		return nil, nil, err
@@ -467,9 +468,9 @@ func (p Publisher) notCarried(ctx context.Context, base string, snapshot mission
 			if slices.Contains(snapshot.Missions, id) {
 				continue
 			}
-			held, err := p.Repository.missionPaths(ctx, base, missionPrefix(id)+"contract.yaml")
+			held, err := p.Repository.missionPaths(ctx, head, missionPrefix(id)+"contract.yaml")
 			if err != nil {
-				return nil, nil, fmt.Errorf("reading the base %s for mission %s: %w", base, id, err)
+				return nil, nil, fmt.Errorf("reading HEAD %s for mission %s: %w", head, id, err)
 			}
 			if len(held) == 0 {
 				absent = append(absent, id)

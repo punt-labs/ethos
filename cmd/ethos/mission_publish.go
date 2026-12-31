@@ -75,7 +75,7 @@ Ethos makes no remote calls and does not report merge success itself.`,
 					}
 				}
 				for _, run := range receipt.NotCarried {
-					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Run %s: not in this publication or its base: %s\n", run.Run, strings.Join(run.Missions, ", ")); err != nil {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Run %s: not in this publication or HEAD: %s\n", run.Run, strings.Join(run.Missions, ", ")); err != nil {
 						return errors.Join(publishErr, err)
 					}
 				}
