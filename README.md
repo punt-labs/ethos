@@ -53,14 +53,13 @@ Preview a pipeline that builds a login feature:
 ```bash
 ethos pipeline start build \
   --var feature=login --var target=internal/login --ticket PL-1 \
-  --leader claude --worker foundation-implementer --evaluator foundation-reviewer \
-  --stage-worker review=foundation-reviewer --stage-evaluator review=foundation-architect \
+  --leader claude \
   --dry-run
 ```
 
-The command prints the seven steps and creates no missions. The `foundation-` names are agents from the starter team, `claude` is your Claude Code session, and `PL-1` stands for your issue number. The two `--stage-` flags give the review step its own worker and evaluator, so that another agent reviews the implementer's code.
+The command prints the seven steps and creates no missions. Each step names a role for its worker and its evaluator, and the starter team fills them. So another agent reviews the implementer's code. The `foundation-` names are agents from that team, `claude` is your Claude Code session, and `PL-1` stands for your issue number. To give a step to another agent, add `--stage-worker step=name` or `--stage-evaluator step=name`.
 
-To run the pipeline, restart Claude Code twice so that it loads the plugin, then type `/ethos:pipeline start build`. Claude Code asks for the feature, its files and the agents, shows you the plan, and creates the missions once you confirm. It then offers to start the first step's agent. Each later agent starts after the step before it has passed.
+To run the pipeline, restart Claude Code twice so that it loads the plugin, then type `/ethos:pipeline start build`. Claude Code asks for the feature and its files, shows you the plan with each step's agents, and creates the missions once you confirm. When your team fills the roles, it does not ask for agents. It then offers to start the first step's agent. Each later agent starts after the step before it has passed.
 
 The [User Guide](docs/user-guide.md) covers running each step, [installing without the plugin](docs/user-guide.md#install-without-the-plugin) and [checking the installation](docs/user-guide.md#check-the-installation).
 

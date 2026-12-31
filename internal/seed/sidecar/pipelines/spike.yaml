@@ -5,6 +5,8 @@ ends_with: "The answer recorded on the issue"
 stages:
   - name: question
     archetype: write
+    worker_role: product
+    evaluator_role: architect
     description: "State the question and what would answer it"
     write_set:
       - ".tmp/{feature}/question.md"
@@ -14,6 +16,8 @@ stages:
       - "the evidence that would answer it is named"
   - name: investigate
     archetype: investigate
+    worker_role: architect
+    evaluator_role: reviewer
     description: "Find the answer with evidence"
     inputs_from: question
     write_set:
@@ -24,9 +28,11 @@ stages:
       - "the answer cites what was run or read"
   - name: tracker
     archetype: tracker
+    worker_role: coo
+    evaluator_role: product
     description: "Record the answer on the issue"
     inputs_from: investigate
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Record the answer on the issue for {feature}. Read .tmp/{feature}/investigate.md. Read the issue named in this mission's ticket field; if there is none, stop and ask.. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Record the answer on the issue for {feature}. Read .tmp/{feature}/investigate.md. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"

@@ -1,0 +1,5 @@
+# A generic role that pipeline templates name. It lists no tools, so its
+# holder's generated agent file comes from their specialist role alone.
+name: implementer
+responsibilities:
+  - "writes the change and its test"

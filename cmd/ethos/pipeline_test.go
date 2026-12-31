@@ -17,6 +17,7 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -117,6 +118,8 @@ func pipelineInProcessEnv(t *testing.T) string {
 // --dry-run from one test leaks into the next.
 func resetPipelineFlags(t *testing.T) {
 	t.Helper()
+	// cobra keeps Changed across executions in one process.
+	pipelineStartCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	jsonOutput = false
 	pipelineStartVars = nil
 	pipelineStartLeader = ""
@@ -1444,7 +1447,8 @@ func TestPipelineCLI_StartDryRunPrintsSharedContextOnce(t *testing.T) {
 func TestPipelineCLI_StartRealTextStaysShort(t *testing.T) {
 	_, out := startQuick(t)
 	assert.Contains(t, out, "Created pipeline run")
-	for _, block := range []string{"context", "write set", "worker", "WORKER", "notes.md"} {
+	assert.Regexp(t, `(?m)^implement\s+\S+\s+implement\s+bwk\s+djb\s+\(none\)$`, out, "a real start says whom it assigned")
+	for _, block := range []string{"context", "write set", "worker:", "notes.md"} {
 		assert.NotContains(t, out, block)
 	}
 }

@@ -794,8 +794,9 @@ ethos pipeline start build \
   --evaluator foundation-reviewer
 ```
 
-The pipeline's `archetype` fields map to roles via the archetype
-system; no pipeline-level team coupling.
+Each stage also names a worker role and an evaluator role, and the
+repository's team fills them. With the starter team, `--worker` and
+`--evaluator` are optional.
 
 ## Install Script Changes
 

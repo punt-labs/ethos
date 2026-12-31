@@ -478,7 +478,7 @@ Call mcp__plugin_ethos_self__pipeline with method="start", name="build",
 
 `list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. Each entry of `missions` has `stage`, `id`, `type`, `depends_on`, `worker`, `evaluator`, `write_set`, `success_criteria`, `context`, `ticket` and `budget_minutes`, in a dry run and in a real start. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context`, `ticket` and `parent` must be strings.
 
-To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
+To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "djb"}`. A stage's worker or evaluator is, in this order: its `stage_workers` or `stage_evaluators` entry, its own handle in the template, `worker` or `evaluator`, then the team member holding its role. A stage names its roles with `worker_role` and `evaluator_role`. The team named by `team:` in `.punt-labs/ethos.yaml`, else the team with the active bundle's name, fills them; the first member listed wins. A role with no member is refused. A worker and evaluator who share a role are refused. A blank `worker` or `evaluator` is refused. `show` returns `role_members`, which lists under each role the members holding it, the one who fills it first. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
 
 `start` also writes a [run record](run-record.md). `parent` names the run
 this one is part of. `status` takes the run ID as `id` and returns the state of
@@ -1379,8 +1379,8 @@ Full flag list: `--var key=value` (repeatable), `--leader`, `--worker`,
 `--evaluator`, `--id` (the run ID, generated if omitted), `--parent`,
 `--dry-run`, `--stage-worker stage=handle` and
 `--stage-evaluator stage=handle` (repeatable; the override wins over the
-stage's own handle and the default, an unknown stage name is refused, and
-a stage's worker and evaluator must differ), `--context` (added after
+stage's own handle, `--worker` and its role; an unknown stage name is
+refused, and a stage's worker and evaluator must differ), `--context` (added after
 each stage's own context), `--ticket` and `--budget-minutes` (set on
 every stage).
 

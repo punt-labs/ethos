@@ -137,7 +137,7 @@ func TestSidecarIntegration(t *testing.T) {
 	assert.Contains(t, revFM, "name: test-rev")
 	assert.Contains(t, revFM, "- Read", "reviewer should have Read")
 	assert.Contains(t, revFM, "- Grep")
-	assert.NotContains(t, revFM, "- Write")
+	assert.Contains(t, revFM, "- Write", "reviewer writes its findings file")
 	assert.NotContains(t, revFM, "- Edit")
 	assert.Contains(t, revFM, `model: "opus"`)
 

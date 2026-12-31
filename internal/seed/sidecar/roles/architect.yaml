@@ -9,6 +9,7 @@ tools:
   - Read
   - Write
   - Edit
+  - Bash
   - Grep
   - Glob
 safety_constraints:

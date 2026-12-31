@@ -5,6 +5,7 @@ responsibilities:
   - review specialist output and report to the ceo
 tools:
   - Read
+  - Write
   - Grep
   - Glob
   - Bash

@@ -252,7 +252,9 @@ func TestFormatPipelineStart_RealTextStaysShort(t *testing.T) {
 	r := formatted(t, "pipeline", "start", `{"pipeline":"p","missions":[
 		{"stage":"a","id":"m1","type":"t","worker":"bwk","write_set":["a.go"],"context":"Secret context."}]}`)
 	ctx := r.HookSpecificOutput.AdditionalContext
-	for _, block := range []string{"context", "write set", "worker", "WORKER", "a.go"} {
+	assert.Regexp(t, `WORKER\s+EVALUATOR`, ctx, "a real start says whom it assigned")
+	assert.Contains(t, ctx, "bwk")
+	for _, block := range []string{"context", "write set", "worker:", "a.go"} {
 		assert.NotContains(t, ctx, block)
 	}
 }
@@ -277,4 +279,25 @@ func TestFormatPipelineStart_IndentedAndQuotedCommands(t *testing.T) {
 			assert.Equal(t, tc.want, block)
 		})
 	}
+}
+
+// A role prints with who fills it, or that no member does.
+func TestFormatPipelineShow_Roles(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
+		`"worker_role":"implementer","evaluator_role":"reviewer"}],"role_members":{"implementer":["bwk"]}}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "team: crew")
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "worker_role: implementer (bwk)")
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "evaluator_role: reviewer (no member)")
+}
+
+// Show's text names the other holders of a role, and leaves a side whose
+// handle the stage names without a member.
+func TestFormatPipelineShow_RoleMembers(t *testing.T) {
+	out := formatted(t, "pipeline", "show", `{"name":"p","team":"crew","stages":[{"name":"a",`+
+		`"worker_role":"builder",`+
+		`"evaluator":"own","evaluator_role":"checker"}],"role_members":{"builder":["ann","bob"],"checker":["cy"]}}`).HookSpecificOutput.AdditionalContext
+	assert.Contains(t, out, "worker_role: builder (ann; also bob)")
+	assert.Contains(t, out, "evaluator_role: checker")
+	assert.NotContains(t, out, "no member")
+	assert.NotContains(t, out, "(cy)")
 }

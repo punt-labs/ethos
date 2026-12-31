@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/hook"
+	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/punt-labs/ethos/v4/internal/team"
 
 	"github.com/mark3labs/mcp-go/client"
 	mcplib "github.com/mark3labs/mcp-go/mcp"
@@ -802,5 +805,67 @@ func TestPipelineTool_StartShowsStoredTicketAndCriteria(t *testing.T) {
 			assert.Equal(t, "~/ticket.md", got.Missions[0].Ticket)
 			assert.Equal(t, []string{"~/criteria.md"}, got.Missions[0].SuccessCriteria)
 		})
+	}
+}
+
+// show names who fills each role, start uses that member, and worker wins
+// over it. The team is the one the repository's config names.
+func TestPipelineTool_Roles(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"roled.yaml": "name: roled\nstages:\n  - name: only\n" +
+		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"})
+	root := t.TempDir()
+	h.missionStore = mission.NewStore(h.store.Root()).WithRepoRoot(root)
+	file := filepath.Join(root, ".punt-labs", "ethos", "teams", "crew.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+	require.NoError(t, os.WriteFile(file, []byte("name: crew\nmembers:\n  - identity: bwk\n    role: builder\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".punt-labs", "ethos.yaml"), []byte("team: crew\n"), 0o644))
+	h.teams = team.NewLayeredStore(filepath.Join(root, ".punt-labs", "ethos"), h.store.Root())
+	require.NoError(t, h.store.Save(&identity.Identity{Name: "B W K", Handle: "bwk", Kind: "agent"}))
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"role_members"`)
+	assert.Contains(t, text, `"bwk"`)
+
+	args := startArgs(map[string]any{"name": "roled", "dry_run": true, "worker": "mdm"})
+	delete(args, "vars")
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"worker": "mdm"`)
+
+	delete(args, "worker")
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"worker": "bwk"`)
+}
+
+// With no repository to read a team from, show and a refused start say why.
+func TestPipelineTool_RolesSayWhyThereIsNoTeam(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"roled.yaml": "name: roled\nstages:\n  - name: only\n" +
+		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"})
+	args := startArgs(map[string]any{"name": "roled", "dry_run": true})
+	delete(args, "vars")
+	delete(args, "worker")
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"team_missing": "this is not in a repository`)
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.True(t, isErr, text)
+	assert.Contains(t, text, `for role "builder": this is not in a repository`)
+
+	// A damaged repository config leaves the handler with no repository.
+	h.storeErr = errors.New("parsing repo config: line 1")
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, "parsing repo config: line 1")
+}
+
+func TestPipelineTool_RefusesABlankHandle(t *testing.T) {
+	_, c := pipelineFixture(t)
+	for _, key := range []string{"worker", "evaluator"} {
+		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{key: " ", "dry_run": true}))
+		require.True(t, isErr, text)
+		assert.Contains(t, text, key+" is empty; name an identity or leave it out")
 	}
 }

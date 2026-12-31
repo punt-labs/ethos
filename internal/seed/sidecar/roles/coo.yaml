@@ -6,6 +6,7 @@ responsibilities:
   - Report progress and escalations to the CEO
 tools:
   - Read
+  - Write
   - Grep
   - Glob
   - Bash

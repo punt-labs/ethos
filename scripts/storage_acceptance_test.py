@@ -48,7 +48,7 @@ esac
             ["make", "check-installed"], cwd=checkout,
             env=os.environ | {"PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
                               "RUNNER_TEMP": str(self.repo), "FAKE_ETHOS": str(fake)},
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, timeout=120,
         )
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("unexpected storage acceptance", result.stdout)

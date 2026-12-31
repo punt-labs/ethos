@@ -23,7 +23,7 @@ func TestSidecarRolesLoad(t *testing.T) {
 	// roles (ceo, coo) direct and delegate, so they carry no
 	// output_format template.
 	worker := []string{
-		"architect", "implementer", "researcher",
+		"architect", "designer", "implementer", "product", "researcher",
 		"reviewer", "security-reviewer", "test-engineer",
 	}
 	leadership := []string{"ceo", "coo"}
@@ -105,7 +105,8 @@ func TestBundleRolesHaveModel(t *testing.T) {
 func TestSidecarRolesToolRestrictions(t *testing.T) {
 	store := NewStore(sidecarRoot(t))
 
-	noWriteEdit := []string{"reviewer", "security-reviewer", "researcher"}
+	// The reviewer has Write, for the findings file its review stages name.
+	noWriteEdit := []string{"security-reviewer", "researcher"}
 	for _, name := range noWriteEdit {
 		t.Run(name+"_no_file_modification", func(t *testing.T) {
 			r, err := store.Load(name)
@@ -116,6 +117,13 @@ func TestSidecarRolesToolRestrictions(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("reviewer_writes_but_does_not_edit", func(t *testing.T) {
+		r, err := store.Load("reviewer")
+		require.NoError(t, err)
+		assert.Contains(t, r.Tools, "Write")
+		assert.NotContains(t, r.Tools, "Edit")
+	})
 
 	impl := []string{"implementer", "test-engineer"}
 	for _, name := range impl {

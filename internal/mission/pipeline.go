@@ -24,9 +24,11 @@ type Stage struct {
 	Archetype       string   `yaml:"archetype" json:"archetype"`
 	Description     string   `yaml:"description,omitempty" json:"description,omitempty"`
 	Worker          string   `yaml:"worker,omitempty" json:"worker,omitempty"`
+	WorkerRole      string   `yaml:"worker_role,omitempty" json:"worker_role,omitempty"`
 	WriteSet        []string `yaml:"write_set,omitempty" json:"write_set,omitempty"`
 	InputsFrom      string   `yaml:"inputs_from,omitempty" json:"inputs_from,omitempty"`
 	Evaluator       string   `yaml:"evaluator,omitempty" json:"evaluator,omitempty"`
+	EvaluatorRole   string   `yaml:"evaluator_role,omitempty" json:"evaluator_role,omitempty"`
 	Budget          *Budget  `yaml:"budget,omitempty" json:"budget,omitempty"`
 	SuccessCriteria []string `yaml:"success_criteria,omitempty" json:"success_criteria,omitempty"`
 	Context         string   `yaml:"context,omitempty" json:"context,omitempty"`
