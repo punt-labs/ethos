@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/punt-labs/ethos/v4/internal/hook"
@@ -724,4 +725,55 @@ func TestPipelineTool_StartDryRunCarriesContracts(t *testing.T) {
 	_, ctx := formatWire(t, "pipeline", "start", text)
 	assert.Regexp(t, `build\s+m-placeholder-001\s+implement\s+bwk\s+djb`, ctx)
 	assert.Contains(t, ctx, "- pkg/widget/build.go")
+}
+
+func TestPipelineTool_StartRealJSONMatchesStoredContracts(t *testing.T) {
+	h, c := pipelineFixture(t)
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{
+		"ticket": "PL-7", "budget_minutes": 30, "context": "See " + home + "/notes.md",
+	}))
+	require.False(t, isErr, text)
+
+	var got struct {
+		Missions []map[string]any `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Missions, 2)
+	for i, stage := range []string{"build", "verify"} {
+		id, _ := got.Missions[i]["id"].(string)
+		m, err := h.missionStore.Load(id)
+		require.NoError(t, err)
+		assert.Equal(t, "See ~/notes.md", m.Context)
+		want, err := json.Marshal(map[string]any{
+			"stage": stage, "id": m.MissionID, "type": m.Type,
+			"depends_on": append([]string{}, m.DependsOn...), "worker": m.Worker, "evaluator": m.Evaluator.Handle,
+			"write_set": m.WriteSet, "success_criteria": m.SuccessCriteria, "context": m.Context,
+			"ticket": m.Inputs.Ticket, "budget_minutes": m.Budget.Minutes,
+		})
+		require.NoError(t, err)
+		have, err := json.Marshal(got.Missions[i])
+		require.NoError(t, err)
+		assert.JSONEq(t, string(want), string(have))
+	}
+}
+
+// Claude Code cuts a hook's text at 10,000 characters.
+func TestPipelineTool_BuildDryRunTextFits(t *testing.T) {
+	h, c := pipelineFixture(t)
+	root := h.missionStore.Root()
+	h.missionStore.WithArchetypeStore(hook.ArchetypeStore("", root))
+	shared := strings.TrimSpace(strings.Repeat("shared rule. ", 77)) // 1,000 characters
+
+	text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{
+		"name": "build", "dry_run": true, "ticket": "PL-7", "context": shared,
+		"vars": map[string]any{"feature": "login", "target": "internal/login"},
+	}))
+	require.False(t, isErr, text)
+
+	_, ctx := formatWire(t, "pipeline", "start", text)
+	assert.Less(t, len(ctx), 10000)
+	assert.Equal(t, 1, strings.Count(ctx, "context of every stage:"))
 }

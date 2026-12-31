@@ -297,7 +297,10 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	// The CLI prints these on stderr; MCP has none.
-	resp := mission.PlanPipeline(p.Stages, contracts, dryRun)
+	resp, err := mission.PlanPipeline(h.missionStore.RepoRoot(), p.Stages, contracts, dryRun)
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
+	}
 	resp.Warnings = append(append(mission.WriteSetNotes(p.Stages, contracts), mission.UnusedVarNotes(p, vars)...), notes...)
 	return jsonResult(resp)
 }

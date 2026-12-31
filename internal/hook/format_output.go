@@ -2174,16 +2174,13 @@ func formatPipelineStart(w io.Writer, result string) error {
 	for i, m := range payload.Missions {
 		rows[i] = []string{m.Stage, m.ID, m.Type, m.Depends()}
 		if payload.DryRun {
-			rows[i] = []string{m.Stage, m.ID, m.Type, mission.Printable(m.Worker), mission.Printable(m.Evaluator), m.Depends()}
+			rows[i] = []string{m.Stage, m.ID, m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
 		}
 	}
 	var ctx strings.Builder
 	ctx.WriteString(FormatTable(header, rows))
 	if payload.DryRun {
-		for _, m := range payload.Missions {
-			fmt.Fprintf(&ctx, "\n\n%s", strings.TrimRight(m.Details(), "\n"))
-		}
-		ctx.WriteByte('\n')
+		fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
 	} else {
 		fmt.Fprintf(&ctx, "\nState of the run: pipeline status, id %s", payload.Pipeline)
 	}

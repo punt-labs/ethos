@@ -201,3 +201,58 @@ func TestFormatPipelineStart_DryRunShowsContracts(t *testing.T) {
 	assert.Contains(t, ctx, "build (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n"+
 		"  write set:\n    - a.go\n  success criteria:\n    - builds\n  context:\n    line one\n    line two\n")
 }
+
+// dryRunBlocks formats a dry run of the given missions, as JSON, and returns
+// what follows the table.
+func dryRunBlocks(t *testing.T, missions ...string) string {
+	t.Helper()
+	r := formatted(t, "pipeline", "start",
+		`{"pipeline":"p","dry_run":true,"missions":[`+strings.Join(missions, ",")+`]}`)
+	_, after, ok := strings.Cut(r.HookSpecificOutput.AdditionalContext, "\n\n")
+	require.True(t, ok, r.HookSpecificOutput.AdditionalContext)
+	return after
+}
+
+func TestFormatPipelineStart_Blocks(t *testing.T) {
+	const head = "s (m1)\n  worker: -\n  evaluator: -\n  ticket: -\n  time box: -\n  write set: -\n"
+	word := strings.Repeat("x", 90)
+	for _, tc := range []struct{ name, fields, want string }{
+		{"unset", `"context":" \n","ticket":"  "`, "  success criteria: -\n  context: -\n"},
+		{"trailing newline", `"success_criteria":["one\n"]`, "  success criteria:\n    - one\n  context: -\n"},
+		{"tabs and CRLF", `"context":"Rules:\r\n\t- test first\r\n"`,
+			"  success criteria: -\n  context:\n    Rules:\n        - test first\n"},
+		{"wrapped", `"success_criteria":["` + strings.Repeat("abcdefghi ", 10) + `"],"context":"- ` +
+			strings.Repeat("abcdefghi ", 8) + `run ` + "`ethos mission show <id>`" + ` now\n` + word + ` end"`,
+			"  success criteria:\n" +
+				"    - " + strings.TrimSpace(strings.Repeat("abcdefghi ", 7)) + "\n" +
+				"      abcdefghi abcdefghi abcdefghi \n" +
+				"  context:\n" +
+				"    - " + strings.TrimSpace(strings.Repeat("abcdefghi ", 7)) + "\n" +
+				"      abcdefghi run `ethos mission show <id>` now\n" +
+				"    " + word + "\n    end\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := dryRunBlocks(t, `{"stage":"s","id":"m1",`+tc.fields+`}`)
+			assert.Equal(t, head+tc.want, got)
+		})
+	}
+}
+
+func TestFormatPipelineStart_SharedContext(t *testing.T) {
+	got := dryRunBlocks(t,
+		`{"stage":"a","id":"m1","context":"own a\n\n\nRules.\n\nMore."}`,
+		`{"stage":"b","id":"m2","context":"Rules.\n\nMore."}`)
+	assert.True(t, strings.HasPrefix(got, "context of every stage:\n    Rules.\n\n    More.\n\na (m1)\n"), got)
+	assert.Contains(t, got, "  context:\n    own a\n\nb (m2)\n")
+	assert.True(t, strings.HasSuffix(got, "  context: only that of every stage\n"), got)
+	assert.Equal(t, 1, strings.Count(got, "More."))
+}
+
+func TestFormatPipelineStart_RealTextStaysShort(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"p","missions":[
+		{"stage":"a","id":"m1","type":"t","worker":"bwk","write_set":["a.go"],"context":"Secret context."}]}`)
+	ctx := r.HookSpecificOutput.AdditionalContext
+	for _, block := range []string{"context", "write set", "worker", "WORKER", "a.go"} {
+		assert.NotContains(t, ctx, block)
+	}
+}
