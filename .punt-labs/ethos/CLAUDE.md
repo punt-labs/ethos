@@ -31,7 +31,7 @@ plugin, and both write the same records.
 
 | Need | MCP tool and method | Command-line fallback |
 |------|---------------------|-----------------------|
-| Start multi-stage work | `pipeline` list, show, start | `ethos pipeline list\|pick\|show\|start` |
+| Start multi-stage work | `pipeline` list, show, start, next | `ethos pipeline list\|pick\|show\|start\|next` |
 | One delegated task | `mission` dispatch | `ethos mission dispatch` |
 | Run a mission | `mission` show, list, result, reflect, advance, close, log | `ethos mission <verb>` |
 | See what others hold | `mission` list, then show for write sets | `ethos mission list`, `show` |
@@ -53,8 +53,9 @@ Then use that tracker's own tools.
 
 ## Start work from a pipeline
 
-A pipeline is a template of stages. Starting it makes one mission per
-stage; every mission carries the run's id in `pipeline` and its
+A pipeline is a template of stages. Starting it makes a run: the first
+stage's mission, and a plan for each later stage. `next` makes a later
+stage's mission when it is ready. Every mission carries the run's id in `pipeline` and its
 `depends_on` from the stage it takes input from. Pick the template by the
 situation you are in, not by the size of the change. This table lists the
 built-in templates and those of this repository and its active bundle that
@@ -93,28 +94,35 @@ Every worker writes its failing test first; a `test` stage after
 To start a run:
 
 1. Start with `dry_run` and read the contracts. The dry run also
-   reports write-set overlaps with open missions; a real start creates
-   no mission at all if any stage would overlap.
+   reports write-set overlaps with open missions. A real start creates
+   nothing if the first stage would overlap; a later stage's overlap is a
+   warning.
 2. Set what the template cannot know: the shared `context` (files to read
    first, rules), the `ticket`, and the time box (`budget_minutes`). Each
    stage names roles, and the team named by `team:` in
    `.punt-labs/ethos.yaml` fills them; the first member listed with a role
    wins. `stage_workers` and `stage_evaluators` give one stage someone else.
-3. Spawn a stage's worker when every stage it depends on has passed (closed
-   with a pass, or was replaced by a mission that did) and that work is
-   merged into the unit's branch. Start
-   does not bind a spawn to a mission (`mission` dispatch does), so run
-   `ethos mission claim <stage-mission-id>` just before each stage's spawn;
-   the next agent spawn is then recorded under that mission.
-   `ethos mission release` clears the binding.
+3. Spawn the stage's worker. Start binds your next spawn of that worker to
+   the stage's mission, so no `mission claim` is needed.
+4. When the stage has passed (closed with a pass, or was replaced by a
+   mission that did) and its work is merged into the unit's branch, run
+   `pipeline` next with the run ID (`ethos pipeline next <run>`). It makes
+   the next stage's mission and binds the spawn. Its `write_set`,
+   `criteria`, `context`, `worker`, `evaluator` and `budget_minutes` change
+   the plan. Run it again to bind the open mission again.
+
+For a mission outside a run that `mission` dispatch did not create, run
+`ethos mission claim <mission-id>` just before the spawn, and
+`ethos mission release` to clear the binding.
 
 The seeded templates are straight chains, so a run's stages go one after
 another; parallel work comes from running several units at once. Two runs
 whose `document` stages both claim `CHANGELOG.md` overlap, and the second is
 refused: give each run's document stage its own files, or run them in turn.
 
-To change one stage's contract before its worker starts, abandon that
-stage's mission and dispatch a replacement with the run's `pipeline` id,
+To change a stage's contract before `next` creates it, pass the new values
+to `next`. To redo a stage that ended without a pass, or to change one
+already created, abandon it and dispatch a replacement with the run's `pipeline` id,
 the same `depends_on`, and `replaces` set to the abandoned mission. Without
 `replaces` the later stages stay blocked. Dispatch a mission outside a
 pipeline only for one-step work.
@@ -137,7 +145,7 @@ pipeline only for one-step work.
   `--disclaim <delegation-id>` to unblock just that one. Neither is a
   bypass of `close`'s result gate, which has no override; see
   `docs/mission-abandon.md`.
-- `pipeline` (MCP), or `ethos pipeline list`, `pick`, `show <name>`, `start <name>`
+- `pipeline` (MCP), or `ethos pipeline list`, `pick`, `show <name>`, `start <name>`, `next <run>`
   — start multi-stage work from a template; see above.
 
 Commit one logical step at a time. The write set is a contract term: Ethos
