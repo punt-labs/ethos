@@ -1,0 +1,32 @@
+mission_id: m-2026-12-31-001
+status: closed
+type: git
+created_at: "2026-12-31T00:12:30Z"
+updated_at: "2026-12-31T02:53:46Z"
+closed_at: "2026-12-31T02:53:46Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-31T00:12:30Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2736
+write_set:
+    - .punt-labs/ethos/provenance
+success_criteria:
+    - the pull request link is in the mission result
+    - checks pass and every review thread is answered and resolved
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Push feat/run-record and open the pull request, with the records of this run. A code fix that a review or a check asks for gets its own small mission in this run. Do not merge.
+pipeline: build-2026-12-30-03ed32
+depends_on:
+    - m-2026-12-30-025
+replaces: m-2026-12-30-026

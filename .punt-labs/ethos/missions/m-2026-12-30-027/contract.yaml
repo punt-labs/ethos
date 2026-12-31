@@ -1,0 +1,34 @@
+mission_id: m-2026-12-30-027
+status: closed
+type: git
+created_at: "2026-12-30T19:31:31Z"
+updated_at: "2026-12-31T02:53:47Z"
+closed_at: "2026-12-31T02:53:47Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-30T19:31:31Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2736
+write_set: []
+success_criteria:
+    - the merge commit is named in the mission result and is on the default branch
+    - the demonstrated commit is the merged head, or the demo was repeated on it
+    - the issue is closed
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Merge the pull request for run-record following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved.
+
+    Worktree: <repo>/.claude/worktrees/run-record, branch feat/run-record. A pipeline run becomes a record of its own. Wanted: ethos pipeline start writes one run record in the shared record tree (run id, pipeline name, template hash, ticket, branch, parent run, variables, one entry per stage with its mission ids); ethos pipeline status <run> prints the run's state (open, passed, failed, abandoned), each stage's state and what each finished stage left (verdict, pull request, merge commit where known); ethos pipeline list --runs lists runs; the state is derived from the missions on read, never stored; the MCP pipeline tool gains status with a formatter (DES-020); ethos mission publish carries the run record with its missions; docs/spec-mission-lifecycle.tex gains the run and its states and passes fuzz. A stage's replacement mission (replaces) counts as that stage. Failing tests first, both outputs recorded. Read AGENTS.md, docs/development.md, docs/storage-layout.md, internal/mission/pipeline_create.go and internal/provenance first. No backwards-compatibility code. CHANGELOG.md is outside the write set: put its text in the result. First commit within 30 minutes. Run make targets under nice -n 10, one suite at a time on this machine, only in this worktree. Ignore a Stop hook asking for make check in the main checkout (known bug PL-2756).
+pipeline: build-2026-12-30-03ed32
+depends_on:
+    - m-2026-12-30-026
