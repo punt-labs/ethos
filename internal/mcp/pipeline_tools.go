@@ -209,24 +209,6 @@ func (h *Handler) handlePipelineStatus(req mcplib.CallToolRequest) (*mcplib.Call
 	return jsonResult(st)
 }
 
-// startedMission is one stage's row in the start result.
-type startedMission struct {
-	Stage     string   `json:"stage"`
-	ID        string   `json:"id"`
-	Type      string   `json:"type"`
-	DependsOn []string `json:"depends_on"`
-}
-
-// startResponse mirrors `ethos pipeline start --json`,
-// plus the notes the CLI prints on stderr.
-type startResponse struct {
-	Pipeline string           `json:"pipeline"`
-	Run      string           `json:"run"` // the same ID, as status names it
-	DryRun   bool             `json:"dry_run,omitempty"`
-	Missions []startedMission `json:"missions"`
-	Warnings []string         `json:"warnings,omitempty"`
-}
-
 // strictStrings reads each key as a string argument, failing on the first
 // that is present with another type. It returns the values in key order.
 func strictStrings(req mcplib.CallToolRequest, keys ...string) ([]string, error) {
@@ -314,28 +296,13 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	resp := started(p, contracts, dryRun)
-	resp.Warnings = append(append(resp.Warnings, mission.UnusedVarNotes(p, vars)...), notes...)
+	// The CLI prints these on stderr; MCP has none.
+	resp, err := mission.PlanPipeline(h.missionStore.RepoRoot(), p.Stages, contracts, dryRun)
+	if err != nil {
+		return mcplib.NewToolResultError(err.Error()), nil
+	}
+	resp.Warnings = append(append(mission.WriteSetNotes(p.Stages, contracts), mission.UnusedVarNotes(p, vars)...), notes...)
 	return jsonResult(resp)
-}
-
-func started(p *mission.Pipeline, contracts []*mission.Contract, dryRun bool) startResponse {
-	out := startResponse{
-		DryRun:   dryRun,
-		Missions: make([]startedMission, len(contracts)),
-		Warnings: mission.WriteSetNotes(p.Stages, contracts),
-	}
-	for i, c := range contracts {
-		if i == 0 {
-			out.Pipeline, out.Run = c.Pipeline, c.Pipeline
-		}
-		dep := c.DependsOn
-		if dep == nil {
-			dep = []string{}
-		}
-		out.Missions[i] = startedMission{Stage: p.Stages[i].Name, ID: c.MissionID, Type: c.Type, DependsOn: dep}
-	}
-	return out
 }
 
 // stringMapArg reads an object-of-strings argument, erroring when the key

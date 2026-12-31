@@ -326,6 +326,10 @@ ethos pipeline start design --leader claude --worker bwk \
   --evaluator djb --var feature=walk-diff --var target=docs/walk-diff.md --dry-run
 ```
 
+The preview shows each stage's worker, evaluator, write set, success
+criteria, context, ticket and time box. `--worker` and `--evaluator` apply to
+every stage that names none, so check who reviews and who merges.
+
 ### Template variables
 
 Pipelines can contain `{key}` placeholders in stage `write_set`,

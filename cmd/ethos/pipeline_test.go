@@ -1350,3 +1350,158 @@ func TestPipelineHandler_RefusedStartNamesNoMission(t *testing.T) {
 	assert.NotContains(t, err.Error(), "placeholder")
 	assert.NotContains(t, err.Error(), "stopped part way")
 }
+
+// runQuickDryRun dry-runs quickPipeline with every per-stage field set.
+func runQuickDryRun(t *testing.T, extra ...string) string {
+	t.Helper()
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	home := pipelineTestEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	env := append(os.Environ(), "HOME="+home)
+	args := append([]string{"pipeline", "start", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--ticket", "PL-7", "--budget-minutes", "30",
+		"--context", "Shared rules.", "--dry-run"}, extra...)
+	stdout, stderr, code := runCLI(t, &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: env}, args...)
+	require.Equal(t, 0, code, stderr)
+	return stdout
+}
+
+func TestPipelineCLI_StartDryRunShowsContracts(t *testing.T) {
+	out := runQuickDryRun(t)
+
+	assert.Regexp(t, `(?m)^STAGE\s+MISSION_ID\s+TYPE\s+WORKER\s+EVALUATOR\s+DEPENDS_ON$`, out)
+	assert.Regexp(t, `(?m)^implement\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)$`, out)
+	assert.Regexp(t, `(?m)^review\s+m-placeholder-002\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
+	for _, want := range []string{
+		"implement (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n" +
+			"  write set:\n    - internal/foo/\n  success criteria:\n    - make check passes\n" +
+			"  context:\n    Implement in internal/foo/\n",
+		"context of every stage:\n    Shared rules.\n\nimplement (m-placeholder-001)\n",
+		"review (m-placeholder-002)\n",
+		"    - findings reported\n",
+	} {
+		assert.Contains(t, out, want)
+	}
+}
+
+func TestPipelineCLI_StartDryRunJSONCarriesContracts(t *testing.T) {
+	out := runQuickDryRun(t, "--json")
+
+	var got struct {
+		Missions []map[string]any `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	require.Len(t, got.Missions, 2)
+	m := got.Missions[0]
+	assert.Equal(t, "bwk", m["worker"])
+	assert.Equal(t, "djb", m["evaluator"])
+	assert.Equal(t, []any{"internal/foo/"}, m["write_set"])
+	assert.Equal(t, []any{"make check passes"}, m["success_criteria"])
+	assert.Equal(t, "Implement in internal/foo/\n\nShared rules.", m["context"])
+	assert.Equal(t, "PL-7", m["ticket"])
+	assert.EqualValues(t, 30, m["budget_minutes"])
+}
+
+// startQuick runs a start of quickPipeline with a home path in --context.
+func startQuick(t *testing.T, extra ...string) (run func(args ...string) string, stdout string) {
+	t.Helper()
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	home := pipelineTestEnv(t)
+	seedPipelineYAML(t, home, "quick-test", quickPipeline)
+	se := &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: append(os.Environ(), "HOME="+home)}
+	run = func(args ...string) string {
+		t.Helper()
+		out, stderr, code := runCLI(t, se, args...)
+		require.Equal(t, 0, code, stderr)
+		return out
+	}
+	return run, run(append([]string{"pipeline", "start", "quick-test",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "target=internal/foo/", "--ticket", "PL-7", "--budget-minutes", "30",
+		"--context", "See " + home + "/notes.md"}, extra...)...)
+}
+
+func TestPipelineCLI_StartDryRunShowsStoredContext(t *testing.T) {
+	_, out := startQuick(t, "--dry-run", "--json")
+	assert.Contains(t, out, "See ~/notes.md")
+	assert.NotContains(t, out, "/notes.md\\n")
+	assert.NotContains(t, out, "home/.punt")
+	assert.Equal(t, 2, strings.Count(out, "See ~/notes.md"))
+}
+
+func TestPipelineCLI_StartDryRunPrintsSharedContextOnce(t *testing.T) {
+	_, out := startQuick(t, "--dry-run")
+	assert.Equal(t, 1, strings.Count(out, "See ~/notes.md"), out)
+	assert.Contains(t, out, "context of every stage:\n    See ~/notes.md\n")
+	assert.Contains(t, out, "  context:\n    Implement in internal/foo/\n")
+}
+
+func TestPipelineCLI_StartRealTextStaysShort(t *testing.T) {
+	_, out := startQuick(t)
+	assert.Contains(t, out, "Created pipeline run")
+	for _, block := range []string{"context", "write set", "worker", "WORKER", "notes.md"} {
+		assert.NotContains(t, out, block)
+	}
+}
+
+func TestPipelineCLI_StartRealJSONMatchesStoredContracts(t *testing.T) {
+	run, out := startQuick(t, "--json")
+	var got struct {
+		Missions []map[string]any `json:"missions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	require.Len(t, got.Missions, 2)
+	for i, stage := range []string{"implement", "review"} {
+		id, _ := got.Missions[i]["id"].(string)
+		var c mission.Contract
+		require.NoError(t, json.Unmarshal([]byte(run("mission", "show", id, "--json")), &c))
+		assert.Equal(t, storedAsPlanned(t, stage, &c), got.Missions[i])
+		assert.Contains(t, c.Context, "See ~/notes.md")
+	}
+}
+
+// storedAsPlanned is the 11 fields a start's JSON gives for a stored contract.
+func storedAsPlanned(t *testing.T, stage string, c *mission.Contract) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{
+		"stage": stage, "id": c.MissionID, "type": c.Type,
+		"depends_on": append([]string{}, c.DependsOn...), "worker": c.Worker, "evaluator": c.Evaluator.Handle,
+		"write_set": c.WriteSet, "success_criteria": c.SuccessCriteria, "context": c.Context,
+		"ticket": c.Inputs.Ticket, "budget_minutes": c.Budget.Minutes,
+	})
+	require.NoError(t, err)
+	out := map[string]any{}
+	require.NoError(t, json.Unmarshal(data, &out))
+	return out
+}
+
+// A home path in the ticket or a criterion is shown as it is stored.
+func TestPipelineCLI_StartShowsStoredTicketAndCriteria(t *testing.T) {
+	if ethosBinary == "" {
+		t.Skip("ethos binary not built")
+	}
+	for name, extra := range map[string][]string{"dry run": {"--dry-run"}, "real start": nil} {
+		t.Run(name, func(t *testing.T) {
+			home := pipelineTestEnv(t)
+			seedPipelineYAML(t, home, "noted", strings.Replace(strings.Replace(quickPipeline,
+				"name: quick-test", "name: noted", 1), `"make check passes"`, `"{note}"`, 1))
+			se := &cliSubprocessEnv{home: home, repo: isolatedRepo(t), env: append(os.Environ(), "HOME="+home)}
+			out, stderr, code := runCLI(t, se, append([]string{"pipeline", "start", "noted", "--json",
+				"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
+				"--var", "target=internal/foo/", "--var", "note=" + home + "/criteria.md",
+				"--ticket", home + "/ticket.md"}, extra...)...)
+			require.Equal(t, 0, code, stderr)
+
+			var got mission.PipelinePlan
+			require.NoError(t, json.Unmarshal([]byte(out), &got))
+			require.Len(t, got.Missions, 2)
+			assert.Equal(t, "~/ticket.md", got.Missions[0].Ticket)
+			assert.Equal(t, []string{"~/criteria.md"}, got.Missions[0].SuccessCriteria)
+		})
+	}
+}

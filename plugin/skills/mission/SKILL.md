@@ -55,7 +55,9 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    lines. The table is as old as the guide, so list when in doubt. Then
    `pipeline` show the one you picked.
 2. `pipeline` start with `dry_run` set, and read the contracts
-   and any write-set overlap it reports. Pass the leader, the default
+   and any write-set overlap it reports. Check each stage's worker and
+   evaluator: the default worker also reviews and merges unless a stage
+   names another. Pass the leader, the default
    worker and evaluator, a worker and evaluator per stage where the
    default does not fit (`stage_workers`, `stage_evaluators`; Step 1
    and Step 3 say how to pick them), the template variables (`feature`,

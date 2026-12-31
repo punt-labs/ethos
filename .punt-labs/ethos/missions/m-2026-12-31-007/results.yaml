@@ -1,0 +1,204 @@
+results:
+    - mission: m-2026-12-31-007
+      round: 1
+      created_at: "2026-12-31T03:02:54Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 4
+          removed: 0
+        - path: cmd/ethos/pipeline.go
+          added: 28
+          removed: 47
+        - path: cmd/ethos/pipeline_test.go
+          added: 53
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 7
+          removed: 2
+        - path: docs/archetypes-and-pipelines.md
+          added: 4
+          removed: 0
+        - path: docs/integration/mcp.md
+          added: 5
+          removed: 0
+        - path: docs/user-guide.md
+          added: 31
+          removed: 9
+        - path: internal/hook/format_output.go
+          added: 20
+          removed: 16
+        - path: internal/hook/format_pipeline_test.go
+          added: 11
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 3
+          removed: 39
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 27
+          removed: 0
+        - path: internal/mission/pipeline_plan.go
+          added: 113
+          removed: 0
+        - path: internal/mission/pipeline_plan_test.go
+          added: 33
+          removed: 0
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 3
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 3
+        - path: plugin/skills/mission/SKILL.md
+          added: 3
+          removed: 1
+      evidence:
+        - name: 'failing before the change: CLI text, CLI JSON, MCP result and formatter tests'
+          status: pass
+        - name: the same tests passing after
+          status: pass
+        - name: go test -race -count=1 ./cmd/ethos ./internal/mission ./internal/mcp ./internal/hook at 11f7646b
+          status: pass
+        - name: cmd/ethos pipeline tests again after the help text change
+          status: pass
+        - name: plan unit tests fail when write_set may be null and control characters pass through
+          status: pass
+        - name: markdownlint on the 8 changed Markdown files, 0 issues
+          status: pass
+        - name: built binary dry run of the build template, output in prose
+          status: pass
+        - name: make check, left to the leader
+          status: skip
+      prose: |
+        Head 3f9d95fd. A real start keeps its short text; its JSON does carry the new fields,
+        because CLI and MCP share mission.PipelinePlan and a caller can check assignments after a start.
+        The MCP formatter shows the full contracts for a dry run, since its text is what the agent reads;
+        a real start's table is unchanged. .punt-labs/ethos/CLAUDE.md says to start with dry_run and read
+        the contracts, which is now true, so its source needs no change.
+
+        Before:
+        --- FAIL: TestPipelineCLI_StartDryRunShowsContracts (0.05s)
+        --- FAIL: TestPipelineCLI_StartDryRunJSONCarriesContracts (0.05s)
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/cmd/ethos	1.178s
+        --- FAIL: TestPipelineTool_StartDryRunCarriesContracts (0.02s)
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/internal/mcp	1.088s
+        --- FAIL: TestFormatPipelineStart_DryRunShowsContracts (0.00s)
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/internal/hook	0.733s
+        FAIL
+
+        After:
+        ok  	github.com/punt-labs/ethos/v4/cmd/ethos	4.173s
+        ok  	github.com/punt-labs/ethos/v4/internal/mcp	4.055s
+        ok  	github.com/punt-labs/ethos/v4/internal/hook	4.058s
+
+        Race:
+        ok  	github.com/punt-labs/ethos/v4/cmd/ethos	273.167s
+        ok  	github.com/punt-labs/ethos/v4/internal/mission	269.529s
+        ok  	github.com/punt-labs/ethos/v4/internal/mcp	102.780s
+        ok  	github.com/punt-labs/ethos/v4/internal/hook	210.533s
+
+        Dry run:
+        Dry run pipeline build-2026-12-31-f123df (mission IDs are placeholders, not allocated):
+        STAGE      MISSION_ID         TYPE       WORKER  EVALUATOR  DEPENDS_ON
+        open       m-placeholder-001  git        bwk     rsc        (none)
+        implement  m-placeholder-002  implement  bwk     rsc        m-placeholder-001
+        review     m-placeholder-003  review     bwk     rsc        m-placeholder-002
+        fix        m-placeholder-004  implement  bwk     rsc        m-placeholder-003
+        demo       m-placeholder-005  demo       bwk     rsc        m-placeholder-004
+        pr         m-placeholder-006  git        bwk     rsc        m-placeholder-005
+        land       m-placeholder-007  git        bwk     rsc        m-placeholder-006
+
+        open (m-placeholder-001)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set: -
+          success criteria:
+            - the branch exists and its name is in the mission result
+            - the issue is marked in progress
+          context:
+            Start work on login. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files.
+
+        implement (m-placeholder-002)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set:
+            - internal/login
+          success criteria:
+            - both outputs are recorded: a test failing before and passing after a change in behaviour; the same tests passing before and after otherwise; a new coverage test failing against deliberately broken code
+            - the repository's checks pass
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Implement login in internal/login. Read the issue named in this mission's ticket field; if there is none, stop and ask. For a change in behaviour, write the failing test first. For a change that must not alter behaviour, run the same tests before and after. For added coverage, show the new test fails when the covered code is broken on purpose. Commit on the branch.
+
+        review (m-placeholder-003)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set:
+            - .tmp/login/review.md
+          success criteria:
+            - every finding has a severity and names the file:line, section, screenshot or state
+            - the findings end with a verdict: accept, or what must change
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Review the change for login: the diff of the branch against the default branch, in internal/login. Write the findings to .tmp/login/review.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done.
+
+        fix (m-placeholder-004)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set:
+            - internal/login
+          success criteria:
+            - each finding is fixed at a named commit or answered
+            - the repository's checks pass
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Fix every finding in .tmp/login/review.md for login in internal/login, or say why not. Commit on the branch. If there are no findings, change nothing. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop.
+
+        demo (m-placeholder-005)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set: -
+          success criteria:
+            - the tested commit is recorded
+            - each command run and its actual output are recorded
+            - any difference from the expected behaviour is reported
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Demonstrate login through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files.
+
+        pr (m-placeholder-006)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set:
+            - internal/login
+          success criteria:
+            - the pull request link is in the mission result
+            - checks pass and every review thread is answered and resolved
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Push the branch for login and open a pull request. Fix or answer every review finding and failing check in internal/login, following the repository's review rules. Do not merge.
+
+        land (m-placeholder-007)
+          worker: bwk
+          evaluator: rsc
+          ticket: PL-1
+          time box: -
+          write set: -
+          success criteria:
+            - the merge commit is named in the mission result and is on the default branch
+            - the demonstrated commit is the merged head, or the demo was repeated on it
+            - the issue is closed
+          context:
+            First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Merge the pull request for login following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved.

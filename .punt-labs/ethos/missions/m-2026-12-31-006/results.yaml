@@ -1,0 +1,15 @@
+results:
+    - mission: m-2026-12-31-006
+      round: 1
+      created_at: "2026-12-31T02:55:50Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: PL-2846 is In Progress
+          status: pass
+        - name: branch feat/dry-run-contracts exists at main 77bb46ec
+          status: pass
+      prose: |
+        Branch feat/dry-run-contracts, worktree .claude/worktrees/run-record.

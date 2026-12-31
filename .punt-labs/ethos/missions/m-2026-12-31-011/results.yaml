@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-31-011
+      round: 1
+      created_at: "2026-12-31T03:57:13Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: make check on 15f9a67c, exit 0
+          status: pass
+        - name: SonarCloud quality gate on the pull request
+          status: pass
+        - name: Qodo review of 15f9a67c, 0 findings
+          status: pass
+        - name: no open review thread
+          status: pass
+      prose: |
+        Pull request: https://github.com/punt-labs/ethos/pull/820
+        At this result three macOS checks were still queued and the provenance check failed
+        because the records were not yet published. All of them run again on the
+        publication commit, and the land mission merges only when they pass.

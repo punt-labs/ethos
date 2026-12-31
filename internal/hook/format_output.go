@@ -2022,7 +2022,7 @@ func truncate(s string, maxLen int) string {
 //
 //	list        → {pipelines: [{name, description, stages}], warnings}
 //	show        → a Pipeline object {name, description, stages: [...]}
-//	start       → {pipeline, dry_run, missions: [{stage, id, type, depends_on}], warnings}
+//	start       → a mission.PipelinePlan
 func formatPipeline(w io.Writer, method, result string) error {
 	if f, ok := pipelineFormatters[method]; ok {
 		return f(w, result)
@@ -2141,14 +2141,15 @@ func jsonNestedStrings(raw any) []string {
 	return out
 }
 
-// formatPipelineStart renders the created (or planned) missions as
-// one row per stage, with write_set notes under Warnings.
+// formatPipelineStart renders the created (or planned) missions as one row per
+// stage, with write_set notes under Warnings. A dry run adds each stage's
+// worker and evaluator to its row and its contract under the table.
 func formatPipelineStart(w io.Writer, result string) error {
 	var payload struct {
-		Pipeline string           `json:"pipeline"`
-		DryRun   bool             `json:"dry_run"`
-		Missions []map[string]any `json:"missions"`
-		Warnings any              `json:"warnings"`
+		Pipeline string                   `json:"pipeline"`
+		DryRun   bool                     `json:"dry_run"`
+		Missions []mission.PlannedMission `json:"missions"`
+		Warnings any                      `json:"warnings"`
 	}
 	if err := json.Unmarshal([]byte(result), &payload); err != nil {
 		return emitSimple(w, truncate(result, 200))
@@ -2164,23 +2165,23 @@ func formatPipelineStart(w io.Writer, result string) error {
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
 	summary := fmt.Sprintf("Created pipeline run %s (%d missions)", payload.Pipeline, len(payload.Missions))
+	header := []string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}
 	if payload.DryRun {
 		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
+		header = []string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}
 	}
 	rows := make([][]string, len(payload.Missions))
 	for i, m := range payload.Missions {
-		stage, _ := m["stage"].(string)
-		id, _ := m["id"].(string)
-		typ, _ := m["type"].(string)
-		dep := "(none)"
-		if deps := jsonNestedStrings(m["depends_on"]); len(deps) > 0 {
-			dep = strings.Join(deps, ", ")
+		rows[i] = []string{m.Stage, m.ID, m.Type, m.Depends()}
+		if payload.DryRun {
+			rows[i] = []string{m.Stage, m.ID, m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
 		}
-		rows[i] = []string{stage, id, typ, dep}
 	}
 	var ctx strings.Builder
-	ctx.WriteString(FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}, rows))
-	if !payload.DryRun {
+	ctx.WriteString(FormatTable(header, rows))
+	if payload.DryRun {
+		fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
+	} else {
 		fmt.Fprintf(&ctx, "\nState of the run: pipeline status, id %s", payload.Pipeline)
 	}
 	writeMissionWarnings(&ctx, warnings, "pipeline.start")

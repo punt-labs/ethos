@@ -1,0 +1,50 @@
+mission_id: m-2026-12-31-011
+status: closed
+type: git
+created_at: "2026-12-31T02:55:42Z"
+updated_at: "2026-12-31T03:57:13Z"
+closed_at: "2026-12-31T03:57:13Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-31T02:55:42Z"
+    hash: 20189642facff1b82f8ffacc47f3b7a939d5cf355ef6322e1df534a55f0e2808
+inputs:
+    ticket: PL-2846
+write_set:
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_test.go
+    - internal/mission/pipeline.go
+    - internal/mission/pipeline_plan.go
+    - internal/mission/pipeline_plan_test.go
+    - internal/mcp/pipeline_tools.go
+    - internal/mcp/pipeline_tools_test.go
+    - internal/hook/format_output.go
+    - internal/hook/format_pipeline_test.go
+    - docs/agent-guide.md
+    - docs/archetypes-and-pipelines.md
+    - docs/integration/mcp.md
+    - docs/user-guide.md
+    - plugin/commands/pipeline.md
+    - plugin/commands/pipeline-dev.md
+    - plugin/skills/mission/SKILL.md
+    - CHANGELOG.md
+success_criteria:
+    - the pull request link is in the mission result
+    - checks pass and every review thread is answered and resolved
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Push the branch for dry-run-contracts and open a pull request. Fix or answer every review finding and failing check in cmd/ethos/pipeline.go, cmd/ethos/pipeline_test.go, internal/mission/pipeline.go, internal/mission/pipeline_plan.go, internal/mission/pipeline_plan_test.go, internal/mcp/pipeline_tools.go, internal/mcp/pipeline_tools_test.go, internal/hook/format_output.go, internal/hook/format_pipeline_test.go, docs/agent-guide.md, docs/archetypes-and-pipelines.md, docs/integration/mcp.md, docs/user-guide.md, plugin/commands/pipeline.md, plugin/commands/pipeline-dev.md, plugin/skills/mission/SKILL.md, CHANGELOG.md, following the repository's review rules. Do not merge.
+
+    Worktree .claude/worktrees/run-record, branch feat/dry-run-contracts from main 77bb46ec. A pipeline dry run must show each stage's worker, evaluator, write set, success criteria, context, ticket and time box, in the CLI text, in --json and in the MCP result. Today it shows only stage, placeholder ID, type and depends_on, though the help says it prints the contracts. The CLI JSON and the MCP result must come from one shared type, not two copies. A real start keeps its short output. Failing tests first, both outputs recorded. No backwards-compatibility code. First commit within 30 minutes. Workers do not run make; the leader does.
+pipeline: build-2026-12-31-0c26a0
+depends_on:
+    - m-2026-12-31-010
