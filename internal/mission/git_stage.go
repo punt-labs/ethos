@@ -437,19 +437,6 @@ func (s *Store) unlessShallow(check *stageCheck, refusal error) error {
 	return nil
 }
 
-// gitSays runs a git command that answers no with exit status 1.
-func (s *Store) gitSays(args ...string) (bool, error) {
-	_, err := gitenv.Output(s.checkoutRoot, "git", args...)
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.As(err, &exit) && exit.ExitCode() == 1:
-		return false, nil
-	}
-	return false, gitFailure(err)
-}
-
 // runBranch is the branch the run's work is on: the recorded one, else the one
 // checked out. The default branch is neither.
 func (s *Store) runBranch(r *Run) (string, error) {
