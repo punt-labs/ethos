@@ -63,9 +63,18 @@ plan's, `--context` is added after it, and `--worker`, `--evaluator` and
 call that stops in between is finished by the next one, under the same ID. It
 refuses when that ID now belongs to another run.
 
+The reservation saves the plan as this call changed it, so the next call makes
+the mission that was asked for. A mission of this run under the reserved ID is
+its stage's mission: `status` reads it so, and `next` records it.
+
 With nothing ready, `next` names the open mission, or says which stage blocks
 the run and prints the whole `ethos mission dispatch` command that replaces its
-mission, on the same terms. The refusal of a mission whose dependency ended
+mission, on the same terms. It names the run's problems before that command.
+For a stage closed as escalated it first says that the run ends there unless
+someone decides otherwise. When it names missions while another stage is
+blocked, it warns about that stage too. When it names more than one, it binds
+no spawn and says to run it with `--stage` before each spawn. A replacement
+takes the leader of the mission it replaces. The refusal of a mission whose dependency ended
 without a pass prints the same command. A context over 300 characters is not
 repeated; the new context points at the old mission.
 
@@ -147,17 +156,19 @@ run's `--pipeline` and `--replaces`).
 | Stage state | When |
 |-------------|------|
 | `unknown` | A file that `status` reads for it is damaged, or none passed and one of its missions is not in this copy |
+| `waiting` | It has no mission, and the stage it waits on has not passed |
+| `ready` | It has no mission, and the stage it waits on has passed |
 | `passed` | One of its missions closed with a pass |
 | `open` | None passed and one is open |
 | `abandoned` | None passed or is open, and the newest was abandoned |
-| `failed` | None passed or is open, and the newest ended another way |
+| `failed` | None passed or is open, and the newest was closed without a pass, as failed, escalated or with no passing result |
 
 | Run state | When |
 |-----------|------|
 | `unknown` | A stage is unknown, or a results file that `status` reads for a mission outside the stages is damaged |
-| `open` | A stage is open, or every stage passed and a mission outside the stages is open |
-| `failed` | No stage is unknown or open, and a stage failed |
-| `abandoned` | No stage is unknown, open or failed, and a stage was abandoned |
+| `open` | A stage is ready and none is unknown; or a stage is open; or every stage passed and a mission outside the stages is open |
+| `failed` | No stage is unknown, ready or open, and a stage failed |
+| `abandoned` | No stage is unknown, ready, open or failed, and a stage was abandoned |
 | `passed` | Every stage passed and no mission outside the stages is open |
 
 `status` does not read every file, and a file it does not read changes no

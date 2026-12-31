@@ -188,10 +188,9 @@ The leader (or daemon) performs the connection:
 2. Merge stage N's work into the run's branch.
 3. Start stage N+1's worker.
 
-A stage checks with `ethos mission show` that the mission it depends on
-closed with a pass, or was replaced by a mission that did, and stops if
-not. Ethos enforces the same rule: the stage's mission takes no result and
-does not close until then. The leader sees the data
+`pipeline next` makes a later stage's mission only once the stage it waits on
+has passed. Ethos also refuses a result or a close on a mission while one it
+depends on has not passed, or been replaced by a mission that did. The leader sees the data
 flowing between stages and can inspect, modify or halt the pipeline at
 any point.
 
@@ -219,7 +218,8 @@ Replaces string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
 `Pipeline` is a grouping key. The store enforces `DependsOn` when a
 result is submitted and when a mission is closed: each refuses while a
 dependency has not closed with a pass and no replacement has. It does not
-block create, so `pipeline start` creates every stage up front. A
+block create. `pipeline start` creates the stages that wait on no other, and
+`pipeline next` each later one. A
 contract that lists the mission it replaces in its own `depends_on` is
 refused.
 

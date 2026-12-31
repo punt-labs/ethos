@@ -100,8 +100,7 @@ The README calls a stage a step. Starting a pipeline creates the first stage's
 mission; each later one is created when its stage is ready. Each mission records the run's ID and the mission it depends on.
 
 Ethos refuses a result or a close on a mission while a mission it depends on
-has not passed. In the built-in pipelines, each later mission also tells its
-worker to stop unless the mission before it closed with a pass.
+has not passed.
 
 Pick the template whose situation fits yours:
 
@@ -151,19 +150,19 @@ ethos pipeline start build \
 Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
 STAGE      MISSION_ID         TYPE       WORKER                  EVALUATOR             DEPENDS_ON
 open       m-placeholder-001  git        claude                  foundation-reviewer   (none)
-implement  m-placeholder-002  implement  foundation-implementer  foundation-reviewer   m-placeholder-001
-review     m-placeholder-003  review     foundation-reviewer     foundation-architect  m-placeholder-002
-fix        m-placeholder-004  implement  foundation-implementer  foundation-reviewer   m-placeholder-003
-demo       m-placeholder-005  demo       foundation-implementer  foundation-product    m-placeholder-004
-pr         m-placeholder-006  git        claude                  foundation-reviewer   m-placeholder-005
-land       m-placeholder-007  git        claude                  foundation-reviewer   m-placeholder-006
+implement  (after open)       implement  foundation-implementer  foundation-reviewer   open
+review     (after implement)  review     foundation-reviewer     foundation-architect  implement
+fix        (after review)     implement  foundation-implementer  foundation-reviewer   review
+demo       (after fix)        demo       foundation-implementer  foundation-product    fix
+pr         (after demo)       git        claude                  foundation-reviewer   demo
+land       (after pr)         git        claude                  foundation-reviewer   pr
 ```
 
 Under the table is one block per stage. This is the `review` stage's, with
 the end of its context left out here:
 
 ```text
-review (m-placeholder-003)
+review (made by pipeline next, after implement)
   worker: foundation-reviewer
   evaluator: foundation-architect
   ticket: PL-1

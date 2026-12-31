@@ -81,12 +81,11 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
 Use Steps 1–4 below for one-step work, and `ethos mission claim` only for
 a mission outside a run. To change a stage's contract, give next the new
 values. To redo a stage whose mission ended without a pass, or to change one
-already created, abandon it and create a
-replacement with the run's `pipeline` id, the same `depends_on`, and
-`replaces` set to the abandoned mission (`mission` dispatch takes all
-three). `pipeline` next, or `ethos pipeline next`, gives that command in
-full for a failed or abandoned stage. Without `replaces` the later stages stay
-blocked.
+already created: if its mission is still open, abandon it. Then run
+`pipeline` next, or `ethos pipeline next`, which prints the command that
+dispatches the replacement, with the run's `pipeline` id, the same
+`depends_on` and `replaces` set. An ended mission cannot be abandoned. Without
+`replaces` the later stages stay blocked.
 
 ## Step 1 — Resolve the worker
 

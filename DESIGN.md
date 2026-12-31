@@ -15010,9 +15010,12 @@ run.
 - The plan has the variables and roles filled in, so a later edit to the
   template or the team does not change a run. The evaluator's content is hashed
   when the mission is created.
-- `next` writes the mission ID it reserved (`creating`) before it creates. A
-  stopped call is finished by the next one. An ID that another run took is
-  refused.
+- Worker and evaluator are fixed at start, unless `next` is given others. The
+  role check reads the team when the mission is made.
+- `next` writes the mission ID it reserved (`creating`), and the plan as
+  changed, before it creates. A stopped call is finished by the next one. A
+  mission of the run under that ID is the stage's mission. An ID that another
+  run took is refused.
 - A lock of its own serializes calls of `next`. It holds the run record's lock
   only for each write, never while it creates: a close holds its mission's lock
   and then takes the record's.

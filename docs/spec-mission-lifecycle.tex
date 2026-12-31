@@ -995,6 +995,14 @@ still be replaced, and the other missions are still to be finished.
 \field{planned} maps each stage that has no mission to the stage it waits on.
 Such a stage is ready once that stage has passed, and waiting until then.
 
+A call of \field{next} may stop after \field{Create} and before the record is
+written. The record then names the mission in \field{creating} only. A mission
+of the run under that ID is the stage's mission: it counts in \field{roots},
+its close runs the stage's git check, and \field{next} records it before it
+reads any state. The reservation saves the plan as that call changed it. A
+record whose plan lacks a type, worker, evaluator, criterion or round budget is
+refused as damaged.
+
 \field{NextStage} is one stage of \field{next}: it creates the mission
 \field{m?} of a ready stage and records it. The mission depends on the one
 that passed the upstream stage, so \field{depends\_on} holds from its creation

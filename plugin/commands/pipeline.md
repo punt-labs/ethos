@@ -1,6 +1,6 @@
 ---
 description: Start work from a pipeline template — list, show, pick, start, next, status
-argument-hint: "list|show <name>|pick [goal]|start <name> [ticket]|status <run>"
+argument-hint: "list|show <name>|pick [goal]|start <name> [ticket]|next <run>|status <run>"
 allowed-tools: ["mcp__plugin_ethos_self__pipeline", "mcp__plugin_ethos_self__identity"]
 ---
 <!-- markdownlint-disable MD041 -->
