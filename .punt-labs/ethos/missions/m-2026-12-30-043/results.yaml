@@ -1,0 +1,180 @@
+results:
+    - mission: m-2026-12-30-043
+      round: 1
+      created_at: "2026-12-30T22:17:05Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/mission_publish.go
+          added: 5
+          removed: 0
+        - path: cmd/ethos/pipeline.go
+          added: 45
+          removed: 27
+        - path: cmd/ethos/pipeline_status_test.go
+          added: 100
+          removed: 0
+        - path: docs/mission-archetypes.md
+          added: 5
+          removed: 4
+        - path: docs/run-record.md
+          added: 44
+          removed: 11
+        - path: docs/spec-mission-lifecycle.tex
+          added: 50
+          removed: 12
+        - path: internal/hook/format_output.go
+          added: 17
+          removed: 3
+        - path: internal/hook/format_pipeline_test.go
+          added: 11
+          removed: 2
+        - path: internal/mcp/pipeline_status_test.go
+          added: 21
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 8
+          removed: 2
+        - path: internal/mission/pipeline_create.go
+          added: 32
+          removed: 0
+        - path: internal/mission/run.go
+          added: 337
+          removed: 140
+        - path: internal/mission/run_history.go
+          added: 199
+          removed: 0
+        - path: internal/mission/run_history_test.go
+          added: 123
+          removed: 0
+        - path: internal/mission/run_test.go
+          added: 336
+          removed: 13
+        - path: internal/provenance/publish.go
+          added: 12
+          removed: 7
+        - path: internal/provenance/run_publish_test.go
+          added: 31
+          removed: 2
+        - path: internal/provenance/verify.go
+          added: 23
+          removed: 0
+        - path: plugin/commands/pipeline-dev.md
+          added: 8
+          removed: 3
+        - path: plugin/commands/pipeline.md
+          added: 8
+          removed: 3
+      evidence:
+        - name: race tests of mission, mcp, cmd/ethos, provenance and hook under nice -n 10
+          status: pass
+        - name: internal/mission coverage 83.8 percent
+          status: pass
+        - name: validate-content, seed, plugin/hooks tests and go vet
+          status: pass
+        - name: fuzz on the lifecycle specification; markdownlint on the changed pages
+          status: pass
+        - name: 'built binary, fresh clone of a run published in part: status, list --runs and status --json exit 0, stage unknown, problem names the mission'
+          status: pass
+        - name: 'built binary: list --runs over 120 runs took 0.05 s'
+          status: pass
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - 'Not implemented: refusing a record none of whose stages concerns a listed mission. No case is left that can be refused without rejecting a good publication.'
+        - 'Outside the write set: --ticket secrets reach contract.yaml unredacted (mission.go); README lists no pipeline status; mission abandon labels its session warning ''mission close''.'
+        - A replacement that was not published cannot be detected in a clone; documented.
+        - A record that lost a stage lists that stage's mission outside the stages, with no problem (ruling B).
+        - CHANGELOG follows in the companion mission.
+      prose: |-
+        Review findings by commit: 1 922d2cdf; 2 231e3354; 3, 4, 6 917977f2; 5 41285aed; 7 a8a05ca1; 8 419d2450; 9 419d2450 and c4b1ebe9; 10 60fdd974 and 419d2450.
+        Other items: no-result problem 21eb1a6f; start checks 60fdd974; required record fields 4718eb90; publish and verify 03e400b4; unreadable mission 0c9d59b3.
+        60fdd974 alone fails the writer redaction coverage test; 4718eb90 fixes it.
+        Visible changes: start prints 'Created pipeline run <id>' and the status command; unused --var values are reported and not recorded.
+    - mission: m-2026-12-30-043
+      round: 2
+      created_at: "2026-12-30T23:11:26Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/mission_publish.go
+          added: 16
+          removed: 0
+        - path: cmd/ethos/pipeline.go
+          added: 65
+          removed: 28
+        - path: cmd/ethos/pipeline_status_test.go
+          added: 150
+          removed: 0
+        - path: docs/mission-archetypes.md
+          added: 5
+          removed: 4
+        - path: docs/run-record.md
+          added: 56
+          removed: 12
+        - path: docs/spec-mission-lifecycle.tex
+          added: 61
+          removed: 13
+        - path: internal/hook/format_output.go
+          added: 17
+          removed: 3
+        - path: internal/hook/format_pipeline_test.go
+          added: 11
+          removed: 2
+        - path: internal/mcp/pipeline_status_test.go
+          added: 41
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 11
+          removed: 4
+        - path: internal/mission/pipeline_create.go
+          added: 32
+          removed: 0
+        - path: internal/mission/run.go
+          added: 522
+          removed: 140
+        - path: internal/mission/run_history.go
+          added: 220
+          removed: 0
+        - path: internal/mission/run_history_test.go
+          added: 217
+          removed: 0
+        - path: internal/mission/run_test.go
+          added: 562
+          removed: 14
+        - path: internal/provenance/publish.go
+          added: 62
+          removed: 7
+        - path: internal/provenance/run_publish_test.go
+          added: 154
+          removed: 2
+        - path: internal/provenance/verify.go
+          added: 23
+          removed: 0
+        - path: plugin/commands/pipeline-dev.md
+          added: 8
+          removed: 3
+        - path: plugin/commands/pipeline.md
+          added: 8
+          removed: 3
+      evidence:
+        - name: 'race tests at 52c2f56e: mission, mcp, cmd/ethos, provenance, hook'
+          status: pass
+        - name: internal/mission coverage 83.7 percent
+          status: pass
+        - name: fuzz and markdownlint on the changed specification and docs
+          status: pass
+        - name: 'built binary, fresh clone of a partly published run: publish names the absent mission; status and list --runs exit 0 and read unknown'
+          status: pass
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - An older git's refusal of --since-as-filter is not tested; it reaches the existing history problem.
+        - --first-parent has no test; removing it changes no result, and a comment says what it is for.
+        - An open replacement, or one missions.jsonl does not list and that leaves no directory, cannot be detected.
+        - 'Not done, companion mission: CHANGELOG, agent-guide.md, development.md, integration/mcp.md, README.'
+      prose: |-
+        Items 13-17: a9f6a7db, 60b5e02d. A and I 871ff53f; G 953ee8ee; H 09204ceb; B and F 1e076e81; C df4a99d9; D a5960ea2; E a7dd5560; J ec782558; K 0feabd23; L 71871ab4; M 762096c7; N bb0748b8. Added from the recheck's signature test: 52c2f56e.
+        Every behaviour change has a test that failed before. B and F change no behaviour; their test confirms it.

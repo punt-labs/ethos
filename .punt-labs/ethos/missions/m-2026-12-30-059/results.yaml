@@ -1,0 +1,50 @@
+results:
+    - mission: m-2026-12-30-059
+      round: 1
+      created_at: "2026-12-30T23:57:59Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 29
+          removed: 0
+        - path: README.md
+          added: 3
+          removed: 1
+        - path: cmd/ethos/mission.go
+          added: 10
+          removed: 4
+        - path: cmd/ethos/mission_mutation_warning_test.go
+          added: 13
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 21
+          removed: 4
+        - path: docs/development.md
+          added: 5
+          removed: 1
+        - path: docs/integration/mcp.md
+          added: 4
+          removed: 1
+        - path: docs/storage-layout.md
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'TestCLIMissionSessionWarningNamesItsCommand/abandon failed before the fix: printed ''ethos: mission close: resolving session'''
+          status: pass
+        - name: same test plus the session-binding, mutation-warning and abandon tests in cmd/ethos pass after the fix
+          status: pass
+        - name: 'markdownlint on the six changed pages: 0 issues'
+          status: pass
+        - name: 'built binary, throwaway repo: pipeline list, pick, show, show --json, start, start --parent, status, list --runs, unused --var, start --json run, mission publish with a run record, MCP start with parent and MCP status'
+          status: pass
+        - name: git 2.37 requirement and the 6.0.0 refusal, taken from docs/run-record.md, not rerun here
+          status: skip
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - 'Existing behaviour, not changed: mission publish fails in a repo with one commit, because --base defaults to HEAD^.'
+      prose: |-
+        CHANGELOG, agent guide, development guide, MCP page, storage table and README name status, list --runs and parent.
+        Commits: 9bf871ab warning label; 11b4c103 docs.

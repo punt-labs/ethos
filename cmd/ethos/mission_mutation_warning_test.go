@@ -233,3 +233,16 @@ func TestCLIMissionMutationWarningsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A warning about the session's bindings names the command that was run.
+func TestCLIMissionSessionWarningNamesItsCommand(t *testing.T) {
+	for _, method := range []string{"close", "abandon"} {
+		t.Run(method, func(t *testing.T) {
+			se, _, _, args := cliMutationWarningFixture(t, method)
+			se.env = append(se.env, "ETHOS_SESSION=no-such-session")
+			_, stderr, exit := runCLI(t, se, args...)
+			require.Equal(t, 0, exit, stderr)
+			assert.Contains(t, stderr, "ethos: mission "+method+": resolving session:")
+		})
+	}
+}

@@ -62,7 +62,7 @@ func TestPreCompactSaysWhyTheTeamIsMissing(t *testing.T) {
 	ss := session.NewStore(dir)
 	require.NoError(t, ss.Create("s1",
 		session.Participant{AgentID: "h", Persona: "h"},
-		session.Participant{AgentID: "1", Persona: "claude", Parent: "h"}, "", ""))
+		session.Participant{AgentID: "leader-pid", Persona: "claude", Parent: "h"}, "", ""))
 	deps := PreCompactDeps{
 		Identities: s, Sessions: ss,
 		Teams: team.NewLayeredStore("", dir), Roles: role.NewLayeredStore("", dir),
@@ -84,7 +84,7 @@ func TestPreCompactSaysWhyThePersonaIsMissing(t *testing.T) {
 	ss := session.NewStore(dir)
 	require.NoError(t, ss.Create("s1",
 		session.Participant{AgentID: "h", Persona: "h"},
-		session.Participant{AgentID: "1", Parent: "h"}, "", ""))
+		session.Participant{AgentID: "leader-pid", Parent: "h"}, "", ""))
 	deps := PreCompactDeps{Identities: identity.NewStore(dir), Sessions: ss}
 
 	out, err := captureStdout(t, func() error {

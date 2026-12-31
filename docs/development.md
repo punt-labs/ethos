@@ -44,6 +44,9 @@ make check                              # All quality gates (vet, staticcheck, s
 ./ethos pipeline pick           # Show which pipeline fits which situation
 ./ethos pipeline show <name>    # Show pipeline stages and defaults
 ./ethos pipeline start <name> --var key=value  # Create N missions from a pipeline template
+./ethos pipeline start <name> --parent <run>   # ... as part of another run
+./ethos pipeline status <run>   # A run's state and what each stage left
+./ethos pipeline list --runs    # Every run with a record (docs/run-record.md)
 ```
 
 Use `.tmp/` for scratch files — `TMPDIR` is set via `.envrc` so subprocesses use it automatically.
@@ -58,7 +61,7 @@ This project uses its own pipeline and mission system for ALL work —
 design, implementation, review, documentation. Not just code.
 
 Drive it through the Ethos MCP tools first: `pipeline` (list, show,
-start) starts a unit's missions, and `mission` (dispatch, show, list,
+start, status) starts a unit's missions, and `mission` (dispatch, show, list,
 result, reflect, advance, close) runs them. The command lines below are the
 fallback and write the same records. Spawn a stage's worker when the stages
 it depends on have passed (or were replaced by a mission that did) and their
@@ -360,6 +363,7 @@ DES-080 redaction shipped in v4.20.0; it does not prove the new destinations saf
 | Repo bundles | `.punt-labs/ethos-bundles/<name>/` | Yes |
 | Contracts with inline decisions, all results, delegation records, corrections | `.punt-labs/ethos/missions/<id>/` selected blame records | Yes |
 | Mission summaries | `.punt-labs/ethos/missions.jsonl` | Yes |
+| Pipeline run records | `.punt-labs/ethos/runs/<run-id>.yaml` ([run records](run-record.md)) | Yes |
 | Prompts, full reflections and sealed mission/session chunks | `.punt-labs/local/ethos/trace/` plus record-relative path | No; retained in both modes |
 | Audit live / mission live | `.punt-labs/local/ethos/{sessions/<sid>.audit.jsonl,missions/<id>/<sid>.log.jsonl}` | No |
 | Repository extension overlays | `.punt-labs/local/ethos/identities/<handle>.ext/<ns>.local.yaml` | No |

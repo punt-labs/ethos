@@ -1,0 +1,31 @@
+results:
+    - mission: m-2026-12-30-025
+      round: 1
+      created_at: "2026-12-31T00:12:39Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: Tested commit 70add89362b3c35cd5740a01e499f2d1713163e3 (feat/run-record with main 93bc2bb7 merged), built with go build ./cmd/ethos
+          status: pass
+        - name: 'python3 .tmp/demo-025/demo.py: exit 0; one throwaway repository with a bare remote, a merging clone and a fresh clone'
+          status: pass
+        - name: Installed ethos 6.0.0 refuses the same publication, in the commit hook and in provenance verify, as the CHANGELOG says
+          status: pass
+      prose: |
+        Commands and output, shortened.
+        - pipeline start document ... --var extra=x: "Created pipeline run document-2026-12-31-7dde04", the status command, and
+          'variable "extra" is used by no stage, so it is not recorded'. The record names one mission per stage.
+        - pipeline start ... --parent <run>: exit 0, and status of the child prints "Parent run". --parent no-such-run: exit 1,
+          'no run "no-such-run"'.
+        - pipeline status after open passed and write failed: open passed, write failed, four stages open, run open.
+        - mission dispatch --pipeline <run> --replaces <write>, closed with a pass: [redacted-secret] is passed, by the replacement.
+        - mission publish of the three ended missions: names the four missions not carried. After a squash merge titled "(#7)",
+          provenance verify passes, and status shows PR #7 and merge commit 9acf7ca92440 for open and write.
+        - pipeline status in a fresh clone: open and write passed, the other four and the run unknown, with their IDs in a warning.
+        - ethos 6.0.0 provenance verify: exit 1, "unknown publication record shape: .punt-labs/ethos/runs/...".
+        - MCP pipeline status through ethos serve: the same states as JSON, isError false.
+        - Record without template_hash: status exit 1, "no template_hash"; list --runs prints the good run, names the bad one, exit 1.
+        Difference from the expected behaviour: none. Runs started in the same second are listed by ID, not by start order,
+        because the record holds the start time in whole seconds.

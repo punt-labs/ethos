@@ -1,0 +1,38 @@
+mission_id: m-2026-12-31-002
+status: abandoned
+type: implement
+created_at: "2026-12-31T00:14:00Z"
+updated_at: "2026-12-31T00:20:39Z"
+closed_at: "2026-12-31T00:20:39Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-31T00:14:00Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2736
+write_set:
+    - internal/provenance/publish.go
+    - internal/provenance/run_publish_test.go
+    - internal/mission/run.go
+    - internal/mission/run_test.go
+    - docs/run-record.md
+    - docs/spec-mission-lifecycle.tex
+success_criteria:
+    - publish does not name a mission whose contract is in HEAD as missing
+    - the warning about directories without a contract leaves out missions dated before the run started
+    - run-record.md and the specification say exactly when an unreadable file outranks a pass
+    - each code fix has a test that failed before it, both outputs recorded
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 40
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Three findings by mdm on 60b5e02d..11b4c103, sent to the worker in full. Work in an own clone, not in .claude/worktrees/run-record, where make check runs. Base the work on feat/run-record at 70add893.
+pipeline: build-2026-12-30-03ed32
+depends_on:
+    - m-2026-12-30-059

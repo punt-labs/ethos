@@ -72,7 +72,9 @@ The [User Guide](docs/user-guide.md) covers running each step, [installing witho
 | `ethos enable` / `ethos disable` | Turn Ethos on or off in this repository |
 | `ethos pipeline pick` | Show which pipeline fits which situation |
 | `ethos pipeline show <name>` | Show a pipeline's steps |
-| `ethos pipeline start <name>` | Create a contract, called a mission, for each step; `--dry-run` previews them |
+| `ethos pipeline start <name>` | Create a contract, called a mission, for each step; `--dry-run` previews them; `--parent <run>` makes it part of a run |
+| `ethos pipeline status <run>` | Show what a [run](docs/run-record.md), one pipeline start, has reached |
+| `ethos pipeline list --runs` | List the runs and their states |
 | `ethos mission show <id>` | Show a mission's contract, results and decisions |
 | `ethos find missions` | List closed missions |
 | `ethos audit show --delegation <id>` | List the tool calls one agent made on a mission |

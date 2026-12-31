@@ -68,7 +68,7 @@ func TestHandlePreCompact_FullPersona(t *testing.T) {
 
 	// Create a session with a root human and a primary agent.
 	root := session.Participant{AgentID: "test-human", Persona: "tester"}
-	primary := session.Participant{AgentID: "12345", Persona: "claude", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "claude", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session", root, primary, "", ""))
 
 	payload, err := json.Marshal(map[string]string{"session_id": "test-session"})
@@ -142,7 +142,7 @@ func TestHandlePreCompact_WithTeamContext(t *testing.T) {
 
 	// Create session.
 	root := session.Participant{AgentID: "test-human", Persona: "test-human"}
-	primary := session.Participant{AgentID: "12345", Persona: "claude", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "claude", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session", root, primary, "", ""))
 
 	payload, err := json.Marshal(map[string]string{"session_id": "test-session"})
@@ -182,7 +182,7 @@ func TestHandlePreCompact_WithExtensionContext(t *testing.T) {
 
 	// Create a session with a root human and a primary agent.
 	root := session.Participant{AgentID: "test-human", Persona: "tester"}
-	primary := session.Participant{AgentID: "12345", Persona: "claude", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "claude", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session-ext", root, primary, "", ""))
 
 	payload, err := json.Marshal(map[string]string{"session_id": "test-session-ext"})
@@ -249,7 +249,7 @@ func TestHandlePreCompact_WithExtensionContextAndTeam(t *testing.T) {
 
 	// Create session.
 	root := session.Participant{AgentID: "test-human", Persona: "test-human"}
-	primary := session.Participant{AgentID: "12345", Persona: "claude", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "claude", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session-ext-team", root, primary, "", ""))
 
 	payload, err := json.Marshal(map[string]string{"session_id": "test-session-ext-team"})
@@ -298,7 +298,7 @@ func TestHandlePreCompact_NoPersonaOnAgent_NoOutput(t *testing.T) {
 	ss := session.NewStore(dir)
 
 	root := session.Participant{AgentID: "test-human", Persona: "tester"}
-	primary := session.Participant{AgentID: "99999", Persona: "", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session", root, primary, "", ""))
 
 	out := capturePreCompactOutput(t, `{"session_id": "test-session"}`, makeDeps(s, ss))
@@ -311,7 +311,7 @@ func TestHandlePreCompact_PersonaIdentityNotFound_NoOutput(t *testing.T) {
 	ss := session.NewStore(dir)
 
 	root := session.Participant{AgentID: "test-human", Persona: "tester"}
-	primary := session.Participant{AgentID: "99999", Persona: "ghost", Parent: "test-human"}
+	primary := session.Participant{AgentID: "leader-pid", Persona: "ghost", Parent: "test-human"}
 	require.NoError(t, ss.Create("test-session", root, primary, "", ""))
 
 	out := capturePreCompactOutput(t, `{"session_id": "test-session"}`, makeDeps(s, ss))

@@ -9,13 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ethos pipeline start` writes a run record. A run is one pipeline start,
+  and `.punt-labs/ethos/runs/<run-id>.yaml` names the mission of each stage.
+  See [run records](docs/run-record.md). (PL-2736)
+- `ethos pipeline status <run>` shows the state of a run and of each stage,
+  and what each finished stage left: verdict, pull request and merge commit.
+- `ethos pipeline list --runs` lists the runs with their states.
+- `ethos pipeline start --parent <run>` records that a run is part of another.
+- The `pipeline` MCP tool gains the `status` method, and `start` takes
+  `parent`.
+- `ethos mission publish` carries the record of each published mission's run.
+  It names the runs without a record and the missions it does not carry.
+  Ethos 6.0.0 and older refuse a provenance manifest that lists a run record.
+  Upgrade every machine that commits or verifies publications first.
 - A handoff check may set `on_unavailable: block`, `advise` or `skip`. It says
   what a stop does when ethos cannot run the check, for example when the host
   refuses the sandbox. Without it the check follows `on_fail`, as before.
   Ethos 6.0.0 and older reject a check set that uses the field. (PL-2756)
 
+### Changed
+
+- `pipeline start` prints the run ID and the command that shows its state.
+  Its JSON gains `run`, beside `pipeline`.
+- `pipeline start` reports a `--var` that no stage uses, and does not record
+  it.
+- Finding the pull request of a stage needs git 2.37 or later.
+
 ### Fixed
 
+- A session warning from `ethos mission abandon` no longer says
+  `mission close`.
 - A subagent stop gates the files that changed since the subagent started, in
   every worktree, and names each worktree in the command to run. Changes made
   with Bash, commits, stashes and deletions count. (PL-2756)

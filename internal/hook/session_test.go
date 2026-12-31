@@ -66,7 +66,7 @@ func TestHandleSessionEnd_DeletesRoster(t *testing.T) {
 	// Create a roster first.
 	require.NoError(t, ss.Create("test-end-1",
 		session.Participant{AgentID: "user1", Persona: "alice"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -112,7 +112,7 @@ func TestHandleSessionEnd_ClearsMissionBindings(t *testing.T) {
 	sessionID := "sess-end-clears"
 	require.NoError(t, ss.Create(sessionID,
 		session.Participant{AgentID: "user1", Persona: "alice"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 	require.NoError(t, mission.WriteActiveMission(globalRoot, sessionID, "m-2026-09-08-720"))
@@ -148,7 +148,7 @@ func TestHandleSubagentStart_JoinsRoster(t *testing.T) {
 	// Create a session first.
 	require.NoError(t, ss.Create("test-sub-1",
 		session.Participant{AgentID: "user1", Persona: "alice"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -181,7 +181,7 @@ func TestHandleSubagentStop_LeavesRoster(t *testing.T) {
 
 	require.NoError(t, ss.Create("test-stop-1",
 		session.Participant{AgentID: "user1", Persona: "alice"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 	require.NoError(t, ss.Join("test-stop-1",
@@ -215,7 +215,7 @@ func TestHandleSubagentStart_StoreErrRefusesDeclaredMission(t *testing.T) {
 	s, ss := testStores(t)
 	require.NoError(t, ss.Create("store-err-1",
 		session.Participant{AgentID: "user1", Persona: "alice"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", ""))
 	storeErr := errors.New("git cannot resolve the repository at /x/.git")
 	input := `{"agent_id": "sub-1", "agent_type": "bwk", "session_id": "store-err-1"}`

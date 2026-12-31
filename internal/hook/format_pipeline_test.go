@@ -67,7 +67,7 @@ func TestFormatPipelineStart(t *testing.T) {
 		{"stage":"verify","id":"m-2","type":"review","depends_on":["m-1"]}],
 		"warnings":["pipeline start: stage \"build\" write_set expanded to 2 entries"]}`)
 	out := r.HookSpecificOutput
-	assert.Equal(t, "Created pipeline ship-1 (2 missions)", out.UpdatedMCPToolOutput)
+	assert.Equal(t, "Created pipeline run ship-1 (2 missions)", out.UpdatedMCPToolOutput)
 	ctx := out.AdditionalContext
 	assert.Contains(t, ctx, "STAGE")
 	assert.Contains(t, ctx, "(none)")
@@ -157,4 +157,36 @@ func TestFormatPipeline_MalformedWarningsRefused(t *testing.T) {
 			assert.Empty(t, out.String())
 		})
 	}
+}
+
+func TestFormatPipelineStatus(t *testing.T) {
+	r := formatted(t, "pipeline", "status", `{"run":"ship-1","pipeline":"ship","state":"open",
+		"ticket":"PL-9","branch":"feat/x","parent_run":"top-1","leader":"claude","vars":{"b":"2","a":"1"},
+		"stages":[
+		{"name":"build","state":"passed","mission":"m-1","verdict":"pass","pull_request":12,"merge_commit":"0123456789abcdef0123456789abcdef01234567"},
+		{"name":"verify","state":"open","mission":"m-2"}],
+		"other_missions":[{"mission":"m-9","state":"abandoned"}],
+		"problems":["one mission file could not be read"]}`)
+	out := r.HookSpecificOutput
+	assert.Equal(t, "Run ship-1: open", out.UpdatedMCPToolOutput)
+	ctx := out.AdditionalContext
+	for _, want := range []string{"pipeline: ship", "ticket: PL-9", "branch: feat/x", "parent_run: top-1",
+		"var: a=1\nvar: b=2", "STAGE", "#12", "0123456789ab", "m-2", "Missions outside the stages:", "m-9", "abandoned", "Warnings:\n  - one mission file could not be read"} {
+		assert.Contains(t, ctx, want)
+	}
+	assert.NotContains(t, ctx, "0123456789abc")
+	assert.NotContains(t, ctx, `"stages"`, "raw JSON must not reach the context")
+}
+
+func TestFormatPipelineStatus_Malformed(t *testing.T) {
+	r := formatted(t, "pipeline", "status", `{"state":"open"}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "malformed")
+}
+
+func TestFormatPipelineStatus_EscapesControlCharacters(t *testing.T) {
+	r := formatted(t, "pipeline", "status", `{"run":"q-1","state":"open","ticket":"a\nstate: passed",
+		"vars":{"note":"line1\nState: passed"},"stages":[]}`)
+	ctx := r.HookSpecificOutput.AdditionalContext
+	assert.Contains(t, ctx, `ticket: "a\nstate: passed"`)
+	assert.Contains(t, ctx, `var: note="line1\nState: passed"`)
 }

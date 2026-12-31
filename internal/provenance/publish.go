@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,21 @@ type Receipt struct {
 	Copied         []string `json:"copied"`
 	IndexInstalled bool     `json:"index_installed"`
 	Durability     string   `json:"durability"`
+	// RunsWithoutRecord are the runs of selected missions that have no record
+	// to publish.
+	RunsWithoutRecord []string `json:"runs_without_record,omitempty"`
+	// NotCarried are the missions of the selected missions' runs, replacements
+	// included, that neither this publication nor its base holds.
+	NotCarried []RunMissions `json:"missions_not_carried,omitempty"`
+	// Unread are missions whose contracts could not be read, so they may be
+	// missions of those runs too.
+	Unread []string `json:"missions_unread,omitempty"`
+}
+
+// RunMissions names some missions of one run.
+type RunMissions struct {
+	Run      string   `json:"run"`
+	Missions []string `json:"missions"`
 }
 
 // Publisher has an operation-scoped immutable policy and Git environment. The
@@ -168,8 +184,16 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 		}
 	}
 	m := Manifest{SchemaVersion: 1, BranchHead: head, Base: baseSHA, Missions: append([]string(nil), snapshot.Missions...)}
+	records, missing, err := p.withRunRecords(ctx, head, snapshot.Records)
+	receipt.RunsWithoutRecord = missing
+	if err != nil {
+		return receipt, err
+	}
+	if receipt.NotCarried, receipt.Unread, err = p.notCarried(ctx, head, snapshot, records); err != nil {
+		return receipt, err
+	}
 	files := map[string][]byte{}
-	for _, record := range snapshot.Records {
+	for _, record := range records {
 		if !safePath(record.Path) || files[record.Path] != nil {
 			return receipt, fmt.Errorf("invalid/duplicate publication record %q", record.Path)
 		}
@@ -399,6 +423,158 @@ func (p Publisher) publishLocked(ctx context.Context, snapshot mission.Publicati
 	}
 	receipt.Durability = directoryDurability
 	return receipt, nil
+}
+
+// withRunRecords returns records plus the run record of every pipeline a
+// selected contract belongs to, and the runs that have none.
+func (p Publisher) withRunRecords(ctx context.Context, head string, records []mission.PublicationRecord) (out []mission.PublicationRecord, missing []string, err error) {
+	runs, err := pipelines(records)
+	if err != nil {
+		return nil, nil, err
+	}
+	out = append([]mission.PublicationRecord(nil), records...)
+	for _, id := range runs {
+		record, err := p.runRecord(ctx, head, id)
+		if errors.Is(err, fs.ErrNotExist) {
+			missing = append(missing, id)
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		out = append(out, record)
+	}
+	return out, missing, nil
+}
+
+// runRecord returns the record of run id: the shared store's, or the one head
+// holds when the store has none, as on a branch that brought the record with
+// it. Two that differ are refused. The error matches fs.ErrNotExist when
+// neither has one.
+func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.PublicationRecord, error) {
+	var none mission.PublicationRecord
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	stored, storeErr := mission.PublicationRun(storeRoot, id)
+	if storeErr != nil && !errors.Is(storeErr, fs.ErrNotExist) {
+		return none, storeErr
+	}
+	path := mission.RunRecordDir + id + ".yaml"
+	held, err := p.Repository.optionalCommit(ctx, head, path)
+	if err != nil {
+		return none, fmt.Errorf("run %q: reading HEAD %s: %w", id, head, err)
+	}
+	if !held.exists {
+		return stored, storeErr
+	}
+	if storeErr == nil {
+		// The same file as HEAD's is the same record, though redaction, which
+		// depends on HOME, may now change it. The redacted bytes are published.
+		file, err := os.ReadFile(mission.RepoStatePath(storeRoot, "runs", id+".yaml"))
+		if err != nil {
+			return none, fmt.Errorf("run %q: %w", id, err)
+		}
+		if !bytes.Equal(file, held.data) && !bytes.Equal(stored.Data, held.data) {
+			return none, fmt.Errorf("run %q: its record in %s differs from the one HEAD holds at %s; make them the same and publish again", id, storeRoot, path)
+		}
+		return stored, nil
+	}
+	if _, err := mission.DecodeRun(id, held.data); err != nil {
+		return none, fmt.Errorf("reading %s at HEAD %s: %w", path, head, err)
+	}
+	return mission.PublicationRecord{Path: path, Data: held.data}, nil
+}
+
+// notCarried names, for each run of the selected missions, those of its
+// missions that are neither selected nor committed at head. The base is not
+// asked: it predates a mission of the run published one commit ago.
+func (p Publisher) notCarried(ctx context.Context, head string, snapshot mission.PublicationSnapshot, carried []mission.PublicationRecord) (out []RunMissions, unread []string, err error) {
+	runs, err := pipelines(snapshot.Records)
+	if err != nil {
+		return nil, nil, err
+	}
+	storeRoot := filepath.Dir(filepath.Dir(p.Policy.RecordRoot()))
+	for _, run := range runs {
+		ids, bad, err := mission.RunMissionIDs(storeRoot, run)
+		if err != nil {
+			return nil, nil, err
+		}
+		unread = bad
+		// The record published may be HEAD's, which the store does not have.
+		path := mission.RunRecordDir + run + ".yaml"
+		if i := slices.IndexFunc(carried, func(r mission.PublicationRecord) bool { return r.Path == path }); i >= 0 {
+			record, err := mission.DecodeRun(run, carried[i].Data)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, stage := range record.Stages {
+				ids = append(ids, stage.Missions...)
+			}
+			slices.Sort(ids)
+			ids = slices.Compact(ids)
+		}
+		var absent []string
+		for _, id := range ids {
+			// Mission IDs restart every day: a contract under this ID counts
+			// only when it is of this run.
+			path := missionPrefix(id) + "contract.yaml"
+			selected := slices.IndexFunc(snapshot.Records, func(r mission.PublicationRecord) bool { return r.Path == path })
+			var data []byte
+			if selected >= 0 {
+				data = snapshot.Records[selected].Data
+			}
+			of, err := contractRun(data)
+			if err != nil {
+				return nil, nil, fmt.Errorf("reading %s: %w", path, err)
+			}
+			if of == run {
+				continue
+			}
+			held, err := p.Repository.optionalCommit(ctx, head, path)
+			if err != nil {
+				return nil, nil, fmt.Errorf("reading HEAD %s for mission %s: %w", head, id, err)
+			}
+			if of, err = contractRun(held.data); err != nil {
+				return nil, nil, fmt.Errorf("reading %s at HEAD %s: %w", path, head, err)
+			}
+			if of != run {
+				absent = append(absent, id)
+			}
+		}
+		if len(absent) > 0 {
+			out = append(out, RunMissions{Run: run, Missions: absent})
+		}
+	}
+	return out, unread, nil
+}
+
+// contractRun returns the pipeline the contract data names, "" for no data.
+func contractRun(data []byte) (string, error) {
+	var c mission.Contract
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return "", err
+	}
+	return c.Pipeline, nil
+}
+
+// pipelines returns the pipeline IDs the contracts among records name, sorted.
+func pipelines(records []mission.PublicationRecord) ([]string, error) {
+	seen := map[string]bool{}
+	var ids []string
+	for _, record := range records {
+		if !strings.HasSuffix(record.Path, "/contract.yaml") {
+			continue
+		}
+		var c mission.Contract
+		if err := yaml.Unmarshal(record.Data, &c); err != nil {
+			return nil, fmt.Errorf("reading %s: %w", record.Path, err)
+		}
+		if c.Pipeline != "" && !seen[c.Pipeline] {
+			seen[c.Pipeline] = true
+			ids = append(ids, c.Pipeline)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func safeParents(root, rel string, create bool) error {

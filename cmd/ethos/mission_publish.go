@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -67,6 +68,21 @@ Ethos makes no remote calls and does not report merge success itself.`,
 			} else {
 				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Manifest: %s\nActual index installed: %t\nIndex crash durability: %s\nCheckout files copied: %d\n", receipt.Manifest, receipt.IndexInstalled, receipt.Durability, len(receipt.Copied)); err != nil {
 					return errors.Join(publishErr, err)
+				}
+				for _, id := range receipt.RunsWithoutRecord {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Run without a record: %s (its missions are published without one)\n", id); err != nil {
+						return errors.Join(publishErr, err)
+					}
+				}
+				for _, run := range receipt.NotCarried {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Run %s: not in this publication or HEAD: %s\n", run.Run, strings.Join(run.Missions, ", ")); err != nil {
+						return errors.Join(publishErr, err)
+					}
+				}
+				if len(receipt.Unread) > 0 {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Unreadable missions, which may belong to these runs: %s\n", strings.Join(receipt.Unread, ", ")); err != nil {
+						return errors.Join(publishErr, err)
+					}
 				}
 				for _, path := range receipt.Copied {
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), path); err != nil {

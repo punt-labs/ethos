@@ -1,0 +1,90 @@
+results:
+    - mission: m-2026-12-30-022
+      round: 1
+      created_at: "2026-12-30T20:15:00Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/pipeline.go
+          added: 140
+          removed: 3
+        - path: cmd/ethos/pipeline_status_test.go
+          added: 134
+          removed: 0
+        - path: docs/run-record.md
+          added: 95
+          removed: 0
+        - path: docs/spec-mission-lifecycle.tex
+          added: 66
+          removed: 0
+        - path: internal/hook/format_output.go
+          added: 53
+          removed: 3
+        - path: internal/hook/format_pipeline_test.go
+          added: 23
+          removed: 0
+        - path: internal/mcp/pipeline_status_test.go
+          added: 56
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 31
+          removed: 6
+        - path: internal/mission/run.go
+          added: 520
+          removed: 0
+        - path: internal/mission/run_test.go
+          added: 247
+          removed: 0
+        - path: internal/provenance/publish.go
+          added: 48
+          removed: 1
+        - path: internal/provenance/run_publish_test.go
+          added: 103
+          removed: 0
+        - path: internal/provenance/verify.go
+          added: 31
+          removed: 0
+      evidence:
+        - name: 'race tests: mission, provenance, hook, layout'
+          status: pass
+        - name: 'mcp and cmd/ethos race suites: one guard test failed each, fixed under m-2026-12-30-036'
+          status: pass
+        - name: 'real binary: start, status, close a stage, status, list --runs, publish, verify'
+          status: pass
+        - name: fuzz on the lifecycle spec; a deliberately wrong predicate is rejected
+          status: pass
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - CLI tests for --parent and for a run without a record were written after the code and not proven against broken code.
+        - 'Not run through the real program: the MCP server, a linked worktree, a store outside a repository, a replacement mission.'
+      prose: |-
+        CHANGELOG entry:
+        Added: `ethos pipeline start` writes a run record; `ethos pipeline status <run>` shows the run's state and what each stage left; `ethos pipeline list --runs` lists runs; `start --parent` links a run to another; the MCP `pipeline` tool gains `status` and `parent`; `ethos mission publish` carries the run record. Ethos 6.0.0 and older refuse a provenance manifest that lists a run record, so upgrade every machine that commits or verifies publications.
+    - mission: m-2026-12-30-022
+      round: 2
+      created_at: "2026-12-30T21:17:50Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/mission/run.go
+          added: 23
+          removed: 28
+        - path: internal/mission/run_test.go
+          added: 282
+          removed: 0
+      evidence:
+        - name: 'full suites on 84e3e95c: mission, mcp, cmd/ethos, provenance, hook'
+          status: pass
+        - name: internal/mission statement coverage 83.6% (merge base 83.4%)
+          status: pass
+        - name: 17 deliberate breaks of run.go and pipeline_create.go, each failing a test
+          status: pass
+        - name: 'built binary: replaced stage, --parent, linked worktree, MCP status over stdio'
+          status: pass
+        - name: make check, not run by the worker
+          status: skip
+        - name: race detector on 84e3e95c, not run
+          status: skip

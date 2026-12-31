@@ -29,7 +29,7 @@ follow the pattern `mcp__plugin_ethos_self__<tool>`.
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | Team management |
 | `role` | list, show, create, delete | Role management |
 | `mission` | create, dispatch, show, list, close, abandon, result, results, reflect, reflections, advance, log, correct | Mission lifecycle; `dispatch` builds a contract from `worker`, `evaluator`, `write_set`, `criteria` (optional `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on`) |
-| `pipeline` | list, show, start | Multi-stage work: one linked mission per stage; `start` takes `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`, and optionally `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
+| `pipeline` | list, show, start, status | Multi-stage work: one linked mission per stage; `start` takes `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`, and optionally `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes`, `parent`; `status` takes the run ID as `id` |
 | `adr` | create, list, show | Architecture Decision Records |
 | `doctor` | *(standalone)* | Installation health |
 
@@ -122,6 +122,9 @@ refused, and a stage's worker and evaluator must differ. `context` is added
 after each stage's own context; `ticket` and `budget_minutes` are set on every
 stage. After the checks pass, only a mission another process stores in the
 meantime, or an I/O failure, can leave earlier stages stored.
+
+`start` writes a [run record](../run-record.md), and `parent` names the run
+this one is part of. `status` returns the state of the run and of each stage.
 
 `mission dispatch` also takes `budget_minutes` (recorded as `budget.minutes`,
 not enforced), `pipeline` (a run's pipeline ID: no write_set conflict with

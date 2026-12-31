@@ -401,7 +401,7 @@ func TestHandleSubagentStart_NoMatchingPersona_NoOutput(t *testing.T) {
 	// Create a session but no identity for the agent_type.
 	require.NoError(t, ss.Create("sub-test-2",
 		session.Participant{AgentID: "user1", Persona: "jim"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -429,7 +429,7 @@ func TestHandleSubagentStart_PersonaNoPersonality_GracefulFallback(t *testing.T)
 
 	require.NoError(t, ss.Create("sub-test-3",
 		session.Participant{AgentID: "user1", Persona: "jim"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -556,7 +556,7 @@ func runHookForVerifier(
 	if _, err := ss.Load(sessionID); err != nil {
 		require.NoError(t, ss.Create(sessionID,
 			session.Participant{AgentID: "user1", Persona: "jim"},
-			session.Participant{AgentID: "12345", Persona: "claude"},
+			session.Participant{AgentID: "leader-pid", Persona: "claude"},
 			"", "",
 		))
 	}
@@ -694,7 +694,7 @@ func TestSubagentStart_HashRefusalClosesSkeletonAborted(t *testing.T) {
 	sessionID := "verifier-test-djb"
 	require.NoError(t, sessions.Create(sessionID,
 		session.Participant{AgentID: "user1", Persona: "jim"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -1290,7 +1290,7 @@ func TestSubagentStart_VerifierGateNoMissionStoreIsLegacy(t *testing.T) {
 	sessionID := "no-mission-test"
 	require.NoError(t, sessions.Create(sessionID,
 		session.Participant{AgentID: "user1", Persona: "jim"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 
@@ -1320,7 +1320,7 @@ func TestSubagentStart_VerifierGateMisconfiguredHashIsFatal(t *testing.T) {
 	sessionID := "verifier-test-djb"
 	require.NoError(t, sessions.Create(sessionID,
 		session.Participant{AgentID: "user1", Persona: "jim"},
-		session.Participant{AgentID: "12345", Persona: "claude"},
+		session.Participant{AgentID: "leader-pid", Persona: "claude"},
 		"", "",
 	))
 

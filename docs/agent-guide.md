@@ -444,7 +444,7 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
 | `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on`, `replaces` |
-| `pipeline` | list, show, start | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes` |
+| `pipeline` | list, show, start, status | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes`, `parent`; for status: `id` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
 | `doctor` | *(none — standalone)* | *(none)* |
@@ -476,9 +476,14 @@ Call mcp__plugin_ethos_self__pipeline with method="start", name="build",
   vars={"feature": "widget", "target": "internal/widget"}, ticket="PL-123"
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context` and `ticket` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context`, `ticket` and `parent` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "rsc"}`. An override wins over the stage's own handle and over `worker` and `evaluator`. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
+
+`start` also writes a [run record](run-record.md). `parent` names the run
+this one is part of. `status` takes the run ID as `id` and returns the state of
+the run and of each stage. The MCP tool does not list runs; use
+`ethos pipeline list --runs`.
 
 ## Session Roster
 
@@ -573,7 +578,7 @@ See [Native OpenCode MCP identity pilot](opencode-mcp-identity.md).
 |---------|-------------|
 | `/ethos:enable` | Enable Ethos in this checkout |
 | `/ethos:disable` | Disable Ethos in this checkout |
-| `/ethos:pipeline` | Start work from a pipeline template -- list, show, pick, start |
+| `/ethos:pipeline` | Start work from a pipeline template -- list, show, pick, start, status |
 | `/ethos:team` | Manage teams -- list, show, create, delete, members, collaborations |
 
 ### Roster Structure
@@ -1364,13 +1369,24 @@ only a mission another process stores in the meantime, or an I/O failure,
 can leave earlier stages stored; abandon those before retrying.
 
 Full flag list: `--var key=value` (repeatable), `--leader`, `--worker`,
-`--evaluator`, `--id` (override auto-generated pipeline ID),
+`--evaluator`, `--id` (the run ID, generated if omitted), `--parent`,
 `--dry-run`, `--stage-worker stage=handle` and
 `--stage-evaluator stage=handle` (repeatable; the override wins over the
 stage's own handle and the default, an unknown stage name is refused, and
 a stage's worker and evaluator must differ), `--context` (added after
 each stage's own context), `--ticket` and `--budget-minutes` (set on
 every stage).
+
+### Runs
+
+```bash
+ethos pipeline status <run>           # State of the run and of each stage
+ethos pipeline list --runs            # Every run with a record
+ethos pipeline start build ... --parent <run>
+```
+
+`start` prints the run ID. [Run records](run-record.md) describes the record,
+the states and what `status` reports when this copy lacks a mission.
 
 ### Available Templates
 
@@ -1688,6 +1704,7 @@ adds copies under C's record tree; it never relocates the only archive there.
 | Shared corrections | `S/.punt-labs/ethos/missions/<id>/corrections.yaml` | Yes |
 | Tier B delegation record | `S/.punt-labs/ethos/missions/<id>/delegations/<d>/record.yaml` | Yes |
 | Summaries; repo ADRs | `S/.punt-labs/ethos/{missions.jsonl,adrs/<id>.yaml}` | Yes |
+| Pipeline run records | `S/.punt-labs/ethos/runs/<run-id>.yaml` ([run records](run-record.md)) | Yes |
 | Mission event live file | `S/.punt-labs/local/ethos/missions/<id>/<sid>.log.jsonl` | No |
 | Session audit live file | `S/.punt-labs/local/ethos/sessions/<sid>.audit.jsonl` | No |
 | Prompts, full reflections, sealed mission/session chunks | `S/.punt-labs/local/ethos/trace/` plus record-relative path | No |

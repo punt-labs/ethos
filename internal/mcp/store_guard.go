@@ -52,7 +52,7 @@ var storeReads = map[string][]string{
 	"role":          {"list", "show"},
 	"team":          {"list", "show", "for_repo"},
 	"mission":       {"show", "list", "reflections", "results", "log"},
-	"pipeline":      {"list", "show"},
+	"pipeline":      {"list", "show", "status"},
 	"adr":           {"list", "show"},
 }
 

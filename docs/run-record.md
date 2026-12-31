@@ -1,0 +1,164 @@
+# Pipeline run records
+
+A **run** is one `ethos pipeline start`. Ethos writes one record for it and
+reads the run's state from its missions.
+
+## Commands
+
+```bash
+ethos pipeline start build ... [--parent <run>]
+ethos pipeline status <run>
+ethos pipeline list --runs
+```
+
+All three take `--json`. In the MCP `pipeline` tool, `start` takes `parent`, and `status` takes the run
+ID as `id`. The MCP tool does not list runs.
+
+`start` checks the run record before it creates a mission. It refuses a run
+ID that has a record, and the IDs `contract`, `results`, `reflections` and
+`record`, which name other Ethos records. A start that stops part way names
+the run, the missions it stored and what to do.
+
+## The record
+
+`.punt-labs/ethos/runs/<run>.yaml`, in the shared record tree (the main
+checkout of a repository with linked worktrees). Outside a repository it is
+`~/.punt-labs/ethos/runs/<run>.yaml`. Start writes it once, after it has
+created the missions.
+
+| Field | Holds |
+|-------|-------|
+| `run` | The run ID |
+| `pipeline` | The template's name |
+| `template_hash` | SHA-256 of the template as loaded. Comments and layout do not change it |
+| `created_at` | When the run started |
+| `leader` | The leader's handle |
+| `ticket` | The `--ticket` value |
+| `branch` | The branch checked out where the run started. Absent on a detached HEAD, and when the name cannot be stored; `start` says so |
+| `parent_run` | The `--parent` value. It must name a run that has a record |
+| `vars` | The `--var` values that a stage takes. `start` names each of the others |
+| `stages` | One entry per stage: its name and the mission created for it |
+
+Ethos redacts the record as it does other records: a credential or a home
+path in a variable is not written. A record that lacks `pipeline`,
+`template_hash`, `leader`, an RFC 3339 `created_at` or a stage name is
+refused as damaged.
+
+## State
+
+`status` reads the missions each time. Nothing stores a state.
+
+A stage's missions are the one in the record and every mission of the run
+that replaces it, directly or through a chain (`mission dispatch
+--pipeline <run> --replaces <mission>`).
+
+| Stage state | When |
+|-------------|------|
+| `unknown` | A file that `status` reads for it is damaged, or none passed and one of its missions is not in this copy |
+| `passed` | One of its missions closed with a pass |
+| `open` | None passed and one is open |
+| `abandoned` | None passed or is open, and the newest was abandoned |
+| `failed` | None passed or is open, and the newest ended another way |
+
+| Run state | When |
+|-----------|------|
+| `unknown` | A stage is unknown, or a results file that `status` reads for a mission outside the stages is damaged |
+| `open` | A stage is open, or every stage passed and a mission outside the stages is open |
+| `failed` | No stage is unknown or open, and a stage failed |
+| `abandoned` | No stage is unknown, open or failed, and a stage was abandoned |
+| `passed` | Every stage passed and no mission outside the stages is open |
+
+`status` does not read every file, and a file it does not read changes no
+state. It reads:
+
+- the contract of each mission the record names. Damaged, its stage is
+  `unknown`.
+- the contract of each other mission. Damaged, `status` cannot tell which run
+  or stage it belongs to. The stages keep their states, and `problems` names
+  the mission.
+- in a stage, the results file of each mission closed with status `closed`,
+  and of the mission that decides a `passed`, `failed` or `abandoned` stage.
+- outside the stages, the results file of each mission that is `closed` or
+  `failed`.
+
+So a mission closed with `--status failed` and then replaced by one that
+passed has its results file left unread. The stage is `passed` even if that
+file is damaged.
+
+A run with a failed stage and an open one is `open`. The newest mission is
+the one created last; missions created at the same instant are ordered by ID.
+
+Mission IDs restart every day. A contract under an ID the run names counts
+only when its `pipeline` is this run. Another run's contract gives no state,
+verdict or pull request, and the run's mission is not in this copy.
+
+A mission dispatched into the run without `--replaces` belongs to no stage.
+`status` lists these missions apart. An open one keeps the run from being
+`passed`. An ended one changes nothing.
+
+## Problems
+
+`status` and `list --runs` report what they could not read or decide:
+missions that are not in this copy, mission files that cannot be read, a
+mission that ended without a result, and history that git cannot show. Text
+output prints them on stderr; JSON carries them in `problems`. `status` fails
+on a damaged mission file that a stage needs. `list --runs` shows that run as
+`unknown` and goes on.
+
+A clone holds only what was published. A stage whose mission is absent reads
+`unknown`. A stage that reads `failed` or `abandoned` can have a replacement
+that this copy does not hold. A closed or abandoned replacement shows as a
+problem when `missions.jsonl` here lists it. Otherwise it cannot be detected,
+and the stage reads as the replaced mission left it. A failed or abandoned
+stage also names the mission directories here that hold no readable contract.
+
+## What a stage left
+
+A finished stage shows the verdict of its deciding mission. A passed stage
+also shows the merge commit and pull request, read from the first-parent
+history of the default branch (`origin/HEAD`, else `origin/main`,
+`origin/master`, `main` or `master`). A commit counts when its message has a
+`Mission: <id>` line, or an `Ethos-Provenance:` line naming a manifest that
+lists the mission. A merge commit also counts what it merged. A commit that
+changes only Ethos records under `.punt-labs/ethos/` (`missions/`,
+`missions.jsonl`, `provenance/`, `runs/`, `adrs/`) does not count. The newest counting commit
+wins. Only commits dated at or after the run's start are read, which needs git 2.37
+or later; an older git reports that it cannot read the history. The pull
+request number is the `(#N)` that ends the
+subject, or the number in a `Merge pull request #N` subject.
+
+A shallow clone holds part of the history, and `status` says so when a passed
+stage has no commit.
+
+Ethos asks no remote. Fetch first, or a pull request merged elsewhere is not
+shown. A `-` means the history does not say.
+
+## Publishing
+
+`ethos mission publish <mission>...` copies the record of each published
+mission's run with it, stages it and lists it in the manifest. It takes the
+record from the shared store, or from `HEAD` when the store has none, as in a
+linked worktree whose branch brought the record. When both hold one and they
+differ, it refuses. The same file in both is not a difference, and what is
+published is redacted. It names each run that has no record in either, in text
+and in JSON (`runs_without_record`). It also
+names the missions of those runs that neither the publication nor `HEAD`
+holds, replacements included (`missions_not_carried`).
+`provenance verify` refuses a commit that holds the record of a listed
+mission's run when the manifest does not list it.
+
+An Ethos version without run records refuses such a manifest. Upgrade every
+machine that verifies publications, including the one whose Git hooks run.
+
+## Runs without a record
+
+A run started before Ethos wrote records has none, and so does a start that
+failed after creating some missions. `status` says so. List the missions
+instead:
+
+```bash
+ethos mission list --pipeline <run> --status all
+```
+
+`list --runs` shows only runs that have a record, oldest first. It reads the
+missions once and does not read the history.

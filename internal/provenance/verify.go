@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -307,6 +308,7 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 		return err
 	}
 	listed := map[string]bool{}
+	runs := map[string][]byte{}
 	snapshot := mission.PublicationSnapshot{Missions: m.Missions}
 	for _, record := range m.Records {
 		data, err := r.record(ctx, ref, record.Path)
@@ -317,7 +319,17 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 			return fmt.Errorf("required record altered: %s", record.Path)
 		}
 		listed[record.Path] = true
+		if strings.HasPrefix(record.Path, mission.RunRecordDir) {
+			runs[record.Path] = data
+			continue
+		}
 		snapshot.Records = append(snapshot.Records, mission.PublicationRecord{Path: record.Path, Data: data})
+	}
+	if err := verifyRuns(runs, snapshot.Records); err != nil {
+		return fmt.Errorf("manifest %s: %w", name, err)
+	}
+	if err := r.verifyRunsListed(ctx, ref, listed, snapshot.Records); err != nil {
+		return fmt.Errorf("manifest %s: %w", name, err)
 	}
 	for _, id := range m.Missions {
 		prefix := missionPrefix(id)
@@ -382,6 +394,48 @@ func (r Repository) verifyManifest(ctx context.Context, ref, name string, m *Man
 			if rng.End > lines {
 				return fmt.Errorf("source range exceeds blob in %s", source.Path)
 			}
+		}
+	}
+	return nil
+}
+
+// verifyRuns refuses a run record that does not parse or whose run none of
+// the listed contracts belongs to.
+func verifyRuns(runs map[string][]byte, records []mission.PublicationRecord) error {
+	if len(runs) == 0 {
+		return nil
+	}
+	ids, err := pipelines(records)
+	if err != nil {
+		return err
+	}
+	for path, data := range runs {
+		id := strings.TrimSuffix(strings.TrimPrefix(path, mission.RunRecordDir), ".yaml")
+		if !slices.Contains(ids, id) || path != mission.RunRecordDir+id+".yaml" {
+			return fmt.Errorf("run record of no selected mission: %s", path)
+		}
+		if _, err := mission.DecodeRun(id, data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// verifyRunsListed refuses a tree that holds the record of a listed
+// mission's run when the manifest does not list it.
+func (r Repository) verifyRunsListed(ctx context.Context, ref string, listed map[string]bool, records []mission.PublicationRecord) error {
+	ids, err := pipelines(records)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	held, err := r.missionPaths(ctx, ref, mission.RunRecordDir)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		path := mission.RunRecordDir + id + ".yaml"
+		if !listed[path] && slices.Contains(held, path) {
+			return fmt.Errorf("run record omitted from inventory: %s", path)
 		}
 	}
 	return nil

@@ -1574,7 +1574,7 @@ func runMissionAbandon(idOrPrefix, reason string, disclaim []string) error {
 	// clear its sidecars the same way close does — otherwise the
 	// commit-msg hook keeps tagging later missionless commits with the
 	// now-abandoned mission.
-	clearClosedSessionBindings(id)
+	clearSessionBindings("mission abandon", id)
 	text := fmt.Sprintf("abandoned: %s reason=%q\n", id, reason)
 	if len(disclaim) > 0 {
 		text += fmt.Sprintf("disclaimed: %s\n", strings.Join(disclaim, ", "))
@@ -2542,13 +2542,19 @@ func bindDispatchedMission(op, missionID, worker string) {
 // ordinary "nothing to clear" states — no session, no sidecar, a sidecar
 // naming another mission — stay silent.
 func clearClosedSessionBindings(missionID string) {
+	clearSessionBindings("mission close", missionID)
+}
+
+// clearSessionBindings is clearClosedSessionBindings for any command that ends
+// a mission; op names the command in its warnings.
+func clearSessionBindings(op, missionID string) {
 	sessionID, _, err := resolveSessionContext()
 	if err != nil {
 		// errNoSession is the ordinary case: `mission close` run outside
 		// a session has no sidecars to clear. Anything else is a real
 		// resolution failure.
 		if !errors.Is(err, errNoSession) {
-			fmt.Fprintf(os.Stderr, "ethos: mission close: resolving session: %v\n", err)
+			fmt.Fprintf(os.Stderr, "ethos: %s: resolving session: %v\n", op, err)
 		}
 		return
 	}
@@ -2557,11 +2563,11 @@ func clearClosedSessionBindings(missionID string) {
 	}
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ethos: mission close: user home dir: %v\n", err)
+		fmt.Fprintf(os.Stderr, "ethos: %s: user home dir: %v\n", op, err)
 		return
 	}
 	if err := mission.ClearMissionBindings(globalRoot, sessionID, missionID); err != nil {
-		fmt.Fprintf(os.Stderr, "ethos: mission close: %v\n", err)
+		fmt.Fprintf(os.Stderr, "ethos: %s: %v\n", op, err)
 	}
 }
 
