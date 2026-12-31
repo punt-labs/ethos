@@ -49,7 +49,8 @@ type stageCheck struct {
 // gitStage returns c's run record and the name of the stage c stands in, or a
 // nil record when c's close is not checked. A replacement stands in the stage
 // of the mission it replaces, and that mission's type says whether the stage is
-// checked. notes says why a git stage is not checked when it cannot be told.
+// checked. With that mission's files missing, the type of the nearest one that
+// loads says so. notes says what could not be told.
 func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err error) {
 	if !PipelineIDValid(c.Pipeline) {
 		return nil, "", nil, nil
@@ -64,7 +65,7 @@ func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err
 	case err != nil:
 		return nil, "", nil, fmt.Errorf("reading the record of run %q: %w", c.Pipeline, err)
 	}
-	chain, err := s.replacedChain(c)
+	chain, missing, err := s.replacedChain(c)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -81,6 +82,9 @@ func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err
 				return nil, "", nil, err
 			}
 		}
+		if c.Type == gitStageType && missing != "" && bytes.Contains(data, []byte(missing)) {
+			return nil, "", nil, err
+		}
 		if c.Type == gitStageType {
 			notes = []string{fmt.Sprintf("the record of run %q cannot be decoded; it does not name this mission, "+
 				"so no git stage is checked: %v", c.Pipeline, err)}
@@ -88,36 +92,56 @@ func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err
 		return nil, "", notes, nil
 	}
 	for _, m := range chain {
-		for _, st := range r.Stages {
-			if !slices.Contains(st.Missions, m.MissionID) {
-				continue
-			}
+		if name, ok := r.stageOf(m.MissionID); ok {
 			if m.Type != gitStageType {
 				return nil, "", nil, nil
 			}
-			return r, checkedStage(st.Name), nil, nil
+			return r, checkedStage(name), nil, nil
 		}
 	}
-	return nil, "", nil, nil
+	if missing == "" {
+		return nil, "", nil, nil
+	}
+	gone := "mission " + missing + ", which this one replaces, has no files here"
+	name, ok := r.stageOf(missing)
+	switch kind := chain[len(chain)-1].Type; {
+	case ok && checkedStage(name) == "":
+		return nil, "", nil, nil
+	case ok && kind == gitStageType:
+		return r, name, []string{gone + ", so stage " + name + " is checked by this mission's type"}, nil
+	default:
+		return nil, "", []string{gone + ", so no git stage is checked"}, nil
+	}
 }
 
-// replacedChain returns c and the missions it replaces, the nearest first.
-func (s *Store) replacedChain(c *Contract) ([]*Contract, error) {
-	chain := []*Contract{c}
+// stageOf returns the name of the stage of r that lists mission id.
+func (r *Run) stageOf(id string) (string, bool) {
+	for _, st := range r.Stages {
+		if slices.Contains(st.Missions, id) {
+			return st.Name, true
+		}
+	}
+	return "", false
+}
+
+// replacedChain returns c and the missions it replaces, the nearest first, and
+// the ID of the first one that has no files here.
+func (s *Store) replacedChain(c *Contract) (chain []*Contract, missing string, err error) {
+	chain = []*Contract{c}
 	seen := map[string]bool{c.MissionID: true}
 	for m := c; m.Replaces != "" && !seen[m.Replaces]; {
 		seen[m.Replaces] = true
 		replaced, err := s.Load(m.Replaces)
 		if errors.Is(err, fs.ErrNotExist) {
-			break
+			return chain, m.Replaces, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("finding the stage of mission %s: %w", c.MissionID, err)
+			return nil, "", fmt.Errorf("finding the stage of mission %s: %w", c.MissionID, err)
 		}
 		m = replaced
 		chain = append(chain, m)
 	}
-	return chain, nil
+	return chain, "", nil
 }
 
 // checkedStage returns name when a stage of that name is checked, else "".
@@ -161,7 +185,7 @@ func (s *Store) checkGitStage(id, status string) (*stageCheck, error) {
 	if !passed {
 		return nil, nil
 	}
-	check := &stageCheck{run: r.ID}
+	check := &stageCheck{run: r.ID, notes: notes}
 	switch stage {
 	case "open":
 		err = s.checkOpenStage(check)

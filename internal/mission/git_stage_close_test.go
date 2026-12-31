@@ -459,3 +459,34 @@ func TestCloseLandStageNotesADamagedOriginHead(t *testing.T) {
 		[]byte("garbage\n"), 0o600))
 	wantClose(t, f, "land", "", "reading the default branch: ")
 }
+
+// A replacement whose replaced mission has no files here still stands in that
+// mission's stage.
+func TestCloseStageReplacingAMissingMission(t *testing.T) {
+	for name, tc := range map[string]struct {
+		kind, refusal, warned string
+	}{
+		"git":     {kind: gitStageType, refusal: "no branch is checked out", warned: "has no files here"},
+		"another": {kind: "implement", warned: "so no git stage is checked"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			f.git("switch", "-q", "--detach")
+			replaced := f.stage["open"]
+			c := newContract("m-2026-01-01-009")
+			c.Type, c.Pipeline, c.Replaces = tc.kind, "gs-1", replaced
+			c.WriteSet = []string{"extra.txt"}
+			_, _, err := f.s.CloseWithOutcome(replaced, StatusFailed)
+			require.NoError(t, err)
+			require.NoError(t, f.s.Create(c))
+			result := validResult()
+			result.Mission, result.FilesChanged = c.MissionID, []FileChange{{Path: "extra.txt"}}
+			require.NoError(t, f.s.AppendResult(c.MissionID, &result))
+			path, err := f.s.contractPath(replaced)
+			require.NoError(t, err)
+			require.NoError(t, os.Remove(path))
+			f.stage["extra"] = c.MissionID
+			wantClose(t, f, "extra", tc.refusal, tc.warned)
+		})
+	}
+}
