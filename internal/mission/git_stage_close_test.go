@@ -370,3 +370,29 @@ func TestHostCommands(t *testing.T) {
 	assert.Equal(t, "glab mr create --source-branch feat/x", gl.createCommand("feat/x"))
 	assert.Contains(t, gl.notMerged(7).Error(), "glab mr merge 7 --squash")
 }
+
+// An earlier merge of the run does not land it while its recorded pull request
+// is open.
+func TestCloseLandStageWithARecordedPullRequest(t *testing.T) {
+	const merged = `{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z","baseRefName":"main"}`
+	for name, tc := range map[string]struct {
+		rows            string
+		refusal, warned string
+	}{
+		"open":           {rows: `[{"number":8,"state":"OPEN"},` + merged + `]`, refusal: "pull request #8 is not merged"},
+		"merged":         {rows: `[{"number":8,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z","baseRefName":"main"}]`},
+		"host fails":     {rows: `null`, warned: "so pull request #8 is not checked"},
+		"not of the run": {rows: `[` + merged + `]`, warned: "pull request #8 is not among"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			verifierReturns(t, nil)
+			f.commit("land\n\nMission: " + f.stage["open"])
+			r := f.run()
+			r.Branch, r.PullRequest = "feat/x", 8
+			require.NoError(t, f.s.writeRun(r))
+			f.answer(tc.rows)
+			wantClose(t, f, "land", tc.refusal, tc.warned)
+		})
+	}
+}

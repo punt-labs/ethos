@@ -256,10 +256,11 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 }
 
 // checkLandStage wants a commit of the default branch that brought a mission
-// of the run, with a verified provenance manifest. The hosting service only
-// words the refusal when there is none. A repository whose default branch holds
-// no manifest does not publish, and only its merge is asked for. The land
-// stage's own record cannot be in the commit and is not asked for.
+// of the run, with a verified provenance manifest, and no recorded pull request
+// still open. A repository whose default branch holds no manifest does not
+// publish, and only its merge is asked for: of the history, else of the hosting
+// service. The land stage's own record cannot be in the commit and is not asked
+// for.
 func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if s.checkoutRoot == "" {
 		check.notes = append(check.notes, "not in a git repository, so the merge is not checked")
@@ -284,18 +285,40 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	}
 	if !publishes {
 		check.notes = append(check.notes, name+" holds no provenance manifest, so provenance is not checked")
-		if sha != "" {
-			return nil
+	}
+	// The history may hold an earlier merge of the run, so a recorded pull
+	// request is asked about even when a commit was found.
+	var h *host
+	var pr *pullRequest
+	var why string
+	if sha == "" || r.PullRequest != 0 {
+		if h, pr, why, err = s.runPullRequest(r); err != nil {
+			return err
 		}
-		return s.askHostAboutMerge(r, check)
+		unchecked := "the pull request"
+		switch {
+		case r.PullRequest != 0:
+			unchecked = fmt.Sprintf("pull request #%d", r.PullRequest)
+		case !publishes:
+			unchecked = "the merge"
+		}
+		switch {
+		case why != "":
+			check.notes = append(check.notes, why+", so "+unchecked+" is not checked")
+		case r.PullRequest != 0 && (pr == nil || pr.number != r.PullRequest):
+			check.notes = append(check.notes, unchecked+" is not among the open or merged ones of branch "+
+				r.Branch+", so it is not checked")
+		}
+		if pr != nil && pr.state != prMerged {
+			return h.notMerged(pr.number)
+		}
 	}
 	if sha == "" {
-		if h, pr, why, err := s.runPullRequest(r); err != nil {
-			return err
-		} else if why != "" {
-			check.notes = append(check.notes, why+", so the pull request is not checked")
-		} else if pr != nil && pr.state != prMerged {
-			return h.notMerged(pr.number)
+		switch {
+		case !publishes && why == "" && pr == nil:
+			return fmt.Errorf("no pull request for branch %s is merged; merge the run's work", r.Branch)
+		case !publishes:
+			return nil
 		}
 		fetch := ""
 		if strings.HasPrefix(ref, "refs/remotes/") {
@@ -303,6 +326,9 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 		}
 		return s.unlessShallow(check, fmt.Errorf("no commit on %s brought a mission of this run; "+
 			"merge the run's pull request%s", name, fetch))
+	}
+	if !publishes {
+		return nil
 	}
 	if commitVerifier == nil {
 		return errors.New("this build cannot verify provenance manifests")
@@ -328,23 +354,6 @@ func (s *Store) publishes(ref string) (bool, error) {
 		return false, fmt.Errorf("looking for provenance manifests on %s: %w", ref, gitFailure(err))
 	}
 	return len(out) > 0, nil
-}
-
-// askHostAboutMerge is the merge check where the history cannot name the
-// commit: the hosting service's answer, or with none the leader's evidence.
-func (s *Store) askHostAboutMerge(r *Run, check *stageCheck) error {
-	h, pr, why, err := s.runPullRequest(r)
-	switch {
-	case err != nil:
-		return err
-	case why != "":
-		check.notes = append(check.notes, why+", so the merge is not checked")
-	case pr == nil:
-		return fmt.Errorf("no pull request for branch %s is merged; merge the run's work", r.Branch)
-	case pr.state != prMerged:
-		return h.notMerged(pr.number)
-	}
-	return nil
 }
 
 // runPullRequest asks the hosting service for the pull request of the run's
