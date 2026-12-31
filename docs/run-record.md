@@ -64,7 +64,7 @@ missions it names. `ethos mission close` and the MCP
 | Stage | The close needs | It records |
 |-------|-----------------|------------|
 | `open` | A branch other than the default one checked out in the checkout that closes | `branch` |
-| `pr` | An open or merged pull request for the run's branch. One from a stranger's fork, or merged before the run started, does not count | `pull_request`, and the checked-out branch when only it has the pull request |
+| `pr` | An open or merged pull request for the run's branch. One from a stranger's fork, or merged before the run started, does not count | `pull_request`, and the checked-out branch when only it has the pull request. The close prints both |
 | `land` | A commit on the default branch that brought a mission of this run, carrying a verified provenance manifest | nothing |
 
 The default branch is `origin/HEAD`, else `origin/main`, `origin/master`,
@@ -79,17 +79,26 @@ The `pr` and `land` stages ask `gh` for a GitHub `origin` and `glab` for
 another remote host. Each call is bounded at 15 seconds. When there is no
 remote or CLI, or the CLI cannot answer, `pr` passes on the leader's evidence.
 
-`land` reads the default branch's first-parent history since the run started.
-It takes the commit that names a manifest listing a mission of the run, also
-when a merge commit brought it in. It asks the hosting service when it finds no
-such commit, or when the record has a pull request. An open one refuses the
-close. So does one merged into a branch other than the default one. When the
-recorded one merged elsewhere, only `--status escalated` ends the stage.
+`land` decides in this order:
+
+1. A recorded pull request that is open refuses the close.
+2. When the default branch's history holds the run's work, the manifest is
+   verified and the stage passes, whatever branch the pull request merged into.
+3. Otherwise the hosting service words the refusal: not merged, merged into
+   another branch, or merged without a manifest. A merge commit without one
+   cannot gain it, so only `--status escalated` ends the stage.
+
+The history is the default branch's first parents since the run started. It
+holds the run's work when a commit, or one a merge brought in, names a manifest
+listing a mission of this run. Mission IDs are counted per machine, so a listed
+mission counts only when its contract at that commit names the run. With no
+pull request to go by, `land` names the passed missions of the run that no such
+manifest lists.
 
 A default branch with no provenance manifest belongs to a repository that does
-not publish. `land` then does not check provenance. It still needs the merge:
-a commit that brought a mission of the run, or a merged pull request. With
-neither a commit nor a hosting answer, it passes and says so.
+not publish. `land` then asks only the hosting service, and refuses an unmerged
+pull request or one merged into another branch. With no hosting answer, it
+passes and says so.
 
 A shallow repository that does not show the merge passes with a note. A merged
 commit without a manifest cannot gain one. To end its `land` stage, close it
@@ -173,7 +182,8 @@ also shows the merge commit and pull request, read from the first-parent
 history of the default branch (`origin/HEAD`, else `origin/main`,
 `origin/master`, `main` or `master`). A commit counts when its message has a
 `Mission: <id>` line, or an `Ethos-Provenance:` line naming a manifest that
-lists the mission. A merge commit also counts what it merged. A commit that
+lists the mission. A commit whose contract for that mission names another run
+does not count. A merge commit also counts what it merged. A commit that
 changes only Ethos records under `.punt-labs/ethos/` (`missions/`,
 `missions.jsonl`, `provenance/`, `runs/`, `adrs/`) does not count. The newest counting commit
 wins. Only commits dated at or after the run's start are read, which needs git 2.37
