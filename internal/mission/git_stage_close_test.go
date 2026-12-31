@@ -288,8 +288,8 @@ func TestCloseLandStage(t *testing.T) {
 			require.NoError(f.t, os.WriteFile(filepath.Join(f.repo, ".git", "shallow"),
 				[]byte(f.git("rev-parse", "HEAD")+"\n"), 0o600))
 		}, warned: "this repository is shallow"},
-		"never publishes, landed": {setup: func(f *stageFixture) { f.commit("land\n\nMission: " + f.stage["open"]) },
-			warned: "provenance is not checked"},
+		"never publishes, a mission line": {setup: func(f *stageFixture) { f.commit("land\n\nMission: " + f.stage["open"]) },
+			warned: "the merge is not checked"},
 		"never publishes, no host": {setup: recordBranch, warned: "the merge is not checked"},
 		"never publishes, no branch": {setup: func(f *stageFixture) { f.answer(`[]`) },
 			warned: "no branch of its own"},
@@ -421,11 +421,12 @@ func TestCloseLandStageMergedElsewhere(t *testing.T) {
 		recorded           int
 		refusal, warned    string
 	}{
-		"no manifest":  {rows: row(`,"baseRefName":"develop"`), refusal: refused},
-		"no commit":    {rows: row(`,"baseRefName":"develop"`), publishes: true, refusal: refused},
-		"recorded":     {rows: row(`,"baseRefName":"develop"`), carried: true, recorded: 7, refusal: refused},
-		"into default": {rows: row(`,"baseRefName":"main"`)},
-		"no base":      {rows: row(""), warned: "pull request #7 names no base branch"},
+		"no manifest":   {rows: row(`,"baseRefName":"develop"`), refusal: refused},
+		"no commit":     {rows: row(`,"baseRefName":"develop"`), publishes: true, refusal: refused},
+		"recorded":      {rows: row(`,"baseRefName":"develop"`), recorded: 7, refusal: refused},
+		"arrived later": {rows: row(`,"baseRefName":"develop"`), publishes: true, carried: true, recorded: 7},
+		"into default":  {rows: row(`,"baseRefName":"main"`)},
+		"no base":       {rows: row(""), warned: "pull request #7 names no base branch"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newStageFixture(t)
@@ -438,7 +439,7 @@ func TestCloseLandStageMergedElsewhere(t *testing.T) {
 				f.commit("earlier")
 			}
 			if tc.carried {
-				f.commit("land\n\nMission: " + f.stage["open"])
+				f.publish("gs-1", "land", f.stage["open"])
 			}
 			r := f.run()
 			r.Branch, r.PullRequest = "feat/x", tc.recorded
@@ -513,4 +514,41 @@ func TestRunStatusSkipsAnotherRunsSameIDs(t *testing.T) {
 	require.Empty(t, f.s.addMerges(st))
 	assert.Empty(t, st.Stages[0].MergeCommit)
 	assert.Zero(t, st.Stages[0].PullRequest)
+}
+
+// A pull request merged without the ethos message cannot gain a manifest, and
+// merging it again is not the way out.
+func TestCloseLandStageMergedWithoutAManifest(t *testing.T) {
+	for name, tc := range map[string]struct {
+		host, url, rows string
+		refusal         string
+	}{
+		"gh": {host: "gh", url: "https://github.com/o/r.git", refusal: "names no manifest",
+			rows: `[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z","baseRefName":"main","mergeCommit":{"oid":"SHA"}}]`},
+		"gh, not fetched": {host: "gh", url: "https://github.com/o/r.git", refusal: "git fetch origin",
+			rows: `[{"number":7,"state":"MERGED","mergedAt":"2026-02-01T00:00:00Z","baseRefName":"main","mergeCommit":{"oid":"0123456789012345678901234567890123456789"}}]`},
+		"glab merge commit": {host: "glab", url: "git@gitlab.example.com:o/r.git", refusal: "names no manifest",
+			rows: `[{"iid":7,"state":"merged","merged_at":"2026-02-01T00:00:00Z","target_branch":"main","merge_commit_sha":"SHA"}]`},
+		"glab squash commit": {host: "glab", url: "git@gitlab.example.com:o/r.git", refusal: "names no manifest",
+			rows: `[{"iid":7,"state":"merged","merged_at":"2026-02-01T00:00:00Z","target_branch":"main","squash_commit_sha":"SHA"}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStageFixture(t)
+			f.publish("earlier-run", "earlier", "m-2000-01-01-001")
+			sha := f.commit("feat: change (#7)")
+			f.git("update-ref", "refs/remotes/origin/main", sha)
+			r := f.run()
+			r.Branch = "feat/x"
+			require.NoError(t, f.s.writeRun(r))
+			f.host(tc.host, tc.url, "echo '"+strings.ReplaceAll(tc.rows, "SHA", sha)+"'")
+			said, err := f.close("land")
+			require.ErrorContains(t, err, tc.refusal, said)
+			if tc.refusal == "git fetch origin" {
+				return
+			}
+			assert.ErrorContains(t, err, "--status escalated")
+			assert.NotContains(t, err.Error(), "then close again")
+			assert.NotContains(t, err.Error(), "git fetch")
+		})
+	}
 }

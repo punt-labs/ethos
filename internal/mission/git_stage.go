@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -282,9 +283,8 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 // checkLandStage wants a commit of the default branch that brought a mission
 // of the run, with a verified provenance manifest, and no recorded pull request
 // still open. A repository whose default branch holds no manifest does not
-// publish, and only its merge is asked for: of the history, else of the hosting
-// service. The land stage's own record cannot be in the commit and is not asked
-// for.
+// publish, and only the hosting service is asked for its merge. The land
+// stage's own record cannot be in the commit and is not asked for.
 func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if s.checkoutRoot == "" {
 		check.notes = append(check.notes, "not in a git repository, so the merge is not checked")
@@ -306,11 +306,14 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	if err != nil {
 		return err
 	}
-	sha, err := s.landedCommit(r, ref, check)
-	if err != nil {
-		return err
-	}
-	if !publishes {
+	// Without manifests the history cannot say which run a commit belongs to,
+	// so only the hosting service is asked.
+	sha := ""
+	if publishes {
+		if sha, err = s.landedCommit(r, ref, check); err != nil {
+			return err
+		}
+	} else {
 		check.notes = append(check.notes, name+" holds no provenance manifest, so provenance is not checked")
 	}
 	// The history may hold an earlier merge of the run, so a recorded pull
@@ -339,10 +342,17 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 		if pr != nil && pr.state != prMerged {
 			return h.notMerged(pr.number)
 		}
-		// Another pull request than the recorded one says nothing about where
-		// the run's commit went.
-		if pr != nil && (sha == "" || pr.number == r.PullRequest) {
-			if err := s.mergedIntoDefault(r, pr, check); err != nil {
+		// Work merged into another branch can reach the default one later, so
+		// the base counts only while the history does not hold the run's work.
+		if pr != nil && sha == "" {
+			// A merge already on the default branch without a manifest of the
+			// run is final: merging it again is not possible.
+			if publishes && s.onBranch(pr.mergeCommit, ref) {
+				return finalRefusal{fmt.Errorf("pull request #%d is merged and its merge commit %s is on %s, but it "+
+					"names no manifest of this run (a merged commit cannot gain one; to end the stage without it, "+
+					"close with --status escalated)", pr.number, pr.mergeCommit, name)}
+			}
+			if err := s.mergedIntoDefault(r, pr, publishes, check); err != nil {
 				return err
 			}
 		}
@@ -375,10 +385,21 @@ func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
 	return nil
 }
 
+var commitID = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
+// onBranch reports whether commit sha is here and part of ref.
+func (s *Store) onBranch(sha, ref string) bool {
+	if !commitID.MatchString(sha) {
+		return false
+	}
+	_, err := gitenv.Output(s.checkoutRoot, "git", "merge-base", "--is-ancestor", sha, ref)
+	return err == nil
+}
+
 // mergedIntoDefault refuses the merged pull request pr when it went into a
-// branch other than the default one. The recorded one stays the run's, so
-// closing again cannot lift its refusal.
-func (s *Store) mergedIntoDefault(r *Run, pr *pullRequest, check *stageCheck) error {
+// branch other than the default one. Where nothing is published, the recorded
+// one stays the run's answer, so closing again cannot lift its refusal.
+func (s *Store) mergedIntoDefault(r *Run, pr *pullRequest, publishes bool, check *stageCheck) error {
 	def := s.defaultBranchName()
 	switch {
 	case pr.base == "":
@@ -389,7 +410,7 @@ func (s *Store) mergedIntoDefault(r *Run, pr *pullRequest, check *stageCheck) er
 		return nil
 	}
 	elsewhere := fmt.Sprintf("pull request #%d merged into %s, not the default branch %s", pr.number, pr.base, def)
-	if pr.number == r.PullRequest {
+	if !publishes && pr.number == r.PullRequest {
 		return finalRefusal{fmt.Errorf("%s (to end the stage, close with --status escalated)", elsewhere)}
 	}
 	return fmt.Errorf("%s; merge the work into %s", elsewhere, def)
@@ -640,6 +661,8 @@ type pullRequest struct {
 	number int
 	state  string
 	base   string // the branch it merges into, "" when the answer has none
+
+	mergeCommit string // the commit the merge made, "" when the answer has none
 }
 
 // host is the hosting CLI of the repository. project is the path of the origin
@@ -718,7 +741,7 @@ func splitRemote(remote string) (hostname, path string) {
 // earlier one.
 func (h *host) pullRequests(branch string, since time.Time) ([]pullRequest, error) {
 	args := []string{"pr", "list", "--head", branch, "--state", "all", "--json",
-		"number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName"}
+		"number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName,mergeCommit"}
 	if h.name == "glab" {
 		args = []string{"mr", "list", "--source-branch", branch, "--all", "--output", "json"}
 	}
@@ -753,7 +776,10 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 		MergedAt string `json:"mergedAt"`
 		Fork     bool   `json:"isCrossRepository"`
 		Base     string `json:"baseRefName"`
-		Owner    struct {
+		Commit   struct {
+			OID string `json:"oid"`
+		} `json:"mergeCommit"`
+		Owner struct {
 			Login string `json:"login"`
 		} `json:"headRepositoryOwner"`
 		// glab, which answers with the fields of GitLab's REST API
@@ -763,6 +789,8 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 		TargetProject int    `json:"target_project_id"`
 		WebURL        string `json:"web_url"`
 		TargetBranch  string `json:"target_branch"`
+		MergeSHA      string `json:"merge_commit_sha"`
+		SquashSHA     string `json:"squash_commit_sha"`
 	}
 	if err := json.Unmarshal(out, &rows); err != nil {
 		return nil, fmt.Errorf("reading what %s answered: %w", name, err)
@@ -772,7 +800,8 @@ func (h *host) readPullRequests(out []byte, since time.Time) ([]pullRequest, err
 	}
 	prs := make([]pullRequest, 0, len(rows))
 	for _, r := range rows {
-		pr := pullRequest{number: max(r.Number, r.IID), base: cmp.Or(r.Base, r.TargetBranch)}
+		pr := pullRequest{number: max(r.Number, r.IID), base: cmp.Or(r.Base, r.TargetBranch),
+			mergeCommit: cmp.Or(r.Commit.OID, r.MergeSHA, r.SquashSHA)}
 		if pr.number <= 0 {
 			return nil, fmt.Errorf("%s answered a pull request with no number", name)
 		}

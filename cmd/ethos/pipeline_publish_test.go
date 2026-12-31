@@ -542,10 +542,10 @@ func TestGitStageLand_RepositoryThatDoesNotPublish(t *testing.T) {
 		submitResult(t, stages["land"])
 		return stages
 	}
-	t.Run("merge found", func(t *testing.T) {
+	t.Run("a mission line on main", func(t *testing.T) {
 		said := closePasses(t, land(t, true)["land"])
 		assert.Contains(t, said, "provenance is not checked")
-		assert.NotContains(t, said, "merge is not checked")
+		assert.Contains(t, said, "merge is not checked", "without manifests only the host is asked")
 	})
 	t.Run("no merge found and no host", func(t *testing.T) {
 		said := closePasses(t, land(t, false)["land"])
@@ -610,7 +610,7 @@ func TestGitStagePR_IgnoresOtherPullRequests(t *testing.T) {
 			if tc.cli == "gh" {
 				data, err := os.ReadFile(calls)
 				require.NoError(t, err)
-				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName")
+				assert.Contains(t, string(data), "--json number,state,mergedAt,isCrossRepository,headRepositoryOwner,baseRefName,mergeCommit")
 			}
 		})
 	}
