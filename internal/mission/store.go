@@ -74,6 +74,9 @@ type Store struct {
 	// persistenceCheck is a per-store fault seam for interruption tests. It is
 	// unset in production and configured before any concurrent use in tests.
 	persistenceCheck func(string) error
+	// beforeCloseLock is the same seam between a close's git stage check and
+	// its lock.
+	beforeCloseLock func()
 
 	// sessionID, when set alongside repoRoot, routes mission event
 	// appends to the DES-058 per-(mission, session) live log under
@@ -1275,6 +1278,9 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 	}
 	if err != nil {
 		return nil, fmt.Errorf("close: %w", err)
+	}
+	if s.beforeCloseLock != nil {
+		s.beforeCloseLock()
 	}
 	var satisfying *Result
 	var traceLine []byte

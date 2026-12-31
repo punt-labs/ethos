@@ -932,3 +932,48 @@ func TestPipelineStatus_KeepsTheRecordedPullRequest(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Regexp(t, `(?m)^pr\s.*#7\b`, stdout)
 }
+
+const namesOnlyPipeline = `name: named
+description: "stages with the checked names that are not git stages"
+stages:
+  - name: open
+    archetype: implement
+    write_set: ["{target}"]
+    success_criteria: ["checks pass"]
+    context: "implement {target}"
+`
+
+// A stage is checked for its type, not for its name alone.
+func TestGitStage_OnlyAGitStageIsChecked(t *testing.T) {
+	gitStageRepo(t)
+	seedPipelineYAML(t, os.Getenv("HOME"), "named", namesOnlyPipeline)
+	_, stderr, err := execRun(t, "pipeline", "start", "named", "--id", "named-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", "target=other.txt")
+	require.NoError(t, err, stderr)
+	id := readRunRecord(t, "named-1").Stages[0].Missions[0]
+	submitResult(t, id)
+	closePasses(t, id)
+}
+
+// A close that carries a verdict other than pass claims no work to check.
+func TestGitStage_AFailedVerdictIsNotChecked(t *testing.T) {
+	stages := gitStageRepo(t)
+	path := filepath.Join(t.TempDir(), "result.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("mission: "+stages["open"]+"\nround: 1\nauthor: bwk\n"+
+		"verdict: fail\nconfidence: 0.9\nfiles_changed: []\nevidence:\n  - name: check\n    status: fail\nprose: no\n"), 0o600))
+	_, stderr, err := execRun(t, "mission", "result", stages["open"], "--file", path)
+	require.NoError(t, err, stderr)
+	closePasses(t, stages["open"])
+}
+
+// Closing an ended mission is refused for that, not for its stage.
+func TestGitStage_AnEndedMissionIsNotCheckedAgain(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "switch", "-c", "feat/x")
+	closePasses(t, stages["open"])
+	gitOut(t, "switch", "main")
+	_, _, err := closeMission(t, stages["open"])
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already in terminal state")
+}

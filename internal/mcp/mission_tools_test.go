@@ -19,6 +19,8 @@ import (
 	"github.com/punt-labs/ethos/v4/internal/team"
 	"github.com/punt-labs/ethos/v4/internal/testhelpers"
 
+	mcplib "github.com/mark3labs/mcp-go/mcp"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -2845,4 +2847,50 @@ func TestHandleMission_Log_WarningsNoRawControlBytes(t *testing.T) {
 			b < 0x20 || (b >= 0x7f && b <= 0x9f),
 			"MCP log payload must not carry raw control byte 0x%02x at offset %d", b, i)
 	}
+}
+
+// Close through MCP runs the same git stage check as the command line.
+func TestHandleMission_CloseAGitStage(t *testing.T) {
+	h := testHandlerWithMissions(t)
+	repo := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := testhelpers.GitCommand(append([]string{"-C", repo}, args...)...)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "git %v: %s", args, out)
+	}
+	git("init", "-q", "-b", "main")
+	git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "--allow-empty", "-m", "base")
+	h.missionStore.WithCheckoutRoot(repo)
+
+	created, err := h.handleMission(context.Background(), callTool(map[string]interface{}{
+		"method":   "create",
+		"contract": validContractYAML + "type: git\npipeline: gs-1\n",
+	}))
+	require.NoError(t, err)
+	require.False(t, created.IsError, resultText(t, created))
+	ids, err := h.missionStore.List()
+	require.NoError(t, err)
+	require.Len(t, ids, 1)
+	runs := filepath.Join(h.missionStore.Root(), "runs")
+	require.NoError(t, os.MkdirAll(runs, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(runs, "gs-1.yaml"), []byte("run: gs-1\npipeline: gs\n"+
+		"template_hash: h\ncreated_at: 2026-01-01T00:00:00Z\nleader: claude\nstages:\n"+
+		"  - name: open\n    missions: ["+ids[0]+"]\n"), 0o600))
+	submitResultForMCP(t, h, ids[0])
+
+	closeStage := func() *mcplib.CallToolResult {
+		res, err := h.handleMission(context.Background(), callTool(map[string]interface{}{
+			"method": "close", "mission_id": ids[0],
+		}))
+		require.NoError(t, err)
+		return res
+	}
+	refused := closeStage()
+	require.True(t, refused.IsError)
+	assert.Contains(t, resultText(t, refused), "main, the default branch")
+	git("switch", "-q", "-c", "feat/x")
+	passed := closeStage()
+	require.False(t, passed.IsError, resultText(t, passed))
+	assert.Contains(t, resultText(t, passed), "recorded branch feat/x")
 }
