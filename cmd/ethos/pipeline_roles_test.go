@@ -5,7 +5,10 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,4 +49,29 @@ func TestCLI_PipelineRoles(t *testing.T) {
 	require.Equal(t, 0, code, "show: %s", stderr)
 	assert.Contains(t, stdout, "worker_role: builder (test-agent)")
 	assert.Contains(t, stdout, "evaluator_role: checker (djb)")
+}
+
+// Every built-in template starts in a fresh repository with the foundation
+// bundle and no worker or evaluator flags: the bundle's team fills each role,
+// and every stage passes the start checks.
+func TestCLI_PipelineRolesFoundationBundle(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	_, stderr, code := runCLI(t, se, "seed")
+	require.Equal(t, 0, code, "seed: %s", stderr)
+	require.NoError(t, os.WriteFile(filepath.Join(se.repo, ".punt-labs", "ethos.yaml"),
+		[]byte("active_bundle: foundation\n"), 0o600))
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "show", "build")
+	require.Equal(t, 0, code, "show: %s", stderr)
+	assert.Contains(t, stdout, "worker_role: implementer (foundation-implementer)")
+
+	templates, err := sidecar.Pipelines.ReadDir("pipelines")
+	require.NoError(t, err)
+	require.Len(t, templates, 12)
+	for _, f := range templates {
+		name := strings.TrimSuffix(f.Name(), ".yaml")
+		_, stderr, code := runCLI(t, se, "pipeline", "start", name, "--leader", "foundation-coo",
+			"--ticket", "PL-1", "--var", "feature=f", "--var", "target=a.md", "--dry-run")
+		assert.Equal(t, 0, code, "%s: %s", name, stderr)
+	}
 }
