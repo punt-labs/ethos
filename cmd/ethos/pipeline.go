@@ -289,9 +289,13 @@ func printPipelines(pipelines []*mission.Pipeline) error {
 
 // teamBinding is the team that fills the roles of a template here.
 func teamBinding(is identity.IdentityStore) mission.TeamBinding {
+	r := currentRoots()
+	if r.ConfigErr != nil {
+		return mission.TeamBinding{Missing: fmt.Sprintf("the repository config cannot be read: %v", r.ConfigErr)}
+	}
 	var configTeam, bundleName string
-	if cfg := currentRoots().Config; cfg != nil {
-		configTeam = cfg.Team
+	if r.Config != nil {
+		configTeam = r.Config.Team
 	}
 	if b := activeBundle(); b != nil && b.Source != bundle.SourceLegacy {
 		bundleName = b.Name
