@@ -54,7 +54,7 @@ that replaces it, directly or through a chain (`mission dispatch
 
 | Stage state | When |
 |-------------|------|
-| `unknown` | One of its missions cannot be read, or none passed and one is not in this copy |
+| `unknown` | A file that `status` reads for it is damaged, or none passed and one of its missions is not in this copy |
 | `passed` | One of its missions closed with a pass |
 | `open` | None passed and one is open |
 | `abandoned` | None passed or is open, and the newest was abandoned |
@@ -62,11 +62,28 @@ that replaces it, directly or through a chain (`mission dispatch
 
 | Run state | When |
 |-----------|------|
-| `unknown` | A stage is unknown, or the results file of a mission outside the stages cannot be read |
+| `unknown` | A stage is unknown, or a results file that `status` reads for a mission outside the stages is damaged |
 | `open` | A stage is open, or every stage passed and a mission outside the stages is open |
 | `failed` | No stage is unknown or open, and a stage failed |
 | `abandoned` | No stage is unknown, open or failed, and a stage was abandoned |
 | `passed` | Every stage passed and no mission outside the stages is open |
+
+`status` does not read every file, and a file it does not read changes no
+state. It reads:
+
+- the contract of each mission the record names. Damaged, its stage is
+  `unknown`.
+- the contract of each other mission. Damaged, `status` cannot tell which run
+  or stage it belongs to. The stages keep their states, and `problems` names
+  the mission.
+- in a stage, the results file of each mission closed with status `closed`,
+  and of the mission that decides a `passed`, `failed` or `abandoned` stage.
+- outside the stages, the results file of each mission that is `closed` or
+  `failed`.
+
+So a mission closed with `--status failed` and then replaced by one that
+passed has its results file left unread. The stage is `passed` even if that
+file is damaged.
 
 A run with a failed stage and an open one is `open`. The newest mission is
 the one created last; missions created at the same instant are ordered by ID.
@@ -117,7 +134,7 @@ shown. A `-` means the history does not say.
 `ethos mission publish <mission>...` copies the record of each published
 mission's run with it, stages it and lists it in the manifest. It names each
 run that has no record, in text and in JSON (`runs_without_record`). It also
-names the missions of those runs that neither the publication nor its base
+names the missions of those runs that neither the publication nor `HEAD`
 holds, replacements included (`missions_not_carried`).
 `provenance verify` refuses a commit that holds the record of a listed
 mission's run when the manifest does not list it.

@@ -960,9 +960,15 @@ others \cap unreadable = \emptyset \land \lnot (stagesState = rnPassed \land
   runState = stagesState
 \end{schema}
 
-\field{unreadable} are the missions with a contract or results file that
-cannot be read. Such a record is repaired, not stepped over, so it outranks a
-pass. A run is unknown when a stage is, or when a mission outside the stages
+\field{unreadable} are the missions with a damaged file that the status
+reads. A damaged record that is read is repaired, not stepped over, so it
+outranks a pass. The status reads the contract of every mission; a damaged one
+that the run record does not name is in no chain, because what it replaces
+cannot be read. In a chain it reads the results file of each mission closed
+with status closed, and of the mission that decides an ended stage. Among
+\field{others} it reads the results file of each mission that is closed or
+failed. No other results file is read, so damage to it changes no state: a
+mission closed as failed and replaced by one that passed is one such. A run is unknown when a stage is, or when a mission outside the stages
 is unreadable. It is not passed while a mission outside
 the stages is open; once ended, such a mission changes nothing. A replacement
 that this copy does not hold cannot be told from one that was never made, so
