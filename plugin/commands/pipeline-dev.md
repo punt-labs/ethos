@@ -5,7 +5,7 @@ allowed-tools: ["mcp__plugin_ethos-dev_self__pipeline", "mcp__plugin_ethos-dev_s
 ---
 <!-- markdownlint-disable MD041 -->
 
-Start work from a pipeline template via `mcp__plugin_ethos-dev_self__pipeline`. A template is a list of stages; starting one creates one mission (a tracked task contract) per stage.
+Start work from a pipeline template via `mcp__plugin_ethos-dev_self__pipeline`. A template is a list of stages; each stage gets one mission (a tracked task contract): start creates the first, and next creates each later one when its stage is ready.
 
 ## Usage
 

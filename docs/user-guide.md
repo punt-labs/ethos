@@ -96,8 +96,8 @@ Details: [Enable / Disable](enable-disable.md).
 ## Start Work From a Pipeline
 
 A pipeline is a template of stages, such as implement, review, demo and merge.
-The README calls a stage a step. Starting a pipeline creates one mission per
-stage. Each mission records the run's ID and the mission it depends on.
+The README calls a stage a step. Starting a pipeline creates the first stage's
+mission; each later one is created when its stage is ready. Each mission records the run's ID and the mission it depends on.
 
 Ethos refuses a result or a close on a mission while a mission it depends on
 has not passed. In the built-in pipelines, each later mission also tells its

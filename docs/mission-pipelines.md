@@ -136,9 +136,11 @@ ethos pipeline start feature --var feature=walk-diff \
   --leader claude --evaluator djb
 ```
 
-This creates one mission per stage, expanding `{feature}` to
-`walk-diff`. The missions share a `pipeline` field and carry
-`depends_on` edges matching the `inputs_from` declarations.
+This creates the first stage's mission, expanding `{feature}` to
+`walk-diff`, and records a plan for each later stage. `ethos pipeline
+next <run>` creates a later mission once the stage it waits on has
+passed. The missions share a `pipeline` field and carry `depends_on`
+edges matching the `inputs_from` declarations.
 
 ## Pipeline Templates
 
@@ -231,12 +233,14 @@ ethos pipeline start design \
   --leader claude --worker bwk --evaluator djb
 ```
 
-This reads `design.yaml`, expands templates, and creates one mission
-per stage. The pipeline identifier is generated from the pipeline
+This reads `design.yaml`, expands templates, creates the first stage's
+mission and records a plan for the others, which `ethos pipeline next`
+creates one at a time. The pipeline identifier is generated from the pipeline
 name, the date and six hex digits: `design-2026-04-12-a3f901`. Each
 mission carries this value in its `pipeline` field.
 
-Stage ordering maps to `depends_on`:
+Stage ordering maps to `depends_on`, shown here once every mission
+exists:
 
 ```text
 design   -> (no dependency)

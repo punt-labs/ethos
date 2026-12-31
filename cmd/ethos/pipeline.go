@@ -150,13 +150,16 @@ var pipelineStartCmd = &cobra.Command{
 	Short: "Generate mission contracts from a pipeline template",
 	Long: `Generate mission contracts from a pipeline template.
 
-Creates one mission per stage, expanding {key} template variables
-in write_set, context, and success_criteria. Each mission carries
-the pipeline ID and depends_on wiring from inputs_from declarations.
+Starts a run: expands {key} template variables in write_set, context
+and success_criteria, creates the first stage's mission and records a
+plan for each later stage. "ethos pipeline next <run>" creates a later
+mission once the stage it waits on has passed. Each mission carries the
+pipeline ID and depends_on wiring from inputs_from declarations.
 
 Every stage is checked before any mission is created: contract
 validation, evaluator resolution, and write_set overlap with the
-missions already open. A failure creates nothing and names the stage.
+missions already open. A failure creates nothing and names the stage,
+except that a later stage's overlap is only a warning.
 Use --dry-run to run the same checks and preview contracts without
 creating them. It prints a table with each stage's worker, evaluator and
 dependencies, then the context every stage shares, then each stage's

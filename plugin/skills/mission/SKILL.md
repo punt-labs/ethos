@@ -1,6 +1,6 @@
 ---
 name: mission
-description: Start delegated work from an ethos pipeline (one mission per stage), or scaffold a single mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into typed, enforced missions — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
+description: Start delegated work from an ethos pipeline (one mission per stage, made when the stage is ready), or scaffold a single mission contract, register it in the ethos store, and spawn the worker. Use when turning a delegation conversation about who does what into typed, enforced missions — admitting the write set, freezing the evaluator, bounding rounds, and logging every transition.
 ---
 
 # Mission
