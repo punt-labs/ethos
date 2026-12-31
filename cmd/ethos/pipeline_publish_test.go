@@ -198,3 +198,71 @@ func TestPipelinePublish_NothingEnded(t *testing.T) {
 	require.Error(t, err, stderr)
 	assert.Contains(t, err.Error(), "no ended mission")
 }
+
+// closeIsRefused closes the mission, wants a refusal that says each of want,
+// and wants the mission left open.
+func closeIsRefused(t *testing.T, id string, want ...string) {
+	t.Helper()
+	_, _, err := closeMission(t, id)
+	require.Error(t, err)
+	for _, w := range want {
+		assert.Contains(t, err.Error(), w)
+	}
+	assert.Equal(t, mission.StatusOpen, missionStatus(t, id))
+}
+
+func closePasses(t *testing.T, id string) string {
+	t.Helper()
+	_, stderr, err := closeMission(t, id)
+	require.NoError(t, err, stderr)
+	assert.Equal(t, mission.StatusClosed, missionStatus(t, id))
+	return stderr
+}
+
+func TestGitStageOpen_RefusesTheDefaultBranchAndADetachedHead(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	closeIsRefused(t, stages["open"], "main, the default branch", "git switch -c <branch>")
+	gitOut(t, "switch", "--detach")
+	closeIsRefused(t, stages["open"], "no branch is checked out", "git switch -c <branch>")
+}
+
+func TestGitStageOpen_RecordsTheBranch(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	gitOut(t, "switch", "-c", "feat/x")
+	closePasses(t, stages["open"])
+	assert.Equal(t, "feat/x", readRunRecord(t, "gs-1").Branch)
+}
+
+func TestGitStageOpen_InALinkedWorktreeAndAShallowRepository(t *testing.T) {
+	stages := gitStageRepo(t)
+	submitResult(t, stages["open"])
+	main, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(".git", "shallow"), []byte(gitOut(t, "rev-parse", "HEAD")+"\n"), 0o600))
+	require.Equal(t, "true", gitOut(t, "rev-parse", "--is-shallow-repository"))
+	linked := filepath.Join(t.TempDir(), "linked")
+	gitOut(t, "worktree", "add", "-b", "feat/linked", linked)
+	t.Chdir(linked)
+	closePasses(t, stages["open"])
+	t.Chdir(main)
+	assert.Equal(t, "feat/linked", readRunRecord(t, "gs-1").Branch)
+}
+
+// Only a pass on a git stage of a run with a record is checked.
+func TestGitStageOpen_OtherClosesAreNotChecked(t *testing.T) {
+	t.Run("failed", func(t *testing.T) {
+		stages := gitStageRepo(t)
+		submitResult(t, stages["open"])
+		_, stderr, err := closeMission(t, stages["open"], "--status", "failed")
+		require.NoError(t, err, stderr)
+		assert.Equal(t, mission.StatusFailed, missionStatus(t, stages["open"]))
+	})
+	t.Run("no run record", func(t *testing.T) {
+		stages := gitStageRepo(t)
+		submitResult(t, stages["open"])
+		require.NoError(t, os.Remove(filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")))
+		closePasses(t, stages["open"])
+	})
+}

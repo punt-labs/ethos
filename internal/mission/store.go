@@ -1265,10 +1265,15 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 	if _, err := NewPathRedactor(s.repoRoot); err != nil {
 		return nil, fmt.Errorf("close: building path redactor: %w", err)
 	}
+	// A git stage is checked before the lock: the check may ask a remote.
+	check, err := s.checkGitStage(missionID, status)
+	if err != nil {
+		return nil, fmt.Errorf("close: %w", err)
+	}
 	var satisfying *Result
 	var traceLine []byte
 	var traceSay Announcement
-	err := s.withLockWithOutcome(missionID, out, func() error {
+	err = s.withLockWithOutcome(missionID, out, func() error {
 		dest, err := s.contractPath(missionID)
 		if err != nil {
 			return err
@@ -1309,6 +1314,15 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		if err != nil {
 			return err
 		}
+		if check == nil && status == StatusClosed && gated.Verdict == VerdictPass {
+			r, stage, err := s.gitStage(c)
+			if err != nil {
+				return fmt.Errorf("close: %w", err)
+			}
+			if r != nil && stage != "" {
+				return fmt.Errorf("close: mission %q changed while its %s stage was checked; close it again", missionID, stage)
+			}
+		}
 		now := time.Now().UTC().Format(time.RFC3339)
 		c.Status = status
 		c.ClosedAt = now
@@ -1321,6 +1335,12 @@ func (s *Store) close(missionID, status string, out *MutationOutcome) (*Result, 
 		// than leaving a closed mission with no index line.
 		if traceLine, traceSay, err = s.prepareTraceSummary(c, gated); err != nil {
 			return fmt.Errorf("close: %w", err)
+		}
+		// The run record first: a failure here leaves the mission open.
+		if check != nil {
+			if err := s.recordStage(check, out); err != nil {
+				return fmt.Errorf("close: recording on the run: %w", err)
+			}
 		}
 		var writeOutcome MutationOutcome
 		sayContract, wErr := s.writeContractNoteWithOutcome(c, &writeOutcome)
