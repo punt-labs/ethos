@@ -80,8 +80,7 @@ func TestStore_DependsOn(t *testing.T) {
 	}
 	// dispatchHint is the command a refusal gives for replacing id.
 	dispatchHint := func(id string) string {
-		return `dispatch a replacement: mission dispatch with pipeline "run-1" and replaces "` + id +
-			`" (CLI: ethos mission dispatch --pipeline run-1 --replaces ` + id + `)`
+		return ", or on the command line:\nethos mission dispatch --pipeline run-1 --replaces " + id + " --type "
 	}
 
 	// Each case builds the dependency of the late stage on dep. want lists
@@ -206,7 +205,8 @@ func TestStore_DependsOn(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 			require.NoError(t, os.WriteFile(path, []byte("not: [a contract"), 0o600))
-		}, []string{dispatchHint(dep), "could not be read and were not searched: " + never}},
+		}, []string{`and replaces "` + dep + `"; these mission files could not be read and were not searched: ` + never +
+			dispatchHint(dep)}},
 		{"unreadable file beside a passed replacement", func(t *testing.T, s *Store) {
 			failed(t, s)
 			finish(t, s, runMission(t, s, next, "run-1", dep), VerdictPass, StatusClosed)

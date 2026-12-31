@@ -278,13 +278,14 @@ A stage that does not close with a pass halts the pipeline at that stage:
 no later stage that depends on it can take a result or close. The one
 recovery is a replacement. End the stage, then dispatch a mission with the
 run's `pipeline`, the same `depends_on` and `replaces` set to the ended
-stage.
+stage. `pipeline next` and the refusal of a dependent mission print that
+command in full.
 
 ```bash
 ethos mission close <stage-id> --status failed   # or: mission abandon <stage-id> --reason <text>
 ethos mission dispatch --pipeline <pipeline-id> --replaces <stage-id> \
-  --depends-on <predecessor-id> --worker <h> --evaluator <h> \
-  --write-set <paths> --criteria <text>
+  --type <type> --depends-on <predecessor-id> --worker <h> --evaluator <h> \
+  --write-set <paths> --criteria <text> --context <text>
 ```
 
 `mission show` of the ended stage prints `Replaced by:` with each

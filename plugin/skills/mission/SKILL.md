@@ -84,7 +84,9 @@ values. To redo a stage whose mission ended without a pass, or to change one
 already created, abandon it and create a
 replacement with the run's `pipeline` id, the same `depends_on`, and
 `replaces` set to the abandoned mission (`mission` dispatch takes all
-three). Without `replaces` the later stages stay blocked.
+three). `pipeline` next, or `ethos pipeline next`, gives that command in
+full for a failed or abandoned stage. Without `replaces` the later stages stay
+blocked.
 
 ## Step 1 — Resolve the worker
 

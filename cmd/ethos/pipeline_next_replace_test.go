@@ -19,22 +19,29 @@ func abandonAndRunPrinted(t *testing.T, run, stage string) (old, replacement *mi
 	require.NoError(t, err, stderr)
 	_, _, err = execRun(t, "pipeline", "next", run)
 	require.Error(t, err)
-	_, command, found := strings.Cut(err.Error(), "\nethos ")
-	require.True(t, found, "no command on a line of its own in %q", err)
+	return old, runPrinted(t, run, old, err)
+}
+
+// runPrinted runs the replacement command that refusal prints for old, as a
+// shell reads it, and returns the replacement.
+func runPrinted(t *testing.T, run string, old *mission.Contract, refusal error) *mission.Contract {
+	t.Helper()
+	_, command, found := strings.Cut(refusal.Error(), "\nethos ")
+	require.True(t, found, "no command on a line of its own in %q", refusal)
 
 	out, err := exec.Command("sh", "-c", `printf '%s\0' `+command).Output()
 	require.NoError(t, err, command)
 	resetPipelineFlags(t)
-	_, stderr, err = execRun(t, strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")...)
+	_, stderr, err := execRun(t, strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")...)
 	require.NoError(t, err, "%s\n%s", command, stderr)
 
 	ids, _, err := mission.RunMissionIDs(mustGetwd(t), run)
 	require.NoError(t, err)
-	replacement, err = missionStore().Load(ids[len(ids)-1])
+	replacement, err := missionStore().Load(ids[len(ids)-1])
 	require.NoError(t, err)
 	require.NotEqual(t, old.MissionID, replacement.MissionID)
 	assert.Equal(t, old.MissionID, replacement.Replaces)
-	return old, replacement
+	return replacement
 }
 
 func assertSameTerms(t *testing.T, old, replacement *mission.Contract) {
@@ -83,6 +90,26 @@ func TestPipelineNext_PrintedReplacementRuns(t *testing.T) {
 			assert.Equal(t, tt.want(old), replacement.Context)
 		})
 	}
+}
+
+// The refusal of a mission whose dependency failed prints the same command.
+func TestMissionClose_PrintedReplacementOfAFailedDependencyRuns(t *testing.T) {
+	runStart(t)
+	old := loadStage(t, "q-1", "implement")
+	_, stderr, err := execRun(t, "mission", "dispatch", "--pipeline", "q-1", "--depends-on", old.MissionID,
+		"--worker", "bwk", "--evaluator", "djb", "--write-set", "late.md", "--criteria", "done")
+	require.NoError(t, err, stderr)
+	ids, _, err := mission.RunMissionIDs(mustGetwd(t), "q-1")
+	require.NoError(t, err)
+	late := ids[len(ids)-1]
+	_, stderr, err = execRun(t, "mission", "abandon", old.MissionID, "--reason", "wrong scope")
+	require.NoError(t, err, stderr)
+
+	_, _, err = execRun(t, "mission", "close", late)
+	require.Error(t, err)
+	resetPipelineFlags(t)
+	replacement := runPrinted(t, "q-1", old, err)
+	assertSameTerms(t, old, replacement)
 }
 
 // A git stage claims no files, and its replacement command must still run.

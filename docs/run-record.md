@@ -64,8 +64,10 @@ call that stops in between is finished by the next one, under the same ID. It
 refuses when that ID now belongs to another run.
 
 With nothing ready, `next` names the open mission, or says which stage blocks
-the run and how to replace its mission. A replacement joins the run with
-`ethos mission dispatch --pipeline <run> --replaces <mission>`.
+the run and prints the whole `ethos mission dispatch` command that replaces its
+mission, on the same terms. The refusal of a mission whose dependency ended
+without a pass prints the same command. A context over 300 characters is not
+repeated; the new context points at the old mission.
 
 ## Git stages
 
@@ -139,8 +141,8 @@ commit, and the check does not ask for it.
 `status` reads the missions each time. Nothing stores a state.
 
 A stage's missions are the one in the record and every mission of the run
-that replaces it, directly or through a chain (`mission dispatch
---pipeline <run> --replaces <mission>`).
+that replaces it, directly or through a chain (a `mission dispatch` with the
+run's `--pipeline` and `--replaces`).
 
 | Stage state | When |
 |-------------|------|
