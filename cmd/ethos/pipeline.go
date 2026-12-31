@@ -293,6 +293,9 @@ func teamBinding(is identity.IdentityStore) mission.TeamBinding {
 	if r.ConfigErr != nil {
 		return mission.TeamBinding{Missing: fmt.Sprintf("the repository config cannot be read: %v", r.ConfigErr)}
 	}
+	if storeRootForStores() == "" {
+		return mission.TeamBinding{Missing: mission.NoRepository}
+	}
 	var configTeam, bundleName string
 	if r.Config != nil {
 		configTeam = r.Config.Team
@@ -491,10 +494,7 @@ func runPipelineShow(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline show: %w", err)
 	}
-	var binding mission.TeamBinding
-	if storeRootForStores() != "" {
-		binding = teamBinding(identityStore())
-	}
+	binding := teamBinding(identityStore())
 	shown := mission.Show(p, binding)
 	if jsonOutput {
 		printJSON(shown)

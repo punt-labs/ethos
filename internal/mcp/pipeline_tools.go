@@ -129,9 +129,14 @@ func (h *Handler) pipelineStores() (*mission.PipelineStore, *mission.ArchetypeSt
 			bundleName = active.Name
 		}
 	}
-	var binding mission.TeamBinding
-	if h.missionStore.RepoRoot() != "" {
+	// The handler has no repository outside one, and when the one it is in
+	// cannot be used: storeErr then says why.
+	binding := mission.TeamBinding{Missing: mission.NoRepository}
+	switch {
+	case h.missionStore.RepoRoot() != "":
 		binding = mission.BindTeam(configTeam, bundleName, h.teams)
+	case h.storeErr != nil:
+		binding.Missing = fmt.Sprintf("the repository cannot be used: %v", h.storeErr)
 	}
 	return mission.NewPipelineStoreWithBundle(repoEthos, bundleRoot, global),
 		mission.NewArchetypeStoreWithBundle(repoEthos, bundleRoot, global), binding, nil

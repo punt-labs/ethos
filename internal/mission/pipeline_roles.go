@@ -16,6 +16,10 @@ type TeamBinding struct {
 	Missing string
 }
 
+// NoRepository is TeamBinding.Missing where there is no repository to read a
+// team from.
+const NoRepository = "this is not in a repository, so no team is set"
+
 // BindTeam loads the team that fills roles: the one named by team: in
 // .punt-labs/ethos.yaml, else the one named like the active bundle. Either
 // name may be empty. A team that cannot be loaded is not an error here: it

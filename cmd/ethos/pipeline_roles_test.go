@@ -81,3 +81,20 @@ func TestCLI_PipelineRolesFoundationBundle(t *testing.T) {
 		assert.Equal(t, 0, code, "%s: %s", name, stderr)
 	}
 }
+
+func TestCLI_PipelineRolesOutsideARepository(t *testing.T) {
+	se := pipelineRolesEnv(t)
+	global := filepath.Join(se.home, ".punt-labs", "ethos", "pipelines")
+	require.NoError(t, os.MkdirAll(global, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(global, "roled.yaml"), []byte("name: roled\nstages:\n  - name: only\n"+
+		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"), 0o600))
+	se.repo = t.TempDir()
+
+	stdout, stderr, code := runCLI(t, se, "pipeline", "show", "roled")
+	require.Equal(t, 0, code, "show: %s", stderr)
+	assert.Contains(t, stdout, "(this is not in a repository, so no team is set)")
+
+	_, stderr, code = runCLI(t, se, "pipeline", "start", "roled", "--leader", "claude", "--evaluator", "djb", "--dry-run")
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, `for role "builder": this is not in a repository`)
+}

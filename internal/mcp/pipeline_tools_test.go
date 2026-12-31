@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -833,4 +834,26 @@ func TestPipelineTool_Roles(t *testing.T) {
 	text, isErr = callVia(t, c, "pipeline", args)
 	require.False(t, isErr, text)
 	assert.Contains(t, text, `"worker": "bwk"`)
+}
+
+// With no repository to read a team from, show and a refused start say why.
+func TestPipelineTool_RolesSayWhyThereIsNoTeam(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"roled.yaml": "name: roled\nstages:\n  - name: only\n" +
+		"    archetype: implement\n    worker_role: builder\n    write_set: [a.go]\n    success_criteria: [ok]\n"})
+	args := startArgs(map[string]any{"name": "roled", "dry_run": true})
+	delete(args, "vars")
+	delete(args, "worker")
+
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, `"team_missing": "this is not in a repository`)
+	text, isErr = callVia(t, c, "pipeline", args)
+	require.True(t, isErr, text)
+	assert.Contains(t, text, `for role "builder": this is not in a repository`)
+
+	// A damaged repository config leaves the handler with no repository.
+	h.storeErr = errors.New("parsing repo config: line 1")
+	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "roled"})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, "parsing repo config: line 1")
 }
