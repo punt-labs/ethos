@@ -249,11 +249,21 @@ func TestCheckPolicyDoesNotChangeGeneratedBytes(t *testing.T) {
 	require.Equal(t, before, buildAgentFile(id, r, nil, nil, nil))
 }
 
+func goHome(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	config, err := os.UserConfigDir()
+	require.NoError(t, err)
+	writeFile(t, filepath.Join(config, "go", "telemetry", "mode"), "off")
+}
+
 func TestConfiguredEditRealTDD(t *testing.T) {
 	goBin, err := exec.LookPath("go")
 	require.NoError(t, err)
 	root, _ := postEditFixture(t)
-	t.Setenv("HOME", t.TempDir())
+	goHome(t)
 	writeFile(t, filepath.Join(root, "go.mod"), "module example.com/tdd\n\ngo 1.25\n")
 	writeFile(t, filepath.Join(root, "file.go"), "package tdd\n")
 	writeFile(t, filepath.Join(root, "file_test.go"), "package tdd\nimport \"testing\"\nfunc TestRed(t *testing.T) { t.Fatal(\"TDD_RED\") }\n")

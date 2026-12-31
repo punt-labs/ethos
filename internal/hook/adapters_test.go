@@ -39,10 +39,13 @@ func TestGoAdapterCacheEnvironment(t *testing.T) {
 	want, err := exec.Command(goBin, "env", "GOCACHE", "GOMODCACHE").Output()
 	require.NoError(t, err)
 	goAdapterTool(t)
-	t.Setenv("HOME", t.TempDir())
+	goHome(t)
 	got, err := exec.Command(goBin, "env", "GOCACHE", "GOMODCACHE").Output()
 	require.NoError(t, err)
 	require.Equal(t, string(want), string(got))
+	config, err := os.UserConfigDir()
+	require.NoError(t, err)
+	require.NoDirExists(t, filepath.Join(config, "go", "telemetry", "local"), "go writes here after the test ends, and removing the directory then fails")
 }
 
 func TestGoAdapterNestedCwd(t *testing.T) {
@@ -51,7 +54,7 @@ func TestGoAdapterNestedCwd(t *testing.T) {
 		for _, stage := range []string{"edit", "commit", "handoff"} {
 			t.Run(cwd+"/"+stage, func(t *testing.T) {
 				root, bin := postEditFixture(t)
-				t.Setenv("HOME", t.TempDir())
+				goHome(t)
 				postEditTool(t, bin, "go", fmt.Sprintf("exec %q \"$@\"\n", goBin))
 				writeFile(t, filepath.Join(root, "nested", "go.mod"), "module example.com/nested\n\ngo 1.26\n")
 				writeFile(t, filepath.Join(root, "nested", "edited.go"), "package nested\n")
@@ -70,7 +73,7 @@ func TestGoAdapterNestedPostEdit(t *testing.T) {
 	for _, cwd := range []string{"package_dir", "file_dir"} {
 		t.Run(cwd, func(t *testing.T) {
 			root, bin := postEditFixture(t)
-			t.Setenv("HOME", t.TempDir())
+			goHome(t)
 			postEditTool(t, bin, "go", fmt.Sprintf("exec %q \"$@\"\n", goBin))
 			file := filepath.Join(root, "nested", "edited.go")
 			writeFile(t, filepath.Join(root, "nested", "go.mod"), "module example.com/nested\n\ngo 1.26\n")
