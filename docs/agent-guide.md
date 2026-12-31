@@ -1366,10 +1366,12 @@ that a stored mission already carries is refused, so a second run cannot
 take the first run's write-set exemption. `--dry-run` runs the same checks
 and previews the contracts without creating them: a table with each stage's
 worker, evaluator and dependencies, then each stage's ticket, time box,
-write set, success criteria and context. With `--json`, a dry run and a real
+write set, success criteria and context. The context every stage shares is
+printed once, under the table. With `--json`, a dry run and a real
 start give each mission `stage`, `id`, `type`, `depends_on`, `worker`,
 `evaluator`, `write_set`, `success_criteria`, `context`, `ticket` and
-`budget_minutes`. After the checks pass,
+`budget_minutes`, as the stored contract has them: each mission's whole
+context, redacted. After the checks pass,
 only a mission another process stores in the meantime, or an I/O failure,
 can leave earlier stages stored; abandon those before retrying.
 

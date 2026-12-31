@@ -110,7 +110,8 @@ Call mcp__plugin_ethos_self__pipeline with:
 The result's `missions` has one entry per stage with `stage`, `id`, `type`,
 `depends_on`, `worker`, `evaluator`, `write_set`, `success_criteria`,
 `context`, `ticket` and `budget_minutes`; an unset value is empty or `0`. A
-dry run and a real start return the same fields.
+dry run and a real start return the same fields, with the values as the
+contract stores them, redacted.
 
 `write_set` and `extract_into` elements are split on commas and whitespace; a
 split is named in the result's `warnings`. `dry_run` must be a boolean.

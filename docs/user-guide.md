@@ -161,7 +161,7 @@ land       m-placeholder-007  git        foundation-implementer  foundation-revi
 ```
 
 Under the table is one block per stage. This is the `review` stage's, with
-its context shortened here:
+the end of its context left out here:
 
 ```text
 review (m-placeholder-003)
@@ -172,11 +172,17 @@ review (m-placeholder-003)
   write set:
     - .tmp/login/review.md
   success criteria:
-    - every finding has a severity and names the file:line, section, screenshot or state
+    - every finding has a severity and names the file:line, section,
+      screenshot or state
     - the findings end with a verdict: accept, or what must change
   context:
-    First check with ethos mission show that the mission this one depends on closed with a pass, ...
+    First check with ethos mission show that the mission this one depends on
+    closed with a pass, or was replaced by a mission that did; if not, stop.
+    ...
 ```
+
+Text given with `--context` is printed once under the table, as the context
+of every stage, and each block shows the stage's own.
 
 `--worker` sets the worker of every stage that names none. In this run the
 implementer also opens and merges the pull request; use `--stage-worker` where
