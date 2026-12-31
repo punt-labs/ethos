@@ -599,6 +599,26 @@ func (s *Store) bareMissionDirs(scan *missionScan) ([]string, error) {
 	return bare, nil
 }
 
+// sinceStart returns the IDs a replacement in a run created at createdAt could
+// carry: a replacement is no older than its run. An ID carries the local date
+// and createdAt is UTC, so a day earlier still counts. An ID or a time whose
+// date cannot be read is kept.
+func sinceStart(ids []string, createdAt string) []string {
+	start, err := time.Parse(time.RFC3339, createdAt)
+	if err != nil {
+		return ids
+	}
+	first := start.UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	var since []string
+	for _, id := range ids {
+		date := id[len("m-"):len("m-2006-01-02")]
+		if _, err := time.Parse(time.DateOnly, date); err != nil || date >= first {
+			since = append(since, id)
+		}
+	}
+	return since
+}
+
 // listedOnly returns the missions of the run that missions.jsonl names and
 // this copy holds no contract of, other than those a stage already names.
 func listedOnly(st *RunStatus, scan *missionScan) []string {
@@ -669,9 +689,9 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			" of this run, which this copy does not hold; a stage's state may not count them")
 	}
 	ended := slices.ContainsFunc(st.Stages, func(s StageStatus) bool { return s.State == RunFailed || s.State == RunAbandoned })
-	if ended && len(scan.bare) > 0 {
+	if bare := sinceStart(scan.bare, r.CreatedAt); ended && len(bare) > 0 {
 		st.Problems = append(st.Problems, "these mission directories hold no readable contract and may be replacements: "+
-			strings.Join(scan.bare, ", "))
+			strings.Join(bare, ", "))
 	}
 	st.State = runState(st.Stages)
 	if err := s.addOthers(st, scan); err != nil {

@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1068,10 +1069,77 @@ func TestStore_RunStatusOfAReplacementWithoutAContract(t *testing.T) {
 	s = NewStoreWithRoots(s.repoRoot, s.root)
 	a, _ := startedRun(t, s, RunInput{})
 	abandon(t, s, a)
-	r := replacement(t, s, "m-2026-04-07-004", a)
+	r := replacement(t, s, "m-"+time.Now().Format(time.DateOnly)+"-004", a)
 	require.NoError(t, os.Remove(s.pathSetFor(r.MissionID, s.writeLayer()).contract))
 
 	st, err := s.RunStatus("run-1")
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(st.Problems, "\n"), "hold no readable contract and may be replacements: "+r.MissionID)
+}
+
+// A replacement cannot be older than its run, so an older directory is not
+// named. Mission IDs carry the local date and the run a UTC one, hence a day's
+// grace; a date that cannot be read is kept.
+func TestStore_RunStatusLeavesOutDirectoriesOlderThanTheRun(t *testing.T) {
+	s := testStore(t).WithRepoRoot(t.TempDir())
+	s = NewStoreWithRoots(s.repoRoot, s.root)
+	a, _ := startedRun(t, s, RunInput{})
+	abandon(t, s, a)
+	day := func(n int) string { return "m-" + time.Now().UTC().AddDate(0, 0, n).Format("2006-01-02") + "-900" }
+	kept := []string{day(-1), day(0), day(3), "m-2026-99-99-001"}
+	for _, id := range append([]string{day(-2), "m-2000-01-01-001"}, kept...) {
+		require.NoError(t, os.MkdirAll(filepath.Join(s.repoMissionsDir(), id), 0o700))
+	}
+	slices.Sort(kept)
+
+	st, err := s.RunStatus("run-1")
+	require.NoError(t, err)
+	assert.Contains(t, st.Problems, "these mission directories hold no readable contract and may be replacements: "+
+		strings.Join(kept, ", "))
+}
+
+// A results file is read for a mission closed with status closed, and for the
+// ended mission that decides its stage. Damaged elsewhere, it changes nothing.
+// docs/run-record.md states these cases.
+func TestStore_RunStatusReadsOnlySomeResultsFiles(t *testing.T) {
+	const next = "m-2026-04-07-004"
+	damage := func(t *testing.T, s *Store, c *Contract) {
+		writeRunFile(t, s.pathSetFor(c.MissionID, s.writeLayer()).results, "results: [")
+	}
+	for name, tc := range map[string]struct {
+		act  func(t *testing.T, s *Store, a *Contract)
+		want string
+	}{
+		"replaced original closed as failed": {func(t *testing.T, s *Store, a *Contract) {
+			finish(t, s, a, VerdictFail, StatusFailed)
+			finish(t, s, replacement(t, s, next, a), VerdictPass, StatusClosed)
+			damage(t, s, a)
+		}, RunPassed},
+		"replaced original closed as closed": {func(t *testing.T, s *Store, a *Contract) {
+			finish(t, s, a, VerdictFail, StatusClosed)
+			finish(t, s, replacement(t, s, next, a), VerdictPass, StatusClosed)
+			damage(t, s, a)
+		}, RunUnknown},
+		"open mission": {func(t *testing.T, s *Store, a *Contract) { damage(t, s, a) }, RunOpen},
+		"abandoned mission that decides": {func(t *testing.T, s *Store, a *Contract) {
+			abandon(t, s, a)
+			damage(t, s, a)
+		}, RunUnknown},
+		"contract of a replacement": {func(t *testing.T, s *Store, a *Contract) {
+			finish(t, s, a, VerdictFail, StatusFailed)
+			r := replacement(t, s, next, a)
+			writeRunFile(t, s.pathSetFor(r.MissionID, s.writeLayer()).contract, "mission_id: [")
+		}, RunFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t).WithRepoRoot(t.TempDir())
+			a, _ := startedRun(t, s, RunInput{})
+			tc.act(t, s, a)
+			// RunList states a run it cannot wholly read, where RunStatus fails.
+			runs, err := s.RunList()
+			require.NoError(t, err)
+			require.Len(t, runs, 1)
+			assert.Equal(t, tc.want, runs[0].Stages[0].State)
+		})
+	}
 }
