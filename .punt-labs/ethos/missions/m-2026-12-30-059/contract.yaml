@@ -1,0 +1,41 @@
+mission_id: m-2026-12-30-059
+status: closed
+type: implement
+created_at: "2026-12-30T23:56:03Z"
+updated_at: "2026-12-30T23:58:32Z"
+closed_at: "2026-12-30T23:58:32Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-30T23:56:03Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2736
+write_set:
+    - CHANGELOG.md
+    - README.md
+    - docs/agent-guide.md
+    - docs/development.md
+    - docs/storage-layout.md
+    - docs/integration/mcp.md
+    - cmd/ethos/mission.go
+    - cmd/ethos/mission_mutation_warning_test.go
+success_criteria:
+    - Every page that lists the pipeline methods or commands names status, list --runs and parent
+    - The storage tables have a row for the run record
+    - The CHANGELOG says what a user gains and that ethos 6.0.0 and older refuse a publication that carries a run record
+    - A warning from mission abandon is labelled mission abandon, with a test that failed before
+    - Each documented command was run with the built binary
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 40
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Worktree .claude/worktrees/run-record, branch feat/run-record, head 52c2f56e, which passed make check. These files were claimed by PL-2756 until now. Facts are in docs/run-record.md. PL-2756 (pull request 818) also edits CHANGELOG.md, docs/agent-guide.md and docs/storage-layout.md and merges first; the leader merges main into this branch afterwards.
+pipeline: build-2026-12-30-03ed32
+depends_on:
+    - m-2026-12-30-043

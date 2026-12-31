@@ -1,0 +1,35 @@
+mission_id: m-2026-12-30-036
+status: closed
+type: implement
+created_at: "2026-12-30T19:54:54Z"
+updated_at: "2026-12-30T20:18:04Z"
+closed_at: "2026-12-30T20:18:04Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-30T19:54:54Z"
+    hash: a532fcdb152c76185524a96d4ff9a1860ed24808a9e998bfb0a949ebb732c173
+inputs:
+    ticket: PL-2736
+write_set:
+    - internal/mcp/store_guard.go
+    - cmd/ethos/store_refusal.go
+    - docs/storage-layout.md
+    - internal/layout/layout.go
+success_criteria:
+    - TestEveryToolMethodIsClassified, TestEveryCommandClassifiedForStoreRefusal and TestStorageLayoutDocMatchesTrackedClasses fail before and pass after; both outputs are recorded
+    - The storage document says that ethos 6.0.0 and older refuse a provenance manifest that lists a run record
+    - The full test suites of every package the branch touches pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Companion to m-2026-12-30-022 in worktree <repo>/.claude/worktrees/run-record, branch feat/run-record. It holds the files the run record needs that m-2026-12-30-022 does not claim: one line in each Go guard list, the layout entry, and the storage table row. The leader runs make check.'
+pipeline: build-2026-12-30-03ed32
+depends_on:
+    - m-2026-12-30-021

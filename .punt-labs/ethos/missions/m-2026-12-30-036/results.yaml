@@ -1,0 +1,32 @@
+results:
+    - mission: m-2026-12-30-036
+      round: 1
+      created_at: "2026-12-30T20:15:01Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: cmd/ethos/store_refusal.go
+          added: 1
+          removed: 0
+        - path: docs/storage-layout.md
+          added: 1
+          removed: 0
+        - path: internal/layout/layout.go
+          added: 1
+          removed: 0
+        - path: internal/mcp/store_guard.go
+          added: 1
+          removed: 1
+      evidence:
+        - name: the three guard tests failed before the edits and pass after
+          status: pass
+        - name: docs/storage-layout.md states that 6.0.0 and older refuse the manifest
+          status: pass
+        - name: full mcp and cmd/ethos suites on the final commit, not re-run by the worker
+          status: skip
+        - name: make check, not run by the worker
+          status: skip
+      open_questions:
+        - The criterion that full suites pass rests on the leader's make check for the final commit.
+      prose: Last commit 9f67c134.
