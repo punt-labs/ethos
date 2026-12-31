@@ -227,8 +227,7 @@ func TestPipelineTool_StartCreatesMissions(t *testing.T) {
 	assert.Equal(t, "build", got.Missions[0].Stage)
 	assert.Equal(t, "verify", got.Missions[1].Stage)
 	assert.Empty(t, got.Missions[1].ID, "verify has no mission yet")
-	assert.Equal(t, []string{got.Missions[0].ID}, got.Missions[1].DependsOn,
-		"verify waits on build's server-assigned mission ID")
+	assert.Equal(t, []string{}, got.Missions[1].DependsOn, "verify has no mission to wait on yet")
 
 	for _, m := range got.Missions[:1] {
 		c, err := h.missionStore.Load(m.ID)

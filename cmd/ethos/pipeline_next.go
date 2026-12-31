@@ -106,9 +106,12 @@ func printNext(plan mission.PipelinePlan) error {
 		fmt.Println(plan.Message)
 		return nil
 	}
-	if plan.DryRun {
+	switch {
+	case plan.DryRun && plan.Placeholders():
 		fmt.Printf("Dry run of pipeline next %s (mission IDs are placeholders, not allocated):\n", plan.Run)
-	} else {
+	case plan.DryRun:
+		fmt.Printf("Dry run of pipeline next %s:\n", plan.Run)
+	default:
 		fmt.Printf("Run %s:\n", plan.Run)
 	}
 	if err := printPlanTable(plan); err != nil {

@@ -2249,7 +2249,10 @@ func formatPipelineNext(w io.Writer, result string) error {
 			}
 		}
 		if payload.DryRun {
-			summary = fmt.Sprintf("Dry run of next for run %s (IDs are placeholders, not allocated)", payload.Run)
+			summary = fmt.Sprintf("Dry run of next for run %s", payload.Run)
+			if (mission.PipelinePlan{Missions: payload.Missions}).Placeholders() {
+				summary += " (IDs are placeholders, not allocated)"
+			}
 			fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
 		}
 	}

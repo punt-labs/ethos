@@ -2527,7 +2527,7 @@ func bindDispatchedMission(op, missionID, worker string) {
 		"run `ethos mission release` to clear every pending dispatch in this session, "+
 			"or `ethos mission close`/`abandon %s` to clear this one specifically, if that is not what you want",
 		missionID)
-	fmt.Fprintf(os.Stderr, "ethos: mission %s: %s\n", op,
+	fmt.Fprintf(os.Stderr, "ethos: %s: %s\n", op,
 		hook.DispatchBoundMessage(store, globalRoot, sessionID, missionID, worker, remedy))
 }
 

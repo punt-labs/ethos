@@ -3,6 +3,7 @@ package mission
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -71,6 +72,10 @@ func PlanPipeline(repoRoot string, stages []Stage, contracts []*Contract, dryRun
 			BudgetMinutes:   stored.Budget.Minutes,
 			After:           stages[i].InputsFrom,
 		}
+		// A stage made later waits on a stage, not yet on a mission.
+		if stages[i].InputsFrom != "" {
+			plan.Missions[i].DependsOn = []string{}
+		}
 	}
 	return plan, nil
 }
@@ -94,6 +99,12 @@ func NextPlan(repoRoot string, res *NextResult, dryRun bool) (PipelinePlan, erro
 	return plan, nil
 }
 
+// Placeholders reports whether a dry run's plan holds a mission ID that was
+// not allocated: any mission it would make.
+func (p PipelinePlan) Placeholders() bool {
+	return slices.ContainsFunc(p.Missions, func(m PlannedMission) bool { return !m.Existing })
+}
+
 // Cell is the mission cell of a stage's table row.
 func (m PlannedMission) Cell() string {
 	if m.After != "" {
@@ -115,6 +126,9 @@ func asStored(repoRoot string, c *Contract) (Contract, error) {
 
 // Depends is the depends_on cell of a stage's table row.
 func (m PlannedMission) Depends() string {
+	if m.After != "" {
+		return m.After
+	}
 	if len(m.DependsOn) == 0 {
 		return "(none)"
 	}
