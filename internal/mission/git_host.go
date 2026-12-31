@@ -155,6 +155,14 @@ func choosePullRequest(prs []pullRequest, recorded int) *pullRequest {
 	return newest
 }
 
+// mergeCommand is the command that squash merges pull request number.
+func (h *host) mergeCommand(number int) string {
+	if h.name == "glab" {
+		return fmt.Sprintf("glab mr merge %d --squash --squash-message <body>", number)
+	}
+	return fmt.Sprintf("gh pr merge %d --squash --body-file <body>", number)
+}
+
 // createCommand is the command that opens a pull request for branch.
 func (h *host) createCommand(branch string) string {
 	if h.name == "glab" {

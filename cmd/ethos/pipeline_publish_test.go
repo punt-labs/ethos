@@ -349,3 +349,91 @@ func TestGitStagePR_PassesOnTheLeadersEvidence(t *testing.T) {
 		assert.Contains(t, closePasses(t, stages["pr"]), "gh could not answer")
 	})
 }
+
+// toLandStage passes the stages before land on branch feat/x, publishes the run
+// and commits it, and submits the land stage's result. It returns the message
+// a squash merge of the branch takes.
+func toLandStage(t *testing.T) (map[string]string, string) {
+	t.Helper()
+	stages := toPRStage(t)
+	require.NoError(t, os.WriteFile("source.txt", []byte("changed\n"), 0o600))
+	gitOut(t, "commit", "-m", "change", "source.txt")
+	closePasses(t, stages["pr"])
+	publishRun(t, "gs-1", "main")
+	gitOut(t, "commit", "-m", "publication")
+	stdout, stderr, err := execRunCapturingStderr(t, "provenance", "message", "HEAD", "--json")
+	require.NoError(t, err, stderr)
+	var message struct {
+		Body string `json:"body"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &message))
+	submitResult(t, stages["land"])
+	return stages, message.Body
+}
+
+// squashMerge lands feat/x on main with the given message, in a worktree of
+// its own as a hosting service would, and returns the merge commit.
+func squashMerge(t *testing.T, message string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "main")
+	gitOut(t, "worktree", "add", dir, "main")
+	gitOut(t, "-C", dir, "merge", "--squash", "feat/x")
+	gitOut(t, "-C", dir, "commit", "-m", message)
+	return gitOut(t, "rev-parse", "main")
+}
+
+// Without a hosting service the merge is found in the history of the default
+// branch. The land stage's own record is not in the merge and is not asked for.
+func TestGitStageLand_PassesAfterAMergeWithItsManifest(t *testing.T) {
+	stages, body := toLandStage(t)
+	closeIsRefused(t, stages["land"], "no commit on main brought", "git fetch origin")
+	squashMerge(t, "feat: change (#7)\n\n"+body)
+	gitOut(t, "switch", "--detach")
+	closePasses(t, stages["land"])
+}
+
+func TestGitStageLand_RefusesAMergeWithoutAManifest(t *testing.T) {
+	stages, _ := toLandStage(t)
+	sha := squashMerge(t, "feat: change (#7)\n\nMission: "+stages["implement"])
+	closeIsRefused(t, stages["land"], "no verified provenance manifest", "ethos provenance verify "+sha)
+}
+
+func TestGitStageLand_AsksTheHostingService(t *testing.T) {
+	merged := func(sha string) string {
+		return `[{"number":7,"state":"MERGED","mergeCommit":{"oid":"` + sha + `"}}]`
+	}
+	for _, tc := range []struct {
+		name   string
+		answer func(sha, branchHead string) string
+		want   []string // nil: the close passes
+		said   string
+	}{
+		{name: "merged", answer: func(sha, _ string) string { return merged(sha) }},
+		{name: "not merged", answer: func(_, _ string) string { return `[{"number":7,"state":"OPEN"}]` },
+			want: []string{"pull request #7 is not merged", "gh pr merge 7 --squash"}},
+		{name: "commit not fetched", answer: func(_, _ string) string { return merged(strings.Repeat("a", 40)) },
+			want: []string{"is not in this repository", "git fetch origin"}},
+		{name: "not on the default branch", answer: func(_, head string) string { return merged(head) },
+			want: []string{"is not on main", "git fetch origin"}},
+		{name: "the CLI fails", answer: func(_, _ string) string { return "fail" }, said: "gh could not answer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stages, body := toLandStage(t)
+			head := gitOut(t, "rev-parse", "HEAD")
+			sha := squashMerge(t, "feat: change (#7)\n\n"+body)
+			fakeHost(t, "gh", "https://github.com/o/r.git", tc.answer(sha, head))
+			if tc.want != nil {
+				closeIsRefused(t, stages["land"], tc.want...)
+				return
+			}
+			assert.Contains(t, closePasses(t, stages["land"]), tc.said)
+		})
+	}
+}
+
+// A shallow history that does not show the merge cannot answer.
+func TestGitStageLand_ShallowRepository(t *testing.T) {
+	stages, _ := toLandStage(t)
+	require.NoError(t, os.WriteFile(filepath.Join(".git", "shallow"), []byte(gitOut(t, "rev-parse", "main")+"\n"), 0o600))
+	assert.Contains(t, closePasses(t, stages["land"]), "shallow")
+}

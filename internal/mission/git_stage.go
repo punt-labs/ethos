@@ -1,11 +1,15 @@
 package mission
 
 import (
+	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/punt-labs/ethos/v4/internal/gitenv"
@@ -17,6 +21,16 @@ import (
 
 // gitStageType is the archetype of a git stage.
 const gitStageType = "git"
+
+// commitVerifier verifies the provenance manifests that commit sha of the
+// repository at root names. internal/provenance, which imports this package,
+// sets it.
+var commitVerifier func(ctx context.Context, root, sha string) error
+
+// SetCommitVerifier sets how the land stage verifies a merge commit.
+func SetCommitVerifier(verify func(ctx context.Context, root, sha string) error) {
+	commitVerifier = verify
+}
 
 // stageCheck is what a passed check found: what to write on the run record and
 // what the close has to say.
@@ -73,7 +87,8 @@ func (s *Store) gitStage(c *Contract) (*Run, string, error) {
 
 // checkedStage returns name when a stage of that name is checked, else "".
 func checkedStage(name string) string {
-	if name == "open" || name == "pr" {
+	switch name {
+	case "open", "pr", "land":
 		return name
 	}
 	return ""
@@ -112,6 +127,8 @@ func (s *Store) checkGitStage(id, status string) (*stageCheck, error) {
 		err = s.checkOpenStage(check)
 	case "pr":
 		err = s.checkPRStage(r, check)
+	case "land":
+		err = s.checkLandStage(r, check)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("stage %q of run %q: %w; then close again: ethos mission close %s", stage, r.ID, err, id)
@@ -172,6 +189,136 @@ func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
 	}
 	check.pr = pr.number
 	return nil
+}
+
+// checkLandStage wants the merge commit on the default branch with a verified
+// provenance manifest. The hosting service names the commit; without one that
+// can answer, the default branch's history does. The land stage's own record
+// cannot be in the commit and is not asked for.
+func (s *Store) checkLandStage(r *Run, check *stageCheck) error {
+	if s.checkoutRoot == "" {
+		check.notes = append(check.notes, "not in a git repository, so the merge is not checked")
+		return nil
+	}
+	ref, problems := s.defaultBranch()
+	if ref == "" {
+		check.notes = append(check.notes, "the merge is not checked: "+strings.Join(problems, "; "))
+		return nil
+	}
+	name := strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/"), "refs/heads/")
+	if name == "origin/HEAD" {
+		name = "origin/" + s.defaultBranchName()
+	}
+	sha, err := s.hostMergeCommit(r, check)
+	if err != nil {
+		return err
+	}
+	if sha == "" {
+		if sha, err = s.landedCommit(r, ref, check); err != nil {
+			return err
+		}
+		if sha == "" {
+			return s.unlessShallow(check, fmt.Errorf("no commit on %s brought a mission of this run; "+
+				"merge the run's pull request, then run: git fetch origin", name))
+		}
+	}
+	if ok, err := s.gitSays("rev-parse", "--verify", "--quiet", sha+"^{commit}"); err != nil {
+		return err
+	} else if !ok {
+		return s.unlessShallow(check, fmt.Errorf("the merge commit %s is not in this repository; run: git fetch origin", sha))
+	}
+	if ok, err := s.gitSays("merge-base", "--is-ancestor", sha, ref); err != nil {
+		return err
+	} else if !ok {
+		return s.unlessShallow(check, fmt.Errorf("the merge commit %s is not on %s; run: git fetch origin", sha, name))
+	}
+	if commitVerifier == nil {
+		return errors.New("this build cannot verify provenance manifests")
+	}
+	if err := commitVerifier(context.Background(), s.checkoutRoot, sha); err != nil {
+		return fmt.Errorf("the merge commit %s carries no verified provenance manifest: %w; see: ethos provenance verify %s "+
+			"(a merged commit cannot gain one; to end the stage without it, close with --status escalated)", sha, err, sha)
+	}
+	return nil
+}
+
+// hostMergeCommit asks the hosting service for the run's merge commit. It
+// returns "" when there is no answer to use, and refuses an unmerged pull
+// request.
+func (s *Store) hostMergeCommit(r *Run, check *stageCheck) (string, error) {
+	h, _, err := s.repositoryHost()
+	if err != nil || h == nil || r.Branch == "" {
+		return "", err
+	}
+	prs, err := h.pullRequests(r.Branch)
+	if err != nil {
+		check.notes = append(check.notes, h.name+" could not answer, so the merge is looked for in the history: "+err.Error())
+		return "", nil
+	}
+	pr := choosePullRequest(prs, r.PullRequest)
+	switch {
+	case pr == nil:
+		return "", nil
+	case pr.state != prMerged:
+		return "", fmt.Errorf("pull request #%d is not merged; write the body with: ethos provenance message HEAD, "+
+			"then merge with: %s", pr.number, h.mergeCommand(pr.number))
+	}
+	// The answer comes from outside, and goes to git as a revision.
+	if _, err := hex.DecodeString(pr.mergeCommit); err != nil {
+		return "", nil
+	}
+	return pr.mergeCommit, nil
+}
+
+// landedCommit returns the newest commit of ref since the run started that
+// brought a mission of the run, or "".
+func (s *Store) landedCommit(r *Run, ref string, check *stageCheck) (string, error) {
+	ended, open, err := s.RunMissions(r.ID)
+	if err != nil {
+		return "", err
+	}
+	ids := append(ended, open...)
+	for _, stage := range r.Stages {
+		ids = append(ids, stage.Missions...)
+	}
+	commits, err := s.history("--first-parent", "--since-as-filter="+r.CreatedAt, ref)
+	if err != nil {
+		return "", err
+	}
+	report := func(p string) { check.notes = append(check.notes, p) }
+	for _, c := range commits {
+		if slices.ContainsFunc(s.carried(c, report), func(id string) bool { return slices.Contains(ids, id) }) {
+			return c.sha, nil
+		}
+	}
+	return "", nil
+}
+
+// unlessShallow returns refusal, or notes it in a shallow repository, whose
+// history cannot answer.
+func (s *Store) unlessShallow(check *stageCheck, refusal error) error {
+	out, err := gitenv.Output(s.checkoutRoot, "git", "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return fmt.Errorf("%w (and git cannot say whether the repository is shallow: %v)", refusal, gitFailure(err))
+	}
+	if strings.TrimSpace(string(out)) != "true" {
+		return refusal
+	}
+	check.notes = append(check.notes, "this repository is shallow, so the merge is not checked: "+refusal.Error())
+	return nil
+}
+
+// gitSays runs a git command that answers no with exit status 1.
+func (s *Store) gitSays(args ...string) (bool, error) {
+	_, err := gitenv.Output(s.checkoutRoot, "git", args...)
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, nil
+	}
+	return false, gitFailure(err)
 }
 
 // runBranch is the branch the run's work is on: the recorded one, else the one

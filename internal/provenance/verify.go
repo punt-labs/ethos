@@ -13,8 +13,17 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/punt-labs/ethos/v4/internal/gitenv"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 )
+
+// The land stage of a pipeline run verifies its merge commit through this.
+func init() {
+	mission.SetCommitVerifier(func(ctx context.Context, root, sha string) error {
+		_, err := Repository{Root: root, Env: gitenv.Parsed()}.VerifyCommit(ctx, sha)
+		return err
+	})
+}
 
 // recordRoot holds every record a manifest may list.
 const recordRoot = ".punt-labs/ethos/"
