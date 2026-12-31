@@ -1,0 +1,60 @@
+results:
+    - mission: m-2026-12-31-013
+      round: 1
+      created_at: "2026-12-31T03:30:10Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: cmd/ethos/pipeline_test.go
+          added: 26
+          removed: 0
+        - path: docs/user-guide.md
+          added: 3
+          removed: 2
+        - path: internal/hook/format_pipeline_test.go
+          added: 22
+          removed: 0
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 27
+          removed: 0
+        - path: internal/mission/pipeline_plan.go
+          added: 32
+          removed: 31
+        - path: internal/mission/pipeline_plan_test.go
+          added: 27
+          removed: 0
+      evidence:
+        - name: indented command and stray backtick tests failed before the fix and pass after
+          status: pass
+        - name: tests for stored ticket and criteria, whole paragraphs, quoted command at the margin and unredactable contract each fail when the behaviour is removed
+          status: pass
+        - name: go test -race -count=1 ./cmd/ethos ./internal/mission ./internal/mcp ./internal/hook at 15f9a67c
+          status: pass
+        - name: markdownlint on docs/user-guide.md, 0 issues
+          status: pass
+        - name: make check, left to the leader
+          status: skip
+      prose: |
+        Head 15f9a67c. splitContext replaced with rop's version, read and judged: it compares whole
+        paragraphs and trims the extra newline a YAML block context leaves.
+        A numbered line counts as a list item and still wraps.
+
+        Before:
+        --- FAIL: TestPlanPipeline_UnredactableContract (0.00s)
+        --- FAIL: TestFormatPipelineStart_IndentedAndQuotedCommands (0.00s)
+        --- FAIL: TestFormatPipelineStart_IndentedAndQuotedCommands/indented_command (0.00s)
+        --- FAIL: TestFormatPipelineStart_IndentedAndQuotedCommands/stray_backtick (0.00s)
+        TestPlanPipeline_UnredactableContract failed there only because its first input was not refused; corrected.
+
+        After, at head:
+        ok  	github.com/punt-labs/ethos/v4/cmd/ethos	342.542s
+        ok  	github.com/punt-labs/ethos/v4/internal/mission	336.954s
+        ok  	github.com/punt-labs/ethos/v4/internal/mcp	61.847s
+        ok  	github.com/punt-labs/ethos/v4/internal/hook	227.404s
+
+        Behaviour removed, one at a time:
+        stored ticket and criteria: the CLI and MCP tests fail, dry run and real start
+        split on single newlines: TestPipelinePlan_SharesWholeParagraphsOnly fails
+        no backtick grouping: quoted_command_across_the_margin fails
+        redaction error ignored, or run not named: TestPlanPipeline_UnredactableContract fails

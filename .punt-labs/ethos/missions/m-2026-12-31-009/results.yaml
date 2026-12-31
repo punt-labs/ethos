@@ -1,0 +1,105 @@
+results:
+    - mission: m-2026-12-31-009
+      round: 1
+      created_at: "2026-12-31T03:15:47Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 2
+          removed: 1
+        - path: cmd/ethos/pipeline.go
+          added: 12
+          removed: 10
+        - path: cmd/ethos/pipeline_test.go
+          added: 77
+          removed: 1
+        - path: docs/agent-guide.md
+          added: 4
+          removed: 2
+        - path: docs/integration/mcp.md
+          added: 2
+          removed: 1
+        - path: docs/user-guide.md
+          added: 9
+          removed: 3
+        - path: internal/hook/format_output.go
+          added: 2
+          removed: 5
+        - path: internal/hook/format_pipeline_test.go
+          added: 55
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 4
+          removed: 1
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 52
+          removed: 0
+        - path: internal/mission/pipeline_plan.go
+          added: 173
+          removed: 36
+        - path: internal/mission/pipeline_plan_test.go
+          added: 7
+          removed: 4
+      evidence:
+        - name: new tests failing before the fix in cmd/ethos, internal/mcp and internal/hook
+          status: pass
+        - name: build dry run MCP text with 1000 characters of context was 13573 before, under 10000 after
+          status: pass
+        - name: short real start tests fail when both renderers print blocks on a real start
+          status: pass
+        - name: go test -race -count=1 ./cmd/ethos ./internal/mission ./internal/mcp ./internal/hook at 48239278
+          status: pass
+        - name: markdownlint on the 4 changed Markdown files, 0 issues
+          status: pass
+        - name: make check, left to the leader
+          status: skip
+      prose: |
+        Head 48239278. Fix ee611ab6, docs 48239278.
+        rop 1 tabs and CRLF, rop 3 shared context once, rop 4 wrapping, rop 5 dash: fixed at ee611ab6.
+        rop 2 short real start: tests added at ee611ab6. Stored contract in the plan, the 11-field JSON
+        tests and the trailing newline: ee611ab6.
+        Shared context is found as the trailing paragraphs every stage ends with, so JSON is unchanged.
+        Wrapping keeps words, paths and backtick-quoted commands whole; an unquoted command can break at a space.
+
+        Before:
+        --- FAIL: TestPipelineCLI_StartDryRunShowsStoredContext (0.07s)
+        --- FAIL: TestPipelineCLI_StartDryRunPrintsSharedContextOnce (0.06s)
+        --- FAIL: TestPipelineCLI_StartRealJSONMatchesStoredContracts (0.19s)
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/cmd/ethos	3.708s
+        FAIL	github.com/punt-labs/ethos/v4/internal/mcp [build failed]
+        --- FAIL: TestFormatPipelineStart_Blocks (0.00s)
+        --- FAIL: TestFormatPipelineStart_Blocks/unset (0.00s)
+        --- FAIL: TestFormatPipelineStart_Blocks/trailing_newline (0.00s)
+        --- FAIL: TestFormatPipelineStart_Blocks/tabs_and_CRLF (0.00s)
+        --- FAIL: TestFormatPipelineStart_Blocks/wrapped (0.00s)
+        --- FAIL: TestFormatPipelineStart_SharedContext (0.00s)
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/internal/hook	3.215s
+        FAIL
+        --- FAIL: TestPipelineTool_StartRealJSONMatchesStoredContracts (0.05s)
+        --- FAIL: TestPipelineTool_BuildDryRunTextFits (0.05s)
+        TestPipelineTool_BuildDryRunTextFits, once its store had archetypes: "13573" is not less than "10000"
+
+        After (Pipeline tests):
+        FAIL
+        FAIL	github.com/punt-labs/ethos/v4/cmd/ethos	12.884s
+        ok  	github.com/punt-labs/ethos/v4/internal/mission	1.589s
+        ok  	github.com/punt-labs/ethos/v4/internal/mcp	5.760s
+        ok  	github.com/punt-labs/ethos/v4/internal/hook	4.946s
+        FAIL
+        cmd/ethos failed once on an old expectation of the unsplit context; updated, then ok.
+
+        Race at head:
+        ok  	github.com/punt-labs/ethos/v4/cmd/ethos	334.496s
+        ok  	github.com/punt-labs/ethos/v4/internal/mission	330.379s
+        ok  	github.com/punt-labs/ethos/v4/internal/mcp	60.439s
+        ok  	github.com/punt-labs/ethos/v4/internal/hook	224.646s
+
+        additionalContext of a build dry run, measured through ethos hook format-output:
+        --context 0: 6765
+        --context 500: 7319
+        --context 1000: 7847
+        --context 2000: 8903
