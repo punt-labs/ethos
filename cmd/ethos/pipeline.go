@@ -160,7 +160,7 @@ Use --dry-run to run the same checks and preview contracts without
 creating them. It prints a table with each stage's worker, evaluator and
 dependencies, then the context every stage shares, then each stage's
 ticket, time box, write_set, success criteria and own context; "-" marks
-one that is not set.
+one that is not set. A real start prints the same table, without the rest.
 
 A stage's worker is the first of these that is set, and its evaluator the
 same way:
@@ -473,18 +473,10 @@ func printStartResult(repoRoot string, stages []mission.Stage, contracts []*miss
 	}
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	if dryRun {
-		fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
-	} else {
-		fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tDEPENDS_ON\n")
-	}
+	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
 	for _, m := range plan.Missions {
-		if dryRun {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type,
-				mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
-		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type, m.Depends())
-		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type,
+			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
 	}
 	if err := tw.Flush(); err != nil {
 		return err

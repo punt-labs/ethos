@@ -1447,7 +1447,8 @@ func TestPipelineCLI_StartDryRunPrintsSharedContextOnce(t *testing.T) {
 func TestPipelineCLI_StartRealTextStaysShort(t *testing.T) {
 	_, out := startQuick(t)
 	assert.Contains(t, out, "Created pipeline run")
-	for _, block := range []string{"context", "write set", "worker", "WORKER", "notes.md"} {
+	assert.Regexp(t, `(?m)^implement\s+\S+\s+implement\s+bwk\s+djb\s+\(none\)$`, out, "a real start says whom it assigned")
+	for _, block := range []string{"context", "write set", "worker:", "notes.md"} {
 		assert.NotContains(t, out, block)
 	}
 }

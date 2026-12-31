@@ -2157,8 +2157,8 @@ func jsonNestedStrings(raw any) []string {
 }
 
 // formatPipelineStart renders the created (or planned) missions as one row per
-// stage, with write_set notes under Warnings. A dry run adds each stage's
-// worker and evaluator to its row and its contract under the table.
+// stage, with its worker and evaluator, and write_set notes under Warnings. A
+// dry run adds each stage's contract under the table.
 func formatPipelineStart(w io.Writer, result string) error {
 	var payload struct {
 		Pipeline string                   `json:"pipeline"`
@@ -2180,17 +2180,13 @@ func formatPipelineStart(w io.Writer, result string) error {
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
 	summary := fmt.Sprintf("Created pipeline run %s (%d missions)", payload.Pipeline, len(payload.Missions))
-	header := []string{"STAGE", "MISSION_ID", "TYPE", "DEPENDS_ON"}
+	header := []string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}
 	if payload.DryRun {
 		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
-		header = []string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}
 	}
 	rows := make([][]string, len(payload.Missions))
 	for i, m := range payload.Missions {
-		rows[i] = []string{m.Stage, m.ID, m.Type, m.Depends()}
-		if payload.DryRun {
-			rows[i] = []string{m.Stage, m.ID, m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
-		}
+		rows[i] = []string{m.Stage, m.ID, m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
 	}
 	var ctx strings.Builder
 	ctx.WriteString(FormatTable(header, rows))

@@ -252,7 +252,9 @@ func TestFormatPipelineStart_RealTextStaysShort(t *testing.T) {
 	r := formatted(t, "pipeline", "start", `{"pipeline":"p","missions":[
 		{"stage":"a","id":"m1","type":"t","worker":"bwk","write_set":["a.go"],"context":"Secret context."}]}`)
 	ctx := r.HookSpecificOutput.AdditionalContext
-	for _, block := range []string{"context", "write set", "worker", "WORKER", "a.go"} {
+	assert.Regexp(t, `WORKER\s+EVALUATOR`, ctx, "a real start says whom it assigned")
+	assert.Contains(t, ctx, "bwk")
+	for _, block := range []string{"context", "write set", "worker:", "a.go"} {
 		assert.NotContains(t, ctx, block)
 	}
 }

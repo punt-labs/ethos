@@ -55,6 +55,10 @@ func TestCLI_PipelineRoles(t *testing.T) {
 	require.Equal(t, 0, code, "show: %s", stderr)
 	assert.Contains(t, stdout, "worker_role: builder (test-agent)")
 	assert.Contains(t, stdout, "evaluator_role: checker (djb)")
+
+	stdout, stderr, code = runCLI(t, se, "pipeline", "start", "roled", "--leader", "claude")
+	require.Equal(t, 0, code, "real start: %s", stderr)
+	assert.Regexp(t, `(?m)^only\s+\S+\s+implement\s+test-agent\s+djb\s+\(none\)$`, stdout)
 }
 
 // Every built-in template starts in a fresh repository with the foundation
