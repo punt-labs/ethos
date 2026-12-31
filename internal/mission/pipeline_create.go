@@ -1,7 +1,6 @@
 package mission
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -199,10 +198,9 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 	}
 	var refused []string
 	for i, c := range contracts {
-		err := checkStage(ms, sources, p, i, c, standIn)
-		if errors.As(err, new(writeSetError)) && p.Stages[i].InputsFrom != "" {
-			err = nil
-		}
+		// A later stage is made when it is ready, so its overlap is only a
+		// note (overlapNotes).
+		err := checkStage(ms, sources, p, i, c, standIn, p.Stages[i].InputsFrom == "")
 		if err != nil {
 			refused = append(refused, stageRefusal(p.Stages[i].Name, standIn[i], err))
 		}
@@ -245,7 +243,7 @@ func (s *Store) stored() (ids, pipelines map[string]bool, err error) {
 
 // checkStage runs the store's create checks on stage i's contract as it would
 // be stored, with the stand-in IDs.
-func checkStage(ms *Store, sources HashSources, p *Pipeline, i int, c *Contract, standIn []string) error {
+func checkStage(ms *Store, sources HashSources, p *Pipeline, i int, c *Contract, standIn []string, overlap bool) error {
 	staged := *c
 	staged.MissionID = standIn[i]
 	var err error
@@ -255,7 +253,7 @@ func checkStage(ms *Store, sources HashSources, p *Pipeline, i int, c *Contract,
 	if staged.Evaluator.Hash, err = pinEvaluator(staged.Evaluator.Handle, sources); err != nil {
 		return err
 	}
-	return ms.CheckCreate(&staged)
+	return ms.checkCreate(&staged, overlap)
 }
 
 // stageRefusal renders a refusal of stage name, with the stage's stand-in ID

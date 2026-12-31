@@ -464,6 +464,9 @@ func (s *Store) overlapNotes(p *Pipeline, contracts []*Contract) ([]string, erro
 			if err == nil {
 				continue
 			}
+			if !errors.As(err, new(writeSetError)) {
+				return fmt.Errorf("stage %q: %w", p.Stages[i].Name, err)
+			}
 			notes = append(notes, fmt.Sprintf("stage %q is not created yet, and cannot be while this holds: %v",
 				p.Stages[i].Name, err))
 		}

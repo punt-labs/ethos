@@ -622,6 +622,9 @@ func CanonicalPath(p string) string {
 	return joined
 }
 
+// writeSetError is the refusal for an overlapping write set.
+type writeSetError struct{ error }
+
 // formatConflictError builds the operator-facing error string from
 // one or more Conflicts. Each conflict is on its own line so the
 // operator sees every blocker at once.
@@ -635,9 +638,6 @@ func CanonicalPath(p string) string {
 // only call this when there is at least one conflict, but the empty
 // case is handled defensively so a refactor cannot accidentally
 // produce a non-nil error with no content.
-// writeSetError is the refusal for an overlapping write set.
-type writeSetError struct{ error }
-
 func formatConflictError(conflicts []Conflict) error {
 	if len(conflicts) == 0 {
 		return nil

@@ -748,11 +748,20 @@ func (s *Store) create(c *Contract, newRun bool) error {
 // earlier stages behind. Create stays the last word: a mission stored
 // between this check and Create can still make Create refuse.
 func (s *Store) CheckCreate(c *Contract) error {
+	return s.checkCreate(c, true)
+}
+
+// checkCreate is CheckCreate. With overlap false it runs every check but the
+// write-set scan, which would otherwise refuse first and hide the rest.
+func (s *Store) checkCreate(c *Contract, overlap bool) error {
 	staged, err := s.stageForCreate(c)
 	if err != nil {
 		return err
 	}
 	if err := s.withAdmissionLock("", func(scanIDs []string) error {
+		if !overlap {
+			scanIDs = nil
+		}
 		return s.checkAdmission(staged, scanIDs)
 	}); err != nil {
 		return err
