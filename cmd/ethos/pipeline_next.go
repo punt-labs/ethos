@@ -74,9 +74,10 @@ func runPipelineNext(run string, p mission.NextParams) error {
 		return fmt.Errorf("pipeline next: %w", err)
 	}
 	ms := missionStoreForCreate()
-	res, err := mission.NextStages(ms, sources, run, p, time.Now())
-	if err != nil {
-		return err
+	// With an error, res still holds the missions made before it.
+	res, failed := mission.NextStages(ms, sources, run, p, time.Now())
+	if res == nil {
+		return failed
 	}
 	plan, err := mission.NextPlan(ms.RepoRoot(), res, p.DryRun)
 	if err != nil {
@@ -91,7 +92,7 @@ func runPipelineNext(run string, p mission.NextParams) error {
 		c := res.Missions[0].Contract
 		bindStage("next", c.MissionID, c.Worker, c.Leader)
 	}
-	return nil
+	return failed
 }
 
 func printNext(plan mission.PipelinePlan) error {

@@ -41,11 +41,15 @@ type NextResult struct {
 
 // NextStages creates the mission of every stage of run id that is ready, or of
 // p.Stage alone, from the plan in the run's record. With none ready it returns
-// the open ones.
+// the open ones. When a stage fails after others were made, the result holds
+// those and the error says why the next one was not.
 func NextStages(ms *Store, sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
 	res, err := ms.nextStages(sources, id, p, now)
 	if err != nil {
-		return nil, fmt.Errorf("pipeline next: %w", err)
+		if res == nil || len(res.Missions) == 0 {
+			res = nil
+		}
+		return res, fmt.Errorf("pipeline next: %w", err)
 	}
 	return res, nil
 }
@@ -107,7 +111,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		for _, i := range ready {
 			m, err := s.stageMission(sources, st, i, p, now, len(res.Missions))
 			if err != nil {
-				return nil, fmt.Errorf("stage %q: %w", st.Stages[i].Name, err)
+				return res, fmt.Errorf("stage %q: %w", st.Stages[i].Name, err)
 			}
 			res.Missions = append(res.Missions, m)
 		}

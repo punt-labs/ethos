@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -32,7 +33,7 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 	}
 	res, err := mission.NextStages(h.missionStore, sources, id, p, time.Now())
 	if err != nil {
-		return mcplib.NewToolResultError(err.Error()), nil
+		return mcplib.NewToolResultError(h.nextFailure(req, res, p.DryRun, err)), nil
 	}
 	plan, err := mission.NextPlan(h.missionStore.RepoRoot(), res, p.DryRun)
 	if err != nil {
@@ -42,6 +43,25 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 		plan.Warnings = h.bindStage(req, res.Missions[0].Contract)
 	}
 	return jsonResult(plan)
+}
+
+// nextFailure is the text of a failed next: the error, then the missions made
+// before it.
+func (h *Handler) nextFailure(req mcplib.CallToolRequest, res *mission.NextResult, dryRun bool, err error) string {
+	if res == nil {
+		return err.Error()
+	}
+	lines := []string{err.Error(), "created before the failure:"}
+	if dryRun {
+		lines[1] = "would be created before the failure:"
+	}
+	for _, m := range res.Missions {
+		lines = append(lines, fmt.Sprintf("stage %s: %s (worker %s)", m.Stage, m.Contract.MissionID, m.Contract.Worker))
+	}
+	if !dryRun && len(res.Missions) == 1 {
+		lines = append(lines, h.bindStage(req, res.Missions[0].Contract)...)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // nextParams reads the arguments of next. An argument that is present is

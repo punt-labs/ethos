@@ -267,3 +267,33 @@ func TestPipelineStart_SaysWhichStagesItCreates(t *testing.T) {
 	assert.Regexp(t, `(?m)^review\s+\(after implement\)`, stdout)
 	assert.Contains(t, stdout, "ethos pipeline next q-1")
 }
+
+// When a later stage of the same call is refused, the missions already made
+// are still named.
+func TestPipelineNext_NamesWhatItMadeBeforeARefusal(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	fork := strings.Replace(quickPipeline, "name: quick-test", "name: fork", 1) + `  - name: note
+    archetype: review
+    write_set: [".tmp/note.md"]
+    success_criteria: ["written"]
+    context: "Note it"
+    inputs_from: implement
+    budget:
+      rounds: 1
+      reflection_after_each: true
+`
+	seedPipelineYAML(t, home, "fork", fork)
+	_, stderr, err := execRun(t, "pipeline", "start", "fork", "--id", "q-1", "--leader", "claude",
+		"--worker", "bwk", "--evaluator", "djb", "--var", "target=internal/foo/")
+	require.NoError(t, err, stderr)
+	passFirst(t)
+	_, stderr, err = execRun(t, "mission", "dispatch", "--worker", "bwk",
+		"--evaluator", "djb", "--write-set", ".tmp/note.md", "--criteria", "done")
+	require.NoError(t, err, stderr)
+
+	stdout, _, err := execRun(t, "pipeline", "next", "q-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `stage "note"`)
+	assert.Contains(t, err.Error(), "write_set conflict")
+	assert.Contains(t, stdout, stageMissions(t, "q-1")["review"])
+}

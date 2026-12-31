@@ -20,13 +20,18 @@ func startShip(t *testing.T) (*Handler, func(map[string]any) (string, bool), str
 	var got mission.PipelinePlan
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	first := got.Missions[0].ID
-	require.NoError(t, h.missionStore.AppendResult(first, &mission.Result{
-		Mission: first, Round: 1, Author: "bwk", Verdict: mission.VerdictPass,
+	passMission(t, h, first)
+	return h, call, first
+}
+
+func passMission(t *testing.T, h *Handler, id string) {
+	t.Helper()
+	require.NoError(t, h.missionStore.AppendResult(id, &mission.Result{
+		Mission: id, Round: 1, Author: "bwk", Verdict: mission.VerdictPass,
 		Confidence: 0.9, Evidence: []mission.EvidenceCheck{{Name: "check", Status: "pass"}},
 	}))
-	_, err := h.missionStore.Close(first, mission.StatusClosed)
+	_, err := h.missionStore.Close(id, mission.StatusClosed)
 	require.NoError(t, err)
-	return h, call, first
 }
 
 func nextArgs(extra map[string]any) map[string]any {
@@ -91,3 +96,46 @@ func TestPipelineTool_NextRefusesBadArguments(t *testing.T) {
 		assert.Contains(t, text, tc.want, name)
 	}
 }
+
+func TestPipelineTool_NextNamesWhatItMadeBeforeARefusal(t *testing.T) {
+	h, c := pipelineFixtureWith(t, map[string]string{"fork.yaml": forkPipelineYAML})
+	call := func(tool string, args map[string]any) (string, bool) { return callVia(t, c, tool, args) }
+	text, isErr := call("pipeline", startArgs(map[string]any{"name": "fork", "id": "run-1"}))
+	require.False(t, isErr, text)
+	var got mission.PipelinePlan
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	passMission(t, h, got.Missions[0].ID)
+	text, isErr = call("mission", dispatchArgs(map[string]any{"write_set": []any{"c.md"}}))
+	require.False(t, isErr, text)
+
+	text, isErr = call("pipeline", nextArgs(nil))
+	require.True(t, isErr, text)
+	assert.Contains(t, text, `stage "c"`)
+	assert.Contains(t, text, "write_set conflict")
+	st, err := h.missionStore.RunStatus("run-1")
+	require.NoError(t, err)
+	require.NotEmpty(t, st.Stages[1].Mission)
+	assert.Contains(t, text, "stage b: "+st.Stages[1].Mission)
+}
+
+const forkPipelineYAML = `name: fork
+description: two stages after one
+stages:
+  - name: a
+    archetype: implement
+    write_set: ["a.md"]
+    success_criteria: ["ok"]
+    context: "a"
+  - name: b
+    archetype: implement
+    write_set: ["b.md"]
+    success_criteria: ["ok"]
+    context: "b"
+    inputs_from: a
+  - name: c
+    archetype: implement
+    write_set: ["c.md"]
+    success_criteria: ["ok"]
+    context: "c"
+    inputs_from: a
+`
