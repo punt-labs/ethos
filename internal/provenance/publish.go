@@ -487,17 +487,23 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 }
 
 // earlierRun reports whether the record held is the one now stored as it was
-// before a git stage wrote to it: the two differ only in the branch.
+// before a git stage wrote to it: the two differ only in the branch, and in a
+// pull request that held does not have yet.
 func earlierRun(id string, held, stored []byte) bool {
 	was, err := mission.DecodeRun(id, held)
 	if err != nil {
 		return false
 	}
 	now, err := mission.DecodeRun(id, stored)
-	if err != nil || now.Branch == "" {
+	if err != nil {
 		return false
 	}
-	was.Branch = now.Branch
+	if now.Branch != "" {
+		was.Branch = now.Branch
+	}
+	if was.PullRequest == 0 {
+		was.PullRequest = now.PullRequest
+	}
 	return reflect.DeepEqual(was, now)
 }
 

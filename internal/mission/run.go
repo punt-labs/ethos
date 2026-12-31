@@ -46,10 +46,12 @@ type Run struct {
 	Ticket       string `yaml:"ticket,omitempty" json:"ticket,omitempty"`
 	// Branch is the branch of the checkout that started the run; empty on a
 	// detached HEAD or outside a repository.
-	Branch    string            `yaml:"branch,omitempty" json:"branch,omitempty"`
-	ParentRun string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
-	Vars      map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
-	Stages    []RunStage        `yaml:"stages" json:"stages"`
+	Branch string `yaml:"branch,omitempty" json:"branch,omitempty"`
+	// PullRequest is the run's pull request, recorded when its pr stage passed.
+	PullRequest int               `yaml:"pull_request,omitempty" json:"pull_request,omitempty"`
+	ParentRun   string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
+	Vars        map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
+	Stages      []RunStage        `yaml:"stages" json:"stages"`
 	// Notes are what the start has to tell its caller. They are not stored.
 	Notes []string `yaml:"-" json:"-"`
 }
@@ -693,6 +695,10 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 		}
 		if out.State == RunUnknown {
 			absent = append(absent, missing...)
+		}
+		// The record knows the pull request before history does.
+		if out.Name == "pr" && out.State == RunPassed {
+			out.PullRequest = r.PullRequest
 		}
 		st.Stages[i] = out
 		if p := noResult(out, scan.contracts[out.Mission]); p != "" {

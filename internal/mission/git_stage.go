@@ -23,6 +23,7 @@ const gitStageType = "git"
 type stageCheck struct {
 	run    string
 	branch string // "" leaves the record's branch
+	pr     int    // 0 leaves the record's pull request
 	notes  []string
 }
 
@@ -72,7 +73,7 @@ func (s *Store) gitStage(c *Contract) (*Run, string, error) {
 
 // checkedStage returns name when a stage of that name is checked, else "".
 func checkedStage(name string) string {
-	if name == "open" {
+	if name == "open" || name == "pr" {
 		return name
 	}
 	return ""
@@ -106,7 +107,13 @@ func (s *Store) checkGitStage(id, status string) (*stageCheck, error) {
 		return nil, nil
 	}
 	check := &stageCheck{run: r.ID}
-	if err := s.checkOpenStage(check); err != nil {
+	switch stage {
+	case "open":
+		err = s.checkOpenStage(check)
+	case "pr":
+		err = s.checkPRStage(r, check)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("stage %q of run %q: %w; then close again: ethos mission close %s", stage, r.ID, err, id)
 	}
 	return check, nil
@@ -137,6 +144,53 @@ func (s *Store) checkOpenStage(check *stageCheck) error {
 	return nil
 }
 
+// checkPRStage wants a pull request for the run's branch and records its
+// number. With no hosting service to ask, the leader's evidence stands.
+func (s *Store) checkPRStage(r *Run, check *stageCheck) error {
+	h, why, err := s.repositoryHost()
+	if err != nil {
+		return err
+	}
+	if h == nil {
+		check.notes = append(check.notes, why+", so the pull request is not checked")
+		return nil
+	}
+	branch, err := s.runBranch(r)
+	if err != nil {
+		return err
+	}
+	check.branch = branch
+	prs, err := h.pullRequests(branch)
+	if err != nil {
+		check.notes = append(check.notes, h.name+" could not answer, so the pull request is not checked: "+err.Error())
+		return nil
+	}
+	pr := choosePullRequest(prs, r.PullRequest)
+	if pr == nil {
+		return fmt.Errorf("no pull request is open or merged for branch %s; push it with: git push -u origin %s, "+
+			"then run: %s", branch, branch, h.createCommand(branch))
+	}
+	check.pr = pr.number
+	return nil
+}
+
+// runBranch is the branch the run's work is on: the recorded one, else the one
+// checked out. The default branch is neither.
+func (s *Store) runBranch(r *Run) (string, error) {
+	def := s.defaultBranchName()
+	if r.Branch != "" && r.Branch != def {
+		return r.Branch, nil
+	}
+	branch, err := s.checkoutBranch()
+	if err != nil {
+		return "", fmt.Errorf("reading the branch: %w", gitFailure(err))
+	}
+	if branch == "" || branch == def {
+		return "", errors.New("the run has no branch recorded; check its branch out with: git switch <branch>")
+	}
+	return branch, nil
+}
+
 // defaultBranchName is the short name of the default branch, or "".
 func (s *Store) defaultBranchName() string {
 	out, err := gitenv.Output(s.checkoutRoot, "git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
@@ -154,7 +208,7 @@ func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
 	for _, note := range check.notes {
 		out.warn(note)
 	}
-	if check.branch == "" {
+	if check.branch == "" && check.pr == 0 {
 		return nil
 	}
 	createLock, err := s.checkedCreateLockPath()
@@ -167,13 +221,19 @@ func (s *Store) recordStage(check *stageCheck, out *MutationOutcome) error {
 		if err != nil {
 			return err
 		}
-		if r.Branch == check.branch {
+		was := r.Branch
+		if check.branch != "" {
+			r.Branch = check.branch
+			if _, _, _, err := s.encodeRun(r); err != nil {
+				out.warn("the branch name is left out of the run record: " + err.Error())
+				r.Branch = was
+			}
+		}
+		if r.Branch == was && (check.pr == 0 || check.pr == r.PullRequest) {
 			return nil
 		}
-		r.Branch = check.branch
-		if _, _, _, err := s.encodeRun(r); err != nil {
-			out.warn("the branch name is left out of the run record: " + err.Error())
-			return nil
+		if check.pr != 0 {
+			r.PullRequest = check.pr
 		}
 		return s.writeRun(r)
 	})

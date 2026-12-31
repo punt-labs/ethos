@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -159,7 +160,8 @@ func TestPipelinePublish_PublishesEveryEndedMissionOfTheRun(t *testing.T) {
 // run record changed, still gives a head that provenance message accepts.
 func TestPipelinePublish_AgainAfterAnEarlierPublication(t *testing.T) {
 	stages := gitStageRepo(t)
-	gitOut(t, "update-ref", "refs/remotes/origin/main", "HEAD")
+	base := gitOut(t, "rev-parse", "HEAD")
+	gitOut(t, "update-ref", "refs/remotes/origin/main", base)
 	gitOut(t, "switch", "-c", "feat/x")
 	submitResult(t, stages["open"])
 	_, stderr, err := closeMission(t, stages["open"])
@@ -170,19 +172,12 @@ func TestPipelinePublish_AgainAfterAnEarlierPublication(t *testing.T) {
 	submitResult(t, stages["implement"])
 	_, stderr, err = closeMission(t, stages["implement"])
 	require.NoError(t, err, stderr)
-	// The open stage records its branch on the run record.
-	record := readRunRecord(t, "gs-1")
-	record.Branch = "feat/x"
-	data, err := yaml.Marshal(record)
-	require.NoError(t, err)
-	path := filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")
-	require.NoError(t, os.WriteFile(path, data, 0o600))
-	// Rewrite it in the form ethos writes records.
-	wd, err := os.Getwd()
-	require.NoError(t, err)
-	stored, err := mission.PublicationRun(wd, "gs-1")
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, stored.Data, 0o600))
+	// The pr stage records its pull request on the run record.
+	fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"OPEN"}]`)
+	gitOut(t, "update-ref", "refs/remotes/origin/main", base)
+	submitResult(t, stages["pr"])
+	closePasses(t, stages["pr"])
+	require.Equal(t, 7, readRunRecord(t, "gs-1").PullRequest)
 
 	second := publishRun(t, "gs-1", "origin/main")
 	assert.NotEqual(t, first.Manifest, second.Manifest)
@@ -264,5 +259,93 @@ func TestGitStageOpen_OtherClosesAreNotChecked(t *testing.T) {
 		submitResult(t, stages["open"])
 		require.NoError(t, os.Remove(filepath.Join(".punt-labs", "ethos", "runs", "gs-1.yaml")))
 		closePasses(t, stages["open"])
+	})
+}
+
+// fakeHost gives the repository an origin at url and puts a stand-in for the
+// hosting CLI name first on PATH. It answers each call with answer and returns
+// the file that lists the calls. An answer of "fail" makes it exit 1.
+func fakeHost(t *testing.T, name, url, answer string) string {
+	t.Helper()
+	gitOut(t, "remote", "add", "origin", url)
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "answer"), []byte(answer), 0o600))
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >>'" + log + "'\n" +
+		"read -r first <'" + filepath.Join(dir, "answer") + "'\n" +
+		"case $first in fail) echo 'no credentials' >&2; exit 1;; hang) exec sleep 60;; esac\n" +
+		"cat '" + filepath.Join(dir, "answer") + "'\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700))
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return log
+}
+
+// toPRStage passes the open and implement stages on branch feat/x and submits
+// the pr stage's result.
+func toPRStage(t *testing.T) map[string]string {
+	t.Helper()
+	stages := gitStageRepo(t)
+	gitOut(t, "switch", "-c", "feat/x")
+	submitResult(t, stages["open"])
+	closePasses(t, stages["open"])
+	submitResult(t, stages["implement"])
+	closePasses(t, stages["implement"])
+	submitResult(t, stages["pr"])
+	return stages
+}
+
+func TestGitStagePR_RecordsThePullRequestAndStatusShowsIt(t *testing.T) {
+	for _, tc := range []struct{ cli, url, answer, call string }{
+		{"gh", "https://github.com/o/r.git", `[{"number":7,"state":"OPEN"}]`, "pr list --head feat/x --state all"},
+		{"glab", "git@gitlab.example.com:o/r.git", `[{"iid":7,"state":"opened"}]`, "mr list --source-branch feat/x --all"},
+	} {
+		t.Run(tc.cli, func(t *testing.T) {
+			stages := toPRStage(t)
+			calls := fakeHost(t, tc.cli, tc.url, tc.answer)
+			// The recorded branch is enough on a detached HEAD.
+			gitOut(t, "switch", "--detach")
+			closePasses(t, stages["pr"])
+			assert.Equal(t, 7, readRunRecord(t, "gs-1").PullRequest)
+			data, err := os.ReadFile(calls)
+			require.NoError(t, err)
+			assert.Contains(t, string(data), tc.call)
+
+			stdout, stderr, err := execRun(t, "pipeline", "status", "gs-1")
+			require.NoError(t, err, stderr)
+			assert.Regexp(t, `(?m)^pr\s.*#7\b`, stdout)
+		})
+	}
+}
+
+func TestGitStagePR_RefusesWhenThereIsNoPullRequest(t *testing.T) {
+	for name, answer := range map[string]string{"none": `[]`, "closed unmerged": `[{"number":3,"state":"CLOSED"}]`} {
+		t.Run(name, func(t *testing.T) {
+			stages := toPRStage(t)
+			fakeHost(t, "gh", "https://github.com/o/r.git", answer)
+			closeIsRefused(t, stages["pr"], "no pull request", "feat/x", "gh pr create --head feat/x")
+			assert.Zero(t, readRunRecord(t, "gs-1").PullRequest)
+		})
+	}
+}
+
+// With no hosting CLI that can answer, the close passes and says so.
+func TestGitStagePR_PassesOnTheLeadersEvidence(t *testing.T) {
+	t.Run("no remote", func(t *testing.T) {
+		stages := toPRStage(t)
+		assert.Contains(t, closePasses(t, stages["pr"]), "pull request is not checked")
+	})
+	t.Run("the CLI fails", func(t *testing.T) {
+		stages := toPRStage(t)
+		fakeHost(t, "gh", "https://github.com/o/r.git", "fail")
+		said := closePasses(t, stages["pr"])
+		assert.Contains(t, said, "gh could not answer")
+		assert.Contains(t, said, "no credentials")
+	})
+	t.Run("the CLI hangs", func(t *testing.T) {
+		stages := toPRStage(t)
+		fakeHost(t, "gh", "https://github.com/o/r.git", "hang")
+		prev := mission.SetHostTimeout(200 * time.Millisecond)
+		t.Cleanup(func() { mission.SetHostTimeout(prev) })
+		assert.Contains(t, closePasses(t, stages["pr"]), "gh could not answer")
 	})
 }
