@@ -108,3 +108,42 @@ func TestPipelineNext_ItemsFileRefused(t *testing.T) {
 		assert.Contains(t, err.Error(), tc.want)
 	}
 }
+
+// A parent run publishes its own missions and record, with its child runs on
+// it, and again after next has written the record since.
+func TestPipelinePublish_ARunWithChildRuns(t *testing.T) {
+	gitStageRepo(t)
+	home := os.Getenv("HOME")
+	seedPipelineYAML(t, home, "item-child", itemChildPipeline)
+	seedPipelineYAML(t, home, "item-parent", itemParentPipeline)
+	base := gitOut(t, "rev-parse", "HEAD")
+	gitOut(t, "update-ref", "refs/remotes/origin/main", base)
+	gitOut(t, "switch", "-c", "feat/d")
+	_, stderr, err := execRun(t, "pipeline", "start", "item-parent", "--id", "d-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb")
+	require.NoError(t, err, stderr)
+	plan := stageMissions(t, "d-1")["plan"]
+	submitResult(t, plan)
+	closePasses(t, plan)
+	publishRun(t, "d-1", "origin/main")
+	gitOut(t, "commit", "-m", "publication 1")
+
+	items := filepath.Join(t.TempDir(), "items.yaml")
+	require.NoError(t, os.WriteFile(items, []byte("- ticket: PL-1\n  vars: {dir: one}\n"), 0o600))
+	_, stderr, err = execRun(t, "pipeline", "next", "d-1", "--items", items)
+	require.NoError(t, err, stderr)
+	child := readRunRecord(t, "d-1").Stages[1].Items[0].Run
+	work := stageMissions(t, child)["work"]
+	submitResult(t, work)
+	closePasses(t, work)
+
+	second := publishRun(t, "d-1", "origin/main")
+	gitOut(t, "commit", "-m", "publication 2")
+	published := gitOut(t, "ls-files", ".punt-labs/ethos/runs", ".punt-labs/ethos/missions")
+	assert.Contains(t, published, "d-1.yaml")
+	assert.NotContains(t, published, child+".yaml", "a child publishes itself")
+	assert.NotContains(t, published, work)
+	stdout, stderr, err := execRunCapturingStderr(t, "provenance", "message", "HEAD", "--json")
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stdout, second.Manifest)
+}
