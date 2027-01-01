@@ -151,10 +151,12 @@ var pipelineStartCmd = &cobra.Command{
 	Long: `Generate mission contracts from a pipeline template.
 
 Starts a run: expands {key} template variables in write_set, context
-and success_criteria, creates the first stage's mission and records a
-plan for each later stage. "ethos pipeline next <run>" creates a later
-mission once the stage it waits on has passed. Each mission carries the
-pipeline ID and depends_on wiring from inputs_from declarations.
+and success_criteria, creates the mission of each stage that takes no
+input, usually one, and records a plan for each later stage. "ethos
+pipeline next <run>" creates a later mission once the stage it waits on
+has passed. Each mission carries the pipeline ID and depends_on wiring
+from inputs_from declarations. With more than one mission, no spawn is
+bound: run "ethos pipeline next <run> --stage <name>" before each spawn.
 
 Every stage is checked before any mission is created: contract
 validation, evaluator resolution, and write_set overlap with the

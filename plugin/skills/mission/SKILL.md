@@ -65,9 +65,10 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    roles' members in every stage with no handle of its own, except where a
    stage entry names one. So leave them out unless the user wants that. With no
    `team:`, the team with the active bundle's name fills the roles.
-3. Start it for real. Start creates only the first stage's mission; the
-   run record plans the rest. If the first stage would overlap an open
-   mission, nothing is created. A later stage's overlap is only a warning.
+3. Start it for real. Start creates the mission of each stage that takes
+   no input, usually one; the run record plans the rest. If such a stage
+   would overlap an open mission, nothing is created. A later stage's
+   overlap is only a warning, and next refuses it if it still holds.
 4. Close each stage's mission (Step 6). Once its work is merged into the
    unit's branch, call `pipeline` next with the run ID (or `ethos pipeline
    next <run>`). It creates the mission of each stage that is now ready.
@@ -75,7 +76,10 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    `budget_minutes` change the plan for that stage.
 5. Spawn the stage's worker (Step 5). Start and next bind your next spawn
    of that worker to the mission, so no `mission claim` is needed. Run next
-   again to bind it again. The seeded templates are straight chains, so
+   again to bind it again. When start or next names more than one mission,
+   no spawn is bound: just before each spawn, call `pipeline` next with the
+   run ID and that `stage` (`ethos pipeline next <run> --stage <name>`).
+   The seeded templates are straight chains, so
    stages run one after another; parallel work comes from separate units.
 
 Use Steps 1–4 below for one-step work, and `ethos mission claim` only for

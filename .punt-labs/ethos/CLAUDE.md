@@ -95,7 +95,7 @@ To start a run:
 
 1. Start with `dry_run` and read the contracts. The dry run also
    reports write-set overlaps with open missions. A real start creates
-   nothing if the first stage would overlap; a later stage's overlap is a
+   nothing if a first stage would overlap; a later stage's overlap is a
    warning.
 2. Set what the template cannot know: the shared `context` (files to read
    first, rules), the `ticket`, and the time box (`budget_minutes`). Each
@@ -103,11 +103,16 @@ To start a run:
    `.punt-labs/ethos.yaml` fills them; the first member listed with a role
    wins. `stage_workers` and `stage_evaluators` give one stage someone else.
 3. Spawn the stage's worker. Start binds your next spawn of that worker to
-   the stage's mission, so no `mission claim` is needed.
+   the stage's mission, so no `mission claim` is needed. A template with
+   several first stages (no `inputs_from`) makes a mission for each, and
+   when more than one is named no spawn is bound: just before each spawn,
+   run `pipeline` next with the run ID and that `stage`
+   (`ethos pipeline next <run> --stage <name>`).
 4. When the stage has passed (closed with a pass, or was replaced by a
    mission that did) and its work is merged into the unit's branch, run
    `pipeline` next with the run ID (`ethos pipeline next <run>`). It makes
-   the next stage's mission and binds the spawn. Its `write_set`,
+   the mission of each stage now ready and binds the spawn when it names
+   one. When it names more, bind each with `stage` as in step 3. Its `write_set`,
    `criteria`, `context`, `worker`, `evaluator` and `budget_minutes` change
    the plan. Run it again to bind the open mission again.
 

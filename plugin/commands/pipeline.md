@@ -53,7 +53,7 @@ Do not create anything. Offer `/ethos:pipeline start <name>`.
 4. If the dry run fails, show the whole error. A missing var is reported one at a time, so get its value and dry run again until the dry run passes. A write set that overlaps an open mission, or a worker or evaluator that is refused, needs the user's decision.
 5. Show the plan from the dry run and ask the user to confirm: each stage's mission type, dependencies, worker, evaluator and write set, and every warning. The mission IDs are placeholders. Say which stages one agent holds, so the user sees who reviews and who merges.
 6. Call `method: start` again with the same values and without `dry_run`. Report the run ID, each stage's mission ID and every warning. If this call fails, show the whole error and do not call it again. A start that stopped part way names the run ID and the missions it stored. Tell the user that `ethos mission abandon <id> --reason <text>` retires each one, and that a retry needs another `id`.
-7. Start creates only the first stage's mission and binds your next spawn of its worker. Offer the next action: spawn that worker with the mission ID. Once the stage has passed and its work is merged, run `next`.
+7. Start creates the mission of each stage that takes no input, usually one, and binds your next spawn of its worker. Offer the next action: spawn that worker with the mission ID. When `start` or `next` names more than one mission, no spawn is bound: just before each spawn, run `next` with the run ID and that stage. Once a stage has passed and its work is merged, run `next`.
 
 ## next
 
