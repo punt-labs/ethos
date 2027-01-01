@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -93,10 +94,9 @@ func (s *Store) nextStages(sources HashSources, id string, p NextParams, now tim
 }
 
 func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
-	if !p.DryRun {
-		if err := s.adopt(id); err != nil {
-			return nil, err
-		}
+	unrecorded, err := s.adopt(id, p.DryRun)
+	if err != nil {
+		return nil, err
 	}
 	// Read after adopting: an adopted mission decides its stage, and may
 	// have ended. RunStatus counts a reserved mission in a dry run too.
@@ -118,6 +118,15 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 	}
 	args := p.given()
+	if len(args) > 0 {
+		i, ok, err := s.retried(st, unrecorded, p)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			ready, open, args = nil, []int{i}, nil
+		}
+	}
 	switch {
 	case len(ready) > 1 && len(args) > 0:
 		names := make([]string, len(ready))
@@ -128,7 +137,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 			strings.Join(args, ", "), argName(p.ArgPrefix, "stage", "stage"), strings.Join(names, ", "))
 	case len(ready) > 0:
 		for _, i := range ready {
-			m, err := s.stageMission(sources, st, i, p, now, len(res.Missions))
+			m, err := s.stageMission(sources, st, i, p, now, res.Missions)
 			if errors.As(err, new(notRecordedError)) {
 				res.Missions = append(res.Missions, m)
 			}
@@ -160,13 +169,15 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 }
 
 // adopt records each mission an earlier call of this run created and stopped
-// before recording. A reserved ID that another run's mission took stays, and
+// before recording, except in a dry run. It returns the plan each was made
+// from, by stage. A reserved ID that another run's mission took stays, and
 // stageMission refuses it.
-func (s *Store) adopt(id string) error {
+func (s *Store) adopt(id string, dryRun bool) (map[int]StagePlan, error) {
 	r, err := s.LoadRun(id)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	unrecorded := map[int]StagePlan{}
 	for i, stage := range r.Stages {
 		if stage.Creating == "" {
 			continue
@@ -175,14 +186,45 @@ func (s *Store) adopt(id string) error {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
-			return fmt.Errorf("stage %q: mission %s, which this run reserved for it: %w", stage.Name, stage.Creating, err)
+			return nil, fmt.Errorf("stage %q: mission %s, which this run reserved for it: %w",
+				stage.Name, stage.Creating, err)
 		case c.Pipeline == id:
+			if stage.Plan != nil {
+				unrecorded[i] = *stage.Plan
+			}
+			if dryRun {
+				continue
+			}
 			if err := s.recordStageMission(id, i, c.MissionID); err != nil {
-				return fmt.Errorf("stage %q: %w", stage.Name, err)
+				return nil, fmt.Errorf("stage %q: %w", stage.Name, err)
 			}
 		}
 	}
-	return nil
+	return unrecorded, nil
+}
+
+// retried finds the open stage whose stopped call p repeats: p leaves the plan
+// its mission was made from as it was. Plans are compared as the record keeps
+// them, redacted.
+func (s *Store) retried(st *RunStatus, unrecorded map[int]StagePlan, p NextParams) (int, bool, error) {
+	for i, stage := range st.Stages {
+		plan, ok := unrecorded[i]
+		if !ok || stage.State != RunOpen || p.Stage != "" && stage.Name != p.Stage {
+			continue
+		}
+		was, _, err := RedactedYAMLNotify(s.repoRoot, plan)
+		if err != nil {
+			return 0, false, fmt.Errorf("stage %q: %w", stage.Name, err)
+		}
+		asked, _, err := RedactedYAMLNotify(s.repoRoot, p.apply(plan))
+		if err != nil {
+			return 0, false, fmt.Errorf("stage %q: %w", stage.Name, err)
+		}
+		if bytes.Equal(was, asked) {
+			return i, true, nil
+		}
+	}
+	return 0, false, nil
 }
 
 // warnOfBlocked adds what else the caller must know when next names missions:
@@ -344,8 +386,10 @@ func replacementCommand(run string, c *Contract) string {
 }
 
 // stageMission creates the mission of the ready stage i, or in a dry run
-// describes it. n counts the missions before it, for a dry run's stand-in ID.
-func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextParams, now time.Time, n int) (NextMission, error) {
+// describes it. before holds the missions this call made or planned.
+func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextParams, now time.Time,
+	before []NextMission,
+) (NextMission, error) {
 	stage := st.Run.Stages[i]
 	out := NextMission{Stage: stage.Name}
 	upstream := decider(st, stage.After)
@@ -366,8 +410,11 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 	plan := p.apply(*stage.Plan)
 	c := planned(&st.Run, plan, upstream)
 	out.Contract = c
+	if err := s.checkBranches(c, p.DryRun, before); err != nil {
+		return out, err
+	}
 	if p.DryRun {
-		return out, s.checkPlanned(sources, c, fmt.Sprintf("m-1970-01-01-%03d", n+1), now)
+		return out, s.checkPlanned(sources, c, fmt.Sprintf("m-1970-01-01-%03d", len(before)+1), now)
 	}
 	if err := s.ApplyServerFields(c, now, sources); err != nil {
 		return out, err
@@ -395,6 +442,26 @@ func (s *Store) stageMission(sources HashSources, st *RunStatus, i int, p NextPa
 			"run pipeline next again: %w", c.MissionID, err)}
 	}
 	return out, nil
+}
+
+// checkBranches refuses c when its write set overlaps an open mission of
+// another branch of its run. Create lets that pass, since it exempts the whole
+// run; the upstream of a ready stage has ended, so what is open is not it. A
+// dry run stores nothing, so the stages planned before c are checked too.
+func (s *Store) checkBranches(c *Contract, dryRun bool, before []NextMission) error {
+	if dryRun {
+		for _, m := range before {
+			if len(findWriteSetConflicts(c.WriteSet, c.ExtractInto, []*Contract{m.Contract})) > 0 {
+				return fmt.Errorf("write_set %s overlaps that of stage %q, which is also ready",
+					strings.Join(c.WriteSet, ", "), m.Stage)
+			}
+		}
+	}
+	other := *c
+	other.Pipeline = ""
+	return s.withAdmissionLock("", func(scanIDs []string) error {
+		return s.checkWriteSetConflicts(&other, scanIDs)
+	})
 }
 
 // notRecordedError marks a failure after the mission was stored.
