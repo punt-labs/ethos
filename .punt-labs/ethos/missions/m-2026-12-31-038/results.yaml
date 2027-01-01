@@ -1,0 +1,16 @@
+results:
+    - mission: m-2026-12-31-038
+      round: 1
+      created_at: "2026-12-31T11:34:00Z"
+      author: claude
+      verdict: pass
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: issue PL-2737 is In Progress
+          status: pass
+        - name: branch feat/pipeline-next is checked out in .claude/worktrees/pipeline-next at 8ff3a6bd
+          status: pass
+      prose: |
+        The branch starts from the reviewed git stages work of pull request 822,
+        which this change builds on.

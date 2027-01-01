@@ -1,0 +1,16 @@
+results:
+    - mission: m-2026-12-31-045
+      round: 1
+      created_at: "2026-12-31T13:34:56Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/enable/guide/CLAUDE.md
+          added: 25
+          removed: 17
+      evidence:
+        - name: go test -race -cover ./internal/enable at 179e7d0e, 86.9 percent, base 86.9
+          status: pass
+        - name: make check, run by the leader
+          status: skip
