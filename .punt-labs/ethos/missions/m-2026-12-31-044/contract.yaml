@@ -1,0 +1,37 @@
+mission_id: m-2026-12-31-044
+status: closed
+type: git
+created_at: "2026-12-31T11:33:48Z"
+updated_at: "2027-01-01T23:29:08Z"
+closed_at: "2027-01-01T23:29:08Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T11:33:48Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2737
+write_set: []
+success_criteria:
+    - the merge commit is named in the mission result and is on the default branch
+    - the demonstrated commit is the merged head, or the demo was repeated on it
+    - the issue is closed
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 180
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Merge the pull request for pipeline-next following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved.
+
+    Issue PL-2737: make a stage's mission when the stage is ready, and add ethos pipeline next.
+    Read AGENTS.md, docs/development.md, docs/run-record.md, internal/mission/pipeline_create.go, internal/mission/run.go and internal/mission/git_stage.go first.
+    Settled decisions: start creates missions only for stages with no upstream stage; the run record keeps a plan for each later stage; next creates the mission of every stage whose upstream stage has passed, and takes the write set, criteria, context, worker, evaluator and time box for it. next is safe to repeat, safe when two calls run at once, and adopts a mission left by a crash: the record names the mission it is about to create, and a named mission of another run is refused. next binds the next agent spawn when it creates or names one stage and the leader is not its worker. status shows waiting and ready stages. The templates no longer tell a worker to check that the earlier mission passed. No code for older records.
+    Branch feat/pipeline-next in the worktree .claude/worktrees/pipeline-next. First commit within 30 minutes: start creates only the first stage and next creates the second, with a test that fails before it. A failing test comes before each change. Run tests under nice -n 10. Agents do not run make; the leader does.
+pipeline: build-2026-12-31-0112f8
+depends_on:
+    - m-2026-12-31-043
