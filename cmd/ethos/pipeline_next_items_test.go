@@ -1,0 +1,110 @@
+//go:build !windows
+
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const itemChildPipeline = `name: item-child
+description: one piece of work
+stages:
+  - name: work
+    archetype: implement
+    budget: {rounds: 1}
+    worker: bwk
+    evaluator: djb
+    write_set: ["{dir}/"]
+    success_criteria: ["done"]
+`
+
+const itemParentPipeline = `name: item-parent
+description: plans, then starts one run for each item
+stages:
+  - name: plan
+    archetype: implement
+    budget: {rounds: 1}
+    write_set: ["plan.md"]
+    success_criteria: ["listed"]
+  - name: deliver
+    inputs_from: plan
+    pipeline: item-child
+    description: one item-child run for each item
+`
+
+// deliveryRepo starts run d-1 of item-parent with its plan stage passed, and
+// writes an items file of two items, whose path it returns.
+func deliveryRepo(t *testing.T) string {
+	t.Helper()
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "item-child", itemChildPipeline)
+	seedPipelineYAML(t, home, "item-parent", itemParentPipeline)
+	_, stderr, err := execRun(t, "pipeline", "start", "item-parent", "--id", "d-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb")
+	require.NoError(t, err, stderr)
+	plan := stageMissions(t, "d-1")["plan"]
+	submitResult(t, plan)
+	closePasses(t, plan)
+	items := filepath.Join(t.TempDir(), "items.yaml")
+	require.NoError(t, os.WriteFile(items, []byte("- ticket: PL-1\n  vars: {dir: one}\n"+
+		"- ticket: PL-2\n  vars: {dir: two}\n"), 0o600))
+	return items
+}
+
+func TestPipelineNext_Items(t *testing.T) {
+	items := deliveryRepo(t)
+
+	_, _, err := execRun(t, "pipeline", "next", "d-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--items <file>")
+	assert.Contains(t, err.Error(), "vars: {dir: <dir>}")
+
+	// Each stage of a child has its handles from the items' run, which
+	// takes none: the template's roles or handles fill them.
+	stdout, stderr, err := execRun(t, "pipeline", "next", "d-1", "--items", items)
+	require.NoError(t, err, stderr)
+	stages := readRunRecord(t, "d-1").Stages
+	require.Len(t, stages[1].Items, 2)
+	for _, item := range stages[1].Items {
+		assert.Contains(t, stdout, "ethos pipeline next "+item.Run)
+		assert.Equal(t, "d-1", readRunRecord(t, item.Run).ParentRun)
+	}
+
+	stdout, stderr, err = execRun(t, "pipeline", "status", "d-1")
+	require.NoError(t, err, stderr)
+	assert.Regexp(t, `(?m)^deliver\s+open\s+\(runs of item-child\)`, stdout)
+	assert.Regexp(t, `(?m)^deliver\s+PL-1\s+`+stages[1].Items[0].Run+`\s+open\s+work$`, stdout)
+
+	stdout, stderr, err = execRun(t, "pipeline", "next", "d-1", "--json")
+	require.NoError(t, err, stderr)
+	var plan struct {
+		Missions []any `json:"missions"`
+		Children []struct {
+			Stage, Ticket, Run string
+		} `json:"children"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &plan))
+	assert.Empty(t, plan.Missions)
+	require.Len(t, plan.Children, 2)
+	assert.Equal(t, "PL-1", plan.Children[0].Ticket)
+}
+
+func TestPipelineNext_ItemsFileRefused(t *testing.T) {
+	items := deliveryRepo(t)
+	require.NoError(t, os.WriteFile(items, []byte("- ticket: PL-1\n  worker: x\n"), 0o600))
+	for _, tc := range []struct{ file, want string }{
+		{items, "field worker not found"},
+		{filepath.Join(t.TempDir(), "absent.yaml"), "--items"},
+		{"", "--items is empty"},
+	} {
+		_, _, err := execRun(t, "pipeline", "next", "d-1", "--items", tc.file)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), tc.want)
+	}
+}

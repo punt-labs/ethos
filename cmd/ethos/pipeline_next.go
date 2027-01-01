@@ -4,8 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"text/tabwriter"
 	"time"
 
+	"github.com/punt-labs/ethos/v4/internal/identity"
+	"github.com/punt-labs/ethos/v4/internal/layout"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/spf13/cobra"
 )
@@ -15,6 +18,7 @@ var (
 	pipelineNextContext                       string
 	pipelineNextWorker, pipelineNextEvaluator string
 	pipelineNextMinutes                       int
+	pipelineNextItems                         string
 )
 
 var pipelineNextCmd = &cobra.Command{
@@ -24,7 +28,11 @@ var pipelineNextCmd = &cobra.Command{
 The contract comes from the plan in the run's record, not from the template.
 --write-set and --criteria replace the plan's; --context is added after it.
 With no stage ready, the open missions are named and nothing is created.
-A single mission whose worker is not the leader takes the next agent spawn.`,
+A single mission whose worker is not the leader takes the next agent spawn.
+
+A stage that starts pipelines takes --items, a file holding a YAML list of
+ticket, vars and an optional context, and starts one child run for each. It
+takes none of the mission flags. An item given again names the run it has.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		p := pipelineNextParams
@@ -53,6 +61,13 @@ A single mission whose worker is not the leader takes the next agent spawn.`,
 		if changed("budget-minutes") {
 			p.BudgetMinutes = &pipelineNextMinutes
 		}
+		if changed("items") {
+			items, err := readItems(pipelineNextItems)
+			if err != nil {
+				return fmt.Errorf("pipeline next: %w", err)
+			}
+			p.Items = items
+		}
 		return runPipelineNext(args[0], p)
 	},
 }
@@ -66,14 +81,44 @@ func init() {
 	f.StringVar(&pipelineNextWorker, "worker", "", "worker handle for the stage")
 	f.StringVar(&pipelineNextEvaluator, "evaluator", "", "evaluator handle for the stage")
 	f.IntVar(&pipelineNextMinutes, "budget-minutes", 0, "time box in minutes")
+	f.StringVar(&pipelineNextItems, "items", "", "file of items, one child run each, for a stage that starts pipelines")
 	f.BoolVar(&pipelineNextParams.DryRun, "dry-run", false, "show the missions without creating them")
 	pipelineCmd.AddCommand(pipelineNextCmd)
+}
+
+// readItems reads the file --items names.
+func readItems(path string) ([]mission.Item, error) {
+	if path == "" {
+		return nil, errors.New("--items is empty; name a file or leave it out")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("--items: %w", err)
+	}
+	return mission.ParseItems(data)
+}
+
+// childEnv is what next needs to start a child run, built as start builds it.
+func childEnv(is identity.IdentityStore) (mission.ChildEnv, error) {
+	global, err := layout.MachineRoot()
+	if err != nil {
+		return mission.ChildEnv{}, fmt.Errorf("cannot determine home directory: %w", err)
+	}
+	return mission.ChildEnv{
+		Pipelines:  pipelineStore(),
+		Archetypes: mission.NewArchetypeStoreWithBundle(repoLayerForStores(), resolveBundleRoot(), global),
+		Team:       teamBinding(is),
+		Exists:     is.Exists,
+	}, nil
 }
 
 func runPipelineNext(run string, p mission.NextParams) error {
 	is := identityStore()
 	sources, err := mission.NewLiveHashSources(is, layeredRoleStore(is), layeredTeamStore(is))
 	if err != nil {
+		return fmt.Errorf("pipeline next: %w", err)
+	}
+	if p.Children, err = childEnv(is); err != nil {
 		return fmt.Errorf("pipeline next: %w", err)
 	}
 	ms := missionStoreForCreate()
@@ -114,16 +159,33 @@ func printNext(plan mission.PipelinePlan) error {
 	default:
 		fmt.Printf("Run %s:\n", plan.Run)
 	}
-	if err := printPlanTable(plan); err != nil {
-		return err
+	if len(plan.Missions) > 0 {
+		if err := printPlanTable(plan); err != nil {
+			return err
+		}
 	}
 	for _, m := range plan.Missions {
 		if m.Existing {
 			fmt.Printf("Stage %s already has mission %s; worker %s.\n", m.Stage, m.ID, mission.PlanCell(m.Worker))
 		}
 	}
-	if plan.DryRun {
+	if plan.DryRun && len(plan.Missions) > 0 {
 		fmt.Printf("\n%s", plan.Details())
+	}
+	if len(plan.Children) > 0 {
+		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(tw, "STAGE\tTICKET\tCHILD_RUN\n")
+		for _, c := range plan.Children {
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", c.Stage, mission.PlanCell(c.Ticket), orDash(c.Run))
+		}
+		if err := tw.Flush(); err != nil {
+			return fmt.Errorf("pipeline next: %w", err)
+		}
+		for _, c := range plan.Children {
+			if c.Run != "" {
+				fmt.Printf("Go on with it: ethos pipeline next %s\n", c.Run)
+			}
+		}
 	}
 	return nil
 }
