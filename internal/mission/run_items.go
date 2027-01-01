@@ -486,3 +486,68 @@ func itemName(item RunItem) string {
 // childReservedHook runs before each child run is started. It is a test seam;
 // the zero value lets next go on.
 var childReservedHook = func() error { return nil }
+
+// ChildStatus is a child run of a pipeline stage, as the parent's status shows
+// it.
+type ChildStatus struct {
+	Ticket string `json:"ticket,omitempty"`
+	Run    string `json:"run"`
+	State  string `json:"state"`
+	// Stage is the first stage of the child that has not passed.
+	Stage string `json:"stage,omitempty"`
+}
+
+// childStatuses derives the child run of each item of stage. path is the runs
+// that led to it. A child that is not here is unknown, unless an earlier call
+// has still to start it.
+func (s *Store) childStatuses(stage RunStage, scan *missionScan, path []string) (
+	out []ChildStatus, problems []string, damaged error,
+) {
+	var errs []error
+	for _, item := range stage.Items {
+		child := ChildStatus{Ticket: item.Ticket, Run: item.Run, State: RunUnknown}
+		recorded, err := s.hasRunRecord(item.Run)
+		switch {
+		case err != nil:
+			errs = append(errs, err)
+		case !recorded && !item.Started:
+			child.State = StageReady
+		case !recorded:
+			problems = append(problems, fmt.Sprintf(
+				"child run %s is not in this copy; it may not be published or fetched yet", item.Run))
+		case slices.Contains(path, item.Run):
+			errs = append(errs, fmt.Errorf("run %q: it is a child of itself", item.Run))
+		default:
+			r, err := s.LoadRun(item.Run)
+			if err != nil {
+				errs = append(errs, err)
+				break
+			}
+			st, err := s.deriveUnder(r, scan, path)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("child run %s: %w", item.Run, err))
+			}
+			child.State = st.State
+			if i := slices.IndexFunc(st.Stages, func(s StageStatus) bool { return s.State != RunPassed }); i >= 0 {
+				child.Stage = st.Stages[i].Name
+			}
+			for _, p := range st.Problems {
+				problems = append(problems, "child run "+item.Run+": "+p)
+			}
+		}
+		out = append(out, child)
+	}
+	return out, problems, errors.Join(errs...)
+}
+
+// childrenState is the state of a stage with these children: passed when
+// every one passed, else the first of open, ready to be started, failed,
+// abandoned and unknown that any of them is.
+func childrenState(children []ChildStatus) string {
+	for _, state := range []string{RunOpen, StageReady, RunFailed, RunAbandoned, RunUnknown} {
+		if slices.ContainsFunc(children, func(c ChildStatus) bool { return c.State == state }) {
+			return state
+		}
+	}
+	return RunPassed
+}

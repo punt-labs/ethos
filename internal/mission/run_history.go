@@ -58,7 +58,8 @@ func (c historyCommit) recordsOnly() bool {
 func (s *Store) addMerges(st *RunStatus) []string {
 	want := map[string]*StageStatus{}
 	for i := range st.Stages {
-		if st.Stages[i].State == RunPassed {
+		// A stage that starts pipelines has no mission of its own.
+		if st.Stages[i].State == RunPassed && st.Stages[i].Mission != "" {
 			want[st.Stages[i].Mission] = &st.Stages[i]
 		}
 	}

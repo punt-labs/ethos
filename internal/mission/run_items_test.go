@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -346,4 +347,111 @@ func TestNextStages_TwoCallsStartOneChildPerItem(t *testing.T) {
 	}
 	wg.Wait()
 	assert.Len(t, d.children(t), 2)
+}
+
+// work returns the mission of the child run of the ticket.
+func (d delivery) work(t *testing.T, res *NextResult, n int) *Contract {
+	t.Helper()
+	r, err := d.s.LoadRun(res.Children[n].Run)
+	require.NoError(t, err)
+	c, err := d.s.Load(r.Stages[0].Missions[0])
+	require.NoError(t, err)
+	return c
+}
+
+func TestStore_RunStatusOfAPipelineStage(t *testing.T) {
+	pass := func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictPass, StatusClosed) }
+	fail := func(t *testing.T, s *Store, c *Contract) { finish(t, s, c, VerdictFail, StatusClosed) }
+	for name, tc := range map[string]struct {
+		act           func(t *testing.T, s *Store, a, b *Contract)
+		state         string
+		first, second string
+	}{
+		"both open": {func(*testing.T, *Store, *Contract, *Contract) {}, RunOpen, RunOpen, RunOpen},
+		"one passed": {func(t *testing.T, s *Store, a, _ *Contract) { pass(t, s, a) },
+			RunOpen, RunPassed, RunOpen},
+		"both passed": {func(t *testing.T, s *Store, a, b *Contract) { pass(t, s, a); pass(t, s, b) },
+			RunPassed, RunPassed, RunPassed},
+		"one failed and one open": {func(t *testing.T, s *Store, a, _ *Contract) { fail(t, s, a) },
+			RunOpen, RunFailed, RunOpen},
+		"one failed and one passed": {func(t *testing.T, s *Store, a, b *Contract) { fail(t, s, a); pass(t, s, b) },
+			RunFailed, RunFailed, RunPassed},
+		"one abandoned": {func(t *testing.T, s *Store, a, b *Contract) { abandon(t, s, a); pass(t, s, b) },
+			RunAbandoned, RunAbandoned, RunPassed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			d.s = d.s.WithRepoRoot(t.TempDir()) // abandon needs a repository
+			res, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
+			require.NoError(t, err)
+			tc.act(t, d.s, d.work(t, res, 0), d.work(t, res, 1))
+
+			st, err := d.s.RunStatus(d.run)
+			require.NoError(t, err)
+			stage := st.Stages[1]
+			assert.Equal(t, tc.state, stage.State)
+			assert.Equal(t, tc.state, st.State)
+			at := func(state string) string {
+				if state == RunPassed {
+					return ""
+				}
+				return "work"
+			}
+			assert.Equal(t, []ChildStatus{
+				{Ticket: "PL-1", Run: res.Children[0].Run, State: tc.first, Stage: at(tc.first)},
+				{Ticket: "PL-2", Run: res.Children[1].Run, State: tc.second, Stage: at(tc.second)},
+			}, stage.Children)
+		})
+	}
+}
+
+func TestStore_RunStatusOfAChildThatIsNotHere(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	pass := d.work(t, res, 0)
+	finish(t, d.s, pass, VerdictPass, StatusClosed)
+	id := res.Children[0].Run
+	require.NoError(t, os.Remove(filepath.Join(d.s.runsDir(), id+".yaml")))
+
+	st, err := d.s.RunStatus(d.run)
+	require.NoError(t, err)
+	assert.Equal(t, RunUnknown, st.Stages[1].State)
+	assert.Equal(t, RunUnknown, st.State)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), id)
+}
+
+// A failed child is replaced inside the child run, and the parent follows.
+func TestStore_RunStatusFollowsAChildsReplacement(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	old := d.work(t, res, 0)
+	finish(t, d.s, old, VerdictFail, StatusClosed)
+	_, err = d.next(nil)
+	require.NoError(t, err)
+
+	c := *old
+	c.MissionID, c.Replaces, c.Status, c.ClosedAt = "m-2099-01-01-001", old.MissionID, StatusOpen, ""
+	require.NoError(t, d.s.Create(&c))
+	finish(t, d.s, &c, VerdictPass, StatusClosed)
+	st, err := d.s.RunStatus(d.run)
+	require.NoError(t, err)
+	assert.Equal(t, RunPassed, st.State)
+}
+
+func TestNextStages_APassedPipelineStageTakesNoNewItem(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
+
+	again, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	assert.Equal(t, res.Children, again.Children)
+	_, err = d.next([]Item{item("PL-2", "two")})
+	assert.ErrorContains(t, err, "has passed, so it takes no new item")
+	done, err := d.next(nil)
+	require.NoError(t, err)
+	assert.Contains(t, done.Message, "has passed")
 }

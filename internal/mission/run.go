@@ -162,6 +162,9 @@ type StageStatus struct {
 	// commit's subject names. Each is absent when neither says.
 	PullRequest int    `json:"pull_request,omitempty"`
 	MergeCommit string `json:"merge_commit,omitempty"`
+	// Pipeline is the template a stage starts runs of; Children are those runs.
+	Pipeline string        `json:"pipeline,omitempty"`
+	Children []ChildStatus `json:"children,omitempty"`
 }
 
 // CheckRun runs the checks StartRun runs on the run record itself: the parent
@@ -796,9 +799,15 @@ func (s *Store) listedMissions() (map[string][]string, error) {
 // derive states r from scan. A stage that needs a damaged file is unknown, and
 // the returned error says which.
 func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
+	return s.deriveUnder(r, scan, nil)
+}
+
+// deriveUnder is derive for a child of the runs in above.
+func (s *Store) deriveUnder(r *Run, scan *missionScan, above []string) (*RunStatus, error) {
 	st := &RunStatus{Run: *r, Stages: make([]StageStatus, len(r.Stages))}
 	var damaged []error
 	var absent []string
+	var ofChildren []string
 	for i, stage := range r.Stages {
 		// A mission next made and did not record is still its stage's.
 		if len(stage.Missions) == 0 && stage.Creating != "" && scan.of(r.ID, stage.Creating) != nil {
@@ -809,6 +818,14 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			out := StageStatus{Name: stage.Name, After: stage.After, State: StageWaiting, Missions: []string{}}
 			if slices.ContainsFunc(st.Stages[:i], func(u StageStatus) bool { return u.Name == stage.After && u.State == RunPassed }) {
 				out.State = StageReady
+			}
+			if out.Pipeline = stage.Pipeline; len(stage.Items) > 0 {
+				children, problems, err := s.childStatuses(stage, scan, append(slices.Clip(above), r.ID))
+				if err != nil {
+					damaged = append(damaged, fmt.Errorf("stage %q: %w", stage.Name, err))
+				}
+				out.Children, out.State = children, childrenState(children)
+				ofChildren = append(ofChildren, problems...)
 			}
 			st.Stages[i] = out
 			continue
@@ -840,6 +857,7 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			strings.Join(bare, ", "))
 	}
 	st.State = runState(st.Stages)
+	st.Problems = append(st.Problems, ofChildren...)
 	if err := s.addOthers(st, scan); err != nil {
 		damaged = append(damaged, err)
 		st.State = RunUnknown
