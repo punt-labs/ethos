@@ -71,8 +71,44 @@ func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Pipeli
 }
 
 // Load reads a pipeline by name. Checks repo, then bundle, then the built-in
-// set, then global.
+// set, then global. The templates its pipeline stages name are loaded too, so
+// that a missing one or a cycle refuses it here.
 func (s *PipelineStore) Load(name string) (*Pipeline, error) {
+	p, err := s.load(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.follow(p, []string{name}); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// follow loads what the pipeline stages of p name, and what those name. path
+// is the names that led to p, ending in its own.
+func (s *PipelineStore) follow(p *Pipeline, path []string) error {
+	for _, stage := range p.Stages {
+		if stage.Pipeline == "" {
+			continue
+		}
+		next := append(slices.Clip(path), stage.Pipeline)
+		if slices.Contains(path, stage.Pipeline) {
+			return fmt.Errorf("pipeline %q: pipeline stages make a cycle: %s", path[0], strings.Join(next, " -> "))
+		}
+		child, err := s.load(stage.Pipeline)
+		if err != nil {
+			// %v: the template that was asked for is there.
+			return fmt.Errorf("pipeline %q: stage %q starts %q: %v", p.Name, stage.Name, stage.Pipeline, err)
+		}
+		if err := s.follow(child, next); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// load reads one template, without what its pipeline stages name.
+func (s *PipelineStore) load(name string) (*Pipeline, error) {
 	if err := checkFileName("pipeline", name); err != nil {
 		return nil, err
 	}

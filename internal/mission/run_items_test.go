@@ -111,3 +111,57 @@ func TestNextStages_StartsOneChildRunForAnItem(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "work on one\n\nshared rules\n\nonly this", c.Context)
 }
+
+func TestPipelineStore_RefusesAStageOfBothOrNeither(t *testing.T) {
+	const head = "name: parent\nstages:\n  - name: plan\n    archetype: implement\n  - name: deliver\n    inputs_from: plan\n"
+	for name, tc := range map[string]struct{ stage, want string }{
+		"both":        {"    archetype: implement\n    pipeline: child\n", "has both archetype and pipeline"},
+		"neither":     {"", "has empty archetype"},
+		"empty":       {"    pipeline: \"\"\n", "has empty pipeline"},
+		"worker":      {"    pipeline: child\n    worker: w\n", "takes no worker"},
+		"worker_role": {"    pipeline: child\n    worker_role: r\n", "takes no worker_role"},
+		"write_set":   {"    pipeline: child\n    write_set: []\n", "takes no write_set"},
+		"budget":      {"    pipeline: child\n    budget: {rounds: 1}\n", "takes no budget"},
+		"criteria":    {"    pipeline: child\n    success_criteria: [x]\n", "takes no success_criteria"},
+		"context":     {"    pipeline: child\n    context: \"\"\n", "takes no context"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ps := templates(t, map[string]string{"child": childTemplate, "parent": head + tc.stage})
+			_, err := ps.Load("parent")
+			assert.ErrorContains(t, err, tc.want)
+		})
+	}
+	t.Run("no inputs_from", func(t *testing.T) {
+		ps := templates(t, map[string]string{"child": childTemplate, "parent": "name: parent\nstages:\n  - name: deliver\n    pipeline: child\n"})
+		_, err := ps.Load("parent")
+		assert.ErrorContains(t, err, "has no inputs_from")
+	})
+}
+
+// starting is a template called name whose second stage starts child.
+func starting(name, child string) string {
+	return "name: " + name + "\nstages:\n  - name: plan\n    archetype: implement\n" +
+		"  - name: deliver\n    inputs_from: plan\n    pipeline: " + child + "\n"
+}
+
+func TestPipelineStore_FollowsPipelineStages(t *testing.T) {
+	for name, tc := range map[string]struct {
+		files map[string]string
+		want  string
+	}{
+		"missing": {map[string]string{"a": starting("a", "gone")},
+			`pipeline "a": stage "deliver" starts "gone"`},
+		"itself": {map[string]string{"a": starting("a", "a")}, "a -> a"},
+		"cycle of three": {map[string]string{"a": starting("a", "b"), "b": starting("b", "c"), "c": starting("c", "a")},
+			"a -> b -> c -> a"},
+		"missing two down": {map[string]string{"a": starting("a", "b"), "b": starting("b", "gone")},
+			`pipeline "b": stage "deliver" starts "gone"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := templates(t, tc.files).Load("a")
+			require.ErrorContains(t, err, tc.want)
+			// The parent is there; only what it names is not.
+			assert.NotErrorIs(t, err, ErrPipelineNotFound)
+		})
+	}
+}
