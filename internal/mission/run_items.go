@@ -1,13 +1,17 @@
 package mission
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // Item is one piece of work a pipeline stage starts a child run for.
@@ -15,6 +19,50 @@ type Item struct {
 	Ticket  string            `yaml:"ticket,omitempty" json:"ticket,omitempty" redact:"path"`
 	Vars    map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
 	Context string            `yaml:"context,omitempty" json:"context,omitempty"`
+}
+
+// ParseItems reads the items of next: a YAML list, which JSON is too. An
+// unknown field, an empty list and two items for one piece of work are
+// refused.
+func ParseItems(data []byte) ([]Item, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	var items []Item
+	if err := dec.Decode(&items); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("items: %w", err)
+	}
+	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return nil, errors.New("items: give one YAML list")
+	}
+	return items, checkItems(items)
+}
+
+func checkItems(items []Item) error {
+	if len(items) == 0 {
+		return errors.New("items: there are no items; give at least one")
+	}
+	seen := map[string]int{}
+	for i, item := range items {
+		if item.Ticket == "" && len(item.Vars) == 0 {
+			return fmt.Errorf("items: item %d has no ticket and no vars, so it cannot be told from another", i+1)
+		}
+		key := itemKey(item.Ticket, item.Vars)
+		if first, ok := seen[key]; ok {
+			return fmt.Errorf("items: items %d and %d are the same: %s",
+				first, i+1, itemName(RunItem{Ticket: item.Ticket, Vars: item.Vars}))
+		}
+		seen[key] = i + 1
+	}
+	return nil
+}
+
+// itemKey is what an item is known by: its ticket, or its variables when it
+// has none.
+func itemKey(ticket string, vars map[string]string) string {
+	if ticket != "" {
+		return "ticket " + ticket
+	}
+	return "vars " + varsKey(vars)
 }
 
 // RunItem is an item on a run record, with the ID reserved for its child run.
@@ -53,12 +101,9 @@ type childStart struct {
 // Every child is checked before any is started, and the record holds the items
 // with their run IDs before the first starts.
 func (s *Store) nextItems(sources HashSources, st *RunStatus, p NextParams, now time.Time) (*NextResult, error) {
-	i := slices.IndexFunc(st.Run.Stages, func(rs RunStage) bool {
-		return rs.Pipeline != "" && (p.Stage == "" || rs.Name == p.Stage)
-	})
-	if i < 0 {
-		return nil, fmt.Errorf("%s: run %q has no stage that starts pipelines under that name",
-			argName(p.ArgPrefix, "items", "items"), st.ID)
+	i, err := itemsStage(st, p)
+	if err != nil {
+		return nil, err
 	}
 	stage := st.Run.Stages[i]
 	if st.Stages[i].State == StageWaiting {
@@ -101,6 +146,81 @@ func (s *Store) nextItems(sources HashSources, st *RunStatus, p NextParams, now 
 		res.Children = append(res.Children, ChildRun{Stage: stage.Name, Ticket: c.item.Ticket, Run: c.item.Run})
 	}
 	return res, nil
+}
+
+// itemsStage is the stage of st that the items of p are for: the named one,
+// else the only stage that starts pipelines and can take them.
+func itemsStage(st *RunStatus, p NextParams) (int, error) {
+	var all, can []int
+	for i, rs := range st.Run.Stages {
+		if p.Stage != "" && rs.Name != p.Stage {
+			continue
+		}
+		if rs.Pipeline == "" {
+			if p.Stage != "" {
+				return 0, fmt.Errorf("stage %q starts a mission, so it takes no %s",
+					rs.Name, argName(p.ArgPrefix, "items", "items"))
+			}
+			continue
+		}
+		all = append(all, i)
+		if s := st.Stages[i].State; s != StageWaiting && s != RunPassed {
+			can = append(can, i)
+		}
+	}
+	switch {
+	case len(can) == 1:
+		return can[0], nil
+	case len(can) > 1:
+		names := make([]string, len(can))
+		for n, i := range can {
+			names[n] = st.Stages[i].Name
+		}
+		return 0, fmt.Errorf("several stages start pipelines; name one with %s: %s",
+			argName(p.ArgPrefix, "stage", "stage"), strings.Join(names, ", "))
+	case len(all) > 0:
+		return all[0], nil
+	}
+	return 0, fmt.Errorf("run %q has no stage that starts pipelines, so it takes no %s",
+		st.ID, argName(p.ArgPrefix, "items", "items"))
+}
+
+// itemsNeeded is the refusal of a stage that starts pipelines and has no
+// items: which template it starts and what to give.
+func itemsNeeded(stage RunStage, p NextParams) error {
+	vars := "<name>: <value>"
+	if p.Children.Pipelines != nil {
+		child, err := p.Children.Pipelines.Load(stage.Pipeline)
+		if err != nil {
+			return fmt.Errorf("stage %q: %w", stage.Name, err)
+		}
+		if names := templateVars(child); len(names) > 0 {
+			pairs := make([]string, len(names))
+			for i, name := range names {
+				pairs[i] = name + ": <" + name + ">"
+			}
+			vars = strings.Join(pairs, ", ")
+		}
+	}
+	how := "give them as items, a list"
+	if p.ArgPrefix == "--" {
+		how = "give them with --items <file>, a YAML list"
+	}
+	return fmt.Errorf("stage %q starts runs of pipeline %q, one for each item; %s:\n"+
+		"- ticket: <ticket>\n  vars: {%s}\n  context: <optional>", stage.Name, stage.Pipeline, how, vars)
+}
+
+// templateVars names the variables the stages of p take, sorted.
+func templateVars(p *Pipeline) []string {
+	var names []string
+	for _, stage := range p.Stages {
+		texts := append(append([]string{stage.Context}, stage.WriteSet...), stage.SuccessCriteria...)
+		for _, text := range texts {
+			names = append(names, templateKeys(text)...)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // checkChildren expands child for each item and runs the checks a start runs,

@@ -110,12 +110,26 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		return nil, err
 	}
 	if p.Items != nil {
+		if args := p.given(); len(args) > 0 {
+			i, err := itemsStage(st, p)
+			if err != nil {
+				return nil, err
+			}
+			return nil, fmt.Errorf("stage %q starts pipelines, so it takes no %s",
+				st.Stages[i].Name, strings.Join(args, ", "))
+		}
 		return s.nextItems(sources, st, p, now)
 	}
 	res := &NextResult{Run: &st.Run}
-	var ready, open []int
+	var ready, open, starting []int
 	for i, stage := range st.Stages {
 		if p.Stage != "" && stage.Name != p.Stage {
+			continue
+		}
+		if st.Run.Stages[i].Pipeline != "" {
+			if stage.State == StageReady {
+				starting = append(starting, i)
+			}
 			continue
 		}
 		switch stage.State {
@@ -126,6 +140,12 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 	}
 	args := p.given()
+	if err := refusedByStarter(st, p, args, len(ready)+len(open) == 0); err != nil {
+		return nil, err
+	}
+	if len(ready)+len(open) == 0 && len(starting) > 0 {
+		return nil, itemsNeeded(st.Run.Stages[starting[0]], p)
+	}
 	if len(args) > 0 {
 		i, ok, err := s.retried(st, unrecorded, p)
 		if err != nil {
@@ -172,8 +192,29 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 			return nil, err
 		}
 	}
+	for _, i := range starting {
+		res.Warnings = append(res.Warnings, itemsNeeded(st.Run.Stages[i], p).Error())
+	}
 	res.Warnings = append(res.Warnings, st.Problems...)
 	return res, s.warnOfBlocked(st, p, res)
+}
+
+// refusedByStarter refuses the mission arguments args when they are for a
+// stage that starts pipelines: the named one, or, with no mission stage to
+// take them, the one that is ready.
+func refusedByStarter(st *RunStatus, p NextParams, args []string, noMission bool) error {
+	if len(args) == 0 {
+		return nil
+	}
+	for i, rs := range st.Run.Stages {
+		if rs.Pipeline == "" {
+			continue
+		}
+		if p.Stage == rs.Name || p.Stage == "" && noMission && st.Stages[i].State == StageReady {
+			return fmt.Errorf("stage %q starts pipelines, so it takes no %s", rs.Name, strings.Join(args, ", "))
+		}
+	}
+	return nil
 }
 
 // adopt records each mission an earlier call of this run created and stopped
@@ -555,6 +596,11 @@ func (p NextParams) check() error {
 		blank := func(v string) bool { return strings.TrimSpace(v) == "" }
 		if list.values != nil && (len(list.values) == 0 || slices.ContainsFunc(list.values, blank)) {
 			return fmt.Errorf("%s is empty; give a value or leave it out", argName(p.ArgPrefix, list.arg, list.flag))
+		}
+	}
+	if p.Items != nil {
+		if err := checkItems(p.Items); err != nil {
+			return err
 		}
 	}
 	if p.Context != nil && strings.TrimSpace(*p.Context) == "" {

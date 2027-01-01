@@ -165,3 +165,63 @@ func TestPipelineStore_FollowsPipelineStages(t *testing.T) {
 		})
 	}
 }
+
+func TestParseItems(t *testing.T) {
+	items, err := ParseItems([]byte("- ticket: PL-1\n  vars: {dir: one}\n  context: c\n- vars: {dir: two}\n"))
+	require.NoError(t, err)
+	assert.Equal(t, []Item{
+		{Ticket: "PL-1", Vars: map[string]string{"dir": "one"}, Context: "c"},
+		{Vars: map[string]string{"dir": "two"}},
+	}, items)
+
+	for name, tc := range map[string]struct{ data, want string }{
+		"unknown field":          {"- ticket: PL-1\n  worker: w\n", "field worker not found"},
+		"empty list":             {"[]\n", "no items"},
+		"empty file":             {"", "no items"},
+		"not a list":             {"ticket: PL-1\n", "cannot unmarshal"},
+		"one ticket twice":       {"- ticket: PL-1\n- ticket: PL-1\n  vars: {dir: x}\n", "items 1 and 2 are the same"},
+		"one set of vars twice":  {"- vars: {a: b}\n- vars: {a: b}\n  context: c\n", "items 1 and 2 are the same"},
+		"neither ticket nor var": {"- context: c\n", "item 1 has no ticket and no vars"},
+		"two documents":          {"- ticket: PL-1\n---\n- ticket: PL-2\n", "one YAML list"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ParseItems([]byte(tc.data))
+			assert.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+func TestNextStages_ItemsAndMissionArguments(t *testing.T) {
+	one := []Item{{Ticket: "PL-1", Vars: map[string]string{"dir": "one"}}}
+	context, minutes := "c", 5
+	for name, tc := range map[string]struct {
+		p    NextParams
+		want string
+	}{
+		"items for a mission stage": {NextParams{Stage: "plan", Items: one},
+			`stage "plan" starts a mission, so it takes no items`},
+		"mission arguments with items": {NextParams{Items: one, WriteSet: []string{"x"}, BudgetMinutes: &minutes},
+			`stage "deliver" starts pipelines, so it takes no write_set, budget_minutes`},
+		"mission arguments for a pipeline stage": {NextParams{Stage: "deliver", Context: &context},
+			`stage "deliver" starts pipelines, so it takes no context`},
+		"mission arguments with only a pipeline stage ready": {NextParams{Context: &context},
+			`stage "deliver" starts pipelines, so it takes no context`},
+		"an empty list": {NextParams{Items: []Item{}}, "no items"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			tc.p.Children = d.env
+			_, err := NextStages(d.s, sourcesFor("e"), d.run, tc.p, time.Now())
+			assert.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+func TestNextStages_APipelineStageWithoutItemsSaysWhatToGive(t *testing.T) {
+	d := delivering(t)
+	_, err := d.next(nil)
+	require.Error(t, err)
+	for _, want := range []string{`stage "deliver" starts runs of pipeline "child"`, "items", "- ticket:", "vars:", "context:"} {
+		assert.Contains(t, err.Error(), want)
+	}
+}
