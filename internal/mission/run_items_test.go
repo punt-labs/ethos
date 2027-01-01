@@ -455,3 +455,45 @@ func TestNextStages_APassedPipelineStageTakesNoNewItem(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, done.Message, "has passed")
 }
+
+// A mission stage may take its input from a pipeline stage. It is made once
+// every child passed, and depends on no mission.
+func TestNextStages_AStageAfterAPipelineStage(t *testing.T) {
+	after := parentTemplate + `  - name: report
+    inputs_from: deliver
+    archetype: implement
+    worker: w
+    evaluator: e
+    budget: {rounds: 1}
+    write_set: ["report.md"]
+    success_criteria: ["reported"]
+`
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": after})
+	ask := func() (*NextResult, error) {
+		return NextStages(d.s, sourcesFor("e"), d.run, NextParams{Stage: "report", Children: d.env}, time.Now())
+	}
+	_, err := ask()
+	assert.ErrorContains(t, err, `stage "report" waits on stage "deliver", which has no runs yet`)
+
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	child := d.work(t, res, 0)
+	_, err = ask()
+	assert.ErrorContains(t, err, "ethos pipeline next "+res.Children[0].Run)
+
+	finish(t, d.s, child, VerdictFail, StatusClosed)
+	_, err = ask()
+	assert.ErrorContains(t, err, "ethos pipeline status "+res.Children[0].Run)
+	failed, err := d.next(nil)
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(failed.Warnings, "\n"), "ethos pipeline status "+res.Children[0].Run)
+
+	c := *child
+	c.MissionID, c.Replaces, c.Status, c.ClosedAt = "m-2099-01-01-001", child.MissionID, StatusOpen, ""
+	require.NoError(t, d.s.Create(&c))
+	finish(t, d.s, &c, VerdictPass, StatusClosed)
+	made, err := ask()
+	require.NoError(t, err)
+	require.Len(t, made.Missions, 1)
+	assert.Empty(t, made.Missions[0].Contract.DependsOn)
+}

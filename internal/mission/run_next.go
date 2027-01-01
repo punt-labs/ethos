@@ -152,6 +152,9 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		if err := s.startChildren(sources, st, i, p, now, res); err != nil {
 			return res, err
 		}
+		if stg := st.Stages[i]; stg.State == RunFailed || stg.State == RunAbandoned || stg.State == RunUnknown {
+			res.Warnings = append(res.Warnings, blockedByChild(stg, ""))
+		}
 	}
 	if len(ready)+len(open) == 0 && len(starting) > 0 && len(res.Children) == 0 {
 		return nil, itemsNeeded(st.Run.Stages[starting[0]], p)
@@ -372,6 +375,10 @@ func (s *Store) waiting(st *RunStatus, stg StageStatus, problems string) error {
 	case StageWaiting:
 		return fmt.Errorf("stage %q waits on stage %q: %w", stg.Name, up.Name, s.waiting(st, up, problems))
 	case StageReady:
+		if up.Pipeline != "" {
+			return fmt.Errorf("stage %q waits on stage %q, which has %s; run pipeline next for it%s",
+				stg.Name, up.Name, toStart(up), problems)
+		}
 		return fmt.Errorf("stage %q waits on stage %q, which has no mission yet; run pipeline next%s",
 			stg.Name, up.Name, problems)
 	}
@@ -382,9 +389,35 @@ func (s *Store) waiting(st *RunStatus, stg StageStatus, problems string) error {
 	return fmt.Errorf("stage %q waits on stage %q, which has not passed: %s", stg.Name, up.Name, why)
 }
 
+// toStart is what a pipeline stage that is ready lacks.
+func toStart(stg StageStatus) string {
+	if len(stg.Children) == 0 {
+		return "no runs yet"
+	}
+	return "runs still to start"
+}
+
+// blockedByChild is blocked for a stage that starts pipelines: it names the
+// first child run in the state of the stage.
+func blockedByChild(stg StageStatus, problems string) string {
+	i := slices.IndexFunc(stg.Children, func(c ChildStatus) bool { return c.State == stg.State })
+	if i < 0 {
+		return fmt.Sprintf("stage %q is %s%s", stg.Name, stg.State, problems)
+	}
+	child, verb := stg.Children[i].Run, "status"
+	if stg.State == RunOpen {
+		verb = "next"
+	}
+	return fmt.Sprintf("stage %q is %s: child run %s%s; see it with:\nethos pipeline %s %s",
+		stg.Name, stg.State, child, problems, verb, child)
+}
+
 // blocked says why stg, which has a mission and has not passed, stands in the
 // way, and what to run.
 func (s *Store) blocked(st *RunStatus, stg StageStatus, problems string) (string, error) {
+	if stg.Pipeline != "" {
+		return blockedByChild(stg, problems), nil
+	}
 	switch stg.State {
 	case RunUnknown:
 		return fmt.Sprintf("stage %q is unknown: mission %s is not in this copy; fetch it%s",
