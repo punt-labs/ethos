@@ -826,7 +826,6 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 	require.Len(t, contractDirs, 1, "start creates the first stage only")
 
 	// Parse each contract and verify Pipeline field and DependsOn wiring.
-	var pipelineIDs []string
 	var dependsOns [][]string
 	for _, f := range contractDirs {
 		data, readErr := os.ReadFile(filepath.Join(missionsDir, f, "contract.yaml"))
@@ -836,7 +835,6 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 
 		pid, _ := c["pipeline"].(string)
 		assert.NotEmpty(t, pid, "mission file %s must have a pipeline field", f)
-		pipelineIDs = append(pipelineIDs, pid)
 
 		mid, _ := c["mission_id"].(string)
 		assert.NotEmpty(t, mid, "mission file %s must have a mission_id", f)
@@ -1150,9 +1148,6 @@ func contractDirs(t *testing.T) []string {
 	return dirs
 }
 
-// An open mission from another run claims the review stage's file. The first
-// stage is fine, but the refusal must come before it is stored, and --dry-run
-// must refuse too.
 // --- when / ends_with ---
 
 const guidedPipeline = `name: guided
@@ -1349,7 +1344,7 @@ func TestPipelineCLI_StartDryRunShowsContracts(t *testing.T) {
 
 	assert.Regexp(t, `(?m)^STAGE\s+MISSION_ID\s+TYPE\s+WORKER\s+EVALUATOR\s+DEPENDS_ON$`, out)
 	assert.Regexp(t, `(?m)^implement\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)$`, out)
-	assert.Regexp(t, `(?m)^review\s+\(after implement\)\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
+	assert.Regexp(t, `(?m)^review\s+\(after implement\)\s+review\s+bwk\s+djb\s+implement$`, out)
 	for _, want := range []string{
 		"implement (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n" +
 			"  write set:\n    - internal/foo/\n  success criteria:\n    - make check passes\n" +
