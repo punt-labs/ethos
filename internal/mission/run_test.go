@@ -592,7 +592,7 @@ func TestStore_RunStatusOfAbsentMissions(t *testing.T) {
 			assert.Equal(t, tc.stages, [2]string{st.Stages[0].State, st.Stages[1].State})
 			problems := strings.Join(st.Problems, "\n")
 			if tc.run == RunUnknown {
-				assert.Regexp(t, `not in this copy: m-2026-`, problems)
+				assert.Regexp(t, `not in this copy: m-\d{4}-`, problems)
 			}
 
 			runs, err := s.RunList()
