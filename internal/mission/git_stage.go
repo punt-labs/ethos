@@ -125,10 +125,11 @@ func (s *Store) gitStage(c *Contract) (r *Run, stage string, notes []string, err
 	}
 }
 
-// stageOf returns the name of the stage of r that lists mission id.
+// stageOf returns the name of the stage of r that lists mission id, or has
+// reserved it: a stopped call of next leaves the ID only in creating.
 func (r *Run) stageOf(id string) (string, bool) {
 	for _, st := range r.Stages {
-		if slices.Contains(st.Missions, id) {
+		if slices.Contains(st.Missions, id) || id != "" && st.Creating == id {
 			return st.Name, true
 		}
 	}
@@ -712,10 +713,16 @@ func (s *Store) restoreRun(id, branch, was string, pr, wasPR int) error {
 
 // withRunLock runs fn under the lock of run id's record.
 func (s *Store) withRunLock(id string, fn func() error) error {
-	lock := filepath.Join(s.runsDir(), "."+filepath.Base(id)+".lock")
+	return s.withRunFileLock("pipeline-run", "", id, fn)
+}
+
+// withRunFileLock runs fn under one of run id's locks. domain names it in
+// two-tree storage, and suffix in the single tree.
+func (s *Store) withRunFileLock(domain, suffix, id string, fn func() error) error {
+	lock := filepath.Join(s.runsDir(), "."+filepath.Base(id)+suffix+".lock")
 	if s.twoTreeStorage {
 		var err error
-		if lock, err = s.policy.LockPath("pipeline-run", id); err != nil {
+		if lock, err = s.policy.LockPath(domain, id); err != nil {
 			return err
 		}
 	}

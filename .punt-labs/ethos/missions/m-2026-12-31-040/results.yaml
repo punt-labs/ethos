@@ -1,0 +1,14 @@
+results:
+    - mission: m-2026-12-31-040
+      round: 1
+      created_at: "2026-12-31T13:39:50Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: proofs for findings 1-7 (throwaway zz_rsc tests in .tmp/next-rsc)
+          status: pass
+        - name: go test -race -count=3 on NextStages, EarlierRun, PipelineNext, Dispatch in mission and provenance
+          status: pass
+      prose: 'Review complete. 7 findings in .tmp/pipeline-next/review.md: 1 High, 2 Medium, 4 Low. Changes required for 1 to 3.'

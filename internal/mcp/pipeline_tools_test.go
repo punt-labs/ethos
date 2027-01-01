@@ -226,10 +226,10 @@ func TestPipelineTool_StartCreatesMissions(t *testing.T) {
 	require.Len(t, got.Missions, 2)
 	assert.Equal(t, "build", got.Missions[0].Stage)
 	assert.Equal(t, "verify", got.Missions[1].Stage)
-	assert.Equal(t, []string{got.Missions[0].ID}, got.Missions[1].DependsOn,
-		"verify must depend on build's server-assigned mission ID")
+	assert.Empty(t, got.Missions[1].ID, "verify has no mission yet")
+	assert.Equal(t, []string{}, got.Missions[1].DependsOn, "verify has no mission to wait on yet")
 
-	for _, m := range got.Missions {
+	for _, m := range got.Missions[:1] {
 		c, err := h.missionStore.Load(m.ID)
 		require.NoError(t, err, "mission %s must be stored", m.ID)
 		assert.Equal(t, "ship-test-1", c.Pipeline)
@@ -745,7 +745,8 @@ func TestPipelineTool_StartRealJSONMatchesStoredContracts(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
 	require.Len(t, got.Missions, 2)
-	for i, stage := range []string{"build", "verify"} {
+	assert.Empty(t, got.Missions[1]["id"], "verify has no mission yet")
+	for i, stage := range []string{"build"} {
 		id, _ := got.Missions[i]["id"].(string)
 		m, err := h.missionStore.Load(id)
 		require.NoError(t, err)

@@ -96,12 +96,11 @@ Details: [Enable / Disable](enable-disable.md).
 ## Start Work From a Pipeline
 
 A pipeline is a template of stages, such as implement, review, demo and merge.
-The README calls a stage a step. Starting a pipeline creates one mission per
-stage. Each mission records the run's ID and the mission it depends on.
+The README calls a stage a step. Starting a pipeline creates the first stage's
+mission; each later one is created when its stage is ready. Each mission records the run's ID and the mission it depends on.
 
 Ethos refuses a result or a close on a mission while a mission it depends on
-has not passed. In the built-in pipelines, each later mission also tells its
-worker to stop unless the mission before it closed with a pass.
+has not passed.
 
 Pick the template whose situation fits yours:
 
@@ -151,19 +150,19 @@ ethos pipeline start build \
 Dry run pipeline build-2026-12-28-0e28f1 (mission IDs are placeholders, not allocated):
 STAGE      MISSION_ID         TYPE       WORKER                  EVALUATOR             DEPENDS_ON
 open       m-placeholder-001  git        claude                  foundation-reviewer   (none)
-implement  m-placeholder-002  implement  foundation-implementer  foundation-reviewer   m-placeholder-001
-review     m-placeholder-003  review     foundation-reviewer     foundation-architect  m-placeholder-002
-fix        m-placeholder-004  implement  foundation-implementer  foundation-reviewer   m-placeholder-003
-demo       m-placeholder-005  demo       foundation-implementer  foundation-product    m-placeholder-004
-pr         m-placeholder-006  git        claude                  foundation-reviewer   m-placeholder-005
-land       m-placeholder-007  git        claude                  foundation-reviewer   m-placeholder-006
+implement  (after open)       implement  foundation-implementer  foundation-reviewer   open
+review     (after implement)  review     foundation-reviewer     foundation-architect  implement
+fix        (after review)     implement  foundation-implementer  foundation-reviewer   review
+demo       (after fix)        demo       foundation-implementer  foundation-product    fix
+pr         (after demo)       git        claude                  foundation-reviewer   demo
+land       (after pr)         git        claude                  foundation-reviewer   pr
 ```
 
 Under the table is one block per stage. This is the `review` stage's, with
 the end of its context left out here:
 
 ```text
-review (m-placeholder-003)
+review (made by pipeline next, after implement)
   worker: foundation-reviewer
   evaluator: foundation-architect
   ticket: PL-1
@@ -175,9 +174,7 @@ review (m-placeholder-003)
       screenshot or state
     - the findings end with a verdict: accept, or what must change
   context:
-    First check with ethos mission show that the mission this one depends on
-    closed with a pass, or was replaced by a mission that did; if not, stop.
-    ...
+    Review the change for login: ...
 ```
 
 When a pipeline has more than one stage, text given with `--context` is
@@ -199,20 +196,31 @@ agent identity setup creates for your Claude Code session.
 
 `ethos pipeline show <name>` prints each stage's write set with the
 template variables in braces, such as `{feature}`; pass each with `--var`. Run
-the same command without `--dry-run` to create the missions. `ethos pipeline
+the same command without `--dry-run` to start the run. It creates the first
+stage's mission; `ethos pipeline next` creates the others. `ethos pipeline
 show <name>` also prints each stage's roles and who fills them.
 
 Inside Claude Code, ask for the work to be run as a `build` pipeline, or type
 `/ethos:pipeline`. Its `pick` recommends a template for what you describe, and
-`start <name>` creates the missions after showing you the plan. Both use the
-`pipeline` MCP tool, which has the methods `list`, `show`, `start` and `status`.
+`start <name>` starts the run after showing you the plan. Both use the
+`pipeline` MCP tool, which has the methods `list`, `show`, `start`, `next` and
+`status`.
 
-Before spawning a stage's worker, bind the next agent spawn to that stage's
-mission:
+When a stage has passed and its work is merged, create the next mission:
 
 ```bash
-ethos mission claim <mission-id>
+ethos pipeline next <run>
 ```
+
+The mission comes from the plan in the run's record, so a later edit to the
+template does not change the run. `--write-set` and `--criteria` replace the
+plan's, `--context` is added after it, and `--worker`, `--evaluator` and
+`--budget-minutes` change them. Name one stage with `--stage` when more than one
+is ready. `--dry-run` shows the mission without creating it.
+
+`start` and `next` bind your next spawn of the stage's worker to its mission.
+Run `next` again to see the open mission and bind it again. When nothing is
+ready, `next` names the blocking stage and the command that moves it on.
 
 Closing the `open`, `pr` or `land` stage with a pass checks git:
 

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/identity"
 	"github.com/punt-labs/ethos/v4/internal/mission"
@@ -89,8 +91,7 @@ func TestPipelineTool_StartStageOverrides(t *testing.T) {
 
 	build, err := h.missionStore.Load(got.Missions[0].ID)
 	require.NoError(t, err)
-	verify, err := h.missionStore.Load(got.Missions[1].ID)
-	require.NoError(t, err)
+	verify := passAndNext(t, h, "run-1", build)
 	assert.Equal(t, "bwk", build.Worker)
 	assert.Equal(t, "djb", build.Evaluator.Handle)
 	assert.Equal(t, "mdm", verify.Worker)
@@ -101,6 +102,24 @@ func TestPipelineTool_StartStageOverrides(t *testing.T) {
 		assert.Equal(t, 30, m.Budget.Minutes)
 		assert.Equal(t, 2, m.Budget.Rounds, "the stage's own rounds stay")
 	}
+}
+
+// passAndNext passes first, the first stage's mission of run, creates the
+// stage it frees and returns that stage's mission.
+func passAndNext(t *testing.T, h *Handler, run string, first *mission.Contract) *mission.Contract {
+	t.Helper()
+	require.NoError(t, h.missionStore.AppendResult(first.MissionID, &mission.Result{
+		Mission: first.MissionID, Round: 1, Author: first.Worker, Verdict: mission.VerdictPass,
+		Confidence: 0.9, Evidence: []mission.EvidenceCheck{{Name: "check", Status: "pass"}},
+	}))
+	_, err := h.missionStore.Close(first.MissionID, mission.StatusClosed)
+	require.NoError(t, err)
+	sources, err := mission.NewLiveHashSources(h.store, h.roles, h.teams)
+	require.NoError(t, err)
+	res, err := mission.NextStages(h.missionStore, sources, run, mission.NextParams{}, time.Now())
+	require.NoError(t, err)
+	require.Len(t, res.Missions, 1)
+	return res.Missions[0].Contract
 }
 
 // TestPipelineTool_StageWorkerOverridesStageDefault: a pipeline stage that
@@ -115,8 +134,9 @@ func TestPipelineTool_StageWorkerOverridesStageDefault(t *testing.T) {
 	require.False(t, isErr, text)
 	var got wireStart
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	verify, err := h.missionStore.Load(got.Missions[1].ID)
+	build, err := h.missionStore.Load(got.Missions[0].ID)
 	require.NoError(t, err)
+	verify := passAndNext(t, h, build.Pipeline, build)
 	assert.Equal(t, "bwk", verify.Worker)
 }
 
@@ -253,11 +273,19 @@ func TestMissionTool_DispatchReplaces(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, build, stored.Replaces)
 
-	// The next stage's refusal reaches the tool's caller with the next step.
+	// A dependent mission's refusal reaches the tool's caller with the next step.
+	text, isErr = callVia(t, c, "mission", dispatchArgs(map[string]any{
+		"write_set":  []any{"pkg/widget/check.go"},
+		"pipeline":   "run-1",
+		"depends_on": []any{build},
+	}))
+	require.False(t, isErr, text)
+	var dependent mission.Contract
+	require.NoError(t, json.Unmarshal([]byte(text), &dependent))
 	text, isErr = callVia(t, c, "mission", map[string]any{
 		"method":     "result",
-		"mission_id": run.Missions[1].ID,
-		"result": "mission: " + run.Missions[1].ID + "\nround: 1\nauthor: bwk\nverdict: pass\n" +
+		"mission_id": dependent.MissionID,
+		"result": "mission: " + dependent.MissionID + "\nround: 1\nauthor: bwk\nverdict: pass\n" +
 			"confidence: 0.9\nfiles_changed: []\nevidence:\n  - name: proof\n    status: pass\n",
 	})
 	assert.True(t, isErr, text)
@@ -305,29 +333,6 @@ func TestPipelineTool_LaterStageInvalidCreatesNothing(t *testing.T) {
 	}
 }
 
-// TestPipelineTool_ReportsEveryRefusedStage: both stages overlap open
-// missions. dry_run and start name both, and create nothing.
-func TestPipelineTool_ReportsEveryRefusedStage(t *testing.T) {
-	for _, dry := range []bool{false, true} {
-		h, c := pipelineFixture(t)
-		for _, f := range []string{"pkg/widget/build.go", "pkg/widget/verify.go"} {
-			_, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{"write_set": []any{f}}))
-			require.False(t, isErr)
-		}
-		before, err := h.missionStore.List()
-		require.NoError(t, err)
-
-		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
-		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
-		assert.Contains(t, text, `stage "build"`, "dry_run=%v", dry)
-		assert.Contains(t, text, `stage "verify"`, "dry_run=%v", dry)
-		assert.NotContains(t, text, "1970", "dry_run=%v", dry)
-		after, err := h.missionStore.List()
-		require.NoError(t, err)
-		assert.Equal(t, before, after, "dry_run=%v", dry)
-	}
-}
-
 // TestPipelineTool_ExplicitIDOfAStoredRunIsRefused: a second run that takes
 // the first run's id would share its write-set exemption.
 func TestPipelineTool_ExplicitIDOfAStoredRunIsRefused(t *testing.T) {
@@ -370,26 +375,29 @@ func TestMissionTool_DispatchRefusesUnknownPipelineAndDependsOn(t *testing.T) {
 	}
 }
 
-// TestPipelineTool_LaterStageOverlapCreatesNothing: an open mission already
-// claims the second stage's file. The overlap is found before the first
-// stage is stored, and dry_run finds it too.
-func TestPipelineTool_LaterStageOverlapCreatesNothing(t *testing.T) {
+// TestPipelineTool_LaterStageOverlapIsANote: an open mission claims the
+// second stage's file. That stage is not created yet, so start and dry_run go
+// on and warn.
+func TestPipelineTool_LaterStageOverlapIsANote(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		h, c := pipelineFixture(t)
 		_, isErr := callVia(t, c, "mission", dispatchArgs(map[string]any{
 			"write_set": []any{"pkg/widget/verify.go"},
 		}))
 		require.False(t, isErr)
-		before, err := h.missionStore.List()
-		require.NoError(t, err)
 
 		text, isErr := callVia(t, c, "pipeline", startArgs(map[string]any{"dry_run": dry}))
-		assert.True(t, isErr, "dry_run=%v: %s", dry, text)
-		assert.Contains(t, text, `"verify"`, "dry_run=%v", dry)
-		assert.Contains(t, text, "verify.go", "dry_run=%v", dry)
-		after, err := h.missionStore.List()
+		require.False(t, isErr, "dry_run=%v: %s", dry, text)
+		var got mission.PipelinePlan
+		require.NoError(t, json.Unmarshal([]byte(text), &got))
+		assert.Contains(t, strings.Join(got.Warnings, "\n"), `stage "verify" is not created yet`, "dry_run=%v", dry)
+		ids, err := h.missionStore.List()
 		require.NoError(t, err)
-		assert.Equal(t, before, after, "dry_run=%v: no mission may be added", dry)
+		want := 2
+		if dry {
+			want = 1
+		}
+		assert.Len(t, ids, want, "dry_run=%v", dry)
 	}
 }
 

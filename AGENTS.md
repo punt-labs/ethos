@@ -71,11 +71,12 @@ Proof, delivery order and parallelism rules (operator ruling 2026-11-09):
 
 Track substantive work in Linear (team `PL`, label `repo:ethos`). Start each
 unit's missions from a pipeline: the `pipeline` MCP tool, or
-`ethos pipeline start`, makes one mission per stage. Set each
+`ethos pipeline start`, makes the first stage's mission and plans the rest. Set each
 stage's worker and evaluator from the table in `docs/development.md` with
 `stage_workers` and `stage_evaluators`, and
 the shared context, ticket and time box, when you start it. A stage's
-worker starts when the stages it depends on have passed (or were replaced
+mission is made by `ethos pipeline next` (or the tool's `next` method), and
+its worker starts, when the stages it depends on have passed (or were replaced
 by a mission that did) and their work is merged; independent units run at once, each in its own worktree. Dispatch a
 single mission (`mission` dispatch, or `ethos mission dispatch`) only for
 one-step work. Before editing shared files, list the open missions and the

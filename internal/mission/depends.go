@@ -77,6 +77,7 @@ func (s *Store) unmet(c *Contract, id string) (string, error) {
 		return "", err
 	}
 	why := state
+	command := ""
 	lastState := state
 	if last.MissionID != dep.MissionID {
 		if lastState, err = s.unpassedState(last); err != nil {
@@ -87,12 +88,16 @@ func (s *Store) unmet(c *Contract, id string) (string, error) {
 	if last.Status == StatusOpen {
 		why += "; " + finishHint(last)
 	} else {
-		why += fmt.Sprintf("; dispatch a replacement: mission dispatch with pipeline %q and replaces %q "+
-			"(CLI: ethos mission dispatch --pipeline %s --replaces %s)",
-			last.Pipeline, last.MissionID, last.Pipeline, last.MissionID)
+		why += fmt.Sprintf("; dispatch a replacement: mission dispatch with pipeline %q and replaces %q",
+			last.Pipeline, last.MissionID)
+		command = replacementCommand(last.Pipeline, last)
 	}
 	if len(unread) > 0 {
 		why += "; these mission files could not be read and were not searched: " + strings.Join(unread, ", ")
+	}
+	// Last, so that the line can be copied into a shell as it is.
+	if command != "" {
+		why += ", or on the command line:\n" + command
 	}
 	return why, nil
 }

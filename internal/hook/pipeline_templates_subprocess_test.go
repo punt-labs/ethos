@@ -53,7 +53,7 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 		t.Logf("%s:\n%s", name, out)
 		var stages []string
 		for _, line := range strings.Split(out, "\n") {
-			if f := strings.Fields(line); len(f) > 1 && strings.HasPrefix(f[1], "m-placeholder-") {
+			if f := strings.Fields(line); len(f) > 1 && (strings.HasPrefix(f[1], "m-placeholder-") || f[1] == "(after") {
 				stages = append(stages, f[0])
 			}
 		}

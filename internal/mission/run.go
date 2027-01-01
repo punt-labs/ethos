@@ -34,6 +34,10 @@ const (
 	// RunUnknown: a mission the answer depends on is not in this copy or
 	// cannot be read.
 	RunUnknown = "unknown"
+	// StageWaiting and StageReady are the states of a stage that has no
+	// mission yet: the stage it waits on has not passed, or has.
+	StageWaiting = "waiting"
+	StageReady   = "ready"
 )
 
 // Run is the record of one pipeline start. Start writes it, and a git stage
@@ -56,22 +60,69 @@ type Run struct {
 	Revision  int               `yaml:"revision,omitempty" json:"revision,omitempty"`
 	ParentRun string            `yaml:"parent_run,omitempty" json:"parent_run,omitempty" redact:"keep"`
 	Vars      map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
-	Stages    []RunStage        `yaml:"stages" json:"stages"`
+	// Context is the context every stage shares, stored once for the stages
+	// whose missions are not yet created.
+	Context string     `yaml:"context,omitempty" json:"context,omitempty"`
+	Stages  []RunStage `yaml:"stages" json:"stages"`
 	// Notes are what the start has to tell its caller. They are not stored.
 	Notes []string `yaml:"-" json:"-"`
 }
 
-// RunStage is one stage of a run and the missions start created for it.
-// Missions that replace them are found on read, through their replaces field.
+// RunStage is one stage of a run. Missions holds the mission created for it,
+// and until there is one Plan holds what it will be made from. Missions that
+// replace it are found on read, through their replaces field.
 type RunStage struct {
-	Name     string   `yaml:"name" json:"name" redact:"keep"`
-	Missions []string `yaml:"missions" json:"missions" redact:"keep"`
+	Name string `yaml:"name" json:"name" redact:"keep"`
+	// After is the stage this one takes its input from; empty for none.
+	After    string     `yaml:"after,omitempty" json:"after,omitempty" redact:"keep"`
+	Missions []string   `yaml:"missions,omitempty" json:"missions,omitempty" redact:"keep"`
+	Plan     *StagePlan `yaml:"plan,omitempty" json:"plan,omitempty"`
+	// Creating is the mission ID next has reserved for the stage and not yet
+	// recorded.
+	Creating string `yaml:"creating,omitempty" json:"creating,omitempty" redact:"keep"`
+}
+
+// StagePlan is the contract of a stage that has no mission yet, with the
+// variables and roles filled in.
+type StagePlan struct {
+	Type            string   `yaml:"type" json:"type" redact:"keep"`
+	Worker          string   `yaml:"worker" json:"worker" redact:"handle"`
+	Evaluator       string   `yaml:"evaluator" json:"evaluator" redact:"handle"`
+	WriteSet        []string `yaml:"write_set" json:"write_set" redact:"path"`
+	SuccessCriteria []string `yaml:"success_criteria" json:"success_criteria"`
+	Context         string   `yaml:"context,omitempty" json:"context,omitempty"`
+	// Added is the context next was given, which follows the run's.
+	Added  string `yaml:"added,omitempty" json:"added,omitempty"`
+	Ticket string `yaml:"ticket,omitempty" json:"ticket,omitempty" redact:"path"`
+	Budget Budget `yaml:"budget" json:"budget"`
+}
+
+// missing names a field a mission cannot be made without, or is empty. A write
+// set may be empty: the mission's type decides.
+func (p *StagePlan) missing() string {
+	for _, f := range []struct {
+		name   string
+		absent bool
+	}{
+		{"type", p.Type == ""},
+		{"worker", p.Worker == ""},
+		{"evaluator", p.Evaluator == ""},
+		{"success_criteria", len(p.SuccessCriteria) == 0},
+		{"budget rounds", p.Budget.Rounds == 0},
+	} {
+		if f.absent {
+			return f.name
+		}
+	}
+	return ""
 }
 
 // RunInput is what the run record holds that the contracts do not.
 type RunInput struct {
 	Vars   map[string]string
 	Parent string // the run this one is part of; empty for none
+	// Context is what ExpandPipeline appended to every contract.
+	Context string
 }
 
 // RunStatus is a run record with the state derived from its missions.
@@ -99,7 +150,9 @@ type StageStatus struct {
 	// replacement that stands in for it.
 	Mission  string   `json:"mission"`
 	Missions []string `json:"missions"`
-	Verdict  string   `json:"verdict,omitempty"`
+	// After is the stage a stage without a mission waits on.
+	After   string `json:"after,omitempty"`
+	Verdict string `json:"verdict,omitempty"`
 	// MergeCommit is read from the default branch's history. PullRequest is the
 	// number on the run record for a passed pr stage, else the one the merge
 	// commit's subject names. Each is absent when neither says.
@@ -117,8 +170,8 @@ func CheckRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now ti
 	return r.Notes, nil
 }
 
-// StartRun creates the missions of a run and then writes its record. A
-// refusal creates nothing. When a stage fails part way, the missions already
+// StartRun creates the missions of the stages that wait on no other and then
+// writes the run's record, which plans the rest. A refusal creates nothing. When a stage fails part way, the missions already
 // stored remain and no record is written.
 func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract, in RunInput, now time.Time) (*Run, error) {
 	r, err := checkedRun(ms, p, contracts, in, now)
@@ -128,9 +181,17 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
 		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
-	// The create path assigns the mission IDs.
+	// The create path assigns the mission IDs. A stage not created keeps no ID
+	// and waits on a stage, not on a mission.
 	for i, c := range contracts {
-		r.Stages[i].Missions = []string{c.MissionID}
+		if r.Stages[i].Plan == nil {
+			r.Stages[i].Missions = []string{c.MissionID}
+			continue
+		}
+		c.MissionID, c.DependsOn = "", nil
+		if j := stageIndex(p, p.Stages[i].InputsFrom); r.Stages[j].Plan == nil {
+			c.DependsOn = []string{contracts[j].MissionID}
+		}
 	}
 	if err := ms.writeRun(r); err != nil {
 		return nil, ms.stoppedPartWay(r.ID, contracts, fmt.Errorf("writing the run record: %w", err))
@@ -210,11 +271,22 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 		Ticket:       contracts[0].Inputs.Ticket,
 		ParentRun:    in.Parent,
 		Vars:         usedVars(p, in.Vars),
+		Context:      in.Context,
 		Stages:       make([]RunStage, len(contracts)),
 	}
-	for i := range contracts {
-		// The ID is a stand-in until the mission is created.
-		r.Stages[i] = RunStage{Name: p.Stages[i].Name, Missions: []string{"m-1970-01-01-001"}}
+	for i, c := range contracts {
+		stage := RunStage{Name: p.Stages[i].Name, After: p.Stages[i].InputsFrom}
+		if stage.After == "" {
+			// The ID is a stand-in until the mission is created.
+			stage.Missions = []string{"m-1970-01-01-001"}
+		} else {
+			if j := stageIndex(p, stage.After); j < 0 || j >= i {
+				return nil, fmt.Errorf("pipeline start: stage %q references unknown upstream stage %q via inputs_from",
+					stage.Name, stage.After)
+			}
+			stage.Plan = planStage(c, in.Context)
+		}
+		r.Stages[i] = stage
 	}
 	if err := ms.addBranch(r); err != nil {
 		return nil, err
@@ -222,6 +294,11 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 	if err := ms.checkRunRecord(r); err != nil {
 		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
+	notes, err := ms.overlapNotes(p, contracts)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline start: %w", err)
+	}
+	r.Notes = append(r.Notes, notes...)
 	return r, nil
 }
 
@@ -405,7 +482,16 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 			return nil, fmt.Errorf("decoding run %q: stage %d has no name", id, i+1)
 		}
 		if len(stage.Missions) == 0 {
-			return nil, fmt.Errorf("decoding run %q: stage %q has no mission", id, stage.Name)
+			if stage.Plan == nil {
+				return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
+			}
+			if missing := stage.Plan.missing(); missing != "" {
+				return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+			}
+			if !slices.ContainsFunc(r.Stages[:i], func(s RunStage) bool { return s.Name == stage.After }) {
+				return nil, fmt.Errorf("decoding run %q: stage %q waits on %q, which is not an earlier stage",
+					id, stage.Name, stage.After)
+			}
 		}
 		for _, m := range stage.Missions {
 			if err := checkMissionID(m); err != nil {
@@ -695,6 +781,19 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 	var damaged []error
 	var absent []string
 	for i, stage := range r.Stages {
+		// A mission next made and did not record is still its stage's.
+		if len(stage.Missions) == 0 && stage.Creating != "" && scan.of(r.ID, stage.Creating) != nil {
+			stage.Missions = []string{stage.Creating}
+		}
+		if len(stage.Missions) == 0 {
+			// An earlier stage, so its state is already set.
+			out := StageStatus{Name: stage.Name, After: stage.After, State: StageWaiting, Missions: []string{}}
+			if slices.ContainsFunc(st.Stages[:i], func(u StageStatus) bool { return u.Name == stage.After && u.State == RunPassed }) {
+				out.State = StageReady
+			}
+			st.Stages[i] = out
+			continue
+		}
 		out, missing, err := s.stageStatus(r.ID, stage, scan)
 		if err != nil {
 			damaged = append(damaged, fmt.Errorf("stage %q: %w", stage.Name, err))
@@ -795,17 +894,24 @@ func (s *Store) addOthers(st *RunStatus, scan *missionScan) error {
 }
 
 // runState: unknown when any stage is; passed when every stage passed; else
-// open while any stage is open; else failed when any stage failed; else
-// abandoned.
+// open while any stage is open or ready; else failed when any stage failed;
+// else abandoned when any stage was; else open. A waiting stage alone does not
+// keep a run open: the stage it waits on has ended without a pass.
 func runState(stages []StageStatus) string {
 	has := map[string]bool{}
 	for _, s := range stages {
 		has[s.State] = true
 	}
+	if has[StageReady] && !has[RunUnknown] {
+		return RunOpen
+	}
 	for _, state := range []string{RunUnknown, RunOpen, RunFailed, RunAbandoned} {
 		if has[state] {
 			return state
 		}
+	}
+	if has[StageWaiting] {
+		return RunOpen
 	}
 	return RunPassed
 }

@@ -19,7 +19,7 @@ const (
 
 	serveInstructionsOn = "Ethos records who did the work, under which mission, and why. " +
 		"Use these tools instead of running the ethos command line. " +
-		"Start delegated work from a pipeline: the pipeline tool lists the templates with the situation each one fits, shows their stages, and starts one mission per stage. " +
+		"Start delegated work from a pipeline: the pipeline tool lists the templates with the situation each one fits, shows their stages, and starts a run with the first stage's mission; its next method makes each later mission when that stage is ready. " +
 		"Use mission dispatch for a single mission, and mission show, list, result, reflect, advance and close to run it. " +
 		"Before editing shared files, ask mission list and mission show which missions are open and which files their write sets claim. " +
 		"identity, team, role and session say who is working in which role; talent, personality, writing_style and ext edit an identity's attributes; vendor copies a team's content into the repo; adr holds architecture decisions; doctor and status report health; enablement turns Ethos on or off in a checkout." +

@@ -121,6 +121,15 @@ func resetPipelineFlags(t *testing.T) {
 	// cobra keeps Changed across executions in one process.
 	pipelineStartCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
 	jsonOutput = false
+	resetHelpFlags(rootCmd)
+	missionDispatchCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
+	dispatchPipeline, dispatchReplaces = "", ""
+	dispatchCriteria, dispatchDependsOn = nil, nil
+	dispatchWriteSet, dispatchExtractInto, dispatchContext, dispatchTicket = "", "", "", ""
+	dispatchType, dispatchBudget, dispatchBudgetMinutes = mission.DefaultDispatchType, mission.DefaultDispatchBudget, 0
+	pipelineNextCmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
+	pipelineNextParams = mission.NextParams{}
+	pipelineNextContext, pipelineNextWorker, pipelineNextEvaluator, pipelineNextMinutes = "", "", "", 0
 	pipelineStartVars = nil
 	pipelineStartLeader = ""
 	pipelineStartEvaluator = ""
@@ -374,7 +383,7 @@ func TestPipelineHandler_StartReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
+	require.Len(t, contractDirs, 1, "start creates the first stage only")
 	// Each must hold a contract.yaml.
 	for _, d := range contractDirs {
 		_, statErr := os.Stat(filepath.Join(missionsDir, d, "contract.yaml"))
@@ -467,7 +476,6 @@ func TestPipelineHandler_StartRefusesWriteSetOverlap(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "write_set conflict")
 	assert.Contains(t, err.Error(), `stage "implement"`)
-	assert.Contains(t, err.Error(), `stage "review"`)
 	assert.NotContains(t, err.Error(), "1970")
 }
 
@@ -499,7 +507,7 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 	home := pipelineInProcessEnv(t)
 	seedPipelineYAML(t, home, "quick-test", quickPipeline)
 
-	// Start to create 2 missions.
+	// Start creates the first stage's mission.
 	stdout, _, err := execPipelineHandler(t,
 		"pipeline", "start", "quick-test",
 		"--leader", "claude",
@@ -521,14 +529,14 @@ func TestPipelineHandler_MissionListByPipeline(t *testing.T) {
 	require.Len(t, instOut.Missions, 2)
 	pipelineID := instOut.Pipeline
 
-	// List with pipeline filter — should match 2.
+	// List with pipeline filter — should match 1.
 	filtered, _, err := execPipelineHandler(t,
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.NoError(t, err)
 	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filtered), &filteredEntries))
-	assert.Len(t, filteredEntries, 2)
+	assert.Len(t, filteredEntries, 1)
 
 	// Non-matching pipeline — should match 0.
 	empty, _, err := execPipelineHandler(t,
@@ -815,10 +823,9 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 			contractDirs = append(contractDirs, e.Name())
 		}
 	}
-	require.Len(t, contractDirs, 2, "start should create 2 mission directories")
+	require.Len(t, contractDirs, 1, "start creates the first stage only")
 
 	// Parse each contract and verify Pipeline field and DependsOn wiring.
-	var pipelineIDs []string
 	var dependsOns [][]string
 	for _, f := range contractDirs {
 		data, readErr := os.ReadFile(filepath.Join(missionsDir, f, "contract.yaml"))
@@ -828,7 +835,6 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 
 		pid, _ := c["pipeline"].(string)
 		assert.NotEmpty(t, pid, "mission file %s must have a pipeline field", f)
-		pipelineIDs = append(pipelineIDs, pid)
 
 		mid, _ := c["mission_id"].(string)
 		assert.NotEmpty(t, mid, "mission file %s must have a mission_id", f)
@@ -845,22 +851,7 @@ func TestPipelineCLI_StartReal(t *testing.T) {
 		}
 	}
 
-	// All missions share the same pipeline ID.
-	assert.Equal(t, pipelineIDs[0], pipelineIDs[1],
-		"both missions must share the same pipeline ID")
-
-	// Exactly one mission should depend on the other (review depends
-	// on implement via inputs_from).
-	hasDep := false
-	for _, dep := range dependsOns {
-		if len(dep) > 0 {
-			hasDep = true
-			// The dependency should reference a real mission ID, not a placeholder.
-			assert.NotContains(t, dep[0], "placeholder",
-				"real instantiation must not use placeholder IDs")
-		}
-	}
-	assert.True(t, hasDep, "review stage must depend on implement stage")
+	assert.Nil(t, dependsOns[0], "the first stage waits on no other")
 }
 
 func TestPipelineCLI_StartMissingVar(t *testing.T) {
@@ -983,23 +974,23 @@ func TestPipelineCLI_ListByPipeline(t *testing.T) {
 	require.Len(t, instOut.Missions, 2)
 	pipelineID := instOut.Pipeline
 
-	// List all missions (no filter) — should have 2.
+	// List all missions (no filter) — should have 1.
 	allOut, _, allCode := runCLI(t, se,
 		"mission", "list", "--json",
 	)
 	require.Equal(t, 0, allCode)
 	var allEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(allOut), &allEntries))
-	assert.Len(t, allEntries, 2)
+	assert.Len(t, allEntries, 1)
 
-	// List with --pipeline filter — should have exactly 2.
+	// List with --pipeline filter — should have exactly 1.
 	filteredOut, _, filteredCode := runCLI(t, se,
 		"mission", "list", "--json", "--pipeline", pipelineID,
 	)
 	require.Equal(t, 0, filteredCode)
 	var filteredEntries []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(filteredOut), &filteredEntries))
-	assert.Len(t, filteredEntries, 2)
+	assert.Len(t, filteredEntries, 1)
 
 	// List with a non-matching pipeline — should have 0.
 	emptyOut, _, emptyCode := runCLI(t, se,
@@ -1038,8 +1029,8 @@ func seedSecondEvaluator(t *testing.T, home string) {
 	}))
 }
 
-// startedContracts runs `start --json` with args and returns the
-// stored contracts by stage name.
+// startedContracts runs `start --json` with args, passes the first stage,
+// runs next, and returns the stored contracts by stage name.
 func startedContracts(t *testing.T, args ...string) map[string]*mission.Contract {
 	t.Helper()
 	base := []string{
@@ -1050,14 +1041,15 @@ func startedContracts(t *testing.T, args ...string) map[string]*mission.Contract
 	stdout, _, err := execPipelineHandler(t, append(base, args...)...)
 	require.NoError(t, err)
 	var out struct {
+		Pipeline string                       `json:"pipeline"`
 		Missions []struct{ Stage, ID string } `json:"missions"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &out))
 	got := map[string]*mission.Contract{}
-	for _, m := range out.Missions {
-		c, lerr := missionStore().Load(m.ID)
+	for stage, id := range passAndNext(t, out.Pipeline, out.Missions[0].ID) {
+		c, lerr := missionStore().Load(id)
 		require.NoError(t, lerr)
-		got[m.Stage] = c
+		got[stage] = c
 	}
 	return got
 }
@@ -1154,31 +1146,6 @@ func contractDirs(t *testing.T) []string {
 		}
 	}
 	return dirs
-}
-
-// An open mission from another run claims the review stage's file. The first
-// stage is fine, but the refusal must come before it is stored, and --dry-run
-// must refuse too.
-func TestPipelineHandler_LaterStageOverlapCreatesNothing(t *testing.T) {
-	home := pipelineInProcessEnv(t)
-	seedPipelineYAML(t, home, "quick-test", quickPipeline)
-	base := []string{
-		"pipeline", "start", "quick-test",
-		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
-	}
-	_, _, err := execPipelineHandler(t, append(base, "--var", "target=internal/foo/")...)
-	require.NoError(t, err)
-	before := contractDirs(t)
-	require.Len(t, before, 2)
-
-	for _, extra := range [][]string{nil, {"--dry-run"}} {
-		args := append(append([]string{}, base...), "--var", "target=internal/bar/")
-		_, _, err = execPipelineHandler(t, append(args, extra...)...)
-		require.Error(t, err, "%v", extra)
-		assert.Contains(t, err.Error(), `stage "review"`, "%v", extra)
-		assert.Contains(t, err.Error(), "write_set conflict", "%v", extra)
-		assert.Equal(t, before, contractDirs(t), "%v: a refused run must add no mission", extra)
-	}
 }
 
 // --- when / ends_with ---
@@ -1377,13 +1344,13 @@ func TestPipelineCLI_StartDryRunShowsContracts(t *testing.T) {
 
 	assert.Regexp(t, `(?m)^STAGE\s+MISSION_ID\s+TYPE\s+WORKER\s+EVALUATOR\s+DEPENDS_ON$`, out)
 	assert.Regexp(t, `(?m)^implement\s+m-placeholder-001\s+implement\s+bwk\s+djb\s+\(none\)$`, out)
-	assert.Regexp(t, `(?m)^review\s+m-placeholder-002\s+review\s+bwk\s+djb\s+m-placeholder-001$`, out)
+	assert.Regexp(t, `(?m)^review\s+\(after implement\)\s+review\s+bwk\s+djb\s+implement$`, out)
 	for _, want := range []string{
 		"implement (m-placeholder-001)\n  worker: bwk\n  evaluator: djb\n  ticket: PL-7\n  time box: 30 minutes\n" +
 			"  write set:\n    - internal/foo/\n  success criteria:\n    - make check passes\n" +
 			"  context:\n    Implement in internal/foo/\n",
 		"context of every stage:\n    Shared rules.\n\nimplement (m-placeholder-001)\n",
-		"review (m-placeholder-002)\n",
+		"review (made by pipeline next, after implement)\n",
 		"    - findings reported\n",
 	} {
 		assert.Contains(t, out, want)
@@ -1460,7 +1427,8 @@ func TestPipelineCLI_StartRealJSONMatchesStoredContracts(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(out), &got))
 	require.Len(t, got.Missions, 2)
-	for i, stage := range []string{"implement", "review"} {
+	assert.Empty(t, got.Missions[1]["id"], "review has no mission yet")
+	for i, stage := range []string{"implement"} {
 		id, _ := got.Missions[i]["id"].(string)
 		var c mission.Contract
 		require.NoError(t, json.Unmarshal([]byte(run("mission", "show", id, "--json")), &c))

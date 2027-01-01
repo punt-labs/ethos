@@ -1,0 +1,40 @@
+mission_id: m-2027-01-01-037
+status: closed
+type: implement
+created_at: "2027-01-01T22:21:43Z"
+updated_at: "2027-01-01T23:06:54Z"
+closed_at: "2027-01-01T23:06:54Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2027-01-01T22:21:43Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2737
+write_set:
+    - internal/mission
+    - cmd/ethos/pipeline.go
+    - cmd/ethos/pipeline_next_review_test.go
+    - .punt-labs/ethos/CLAUDE.md
+    - internal/enable/guide/CLAUDE.md
+    - plugin/commands/pipeline.md
+    - plugin/commands/pipeline-dev.md
+    - plugin/skills/mission/SKILL.md
+    - docs/agent-guide.md
+success_criteria:
+    - Each of the three faults has a test that fails before the fix and passes after it, with both outputs in the result
+    - A next call retried with the same arguments, after a call stopped between Create and the record, returns the mission and no error; different arguments are still refused
+    - next refuses a stage whose write set overlaps an open mission of another branch of the same run
+    - Every guide that says no mission claim is needed also says what to do when start or next names more than one mission
+    - go test ./internal/mission ./internal/enable ./cmd/ethos passes
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree: <repo>/.claude/worktrees/pipeline-next, branch feat/pipeline-next. Code: internal/mission/run_next.go (adopt, nextLocked) and store.go checkWriteSetConflicts, which skips the same pipeline. Suggested fixes: adopt remembers the stages it recorded and their saved plan, and args that leave that plan unchanged are accepted; in stageMission check overlap with Pipeline cleared on a copy; fix guide wording. First commit within 30 minutes. One command per Bash call. Commit explicit paths only, never the .punt-labs/ethos records. Do not push.'
+pipeline: build-2026-12-31-0112f8

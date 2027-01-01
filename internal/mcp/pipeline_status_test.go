@@ -65,7 +65,7 @@ func TestPipelineTool_StatusOfAnAbsentMission(t *testing.T) {
 	require.False(t, isErr, text)
 	r, err := h.missionStore.LoadRun("run-1")
 	require.NoError(t, err)
-	id := r.Stages[1].Missions[0]
+	id := r.Stages[0].Missions[0]
 	require.NoError(t, os.Remove(filepath.Join(h.missionStore.Root(), "missions", id+".yaml")))
 
 	text, isErr = callVia(t, c, "pipeline", map[string]any{"method": "status", "id": "run-1"})

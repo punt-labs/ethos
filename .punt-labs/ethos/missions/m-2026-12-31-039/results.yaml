@@ -1,0 +1,232 @@
+results:
+    - mission: m-2026-12-31-039
+      round: 1
+      created_at: "2026-12-31T13:34:56Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 25
+          removed: 17
+        - path: CHANGELOG.md
+          added: 15
+          removed: 0
+        - path: DESIGN.md
+          added: 30
+          removed: 0
+        - path: README.md
+          added: 3
+          removed: 2
+        - path: cmd/ethos/mission.go
+          added: 9
+          removed: 7
+        - path: cmd/ethos/pipeline.go
+          added: 41
+          removed: 14
+        - path: cmd/ethos/pipeline_next.go
+          added: 139
+          removed: 0
+        - path: cmd/ethos/pipeline_next_args_test.go
+          added: 299
+          removed: 0
+        - path: cmd/ethos/pipeline_next_replace_test.go
+          added: 149
+          removed: 0
+        - path: cmd/ethos/pipeline_next_test.go
+          added: 54
+          removed: 0
+        - path: cmd/ethos/pipeline_publish_test.go
+          added: 20
+          removed: 10
+        - path: cmd/ethos/pipeline_status_test.go
+          added: 3
+          removed: 3
+        - path: cmd/ethos/pipeline_test.go
+          added: 29
+          removed: 56
+        - path: cmd/ethos/serve_instructions.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/serve_instructions_test.go
+          added: 1
+          removed: 1
+        - path: cmd/ethos/store_refusal.go
+          added: 1
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 11
+          removed: 6
+        - path: docs/archetypes-and-pipelines.md
+          added: 4
+          removed: 3
+        - path: docs/development.md
+          added: 7
+          removed: 5
+        - path: docs/integration/mcp.md
+          added: 1
+          removed: 1
+        - path: docs/mission-archetypes.md
+          added: 1
+          removed: 1
+        - path: docs/mission-pipelines.md
+          added: 14
+          removed: 9
+        - path: docs/opencode-workflow.md
+          added: 1
+          removed: 1
+        - path: docs/run-record.md
+          added: 27
+          removed: 6
+        - path: docs/spec-mission-lifecycle.tex
+          added: 51
+          removed: 12
+        - path: docs/user-guide.md
+          added: 20
+          removed: 11
+        - path: docs/workflow.md
+          added: 6
+          removed: 5
+        - path: internal/hook/format_output.go
+          added: 74
+          removed: 8
+        - path: internal/hook/format_pipeline_test.go
+          added: 26
+          removed: 0
+        - path: internal/hook/pipeline_templates_subprocess_test.go
+          added: 1
+          removed: 1
+        - path: internal/mcp/pipeline_args_test.go
+          added: 48
+          removed: 40
+        - path: internal/mcp/pipeline_next.go
+          added: 111
+          removed: 0
+        - path: internal/mcp/pipeline_next_test.go
+          added: 141
+          removed: 0
+        - path: internal/mcp/pipeline_start_test.go
+          added: 1
+          removed: 1
+        - path: internal/mcp/pipeline_status_test.go
+          added: 1
+          removed: 1
+        - path: internal/mcp/pipeline_tools.go
+          added: 40
+          removed: 9
+        - path: internal/mcp/pipeline_tools_test.go
+          added: 5
+          removed: 3
+        - path: internal/mcp/store_guard.go
+          added: 1
+          removed: 1
+        - path: internal/mission/conflict.go
+          added: 3
+          removed: 0
+        - path: internal/mission/depends.go
+          added: 8
+          removed: 3
+        - path: internal/mission/depends_test.go
+          added: 3
+          removed: 3
+        - path: internal/mission/dispatch.go
+          added: 3
+          removed: 1
+        - path: internal/mission/dispatch_test.go
+          added: 6
+          removed: 0
+        - path: internal/mission/git_stage.go
+          added: 8
+          removed: 2
+        - path: internal/mission/pipeline_create.go
+          added: 22
+          removed: 19
+        - path: internal/mission/pipeline_create_test.go
+          added: 10
+          removed: 6
+        - path: internal/mission/pipeline_plan.go
+          added: 39
+          removed: 2
+        - path: internal/mission/run.go
+          added: 93
+          removed: 16
+        - path: internal/mission/run_next.go
+          added: 464
+          removed: 0
+        - path: internal/mission/run_next_args_test.go
+          added: 164
+          removed: 0
+        - path: internal/mission/run_next_test.go
+          added: 190
+          removed: 0
+        - path: internal/mission/run_test.go
+          added: 7
+          removed: 5
+        - path: internal/mission/store.go
+          added: 4
+          removed: 1
+        - path: internal/provenance/earlier_run_test.go
+          added: 36
+          removed: 0
+        - path: internal/provenance/publish.go
+          added: 14
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/accept.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/build.yaml
+          added: 6
+          removed: 6
+        - path: internal/seed/sidecar/pipelines/conceive.yaml
+          added: 6
+          removed: 6
+        - path: internal/seed/sidecar/pipelines/design.yaml
+          added: 5
+          removed: 5
+        - path: internal/seed/sidecar/pipelines/diagnose.yaml
+          added: 7
+          removed: 7
+        - path: internal/seed/sidecar/pipelines/document.yaml
+          added: 5
+          removed: 5
+        - path: internal/seed/sidecar/pipelines/groom.yaml
+          added: 3
+          removed: 3
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 4
+          removed: 4
+        - path: internal/seed/sidecar/pipelines/prototype.yaml
+          added: 3
+          removed: 3
+        - path: internal/seed/sidecar/pipelines/release.yaml
+          added: 4
+          removed: 4
+        - path: internal/seed/sidecar/pipelines/shape.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/spike.yaml
+          added: 2
+          removed: 2
+        - path: internal/seed/templates_test.go
+          added: 7
+          removed: 14
+        - path: plugin/commands/pipeline-dev.md
+          added: 9
+          removed: 4
+        - path: plugin/commands/pipeline.md
+          added: 9
+          removed: 4
+        - path: plugin/skills/mission/SKILL.md
+          added: 21
+          removed: 18
+      evidence:
+        - name: failing tests before each behaviour change, passing after, including the three message fixes
+          status: pass
+        - name: new mission coverage tests fail against three deliberately broken lines
+          status: pass
+        - name: 'go test -race -cover at 179e7d0e: mission 84.2, provenance 84.2, mcp 89.5, hook 82.2, seed 90.0, cmd/ethos 73.1'
+          status: pass
+        - name: fuzz -t docs/spec-mission-lifecycle.tex
+          status: pass
+        - name: make check and golangci-lint, run by the leader
+          status: skip

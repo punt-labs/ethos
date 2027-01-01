@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ethos pipeline next <run>` creates the mission of each stage that is ready,
+  from the plan in the run record. `--write-set`, `--criteria`, `--context`,
+  `--worker`, `--evaluator`, `--budget-minutes`, `--stage` and `--dry-run`
+  change or preview it. The `pipeline` MCP tool gains the `next` method.
+  (PL-2737)
+- `ethos pipeline start` and `next` bind your next spawn of the stage's worker
+  to its mission, so a pipeline stage needs no `ethos mission claim`. (PL-2737)
+- For a failed or abandoned stage, `next` prints the `mission dispatch` command
+  that replaces it, on the same terms. `dispatch` with `--replaces` may omit
+  `--write-set` when the mission type needs none. (PL-2737)
 - `ethos pipeline publish <run>` publishes every ended mission of a run with
   its run record. It takes `--base` and `--adr` as `mission publish` does.
   (PL-2740)
@@ -57,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ethos pipeline start` now creates only the first stage's mission. Run
+  `ethos pipeline next <run>` when a stage has passed and its work is merged. A
+  write-set overlap of a later stage is a warning at start. The built-in
+  templates no longer ask a worker to check that the stage before passed.
+  (PL-2737)
 - Closing an `open`, `pr` or `land` stage of a run with a pass now checks git
   and the hosting service, on the command line and over MCP. A failed check
   leaves the mission open. See [run records](docs/run-record.md). (PL-2740)

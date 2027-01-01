@@ -16,13 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// startedRun starts the two-stage pipeline as run run-1 and returns the
-// stages' missions.
+// startedRun starts, as run run-1, the two-stage pipeline with neither stage
+// waiting on the other, so that start creates both missions, and returns them.
 func startedRun(t *testing.T, s *Store, in RunInput) (a, b *Contract) {
 	t.Helper()
 	p, contracts := expandedTwoStage(t)
 	// The variables these tests pass, so that the record keeps them.
 	p.Stages[0].Context = "{which} {key} {target}"
+	p.Stages[1].InputsFrom = ""
 	for _, c := range contracts {
 		c.Pipeline = "run-1"
 	}
@@ -398,8 +399,8 @@ func TestStartRun_Refuses(t *testing.T) {
 		require.Error(t, err)
 		ids, listErr := s.List()
 		require.NoError(t, listErr)
-		require.Len(t, ids, 2)
-		assert.Contains(t, err.Error(), `run "run-1" stopped part way and has no record; stored missions: `+ids[0]+", "+ids[1])
+		require.Len(t, ids, 1)
+		assert.Contains(t, err.Error(), `run "run-1" stopped part way and has no record; stored missions: `+ids[0])
 		assert.Contains(t, err.Error(), "ethos mission abandon")
 	})
 
@@ -454,7 +455,7 @@ func TestStartRun_SameIDAtOnce(t *testing.T) {
 
 	ids, err := s.List()
 	require.NoError(t, err)
-	assert.Len(t, ids, 2, "only the winner's missions are stored")
+	assert.Len(t, ids, 1, "only the winner's missions are stored")
 	r, err := s.LoadRun("run-1")
 	require.NoError(t, err)
 	assert.Equal(t, runs[won].Stages, r.Stages)
@@ -771,6 +772,7 @@ func TestStartRun_LeavesOutABranchItCannotStore(t *testing.T) {
 func TestStartRun_StoppedPartWay(t *testing.T) {
 	s := testStore(t).WithRepoRoot(t.TempDir())
 	p, contracts := expandedTwoStage(t)
+	p.Stages[1].InputsFrom = ""
 	for _, c := range contracts {
 		c.Pipeline = "run-1"
 	}

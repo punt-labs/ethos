@@ -28,6 +28,12 @@ func TestDispatchSpec_Validate(t *testing.T) {
 	}
 }
 
+// The replacement of a stage that claims no files has no write set to give.
+func TestDispatchSpec_Validate_ReplacementNeedsNoWriteSet(t *testing.T) {
+	d := DispatchSpec{Worker: "bwk", Evaluator: "djb", Criteria: []string{"c"}, Replaces: "m-2026-01-01-001"}
+	require.NoError(t, d.Validate())
+}
+
 func TestDispatchSpec_Contract(t *testing.T) {
 	crit := []string{"one", "two"}
 	d := DispatchSpec{

@@ -20,7 +20,7 @@ stages:
     inputs_from: open
     write_set:
       - ".tmp/{feature}/cause.md"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Read the issue named in this mission's ticket field; if there is none, stop and ask. Reproduce {feature} and find its cause, with evidence rather than theory. Write the reproduction, the cause and other places with the same mistake to .tmp/{feature}/cause.md, and record the cause as a comment on the issue. This status change needs no separate approval: the run itself was approved. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. If you cannot find the cause, submit verdict escalate and stop: do not pass. If the cause or those places lie outside {target}, pass, and list the real files in the mission result and in cause.md so the leader can replace the next contract."
+    context: "Read the issue named in this mission's ticket field; if there is none, stop and ask. Reproduce {feature} and find its cause, with evidence rather than theory. Write the reproduction, the cause and other places with the same mistake to .tmp/{feature}/cause.md, and record the cause as a comment on the issue. This status change needs no separate approval: the run itself was approved. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. If you cannot find the cause, submit verdict escalate and stop: do not pass. If the cause or those places lie outside {target}, pass, and list the real files in the mission result and in cause.md so the leader can replace the next contract."
     success_criteria:
       - "the bug is reproduced, or why it cannot be is stated"
       - "the cause is supported by evidence and is recorded on the issue"
@@ -33,7 +33,7 @@ stages:
     inputs_from: investigate
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Fix {feature} in {target}. Read the issue named in this mission's ticket field; if there is none, stop and ask. The cause is in the comment on the issue. First write a regression test that fails on the unfixed code. Fix the other places listed there too. If any of it lies outside {target}, stop and ask the leader to replace this contract with one naming the real files. Commit on the branch."
+    context: "Fix {feature} in {target}. Read the issue named in this mission's ticket field; if there is none, stop and ask. The cause is in the comment on the issue. First write a regression test that fails on the unfixed code. Fix the other places listed there too. If any of it lies outside {target}, stop and ask the leader to replace this contract with one naming the real files. Commit on the branch."
     success_criteria:
       - "a regression test failed before the fix and passes after it; both outputs are recorded"
       - "the repository's checks pass"
@@ -45,7 +45,7 @@ stages:
     inputs_from: implement
     write_set:
       - ".tmp/{feature}/review.md"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Review the change for {feature}: the diff of the branch against the default branch, in {target}. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done."
+    context: "Review the change for {feature}: the diff of the branch against the default branch, in {target}. Write the findings to .tmp/{feature}/review.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done."
     success_criteria:
       - "every finding has a severity and names the file:line, section, screenshot or state"
       - "the findings end with a verdict: accept, or what must change"
@@ -57,7 +57,7 @@ stages:
     inputs_from: review
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Fix every finding in .tmp/{feature}/review.md for {feature} in {target}, or say why not. Commit on the branch. If there are no findings, change nothing. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "Fix every finding in .tmp/{feature}/review.md for {feature} in {target}, or say why not. Commit on the branch. If there are no findings, change nothing. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "each finding is fixed at a named commit or answered"
       - "the repository's checks pass"
@@ -67,7 +67,7 @@ stages:
     evaluator_role: product
     description: "Run the change through its real entry point"
     inputs_from: fix
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
+    context: "Demonstrate {feature} through the real entry point: the installed or built command, server, hook or page a user would run. Tests alone do not count. Put the commit tested, each command and its actual output in the mission result. Change no files."
     success_criteria:
       - "the tested commit is recorded"
       - "each command run and its actual output are recorded"
@@ -80,7 +80,7 @@ stages:
     inputs_from: demo
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check in {target}, following the repository's review rules. Do not merge."
+    context: "Push the branch for {feature} and open a pull request. Fix or answer every review finding and failing check in {target}, following the repository's review rules. Do not merge."
     success_criteria:
       - "the pull request link is in the mission result"
       - "checks pass and every review thread is answered and resolved"
@@ -90,7 +90,7 @@ stages:
     evaluator_role: reviewer
     description: "Merge, verify and close the issue"
     inputs_from: pr
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Merge the pull request for {feature} following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Record the cause and the merge commit on the issue before closing it. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved."
+    context: "Merge the pull request for {feature} following the repository's merge rules. Read the issue named in this mission's ticket field; if there is none, stop and ask. First compare the pull request's head with the demonstrated commit; if code changed since, run the demo again. Record the cause and the merge commit on the issue before closing it. Verify the merge commit is on the default branch, delete the branch, and close the issue. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. This status change needs no separate approval: the run itself was approved."
     success_criteria:
       - "the merge commit is named in the mission result and is on the default branch"
       - "the demonstrated commit is the merged head, or the demo was repeated on it"

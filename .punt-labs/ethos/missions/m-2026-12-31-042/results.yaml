@@ -1,0 +1,63 @@
+results:
+    - mission: m-2026-12-31-042
+      round: 1
+      created_at: "2027-01-01T22:03:44Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: the dry run shows all seven stages and stores nothing
+          status: pass
+        - name: start creates the open stage's mission only
+          status: pass
+        - name: next, while open is unfinished, names its mission and creates nothing
+          status: pass
+        - name: implement is then ready and review waits
+          status: pass
+        - name: a dry run of next creates nothing
+          status: pass
+        - name: an unknown evaluator is refused and nothing is created
+          status: pass
+        - name: next takes a write set, criteria and context for the stage
+          status: pass
+        - name: the later stage's worker is not told to check the earlier mission
+          status: pass
+        - name: changing a mission that is already open is refused
+          status: pass
+        - name: eight calls at once create one mission and all name it
+          status: pass
+        - name: an abandoned stage blocks next, which gives the command to replace it
+          status: pass
+        - name: after the replacement passes, next makes fix
+          status: pass
+        - name: a template edited during the run does not change it
+          status: pass
+        - name: a run whose land stage has no mission yet publishes
+          status: pass
+        - name: and its merge verifies
+          status: pass
+        - name: next on a passed run says so and exits 0
+          status: pass
+        - name: status says passed
+          status: pass
+        - name: an unknown run is refused
+          status: pass
+        - name: the MCP tool's next names the open mission
+          status: pass
+        - name: a write set separated by spaces is split, so an overlap is refused
+          status: pass
+        - name: a call stopped before the mission is made fails
+          status: pass
+        - name: the next plain call makes it with what the stopped call asked for
+          status: pass
+        - name: a stage behind an open one names that mission and the command
+          status: pass
+        - name: an empty stage is refused
+          status: pass
+      prose: |
+        Commit tested: 56341dfc43385bfd75d4bbc5c995e8153b482361 (built with go build from the pipeline-next worktree).
+        Command: python3 .tmp/demo-2737/demo.py, in a throwaway repository with a stand-in gh. Exit 0, 24 of 24 as expected.
+        The full output is in .tmp/demo-2737/receipt-56341dfc.txt. The binary's version string names the main checkout's
+        commit, because Go reads version control from there for a linked worktree. No difference from expected behaviour.
+        make check passed on the same commit.

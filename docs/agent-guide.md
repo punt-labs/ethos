@@ -444,7 +444,7 @@ When running as a Claude Code plugin, ethos registers an MCP server (named `etho
 | `team` | list, show, create, delete, add_member, remove_member, add_collab, for_repo | `name`, `identity`, `role`, `from`, `to`, `collab_type`, `repo` |
 | `role` | list, show, create, delete | `name`, `responsibilities`, `permissions` |
 | `mission` | create, dispatch, show, list, close, abandon, reflect, reflections, advance, result, results, log, correct | `mission_id`, `contract`, `reflection`, `result`, `status`; for dispatch: `worker`, `evaluator`, `write_set`, `criteria`, `extract_into`, `context`, `ticket`, `type`, `budget`, `budget_minutes`, `pipeline`, `depends_on`, `replaces` |
-| `pipeline` | list, show, start, status | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes`, `parent`; for status: `id` |
+| `pipeline` | list, show, start, next, status | `name`, `leader`, `worker`, `evaluator`, `vars`, `id`, `dry_run`; for start: `stage_workers`, `stage_evaluators`, `context`, `ticket`, `budget_minutes`, `parent`; for next: `id`, `stage`, `write_set`, `criteria`, `context`, `worker`, `evaluator`, `budget_minutes`, `dry_run`; for status: `id` |
 | `adr` | create, list, show | `id`, `title`, `status`, `body` |
 | `vendor` | *(single action — plans; `apply` writes)* | `handles`, `team`, `all`, `to`, `prune`, `apply`, `allow_ext_key` |
 | `doctor` | *(none — standalone)* | *(none)* |
@@ -464,7 +464,7 @@ Call mcp__plugin_ethos_self__mission with method="dispatch", worker="bwk",
   evaluator="djb", write_set=["internal/widget/"], criteria=["make check passes"]
 ```
 
-`worker`, `evaluator`, `write_set` and `criteria` are required; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline`, `depends_on` and `replaces` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
+`worker`, `evaluator`, `write_set` and `criteria` are required, except that a replacement may omit `write_set` when its type needs none; `extract_into`, `context`, `ticket`, `type` (default `implement`), `budget` (default 2), `budget_minutes`, `pipeline`, `depends_on` and `replaces` are optional. Each `write_set` and `extract_into` element is split on commas and whitespace, as `--write-set` is, and a split is named in `warnings`. A present argument of the wrong type is an error. The leader is the repo's configured agent, else `claude`.
 
 `budget_minutes` is a positive whole number, recorded as the contract's `budget.minutes` and shown by `show`; nothing enforces it. `pipeline` is a run's pipeline ID and `depends_on` is a list of full mission IDs. Dispatch refuses a `pipeline` that no stored mission carries and a `depends_on` entry that names no stored mission. A mission dispatched with a run's pipeline ID does not conflict on `write_set` with that run's open missions, as the run's own stages do not conflict with each other. That is how a failed stage gets a successor: dispatch it with the run's `pipeline` and `replaces` set to the failed stage, and give it the `depends_on` the failed stage had. The successor's `depends_on` never names the failed stage: dispatch refuses that contract. A mission takes no result and does not close until each mission in its `depends_on` has closed with a pass, or has been replaced by one that did. A contract written by hand and passed to `mission create --file` is not checked this way: a `pipeline:` in it gets the same exemption whether or not the run exists.
 
@@ -476,9 +476,11 @@ Call mcp__plugin_ethos_self__pipeline with method="start", name="build",
   vars={"feature": "widget", "target": "internal/widget"}, ticket="PL-123"
 ```
 
-`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates one linked mission per stage. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. Each entry of `missions` has `stage`, `id`, `type`, `depends_on`, `worker`, `evaluator`, `write_set`, `success_criteria`, `context`, `ticket` and `budget_minutes`, in a dry run and in a real start. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context`, `ticket` and `parent` must be strings.
+`list` returns the available pipelines; `show` returns one pipeline's stages. Both include a template's `when` and `ends_with` when it sets them. `start` creates the mission of each stage that takes no input, usually one, and records a plan for each later one. Before any mission is created, every stage is checked: `id`, `vars`, a worker and an evaluator, contract validation, evaluator resolution, write-set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter (999 a day). A failure creates nothing and names every stage that fails, never a stand-in mission ID, except that a write-set overlap of a later stage is only a warning. An `id` that a stored mission already carries is refused, so a second run cannot take the first run's write-set exemption. `dry_run=true` runs the same checks and returns the plan without creating missions. A stage that `start` does not create has `after`, the stage it waits on, and an empty `id` in a real start. Each entry of `missions` has `stage`, `id`, `type`, `depends_on`, `worker`, `evaluator`, `write_set`, `success_criteria`, `context`, `ticket` and `budget_minutes`, in a dry run and in a real start. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; abandon those before retrying. `dry_run` must be a JSON boolean, and `name`, `leader`, `worker`, `evaluator`, `id`, `context`, `ticket` and `parent` must be strings.
 
 To give one stage another worker or evaluator, pass `stage_workers` or `stage_evaluators`, each an object of stage name to handle, for example `stage_evaluators={"review": "djb"}`. A stage's worker or evaluator is, in this order: its `stage_workers` or `stage_evaluators` entry, its own handle in the template, `worker` or `evaluator`, then the team member holding its role. A stage names its roles with `worker_role` and `evaluator_role`. The team named by `team:` in `.punt-labs/ethos.yaml`, else the team with the active bundle's name, fills them; the first member listed wins. A role with no member is refused. A worker and evaluator who share a role are refused. A blank `worker` or `evaluator` is refused. `show` returns `role_members`, which lists under each role the members holding it, the one who fills it first. A name that is not a stage of the pipeline is refused (`show` lists the stages), and a stage's worker and evaluator must differ. `context` is added to every stage's context, after the stage's own and a blank line; `ticket` and `budget_minutes` (a positive whole number, recorded as `budget.minutes`) are set on every stage.
+
+`next` takes the run ID as `id` and creates the mission of each stage whose upstream stage has passed, from the plan in the run record. It returns the same shape as `start`; `existing` marks a mission that was already open, and `message` says that the run has passed. `write_set` and `criteria` replace the plan's, `context` is added after it, and `stage` is required with these when more than one stage is ready. When one mission is returned and its worker is not the leader, the next spawn of that worker is bound to it, so `mission claim` is not needed. When `start` or `next` names more than one mission, no spawn is bound: call `next` with the run ID and each `stage` just before its spawn. `next` refuses a stage whose write set overlaps an open mission, including one of another branch of the same run. A call repeated with the same arguments, after one that stopped before recording its mission, returns that mission.
 
 `start` also writes a [run record](run-record.md). `parent` names the run
 this one is part of. `status` takes the run ID as `id` and returns the state of
@@ -1370,12 +1372,16 @@ ethos pipeline start diagnose \
   --evaluator foundation-reviewer
 ```
 
-Creates one mission per stage with `depends_on` references linking
-them in order. Every stage is checked before any mission is created:
+Creates the mission of each stage that takes no input, usually one, and records
+a plan for each later one. `ethos pipeline next <run>` creates a later stage's
+mission once the stage it waits on has passed; its `depends_on` names that
+mission. When more than one mission is named, no spawn is bound: run
+`ethos pipeline next <run> --stage <name>` just before each spawn. Every stage is checked before any mission is created:
 contract validation, evaluator resolution, and write-set overlap with
 the missions already open, the redaction of each record, and an ID for
 every stage from the day's counter (999 a day). A failure creates nothing
-and names every stage that fails, never a stand-in mission ID. An `--id`
+and names every stage that fails, never a stand-in mission ID. A later
+stage's write-set overlap is only a warning, and `next` checks it again. An `--id`
 that a stored mission already carries is refused, so a second run cannot
 take the first run's write-set exemption. `--dry-run` runs the same checks
 and previews the contracts without creating them: a table with each stage's
@@ -1401,6 +1407,7 @@ every stage).
 ### Runs
 
 ```bash
+ethos pipeline next <run>             # Create the mission of the ready stage
 ethos pipeline status <run>           # State of the run and of each stage
 ethos pipeline list --runs            # Every run with a record
 ethos pipeline start build ... --parent <run>

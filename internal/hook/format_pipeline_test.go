@@ -301,3 +301,29 @@ func TestFormatPipelineShow_RoleMembers(t *testing.T) {
 	assert.NotContains(t, out, "no member")
 	assert.NotContains(t, out, "(cy)")
 }
+
+func TestFormatPipelineNext(t *testing.T) {
+	r := formatted(t, "pipeline", "next", `{"pipeline":"run-1","run":"run-1","missions":[
+		{"stage":"verify","id":"m-2026-04-07-002","type":"review","worker":"bwk","evaluator":"djb",
+		 "depends_on":["m-2026-04-07-001"],"existing":true}],"warnings":["bound"]}`)
+	out := r.HookSpecificOutput
+	assert.Equal(t, "Run run-1: 1 mission", out.UpdatedMCPToolOutput)
+	assert.Contains(t, out.AdditionalContext, "m-2026-04-07-002")
+	assert.Contains(t, out.AdditionalContext, "Stage verify already has mission m-2026-04-07-002")
+	assert.Contains(t, out.AdditionalContext, "bound")
+
+	passed := formatted(t, "pipeline", "next", `{"run":"run-1","missions":[],"message":"run run-1 has passed"}`)
+	assert.Equal(t, "run run-1 has passed", passed.HookSpecificOutput.UpdatedMCPToolOutput)
+
+	dry := formatted(t, "pipeline", "next", `{"run":"run-1","dry_run":true,"missions":[
+		{"stage":"verify","id":"m-1970-01-01-001","success_criteria":["findings reported"]}]}`)
+	assert.Contains(t, dry.HookSpecificOutput.UpdatedMCPToolOutput, "Dry run")
+	assert.Contains(t, dry.HookSpecificOutput.AdditionalContext, "findings reported")
+}
+
+func TestFormatPipelineStart_CountsOnlyMissionsMade(t *testing.T) {
+	r := formatted(t, "pipeline", "start", `{"pipeline":"run-1","missions":[
+		{"stage":"build","id":"m-2026-04-07-001"},{"stage":"verify","id":"","after":"build"}]}`)
+	assert.Equal(t, "Created pipeline run run-1 (1 mission; 1 to make with next)", r.HookSpecificOutput.UpdatedMCPToolOutput)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "(after build)")
+}

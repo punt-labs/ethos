@@ -17,14 +17,14 @@ import (
 
 // pipelineMethods are the methods of the pipeline tool: the schema's enum and
 // the list an unknown method is answered with.
-var pipelineMethods = []string{"list", "show", "start", "status"}
+var pipelineMethods = []string{"list", "show", "start", "next", "status"}
 
 // pipelineTool defines the `pipeline` MCP tool. It is a tool of its own,
 // not a method of `mission`, because Claude Code lists deferred MCP tools
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the missions and write the run record), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start creates missions as mission create does: evaluator pinned, write_set overlap refused. A stage's worker or evaluator is, in this order: its stage_workers or stage_evaluators entry, its own handle in the template, worker or evaluator, then the member holding its worker_role or evaluator_role in the team named by team: in .punt-labs/ethos.yaml (else the team with the active bundle's name; first listed wins). A role with no member is refused, and so are a worker and evaluator who share a role. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the mission of each stage that takes no input, usually one, and write the run record, which plans the later ones), next (create the mission of each stage whose upstream stage has passed, from that plan; run again it names the open mission; pass the run ID as id), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start and next create missions as mission create does: evaluator pinned, write_set overlap refused. A stage's worker or evaluator is, in this order: its stage_workers or stage_evaluators entry, its own handle in the template, worker or evaluator, then the member holding its worker_role or evaluator_role in the team named by team: in .punt-labs/ethos.yaml (else the team with the active bundle's name; first listed wins). A role with no member is refused, and so are a worker and evaluator who share a role. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails, except that a write_set overlap of a later stage is only a warning: next refuses it if it still holds. When one mission is made or named and its worker is not the leader, the next spawn of that worker is bound to it. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum(pipelineMethods...),
 			mcplib.Description("Operation to perform."),
@@ -36,10 +36,10 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.Description("Leader handle for every stage. Required for start."),
 		),
 		mcplib.WithString("worker",
-			mcplib.Description("Worker for every stage with no handle of its own; wins over the stage's role. Required for start only when some stage gets none otherwise."),
+			mcplib.Description("Worker for every stage with no handle of its own; wins over the stage's role. Required for start only when some stage gets none otherwise. For next: the worker of the stage it creates."),
 		),
 		mcplib.WithString("evaluator",
-			mcplib.Description("Evaluator for every stage with no handle of its own; wins over the stage's role. Required for start only when some stage gets none otherwise."),
+			mcplib.Description("Evaluator for every stage with no handle of its own; wins over the stage's role. Required for start only when some stage gets none otherwise. For next: the evaluator of the stage it creates."),
 		),
 		mcplib.WithObject("stage_workers",
 			mcplib.Description("For start: worker handle per stage, as stage name to handle. It wins over the stage's own worker, worker and its role. A name that is not a stage of the pipeline is refused; run show to see the stage names."),
@@ -50,35 +50,59 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("context",
-			mcplib.Description("For start: why the work exists. Added to every stage's context, after the stage's own, separated by a blank line."),
+			mcplib.Description("For start: why the work exists. Added to every stage's context, after the stage's own, separated by a blank line. For next: added after the stage's context."),
 		),
 		mcplib.WithString("ticket",
 			mcplib.Description("For start: ticket every stage serves, e.g. PL-123. Recorded as the stage's inputs.ticket."),
 		),
 		mcplib.WithNumber("budget_minutes",
-			mcplib.Description("For start: time box in minutes for every stage, a positive whole number. Recorded as budget.minutes and shown by mission show; nothing enforces it."),
+			mcplib.Description("For start, and next for the stage it creates: time box in minutes, a positive whole number. Recorded as budget.minutes and shown by mission show; nothing enforces it."),
 		),
 		mcplib.WithObject("vars",
 			mcplib.Description("Template variables as key to string value, filling {key} in each stage's write_set, context and success_criteria. Run show to see which keys a pipeline uses."),
 			mcplib.AdditionalProperties(map[string]any{"type": "string"}),
 		),
 		mcplib.WithString("id",
-			mcplib.Description("Run ID: lowercase letters, digits and hyphens. For start it is generated when omitted; status requires it."),
+			mcplib.Description("Run ID: lowercase letters, digits and hyphens. For start it is generated when omitted; next and status require it."),
+		),
+		mcplib.WithString("stage",
+			mcplib.Description("For next: the one stage to create. Required when the other arguments are given and more than one stage is ready."),
+		),
+		mcplib.WithArray("write_set",
+			mcplib.Description("For next: files the stage may change, in place of the plan's."),
+			mcplib.WithStringItems(),
+		),
+		mcplib.WithArray("criteria",
+			mcplib.Description("For next: success criteria, in place of the plan's."),
+			mcplib.WithStringItems(),
 		),
 		mcplib.WithString("parent",
 			mcplib.Description("For start: ID of the run this run is part of. It must have a run record."),
 		),
 		mcplib.WithBoolean("dry_run",
-			mcplib.Description("For start: return the plan without creating missions. Mission IDs in the plan are placeholders."),
+			mcplib.Description("For start and next: return the plan without creating missions. Mission IDs in the plan are placeholders."),
 		),
 		callerOption(),
 	)
+}
+
+// otherMethodArgs are the arguments of the tool that start and next each
+// refuse: they belong to the other method, and ignoring one would make a
+// mission other than the one asked for.
+var otherMethodArgs = map[string][]string{
+	"start": {"stage", "write_set", "criteria"},
+	"next":  {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
 }
 
 // handlePipeline dispatches on the method argument. An unknown method is a
 // tool error result so the client sees a structured failure.
 func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 	method := stringArg(req, "method", "")
+	for _, name := range otherMethodArgs[method] {
+		if _, given := req.GetArguments()[name]; given {
+			return mcplib.NewToolResultError(fmt.Sprintf("pipeline %s takes no %s", method, name)), nil
+		}
+	}
 	switch method {
 	case "list":
 		return h.handleListPipelines()
@@ -86,6 +110,8 @@ func (h *Handler) handlePipeline(_ context.Context, req mcplib.CallToolRequest) 
 		return h.handleShowPipeline(req)
 	case "start":
 		return h.handleStartPipeline(req)
+	case "next":
+		return h.handlePipelineNext(req)
 	case "status":
 		return h.handlePipelineStatus(req)
 	default:
@@ -307,7 +333,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 	if err != nil {
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
-	in := mission.RunInput{Vars: vars, Parent: s[7]}
+	in := mission.RunInput{Vars: vars, Parent: s[7], Context: s[5]}
 	var notes []string
 	if dryRun {
 		if notes, err = mission.CheckRun(h.missionStore, p, contracts, in, now); err == nil {
@@ -328,6 +354,15 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	resp.Warnings = append(append(mission.WriteSetNotes(p.Stages, contracts), mission.UnusedVarNotes(p, vars)...), notes...)
+	var made []*mission.Contract
+	for i, c := range contracts {
+		if p.Stages[i].InputsFrom == "" {
+			made = append(made, c)
+		}
+	}
+	if !dryRun && len(made) == 1 {
+		resp.Warnings = append(resp.Warnings, h.bindStage(req, made[0])...)
+	}
 	return jsonResult(resp)
 }
 
@@ -356,4 +391,13 @@ func stringMapArg(req mcplib.CallToolRequest, key string) (map[string]string, er
 		out[k] = s
 	}
 	return out, nil
+}
+
+// bindStage binds the next spawn to c, as dispatch does. A mission the leader
+// works has no spawn to bind.
+func (h *Handler) bindStage(req mcplib.CallToolRequest, c *mission.Contract) []string {
+	if c.Worker == c.Leader {
+		return nil
+	}
+	return h.bindDispatchedMission(req, c.MissionID, c.Worker)
 }

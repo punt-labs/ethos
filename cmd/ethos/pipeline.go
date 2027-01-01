@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -149,13 +150,18 @@ var pipelineStartCmd = &cobra.Command{
 	Short: "Generate mission contracts from a pipeline template",
 	Long: `Generate mission contracts from a pipeline template.
 
-Creates one mission per stage, expanding {key} template variables
-in write_set, context, and success_criteria. Each mission carries
-the pipeline ID and depends_on wiring from inputs_from declarations.
+Starts a run: expands {key} template variables in write_set, context
+and success_criteria, creates the mission of each stage that takes no
+input, usually one, and records a plan for each later stage. "ethos
+pipeline next <run>" creates a later mission once the stage it waits on
+has passed. Each mission carries the pipeline ID and depends_on wiring
+from inputs_from declarations. With more than one mission, no spawn is
+bound: run "ethos pipeline next <run> --stage <name>" before each spawn.
 
 Every stage is checked before any mission is created: contract
 validation, evaluator resolution, and write_set overlap with the
-missions already open. A failure creates nothing and names the stage.
+missions already open. A failure creates nothing and names the stage,
+except that a later stage's overlap is only a warning.
 Use --dry-run to run the same checks and preview contracts without
 creating them. It prints a table with each stage's worker, evaluator and
 dependencies, then the context every stage shares, then each stage's
@@ -379,7 +385,7 @@ func runPipelineStart(name string) error {
 	if err != nil {
 		return fmt.Errorf("pipeline start: %w", err)
 	}
-	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent}
+	in := mission.RunInput{Vars: vars, Parent: pipelineStartParent, Context: pipelineStartContext}
 	if pipelineStartDryRun {
 		notes, err := mission.CheckRun(ms, p, contracts, in, now)
 		if err != nil {
@@ -400,7 +406,19 @@ func runPipelineStart(name string) error {
 	for _, note := range run.Notes {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline start: %s\n", note)
 	}
-	return printStartResult(ms.RepoRoot(), p.Stages, contracts, false)
+	if err := printStartResult(ms.RepoRoot(), p.Stages, contracts, false); err != nil {
+		return err
+	}
+	var made []*mission.Contract
+	for _, c := range contracts {
+		if c.MissionID != "" {
+			made = append(made, c)
+		}
+	}
+	if len(made) == 1 {
+		bindStage("start", made[0].MissionID, made[0].Worker, made[0].Leader)
+	}
+	return nil
 }
 
 // warnWriteSetExpanded prints mission.WriteSetNotes on stderr.
@@ -473,21 +491,28 @@ func printStartResult(repoRoot string, stages []mission.Stage, contracts []*miss
 		fmt.Printf("Created pipeline run %s:\n", plan.Pipeline)
 	}
 
-	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
-	for _, m := range plan.Missions {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.ID, m.Type,
-			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
-	}
-	if err := tw.Flush(); err != nil {
+	if err := printPlanTable(plan); err != nil {
 		return err
 	}
 	if !dryRun {
+		if slices.ContainsFunc(plan.Missions, func(m mission.PlannedMission) bool { return m.After != "" }) {
+			fmt.Printf("Make a later stage's mission when it is ready: ethos pipeline next %s\n", plan.Pipeline)
+		}
 		fmt.Printf("State of the run: ethos pipeline status %s\n", plan.Pipeline)
 		return nil
 	}
 	fmt.Printf("\n%s", plan.Details())
 	return nil
+}
+
+func printPlanTable(plan mission.PipelinePlan) error {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
+	for _, m := range plan.Missions {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.Cell(), m.Type,
+			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
+	}
+	return tw.Flush()
 }
 
 func runPipelineShow(name string) error {
@@ -603,7 +628,11 @@ func runPipelineStatus(id string) error {
 		if s.MergeCommit != "" {
 			commit = s.MergeCommit[:min(12, len(s.MergeCommit))]
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, s.Mission, orDash(s.Verdict), pr, commit)
+		id := s.Mission
+		if s.After != "" {
+			id = "(after " + s.After + ")"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, id, orDash(s.Verdict), pr, commit)
 	}
 	if err := tw.Flush(); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)

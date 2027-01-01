@@ -54,7 +54,9 @@ func (d DispatchSpec) Validate() error {
 		return fmt.Errorf("worker is required")
 	case strings.TrimSpace(d.Evaluator) == "":
 		return fmt.Errorf("evaluator is required")
-	case len(d.WriteSet) == 0:
+	// A replacement of a stage that claims no files gives no write set; the
+	// contract's archetype decides whether that is allowed.
+	case len(d.WriteSet) == 0 && d.Replaces == "":
 		return fmt.Errorf("write_set is required")
 	case len(d.Criteria) == 0:
 		return fmt.Errorf("criteria is required")
@@ -111,6 +113,13 @@ func Dispatch(ms *Store, sources HashSources, spec DispatchSpec, now time.Time) 
 	c := spec.Contract()
 	if err := checkJoins(ms, spec); err != nil {
 		return nil, err
+	}
+	// A replacement stands in the run under the leader of what it replaces. A
+	// target that does not load is left for Create to refuse.
+	if spec.Replaces != "" {
+		if target, err := ms.Load(spec.Replaces); err == nil {
+			c.Leader = target.Leader
+		}
 	}
 	if err := ms.ApplyServerFields(&c, now, sources); err != nil {
 		return nil, err

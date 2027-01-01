@@ -136,9 +136,11 @@ ethos pipeline start feature --var feature=walk-diff \
   --leader claude --evaluator djb
 ```
 
-This creates one mission per stage, expanding `{feature}` to
-`walk-diff`. The missions share a `pipeline` field and carry
-`depends_on` edges matching the `inputs_from` declarations.
+This creates the first stage's mission, expanding `{feature}` to
+`walk-diff`, and records a plan for each later stage. `ethos pipeline
+next <run>` creates a later mission once the stage it waits on has
+passed. The missions share a `pipeline` field and carry `depends_on`
+edges matching the `inputs_from` declarations.
 
 ## Pipeline Templates
 
@@ -186,10 +188,9 @@ The leader (or daemon) performs the connection:
 2. Merge stage N's work into the run's branch.
 3. Start stage N+1's worker.
 
-A stage checks with `ethos mission show` that the mission it depends on
-closed with a pass, or was replaced by a mission that did, and stops if
-not. Ethos enforces the same rule: the stage's mission takes no result and
-does not close until then. The leader sees the data
+`pipeline next` makes a later stage's mission only once the stage it waits on
+has passed. Ethos also refuses a result or a close on a mission while one it
+depends on has not passed, or been replaced by a mission that did. The leader sees the data
 flowing between stages and can inspect, modify or halt the pipeline at
 any point.
 
@@ -217,7 +218,8 @@ Replaces string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
 `Pipeline` is a grouping key. The store enforces `DependsOn` when a
 result is submitted and when a mission is closed: each refuses while a
 dependency has not closed with a pass and no replacement has. It does not
-block create, so `pipeline start` creates every stage up front. A
+block create. `pipeline start` creates the stages that wait on no other, and
+`pipeline next` each later one. A
 contract that lists the mission it replaces in its own `depends_on` is
 refused.
 
@@ -231,12 +233,14 @@ ethos pipeline start design \
   --leader claude --worker bwk --evaluator djb
 ```
 
-This reads `design.yaml`, expands templates, and creates one mission
-per stage. The pipeline identifier is generated from the pipeline
+This reads `design.yaml`, expands templates, creates the first stage's
+mission and records a plan for the others, which `ethos pipeline next`
+creates one at a time. The pipeline identifier is generated from the pipeline
 name, the date and six hex digits: `design-2026-04-12-a3f901`. Each
 mission carries this value in its `pipeline` field.
 
-Stage ordering maps to `depends_on`:
+Stage ordering maps to `depends_on`, shown here once every mission
+exists:
 
 ```text
 design   -> (no dependency)
@@ -274,13 +278,14 @@ A stage that does not close with a pass halts the pipeline at that stage:
 no later stage that depends on it can take a result or close. The one
 recovery is a replacement. End the stage, then dispatch a mission with the
 run's `pipeline`, the same `depends_on` and `replaces` set to the ended
-stage.
+stage. `pipeline next` and the refusal of a dependent mission print that
+command in full.
 
 ```bash
 ethos mission close <stage-id> --status failed   # or: mission abandon <stage-id> --reason <text>
 ethos mission dispatch --pipeline <pipeline-id> --replaces <stage-id> \
-  --depends-on <predecessor-id> --worker <h> --evaluator <h> \
-  --write-set <paths> --criteria <text>
+  --type <type> --depends-on <predecessor-id> --worker <h> --evaluator <h> \
+  --write-set <paths> --criteria <text> --context <text>
 ```
 
 `mission show` of the ended stage prints `Replaced by:` with each

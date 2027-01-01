@@ -22,7 +22,7 @@ stages:
     inputs_from: scope
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Write the release notes for {feature} in {target} from .tmp/{feature}/scope.md. Say what changes for a user. Leave the commit and merge to the release stage. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "Write the release notes for {feature} in {target} from .tmp/{feature}/scope.md. Say what changes for a user. Leave the commit and merge to the release stage. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "every user-visible change is described"
       - "breaking changes come first"
@@ -32,7 +32,7 @@ stages:
     evaluator_role: ceo
     description: "A person rules on publishing this version with these contents"
     inputs_from: notes
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Prepare the ruling on publishing this version with these contents for {feature}. Read {target} and the unfinished items in .tmp/{feature}/scope.md. Put one question to the person, with your recommendation first. Options: publish; publish without the named unfinished items; hold. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "Prepare the ruling on publishing this version with these contents for {feature}. Read {target} and the unfinished items in .tmp/{feature}/scope.md. Put one question to the person, with your recommendation first. Options: publish; publish without the named unfinished items; hold. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the question, the options and a recommendation were put to the person"
       - "the result gives the person's name, the date, where they answered and their exact words"
@@ -44,7 +44,7 @@ stages:
     inputs_from: decide
     write_set:
       - "{target}"
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Read the ruling in the result of the decide mission of this run (ethos mission results <id>). If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If the ruling is hold, publish nothing and say so. Otherwise commit the notes in {target} for release {feature} through a reviewed pull request and merge it, then tag and publish by the repository's release procedure. Then install the published artifact and run it."
+    context: "Read the ruling in the result of the decide mission of this run (ethos mission results <id>). If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If the ruling is hold, publish nothing and say so. Otherwise commit the notes in {target} for release {feature} through a reviewed pull request and merge it, then tag and publish by the repository's release procedure. Then install the published artifact and run it."
     success_criteria:
       - "the tag and the release link are in the mission result, or the result says the ruling was hold and nothing was published"
       - "the published artifact was installed and its output recorded, unless nothing was published"
@@ -54,7 +54,7 @@ stages:
     evaluator_role: product
     description: "Close the released issues"
     inputs_from: release
-    context: "First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If nothing was published, change nothing. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    context: "Close the released issues for {feature}. Read .tmp/{feature}/scope.md and the result of the release mission this one depends on. If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If nothing was published, change nothing. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
     success_criteria:
       - "the proposed changes were listed and approved by the person before any write"
       - "each written issue is named in the mission result by identifier and title"

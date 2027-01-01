@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,11 +92,7 @@ func gitStageRepo(t *testing.T) map[string]string {
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb",
 		"--var", "target=source.txt")
 	require.NoError(t, err, stderr)
-	stages := map[string]string{}
-	for _, s := range readRunRecord(t, "gs-1").Stages {
-		stages[s.Name] = s.Missions[0]
-	}
-	return stages
+	return stageMissions(t, "gs-1")
 }
 
 func readRunRecord(t *testing.T, id string) mission.Run {
@@ -105,6 +102,14 @@ func readRunRecord(t *testing.T, id string) mission.Run {
 	var r mission.Run
 	require.NoError(t, yaml.Unmarshal(data, &r))
 	return r
+}
+
+// nextStage creates the ready stages of run and adds them to stages.
+func nextStage(t *testing.T, run string, stages map[string]string) {
+	t.Helper()
+	_, stderr, err := execRun(t, "pipeline", "next", run)
+	require.NoError(t, err, stderr)
+	maps.Copy(stages, stageMissions(t, run))
 }
 
 // submitResult submits a passing result for round 1 of the mission.
@@ -153,6 +158,7 @@ func TestPipelinePublish_PublishesEveryEndedMissionOfTheRun(t *testing.T) {
 	submitResult(t, stages["open"])
 	_, stderr, err := closeMission(t, stages["open"])
 	require.NoError(t, err, stderr)
+	nextStage(t, "gs-1", stages)
 
 	_, stderr, err = execRun(t, "mission", "dispatch", "--pipeline", "gs-1", "--worker", "bwk",
 		"--evaluator", "djb", "--write-set", "extra.txt", "--criteria", "done")
@@ -174,7 +180,7 @@ func TestPipelinePublish_PublishesEveryEndedMissionOfTheRun(t *testing.T) {
 	stdout, stderr, err := execRunCapturingStderr(t, "pipeline", "publish", "gs-1", "--base", base)
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stdout, "Still open, not published: ")
-	assert.Contains(t, stdout, stages["land"])
+	assert.Contains(t, stdout, stages["implement"])
 }
 
 // A second publication of the same run, after the first was committed and the
@@ -190,12 +196,14 @@ func TestPipelinePublish_AgainAfterAnEarlierPublication(t *testing.T) {
 	first := publishRun(t, "gs-1", "origin/main")
 	gitOut(t, "commit", "-m", "publication 1")
 
+	nextStage(t, "gs-1", stages)
 	submitResult(t, stages["implement"])
 	_, stderr, err = closeMission(t, stages["implement"])
 	require.NoError(t, err, stderr)
 	// The pr stage records its pull request on the run record.
 	fakeHost(t, "gh", "https://github.com/o/r.git", `[{"number":7,"state":"OPEN"}]`)
 	gitOut(t, "update-ref", "refs/remotes/origin/main", base)
+	nextStage(t, "gs-1", stages)
 	submitResult(t, stages["pr"])
 	closePasses(t, stages["pr"])
 	require.Equal(t, 7, readRunRecord(t, "gs-1").PullRequest)
@@ -309,8 +317,10 @@ func toPRStage(t *testing.T) map[string]string {
 	gitOut(t, "switch", "-c", "feat/x")
 	submitResult(t, stages["open"])
 	closePasses(t, stages["open"])
+	nextStage(t, "gs-1", stages)
 	submitResult(t, stages["implement"])
 	closePasses(t, stages["implement"])
+	nextStage(t, "gs-1", stages)
 	submitResult(t, stages["pr"])
 	return stages
 }
@@ -380,6 +390,7 @@ func toLandStage(t *testing.T) (map[string]string, string) {
 	require.NoError(t, os.WriteFile("source.txt", []byte("changed\n"), 0o600))
 	gitOut(t, "commit", "-m", "change", "source.txt")
 	closePasses(t, stages["pr"])
+	nextStage(t, "gs-1", stages)
 	publishRun(t, "gs-1", "main")
 	gitOut(t, "commit", "-m", "publication")
 	stdout, stderr, err := execRunCapturingStderr(t, "provenance", "message", "HEAD", "--json")
@@ -466,13 +477,11 @@ func startSecondRun(t *testing.T) map[string]string {
 	_, stderr, err := execRun(t, "pipeline", "start", "gs", "--id", "gs-2",
 		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb", "--var", "target=other.txt")
 	require.NoError(t, err, stderr)
-	stages := map[string]string{}
-	for _, s := range readRunRecord(t, "gs-2").Stages {
-		stages[s.Name] = s.Missions[0]
-	}
+	stages := stageMissions(t, "gs-2")
 	for _, name := range []string{"open", "implement", "pr"} {
 		submitResult(t, stages[name])
 		closePasses(t, stages[name])
+		nextStage(t, "gs-2", stages)
 	}
 	submitResult(t, stages["land"])
 	return stages
@@ -536,6 +545,7 @@ func TestGitStageLand_RepositoryThatDoesNotPublish(t *testing.T) {
 		require.NoError(t, os.WriteFile("source.txt", []byte("changed\n"), 0o600))
 		gitOut(t, "commit", "-m", "change", "source.txt")
 		closePasses(t, stages["pr"])
+		nextStage(t, "gs-1", stages)
 		forgetProvenance(t)
 		if merge {
 			squashMerge(t, "feat: change (#7)\n\nMission: "+stages["implement"])

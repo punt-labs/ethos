@@ -14992,3 +14992,36 @@ under an admin-writable parent; the snapshot trust rule is unchanged.
 
 See the [Darwin amendment](docs/design-darwin-live-verified.md) for the
 sidecar contract, evidence, and residual limitations.
+
+## DES-087: A stage's mission is made when the stage is ready (SETTLED)
+
+**Decision**: `pipeline start` creates the missions of the stages that wait on
+no other and records a plan for each later one in the run record. `pipeline
+next` creates a later stage's mission once the stage it waits on has passed.
+
+**Reasoning**: A contract written at start is written before its inputs exist.
+Its write set, criteria and context could only be changed by abandoning the
+mission, and every worker had to check by hand that the stage before had
+passed. Open missions of later stages also held their write sets for the whole
+run.
+
+**Mechanism**:
+
+- The plan has the variables and roles filled in, so a later edit to the
+  template or the team does not change a run. The evaluator's content is hashed
+  when the mission is created.
+- Worker and evaluator are fixed at start, unless `next` is given others. The
+  role check reads the team when the mission is made.
+- `next` writes the mission ID it reserved (`creating`), and the plan as
+  changed, before it creates. A stopped call is finished by the next one. A
+  mission of the run under that ID is the stage's mission. An ID that another
+  run took is refused.
+- A lock of its own serializes calls of `next`. It holds the run record's lock
+  only for each write, never while it creates: a close holds its mission's lock
+  and then takes the record's.
+- A write-set overlap of a later stage is a warning at start and a refusal at
+  `next`.
+
+**Rejected alternative**: create every mission at start and keep later ones in a
+"not ready" status. That adds a status to the mission lifecycle and still fixes
+the contract before its inputs exist.

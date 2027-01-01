@@ -1,0 +1,29 @@
+mission_id: m-2026-12-31-045
+status: closed
+type: implement
+created_at: "2026-12-31T12:43:36Z"
+updated_at: "2026-12-31T13:35:10Z"
+closed_at: "2026-12-31T13:35:10Z"
+leader: claude
+worker: bwk
+evaluator:
+    handle: rsc
+    pinned_at: "2026-12-31T12:43:36Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2737
+write_set:
+    - internal/enable
+success_criteria:
+    - the guide source and .punt-labs/ethos/CLAUDE.md tell an agent to use pipeline next for a run's stages, and keep mission claim for missions outside a run
+    - the tests of internal/enable pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Companion of m-2026-12-31-039: the source of the deposited guide.'
+pipeline: build-2026-12-31-0112f8

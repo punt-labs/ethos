@@ -247,9 +247,10 @@ ethos pipeline show build
 ### Running a pipeline
 
 `ethos pipeline start` reads a pipeline YAML, expands
-template variables, and creates one mission per stage. Each mission
-carries the pipeline ID and a `depends_on` edge pointing at the
-upstream stage.
+template variables, creates the first stage's mission and records a plan
+for each later one. `ethos pipeline next <run>` creates a later stage's
+mission once the stage it waits on has passed, with a `depends_on` edge
+pointing at that mission. See [Run records](run-record.md#next).
 
 > **Built-in pipelines take up to two variables**: `{feature}`, a short
 > name with no spaces, and `{target}`, the files the run changes. Run

@@ -1,0 +1,58 @@
+results:
+    - mission: m-2027-01-01-037
+      round: 1
+      created_at: "2027-01-01T22:29:48Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: internal/mission/run_next.go
+          added: 81
+          removed: 14
+        - path: internal/mission/run_next_review_test.go
+          added: 116
+          removed: 0
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 8
+          removed: 3
+        - path: cmd/ethos/pipeline.go
+          added: 6
+          removed: 4
+        - path: cmd/ethos/pipeline_next_review_test.go
+          added: 69
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 7
+          removed: 5
+        - path: internal/enable/guide/CLAUDE.md
+          added: 8
+          removed: 3
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 1
+        - path: plugin/skills/mission/SKILL.md
+          added: 8
+          removed: 4
+      evidence:
+        - name: 'before fix, retry: TestNextStages_RetryWithTheSameArguments... FAIL ''stage "review" already has mission m-2027-01-01-001, which is open; context cannot change it'' (3 of 3 subtests)'
+          status: pass
+        - name: 'before fix, overlap: TestNextStages_RefusesAnOverlap... FAIL ''An error is expected but got nil'' (create and dry run, both tests)'
+          status: pass
+        - name: 'after fix: go test ./internal/mission ./internal/enable ./cmd/ethos -count=1: ok 236.0s, ok 71.2s, ok 325.8s'
+          status: pass
+        - name: 'go vet ./internal/mission ./cmd/ethos: clean'
+          status: pass
+        - name: 'TestPipelineNext_ForkedRun through the command: start with two first stages binds no spawn, next --stage binds one, next refuses the overlapping branch'
+          status: pass
+      open_questions:
+        - internal/mcp/pipeline_tools.go:27 (outside the write set) still says start creates 'the first stage's mission'.
+      prose: |
+        Commits 7cfdb4e3 (faults 1 and 3) and 9228aae1 (fault 2, wording).
+        Before: "Start creates only the first stage's mission ... so no mission claim is needed."
+        After: start creates the mission of each stage that takes no input; when start or
+        next names more than one mission no spawn is bound, and `next --stage` binds each.
+        The retry was not run through the installed binary: the stop between Create and
+        the record can only be induced in a test.

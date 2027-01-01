@@ -980,7 +980,7 @@ func init() {
 
 	missionDispatchCmd.Flags().StringVar(&dispatchWorker, "worker", "", "Worker handle (required)")
 	missionDispatchCmd.Flags().StringVar(&dispatchEvaluator, "evaluator", "", "Evaluator handle (required)")
-	missionDispatchCmd.Flags().StringVar(&dispatchWriteSet, "write-set", "", "File/dir paths authorized for modify and create, separated by commas or spaces (required)")
+	missionDispatchCmd.Flags().StringVar(&dispatchWriteSet, "write-set", "", "File/dir paths authorized for modify and create, separated by commas or spaces (required unless a --replaces mission of its --type needs none)")
 	missionDispatchCmd.Flags().StringVar(&dispatchExtractInto, "extract-into", "", "Directories authorized for new-file creation only, separated by commas or spaces (DES-052)")
 	missionDispatchCmd.Flags().StringArrayVar(&dispatchCriteria, "criteria", nil, "Success criterion (repeatable; pass once per criterion, commas preserved) (required)")
 	missionDispatchCmd.Flags().StringVar(&dispatchContext, "context", "", "Free-text context")
@@ -1087,7 +1087,7 @@ func runMissionCreate() error {
 	if err := ms.Create(&c); err != nil {
 		return fmt.Errorf("mission create: %w", err)
 	}
-	bindDispatchedMission("create", c.MissionID, c.Worker)
+	bindDispatchedMission("mission create", c.MissionID, c.Worker)
 
 	if jsonOutput {
 		printJSON(&c)
@@ -2231,7 +2231,9 @@ func runMissionDispatch() error {
 	if dispatchEvaluator == "" {
 		return fmt.Errorf("mission dispatch: --evaluator is required")
 	}
-	if dispatchWriteSet == "" {
+	// A replacement of a stage that claims no files gives no write set; the
+	// contract's archetype decides whether that is allowed.
+	if dispatchWriteSet == "" && dispatchReplaces == "" {
 		return fmt.Errorf("mission dispatch: --write-set is required")
 	}
 	if len(dispatchCriteria) == 0 {
@@ -2282,7 +2284,7 @@ func runMissionDispatch() error {
 		return fmt.Errorf("mission dispatch: %w", err)
 	}
 	c := *created
-	bindDispatchedMission("dispatch", c.MissionID, c.Worker)
+	bindDispatchedMission("mission dispatch", c.MissionID, c.Worker)
 
 	if jsonOutput {
 		printJSON(&c)
@@ -2469,7 +2471,7 @@ func bindDispatchedMission(op, missionID, worker string) {
 	sessionID, _, err := resolveSessionContext()
 	if err != nil {
 		if !errors.Is(err, errNoSession) {
-			fmt.Fprintf(os.Stderr, "ethos: mission %s: resolving session: %v\n", op, err)
+			fmt.Fprintf(os.Stderr, "ethos: %s: resolving session: %v\n", op, err)
 		}
 		return
 	}
@@ -2478,7 +2480,7 @@ func bindDispatchedMission(op, missionID, worker string) {
 	}
 	globalRoot, err := layout.MachineRoot()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ethos: mission %s: user home dir: %v\n", op, err)
+		fmt.Fprintf(os.Stderr, "ethos: %s: user home dir: %v\n", op, err)
 		return
 	}
 
@@ -2500,7 +2502,7 @@ func bindDispatchedMission(op, missionID, worker string) {
 		}
 		return mission.WriteDispatchPending(globalRoot, sessionID, missionID, worker)
 	}); err != nil {
-		fmt.Fprintf(os.Stderr, "ethos: mission %s: recording dispatch for %s: %v\n", op, missionID, err)
+		fmt.Fprintf(os.Stderr, "ethos: %s: recording dispatch for %s: %v\n", op, missionID, err)
 		return
 	}
 	// Printed unconditionally (ethos-7tqd, triage suggestion #3):
@@ -2525,7 +2527,7 @@ func bindDispatchedMission(op, missionID, worker string) {
 		"run `ethos mission release` to clear every pending dispatch in this session, "+
 			"or `ethos mission close`/`abandon %s` to clear this one specifically, if that is not what you want",
 		missionID)
-	fmt.Fprintf(os.Stderr, "ethos: mission %s: %s\n", op,
+	fmt.Fprintf(os.Stderr, "ethos: %s: %s\n", op,
 		hook.DispatchBoundMessage(store, globalRoot, sessionID, missionID, worker, remedy))
 }
 

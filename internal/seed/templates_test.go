@@ -115,24 +115,17 @@ func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
 	assert.Equal(t, len(judgements), judged, "a named judgement stage is not shipped")
 }
 
-// A stage that ended without a pass is replaced, not reopened, so a stage
-// that stops on its predecessor's verdict accepts the replacement's pass.
-func TestShippedStagesAcceptAReplacement(t *testing.T) {
-	const check = "First check with ethos mission show that the mission this one depends on " +
-		"closed with a pass, or was replaced by a mission that did; if not, stop."
-	var checks int
+// A stage's mission is made only once the stage before it has passed, so no
+// stage asks its worker to check that, and none has a mission to abandon when
+// the run stops.
+func TestShippedStagesLeaveTheOrderToNext(t *testing.T) {
 	for name := range shippedPipelines {
-		stages, order := stagesOf(t, name)
-		for _, id := range order[1:] {
-			checks++
-			assert.Contains(t, stages[id].Context, check, "%s %s", name, id)
-		}
 		data, err := sidecar.Pipelines.ReadFile("pipelines/" + name + ".yaml")
 		require.NoError(t, err)
-		assert.Equal(t, strings.Count(string(data), check), strings.Count(string(data), "closed with a pass"),
-			"%s: a stop on the predecessor's verdict that refuses a replacement", name)
+		for _, stale := range []string{"First check with ethos mission show", "closed with a pass", "abandons its mission"} {
+			assert.NotContains(t, string(data), stale, name)
+		}
 	}
-	assert.NotZero(t, checks)
 }
 
 // A replaced mission has no result, or a failing one, so a stage told to read
