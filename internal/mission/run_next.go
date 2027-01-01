@@ -121,13 +121,16 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		return s.nextItems(sources, st, p, now)
 	}
 	res := &NextResult{Run: &st.Run}
-	var ready, open, starting []int
+	var ready, open, starting, started []int
 	for i, stage := range st.Stages {
 		if p.Stage != "" && stage.Name != p.Stage {
 			continue
 		}
-		if st.Run.Stages[i].Pipeline != "" {
-			if stage.State == StageReady {
+		if rs := st.Run.Stages[i]; rs.Pipeline != "" {
+			switch {
+			case len(rs.Items) > 0 && (stage.State != RunPassed || p.Stage != ""):
+				started = append(started, i)
+			case len(rs.Items) == 0 && stage.State == StageReady:
 				starting = append(starting, i)
 			}
 			continue
@@ -143,7 +146,14 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	if err := refusedByStarter(st, p, args, len(ready)+len(open) == 0); err != nil {
 		return nil, err
 	}
-	if len(ready)+len(open) == 0 && len(starting) > 0 {
+	// The child runs of a pipeline stage: an earlier call's unfinished ones
+	// are started, and all are named.
+	for _, i := range started {
+		if err := s.startChildren(sources, st, i, p, now, res); err != nil {
+			return res, err
+		}
+	}
+	if len(ready)+len(open) == 0 && len(starting) > 0 && len(res.Children) == 0 {
 		return nil, itemsNeeded(st.Run.Stages[starting[0]], p)
 	}
 	if len(args) > 0 {
@@ -187,6 +197,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 			}
 			res.Missions = append(res.Missions, NextMission{Stage: stage.Name, Contract: c, Existing: true})
 		}
+	case len(res.Children) > 0:
 	default:
 		if res.Message, err = s.nothingReady(st, p.Stage); err != nil {
 			return nil, err
@@ -210,7 +221,8 @@ func refusedByStarter(st *RunStatus, p NextParams, args []string, noMission bool
 		if rs.Pipeline == "" {
 			continue
 		}
-		if p.Stage == rs.Name || p.Stage == "" && noMission && st.Stages[i].State == StageReady {
+		state := st.Stages[i].State
+		if p.Stage == rs.Name || p.Stage == "" && noMission && state != StageWaiting && state != RunPassed {
 			return fmt.Errorf("stage %q starts pipelines, so it takes no %s", rs.Name, strings.Join(args, ", "))
 		}
 	}

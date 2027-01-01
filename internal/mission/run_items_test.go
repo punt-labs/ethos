@@ -1,8 +1,11 @@
 package mission
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -224,4 +227,123 @@ func TestNextStages_APipelineStageWithoutItemsSaysWhatToGive(t *testing.T) {
 	for _, want := range []string{`stage "deliver" starts runs of pipeline "child"`, "items", "- ticket:", "vars:", "context:"} {
 		assert.Contains(t, err.Error(), want)
 	}
+}
+
+func item(ticket, dir string) Item {
+	return Item{Ticket: ticket, Vars: map[string]string{"dir": dir}}
+}
+
+// runs returns the IDs of the runs that have a record, other than the parent.
+func (d delivery) children(t *testing.T) []string {
+	t.Helper()
+	ids, err := d.s.ListRuns()
+	require.NoError(t, err)
+	return slices.DeleteFunc(ids, func(id string) bool { return id == d.run })
+}
+
+func TestNextStages_OneBadItemStartsNothing(t *testing.T) {
+	for name, tc := range map[string]struct {
+		second Item
+		want   string
+	}{
+		"a variable missing": {Item{Ticket: "PL-2"}, "item PL-2"},
+		"overlap":            {item("PL-2", "one"), "item PL-2: write_set one/ overlaps that of item PL-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			_, err := d.next([]Item{item("PL-1", "one"), tc.second})
+			require.ErrorContains(t, err, tc.want)
+			assert.Empty(t, d.children(t))
+			r, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			assert.Empty(t, r.Stages[1].Items)
+		})
+	}
+}
+
+func TestNextStages_AnItemGivenAgainNamesItsRun(t *testing.T) {
+	d := delivering(t)
+	first, err := d.next([]Item{item("PL-1", "one"), {Vars: map[string]string{"dir": "two"}}})
+	require.NoError(t, err)
+	require.Len(t, first.Children, 2)
+
+	again, err := d.next([]Item{{Vars: map[string]string{"dir": "two"}}, item("PL-1", "elsewhere"), item("PL-3", "three")})
+	require.NoError(t, err)
+	require.Len(t, again.Children, 3)
+	assert.Equal(t, first.Children[1].Run, again.Children[0].Run)
+	assert.Equal(t, first.Children[0].Run, again.Children[1].Run)
+	assert.Len(t, d.children(t), 3)
+
+	// With no items, next names every child.
+	named, err := d.next(nil)
+	require.NoError(t, err)
+	require.Len(t, named.Children, 3)
+	assert.Len(t, d.children(t), 3)
+}
+
+func TestNextStages_ACallStoppedPartWayIsFinishedUnderTheSameIDs(t *testing.T) {
+	boom := errors.New("stopped")
+	for name, stopAt := range map[string]int{"before the first child": 0, "after the first child": 1} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			calls := 0
+			childReservedHook = func() error {
+				if calls++; calls > stopAt {
+					return boom
+				}
+				return nil
+			}
+			t.Cleanup(func() { childReservedHook = func() error { return nil } })
+			_, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
+			require.ErrorIs(t, err, boom)
+			assert.Len(t, d.children(t), stopAt)
+			r, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			require.Len(t, r.Stages[1].Items, 2, "the items are recorded before a child starts")
+
+			childReservedHook = func() error { return nil }
+			res, err := d.next(nil)
+			require.NoError(t, err)
+			require.Len(t, res.Children, 2)
+			want := []string{r.Stages[1].Items[0].Run, r.Stages[1].Items[1].Run}
+			assert.Equal(t, want, []string{res.Children[0].Run, res.Children[1].Run})
+			assert.ElementsMatch(t, want, d.children(t))
+		})
+	}
+}
+
+// A call stopped after a child's mission was stored and before its record.
+func TestNextStages_FinishesAChildThatHasAMissionAndNoRecord(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	id := res.Children[0].Run
+	require.NoError(t, os.Remove(filepath.Join(d.s.runsDir(), id+".yaml")))
+	require.NoError(t, d.s.updateStage(d.run, 1, func(rs *RunStage) { rs.Items[0].Started = false }))
+	before, err := d.s.List()
+	require.NoError(t, err)
+
+	_, err = d.next(nil)
+	require.NoError(t, err)
+	r, err := d.s.LoadRun(id)
+	require.NoError(t, err)
+	assert.Equal(t, d.run, r.ParentRun)
+	after, err := d.s.List()
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "the stored mission is the child's, not a second one")
+}
+
+func TestNextStages_TwoCallsStartOneChildPerItem(t *testing.T) {
+	d := delivering(t)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
+			assert.NoError(t, err)
+		}()
+	}
+	wg.Wait()
+	assert.Len(t, d.children(t), 2)
 }
