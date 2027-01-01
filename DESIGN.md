@@ -15025,3 +15025,28 @@ run.
 **Rejected alternative**: create every mission at start and keep later ones in a
 "not ready" status. That adds a status to the mission lifecycle and still fixes
 the contract before its inputs exist.
+
+## DES-088: A stage may start pipelines instead of a mission (SETTLED)
+
+**Decision**: A template stage has either `archetype` or `pipeline: <name>`.
+`pipeline next` takes a list of items for a pipeline stage and starts one child
+run of the named template for each, linked by `parent_run`. The stage's state
+is derived from the child runs. `iterate` ends in such a stage, `deliver`.
+
+**Reasoning**: An iteration chooses several issues, and each needs a whole
+`build` run with its own branch and pull request. A mission cannot stand for
+that, and the items are not known until the stage before has passed.
+
+**Mechanism**:
+
+- The parent's record lists the items with reserved run IDs before the first
+  child starts. A stopped call is finished under the same IDs, including a
+  child that has missions and no record yet. The lock that serializes `next`
+  makes two calls start one child per item.
+- Every item is checked, against open missions and against the other items,
+  before any starts.
+- A child is published by its own pull request. A published parent record may
+  name child runs that the copy does not hold; they read as `unknown`.
+
+**Rejected alternative**: create the children's missions inside the parent run.
+One run has one branch and one pull request, and its stages are fixed at start.

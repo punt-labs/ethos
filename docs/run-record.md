@@ -43,7 +43,7 @@ run's own.
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `context` | The `--context` value, added to each later mission |
-| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded |
+| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded. A stage that starts pipelines holds `pipeline` and `items` instead |
 
 Ethos redacts the record as it does other records: a credential or a home
 path in a variable is not written. A record that lacks `pipeline`,
@@ -77,6 +77,44 @@ no spawn and says to run it with `--stage` before each spawn. A replacement
 takes the leader of the mission it replaces. The refusal of a mission whose dependency ended
 without a pass prints the same command. A context over 300 characters is not
 repeated; the new context points at the old mission.
+
+## Stages that start pipelines
+
+A template stage has either `archetype` or `pipeline: <name>`. A `pipeline`
+stage takes only `name`, `description`, `inputs_from` and `pipeline`, and it
+needs `inputs_from`. Loading a template loads what its stages name, through the
+same layers: a missing template or a cycle (`a -> b -> a`) refuses it.
+
+Such a stage has no mission. `next` takes its work as items:
+
+```yaml
+- ticket: PL-1
+  vars: {feature: login, target: internal/login}
+  context: optional
+```
+
+`ethos pipeline next <run> --items <file>` reads that list; the MCP tool takes
+it as `items`. An unknown field, an empty list and two items for one ticket are
+refused. An item needs a ticket or vars: it is known by its ticket, or by its
+vars when it has none. The mission arguments are refused for this stage, and
+`items` for a mission stage.
+
+Each item starts one child run of the stage's template, with the parent's
+leader, the parent's shared context before the item's, and `parent_run` set.
+Every item is checked before any is started: one bad item starts nothing. The
+parent's record then lists every item with its reserved `run` ID before the
+first child starts, and `started` marks each child that has its record. A
+stopped call is finished by the next one, under the same IDs. An item given
+again names its run. New items add runs until the stage has passed.
+
+The stage has `passed` when every item's child run passed. Else it is `open`
+while a child is open, `ready` while a child is still to start, then `failed`,
+`abandoned` or `unknown`. A child run that is not in this copy is `unknown`.
+A failed mission is replaced inside the child run. `status` lists each child
+with its ticket, state and the stage it is at (`children` in JSON).
+
+Publishing a parent run publishes its missions and record. Publish each child
+run by its own pull request.
 
 ## Git stages
 

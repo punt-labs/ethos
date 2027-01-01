@@ -112,7 +112,7 @@ Pick the template whose situation fits yours:
 | `prototype` | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `design` | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
 | `spike` | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
-| `iterate` | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `iterate` | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
 | `build` | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
 | `diagnose` | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
@@ -221,6 +221,18 @@ is ready. `--dry-run` shows the mission without creating it.
 `start` and `next` bind your next spawn of the stage's worker to its mission.
 Run `next` again to see the open mission and bind it again. When nothing is
 ready, `next` names the blocking stage and the command that moves it on.
+
+A stage may start pipelines instead of a mission, as `deliver` of `iterate`
+does. Give `next` a YAML file of items, each with a `ticket`, the child
+template's `vars` and an optional `context`:
+
+```bash
+ethos pipeline next <run> --items items.yaml
+ethos pipeline next <child-run>
+```
+
+Each item starts one child run. `status <run>` shows where each one is, and
+the stage passes when all of them have.
 
 Closing the `open`, `pr` or `land` stage with a pass checks git:
 

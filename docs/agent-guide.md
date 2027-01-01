@@ -1408,13 +1408,16 @@ every stage).
 
 ```bash
 ethos pipeline next <run>             # Create the mission of the ready stage
+ethos pipeline next <run> --items <file>  # Start a child run per item
 ethos pipeline status <run>           # State of the run and of each stage
 ethos pipeline list --runs            # Every run with a record
 ethos pipeline start build ... --parent <run>
 ```
 
 `start` prints the run ID. [Run records](run-record.md) describes the record,
-the states and what `status` reports when this copy lacks a mission.
+the states and what `status` reports when this copy lacks a mission. A stage
+with `pipeline:` starts [one child run per item](run-record.md#stages-that-start-pipelines);
+the MCP `pipeline` next takes the same list as `items`.
 
 ### Available Templates
 
@@ -1427,7 +1430,7 @@ the states and what `status` reports when this copy lacks a mission.
 | `diagnose` | 8 | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | 6 | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `groom` | 4 | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
-| `iterate` | 5 | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `iterate` | 6 | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
 | `prototype` | 4 | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `release` | 5 | Merged work is ready to publish as a version | A published release and its issues closed |
 | `shape` | 3 | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |

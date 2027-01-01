@@ -214,7 +214,7 @@ run ends in:
 | `prototype` | prototype → critique → decide → tracker | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `design` | design → critique → decide → revise → land → tracker | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
 | `spike` | question → investigate → tracker | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
-| `iterate` | close → propose → decide → split → tracker | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| `iterate` | close → propose → decide → split → tracker → deliver | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
 | `build` | open → implement → review → fix → demo → pr → land | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
 | `diagnose` | open → investigate → implement → review → fix → demo → pr → land | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | open → write → review → fix → pr → land | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |

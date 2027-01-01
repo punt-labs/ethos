@@ -98,7 +98,8 @@ stages:
 | `ends_with` | no | What a run ends in |
 | `stages` | yes | Ordered list, at least 1 entry |
 | `stages[].name` | yes | Stage label, unique within the pipeline |
-| `stages[].archetype` | yes | Archetype name (must exist in the archetype store) |
+| `stages[].archetype` | one of the two | Archetype name (must exist in the archetype store) |
+| `stages[].pipeline` | one of the two | Template the stage starts child runs of, one for each item ([run records](run-record.md#stages-that-start-pipelines)). Such a stage takes only `name`, `description`, `inputs_from` and this |
 | `stages[].description` | no | One-line stage label |
 | `stages[].write_set` | no | Write set template; `{key}` is expanded at start |
 | `stages[].worker` | no | Worker handle; wins over `--worker` and the role |
@@ -154,7 +155,7 @@ Pick the template whose `when` line fits the situation.
 | prototype | prototype, critique, decide, tracker (4) | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | design | design, critique, decide, revise, land, tracker (6) | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
 | spike | question, investigate, tracker (3) | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
-| iterate | close, propose, decide, split, tracker (5) | One iteration is ending and the next must be chosen | The last iteration closed and the next one's issues ready |
+| iterate | close, propose, decide, split, tracker, deliver (6) | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
 | build | open, implement, review, fix, demo, pr, land (7) | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
 | diagnose | open, investigate, implement, review, fix, demo, pr, land (8) | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | document | open, write, review, fix, pr, land (6) | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
@@ -193,6 +194,9 @@ has passed. Ethos also refuses a result or a close on a mission while one it
 depends on has not passed, or been replaced by a mission that did. The leader sees the data
 flowing between stages and can inspect, modify or halt the pipeline at
 any point.
+
+`iterate` ends in a `deliver` stage, which starts one `build` run for each item
+the `tracker` stage's result lists.
 
 ## Contract Fields
 

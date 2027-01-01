@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A pipeline stage may say `pipeline: <name>` instead of `archetype`. `ethos
+  pipeline next <run> --items <file>` (MCP `items`) then starts one child run
+  per item, and `status` shows each child. (PL-2739)
+- `iterate` ends in a `deliver` stage that starts a `build` run for each chosen
+  issue. (PL-2739)
 - `ethos pipeline next <run>` creates the mission of each stage that is ready,
   from the plan in the run record. `--write-set`, `--criteria`, `--context`,
   `--worker`, `--evaluator`, `--budget-minutes`, `--stage` and `--dry-run`
