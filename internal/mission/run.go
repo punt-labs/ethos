@@ -80,6 +80,10 @@ type RunStage struct {
 	// Creating is the mission ID next has reserved for the stage and not yet
 	// recorded.
 	Creating string `yaml:"creating,omitempty" json:"creating,omitempty" redact:"keep"`
+	// Pipeline is the template the stage starts child runs of, in place of a
+	// mission; Items holds one entry for each.
+	Pipeline string    `yaml:"pipeline,omitempty" json:"pipeline,omitempty" redact:"keep"`
+	Items    []RunItem `yaml:"items,omitempty" json:"items,omitempty"`
 }
 
 // StagePlan is the contract of a stage that has no mission yet, with the
@@ -184,12 +188,12 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 	// The create path assigns the mission IDs. A stage not created keeps no ID
 	// and waits on a stage, not on a mission.
 	for i, c := range contracts {
-		if r.Stages[i].Plan == nil {
+		if p.Stages[i].InputsFrom == "" {
 			r.Stages[i].Missions = []string{c.MissionID}
 			continue
 		}
 		c.MissionID, c.DependsOn = "", nil
-		if j := stageIndex(p, p.Stages[i].InputsFrom); r.Stages[j].Plan == nil {
+		if j := stageIndex(p, p.Stages[i].InputsFrom); len(r.Stages[j].Missions) > 0 {
 			c.DependsOn = []string{contracts[j].MissionID}
 		}
 	}
@@ -284,7 +288,9 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 				return nil, fmt.Errorf("pipeline start: stage %q references unknown upstream stage %q via inputs_from",
 					stage.Name, stage.After)
 			}
-			stage.Plan = planStage(c, in.Context)
+			if stage.Pipeline = p.Stages[i].Pipeline; stage.Pipeline == "" {
+				stage.Plan = planStage(c, in.Context)
+			}
 		}
 		r.Stages[i] = stage
 	}
@@ -481,12 +487,25 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 		if stage.Name == "" {
 			return nil, fmt.Errorf("decoding run %q: stage %d has no name", id, i+1)
 		}
-		if len(stage.Missions) == 0 {
-			if stage.Plan == nil {
-				return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
+		if stage.Pipeline == "" && len(stage.Items) > 0 {
+			return nil, fmt.Errorf("decoding run %q: stage %q has items and no pipeline", id, stage.Name)
+		}
+		if stage.Pipeline != "" && (len(stage.Missions) > 0 || stage.Plan != nil) {
+			return nil, fmt.Errorf("decoding run %q: stage %q has a pipeline and a mission", id, stage.Name)
+		}
+		for _, item := range stage.Items {
+			if !PipelineIDValid(item.Run) {
+				return nil, fmt.Errorf("decoding run %q: stage %q: item run %q is not a run id", id, stage.Name, item.Run)
 			}
-			if missing := stage.Plan.missing(); missing != "" {
-				return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+		}
+		if len(stage.Missions) == 0 {
+			if stage.Pipeline == "" {
+				if stage.Plan == nil {
+					return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
+				}
+				if missing := stage.Plan.missing(); missing != "" {
+					return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+				}
 			}
 			if !slices.ContainsFunc(r.Stages[:i], func(s RunStage) bool { return s.Name == stage.After }) {
 				return nil, fmt.Errorf("decoding run %q: stage %q waits on %q, which is not an earlier stage",

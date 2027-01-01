@@ -71,7 +71,10 @@ func ExpandPipeline(p *Pipeline, params PipelineParams, as *ArchetypeStore, now 
 	if err != nil {
 		return nil, fmt.Errorf("pipeline start: %w", err)
 	}
-	for _, c := range contracts {
+	for i, c := range contracts {
+		if p.Stages[i].Pipeline != "" {
+			continue
+		}
 		if params.Context != "" {
 			if c.Context != "" {
 				c.Context += "\n\n"
@@ -120,6 +123,10 @@ func checkOverrides(p *Pipeline, params PipelineParams) error {
 		}
 		sort.Strings(stages)
 		for _, stage := range stages {
+			if i := stageIndex(p, stage); i >= 0 && p.Stages[i].Pipeline != "" {
+				return fmt.Errorf("pipeline %q: %s: stage %q starts pipelines and has no mission",
+					p.Name, o.label, stage)
+			}
 			if !known[stage] {
 				return fmt.Errorf("pipeline %q: %s: unknown stage %q (stages: %s)",
 					p.Name, o.label, stage, strings.Join(names, ", "))
@@ -198,6 +205,9 @@ func CheckPipelineMissions(ms *Store, sources HashSources, p *Pipeline, contract
 	}
 	var refused []string
 	for i, c := range contracts {
+		if p.Stages[i].Pipeline != "" {
+			continue
+		}
 		// A later stage is made when it is ready, so its overlap is only a
 		// note (overlapNotes).
 		err := checkStage(ms, sources, p, i, c, standIn, p.Stages[i].InputsFrom == "")
@@ -330,6 +340,9 @@ func upstreamOf(p *Pipeline, i int, ids []string) ([]string, error) {
 		return nil, nil
 	}
 	for j := 0; j < i; j++ {
+		if p.Stages[j].Name == from && p.Stages[j].Pipeline != "" {
+			return nil, nil
+		}
 		if p.Stages[j].Name == from {
 			return []string{ids[j]}, nil
 		}

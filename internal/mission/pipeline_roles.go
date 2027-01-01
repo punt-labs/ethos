@@ -179,6 +179,9 @@ func resolveStages(p *Pipeline, params PipelineParams) (*Pipeline, error) {
 	out.Stages = slices.Clone(p.Stages)
 	var refused []string
 	for i, st := range out.Stages {
+		if st.Pipeline != "" {
+			continue
+		}
 		w := slot{noun: "worker", plural: "stage_workers", flag: params.StageWorkers[st.Name], own: st.Worker, role: st.WorkerRole, dflt: params.Worker}
 		e := slot{noun: "evaluator", plural: "stage_evaluators", flag: params.StageEvaluators[st.Name], own: st.Evaluator, role: st.EvaluatorRole, dflt: params.Evaluator}
 		before := len(refused)

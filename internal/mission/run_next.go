@@ -24,6 +24,10 @@ type NextParams struct {
 	Worker, Evaluator *string
 	BudgetMinutes     *int
 	DryRun            bool
+	// Items are for a stage that starts pipelines, one child run each.
+	Items []Item
+	// Children is what starting them needs.
+	Children ChildEnv
 	// ArgPrefix is "--" for the command and empty for the tool.
 	ArgPrefix string
 }
@@ -39,6 +43,7 @@ type NextMission struct {
 type NextResult struct {
 	Run      *Run
 	Missions []NextMission // in run order
+	Children []ChildRun
 	// Message is set when there is no mission to name: the run has passed.
 	Message string
 	// Warnings says what next read differently from how it was given.
@@ -103,6 +108,9 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	st, err := s.RunStatus(id)
 	if err != nil {
 		return nil, err
+	}
+	if p.Items != nil {
+		return s.nextItems(sources, st, p, now)
 	}
 	res := &NextResult{Run: &st.Run}
 	var ready, open []int
@@ -639,8 +647,17 @@ func planned(r *Run, plan StagePlan, upstream string) *Contract {
 		CurrentRound:    1,
 		Context:         joinContext(joinContext(plan.Context, r.Context), plan.Added),
 		Pipeline:        r.ID,
-		DependsOn:       []string{upstream},
+		DependsOn:       dependsOn(upstream),
 	}
+}
+
+// dependsOn is depends_on for upstream, which is empty for a stage that waits
+// on a pipeline stage.
+func dependsOn(upstream string) []string {
+	if upstream == "" {
+		return nil
+	}
+	return []string{upstream}
 }
 
 // overlapNotes names each stage made later whose write set overlaps an open
@@ -650,7 +667,7 @@ func (s *Store) overlapNotes(p *Pipeline, contracts []*Contract) ([]string, erro
 	var notes []string
 	err := s.withAdmissionLock("", func(scanIDs []string) error {
 		for i, c := range contracts {
-			if p.Stages[i].InputsFrom == "" {
+			if p.Stages[i].InputsFrom == "" || p.Stages[i].Pipeline != "" {
 				continue
 			}
 			err := s.checkWriteSetConflicts(c, scanIDs)
