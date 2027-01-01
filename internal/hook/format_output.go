@@ -2209,9 +2209,41 @@ func formatPipelineStart(w io.Writer, result string) error {
 func missionTable(missions []mission.PlannedMission) string {
 	rows := make([][]string, len(missions))
 	for i, m := range missions {
-		rows[i] = []string{m.Stage, m.Cell(), m.Type, mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
+		rows[i] = []string{m.Stage, m.Cell(), m.Kind(), mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends()}
 	}
 	return FormatTable([]string{"STAGE", "MISSION_ID", "TYPE", "WORKER", "EVALUATOR", "DEPENDS_ON"}, rows)
+}
+
+// writeChildRuns renders the child runs next started or named, and how to go
+// on with each.
+func writeChildRuns(ctx *strings.Builder, children []mission.ChildRun) {
+	if len(children) == 0 {
+		return
+	}
+	if ctx.Len() > 0 {
+		ctx.WriteString("\n\n")
+	}
+	rows := make([][]string, len(children))
+	for i, c := range children {
+		run := c.Run
+		if run == "" {
+			run = "-"
+		}
+		rows[i] = []string{c.Stage, mission.PlanCell(c.Ticket), run}
+	}
+	ctx.WriteString(FormatTable([]string{"STAGE", "TICKET", "CHILD_RUN"}, rows))
+	for _, c := range children {
+		if c.Run != "" {
+			fmt.Fprintf(ctx, "\nGo on with it: pipeline next, id %s", c.Run)
+		}
+	}
+}
+
+func childCount(n int) string {
+	if n == 1 {
+		return "1 child run"
+	}
+	return fmt.Sprintf("%d child runs", n)
 }
 
 func missionCount(n int) string {
@@ -2228,6 +2260,7 @@ func formatPipelineNext(w io.Writer, result string) error {
 		Run      string                   `json:"run"`
 		DryRun   bool                     `json:"dry_run"`
 		Missions []mission.PlannedMission `json:"missions"`
+		Children []mission.ChildRun       `json:"children"`
 		Message  string                   `json:"message"`
 		Warnings any                      `json:"warnings"`
 	}
@@ -2240,6 +2273,12 @@ func formatPipelineNext(w io.Writer, result string) error {
 	}
 	var ctx strings.Builder
 	summary := payload.Message
+	if summary == "" && len(payload.Missions) == 0 && len(payload.Children) > 0 {
+		summary = fmt.Sprintf("Run %s: %s", payload.Run, childCount(len(payload.Children)))
+		if payload.DryRun {
+			summary = fmt.Sprintf("Dry run of next for run %s: %s", payload.Run, childCount(len(payload.Children)))
+		}
+	}
 	if summary == "" {
 		summary = fmt.Sprintf("Run %s: %s", payload.Run, missionCount(len(payload.Missions)))
 		ctx.WriteString(missionTable(payload.Missions))
@@ -2256,12 +2295,16 @@ func formatPipelineNext(w io.Writer, result string) error {
 			fmt.Fprintf(&ctx, "\n\n%s", mission.PipelinePlan{Missions: payload.Missions}.Details())
 		}
 	}
+	writeChildRuns(&ctx, payload.Children)
 	writeMissionWarnings(&ctx, warnings, "pipeline.next")
 	return emit(w, summary, ctx.String())
 }
 
 // missionCell is the mission column of a stage's status row.
 func missionCell(text func(string) string) string {
+	if t := text("pipeline"); t != "-" && text("has_children") != "-" {
+		return "(runs of " + t + ")"
+	}
 	if after := text("after"); after != "-" {
 		return "(after " + after + ")"
 	}
@@ -2297,9 +2340,25 @@ func formatPipelineStatus(w io.Writer, result string) error {
 	}
 	stages, _ := p["stages"].([]any)
 	rows := make([][]string, 0, len(stages))
+	var childRows [][]string
 	for _, raw := range stages {
 		s, _ := raw.(map[string]any)
+		children, _ := s["children"].([]any)
+		for _, raw := range children {
+			c, _ := raw.(map[string]any)
+			cell := func(key string) string {
+				if v, _ := c[key].(string); v != "" {
+					return mission.Printable(v)
+				}
+				return "-"
+			}
+			name, _ := s["name"].(string)
+			childRows = append(childRows, []string{name, cell("ticket"), cell("run"), cell("state"), cell("stage")})
+		}
 		text := func(key string) string {
+			if key == "has_children" && len(children) > 0 {
+				return "yes"
+			}
 			if v, _ := s[key].(string); v != "" {
 				return v
 			}
@@ -2313,6 +2372,10 @@ func formatPipelineStatus(w io.Writer, result string) error {
 		rows = append(rows, []string{text("name"), text("state"), missionCell(text), text("verdict"), pr, commit[:min(12, len(commit))]})
 	}
 	ctx.WriteString(FormatTable([]string{"STAGE", "STATE", "MISSION", "VERDICT", "PR", "MERGE_COMMIT"}, rows))
+	if len(childRows) > 0 {
+		ctx.WriteString("\n\nChild runs:\n")
+		ctx.WriteString(FormatTable([]string{"STAGE", "TICKET", "RUN", "STATE", "AT"}, childRows))
+	}
 	if others, _ := p["other_missions"].([]any); len(others) > 0 {
 		rows = rows[:0]
 		for _, raw := range others {

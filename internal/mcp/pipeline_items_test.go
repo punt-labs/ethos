@@ -1,0 +1,64 @@
+package mcp
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/punt-labs/ethos/v4/internal/mission"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPipelineTool_NextItems(t *testing.T) {
+	h, c := pipelineFixture(t)
+	dir := filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "pipelines")
+	for name, body := range map[string]string{
+		"item-child": "name: item-child\nstages:\n  - name: work\n    archetype: implement\n    worker: bwk\n" +
+			"    evaluator: djb\n    write_set: [\"{dir}/\"]\n    success_criteria: [done]\n",
+		"item-parent": "name: item-parent\nstages:\n  - name: plan\n    archetype: implement\n    worker: bwk\n" +
+			"    evaluator: djb\n    write_set: [plan.md]\n    success_criteria: [listed]\n" +
+			"  - name: deliver\n    inputs_from: plan\n    pipeline: item-child\n",
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600))
+	}
+	call := func(args map[string]any) (string, bool) { return callVia(t, c, "pipeline", args) }
+	text, isErr := call(map[string]any{"method": "start", "name": "item-parent", "leader": "claude", "id": "run-1"})
+	require.False(t, isErr, text)
+	var started mission.PipelinePlan
+	require.NoError(t, json.Unmarshal([]byte(text), &started))
+	assert.Equal(t, "item-child", started.Missions[1].Starts)
+	passMission(t, h, started.Missions[0].ID)
+
+	text, isErr = call(nextArgs(nil))
+	require.True(t, isErr, text)
+	assert.Contains(t, text, "give them as items")
+
+	for name, tc := range map[string]struct {
+		items any
+		want  string
+	}{
+		"unknown field": {[]any{map[string]any{"ticket": "PL-1", "worker": "x"}}, "field worker not found"},
+		"empty":         {[]any{}, "there are no items"},
+		"not a list":    {"PL-1", "cannot unmarshal"},
+	} {
+		text, isErr = call(nextArgs(map[string]any{"items": tc.items}))
+		assert.True(t, isErr, name)
+		assert.Contains(t, text, tc.want, name)
+	}
+	text, isErr = call(map[string]any{"method": "start", "name": "item-parent", "leader": "claude", "items": []any{}})
+	assert.True(t, isErr)
+	assert.Contains(t, text, "start takes no items")
+
+	text, isErr = call(nextArgs(map[string]any{"items": []any{
+		map[string]any{"ticket": "PL-1", "vars": map[string]any{"dir": "one"}},
+	}}))
+	require.False(t, isErr, text)
+	var got mission.PipelinePlan
+	require.NoError(t, json.Unmarshal([]byte(text), &got))
+	require.Len(t, got.Children, 1)
+	r, err := h.missionStore.LoadRun(got.Children[0].Run)
+	require.NoError(t, err)
+	assert.Equal(t, "run-1", r.ParentRun)
+}

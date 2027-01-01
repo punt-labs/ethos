@@ -327,3 +327,23 @@ func TestFormatPipelineStart_CountsOnlyMissionsMade(t *testing.T) {
 	assert.Equal(t, "Created pipeline run run-1 (1 mission; 1 to make with next)", r.HookSpecificOutput.UpdatedMCPToolOutput)
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "(after build)")
 }
+
+func TestFormatPipeline_ChildRuns(t *testing.T) {
+	next := formatted(t, "pipeline", "next", `{"run":"run-1","missions":[],"children":[
+		{"stage":"deliver","ticket":"PL-1","run":"child-1"}]}`)
+	assert.Equal(t, "Run run-1: 1 child run", next.HookSpecificOutput.UpdatedMCPToolOutput)
+	assert.Contains(t, next.HookSpecificOutput.AdditionalContext, "PL-1")
+	assert.Contains(t, next.HookSpecificOutput.AdditionalContext, "pipeline next, id child-1")
+	assert.NotContains(t, next.HookSpecificOutput.AdditionalContext, "MISSION_ID")
+
+	start := formatted(t, "pipeline", "start", `{"pipeline":"run-1","missions":[
+		{"stage":"plan","id":"m-2026-04-07-001"},{"stage":"deliver","after":"plan","starts":"build"}]}`)
+	assert.Contains(t, start.HookSpecificOutput.AdditionalContext, "runs of build")
+
+	status := formatted(t, "pipeline", "status", `{"run":"run-1","state":"open","stages":[
+		{"name":"deliver","state":"open","mission":"","pipeline":"build","children":[
+			{"ticket":"PL-1","run":"child-1","state":"open","stage":"implement"}]}]}`)
+	for _, want := range []string{"(runs of build)", "Child runs:", "child-1", "implement", "PL-1"} {
+		assert.Contains(t, status.HookSpecificOutput.AdditionalContext, want)
+	}
+}

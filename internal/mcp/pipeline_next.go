@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"gopkg.in/yaml.v3"
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 )
@@ -31,6 +32,11 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 	if err != nil {
 		return refuse(err)
 	}
+	ps, as, binding, err := h.pipelineStores()
+	if err != nil {
+		return refuse(err)
+	}
+	p.Children = mission.ChildEnv{Pipelines: ps, Archetypes: as, Team: binding, Exists: h.store.Exists}
 	res, err := mission.NextStages(h.missionStore, sources, id, p, time.Now())
 	if err != nil {
 		return mcplib.NewToolResultError(h.nextFailure(req, res, p.DryRun, err)), nil
@@ -102,6 +108,16 @@ func nextParams(req mcplib.CallToolRequest) (p mission.NextParams, err error) {
 			return p, err
 		}
 		*text.to = &value
+	}
+	if items, given := args["items"]; given {
+		// The list is read by the parser of the command's --items file.
+		data, err := yaml.Marshal(items)
+		if err != nil {
+			return p, fmt.Errorf("items: %w", err)
+		}
+		if p.Items, err = mission.ParseItems(data); err != nil {
+			return p, err
+		}
 	}
 	if _, given := args["budget_minutes"]; given {
 		minutes, err := wholeNumberArg(req, "budget_minutes")
