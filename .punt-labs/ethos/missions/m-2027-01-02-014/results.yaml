@@ -1,0 +1,15 @@
+results:
+    - mission: m-2027-01-02-014
+      round: 1
+      created_at: "2027-01-02T07:50:54Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: make check on e5178e74
+          status: pass
+        - name: 10 checks through the built binary in a throwaway repository
+          status: pass
+      prose: |
+        make check exit 0 (1585 s) on e5178e7496e542468f812ec06db96dc074e41269. The demo walked iterate to passed: deliver with one build run, then accept with the shipped accept pipeline. Lists given without a stage, or to accept too early, were refused. The build pipeline was a one-stage stand-in.

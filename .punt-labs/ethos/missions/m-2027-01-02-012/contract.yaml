@@ -1,0 +1,34 @@
+mission_id: m-2027-01-02-012
+status: closed
+type: review
+created_at: "2027-01-02T07:01:32Z"
+updated_at: "2027-01-02T07:14:16Z"
+closed_at: "2027-01-02T07:14:16Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2027-01-02T07:01:32Z"
+    hash: 3be62588604ae3690a53951e91f6726de8b9a757ac7a05988a50e5cca8432046
+inputs:
+    ticket: PL-2987
+write_set:
+    - .tmp/iterate-accept/review.md
+success_criteria:
+    - every finding has a severity and names the file:line, section, screenshot or state
+    - 'the findings end with a verdict: accept, or what must change'
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 45
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Review the change for iterate-accept: the diff of the branch against the default branch, in internal,cmd/ethos,plugin,docs,.punt-labs/ethos/CLAUDE.md,.opencode,README.md,CHANGELOG.md,DESIGN.md. Write the findings to .tmp/iterate-accept/review.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done.
+
+    Work in the iterate-accept worktree of this repository, branch feat/iterate-accept. Add an accept stage to the iterate pipeline template. First commit within 20 minutes; failing test first.
+pipeline: build-2027-01-02-89b75a
+depends_on:
+    - m-2027-01-02-011
