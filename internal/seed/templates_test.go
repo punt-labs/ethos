@@ -235,8 +235,18 @@ func TestShippedIterateDelivers(t *testing.T) {
 	stages, order := stagesOf(t, "iterate")
 	assert.Equal(t, "deliver", order[len(order)-1])
 	assert.Equal(t, "build", stages["deliver"].Pipeline)
-	for _, want := range []string{"- ticket:", "vars:", "feature:", "target:", "context:"} {
-		assert.Contains(t, stages["tracker"].Context, want)
+	want := []string{"- ticket:", "vars:", "context:"}
+	build, _ := stagesOf(t, "build")
+	variable := regexp.MustCompile(`\{([a-z_]+)\}`)
+	for _, s := range build {
+		texts := strings.Join(append(append([]string{s.Context}, s.WriteSet...), s.SuccessCriteria...), "\n")
+		for _, m := range variable.FindAllStringSubmatch(texts, -1) {
+			want = append(want, m[1]+":")
+		}
+	}
+	require.Greater(t, len(want), 3, "build takes variables")
+	for _, w := range want {
+		assert.Contains(t, stages["tracker"].Context, w)
 	}
 }
 

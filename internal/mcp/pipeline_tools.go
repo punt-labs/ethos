@@ -369,6 +369,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	resp.Warnings = append(append(mission.WriteSetNotes(p.Stages, contracts), mission.UnusedVarNotes(p, vars)...), notes...)
+	resp.Warnings = append(resp.Warnings, mission.UntakenSettingNotes(p, worker, evaluator, minutes)...)
 	var made []*mission.Contract
 	for i, c := range contracts {
 		if p.Stages[i].InputsFrom == "" {

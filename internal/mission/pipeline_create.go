@@ -365,6 +365,33 @@ func UnusedVarNotes(p *Pipeline, vars map[string]string) []string {
 	return notes
 }
 
+// UntakenSettingNotes says, for each stage of p that starts pipelines, which
+// of the settings given to start its child runs do not take.
+func UntakenSettingNotes(p *Pipeline, worker, evaluator string, budgetMinutes int) []string {
+	var given []string
+	if budgetMinutes != 0 {
+		given = append(given, "budget")
+	}
+	if worker != "" {
+		given = append(given, "worker")
+	}
+	if evaluator != "" {
+		given = append(given, "evaluator")
+	}
+	if len(given) == 0 {
+		return nil
+	}
+	var notes []string
+	for _, stage := range p.Stages {
+		if stage.Pipeline != "" {
+			notes = append(notes, fmt.Sprintf(
+				"pipeline start: stage %q: its child runs of %s do not take the %s given here",
+				stage.Name, stage.Pipeline, strings.Join(given, ", ")))
+		}
+	}
+	return notes
+}
+
 // usedVars returns the variables some stage of p takes.
 func usedVars(p *Pipeline, vars map[string]string) map[string]string {
 	used := map[string]string{}

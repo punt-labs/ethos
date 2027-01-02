@@ -174,3 +174,20 @@ func TestPipelineNext_AStuckItemExitsWithAnError(t *testing.T) {
 	assert.ErrorContains(t, err, "matches no stage")
 	assert.Contains(t, stdout, "PL-2")
 }
+
+// A child run takes no budget, worker or evaluator from its parent's start,
+// which says so.
+func TestPipelineStart_SaysWhatChildRunsDoNotTake(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "item-child", itemChildPipeline)
+	seedPipelineYAML(t, home, "item-parent", itemParentPipeline)
+	want := `stage "deliver": its child runs of item-child do not take the budget, worker, evaluator given here`
+	for _, extra := range [][]string{{"--dry-run"}, nil} {
+		args := append([]string{"pipeline", "start", "item-parent", "--leader", "claude",
+			"--worker", "bwk", "--evaluator", "djb", "--budget-minutes", "5"}, extra...)
+		_, stderr, err := execRunCapturingStderr(t, args...)
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stderr, want)
+		resetPipelineFlags(t)
+	}
+}

@@ -109,7 +109,10 @@ and the stage passes with no child run. A stage that has items refuses it.
 
 Each item starts one child run of the stage's template, with the parent's
 leader, the parent's shared context before the item's, and `parent_run` set.
-Every item is checked before any is started: one bad item starts nothing. The
+Every item is checked before any is started: one bad item starts nothing. Two
+checks are narrower. A child that is partly stored is not checked again as a
+new start. Mission IDs are checked one child at a time, so the day's counter
+can run out between children. The
 parent's record then lists every item with its reserved `run` ID before the
 first child starts, and `started` marks each child that has its record. A
 stopped call is finished by the next one, under the same IDs. An item given

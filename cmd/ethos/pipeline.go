@@ -375,7 +375,8 @@ func runPipelineStart(name string) error {
 		return err
 	}
 	warnWriteSetExpanded(p.Stages, contracts)
-	for _, note := range mission.UnusedVarNotes(p, vars) {
+	for _, note := range append(mission.UnusedVarNotes(p, vars), mission.UntakenSettingNotes(p,
+		pipelineStartWorker, pipelineStartEvaluator, pipelineStartBudgetMinutes)...) {
 		fmt.Fprintf(os.Stderr, "ethos: %s\n", note)
 	}
 

@@ -98,3 +98,21 @@ func TestPipelineTool_ItemsIsForNextAlone(t *testing.T) {
 		assert.Contains(t, text, "pipeline "+method+" takes no items")
 	}
 }
+
+func TestPipelineTool_StartSaysWhatChildRunsDoNotTake(t *testing.T) {
+	_, c := pipelineFixture(t)
+	dir := filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "pipelines")
+	for name, body := range map[string]string{
+		"item-child": "name: item-child\nstages:\n  - name: work\n    archetype: implement\n    worker: bwk\n" +
+			"    evaluator: djb\n    write_set: [work.md]\n    success_criteria: [done]\n",
+		"item-parent": "name: item-parent\nstages:\n  - name: plan\n    archetype: implement\n    worker: bwk\n" +
+			"    evaluator: djb\n    write_set: [plan.md]\n    success_criteria: [listed]\n" +
+			"  - name: deliver\n    inputs_from: plan\n    pipeline: item-child\n",
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600))
+	}
+	text, isErr := callVia(t, c, "pipeline", map[string]any{"method": "start", "name": "item-parent",
+		"leader": "claude", "budget_minutes": 5, "dry_run": true})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, "its child runs of item-child do not take the budget given here")
+}
