@@ -21,6 +21,7 @@ var shippedRoles = map[string]string{
 	"document":  "coo/reviewer implementer/reviewer reviewer/architect implementer/reviewer coo/reviewer coo/reviewer",
 	"groom":     "product/architect architect/product coo/ceo coo/product",
 	"iterate":   "product/architect product/architect coo/ceo architect/product coo/product",
+	"monitor":   "implementer/reviewer implementer/reviewer coo/ceo coo/reviewer coo/product",
 	"prototype": "designer/product product/architect coo/ceo coo/product",
 	"release":   "implementer/reviewer product/reviewer coo/ceo coo/reviewer coo/product",
 	"shape":     "product/architect coo/ceo coo/product",

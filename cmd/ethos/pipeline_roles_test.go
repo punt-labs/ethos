@@ -77,11 +77,12 @@ func TestCLI_PipelineRolesFoundationBundle(t *testing.T) {
 
 	templates, err := sidecar.Pipelines.ReadDir("pipelines")
 	require.NoError(t, err)
-	require.Len(t, templates, 12)
+	require.Len(t, templates, 13)
 	for _, f := range templates {
 		name := strings.TrimSuffix(f.Name(), ".yaml")
 		_, stderr, code := runCLI(t, se, "pipeline", "start", name, "--leader", "foundation-coo",
-			"--ticket", "PL-1", "--var", "feature=f", "--var", "target=a.md", "--dry-run")
+			"--ticket", "PL-1", "--var", "feature=f", "--var", "target=a.md",
+			"--var", "period=1h", "--var", "signals=error rate", "--dry-run")
 		assert.Equal(t, 0, code, "%s: %s", name, stderr)
 	}
 }

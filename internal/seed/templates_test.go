@@ -30,6 +30,7 @@ var shippedPipelines = map[string]string{
 	"document":  "open:git write:write review:review fix:write pr:git land:git",
 	"accept":    "evidence:demo decide:decide tracker:tracker",
 	"release":   "scope:investigate notes:write decide:decide release:git tracker:tracker",
+	"monitor":   "checks:investigate watch:investigate decide:decide act:git tracker:tracker",
 }
 
 // Each template ships its stages in order, each taking its input from the
@@ -94,6 +95,10 @@ func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
 		"accept evidence": "Record verdict pass when the evidence is complete, whatever it shows; " +
 			"the mission result carries the met and not met marks. " +
 			"Record another verdict only when the evidence could not be gathered.",
+		"monitor checks": "Record verdict pass once every check has one of the three, whatever it is. " +
+			"Record another verdict only when the stage could not run at all.",
+		"monitor watch": "Record verdict pass when the watch is complete or ended early, " +
+			"including by a failed check or an unread signal, and say which in the file.",
 	}
 	var reviews, judged int
 	for name := range shippedPipelines {
@@ -134,24 +139,36 @@ func TestShippedStagesLeaveTheOrderToNext(t *testing.T) {
 }
 
 // A replaced mission has no result, or a failing one, so a stage told to read
-// an earlier mission's result is told where the replacement's is.
+// an earlier mission's result is told where the replacement's is, for every
+// result it reads.
 func TestShippedStagesReadTheReplacementsResult(t *testing.T) {
-	const want = "If that mission was replaced, read the result of the replacement that passed; " +
-		"ethos mission show of that mission prints Replaced by:."
-	reads := regexp.MustCompile(`result of the [a-z]+ mission|ruling in this run's [a-z]+ mission`)
+	const (
+		one = "If that mission was replaced, read the result of the replacement that passed; " +
+			"ethos mission show of that mission prints Replaced by:."
+		either = "If either mission was replaced, read the result of its replacement that passed; " +
+			"ethos mission show of that mission prints Replaced by:."
+	)
+	reads := regexp.MustCompile(`(?:result of|ruling in this run's) the ([a-z]+) mission|ruling in this run's ([a-z]+) mission`)
 	var readers int
 	for name := range shippedPipelines {
 		stages, order := stagesOf(t, name)
 		for _, id := range order {
-			n := len(reads.FindAllString(stages[id].Context, -1))
-			if n == 0 {
+			read := map[string]bool{}
+			for _, m := range reads.FindAllStringSubmatch(stages[id].Context, -1) {
+				read[m[1]+m[2]] = true
+			}
+			if len(read) == 0 {
 				continue
 			}
 			readers++
+			want := one
+			if len(read) > 1 {
+				want = either
+			}
 			assert.Contains(t, stages[id].Context, want, "%s %s", name, id)
 		}
 	}
-	assert.Equal(t, 13, readers, "stages that read an earlier mission's result")
+	assert.Equal(t, 15, readers, "stages that read an earlier mission's result")
 }
 
 // An upgrade removes the retired templates and types an earlier seed wrote,
@@ -278,7 +295,7 @@ func TestShippedDecideStagesNeedAPerson(t *testing.T) {
 				"the result gives the person's name, the date, where they answered and their exact words", name)
 		}
 	}
-	assert.Equal(t, 8, seen, "decide stages")
+	assert.Equal(t, 9, seen, "decide stages")
 }
 
 // Publishing cannot be undone, so a person rules on it first.
@@ -287,4 +304,61 @@ func TestShippedReleaseAsksBeforePublishing(t *testing.T) {
 	decide, release := slices.Index(order, "decide"), slices.Index(order, "release")
 	require.NotEqual(t, -1, decide, "release has no decide stage: %v", order)
 	assert.Less(t, decide, release)
+}
+
+// A monitor run must always reach a person and the tracker when a release is
+// in trouble.
+func TestShippedMonitor(t *testing.T) {
+	data, err := sidecar.Pipelines.ReadFile("pipelines/monitor.yaml")
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `when: "A release or deployment has just gone out"`)
+	assert.Contains(t, string(data), `ends_with: "The release confirmed healthy for the stated period, `+
+		`or an incident issue filed that says what was rolled back or held"`)
+	stages, _ := stagesOf(t, "monitor")
+	assert.Equal(t, []string{".tmp/{feature}/checks.md"}, stages["checks"].WriteSet)
+	assert.Equal(t, []string{".tmp/{feature}/watch.md"}, stages["watch"].WriteSet)
+	for stage, sentences := range map[string][]string{
+		"checks": {
+			"Record each check as passed, failed or not done, with why it was not done.",
+			"Overwrite a .tmp/{feature}/checks.md left by another run.",
+		},
+		"watch": {
+			"Watch {feature} for {period}.",
+			"{signals}",
+			"Before the first reading, state for each signal what counts as bad.",
+			"A signal that cannot be read counts as a bad reading.",
+			"A bad reading, or a failed check in .tmp/{feature}/checks.md, ends the watch early: record it.",
+			"The watch is complete when the first and last readings are at least {period} apart.",
+			"Name this run, this mission's pipeline field, in the file. " +
+				"Keep readings already there from this run and continue from them; discard any other.",
+			"If the time box ends before the watch is complete or ended early, " +
+				"submit verdict escalate and say how far the watch got.",
+		},
+		"decide": {
+			"Open the question with every failed or not-done check, bad reading, unread signal " +
+				"and any shortfall against {period}.",
+			"Options: healthy; hold; roll back.",
+			"Offer healthy only when the watch was complete and no check failed.",
+		},
+		"act": {
+			"If the ruling is healthy, change nothing and say so.",
+			"Record verdict pass once the ruling is carried out and its effect shown, " +
+				"or once it is established that it cannot be: there is no procedure, it failed, " +
+				"or it needs repository files. Say which in the result.",
+		},
+		"tracker": {
+			"The release's issue is the one in this mission's ticket field; " +
+				"if the ruling is healthy and there is none, stop and ask.",
+			"If the ruling is healthy, record that on the release's issue.",
+			"Otherwise file an incident issue",
+			"what was rolled back or held, or why it could not be",
+			"get one approval from the person before writing.",
+		},
+	} {
+		for _, want := range sentences {
+			assert.Contains(t, stages[stage].Context, want, stage)
+		}
+	}
+	assert.NotContains(t, stages["act"].Context, "stop and ask")
+	assert.NotContains(t, stages["tracker"].Context, "counts as that approval")
 }

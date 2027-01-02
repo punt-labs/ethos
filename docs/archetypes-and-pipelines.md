@@ -200,7 +200,7 @@ four mission contracts wired together with `depends_on` edges.
 
 ### Built-in pipelines
 
-Twelve pipelines are built into the `ethos` binary, so they are available
+Thirteen pipelines are built into the `ethos` binary, so they are available
 without `ethos seed`. See
 [Where a type or template comes from](#where-a-type-or-template-comes-from)
 for how to change one. Each template states the situation it fits and what a
@@ -220,6 +220,7 @@ run ends in:
 | `document` | open → write → review → fix → pr → land | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `accept` | evidence → decide → tracker | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
 | `release` | scope → notes → decide → release → tracker | Merged work is ready to publish as a version | A published release and its issues closed |
+| `monitor` | checks → watch → decide → act → tracker | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held |
 
 The files each stage may write:
 
@@ -237,6 +238,7 @@ The files each stage may write:
 | `document` | write, fix, pr: `{target}`; review: `.tmp/{feature}/review.md` |
 | `accept` | none |
 | `release` | scope: `.tmp/{feature}/scope.md`; notes, release: `{target}` |
+| `monitor` | checks, watch: `.tmp/{feature}/<stage>.md` |
 
 Inspect one:
 
@@ -252,8 +254,9 @@ for each later one. `ethos pipeline next <run>` creates a later stage's
 mission once the stage it waits on has passed, with a `depends_on` edge
 pointing at that mission. See [Run records](run-record.md#next).
 
-> **Built-in pipelines take up to two variables**: `{feature}`, a short
-> name with no spaces, and `{target}`, the files the run changes. Run
+> **Built-in pipelines take `{feature}`**, a short name with no spaces.
+> Some also take `{target}`, the files the run changes. `monitor` takes
+> `{period}`, how long to watch, and `{signals}`, what to watch. Run
 > `ethos pipeline show <name>` to see which a template uses.
 >
 > ```bash
@@ -263,7 +266,7 @@ pointing at that mission. See [Run records](run-record.md#next).
 >   --var target=internal/walk-diff/
 > ```
 >
-> All twelve built-ins ship with `write_set`, `context`, and
+> All thirteen built-ins ship with `write_set`, `context`, and
 > `success_criteria` defaults. To change them for your team, copy one to
 > `.punt-labs/ethos/pipelines/<name>.yaml` and edit it.
 
@@ -283,6 +286,7 @@ pointing at that mission. See [Run records](run-record.md#next).
 | `document` | a short name | every document to change | yes |
 | `accept` | a short name | — | yes |
 | `release` | the version | the one release notes file | no |
+| `monitor` | the version or deployment | — | for a healthy ruling |
 
 A stage that needs a ticket reads it from the mission's ticket field, so
 pass `--ticket`. `{target}` may name several paths, separated by commas.

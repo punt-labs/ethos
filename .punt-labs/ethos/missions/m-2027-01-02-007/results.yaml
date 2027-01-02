@@ -1,0 +1,17 @@
+results:
+    - mission: m-2027-01-02-007
+      round: 1
+      created_at: "2027-01-02T06:45:52Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: make check on c161d4b2
+          status: pass
+        - name: 6-check demo through the built binary
+          status: pass
+      prose: |
+        Commit c161d4b2. make check exit 0 (1594 s). In a throwaway repository with its own HOME, the
+        branch binary listed and showed monitor, refused an empty period by name, and ran the five
+        stages in order to a passed run. No real release was watched.

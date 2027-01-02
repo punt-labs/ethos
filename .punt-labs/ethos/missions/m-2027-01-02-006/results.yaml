@@ -1,0 +1,62 @@
+results:
+    - mission: m-2027-01-02-006
+      round: 1
+      created_at: "2027-01-02T06:18:41Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 5
+          removed: 2
+        - path: cmd/ethos/pipeline_test.go
+          added: 15
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 1
+          removed: 1
+        - path: docs/archetypes-and-pipelines.md
+          added: 2
+          removed: 2
+        - path: docs/mission-pipelines.md
+          added: 3
+          removed: 2
+        - path: docs/user-guide.md
+          added: 1
+          removed: 1
+        - path: internal/hook/pipeline_templates_subprocess_test.go
+          added: 15
+          removed: 2
+        - path: internal/mission/pipeline.go
+          added: 5
+          removed: 2
+        - path: internal/mission/pipeline_test.go
+          added: 24
+          removed: 30
+        - path: internal/seed/sidecar/pipelines/monitor.yaml
+          added: 13
+          removed: 12
+        - path: internal/seed/templates_test.go
+          added: 69
+          removed: 20
+      evidence:
+        - name: 'before: TestShippedMonitor, TestShippedReviewStagesPassWhenComplete, TestShippedStagesReadTheReplacementsResult and the TestInstantiate blank-variable cases failed'
+          status: pass
+        - name: 'broken on purpose: dry-run table test failed without the monitor case; CLI blank-variable test failed with the check disabled'
+          status: pass
+        - name: 'after: go test ./... passed in every package at e5534c3e'
+          status: pass
+        - name: make check and markdownlint not run (instructed not to run make)
+          status: skip
+      open_questions:
+        - make check still has to run on the branch
+      prose: |
+        All 10 rulings applied in 42f4a970, 58beb973 and e5534c3e.
+        Review findings 1, 2, 3, 5 and 7 are fixed in 58beb973.
+        Finding 4 is partly fixed: act invents no procedure and reports when there is
+        none. decide does not list the procedure per option and "hold" is not defined,
+        because no ruling asked for it.
+        Finding 6 is partly fixed: watch continues from earlier readings of the run.
+        The description does not tell the leader to size the time box.
+        Finding 8 is answered in part: a check that cannot finish is marked not done
+        and shown to the person. checks is not told to wait for a running publish.

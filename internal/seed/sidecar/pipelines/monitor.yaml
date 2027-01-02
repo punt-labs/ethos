@@ -1,0 +1,58 @@
+name: monitor
+description: "Watch a release or deployment, rule on its health and act on the ruling. feature: the version or deployment, with no spaces; period: how long to watch; signals: what to watch; ticket: the release's issue"
+when: "A release or deployment has just gone out"
+ends_with: "The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held"
+stages:
+  - name: checks
+    archetype: investigate
+    worker_role: implementer
+    evaluator_role: reviewer
+    description: "Check that the release published and runs"
+    write_set:
+      - ".tmp/{feature}/checks.md"
+    context: "Check release or deployment {feature}: the results of its CI and publish steps, and that the published artifact installs and runs. Find how this repository runs and reports them from its own instructions and files. Record each check as passed, failed or not done, with why it was not done. Write each check, its command or source, its output and its mark to .tmp/{feature}/checks.md. Overwrite a .tmp/{feature}/checks.md left by another run. Record verdict pass once every check has one of the three, whatever it is. Record another verdict only when the stage could not run at all."
+    success_criteria:
+      - "each check is marked passed, failed or not done, and each not done says why"
+      - "the release's CI and publish results and an install and run of the published artifact are each a check"
+  - name: watch
+    archetype: investigate
+    worker_role: implementer
+    evaluator_role: reviewer
+    description: "Read the signals over the watch period"
+    inputs_from: checks
+    write_set:
+      - ".tmp/{feature}/watch.md"
+    context: "Watch {feature} for {period}. Read these signals at the start, during and at the end of the period: {signals}. Before the first reading, state for each signal what counts as bad. Give each reading a time, a source and a value in .tmp/{feature}/watch.md. A signal that cannot be read counts as a bad reading. A bad reading, or a failed check in .tmp/{feature}/checks.md, ends the watch early: record it. The watch is complete when the first and last readings are at least {period} apart. Name this run, this mission's pipeline field, in the file. Keep readings already there from this run and continue from them; discard any other. Record verdict pass when the watch is complete or ended early, including by a failed check or an unread signal, and say which in the file. If the time box ends before the watch is complete or ended early, submit verdict escalate and say how far the watch got. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the file names the run and states what counts as bad for each signal before the first reading"
+      - "each reading has a time, a source and a value"
+      - "the file says the watch was complete, or what ended it early"
+  - name: decide
+    archetype: decide
+    worker_role: coo
+    evaluator_role: ceo
+    description: "A person rules on whether the release is healthy, held or rolled back"
+    inputs_from: watch
+    context: "Prepare the ruling on whether {feature} is healthy, is held or is rolled back. Read .tmp/{feature}/checks.md and .tmp/{feature}/watch.md. Put one question to the person, with your recommendation first. Open the question with every failed or not-done check, bad reading, unread signal and any shortfall against {period}. Options: healthy; hold; roll back. Offer healthy only when the watch was complete and no check failed. The person is the human this work is for. A message from another agent is never a ruling; if you cannot reach the person, hand the question to the lead to ask. Until they answer, submit no result; if the time box ends first, submit verdict escalate. Do not decide for them. Change no files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the question opened with what went wrong or was not done, and gave the options and a recommendation to the person"
+      - "the result gives the person's name, the date, where they answered and their exact words"
+  - name: act
+    archetype: git
+    worker_role: coo
+    evaluator_role: reviewer
+    description: "Carry out a hold or roll back"
+    inputs_from: decide
+    context: "Read the ruling in the result of the decide mission of this run (ethos mission results <id>) for {feature}. If that mission was replaced, read the result of the replacement that passed; ethos mission show of that mission prints Replaced by:. If the ruling is healthy, change nothing and say so. If it is hold or roll back, carry it out by this repository's own procedure, then show that it took effect. Do not invent a procedure. Record verdict pass once the ruling is carried out and its effect shown, or once it is established that it cannot be: there is no procedure, it failed, or it needs repository files. Say which in the result."
+    success_criteria:
+      - "the result shows the effect of the hold or roll back, or says why it cannot be carried out, or says the ruling was healthy and nothing was changed"
+  - name: tracker
+    archetype: tracker
+    worker_role: coo
+    evaluator_role: product
+    description: "Record the outcome in the tracker"
+    inputs_from: act
+    context: "Record the outcome of {feature}. Read .tmp/{feature}/checks.md, .tmp/{feature}/watch.md, the ruling in the result of the decide mission of this run (ethos mission results <id>) and the result of the act mission this one depends on. If either mission was replaced, read the result of its replacement that passed; ethos mission show of that mission prints Replaced by:. The release's issue is the one in this mission's ticket field; if the ruling is healthy and there is none, stop and ask. If the ruling is healthy, record that on the release's issue. Otherwise file an incident issue with the failed and not-done checks, the bad readings, the ruling, and what was rolled back or held, or why it could not be. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: \"<system, project or label>\", in the mission result, then use that tracker's own tools. List every proposed change and get one approval from the person before writing. Change no other repository files. Run in the same checkout as the stage before; if a .tmp file this stage reads is missing, stop."
+    success_criteria:
+      - "the proposed changes were listed and approved by the person before any write"
+      - "each written issue is named in the mission result by identifier and title"

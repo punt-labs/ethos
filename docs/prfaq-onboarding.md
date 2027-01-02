@@ -70,7 +70,7 @@ reporting to the COO (DES-064):
 | reviewer | reviewer | Reviews code, reports findings |
 | security | security-reviewer | Checks for vulnerabilities |
 
-`ethos seed` ships twelve pipeline templates alongside it. `build`
+`ethos seed` ships thirteen pipeline templates alongside it. `build`
 implements, reviews, fixes, demos and merges a known change. `diagnose`
 finds a bug's cause before fixing it. `conceive` takes a new idea through
 a PR/FAQ to issues.

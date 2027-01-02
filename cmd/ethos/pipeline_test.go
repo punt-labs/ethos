@@ -238,7 +238,7 @@ func TestPipelineHandler_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
+	assert.Len(t, entries, 15, "the two seeded and the thirteen built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -283,7 +283,7 @@ func TestPipelineHandler_PickJSON(t *testing.T) {
 		Pipeline string `json:"pipeline"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &rows))
-	assert.Len(t, rows, 12, "one row per built-in template")
+	assert.Len(t, rows, 13, "one row per built-in template")
 	for _, r := range rows {
 		assert.NotEmpty(t, r.When, "pipeline %q has no situation", r.Pipeline)
 	}
@@ -629,7 +629,7 @@ func TestPipelineCLI_ListJSON(t *testing.T) {
 		Stages int    `json:"stages"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &entries))
-	assert.Len(t, entries, 14, "the two seeded and the twelve built-in")
+	assert.Len(t, entries, 15, "the two seeded and the thirteen built-in")
 
 	names := map[string]int{}
 	for _, e := range entries {
@@ -1259,9 +1259,25 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 		assert.Equal(t, 0, code, "show %s: %s", name, stderr)
 		_, stderr, code = runCLI(t, se, "pipeline", "start", name, "--dry-run",
 			"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
-			"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1")
+			"--var", "feature=x", "--var", "target=a.go", "--ticket", "PL-1",
+			"--var", "period=1h", "--var", "signals=error rate")
 		assert.Equal(t, 0, code, "start %s: %s", name, stderr)
 	}
+}
+
+// The built command refuses a blank variable by name, so a monitor run cannot
+// start with nothing to watch.
+func TestPipelineCLI_BlankVarRefused(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	root := filepath.Join(se.home, ".punt-labs", "ethos")
+	seedEvaluator(t, root)
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "archetypes")))
+
+	_, stderr, code := runCLI(t, se, "pipeline", "start", "monitor", "--dry-run",
+		"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "feature=x", "--var", "period=1h", "--var", "signals=")
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "template variable {signals} is empty")
 }
 
 // shippedTemplates names the templates built into the binary.

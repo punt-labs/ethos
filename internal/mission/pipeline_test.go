@@ -850,19 +850,19 @@ func TestInstantiate_EmptyVarRefused(t *testing.T) {
 			name:     "one entry of several expands to nothing",
 			writeSet: []string{"{a}", "{b}"},
 			vars:     map[string]string{"a": "internal/alpha", "b": ""},
-			wantIn:   []string{`write_set[1]`, `"{b}"`, "expanded to no path"},
+			wantIn:   []string{`write_set[1]`, "template variable {b} is empty"},
 		},
 		{
 			name:     "the only entry expands to nothing",
 			writeSet: []string{"{target}"},
 			vars:     map[string]string{"target": ""},
-			wantIn:   []string{`write_set[0]`, "expanded to no path"},
+			wantIn:   []string{`write_set[0]`, "template variable {target} is empty"},
 		},
 		{
 			name:     "a whitespace-only value names no path",
 			writeSet: []string{"{target}"},
 			vars:     map[string]string{"target": "   "},
-			wantIn:   []string{"expanded to no path"},
+			wantIn:   []string{"template variable {target} is empty"},
 		},
 		{
 			name:     "a separators-only value names no path",
@@ -901,33 +901,27 @@ func TestInstantiate_EmptyVarRefused(t *testing.T) {
 	}
 }
 
-// TestInstantiate_EmptyVarInAWrappedEntryStillExpands asserts the
-// refusal is about naming no path, not about an empty variable per se:
-// a variable that expands to nothing INSIDE a larger template still
-// leaves a real path behind, and that is allowed.
-func TestInstantiate_EmptyVarInAWrappedEntryStillExpands(t *testing.T) {
-	p := &Pipeline{
-		Name: "sprint",
-		Stages: []Stage{{
-			Name: "implement", Archetype: "implement",
-			WriteSet: []string{"docs/{suffix}"},
-			Worker:   "bwk", SuccessCriteria: []string{"make check passes"},
-		}},
-	}
-	contracts, err := Instantiate(p, InstantiateOptions{
-		PipelineID: "sprint-2026-07-31",
-		Vars:       map[string]string{"suffix": ""},
-		Leader:     "claude",
-		Evaluator:  "rsc",
-		Worker:     "bwk",
-		Now:        time.Date(2026, 7, 31, 10, 0, 0, 0, time.UTC),
-	})
-	if err != nil {
-		t.Fatalf("Instantiate: %v", err)
-	}
-	// `docs/` — a directory-shaped entry, which is a real claim.
-	if got := contracts[0].WriteSet; len(got) != 1 || got[0] != "docs/" {
-		t.Errorf("WriteSet = %v, want [docs/]", got)
+// A variable given an empty value is refused by its name wherever it is used, as a
+// missing one is: the contract would otherwise ask for nothing.
+func TestInstantiate_EmptyVarRefusedByName(t *testing.T) {
+	for field, stage := range map[string]Stage{
+		"write_set":        {WriteSet: []string{"docs/{v}"}},
+		"context":          {Context: "watch {v}"},
+		"success_criteria": {SuccessCriteria: []string{"{v} is read"}},
+	} {
+		for _, value := range []string{"", " \t"} {
+			stage.Name, stage.Archetype, stage.Worker = "implement", "implement", "bwk"
+			_, err := Instantiate(&Pipeline{Name: "sprint", Stages: []Stage{stage}}, InstantiateOptions{
+				PipelineID: "sprint-2026-07-31",
+				Vars:       map[string]string{"v": value},
+				Leader:     "claude",
+				Evaluator:  "rsc",
+				Now:        time.Date(2026, 7, 31, 10, 0, 0, 0, time.UTC),
+			})
+			require.Error(t, err, "%s %q", field, value)
+			assert.Contains(t, err.Error(), field)
+			assert.Contains(t, err.Error(), "template variable {v} is empty")
+		}
 	}
 }
 
@@ -1467,7 +1461,10 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 					t.Fatalf("Load(%q): %v", name, err)
 				}
 				contracts, err := Instantiate(p, InstantiateOptions{
-					Vars:       map[string]string{"feature": "test-feature", "target": target},
+					Vars: map[string]string{
+						"feature": "test-feature", "target": target,
+						"period": "1h", "signals": "the error rate",
+					},
 					Leader:     "claude",
 					Worker:     "bwk",
 					Evaluator:  "djb",
