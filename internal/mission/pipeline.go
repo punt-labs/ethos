@@ -497,8 +497,8 @@ func generatePipelineID(name string, now time.Time) (string, error) {
 
 // ExpandVars replaces {key} tokens with their values from vars.
 // Double braces escape: {{ becomes literal {, }} becomes literal }.
-// An empty placeholder {} is rejected. Returns an error listing the
-// first unknown or empty token encountered.
+// An empty placeholder {} is rejected, and so is a variable whose value is
+// blank. The error names the first such token.
 func ExpandVars(s string, vars map[string]string) (string, error) {
 	var result strings.Builder
 	for i := 0; i < len(s); {
@@ -533,6 +533,9 @@ func ExpandVars(s string, vars map[string]string) (string, error) {
 		val, ok := vars[key]
 		if !ok {
 			return "", fmt.Errorf("unknown template variable {%s}", key)
+		}
+		if strings.TrimSpace(val) == "" {
+			return "", fmt.Errorf("template variable {%s} is empty", key)
 		}
 		result.WriteString(val)
 		i = i + 1 + close + 1
