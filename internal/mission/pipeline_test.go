@@ -1467,7 +1467,10 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 					t.Fatalf("Load(%q): %v", name, err)
 				}
 				contracts, err := Instantiate(p, InstantiateOptions{
-					Vars:       map[string]string{"feature": "test-feature", "target": target},
+					Vars: map[string]string{
+						"feature": "test-feature", "target": target,
+						"period": "1h", "signals": "the error rate",
+					},
 					Leader:     "claude",
 					Worker:     "bwk",
 					Evaluator:  "djb",

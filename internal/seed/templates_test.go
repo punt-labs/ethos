@@ -30,6 +30,7 @@ var shippedPipelines = map[string]string{
 	"document":  "open:git write:write review:review fix:write pr:git land:git",
 	"accept":    "evidence:demo decide:decide tracker:tracker",
 	"release":   "scope:investigate notes:write decide:decide release:git tracker:tracker",
+	"monitor":   "checks:investigate watch:investigate decide:decide act:git tracker:tracker",
 }
 
 // Each template ships its stages in order, each taking its input from the
@@ -94,6 +95,12 @@ func TestShippedReviewStagesPassWhenComplete(t *testing.T) {
 		"accept evidence": "Record verdict pass when the evidence is complete, whatever it shows; " +
 			"the mission result carries the met and not met marks. " +
 			"Record another verdict only when the evidence could not be gathered.",
+		"monitor checks": "Record verdict pass when the checks are complete, whatever they found; " +
+			"the checks file carries the judgement. " +
+			"Record another verdict only when the checks could not be done.",
+		"monitor watch": "Record verdict pass when the watch is complete or a bad reading ended it; " +
+			"the watch file carries the judgement. " +
+			"Record another verdict only when the signals could not be read for the period.",
 	}
 	var reviews, judged int
 	for name := range shippedPipelines {
@@ -151,7 +158,7 @@ func TestShippedStagesReadTheReplacementsResult(t *testing.T) {
 			assert.Contains(t, stages[id].Context, want, "%s %s", name, id)
 		}
 	}
-	assert.Equal(t, 13, readers, "stages that read an earlier mission's result")
+	assert.Equal(t, 15, readers, "stages that read an earlier mission's result")
 }
 
 // An upgrade removes the retired templates and types an earlier seed wrote,
@@ -278,7 +285,7 @@ func TestShippedDecideStagesNeedAPerson(t *testing.T) {
 				"the result gives the person's name, the date, where they answered and their exact words", name)
 		}
 	}
-	assert.Equal(t, 8, seen, "decide stages")
+	assert.Equal(t, 9, seen, "decide stages")
 }
 
 // Publishing cannot be undone, so a person rules on it first.
@@ -287,4 +294,22 @@ func TestShippedReleaseAsksBeforePublishing(t *testing.T) {
 	decide, release := slices.Index(order, "decide"), slices.Index(order, "release")
 	require.NotEqual(t, -1, decide, "release has no decide stage: %v", order)
 	assert.Less(t, decide, release)
+}
+
+// monitor ends healthy or with an incident filed, reads what it is told to
+// for as long as it is told to, and leaves a healthy release alone.
+func TestShippedMonitor(t *testing.T) {
+	data, err := sidecar.Pipelines.ReadFile("pipelines/monitor.yaml")
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `when: "A release or deployment has just gone out"`)
+	assert.Contains(t, string(data), `ends_with: "The release confirmed healthy for the stated period, `+
+		`or an incident issue filed and the release rolled back or held"`)
+	stages, _ := stagesOf(t, "monitor")
+	assert.Equal(t, []string{".tmp/{feature}/checks.md"}, stages["checks"].WriteSet)
+	assert.Equal(t, []string{".tmp/{feature}/watch.md"}, stages["watch"].WriteSet)
+	assert.Contains(t, stages["watch"].Context, "{signals}")
+	assert.Contains(t, stages["watch"].Context, "{period}")
+	assert.Contains(t, stages["decide"].Context, "Options: healthy; hold; roll back.")
+	assert.Contains(t, stages["act"].Context, "If the ruling is healthy, change nothing and say so.")
+	assert.Contains(t, stages["tracker"].Context, "incident issue")
 }

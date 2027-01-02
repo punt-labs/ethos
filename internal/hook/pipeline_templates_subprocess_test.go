@@ -44,10 +44,12 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 		{"document", "open write review fix pr land"},
 		{"accept", "evidence decide tracker"},
 		{"release", "scope notes decide release tracker"},
+		{"monitor", "checks watch decide act tracker"},
 	} {
 		name := tc.name
 		out, err := run("pipeline", "start", name, "--dry-run",
 			"--var", "feature=demo", "--var", "target=internal/demo/demo.go",
+			"--var", "period=1h", "--var", "signals=error rate",
 			"--leader", "claude", "--worker", "bwk", "--evaluator", "test-agent")
 		assert.NoError(t, err, "%s: %s", name, out)
 		t.Logf("%s:\n%s", name, out)

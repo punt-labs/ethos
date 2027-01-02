@@ -77,6 +77,7 @@ scope this checkout was enabled with, rebuilds it.
 | Documentation of what already exists; no behaviour changes and nothing is being decided | `document` |
 | The whole backlog is stale or unranked, at any time | `groom` |
 | One iteration is ending and the next must be chosen | `iterate` |
+| A release or deployment has just gone out | `monitor` |
 | How it should look or behave is undecided, and a person must see it to rule | `prototype` |
 | Merged work is ready to publish as a version | `release` |
 | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | `shape` |
