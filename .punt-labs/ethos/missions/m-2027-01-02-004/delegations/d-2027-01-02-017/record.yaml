@@ -1,0 +1,10 @@
+id: d-2027-01-02-017
+tier: B
+mission: m-2027-01-02-004
+parent_session: 8f91d91e-6509-4c4c-a7a7-c30c4337a225
+agent_type: bwk
+created_at: "2027-01-02T05:29:35Z"
+closed_at: "2027-01-02T06:03:50Z"
+verdict: pass
+prompt_hash: ec2b1edd24540f7e28ef24e518ae82c14fa1f03e50ad6b646aefa6a86860a360
+bound_via: active_mission_sidecar_claim
