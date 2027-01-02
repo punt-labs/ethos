@@ -1484,6 +1484,10 @@ func TestBuiltInPipelines_Instantiate(t *testing.T) {
 				patchPlaceholderIDs(contracts, now)
 
 				for i, c := range contracts {
+					// A pipeline stage has no mission of its own.
+					if p.Stages[i].Pipeline != "" {
+						continue
+					}
 					a, err := archetypes.Load(c.Type)
 					if err != nil {
 						t.Fatalf("stage %d (%s): %v", i, p.Stages[i].Name, err)
