@@ -1265,6 +1265,21 @@ func TestPipelineBuiltinsNeedNoSeed(t *testing.T) {
 	}
 }
 
+// The built command refuses a blank variable by name, so a monitor run cannot
+// start with nothing to watch.
+func TestPipelineCLI_BlankVarRefused(t *testing.T) {
+	se := setupCLISubprocessEnv(t)
+	root := filepath.Join(se.home, ".punt-labs", "ethos")
+	seedEvaluator(t, root)
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "archetypes")))
+
+	_, stderr, code := runCLI(t, se, "pipeline", "start", "monitor", "--dry-run",
+		"--leader", "test-agent", "--worker", "bwk", "--evaluator", "djb",
+		"--var", "feature=x", "--var", "period=1h", "--var", "signals=")
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "template variable {signals} is empty")
+}
+
 // shippedTemplates names the templates built into the binary.
 func shippedTemplates(t *testing.T) []string {
 	t.Helper()
