@@ -1,0 +1,19 @@
+results:
+    - mission: m-2027-01-01-042
+      round: 1
+      created_at: "2027-01-02T01:44:34Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed: []
+      evidence:
+        - name: make check on cb36e54b
+          status: pass
+        - name: 19-check demo through the built binary, command and MCP server, on cb36e54b
+          status: pass
+      prose: |
+        Commit cb36e54b. make check exit 0 (1711 s). The demo ran the branch binary in a
+        throwaway repository with its own HOME: the shipped iterate template to its deliver
+        stage, item refusals, six concurrent calls starting two child runs, parent state,
+        publish and verify of a parent and child runs, an empty list, and MCP next with items.
+        All 19 checks behaved as expected.

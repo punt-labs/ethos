@@ -1,0 +1,36 @@
+mission_id: m-2027-01-01-040
+status: closed
+type: review
+created_at: "2027-01-01T23:30:16Z"
+updated_at: "2027-01-02T00:14:13Z"
+closed_at: "2027-01-02T00:14:13Z"
+leader: claude
+worker: rsc
+evaluator:
+    handle: bwk
+    pinned_at: "2027-01-01T23:30:16Z"
+    hash: 3be62588604ae3690a53951e91f6726de8b9a757ac7a05988a50e5cca8432046
+inputs:
+    ticket: PL-2739
+write_set:
+    - .tmp/pipeline-deliver/review.md
+success_criteria:
+    - every finding has a severity and names the file:line, section, screenshot or state
+    - 'the findings end with a verdict: accept, or what must change'
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 180
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Review the change for pipeline-deliver: the diff of the branch against the default branch, in internal/mission internal/provenance internal/mcp internal/hook internal/seed internal/enable internal/mcpclass cmd/ethos plugin docs .punt-labs/ethos/CLAUDE.md .punt-labs/ethos/pipelines .opencode README.md DESIGN.md CHANGELOG.md AGENTS.md. Write the findings to .tmp/pipeline-deliver/review.md. Do not change the reviewed files. Record verdict pass when the review is complete, whatever it found; the findings file carries the judgement. Record another verdict only when the review could not be done.
+
+    Issue PL-2739: a pipeline stage may start pipelines instead of a mission, and iterate gains a deliver stage.
+    Read <repo>/.tmp/brief-2739.md first: its 17 decisions are settled. Then AGENTS.md, docs/development.md, docs/run-record.md, internal/mission/run_next.go, run.go and pipeline_create.go.
+    Branch feat/pipeline-deliver in the worktree .claude/worktrees/pipeline-deliver. First commit within 30 minutes. A failing test comes before each change. Run tests under nice -n 10. Agents do not run make; the leader does.
+pipeline: build-2027-01-01-f6d9b3
+depends_on:
+    - m-2027-01-01-039

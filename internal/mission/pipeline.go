@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -32,6 +33,9 @@ type Stage struct {
 	Budget          *Budget  `yaml:"budget,omitempty" json:"budget,omitempty"`
 	SuccessCriteria []string `yaml:"success_criteria,omitempty" json:"success_criteria,omitempty"`
 	Context         string   `yaml:"context,omitempty" json:"context,omitempty"`
+	// Pipeline names the template a stage starts runs of, one for each item
+	// next is given, in place of a mission of Archetype.
+	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
 }
 
 // Pipeline is a named sequence of stages loaded from a YAML file.
@@ -67,8 +71,44 @@ func NewPipelineStoreWithBundle(repoRoot, bundleRoot, globalRoot string) *Pipeli
 }
 
 // Load reads a pipeline by name. Checks repo, then bundle, then the built-in
-// set, then global.
+// set, then global. The templates its pipeline stages name are loaded too, so
+// that a missing one or a cycle refuses it here.
 func (s *PipelineStore) Load(name string) (*Pipeline, error) {
+	p, err := s.load(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.follow(p, []string{name}); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// follow loads what the pipeline stages of p name, and what those name. path
+// is the names that led to p, ending in its own.
+func (s *PipelineStore) follow(p *Pipeline, path []string) error {
+	for _, stage := range p.Stages {
+		if stage.Pipeline == "" {
+			continue
+		}
+		next := append(slices.Clip(path), stage.Pipeline)
+		if slices.Contains(path, stage.Pipeline) {
+			return fmt.Errorf("pipeline %q: pipeline stages make a cycle: %s", path[0], strings.Join(next, " -> "))
+		}
+		child, err := s.load(stage.Pipeline)
+		if err != nil {
+			// %v: the template that was asked for is there.
+			return fmt.Errorf("pipeline %q: stage %q starts %q: %v", p.Name, stage.Name, stage.Pipeline, err)
+		}
+		if err := s.follow(child, next); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// load reads one template, without what its pipeline stages name.
+func (s *PipelineStore) load(name string) (*Pipeline, error) {
 	if err := checkFileName("pipeline", name); err != nil {
 		return nil, err
 	}
@@ -243,9 +283,9 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 		if strings.TrimSpace(s.Name) == "" {
 			return nil, fmt.Errorf("pipeline %q: stage[%d] has empty name", pl.Name, i)
 		}
-		if strings.TrimSpace(s.Archetype) == "" {
-			return nil, fmt.Errorf("pipeline %q: stage %q has empty archetype", pl.Name, s.Name)
-		}
+	}
+	if err := checkStageKinds(&pl, data); err != nil {
+		return nil, err
 	}
 	seen := make(map[string]bool, len(pl.Stages))
 	for _, s := range pl.Stages {
@@ -255,6 +295,45 @@ func parsePipeline(name string, data []byte) (*Pipeline, error) {
 		seen[s.Name] = true
 	}
 	return &pl, nil
+}
+
+// pipelineStageKeys are the keys a stage that starts pipelines may have.
+var pipelineStageKeys = []string{"name", "description", "inputs_from", "pipeline"}
+
+// checkStageKinds refuses a stage that does not name exactly one of archetype
+// and pipeline, and a pipeline stage with a mission field or no inputs_from.
+// data is read again for the keys, since a field given empty is still given.
+func checkStageKinds(pl *Pipeline, data []byte) error {
+	var raw struct {
+		Stages []map[string]any `yaml:"stages"`
+	}
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return fmt.Errorf("parsing pipeline %q: %w", pl.Name, err)
+	}
+	for i, s := range pl.Stages {
+		_, archetype := raw.Stages[i]["archetype"]
+		_, pipeline := raw.Stages[i]["pipeline"]
+		switch {
+		case archetype && pipeline:
+			return fmt.Errorf("pipeline %q: stage %q has both archetype and pipeline; give one", pl.Name, s.Name)
+		case !pipeline && strings.TrimSpace(s.Archetype) == "":
+			return fmt.Errorf("pipeline %q: stage %q has empty archetype", pl.Name, s.Name)
+		case !pipeline:
+			continue
+		case strings.TrimSpace(s.Pipeline) == "":
+			return fmt.Errorf("pipeline %q: stage %q has empty pipeline", pl.Name, s.Name)
+		}
+		for _, key := range slices.Sorted(maps.Keys(raw.Stages[i])) {
+			if !slices.Contains(pipelineStageKeys, key) {
+				return fmt.Errorf("pipeline %q: stage %q starts pipelines, so it takes no %s (only %s)",
+					pl.Name, s.Name, key, strings.Join(pipelineStageKeys, ", "))
+			}
+		}
+		if s.InputsFrom == "" {
+			return fmt.Errorf("pipeline %q: stage %q has no inputs_from: start has no items to give it", pl.Name, s.Name)
+		}
+	}
+	return nil
 }
 
 // InstantiateOptions controls pipeline instantiation.
@@ -332,6 +411,13 @@ func Instantiate(p *Pipeline, opts InstantiateOptions) ([]*Contract, error) {
 		sc, err := expandSlice(stage.SuccessCriteria, opts.Vars, p.Name, stage.Name, "success_criteria")
 		if err != nil {
 			return nil, err
+		}
+
+		// A pipeline stage has no mission; its contract only keeps the
+		// contracts in step with the stages.
+		if stage.Pipeline != "" {
+			contracts[i] = &Contract{MissionID: missionID, Leader: opts.Leader, Pipeline: pipelineID}
+			continue
 		}
 
 		// Resolve DependsOn from InputsFrom.

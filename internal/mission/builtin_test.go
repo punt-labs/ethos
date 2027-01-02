@@ -165,6 +165,9 @@ func TestShippedTemplatesUseCurrentBuiltInTypes(t *testing.T) {
 		p, err := s.Load(name)
 		require.NoError(t, err, name)
 		for _, stage := range p.Stages {
+			if stage.Pipeline != "" {
+				continue // its child runs have the missions
+			}
 			assert.Contains(t, types, stage.Archetype, "%s stage %s", name, stage.Name)
 			assert.False(t, retired(stage.Archetype), "%s stage %s uses retired %s", name, stage.Name, stage.Archetype)
 		}

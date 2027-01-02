@@ -43,7 +43,7 @@ run's own.
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `context` | The `--context` value, added to each later mission |
-| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded |
+| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded. A stage that starts pipelines holds `pipeline` and `items`, or `no_items`, instead |
 
 Ethos redacts the record as it does other records: a credential or a home
 path in a variable is not written. A record that lacks `pipeline`,
@@ -77,6 +77,68 @@ no spawn and says to run it with `--stage` before each spawn. A replacement
 takes the leader of the mission it replaces. The refusal of a mission whose dependency ended
 without a pass prints the same command. A context over 300 characters is not
 repeated; the new context points at the old mission.
+
+## Stages that start pipelines
+
+A template stage has either `archetype` or `pipeline: <name>`. A `pipeline`
+stage takes only `name`, `description`, `inputs_from` and `pipeline`, and it
+needs `inputs_from`. Loading a template loads what its stages name, through the
+same layers: a missing template or a cycle (`a -> b -> a`) refuses it.
+
+Such a stage has no mission. `next` takes its work as items:
+
+```yaml
+- ticket: PL-1
+  vars:
+    feature: login
+    target: internal/login, cmd/login
+  context: optional
+```
+
+`ethos pipeline next <run> --items <file>` reads that list; the MCP tool takes
+it as `items`. Every item needs a ticket, which it is known by. An unknown
+field, a blank or missing file, an item without a ticket and two items with one
+ticket are refused, as are two tickets that redaction makes one. `next` says
+which part of an item redaction rewrote. A variable the child template does not
+take is refused; inside `{}` a comma ends a value, so quote a value that holds
+one. The mission arguments are refused for this stage, and `items` for a
+mission stage.
+
+An empty list, `[]`, says that nothing was chosen. The record holds `no_items`
+and the stage passes with no child run. A stage that has items refuses it.
+
+Each item starts one child run of the stage's template, with the parent's
+leader, the parent's shared context before the item's, and `parent_run` set.
+Every item is checked before any is started: one bad item starts nothing. Two
+checks are narrower. A child that is partly stored is not checked again as a
+new start. Mission IDs are checked one child at a time, so the day's counter
+can run out between children. The
+parent's record then lists every item with its reserved `run` ID before the
+first child starts, and `started` marks each child that has its record. A
+stopped call is finished by the next one, under the same IDs. An item given
+again names its run. New items add runs until the stage has passed.
+
+A recorded item can stop passing the checks before its child starts. `next`
+goes on with the other items and stages, then fails (the MCP tool returns an
+error), naming it after what did succeed. To correct the item, give it again: an item
+with no part of its child run stored takes the new `vars` and `context`. Once a
+part is stored, they are not applied and `next` says so. A ticket alone changes
+nothing.
+
+`next` does not resume a child run around a stored mission that matches none of
+its first stages, or that cannot be read: abandon or repair it first. A record
+at an item's run ID must name this run as `parent_run` and the stage's
+template.
+
+The stage has `passed` when every item's child run passed. Else it is `open`
+while a child is open, `ready` while a child is still to start, then `failed`,
+`abandoned` or `unknown`. A child run that is not in this copy,
+or cannot be read, is `unknown` and named in `problems`.
+A failed mission is replaced inside the child run. `status` lists each child
+with its ticket, state and the stage it is at (`children` in JSON).
+
+Publishing a parent run publishes its missions and record. Publish each child
+run by its own pull request.
 
 ## Git stages
 

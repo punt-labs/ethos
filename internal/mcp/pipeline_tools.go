@@ -24,7 +24,7 @@ var pipelineMethods = []string{"list", "show", "start", "next", "status"}
 // by name only: the name has to say what the tool is for.
 func (h *Handler) pipelineTool() mcplib.Tool {
 	return mcplib.NewTool("pipeline",
-		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the mission of each stage that takes no input, usually one, and write the run record, which plans the later ones), next (create the mission of each stage whose upstream stage has passed, from that plan; run again it names the open mission; pass the run ID as id), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start and next create missions as mission create does: evaluator pinned, write_set overlap refused. A stage's worker or evaluator is, in this order: its stage_workers or stage_evaluators entry, its own handle in the template, worker or evaluator, then the member holding its worker_role or evaluator_role in the team named by team: in .punt-labs/ethos.yaml (else the team with the active bundle's name; first listed wins). A role with no member is refused, and so are a worker and evaluator who share a role. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails, except that a write_set overlap of a later stage is only a warning: next refuses it if it still holds. When one mission is made or named and its worker is not the leader, the next spawn of that worker is bound to it. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
+		mcplib.WithDescription("Run multi-stage work (design, implement, test, review) as a pipeline: one linked mission per stage, each stage waiting on the one before it. Use this instead of writing one mission contract per stage yourself. Methods: list (available pipelines), show (one pipeline's stages), start (create the mission of each stage that takes no input, usually one, and write the run record, which plans the later ones), next (create the mission of each stage whose upstream stage has passed, from that plan; run again it names the open mission; pass the run ID as id; a stage that starts pipelines takes items instead and starts one child run for each, which next then names), status (a run's state, each stage's state, and what each finished stage left; pass the run ID as id). Start and next create missions as mission create does: evaluator pinned, write_set overlap refused. A stage's worker or evaluator is, in this order: its stage_workers or stage_evaluators entry, its own handle in the template, worker or evaluator, then the member holding its worker_role or evaluator_role in the team named by team: in .punt-labs/ethos.yaml (else the team with the active bundle's name; first listed wins). A role with no member is refused, and so are a worker and evaluator who share a role. Give one stage another worker or evaluator with stage_workers and stage_evaluators (stage name to handle; an unknown stage name is refused, and a stage's worker and evaluator must differ), and set context, ticket and budget_minutes for every stage. Before any mission is created, every stage is checked: the id, the vars, that the stage has a worker and an evaluator, contract validation, write_set overlap with the missions already open, the redaction of each record, and an ID for every stage from the day's counter. A failure creates nothing and names every stage that fails, except that a write_set overlap of a later stage is only a warning: next refuses it if it still holds. When one mission is made or named and its worker is not the leader, the next spawn of that worker is bound to it. An id that a stored mission already carries is refused. dry_run runs the same checks without creating. After the checks pass, only a mission another process stores in the meantime, or an I/O failure, can leave earlier stages stored; list those missions and abandon them before retrying."),
 		mcplib.WithString("method", mcplib.Required(),
 			mcplib.Enum(pipelineMethods...),
 			mcplib.Description("Operation to perform."),
@@ -76,6 +76,18 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.Description("For next: success criteria, in place of the plan's."),
 			mcplib.WithStringItems(),
 		),
+		mcplib.WithArray("items",
+			mcplib.Description("For next, on a stage that starts pipelines: the work, one child run each. An item has a ticket, vars for the child template, and an optional context; every item needs a ticket, which it is known by. An empty list records that nothing was chosen and passes the stage. Such a stage takes no write_set, criteria, context, worker, evaluator or budget_minutes."),
+			mcplib.Items(map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"ticket":  map[string]any{"type": "string"},
+					"vars":    map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+					"context": map[string]any{"type": "string"},
+				},
+				"additionalProperties": false,
+			}),
+		),
 		mcplib.WithString("parent",
 			mcplib.Description("For start: ID of the run this run is part of. It must have a run record."),
 		),
@@ -86,12 +98,15 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 	)
 }
 
-// otherMethodArgs are the arguments of the tool that start and next each
-// refuse: they belong to the other method, and ignoring one would make a
-// mission other than the one asked for.
+// otherMethodArgs are the arguments of the tool that a method refuses: they
+// belong to another method, and ignoring one would do something other than
+// what was asked for.
 var otherMethodArgs = map[string][]string{
-	"start": {"stage", "write_set", "criteria"},
-	"next":  {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
+	"list":   {"items"},
+	"show":   {"items"},
+	"status": {"items"},
+	"start":  {"stage", "write_set", "criteria", "items"},
+	"next":   {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
 }
 
 // handlePipeline dispatches on the method argument. An unknown method is a
@@ -354,6 +369,7 @@ func (h *Handler) handleStartPipeline(req mcplib.CallToolRequest) (*mcplib.CallT
 		return mcplib.NewToolResultError(err.Error()), nil
 	}
 	resp.Warnings = append(append(mission.WriteSetNotes(p.Stages, contracts), mission.UnusedVarNotes(p, vars)...), notes...)
+	resp.Warnings = append(resp.Warnings, mission.UntakenSettingNotes(p, worker, evaluator, minutes)...)
 	var made []*mission.Contract
 	for i, c := range contracts {
 		if p.Stages[i].InputsFrom == "" {

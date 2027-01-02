@@ -17,6 +17,8 @@ type PipelinePlan struct {
 	Run      string           `json:"run"` // the same ID, as status names it
 	DryRun   bool             `json:"dry_run,omitempty"`
 	Missions []PlannedMission `json:"missions"`
+	// Children are the child runs next started or named.
+	Children []ChildRun `json:"children,omitempty"`
 	// Message is what next says when there is no mission to name.
 	Message  string   `json:"message,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
@@ -36,6 +38,8 @@ type PlannedMission struct {
 	Context         string   `json:"context"`
 	Ticket          string   `json:"ticket"`
 	BudgetMinutes   int      `json:"budget_minutes"`
+	// Starts is the template a stage starts runs of, in place of a mission.
+	Starts string `json:"starts,omitempty"`
 	// After is the stage a stage start does not create waits on.
 	After string `json:"after,omitempty"`
 	// Existing is set by next for a mission it did not make.
@@ -71,6 +75,7 @@ func PlanPipeline(repoRoot string, stages []Stage, contracts []*Contract, dryRun
 			Ticket:          stored.Inputs.Ticket,
 			BudgetMinutes:   stored.Budget.Minutes,
 			After:           stages[i].InputsFrom,
+			Starts:          stages[i].Pipeline,
 		}
 		// A stage made later waits on a stage, not yet on a mission.
 		if stages[i].InputsFrom != "" {
@@ -92,7 +97,7 @@ func NextPlan(repoRoot string, res *NextResult, dryRun bool) (PipelinePlan, erro
 		return PipelinePlan{}, err
 	}
 	plan.Pipeline, plan.Run, plan.Message = res.Run.ID, res.Run.ID, res.Message
-	plan.Warnings = res.Warnings
+	plan.Warnings, plan.Children = res.Warnings, res.Children
 	for i, m := range res.Missions {
 		plan.Missions[i].Existing = m.Existing
 	}
@@ -122,6 +127,14 @@ func asStored(repoRoot string, c *Contract) (Contract, error) {
 	}
 	err = yaml.Unmarshal(data, &stored)
 	return stored, err
+}
+
+// Kind is the type cell of a stage's table row.
+func (m PlannedMission) Kind() string {
+	if m.Starts != "" {
+		return "runs of " + m.Starts
+	}
+	return m.Type
 }
 
 // Depends is the depends_on cell of a stage's table row.
@@ -154,13 +167,18 @@ func (p PipelinePlan) Details() string {
 	return b.String()
 }
 
-// splitContext splits off the trailing paragraphs that every context ends with.
+// splitContext splits off the trailing paragraphs that every context ends
+// with. A stage that starts pipelines has no context and is not compared.
 func (p PipelinePlan) splitContext() (shared string, own []string) {
 	own = make([]string, len(p.Missions))
-	paras := make([][]string, len(p.Missions))
+	var paras [][]string
+	var compared []int
 	for i, m := range p.Missions {
 		own[i] = m.Context
-		paras[i] = strings.Split(m.Context, "\n\n")
+		if m.Starts == "" {
+			paras = append(paras, strings.Split(m.Context, "\n\n"))
+			compared = append(compared, i)
+		}
 	}
 	if len(paras) < 2 {
 		return "", own
@@ -181,7 +199,7 @@ common:
 		return "", own
 	}
 	for i := range paras {
-		own[i] = strings.TrimRight(strings.Join(paras[i][:len(paras[i])-n], "\n\n"), "\r\n")
+		own[compared[i]] = strings.TrimRight(strings.Join(paras[i][:len(paras[i])-n], "\n\n"), "\r\n")
 	}
 	return shared, own
 }
@@ -192,6 +210,11 @@ func (m PlannedMission) writeBlock(b *strings.Builder, context string, hasShared
 	minutes := "-"
 	if m.BudgetMinutes > 0 {
 		minutes = fmt.Sprintf("%d minutes", m.BudgetMinutes)
+	}
+	if m.Starts != "" {
+		fmt.Fprintf(b, "%s (made by pipeline next, after %s)\n  starts: pipeline %s, one run for each item\n",
+			m.Stage, m.After, m.Starts)
+		return
 	}
 	head := m.ID
 	if m.After != "" {

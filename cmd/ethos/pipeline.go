@@ -375,7 +375,8 @@ func runPipelineStart(name string) error {
 		return err
 	}
 	warnWriteSetExpanded(p.Stages, contracts)
-	for _, note := range mission.UnusedVarNotes(p, vars) {
+	for _, note := range append(mission.UnusedVarNotes(p, vars), mission.UntakenSettingNotes(p,
+		pipelineStartWorker, pipelineStartEvaluator, pipelineStartBudgetMinutes)...) {
 		fmt.Fprintf(os.Stderr, "ethos: %s\n", note)
 	}
 
@@ -509,7 +510,7 @@ func printPlanTable(plan mission.PipelinePlan) error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "STAGE\tMISSION_ID\tTYPE\tWORKER\tEVALUATOR\tDEPENDS_ON\n")
 	for _, m := range plan.Missions {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.Cell(), m.Type,
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", m.Stage, m.Cell(), m.Kind(),
 			mission.PlanCell(m.Worker), mission.PlanCell(m.Evaluator), m.Depends())
 	}
 	return tw.Flush()
@@ -551,6 +552,9 @@ func runPipelineShow(name string) error {
 			fmt.Printf("  %d. %s", i+1, s.Name)
 			if s.Archetype != "" {
 				fmt.Printf(" (%s)", s.Archetype)
+			}
+			if s.Pipeline != "" {
+				fmt.Printf(" (starts pipeline %s, one run for each item)", s.Pipeline)
 			}
 			fmt.Println()
 			if s.Description != "" {
@@ -629,12 +633,20 @@ func runPipelineStatus(id string) error {
 			commit = s.MergeCommit[:min(12, len(s.MergeCommit))]
 		}
 		id := s.Mission
-		if s.After != "" {
+		switch {
+		case len(s.Children) > 0:
+			id = "(runs of " + s.Pipeline + ")"
+		case s.NoItems:
+			id = "(nothing chosen)"
+		case s.After != "":
 			id = "(after " + s.After + ")"
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.State, id, orDash(s.Verdict), pr, commit)
 	}
 	if err := tw.Flush(); err != nil {
+		return fmt.Errorf("pipeline status: %w", err)
+	}
+	if err := printChildren(st); err != nil {
 		return fmt.Errorf("pipeline status: %w", err)
 	}
 	if len(st.OtherMissions) > 0 {
@@ -651,6 +663,22 @@ func runPipelineStatus(id string) error {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline status: %s\n", p)
 	}
 	return nil
+}
+
+// printChildren prints the child runs of the stages that started pipelines.
+func printChildren(st *mission.RunStatus) error {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	header := false
+	for _, s := range st.Stages {
+		for _, c := range s.Children {
+			if !header {
+				header = true
+				fmt.Fprintf(tw, "\nChild runs:\nSTAGE\tTICKET\tRUN\tSTATE\tAT\n")
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", s.Name, mission.PlanCell(c.Ticket), c.Run, c.State, orDash(c.Stage))
+		}
+	}
+	return tw.Flush()
 }
 
 // runPipelineRuns prints every run that can be read. It then fails, naming

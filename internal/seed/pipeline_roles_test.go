@@ -50,6 +50,9 @@ func TestShippedPipelineRoles(t *testing.T) {
 		var got []string
 		for _, id := range order {
 			s := stages[id]
+			if s.Pipeline != "" {
+				continue // its child runs have the roles
+			}
 			got = append(got, s.WorkerRole+"/"+s.EvaluatorRole)
 			assert.NotEmpty(t, holder[s.WorkerRole], "%s %s: worker_role %q", name, id, s.WorkerRole)
 			assert.NotEmpty(t, holder[s.EvaluatorRole], "%s %s: evaluator_role %q", name, id, s.EvaluatorRole)
@@ -84,6 +87,9 @@ func TestShippedRolesCanWorkTheirStages(t *testing.T) {
 			stages, order := stagesOf(t, name)
 			for _, id := range order {
 				s := stages[id]
+				if s.Pipeline != "" {
+					continue
+				}
 				assert.NotEmpty(t, tools(s.EvaluatorRole))
 				has := tools(s.WorkerRole)
 				assert.Truef(t, slices.Contains(has, "Bash"), "%s: %s cannot submit the result of %s %s", dir, s.WorkerRole, name, id)

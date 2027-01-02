@@ -556,7 +556,8 @@ func (p Publisher) runRecord(ctx context.Context, head, id string) (mission.Publ
 
 // earlierRun reports whether the record held is the one now stored as it was
 // before later writes: stored counts more writes, and the two differ only in
-// what a git stage writes and in stages that have been given their mission.
+// what a git stage writes, in stages that have been given their mission, and in
+// the items next has added to a stage that starts pipelines.
 func earlierRun(id string, held, stored []byte) bool {
 	was, err := mission.DecodeRun(id, held)
 	if err != nil {
@@ -575,7 +576,12 @@ func earlierRun(id string, held, stored []byte) bool {
 		if len(a.Missions) > 0 || a.Name != b.Name || a.After != b.After {
 			continue
 		}
-		if len(b.Missions) > 0 {
+		if a.Pipeline != "" {
+			// no_items is written once and not withdrawn.
+			if a.Pipeline == b.Pipeline && earlierItems(a.Items, b.Items) && (!a.NoItems || b.NoItems) {
+				was.Stages[i].Items, was.Stages[i].NoItems = b.Items, b.NoItems
+			}
+		} else if len(b.Missions) > 0 {
 			was.Stages[i] = b
 		} else {
 			// next has reserved an ID and not yet recorded the mission.
@@ -583,6 +589,29 @@ func earlierRun(id string, held, stored []byte) bool {
 		}
 	}
 	return reflect.DeepEqual(was, now)
+}
+
+// earlierItems reports whether held is the items of stored as they were: each
+// is still there, in order, and none has gone back to not started.
+func earlierItems(held, stored []mission.RunItem) bool {
+	if len(held) > len(stored) {
+		return false
+	}
+	for i, was := range held {
+		now := stored[i]
+		if was.Started && !now.Started {
+			return false
+		}
+		// next corrects an item that has not started when it is given again.
+		if !was.Started {
+			was.Vars, was.Context = now.Vars, now.Context
+		}
+		was.Started = now.Started
+		if !reflect.DeepEqual(was, now) {
+			return false
+		}
+	}
+	return true
 }
 
 // notCarried names, for each run of the selected missions, those of its

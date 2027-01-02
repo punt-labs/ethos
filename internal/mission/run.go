@@ -80,6 +80,12 @@ type RunStage struct {
 	// Creating is the mission ID next has reserved for the stage and not yet
 	// recorded.
 	Creating string `yaml:"creating,omitempty" json:"creating,omitempty" redact:"keep"`
+	// Pipeline is the template the stage starts child runs of, in place of a
+	// mission; Items holds one entry for each.
+	Pipeline string    `yaml:"pipeline,omitempty" json:"pipeline,omitempty" redact:"keep"`
+	Items    []RunItem `yaml:"items,omitempty" json:"items,omitempty"`
+	// NoItems records an empty list of items: nothing was chosen.
+	NoItems bool `yaml:"no_items,omitempty" json:"no_items,omitempty"`
 }
 
 // StagePlan is the contract of a stage that has no mission yet, with the
@@ -123,6 +129,9 @@ type RunInput struct {
 	Parent string // the run this one is part of; empty for none
 	// Context is what ExpandPipeline appended to every contract.
 	Context string
+	// Resumable: the caller finishes a start that stops part way, so the error
+	// does not say to abandon what was stored.
+	Resumable bool
 }
 
 // RunStatus is a run record with the state derived from its missions.
@@ -158,6 +167,10 @@ type StageStatus struct {
 	// commit's subject names. Each is absent when neither says.
 	PullRequest int    `json:"pull_request,omitempty"`
 	MergeCommit string `json:"merge_commit,omitempty"`
+	// Pipeline is the template a stage starts runs of; Children are those runs.
+	Pipeline string        `json:"pipeline,omitempty"`
+	Children []ChildStatus `json:"children,omitempty"`
+	NoItems  bool          `json:"no_items,omitempty"`
 }
 
 // CheckRun runs the checks StartRun runs on the run record itself: the parent
@@ -179,22 +192,29 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 		return nil, err
 	}
 	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+		if in.Resumable {
+			return nil, err
+		}
 		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
 	// The create path assigns the mission IDs. A stage not created keeps no ID
 	// and waits on a stage, not on a mission.
 	for i, c := range contracts {
-		if r.Stages[i].Plan == nil {
+		if p.Stages[i].InputsFrom == "" {
 			r.Stages[i].Missions = []string{c.MissionID}
 			continue
 		}
 		c.MissionID, c.DependsOn = "", nil
-		if j := stageIndex(p, p.Stages[i].InputsFrom); r.Stages[j].Plan == nil {
+		if j := stageIndex(p, p.Stages[i].InputsFrom); len(r.Stages[j].Missions) > 0 {
 			c.DependsOn = []string{contracts[j].MissionID}
 		}
 	}
 	if err := ms.writeRun(r); err != nil {
-		return nil, ms.stoppedPartWay(r.ID, contracts, fmt.Errorf("writing the run record: %w", err))
+		err = fmt.Errorf("writing the run record: %w", err)
+		if in.Resumable {
+			return nil, err
+		}
+		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
 	return r, nil
 }
@@ -284,7 +304,9 @@ func checkedRun(ms *Store, p *Pipeline, contracts []*Contract, in RunInput, now 
 				return nil, fmt.Errorf("pipeline start: stage %q references unknown upstream stage %q via inputs_from",
 					stage.Name, stage.After)
 			}
-			stage.Plan = planStage(c, in.Context)
+			if stage.Pipeline = p.Stages[i].Pipeline; stage.Pipeline == "" {
+				stage.Plan = planStage(c, in.Context)
+			}
 		}
 		r.Stages[i] = stage
 	}
@@ -477,16 +499,42 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 	if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
 		return nil, fmt.Errorf("decoding run %q: created_at: %w", id, err)
 	}
+	runs := map[string]bool{} // of the items of every stage
 	for i, stage := range r.Stages {
 		if stage.Name == "" {
 			return nil, fmt.Errorf("decoding run %q: stage %d has no name", id, i+1)
 		}
-		if len(stage.Missions) == 0 {
-			if stage.Plan == nil {
-				return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
+		if stage.Pipeline == "" && len(stage.Items) > 0 {
+			return nil, fmt.Errorf("decoding run %q: stage %q has items and no pipeline", id, stage.Name)
+		}
+		if stage.NoItems && (stage.Pipeline == "" || len(stage.Items) > 0) {
+			return nil, fmt.Errorf("decoding run %q: stage %q has no_items and is not an empty pipeline stage", id, stage.Name)
+		}
+		if stage.Pipeline != "" && (len(stage.Missions) > 0 || stage.Plan != nil) {
+			return nil, fmt.Errorf("decoding run %q: stage %q has a pipeline and a mission", id, stage.Name)
+		}
+		tickets := map[string]bool{}
+		for _, item := range stage.Items {
+			switch {
+			case !PipelineIDValid(item.Run):
+				return nil, fmt.Errorf("decoding run %q: stage %q: item run %q is not a run id", id, stage.Name, item.Run)
+			case item.Ticket == "":
+				return nil, fmt.Errorf("decoding run %q: stage %q: the item of run %q has no ticket", id, stage.Name, item.Run)
+			case tickets[item.Ticket]:
+				return nil, fmt.Errorf("decoding run %q: stage %q: two items have ticket %s", id, stage.Name, Printable(item.Ticket))
+			case runs[item.Run]:
+				return nil, fmt.Errorf("decoding run %q: stage %q: two items have run %s", id, stage.Name, item.Run)
 			}
-			if missing := stage.Plan.missing(); missing != "" {
-				return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+			tickets[item.Ticket], runs[item.Run] = true, true
+		}
+		if len(stage.Missions) == 0 {
+			if stage.Pipeline == "" {
+				if stage.Plan == nil {
+					return nil, fmt.Errorf("decoding run %q: stage %q has no mission and no plan", id, stage.Name)
+				}
+				if missing := stage.Plan.missing(); missing != "" {
+					return nil, fmt.Errorf("decoding run %q: stage %q: its plan has no %s", id, stage.Name, missing)
+				}
 			}
 			if !slices.ContainsFunc(r.Stages[:i], func(s RunStage) bool { return s.Name == stage.After }) {
 				return nil, fmt.Errorf("decoding run %q: stage %q waits on %q, which is not an earlier stage",
@@ -777,9 +825,15 @@ func (s *Store) listedMissions() (map[string][]string, error) {
 // derive states r from scan. A stage that needs a damaged file is unknown, and
 // the returned error says which.
 func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
+	return s.deriveUnder(r, scan, nil)
+}
+
+// deriveUnder is derive for a child of the runs in above.
+func (s *Store) deriveUnder(r *Run, scan *missionScan, above []string) (*RunStatus, error) {
 	st := &RunStatus{Run: *r, Stages: make([]StageStatus, len(r.Stages))}
 	var damaged []error
 	var absent []string
+	var ofChildren []string
 	for i, stage := range r.Stages {
 		// A mission next made and did not record is still its stage's.
 		if len(stage.Missions) == 0 && stage.Creating != "" && scan.of(r.ID, stage.Creating) != nil {
@@ -790,6 +844,14 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			out := StageStatus{Name: stage.Name, After: stage.After, State: StageWaiting, Missions: []string{}}
 			if slices.ContainsFunc(st.Stages[:i], func(u StageStatus) bool { return u.Name == stage.After && u.State == RunPassed }) {
 				out.State = StageReady
+			}
+			if out.Pipeline = stage.Pipeline; len(stage.Items) > 0 {
+				children, problems := s.childStatuses(stage, scan, append(slices.Clip(above), r.ID))
+				out.Children, out.State = children, childrenState(children)
+				ofChildren = append(ofChildren, problems...)
+			}
+			if stage.NoItems {
+				out.State, out.NoItems = RunPassed, true
 			}
 			st.Stages[i] = out
 			continue
@@ -821,6 +883,7 @@ func (s *Store) derive(r *Run, scan *missionScan) (*RunStatus, error) {
 			strings.Join(bare, ", "))
 	}
 	st.State = runState(st.Stages)
+	st.Problems = append(st.Problems, ofChildren...)
 	if err := s.addOthers(st, scan); err != nil {
 		damaged = append(damaged, err)
 		st.State = RunUnknown

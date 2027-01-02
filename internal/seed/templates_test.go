@@ -24,7 +24,7 @@ var shippedPipelines = map[string]string{
 	"prototype": "prototype:prototype critique:review decide:decide tracker:tracker",
 	"design":    "design:write critique:review decide:decide revise:write land:git tracker:tracker",
 	"spike":     "question:write investigate:investigate tracker:tracker",
-	"iterate":   "close:investigate propose:write decide:decide split:write tracker:tracker",
+	"iterate":   "close:investigate propose:write decide:decide split:write tracker:tracker deliver:>build",
 	"build":     "open:git implement:implement review:review fix:implement demo:demo pr:git land:git",
 	"diagnose":  "open:git investigate:investigate implement:implement review:review fix:implement demo:demo pr:git land:git",
 	"document":  "open:git write:write review:review fix:write pr:git land:git",
@@ -56,6 +56,7 @@ func TestShippedPipelines(t *testing.T) {
 					Name       string `yaml:"name"`
 					Archetype  string `yaml:"archetype"`
 					InputsFrom string `yaml:"inputs_from"`
+					Pipeline   string `yaml:"pipeline"`
 				} `yaml:"stages"`
 			}
 			require.NoError(t, yaml.Unmarshal(data, &p))
@@ -65,7 +66,11 @@ func TestShippedPipelines(t *testing.T) {
 			assert.NotEmpty(t, p.EndsWith)
 			var got []string
 			for i, s := range p.Stages {
-				got = append(got, s.Name+":"+s.Archetype)
+				kind := s.Archetype
+				if s.Pipeline != "" {
+					kind = ">" + s.Pipeline
+				}
+				got = append(got, s.Name+":"+kind)
 				if i > 0 {
 					assert.Equal(t, p.Stages[i-1].Name, s.InputsFrom, "stage %s inputs_from", s.Name)
 				}
@@ -218,6 +223,31 @@ type shippedStage struct {
 	WriteSet        []string `yaml:"write_set"`
 	Context         string   `yaml:"context"`
 	SuccessCriteria []string `yaml:"success_criteria"`
+	Pipeline        string   `yaml:"pipeline"`
+}
+
+// iterate ends by delivering what it chose, so its tracker stage must leave
+// the items deliver takes: a ticket each, with the variables build takes.
+func TestShippedIterateDelivers(t *testing.T) {
+	data, err := sidecar.Pipelines.ReadFile("pipelines/iterate.yaml")
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `ends_with: "The last iteration closed and every chosen issue delivered"`)
+	stages, order := stagesOf(t, "iterate")
+	assert.Equal(t, "deliver", order[len(order)-1])
+	assert.Equal(t, "build", stages["deliver"].Pipeline)
+	want := []string{"- ticket:", "vars:", "context:"}
+	build, _ := stagesOf(t, "build")
+	variable := regexp.MustCompile(`\{([a-z_]+)\}`)
+	for _, s := range build {
+		texts := strings.Join(append(append([]string{s.Context}, s.WriteSet...), s.SuccessCriteria...), "\n")
+		for _, m := range variable.FindAllStringSubmatch(texts, -1) {
+			want = append(want, m[1]+":")
+		}
+	}
+	require.Greater(t, len(want), 3, "build takes variables")
+	for _, w := range want {
+		assert.Contains(t, stages["tracker"].Context, w)
+	}
 }
 
 // Review findings have an owner who may change the target, both to fix them

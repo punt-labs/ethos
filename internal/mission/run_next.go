@@ -24,6 +24,10 @@ type NextParams struct {
 	Worker, Evaluator *string
 	BudgetMinutes     *int
 	DryRun            bool
+	// Items are for a stage that starts pipelines, one child run each.
+	Items []Item
+	// Children is what starting them needs.
+	Children ChildEnv
 	// ArgPrefix is "--" for the command and empty for the tool.
 	ArgPrefix string
 }
@@ -39,6 +43,7 @@ type NextMission struct {
 type NextResult struct {
 	Run      *Run
 	Missions []NextMission // in run order
+	Children []ChildRun
 	// Message is set when there is no mission to name: the run has passed.
 	Message string
 	// Warnings says what next read differently from how it was given.
@@ -47,12 +52,14 @@ type NextResult struct {
 
 // NextStages creates the mission of every stage of run id that is ready, or of
 // p.Stage alone, from the plan in the run's record. With none ready it returns
-// the open ones. When a stage fails after others were made, the result holds
-// those and the error says why the next one was not.
+// the open ones. When a stage or a child run fails after others were made, the
+// result holds those, with the warnings, and the error says why the next one
+// was not. An item that is recorded and not started is such an error, after
+// everything else is done.
 func NextStages(ms *Store, sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
 	res, err := ms.nextStages(sources, id, p, now)
 	if err != nil {
-		if res == nil || len(res.Missions) == 0 {
+		if res == nil || len(res.Missions)+len(res.Children)+len(res.Warnings) == 0 {
 			res = nil
 		}
 		return res, fmt.Errorf("pipeline next: %w", err)
@@ -85,6 +92,9 @@ func (s *Store) nextStages(sources HashSources, id string, p NextParams, now tim
 	// may run under it.
 	err = s.withRunFileLock("pipeline-next", ".next", id, func() error {
 		res, err = s.nextLocked(sources, id, p, now)
+		if res == nil && len(notes) > 0 {
+			res = &NextResult{Run: r}
+		}
 		if res != nil {
 			res.Warnings = append(res.Warnings, notes...)
 		}
@@ -104,10 +114,31 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	if err != nil {
 		return nil, err
 	}
+	if p.Items != nil {
+		if args := p.given(); len(args) > 0 {
+			i, err := itemsStage(st, p)
+			if err != nil {
+				return nil, err
+			}
+			return nil, fmt.Errorf("stage %q starts pipelines, so it takes no %s",
+				st.Stages[i].Name, strings.Join(args, ", "))
+		}
+		return s.nextItems(sources, st, p, now)
+	}
 	res := &NextResult{Run: &st.Run}
-	var ready, open []int
+	var ready, open, starting, started []int
 	for i, stage := range st.Stages {
 		if p.Stage != "" && stage.Name != p.Stage {
+			continue
+		}
+		if rs := st.Run.Stages[i]; rs.Pipeline != "" {
+			switch {
+			case len(rs.Items) > 0 && (stage.State != RunPassed || p.Stage != "" ||
+				slices.ContainsFunc(rs.Items, func(i RunItem) bool { return !i.Started })):
+				started = append(started, i)
+			case len(rs.Items) == 0 && stage.State == StageReady:
+				starting = append(starting, i)
+			}
 			continue
 		}
 		switch stage.State {
@@ -118,6 +149,9 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 	}
 	args := p.given()
+	if err := refusedByStarter(st, p, args, len(ready)+len(open) == 0); err != nil {
+		return nil, err
+	}
 	if len(args) > 0 {
 		i, ok, err := s.retried(st, unrecorded, p)
 		if err != nil {
@@ -135,6 +169,38 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 		return nil, fmt.Errorf("several stages are ready, and %s is for one of them; name one with %s: %s",
 			strings.Join(args, ", "), argName(p.ArgPrefix, "stage", "stage"), strings.Join(names, ", "))
+	case len(ready) == 0 && len(open) > 0 && len(args) > 0:
+		stage := st.Stages[open[0]]
+		return nil, fmt.Errorf("stage %q already has mission %s, which is open; %s cannot change it",
+			stage.Name, stage.Mission, strings.Join(args, ", "))
+	}
+	// The child runs of a pipeline stage: an earlier call's unfinished ones
+	// are started, and all are named.
+	var stuck []string
+	for _, i := range started {
+		named := len(res.Children)
+		failed, err := s.startChildren(sources, st, i, p, now, res)
+		// A passed stage is visited only to mark a child found on disk.
+		if st.Stages[i].State == RunPassed && p.Stage == "" {
+			res.Children = res.Children[:named]
+		}
+		stuck = append(stuck, failed...)
+		if err != nil {
+			res.Warnings = append(res.Warnings, stuck...)
+			return res, err
+		}
+		if stg := st.Stages[i]; stg.State == RunFailed || stg.State == RunAbandoned || stg.State == RunUnknown {
+			res.Warnings = append(res.Warnings, blockedByChild(stg, ""))
+		}
+	}
+	// With nothing else to name, an item that cannot be started is the answer.
+	if len(stuck) > 0 && len(ready)+len(open) == 0 && len(res.Children) == 0 {
+		return res, errors.New(strings.Join(stuck, "\n"))
+	}
+	if len(ready)+len(open) == 0 && len(starting) > 0 && len(res.Children) == 0 {
+		return res, itemsNeeded(st.Run.Stages[starting[0]], p)
+	}
+	switch {
 	case len(ready) > 0:
 		for _, i := range ready {
 			m, err := s.stageMission(sources, st, i, p, now, res.Missions)
@@ -149,23 +215,56 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	case len(open) > 0:
 		for _, i := range open {
 			stage := st.Stages[i]
-			if len(args) > 0 {
-				return nil, fmt.Errorf("stage %q already has mission %s, which is open; %s cannot change it",
-					stage.Name, stage.Mission, strings.Join(args, ", "))
-			}
 			c, err := s.Load(stage.Mission)
 			if err != nil {
-				return nil, fmt.Errorf("stage %q: %w", stage.Name, err)
+				return res, fmt.Errorf("stage %q: %w", stage.Name, err)
 			}
 			res.Missions = append(res.Missions, NextMission{Stage: stage.Name, Contract: c, Existing: true})
 		}
+	case len(res.Children) > 0:
 	default:
 		if res.Message, err = s.nothingReady(st, p.Stage); err != nil {
-			return nil, err
+			res.Warnings = append(res.Warnings, stuck...)
+			return res, err
 		}
 	}
+	for _, i := range starting {
+		res.Warnings = append(res.Warnings, itemsNeeded(st.Run.Stages[i], p).Error())
+	}
 	res.Warnings = append(res.Warnings, st.Problems...)
-	return res, s.warnOfBlocked(st, p, res)
+	if err := s.warnOfBlocked(st, p, res); err != nil {
+		res.Warnings = append(res.Warnings, stuck...)
+		return res, err
+	}
+	return res, stuckError(stuck)
+}
+
+// stuckError is the failure of a call that left a recorded item unstarted.
+func stuckError(stuck []string) error {
+	if len(stuck) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(stuck, "\n"))
+}
+
+// refusedByStarter refuses the mission arguments args when they are for a
+// stage that starts pipelines: the named one, or, with no mission stage to
+// take them, the one that is ready.
+func refusedByStarter(st *RunStatus, p NextParams, args []string, noMission bool) error {
+	if len(args) == 0 {
+		return nil
+	}
+	for i, rs := range st.Run.Stages {
+		if rs.Pipeline == "" {
+			continue
+		}
+		state := st.Stages[i].State
+		passed := !slices.ContainsFunc(st.Stages, func(s StageStatus) bool { return s.State != RunPassed })
+		if p.Stage == rs.Name || p.Stage == "" && noMission && state != StageWaiting && (state != RunPassed || passed) {
+			return fmt.Errorf("stage %q starts pipelines, so it takes no %s", rs.Name, strings.Join(args, ", "))
+		}
+	}
+	return nil
 }
 
 // adopt records each mission an earlier call of this run created and stopped
@@ -242,7 +341,10 @@ func (s *Store) warnOfBlocked(st *RunStatus, p NextParams, res *NextResult) erro
 		if err != nil {
 			return err
 		}
-		res.Warnings = append(res.Warnings, why)
+		// A pipeline stage's is there already.
+		if !slices.Contains(res.Warnings, why) {
+			res.Warnings = append(res.Warnings, why)
+		}
 	}
 	spawned := slices.ContainsFunc(res.Missions, func(m NextMission) bool { return m.Contract.Worker != m.Contract.Leader })
 	if !p.DryRun && len(res.Missions) > 1 && spawned {
@@ -311,6 +413,10 @@ func (s *Store) waiting(st *RunStatus, stg StageStatus, problems string) error {
 	case StageWaiting:
 		return fmt.Errorf("stage %q waits on stage %q: %w", stg.Name, up.Name, s.waiting(st, up, problems))
 	case StageReady:
+		if up.Pipeline != "" {
+			return fmt.Errorf("stage %q waits on stage %q, which has %s; run pipeline next for it%s",
+				stg.Name, up.Name, toStart(up), problems)
+		}
 		return fmt.Errorf("stage %q waits on stage %q, which has no mission yet; run pipeline next%s",
 			stg.Name, up.Name, problems)
 	}
@@ -321,9 +427,43 @@ func (s *Store) waiting(st *RunStatus, stg StageStatus, problems string) error {
 	return fmt.Errorf("stage %q waits on stage %q, which has not passed: %s", stg.Name, up.Name, why)
 }
 
+// toStart is what a pipeline stage that is ready lacks.
+func toStart(stg StageStatus) string {
+	if len(stg.Children) == 0 {
+		return "no runs yet"
+	}
+	return "runs still to start"
+}
+
+// blockedByChild is blocked for a stage that starts pipelines: it names the
+// first child run in the state of the stage.
+func blockedByChild(stg StageStatus, problems string) string {
+	i := slices.IndexFunc(stg.Children, func(c ChildStatus) bool { return c.State == stg.State })
+	if i < 0 {
+		return fmt.Sprintf("stage %q is %s%s", stg.Name, stg.State, problems)
+	}
+	child, verb := stg.Children[i].Run, "status"
+	switch stg.Children[i].lacks {
+	case childAbsent:
+		return fmt.Sprintf("stage %q is %s: child run %s is not in this copy%s; "+
+			"fetch it, or publish it from the checkout that ran it:\nethos pipeline publish %s",
+			stg.Name, stg.State, child, problems, child)
+	case childUnreadable:
+		return fmt.Sprintf("stage %q is %s: child run %s cannot be read%s", stg.Name, stg.State, child, problems)
+	}
+	if stg.State == RunOpen {
+		verb = "next"
+	}
+	return fmt.Sprintf("stage %q is %s: child run %s%s; see it with:\nethos pipeline %s %s",
+		stg.Name, stg.State, child, problems, verb, child)
+}
+
 // blocked says why stg, which has a mission and has not passed, stands in the
 // way, and what to run.
 func (s *Store) blocked(st *RunStatus, stg StageStatus, problems string) (string, error) {
+	if stg.Pipeline != "" {
+		return blockedByChild(stg, problems), nil
+	}
 	switch stg.State {
 	case RunUnknown:
 		return fmt.Sprintf("stage %q is unknown: mission %s is not in this copy; fetch it%s",
@@ -549,6 +689,11 @@ func (p NextParams) check() error {
 			return fmt.Errorf("%s is empty; give a value or leave it out", argName(p.ArgPrefix, list.arg, list.flag))
 		}
 	}
+	if p.Items != nil {
+		if err := checkItems(p.Items); err != nil {
+			return err
+		}
+	}
 	if p.Context != nil && strings.TrimSpace(*p.Context) == "" {
 		return fmt.Errorf("%s is empty; give a value or leave it out", argName(p.ArgPrefix, "context", "context"))
 	}
@@ -639,8 +784,17 @@ func planned(r *Run, plan StagePlan, upstream string) *Contract {
 		CurrentRound:    1,
 		Context:         joinContext(joinContext(plan.Context, r.Context), plan.Added),
 		Pipeline:        r.ID,
-		DependsOn:       []string{upstream},
+		DependsOn:       dependsOn(upstream),
 	}
+}
+
+// dependsOn is depends_on for upstream, which is empty for a stage that waits
+// on a pipeline stage.
+func dependsOn(upstream string) []string {
+	if upstream == "" {
+		return nil
+	}
+	return []string{upstream}
 }
 
 // overlapNotes names each stage made later whose write set overlaps an open
@@ -650,7 +804,7 @@ func (s *Store) overlapNotes(p *Pipeline, contracts []*Contract) ([]string, erro
 	var notes []string
 	err := s.withAdmissionLock("", func(scanIDs []string) error {
 		for i, c := range contracts {
-			if p.Stages[i].InputsFrom == "" {
+			if p.Stages[i].InputsFrom == "" || p.Stages[i].Pipeline != "" {
 				continue
 			}
 			err := s.checkWriteSetConflicts(c, scanIDs)

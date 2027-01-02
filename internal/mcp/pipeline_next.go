@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/punt-labs/ethos/v4/internal/mission"
+	"gopkg.in/yaml.v3"
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 )
@@ -31,6 +32,11 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 	if err != nil {
 		return refuse(err)
 	}
+	ps, as, binding, err := h.pipelineStores()
+	if err != nil {
+		return refuse(err)
+	}
+	p.Children = mission.ChildEnv{Pipelines: ps, Archetypes: as, Team: binding, Exists: h.store.Exists}
 	res, err := mission.NextStages(h.missionStore, sources, id, p, time.Now())
 	if err != nil {
 		return mcplib.NewToolResultError(h.nextFailure(req, res, p.DryRun, err)), nil
@@ -45,18 +51,32 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 	return jsonResult(plan)
 }
 
-// nextFailure is the text of a failed next: the error, then the missions made
-// before it.
+// nextFailure is the text of a failed next: the error, then the missions and
+// child runs made before it, and the warnings.
 func (h *Handler) nextFailure(req mcplib.CallToolRequest, res *mission.NextResult, dryRun bool, err error) string {
 	if res == nil {
 		return err.Error()
 	}
-	lines := []string{err.Error(), "created before the failure:"}
-	if dryRun {
-		lines[1] = "would be created before the failure:"
+	lines := []string{err.Error()}
+	if len(res.Missions)+len(res.Children) > 0 {
+		heading := "created before the failure:"
+		if dryRun {
+			heading = "would be created before the failure:"
+		}
+		lines = append(lines, heading)
 	}
 	for _, m := range res.Missions {
 		lines = append(lines, fmt.Sprintf("stage %s: %s (worker %s)", m.Stage, m.Contract.MissionID, m.Contract.Worker))
+	}
+	for _, c := range res.Children {
+		line := fmt.Sprintf("stage %s: child run %s", c.Stage, c.Run)
+		if c.Ticket != "" {
+			line += " (" + mission.Printable(c.Ticket) + ")"
+		}
+		lines = append(lines, line)
+	}
+	for _, w := range res.Warnings {
+		lines = append(lines, "warning: "+w)
 	}
 	if !dryRun && len(res.Missions) == 1 {
 		lines = append(lines, h.bindStage(req, res.Missions[0].Contract)...)
@@ -102,6 +122,16 @@ func nextParams(req mcplib.CallToolRequest) (p mission.NextParams, err error) {
 			return p, err
 		}
 		*text.to = &value
+	}
+	if items, given := args["items"]; given {
+		// The list is read by the parser of the command's --items file.
+		data, err := yaml.Marshal(items)
+		if err != nil {
+			return p, fmt.Errorf("items: %w", err)
+		}
+		if p.Items, err = mission.ParseItems(data); err != nil {
+			return p, err
+		}
 	}
 	if _, given := args["budget_minutes"]; given {
 		minutes, err := wholeNumberArg(req, "budget_minutes")
