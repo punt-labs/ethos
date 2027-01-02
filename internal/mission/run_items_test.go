@@ -730,3 +730,53 @@ func TestNextStages_NamesTheChildrenStartedBeforeAFailure(t *testing.T) {
 	require.Len(t, res.Children, 1)
 	assert.Equal(t, "PL-1", res.Children[0].Ticket)
 }
+
+func TestNextStages_WarnsOnceOfABlockedPipelineStage(t *testing.T) {
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": sideTemplate})
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	finish(t, d.s, d.work(t, res, 0), VerdictFail, StatusClosed)
+
+	named, err := d.next(nil)
+	require.NoError(t, err)
+	require.Len(t, named.Missions, 1)
+	assert.Equal(t, 1, strings.Count(strings.Join(named.Warnings, "\n"), `stage "deliver" is failed`))
+}
+
+// status of a child with no record fails, so it is not what to run.
+func TestNextStages_AMissingChildSaysToPublishIt(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	id := res.Children[0].Run
+	require.NoError(t, os.Remove(filepath.Join(d.s.runsDir(), id+".yaml")))
+
+	again, err := d.next(nil)
+	require.NoError(t, err)
+	warnings := strings.Join(again.Warnings, "\n")
+	assert.Contains(t, warnings, "ethos pipeline publish "+id)
+	assert.NotContains(t, warnings, "ethos pipeline status "+id)
+}
+
+// The damaged file belongs to another run, so the parent's other stages go on.
+func TestNextStages_ADamagedChildRecordStopsOnlyItsStage(t *testing.T) {
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": sideTemplate})
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	id := res.Children[0].Run
+	require.NoError(t, os.WriteFile(filepath.Join(d.s.runsDir(), id+".yaml"), []byte("not: [a record"), 0o600))
+
+	st, err := d.s.RunStatus(d.run)
+	require.NoError(t, err)
+	assert.Equal(t, RunUnknown, st.Stages[1].State)
+	assert.Contains(t, strings.Join(st.Problems, "\n"), id)
+	side, err := NextStages(d.s, sourcesFor("e"), d.run, NextParams{Stage: "side", Children: d.env}, time.Now())
+	require.NoError(t, err)
+	require.Len(t, side.Missions, 1)
+
+	named, err := d.next(nil)
+	require.NoError(t, err)
+	warnings := strings.Join(named.Warnings, "\n")
+	assert.Contains(t, warnings, "child run "+id+" cannot be read")
+	assert.NotContains(t, warnings, "ethos pipeline publish "+id)
+}

@@ -2110,6 +2110,9 @@ func formatPipelineShow(w io.Writer, result string) error {
 		if arch, _ := s["archetype"].(string); arch != "" {
 			fmt.Fprintf(&ctx, " (%s)", arch)
 		}
+		if starts, _ := s["pipeline"].(string); starts != "" {
+			fmt.Fprintf(&ctx, " (starts pipeline %s, one run for each item)", starts)
+		}
 		for _, f := range []struct{ key, label, side string }{
 			{"description", "", ""}, {"worker", "worker: ", ""},
 			{"worker_role", "worker_role: ", "worker"}, {"evaluator", "evaluator: ", ""},

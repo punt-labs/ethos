@@ -314,7 +314,10 @@ func (s *Store) warnOfBlocked(st *RunStatus, p NextParams, res *NextResult) erro
 		if err != nil {
 			return err
 		}
-		res.Warnings = append(res.Warnings, why)
+		// A pipeline stage's is there already.
+		if !slices.Contains(res.Warnings, why) {
+			res.Warnings = append(res.Warnings, why)
+		}
 	}
 	spawned := slices.ContainsFunc(res.Missions, func(m NextMission) bool { return m.Contract.Worker != m.Contract.Leader })
 	if !p.DryRun && len(res.Missions) > 1 && spawned {
@@ -413,6 +416,14 @@ func blockedByChild(stg StageStatus, problems string) string {
 		return fmt.Sprintf("stage %q is %s%s", stg.Name, stg.State, problems)
 	}
 	child, verb := stg.Children[i].Run, "status"
+	switch stg.Children[i].lacks {
+	case childAbsent:
+		return fmt.Sprintf("stage %q is %s: child run %s is not in this copy%s; "+
+			"fetch it, or publish it from the checkout that ran it:\nethos pipeline publish %s",
+			stg.Name, stg.State, child, problems, child)
+	case childUnreadable:
+		return fmt.Sprintf("stage %q is %s: child run %s cannot be read%s", stg.Name, stg.State, child, problems)
+	}
 	if stg.State == RunOpen {
 		verb = "next"
 	}

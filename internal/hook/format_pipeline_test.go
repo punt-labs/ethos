@@ -353,3 +353,9 @@ func TestFormatPipelineStatus_NothingChosen(t *testing.T) {
 		{"name":"deliver","state":"passed","mission":"","pipeline":"build","no_items":true}]}`)
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "(nothing chosen)")
 }
+
+func TestFormatPipelineShow_APipelineStage(t *testing.T) {
+	r := formatted(t, "pipeline", "show", `{"name":"iterate","stages":[
+		{"name":"deliver","inputs_from":"tracker","pipeline":"build"}]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "1. deliver (starts pipeline build, one run for each item)")
+}

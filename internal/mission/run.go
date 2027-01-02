@@ -836,10 +836,7 @@ func (s *Store) deriveUnder(r *Run, scan *missionScan, above []string) (*RunStat
 				out.State = StageReady
 			}
 			if out.Pipeline = stage.Pipeline; len(stage.Items) > 0 {
-				children, problems, err := s.childStatuses(stage, scan, append(slices.Clip(above), r.ID))
-				if err != nil {
-					damaged = append(damaged, fmt.Errorf("stage %q: %w", stage.Name, err))
-				}
+				children, problems := s.childStatuses(stage, scan, append(slices.Clip(above), r.ID))
 				out.Children, out.State = children, childrenState(children)
 				ofChildren = append(ofChildren, problems...)
 			}

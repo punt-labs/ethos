@@ -669,37 +669,50 @@ type ChildStatus struct {
 	State  string `json:"state"`
 	// Stage is the first stage of the child that has not passed.
 	Stage string `json:"stage,omitempty"`
+	// lacks says why there is no record to read: childAbsent or
+	// childUnreadable, or empty when there is one.
+	lacks string
 }
 
+const (
+	childAbsent     = "absent"
+	childUnreadable = "unreadable"
+)
+
 // childStatuses derives the child run of each item of stage. path is the runs
-// that led to it. A child that is not here is unknown, unless an earlier call
-// has still to start it.
+// that led to it. A child that is not here, or cannot be read, is unknown and
+// named in problems, unless an earlier call has still to start it. Its files
+// are another run's, so they do not stop this one.
 func (s *Store) childStatuses(stage RunStage, scan *missionScan, path []string) (
-	out []ChildStatus, problems []string, damaged error,
+	out []ChildStatus, problems []string,
 ) {
-	var errs []error
 	for _, item := range stage.Items {
 		child := ChildStatus{Ticket: item.Ticket, Run: item.Run, State: RunUnknown}
+		unreadable := func(err error) {
+			child.lacks = childUnreadable
+			problems = append(problems, fmt.Sprintf("child run %s cannot be read: %v", item.Run, err))
+		}
 		recorded, err := s.hasRunRecord(item.Run)
 		switch {
 		case err != nil:
-			errs = append(errs, err)
+			unreadable(err)
 		case !recorded && !item.Started:
 			child.State = StageReady
 		case !recorded:
+			child.lacks = childAbsent
 			problems = append(problems, fmt.Sprintf(
 				"child run %s is not in this copy; it may not be published or fetched yet", item.Run))
 		case slices.Contains(path, item.Run):
-			errs = append(errs, fmt.Errorf("run %q: it is a child of itself", item.Run))
+			unreadable(errors.New("it is a child of itself"))
 		default:
 			r, err := s.LoadRun(item.Run)
 			if err != nil {
-				errs = append(errs, err)
+				unreadable(err)
 				break
 			}
 			st, err := s.deriveUnder(r, scan, path)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("child run %s: %w", item.Run, err))
+				problems = append(problems, fmt.Sprintf("child run %s: %v", item.Run, err))
 			}
 			child.State = st.State
 			if i := slices.IndexFunc(st.Stages, func(s StageStatus) bool { return s.State != RunPassed }); i >= 0 {
@@ -711,7 +724,7 @@ func (s *Store) childStatuses(stage RunStage, scan *missionScan, path []string) 
 		}
 		out = append(out, child)
 	}
-	return out, problems, errors.Join(errs...)
+	return out, problems
 }
 
 // childrenState is the state of a stage with these children: passed when
