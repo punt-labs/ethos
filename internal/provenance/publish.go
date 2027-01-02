@@ -577,8 +577,9 @@ func earlierRun(id string, held, stored []byte) bool {
 			continue
 		}
 		if a.Pipeline != "" {
-			if a.Pipeline == b.Pipeline && earlierItems(a.Items, b.Items) {
-				was.Stages[i].Items = b.Items
+			// no_items is written once and not withdrawn.
+			if a.Pipeline == b.Pipeline && earlierItems(a.Items, b.Items) && (!a.NoItems || b.NoItems) {
+				was.Stages[i].Items, was.Stages[i].NoItems = b.Items, b.NoItems
 			}
 		} else if len(b.Missions) > 0 {
 			was.Stages[i] = b

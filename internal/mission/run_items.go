@@ -23,8 +23,9 @@ type Item struct {
 }
 
 // ParseItems reads the items of next: a YAML list, which JSON is too. An
-// unknown field, an empty list and two items for one piece of work are
-// refused.
+// unknown field, input with no list in it and two items for one piece of work
+// are refused. An empty list, [], is returned empty and not nil: it says that
+// nothing was chosen.
 func ParseItems(data []byte) ([]Item, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -39,8 +40,8 @@ func ParseItems(data []byte) ([]Item, error) {
 }
 
 func checkItems(items []Item) error {
-	if len(items) == 0 {
-		return errors.New("items: there are no items; give at least one")
+	if items == nil {
+		return errors.New("items: there are no items; give at least one, or [] when nothing was chosen")
 	}
 	seen := map[string]int{}
 	for i, item := range items {
@@ -126,6 +127,9 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 ) error {
 	stage := st.Run.Stages[i]
 	fail := func(err error) error { return fmt.Errorf("stage %q: %w", stage.Name, err) }
+	if p.Items != nil && len(p.Items) == 0 {
+		return s.chooseNothing(st, i, p.DryRun, res)
+	}
 	if p.Children.Pipelines == nil {
 		return fail(errors.New("it starts pipelines, and no template store was given"))
 	}
@@ -208,6 +212,24 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 	for _, item := range asked {
 		res.Children = append(res.Children, childRun(stage.Name, item))
 	}
+	return nil
+}
+
+// chooseNothing records that nothing was chosen for stage i of st, which
+// passes it with no child run.
+func (s *Store) chooseNothing(st *RunStatus, i int, dryRun bool, res *NextResult) error {
+	stage := st.Run.Stages[i]
+	if len(stage.Items) > 0 {
+		return fmt.Errorf("stage %q: it has items, so it takes no empty list", stage.Name)
+	}
+	if dryRun {
+		res.Message = fmt.Sprintf("stage %q would pass: nothing was chosen, so it would start no run", stage.Name)
+		return nil
+	}
+	if err := s.updateStage(st.ID, i, func(rs *RunStage) { rs.NoItems = true }); err != nil {
+		return fmt.Errorf("stage %q: recording that nothing was chosen: %w", stage.Name, err)
+	}
+	res.Message = fmt.Sprintf("stage %q has passed: nothing was chosen, so it starts no run", stage.Name)
 	return nil
 }
 

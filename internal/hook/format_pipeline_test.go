@@ -347,3 +347,9 @@ func TestFormatPipeline_ChildRuns(t *testing.T) {
 		assert.Contains(t, status.HookSpecificOutput.AdditionalContext, want)
 	}
 }
+
+func TestFormatPipelineStatus_NothingChosen(t *testing.T) {
+	r := formatted(t, "pipeline", "status", `{"run":"run-1","state":"passed","stages":[
+		{"name":"deliver","state":"passed","mission":"","pipeline":"build","no_items":true}]}`)
+	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "(nothing chosen)")
+}

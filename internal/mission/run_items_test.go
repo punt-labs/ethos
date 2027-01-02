@@ -180,7 +180,7 @@ func TestParseItems(t *testing.T) {
 
 	for name, tc := range map[string]struct{ data, want string }{
 		"unknown field":          {"- ticket: PL-1\n  worker: w\n", "field worker not found"},
-		"empty list":             {"[]\n", "no items"},
+		"null":                   {"null\n", "no items"},
 		"empty file":             {"", "no items"},
 		"not a list":             {"ticket: PL-1\n", "cannot unmarshal"},
 		"one ticket twice":       {"- ticket: PL-1\n- ticket: PL-1\n  vars: {dir: x}\n", "items 1 and 2 are the same"},
@@ -210,7 +210,6 @@ func TestNextStages_ItemsAndMissionArguments(t *testing.T) {
 			`stage "deliver" starts pipelines, so it takes no context`},
 		"mission arguments with only a pipeline stage ready": {NextParams{Context: &context},
 			`stage "deliver" starts pipelines, so it takes no context`},
-		"an empty list": {NextParams{Items: []Item{}}, "no items"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := delivering(t)
@@ -513,4 +512,44 @@ func TestNextStages_TheShownItemsFormatIsInBlockForm(t *testing.T) {
 	d := delivering(t)
 	_, err := d.next(nil)
 	require.ErrorContains(t, err, "  vars:\n    dir: <dir>\n")
+}
+
+// An explicit empty list says nothing was chosen. An empty file says nothing.
+func TestNextStages_AnEmptyListPassesAPipelineStage(t *testing.T) {
+	d := delivering(t)
+	items, err := ParseItems([]byte("[]\n"))
+	require.NoError(t, err)
+
+	dry, err := NextStages(d.s, sourcesFor("e"), d.run, NextParams{Items: items, DryRun: true, Children: d.env}, time.Now())
+	require.NoError(t, err)
+	assert.Contains(t, dry.Message, "would pass")
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	assert.False(t, r.Stages[1].NoItems, "a dry run records nothing")
+
+	for range 2 {
+		res, err := d.next(items)
+		require.NoError(t, err)
+		assert.Contains(t, res.Message, `stage "deliver" has passed: nothing was chosen`)
+	}
+	r, err = d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	assert.True(t, r.Stages[1].NoItems)
+	st, err := d.s.RunStatus(d.run)
+	require.NoError(t, err)
+	assert.Equal(t, RunPassed, st.Stages[1].State)
+	assert.True(t, st.Stages[1].NoItems)
+	assert.Equal(t, RunPassed, st.State)
+	assert.Empty(t, d.children(t))
+
+	_, err = d.next([]Item{item("PL-1", "one")})
+	assert.ErrorContains(t, err, "has passed, so it takes no new item")
+}
+
+func TestNextStages_AStageWithItemsTakesNoEmptyList(t *testing.T) {
+	d := delivering(t)
+	_, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	_, err = d.next([]Item{})
+	assert.ErrorContains(t, err, `stage "deliver": it has items, so it takes no empty list`)
 }

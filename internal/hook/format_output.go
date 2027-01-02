@@ -2302,6 +2302,9 @@ func formatPipelineNext(w io.Writer, result string) error {
 
 // missionCell is the mission column of a stage's status row.
 func missionCell(text func(string) string) string {
+	if text("no_items") != "-" {
+		return "(nothing chosen)"
+	}
 	if t := text("pipeline"); t != "-" && text("has_children") != "-" {
 		return "(runs of " + t + ")"
 	}
@@ -2357,6 +2360,9 @@ func formatPipelineStatus(w io.Writer, result string) error {
 		}
 		text := func(key string) string {
 			if key == "has_children" && len(children) > 0 {
+				return "yes"
+			}
+			if none, _ := s[key].(bool); none {
 				return "yes"
 			}
 			if v, _ := s[key].(string); v != "" {

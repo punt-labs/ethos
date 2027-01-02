@@ -635,6 +635,8 @@ func runPipelineStatus(id string) error {
 		switch {
 		case len(s.Children) > 0:
 			id = "(runs of " + s.Pipeline + ")"
+		case s.NoItems:
+			id = "(nothing chosen)"
 		case s.After != "":
 			id = "(after " + s.After + ")"
 		}

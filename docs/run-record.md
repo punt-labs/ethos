@@ -43,7 +43,7 @@ run's own.
 | `parent_run` | The `--parent` value. It must name a run that has a record |
 | `vars` | The `--var` values that a stage takes. `start` names each of the others |
 | `context` | The `--context` value, added to each later mission |
-| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded. A stage that starts pipelines holds `pipeline` and `items` instead |
+| `stages` | One entry per stage: its name, the stage it waits on (`after`), and its mission or the `plan` for one. `creating` holds an ID `next` has reserved and not yet recorded. A stage that starts pipelines holds `pipeline` and `items`, or `no_items`, instead |
 
 Ethos redacts the record as it does other records: a credential or a home
 path in a variable is not written. A record that lacks `pipeline`,
@@ -96,8 +96,11 @@ Such a stage has no mission. `next` takes its work as items:
 ```
 
 `ethos pipeline next <run> --items <file>` reads that list; the MCP tool takes
-it as `items`. An unknown field, an empty list and two items for one ticket are
-refused. An item needs a ticket or vars: it is known by its ticket, or by its
+it as `items`. An unknown field, a blank or missing file and two items for one
+ticket are refused.
+
+An empty list, `[]`, says that nothing was chosen. The record holds `no_items`
+and the stage passes with no child run. A stage that has items refuses it. An item needs a ticket or vars: it is known by its ticket, or by its
 vars when it has none. A variable the child template does not take is refused;
 inside `{}` a comma ends a value, so quote a value that holds one. The mission arguments are refused for this stage, and
 `items` for a mission stage.

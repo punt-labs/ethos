@@ -40,7 +40,7 @@ func TestPipelineTool_NextItems(t *testing.T) {
 		want  string
 	}{
 		"unknown field": {[]any{map[string]any{"ticket": "PL-1", "worker": "x"}}, "field worker not found"},
-		"empty":         {[]any{}, "there are no items"},
+		"null":          {nil, "there are no items"},
 		"not a list":    {"PL-1", "cannot unmarshal"},
 	} {
 		text, isErr = call(nextArgs(map[string]any{"items": tc.items}))
@@ -61,4 +61,13 @@ func TestPipelineTool_NextItems(t *testing.T) {
 	r, err := h.missionStore.LoadRun(got.Children[0].Run)
 	require.NoError(t, err)
 	assert.Equal(t, "run-1", r.ParentRun)
+
+	// An empty list records that nothing was chosen.
+	text, isErr = call(map[string]any{"method": "start", "name": "item-parent", "leader": "claude", "id": "run-2"})
+	require.False(t, isErr, text)
+	require.NoError(t, json.Unmarshal([]byte(text), &started))
+	passMission(t, h, started.Missions[0].ID)
+	text, isErr = call(map[string]any{"method": "next", "id": "run-2", "items": []any{}})
+	require.False(t, isErr, text)
+	assert.Contains(t, text, "nothing was chosen")
 }

@@ -56,6 +56,8 @@ leader: claude
 		want         bool
 	}{
 		"items given":        {"", items, true},
+		"nothing chosen":     {"", "    no_items: true\n", true},
+		"a choice withdrawn": {"    no_items: true\n", items, false},
 		"a child started":    {items, "    items:\n" + item("c-1", "PL-1", "        started: true\n"), true},
 		"another item added": {items, items + item("c-2", "PL-2", ""), true},
 		"an item changed":    {items, "    items:\n" + item("c-1", "PL-9", ""), false},

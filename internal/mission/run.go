@@ -84,6 +84,8 @@ type RunStage struct {
 	// mission; Items holds one entry for each.
 	Pipeline string    `yaml:"pipeline,omitempty" json:"pipeline,omitempty" redact:"keep"`
 	Items    []RunItem `yaml:"items,omitempty" json:"items,omitempty"`
+	// NoItems records an empty list of items: nothing was chosen.
+	NoItems bool `yaml:"no_items,omitempty" json:"no_items,omitempty"`
 }
 
 // StagePlan is the contract of a stage that has no mission yet, with the
@@ -165,6 +167,7 @@ type StageStatus struct {
 	// Pipeline is the template a stage starts runs of; Children are those runs.
 	Pipeline string        `json:"pipeline,omitempty"`
 	Children []ChildStatus `json:"children,omitempty"`
+	NoItems  bool          `json:"no_items,omitempty"`
 }
 
 // CheckRun runs the checks StartRun runs on the run record itself: the parent
@@ -492,6 +495,9 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 		}
 		if stage.Pipeline == "" && len(stage.Items) > 0 {
 			return nil, fmt.Errorf("decoding run %q: stage %q has items and no pipeline", id, stage.Name)
+		}
+		if stage.NoItems && (stage.Pipeline == "" || len(stage.Items) > 0) {
+			return nil, fmt.Errorf("decoding run %q: stage %q has no_items and is not an empty pipeline stage", id, stage.Name)
 		}
 		if stage.Pipeline != "" && (len(stage.Missions) > 0 || stage.Plan != nil) {
 			return nil, fmt.Errorf("decoding run %q: stage %q has a pipeline and a mission", id, stage.Name)
@@ -826,6 +832,9 @@ func (s *Store) deriveUnder(r *Run, scan *missionScan, above []string) (*RunStat
 				}
 				out.Children, out.State = children, childrenState(children)
 				ofChildren = append(ofChildren, problems...)
+			}
+			if stage.NoItems {
+				out.State, out.NoItems = RunPassed, true
 			}
 			st.Stages[i] = out
 			continue
