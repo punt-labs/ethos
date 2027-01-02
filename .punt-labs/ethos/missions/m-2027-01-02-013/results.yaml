@@ -1,0 +1,71 @@
+results:
+    - mission: m-2027-01-02-013
+      round: 1
+      created_at: "2027-01-02T07:23:13Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 6
+          removed: 2
+        - path: CHANGELOG.md
+          added: 4
+          removed: 3
+        - path: cmd/ethos/pipeline_next.go
+          added: 4
+          removed: 1
+        - path: cmd/ethos/pipeline_next_items_test.go
+          added: 26
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 5
+          removed: 1
+        - path: docs/mission-pipelines.md
+          added: 10
+          removed: 1
+        - path: docs/run-record.md
+          added: 5
+          removed: 0
+        - path: internal/enable/guide/CLAUDE.md
+          added: 6
+          removed: 2
+        - path: internal/mcp/pipeline_items_test.go
+          added: 28
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 1
+          removed: 1
+        - path: internal/mission/run_items.go
+          added: 29
+          removed: 11
+        - path: internal/mission/run_items_test.go
+          added: 28
+          removed: 3
+        - path: internal/mission/run_next.go
+          added: 2
+          removed: 2
+        - path: internal/plugincommand/pipeline_items_test.go
+          added: 26
+          removed: 0
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 3
+          removed: 3
+        - path: internal/seed/templates_test.go
+          added: 36
+          removed: 4
+        - path: plugin/commands/pipeline-dev.md
+          added: 2
+          removed: 2
+        - path: plugin/commands/pipeline.md
+          added: 2
+          removed: 2
+      evidence:
+        - name: new stage-refusal tests (mission, CLI, MCP), tracker text test and slash command test failed before the fix
+          status: pass
+        - name: vars equality test failed with an added key, passed after removing it
+          status: pass
+        - name: 'go test ./... on commit e5178e74: all packages ok'
+          status: pass
+      prose: |
+        All six review findings are fixed at e5178e74. make check was not run, as the task said no make.

@@ -198,7 +198,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		return res, errors.New(strings.Join(stuck, "\n"))
 	}
 	if len(ready)+len(open) == 0 && len(starting) > 0 && len(res.Children) == 0 {
-		return res, itemsNeeded(st.Run.Stages[starting[0]], p)
+		return res, itemsNeeded(st.Run, st.Run.Stages[starting[0]], p)
 	}
 	switch {
 	case len(ready) > 0:
@@ -229,7 +229,7 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 	}
 	for _, i := range starting {
-		res.Warnings = append(res.Warnings, itemsNeeded(st.Run.Stages[i], p).Error())
+		res.Warnings = append(res.Warnings, itemsNeeded(st.Run, st.Run.Stages[i], p).Error())
 	}
 	res.Warnings = append(res.Warnings, st.Problems...)
 	if err := s.warnOfBlocked(st, p, res); err != nil {

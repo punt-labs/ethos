@@ -420,7 +420,8 @@ func (s *Store) asRecorded(item RunItem) (RunItem, error) {
 }
 
 // itemsStage is the stage of st that the items of p are for: the named one,
-// else the only stage that starts pipelines and can take them.
+// else the run's only stage that starts pipelines. With several, the stage
+// must be named: a list meant for one could pass another for good.
 func itemsStage(st *RunStatus, p NextParams) (int, error) {
 	var all, can []int
 	for i, rs := range st.Run.Stages {
@@ -440,15 +441,20 @@ func itemsStage(st *RunStatus, p NextParams) (int, error) {
 		}
 	}
 	switch {
+	case p.Stage == "" && len(all) > 1:
+		// With none able to take items, name them all.
+		names := make([]string, 0, len(all))
+		what := "can take items now"
+		if len(can) == 0 {
+			can, what = all, "none can take new items now"
+		}
+		for _, i := range can {
+			names = append(names, st.Stages[i].Name)
+		}
+		return 0, fmt.Errorf("several stages start pipelines; name one with %s; %s: %s",
+			argName(p.ArgPrefix, "stage", "stage"), what, strings.Join(names, ", "))
 	case len(can) == 1:
 		return can[0], nil
-	case len(can) > 1:
-		names := make([]string, len(can))
-		for n, i := range can {
-			names[n] = st.Stages[i].Name
-		}
-		return 0, fmt.Errorf("several stages start pipelines; name one with %s: %s",
-			argName(p.ArgPrefix, "stage", "stage"), strings.Join(names, ", "))
 	case len(all) > 0:
 		return all[0], nil
 	}
@@ -457,8 +463,9 @@ func itemsStage(st *RunStatus, p NextParams) (int, error) {
 }
 
 // itemsNeeded is the refusal of a stage that starts pipelines and has no
-// items: which template it starts and what to give.
-func itemsNeeded(stage RunStage, p NextParams) error {
+// items: which template it starts and what to give. It names the stage to
+// give when run has several that start pipelines.
+func itemsNeeded(run Run, stage RunStage, p NextParams) error {
 	vars := []string{"<name>"}
 	if p.Children.Pipelines != nil {
 		child, err := p.Children.Pipelines.Load(stage.Pipeline)
@@ -472,9 +479,20 @@ func itemsNeeded(stage RunStage, p NextParams) error {
 	for _, name := range vars {
 		fmt.Fprintf(&block, "    %s: <%s>\n", name, name)
 	}
+	starters := 0
+	for _, rs := range run.Stages {
+		if rs.Pipeline != "" {
+			starters++
+		}
+	}
 	how := "give them as items, a list"
-	if p.ArgPrefix == "--" {
+	switch {
+	case p.ArgPrefix == "--" && starters > 1:
+		how = "give them with --stage " + stage.Name + " --items <file>, a YAML list"
+	case p.ArgPrefix == "--":
 		how = "give them with --items <file>, a YAML list"
+	case starters > 1:
+		how = "give them with stage " + stage.Name + ", as items, a list"
 	}
 	return fmt.Errorf("stage %q starts runs of pipeline %q, one for each item; %s:\n"+
 		"- ticket: <ticket>\n  vars:\n%s  context: <optional>", stage.Name, stage.Pipeline, how, block.String())

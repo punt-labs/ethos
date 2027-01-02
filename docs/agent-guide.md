@@ -1408,11 +1408,18 @@ every stage).
 
 ```bash
 ethos pipeline next <run>             # Create the mission of the ready stage
-ethos pipeline next <run> --items <file>  # Start a child run per item
+ethos pipeline next <run> --stage <name> --items <file>  # A child run per item
 ethos pipeline status <run>           # State of the run and of each stage
 ethos pipeline list --runs            # Every run with a record
 ethos pipeline start build ... --parent <run>
 ```
+
+A run with several stages that start pipelines takes `--items` only with
+`--stage`. Each stage has its own list in the result of the mission that chose
+the work. For `deliver` of `iterate`, give `[]` only when that result says its
+list is empty. Its `accept` list is a forecast: after `deliver` passes, check
+the tracker and give the stories as they stand then, adding or removing from the
+list; give `[]` only when that check finds none.
 
 `start` prints the run ID. [Run records](run-record.md) describes the record,
 the states and what `status` reports when this copy lacks a mission. A stage
@@ -1432,7 +1439,7 @@ stage with no child run.
 | `diagnose` | 8 | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | 6 | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `groom` | 4 | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
-| `iterate` | 6 | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
+| `iterate` | 7 | One iteration is ending and the next must be chosen | The last iteration closed, every chosen issue delivered and each finished story accepted or reopened |
 | `monitor` | 5 | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held |
 | `prototype` | 4 | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `release` | 5 | Merged work is ready to publish as a version | A published release and its issues closed |

@@ -497,6 +497,59 @@ func TestNextStages_AStageAfterAPipelineStage(t *testing.T) {
 	assert.Empty(t, made.Missions[0].Contract.DependsOn)
 }
 
+// A pipeline stage may follow a pipeline stage. It takes no items until every
+// child of the one before has passed, and the run passes only after it.
+func TestNextStages_APipelineStageAfterAPipelineStage(t *testing.T) {
+	then := parentTemplate + "  - name: accept\n    inputs_from: deliver\n    pipeline: child\n"
+	for name, tc := range map[string]struct{ stories []Item }{
+		"items":        {[]Item{item("PL-9", "story")}},
+		"nothing made": {[]Item{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := startDelivery(t, map[string]string{"child": childTemplate, "parent": then})
+			accept := func(items []Item) (*NextResult, error) {
+				return NextStages(d.s, sourcesFor("e"), d.run,
+					NextParams{Stage: "accept", Items: items, Children: d.env}, time.Now())
+			}
+			_, err := accept(tc.stories)
+			require.ErrorContains(t, err, `stage "accept" waits on stage "deliver", which has no runs yet`)
+
+			res, err := NextStages(d.s, sourcesFor("e"), d.run, NextParams{Stage: "deliver",
+				Items: []Item{item("PL-1", "one"), item("PL-2", "two")}, Children: d.env}, time.Now())
+			require.NoError(t, err)
+			finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
+			_, err = accept(tc.stories)
+			require.ErrorContains(t, err, `stage "accept" waits on stage "deliver"`)
+
+			finish(t, d.s, d.work(t, res, 1), VerdictPass, StatusClosed)
+			_, err = d.next(nil)
+			require.ErrorContains(t, err, `stage "accept" starts runs of pipeline "child"`)
+			st, err := d.s.RunStatus(d.run)
+			require.NoError(t, err)
+			assert.Equal(t, StageReady, st.Stages[2].State)
+			assert.NotEqual(t, RunPassed, st.State)
+
+			// Passed or not, the other stage keeps the name in demand.
+			_, err = d.next(tc.stories)
+			require.ErrorContains(t, err, "name one with stage")
+			made, err := accept(tc.stories)
+			require.NoError(t, err)
+			require.Len(t, made.Children, len(tc.stories))
+			if len(tc.stories) > 0 {
+				assert.Equal(t, "accept", made.Children[0].Stage)
+				st, err = d.s.RunStatus(d.run)
+				require.NoError(t, err)
+				assert.Equal(t, RunOpen, st.State)
+				finish(t, d.s, d.work(t, made, 0), VerdictPass, StatusClosed)
+			}
+			st, err = d.s.RunStatus(d.run)
+			require.NoError(t, err)
+			assert.Equal(t, RunPassed, st.Stages[2].State)
+			assert.Equal(t, RunPassed, st.State)
+		})
+	}
+}
+
 // Inside {} YAML reads the text after a comma as another variable.
 func TestNextStages_RefusesAVariableTheChildDoesNotTake(t *testing.T) {
 	d := delivering(t)
@@ -1051,6 +1104,28 @@ func TestNextStages_RecordsNoItemWithoutTheChildTemplate(t *testing.T) {
 			require.ErrorContains(t, err, `"child"`)
 			r, err := d.s.LoadRun(d.run)
 			require.NoError(t, err)
+			assert.Empty(t, r.Stages[1].Items)
+		})
+	}
+}
+
+// A list given without a stage could be meant for either of two pipeline
+// stages, and an empty one would pass the wrong stage for good.
+func TestNextStages_ItemsNeedAStageWhenSeveralStartPipelines(t *testing.T) {
+	then := parentTemplate + "  - name: accept\n    inputs_from: deliver\n    pipeline: child\n"
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": then})
+
+	_, err := d.next(nil)
+	require.ErrorContains(t, err, `stage "deliver" starts runs of pipeline "child"`)
+	assert.ErrorContains(t, err, "with stage deliver")
+
+	for name, items := range map[string][]Item{"empty": {}, "items": {item("PL-1", "one")}} {
+		t.Run(name, func(t *testing.T) {
+			_, err := d.next(items)
+			require.ErrorContains(t, err, "name one with stage; can take items now: deliver")
+			r, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			assert.False(t, r.Stages[1].NoItems)
 			assert.Empty(t, r.Stages[1].Items)
 		})
 	}

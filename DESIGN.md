@@ -15031,7 +15031,8 @@ the contract before its inputs exist.
 **Decision**: A template stage has either `archetype` or `pipeline: <name>`.
 `pipeline next` takes a list of items for a pipeline stage and starts one child
 run of the named template for each, linked by `parent_run`. The stage's state
-is derived from the child runs. `iterate` ends in such a stage, `deliver`.
+is derived from the child runs. `iterate` ends in two such stages: `deliver`,
+then `accept` for the stories the iteration finished.
 
 **Reasoning**: An iteration chooses several issues, and each needs a whole
 `build` run with its own branch and pull request. A mission cannot stand for

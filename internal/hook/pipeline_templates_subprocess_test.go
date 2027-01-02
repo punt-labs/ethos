@@ -39,7 +39,7 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 		{"prototype", "prototype critique decide tracker"},
 		{"design", "design critique decide revise land tracker"},
 		{"spike", "question investigate tracker"},
-		{"iterate", "close propose decide split tracker deliver"},
+		{"iterate", "close propose decide split tracker deliver accept"},
 		{"build", "open implement review fix demo pr land"},
 		{"diagnose", "open investigate implement review fix demo pr land"},
 		{"document", "open write review fix pr land"},

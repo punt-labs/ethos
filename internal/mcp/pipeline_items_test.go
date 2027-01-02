@@ -7,13 +7,17 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mark3labs/mcp-go/client"
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestPipelineTool_NextItems(t *testing.T) {
+// itemFixture is pipelineFixture with the templates item-parent, which plans
+// and then starts item-child for each item. more is appended to its stages.
+func itemFixture(t *testing.T, more string) (*Handler, *client.Client) {
+	t.Helper()
 	h, c := pipelineFixture(t)
 	dir := filepath.Join(os.Getenv("HOME"), ".punt-labs", "ethos", "pipelines")
 	for name, body := range map[string]string{
@@ -21,10 +25,15 @@ func TestPipelineTool_NextItems(t *testing.T) {
 			"    evaluator: djb\n    write_set: [\"{dir}/\"]\n    success_criteria: [done]\n",
 		"item-parent": "name: item-parent\nstages:\n  - name: plan\n    archetype: implement\n    worker: bwk\n" +
 			"    evaluator: djb\n    write_set: [plan.md]\n    success_criteria: [listed]\n" +
-			"  - name: deliver\n    inputs_from: plan\n    pipeline: item-child\n",
+			"  - name: deliver\n    inputs_from: plan\n    pipeline: item-child\n" + more,
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600))
 	}
+	return h, c
+}
+
+func TestPipelineTool_NextItems(t *testing.T) {
+	h, c := itemFixture(t, "")
 	call := func(args map[string]any) (string, bool) { return callVia(t, c, "pipeline", args) }
 	text, isErr := call(map[string]any{"method": "start", "name": "item-parent", "leader": "claude", "id": "run-1"})
 	require.False(t, isErr, text)
@@ -115,4 +124,21 @@ func TestPipelineTool_StartSaysWhatChildRunsDoNotTake(t *testing.T) {
 		"leader": "claude", "budget_minutes": 5, "dry_run": true})
 	require.False(t, isErr, text)
 	assert.Contains(t, text, "its child runs of item-child do not take the budget given here")
+}
+
+func TestPipelineTool_NextItemsNeedAStageWhenSeveralStartPipelines(t *testing.T) {
+	h, c := itemFixture(t, "  - name: accept\n    inputs_from: deliver\n    pipeline: item-child\n")
+	call := func(args map[string]any) (string, bool) { return callVia(t, c, "pipeline", args) }
+	text, isErr := call(map[string]any{"method": "start", "name": "item-parent", "leader": "claude", "id": "run-1"})
+	require.False(t, isErr, text)
+	var started mission.PipelinePlan
+	require.NoError(t, json.Unmarshal([]byte(text), &started))
+	passMission(t, h, started.Missions[0].ID)
+
+	text, isErr = call(map[string]any{"method": "next", "id": "run-1", "items": []any{}})
+	require.True(t, isErr, text)
+	assert.Contains(t, text, "name one with stage; can take items now: deliver")
+
+	text, isErr = call(map[string]any{"method": "next", "id": "run-1", "stage": "deliver", "items": []any{}})
+	require.False(t, isErr, text)
 }

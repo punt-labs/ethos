@@ -191,3 +191,29 @@ func TestPipelineStart_SaysWhatChildRunsDoNotTake(t *testing.T) {
 		resetPipelineFlags(t)
 	}
 }
+
+func TestPipelineNext_ItemsNeedAStageWhenSeveralStartPipelines(t *testing.T) {
+	home := pipelineInProcessEnv(t)
+	seedPipelineYAML(t, home, "item-child", itemChildPipeline)
+	seedPipelineYAML(t, home, "item-parent", itemParentPipeline+
+		"  - name: accept\n    inputs_from: deliver\n    pipeline: item-child\n")
+	_, stderr, err := execRun(t, "pipeline", "start", "item-parent", "--id", "d-1",
+		"--leader", "claude", "--worker", "bwk", "--evaluator", "djb")
+	require.NoError(t, err, stderr)
+	plan := stageMissions(t, "d-1")["plan"]
+	submitResult(t, plan)
+	closePasses(t, plan)
+	items := filepath.Join(t.TempDir(), "items.yaml")
+	require.NoError(t, os.WriteFile(items, []byte("[]\n"), 0o600))
+
+	_, _, err = execRun(t, "pipeline", "next", "d-1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--stage deliver --items <file>")
+
+	_, _, err = execRun(t, "pipeline", "next", "d-1", "--items", items)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "name one with --stage; can take items now: deliver")
+
+	_, stderr, err = execRun(t, "pipeline", "next", "d-1", "--stage", "deliver", "--items", items)
+	require.NoError(t, err, stderr)
+}

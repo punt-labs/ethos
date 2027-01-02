@@ -82,11 +82,14 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
    The seeded templates are straight chains, so
    stages run one after another; parallel work comes from separate units.
 
-A stage may start pipelines instead of a mission (`deliver` in `iterate`). It
-takes no mission arguments: call `pipeline` next with `items` (or `ethos
-pipeline next <run> --items <file>`), a list of `ticket`, `vars` and optional
+A stage may start pipelines instead of a mission (`deliver` and `accept` in
+`iterate`). It takes no mission arguments: call `pipeline` next with `stage` and
+`items` (or `ethos pipeline next <run> --stage <name> --items <file>`), a list of `ticket`, `vars` and optional
 `context`. Every item needs a ticket. Each item starts a child run; work it with `next` and its run ID.
-An empty list, `[]`, says nothing was chosen and passes the stage.
+An empty list, `[]`, says nothing was chosen and passes the stage. For `accept`,
+after `deliver` passes, check the tracker and give the stories as they stand
+then, adding or removing from the `tracker` result's list; give `[]` only when
+that check finds none.
 `status` of the parent shows where each child is.
 
 Use Steps 1–4 below for one-step work, and `ethos mission claim` only for

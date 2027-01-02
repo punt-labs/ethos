@@ -112,7 +112,7 @@ Pick the template whose situation fits yours:
 | `prototype` | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `design` | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
 | `spike` | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
-| `iterate` | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
+| `iterate` | One iteration is ending and the next must be chosen | The last iteration closed, every chosen issue delivered and each finished story accepted or reopened |
 | `build` | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
 | `diagnose` | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
@@ -223,19 +223,22 @@ is ready. `--dry-run` shows the mission without creating it.
 Run `next` again to see the open mission and bind it again. When nothing is
 ready, `next` names the blocking stage and the command that moves it on.
 
-A stage may start pipelines instead of a mission, as `deliver` of `iterate`
-does. Give `next` a YAML file of items, each with a `ticket`, the child
+A stage may start pipelines instead of a mission, as `deliver` and `accept` of
+`iterate` do. Give `next` a YAML file of items, each with a `ticket`, the child
 template's `vars` and an optional `context`. Every item needs a ticket, which
 it is known by:
 
 ```bash
-ethos pipeline next <run> --items items.yaml
+ethos pipeline next <run> --stage deliver --items items.yaml
 ethos pipeline next <child-run>
 ```
 
 Each item starts one child run. `status <run>` shows where each one is, and
 the stage passes when all of them have. When nothing was chosen, give `[]`:
-the stage passes with no child run.
+the stage passes with no child run. For `accept` of `iterate`, after `deliver`
+passes, check the tracker and give the stories as they stand then, adding or
+removing from the `tracker` result's list; give `[]` only when that check finds
+none.
 
 Closing the `open`, `pr` or `land` stage with a pass checks git:
 
