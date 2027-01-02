@@ -179,7 +179,8 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 	if len(call.added)+len(call.pending) > 0 {
 		child, err = p.Children.Pipelines.Load(stage.Pipeline)
 		switch {
-		case err != nil && len(call.given) > 0:
+		// A new item has no run ID without the template, so it cannot be recorded.
+		case err != nil && len(call.added)+len(call.given) > 0:
 			return fail(err)
 		case err != nil:
 			for _, item := range call.pending {

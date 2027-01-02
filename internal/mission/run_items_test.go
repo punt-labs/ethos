@@ -1038,3 +1038,20 @@ func TestNextStages_KeepsTheSplitNoteOfARefusedCall(t *testing.T) {
 	require.ErrorContains(t, err, "takes no write_set")
 	assert.Contains(t, warningsOf(got), "split into 2 entries")
 }
+
+// A new item needs the child template to reserve its run ID: without one it is
+// not recorded, and the record stays readable.
+func TestNextStages_RecordsNoItemWithoutTheChildTemplate(t *testing.T) {
+	for name, dry := range map[string]bool{"start": false, "dry run": true} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			d.env.Pipelines = templates(t, map[string]string{"parent": parentTemplate})
+			_, err := NextStages(d.s, sourcesFor("e"), d.run,
+				NextParams{Items: []Item{item("PL-1", "one")}, DryRun: dry, Children: d.env}, time.Now())
+			require.ErrorContains(t, err, `"child"`)
+			r, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			assert.Empty(t, r.Stages[1].Items)
+		})
+	}
+}
