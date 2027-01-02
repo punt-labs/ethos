@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -144,8 +145,13 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 		return fail(fmt.Errorf("it has passed, so it takes no new item: %s", itemName(call.added[0])))
 	}
 	notStarted := func(item RunItem, why string) string {
-		return fmt.Sprintf("stage %q: %s (run %s) is not started: %s; remove the cause, "+
-			"or give the item again to replace its vars and context", stage.Name, itemName(item), item.Run, why)
+		remedy := "remove the cause"
+		// A begun child keeps what it was started with.
+		if begun, err := s.childBegun(item.Run); err == nil && !begun {
+			remedy += ", or give the item again to replace its vars and context"
+		}
+		return fmt.Sprintf("stage %q: %s (run %s) is not started: %s; %s",
+			stage.Name, itemName(item), item.Run, why, remedy)
 	}
 	var child *Pipeline
 	var starts []childStart
@@ -255,7 +261,8 @@ type itemCall struct {
 
 // itemsOfCall sorts items into those the record of stage has and new ones. A
 // recorded item given again takes the vars and context given, if no part of
-// its child run is stored.
+// its child run is stored; else a note says they were not applied. A ticket
+// alone changes nothing.
 func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
 	call := &itemCall{corrected: map[string]RunItem{}, given: map[string]bool{}, fresh: map[string]bool{}}
 	known := map[string]RunItem{}
@@ -279,16 +286,22 @@ func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
 			call.asked, call.added = append(call.asked, item), append(call.added, item)
 			continue
 		}
-		if !had.Started {
-			begun, err := s.childBegun(had.Run)
-			if err != nil {
+		begun := had.Started
+		if !begun {
+			if begun, err = s.childBegun(had.Run); err != nil {
 				return nil, err
 			}
-			if !begun && (!maps.Equal(had.Vars, item.Vars) || had.Context != item.Context) {
-				had.Vars, had.Context = item.Vars, item.Context
-				known[had.Ticket], call.corrected[had.Run] = had, had
-			}
 			call.given[had.Run] = true
+		}
+		changes := (len(item.Vars) > 0 || item.Context != "") &&
+			(!maps.Equal(had.Vars, item.Vars) || had.Context != item.Context)
+		switch {
+		case changes && begun:
+			call.notes = append(call.notes, fmt.Sprintf("%s (run %s): the vars and context given were not applied: "+
+				"part of its run is stored", itemName(had), had.Run))
+		case changes:
+			had.Vars, had.Context = item.Vars, item.Context
+			known[had.Ticket], call.corrected[had.Run] = had, had
 		}
 		call.asked = append(call.asked, had)
 	}
@@ -345,8 +358,8 @@ func (s *Store) childBegun(run string) (bool, error) {
 	if err != nil || recorded {
 		return recorded, err
 	}
-	missions, err := s.missionsOf(run)
-	return len(missions) > 0, err
+	missions, unreadable, err := s.missionsOf(run)
+	return len(missions)+len(unreadable) > 0, err
 }
 
 // chooseNothing records that nothing was chosen for stage i of st, which
@@ -518,8 +531,11 @@ func (s *Store) checkChild(sources HashSources, parent *Run, child *Pipeline, it
 	p NextParams, now time.Time,
 ) (childStart, error) {
 	recorded, err := s.hasRunRecord(item.Run)
-	if err != nil || recorded {
-		return childStart{item: item, recorded: recorded}, err
+	if err != nil {
+		return childStart{}, err
+	}
+	if recorded {
+		return childStart{item: item, recorded: true}, s.checkRecorded(parent, child, item.Run)
 	}
 	context := joinContext(parent.Context, item.Context)
 	contracts, err := ExpandPipeline(child, PipelineParams{
@@ -541,13 +557,64 @@ func (s *Store) checkChild(sources HashSources, parent *Run, child *Pipeline, it
 	}
 	// A call stopped before the child's record left missions, which the start
 	// checks would refuse as another run's.
-	if out.stored, err = s.missionsOf(item.Run); err != nil {
+	var unreadable []string
+	if out.stored, unreadable, err = s.missionsOf(item.Run); err != nil {
+		return childStart{}, err
+	}
+	if _, err = stageMatches(child, contracts, out.stored, unreadable); err != nil {
 		return childStart{}, err
 	}
 	if len(out.stored) == 0 {
 		err = CheckPipelineMissions(s, sources, child, contracts, now)
 	}
 	return out, err
+}
+
+// checkRecorded refuses the record of run unless it is a child of parent from
+// the template child.
+func (s *Store) checkRecorded(parent *Run, child *Pipeline, run string) error {
+	r, err := s.LoadRun(run)
+	if err != nil {
+		return err
+	}
+	if r.ParentRun != parent.ID || r.Pipeline != child.Name {
+		return fmt.Errorf("run %s has a record with parent_run %q and pipeline %q, "+
+			"not a child of run %s from pipeline %q", run, r.ParentRun, r.Pipeline, parent.ID, child.Name)
+	}
+	return nil
+}
+
+// stageMatches takes the stored missions of a child with no record as those of
+// its first stages, and returns them by stage index. It refuses a mission that
+// is no stage's: a second one for the stage would leave it open beside the run.
+// An abandoned mission is not taken as a stage's.
+func stageMatches(child *Pipeline, contracts, stored []*Contract, unreadable []string) (map[int]string, error) {
+	left := slices.Clone(stored)
+	left = slices.DeleteFunc(left, func(m *Contract) bool { return m.Status == StatusAbandoned })
+	out := map[int]string{}
+	for i, contract := range contracts {
+		if child.Stages[i].InputsFrom != "" {
+			continue
+		}
+		if n := slices.IndexFunc(left, func(m *Contract) bool {
+			return m.Type == contract.Type && m.Worker == contract.Worker &&
+				m.Evaluator.Handle == contract.Evaluator.Handle && slices.Equal(m.WriteSet, contract.WriteSet)
+		}); n >= 0 {
+			out[i] = left[n].MissionID
+			left = slices.Delete(left, n, n+1)
+		}
+	}
+	var extra []string
+	for _, m := range left {
+		extra = append(extra, "mission "+m.MissionID+" matches no stage")
+	}
+	for _, id := range unreadable {
+		extra = append(extra, "mission "+id+" cannot be read")
+	}
+	if len(extra) > 0 {
+		return nil, fmt.Errorf("its run has %s; abandon or repair before it is resumed", strings.Join(extra, ", "))
+	}
+	return out, nil
 }
 
 func (s *Store) hasRunRecord(id string) (bool, error) {
@@ -561,19 +628,41 @@ func (s *Store) hasRunRecord(id string) (bool, error) {
 	return true, nil
 }
 
-// missionsOf returns the stored missions of run.
-func (s *Store) missionsOf(run string) ([]*Contract, error) {
+// missionsOf returns the stored missions of run, and the IDs of those that
+// name it and cannot be read in full.
+func (s *Store) missionsOf(run string) (out []*Contract, unreadable []string, err error) {
 	scan, err := s.scanMissions()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []*Contract
 	for _, id := range scan.ids {
 		if c := scan.contracts[id]; c.Pipeline == run {
 			out = append(out, c)
 		}
 	}
-	return out, nil
+	for _, id := range scan.unread {
+		if s.namesRun(id, run) {
+			unreadable = append(unreadable, id)
+		}
+	}
+	return out, unreadable, nil
+}
+
+// namesRun reports whether the contract of mission id names run, reading that
+// one field: the rest of the file may be what cannot be read.
+func (s *Store) namesRun(id, run string) bool {
+	path, err := s.contractPath(id)
+	if err != nil || rejectSymlink(path) != nil {
+		return false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var claim struct {
+		Pipeline string `yaml:"pipeline"`
+	}
+	return yaml.Unmarshal(data, &claim) == nil && claim.Pipeline == run
 }
 
 // overlapsEarlier refuses c when a mission it starts with claims files that
@@ -627,24 +716,22 @@ func (s *Store) startChild(sources HashSources, parent string, i int, child *Pip
 }
 
 // finishRun creates the first missions of a child that a stopped start did not
-// reach, and writes its record. An abandoned mission is not taken as a
-// stage's.
+// reach, and writes its record.
 func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, now time.Time) (*Run, error) {
 	r, err := checkedRun(s, child, c.contracts, c.in, now)
 	if err != nil {
 		return nil, err
 	}
-	left := slices.Clone(c.stored)
+	stored, err := stageMatches(child, c.contracts, c.stored, nil)
+	if err != nil {
+		return nil, err
+	}
 	for i, contract := range c.contracts {
 		if child.Stages[i].InputsFrom != "" {
 			continue
 		}
-		if n := slices.IndexFunc(left, func(m *Contract) bool {
-			return m.Status != StatusAbandoned && m.Type == contract.Type && m.Worker == contract.Worker &&
-				m.Evaluator.Handle == contract.Evaluator.Handle && slices.Equal(m.WriteSet, contract.WriteSet)
-		}); n >= 0 {
-			r.Stages[i].Missions = []string{left[n].MissionID}
-			left = slices.Delete(left, n, n+1)
+		if id, ok := stored[i]; ok {
+			r.Stages[i].Missions = []string{id}
 			continue
 		}
 		run := contract.Pipeline
@@ -752,6 +839,9 @@ func childrenState(children []ChildStatus) string {
 		if slices.ContainsFunc(children, func(c ChildStatus) bool { return c.State == state }) {
 			return state
 		}
+	}
+	if slices.ContainsFunc(children, func(c ChildStatus) bool { return c.State != RunPassed }) {
+		return RunUnknown
 	}
 	return RunPassed
 }

@@ -695,7 +695,7 @@ func TestNextStages_AChildStartThatStopsPartWay(t *testing.T) {
 	r, err := d.s.LoadRun(d.run)
 	require.NoError(t, err)
 	id := r.Stages[1].Items[0].Run
-	stored, err := d.s.missionsOf(id)
+	stored, _, err := d.s.missionsOf(id)
 	require.NoError(t, err)
 	require.Len(t, stored, 1)
 	d.s = d.s.WithRepoRoot(t.TempDir()) // abandon needs a repository
@@ -822,4 +822,149 @@ func TestDecodeRun_RefusesItemsThatCannotBeToldApart(t *testing.T) {
 		_, err := DecodeRun("r-1", []byte(head+tc.items))
 		assert.ErrorContains(t, err, tc.want, name)
 	}
+}
+
+// twoFirstTemplate is a child with two first stages, so a start can stop with
+// one mission stored.
+const twoFirstTemplate = childTemplate + `  - name: also
+    archetype: implement
+    worker: w
+    evaluator: e
+    budget: {rounds: 1}
+    write_set: ["{dir}-also/"]
+    success_criteria: ["done"]
+`
+
+// stoppedChild records an item for one and stops its child start after the
+// first mission, with another mission still claiming the second's files.
+func stoppedChild(t *testing.T) (delivery, string) {
+	t.Helper()
+	d := startDelivery(t, map[string]string{"child": twoFirstTemplate, "parent": parentTemplate})
+	pipelineCheckedHook = func() { d.claim(t, "m-2099-01-01-001", "one-also/") }
+	t.Cleanup(func() { pipelineCheckedHook = func() {} })
+	_, err := d.next([]Item{item("PL-1", "one")})
+	require.Error(t, err)
+	pipelineCheckedHook = func() {}
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	return d, r.Stages[1].Items[0].Run
+}
+
+func TestNextStages_DoesNotOfferToCorrectABegunItem(t *testing.T) {
+	d, _ := stoppedChild(t)
+	_, err := d.next(nil)
+	require.ErrorContains(t, err, "item PL-1")
+	assert.NotContains(t, err.Error(), "give the item again")
+}
+
+func TestNextStages_SaysWhatWasNotApplied(t *testing.T) {
+	d := delivering(t)
+	first, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	id := first.Children[0].Run
+
+	res, err := d.next([]Item{item("PL-1", "two")})
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(res.Warnings, "\n"),
+		"item PL-1 (run "+id+"): the vars and context given were not applied")
+
+	quiet, err := d.next([]Item{{Ticket: "PL-1"}})
+	require.NoError(t, err)
+	assert.Empty(t, quiet.Warnings)
+}
+
+// A ticket alone changes nothing on an item that has not started either.
+func TestNextStages_ATicketAloneKeepsTheRecordedVars(t *testing.T) {
+	d := stuck(t, "one")
+	_, err := d.next([]Item{{Ticket: "PL-1"}})
+	require.ErrorContains(t, err, "write_set conflict")
+}
+
+func TestChildrenState_AnUnknownStateIsNotAPass(t *testing.T) {
+	passed := ChildStatus{State: RunPassed}
+	assert.Equal(t, RunPassed, childrenState([]ChildStatus{passed}))
+	for _, state := range []string{StageWaiting, "", "new"} {
+		assert.Equal(t, RunUnknown, childrenState([]ChildStatus{passed, {State: state}}), state)
+	}
+}
+
+// The template changed between the stop and the retry, so the stored mission
+// is no stage's: a second one would leave it open beside the run.
+func TestNextStages_RefusesToResumeAroundAStoredMission(t *testing.T) {
+	d, id := stoppedChild(t)
+	d.env.Pipelines = templates(t, map[string]string{
+		"child": strings.Replace(twoFirstTemplate, `["{dir}/"]`, `["{dir}/new/"]`, 1), "parent": parentTemplate,
+	})
+	stored, _, err := d.s.missionsOf(id)
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	before, err := d.s.List()
+	require.NoError(t, err)
+
+	_, err = d.next(nil)
+	require.ErrorContains(t, err, stored[0].MissionID+" matches no stage")
+	after, err := d.s.List()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+}
+
+// recordedChild starts one child and takes back the parent's mark on it.
+func recordedChild(t *testing.T) (delivery, *NextResult) {
+	t.Helper()
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	require.NoError(t, d.s.updateStage(d.run, 1, func(rs *RunStage) { rs.Items[0].Started = false }))
+	return d, res
+}
+
+func TestNextStages_RefusesAChildRecordOfAnotherRun(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(*Run)
+		want   string
+	}{
+		"another parent":   {func(r *Run) { r.ParentRun = "other" }, `parent_run "other"`},
+		"another template": {func(r *Run) { r.Pipeline = "elsewhere" }, `pipeline "elsewhere"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, res := recordedChild(t)
+			r, err := d.s.LoadRun(res.Children[0].Run)
+			require.NoError(t, err)
+			tc.change(r)
+			require.NoError(t, d.s.writeRun(r))
+
+			_, err = d.next(nil)
+			require.ErrorContains(t, err, tc.want)
+			assert.ErrorContains(t, err, d.run)
+			parent, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			assert.False(t, parent.Stages[1].Items[0].Started)
+		})
+	}
+}
+
+func TestNextStages_MarksAChildFoundOnAPassedStage(t *testing.T) {
+	d, res := recordedChild(t)
+	finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
+	done, err := d.next(nil)
+	require.NoError(t, err)
+	assert.Contains(t, done.Message, "has passed")
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	assert.True(t, r.Stages[1].Items[0].Started)
+}
+
+func TestNextStages_RefusesToResumeAroundAnUnreadableMission(t *testing.T) {
+	d, id := stoppedChild(t)
+	stored, _, err := d.s.missionsOf(id)
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	path, err := d.s.contractPath(stored[0].MissionID)
+	require.NoError(t, err)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, append(data, "bogus: 1\n"...), 0o600))
+
+	_, err = d.next(nil)
+	require.ErrorContains(t, err, stored[0].MissionID+" cannot be read")
 }

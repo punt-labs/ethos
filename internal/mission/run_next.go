@@ -128,7 +128,8 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 		}
 		if rs := st.Run.Stages[i]; rs.Pipeline != "" {
 			switch {
-			case len(rs.Items) > 0 && (stage.State != RunPassed || p.Stage != ""):
+			case len(rs.Items) > 0 && (stage.State != RunPassed || p.Stage != "" ||
+				slices.ContainsFunc(rs.Items, func(i RunItem) bool { return !i.Started })):
 				started = append(started, i)
 			case len(rs.Items) == 0 && stage.State == StageReady:
 				starting = append(starting, i)
@@ -150,7 +151,12 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	// are started, and all are named.
 	var stuck []string
 	for _, i := range started {
+		named := len(res.Children)
 		failed, err := s.startChildren(sources, st, i, p, now, res)
+		// A passed stage is visited only to mark a child found on disk.
+		if st.Stages[i].State == RunPassed && p.Stage == "" {
+			res.Children = res.Children[:named]
+		}
 		stuck = append(stuck, failed...)
 		if err != nil {
 			return res, err

@@ -118,7 +118,14 @@ again names its run. New items add runs until the stage has passed.
 A recorded item can stop passing the checks before its child starts. `next`
 reports it as a warning and goes on with the other items and stages; with
 nothing else to name, it fails. To correct the item, give it again: an item
-with no part of its child run stored takes the new `vars` and `context`.
+with no part of its child run stored takes the new `vars` and `context`. Once a
+part is stored, they are not applied and `next` says so. A ticket alone changes
+nothing.
+
+`next` does not resume a child run around a stored mission that matches none of
+its first stages, or that cannot be read: abandon or repair it first. A record
+at an item's run ID must name this run as `parent_run` and the stage's
+template.
 
 The stage has `passed` when every item's child run passed. Else it is `open`
 while a child is open, `ready` while a child is still to start, then `failed`,
