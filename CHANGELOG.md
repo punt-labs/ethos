@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `monitor` pipeline template for after a release or deployment: it checks
+  the publish results, watches the named signals for a period, asks a person
+  to rule healthy, hold or roll back, carries that out and records it. It takes
+  `feature`, `period` and `signals`. (PL-2757)
 - A pipeline stage may say `pipeline: <name>` instead of `archetype`. `ethos
   pipeline next <run> --items <file>` (MCP `items`) then starts one child run
   per item, and `status` shows each child. An empty list records that nothing

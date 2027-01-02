@@ -779,9 +779,9 @@ can be overridden per-bundle. `product-management.md` and
 ### Pipeline Templates
 
 Foundation does not ship its own pipelines. The global seed
-deploys twelve templates (`conceive`, `groom`, `shape`, `prototype`,
-`design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`
-and `release`) to
+deploys thirteen templates (`conceive`, `groom`, `shape`, `prototype`,
+`design`, `spike`, `iterate`, `build`, `diagnose`, `document`, `accept`,
+`release` and `monitor`) to
 `~/.punt-labs/ethos/pipelines/`. These are language-agnostic and
 work with any team structure.
 

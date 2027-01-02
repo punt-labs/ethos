@@ -1341,7 +1341,7 @@ Each stage becomes a mission with dependency ordering.
 ### Listing and Showing
 
 ```bash
-ethos pipeline list                   # All 12 templates
+ethos pipeline list                   # All 13 templates
 ethos pipeline list --json
 ethos pipeline pick                   # Situation-to-template table
 ethos pipeline show diagnose          # Stages, archetypes, defaults
@@ -1433,6 +1433,7 @@ stage with no child run.
 | `document` | 6 | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `groom` | 4 | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
 | `iterate` | 6 | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
+| `monitor` | 5 | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed and the release rolled back or held |
 | `prototype` | 4 | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `release` | 5 | Merged work is ready to publish as a version | A published release and its issues closed |
 | `shape` | 3 | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | An issue with a story, criteria and an estimate |

@@ -123,7 +123,7 @@ way:
 
 A role that no member holds stops the start before any mission is created. So
 does one identity as both worker and evaluator of a stage. A worker and
-evaluator who share a role are refused. All twelve built-in
+evaluator who share a role are refused. All thirteen built-in
 templates name roles; the stages the leader acts in name `coo` as worker.
 
 ### Template Variables
@@ -161,6 +161,7 @@ Pick the template whose `when` line fits the situation.
 | document | open, write, review, fix, pr, land (6) | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | accept | evidence, decide, tracker (3) | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
 | release | scope, notes, decide, release, tracker (5) | Merged work is ready to publish as a version | A published release and its issues closed |
+| monitor | checks, watch, decide, act, tracker (5) | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed and the release rolled back or held |
 
 ## How Stages Connect
 

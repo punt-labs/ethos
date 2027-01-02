@@ -97,7 +97,7 @@ flowchart LR
 
 ## Pipelines
 
-Each pipeline states what it ends in, such as a verified merge or a published release. Ethos has twelve; these are four, and the [User Guide](docs/user-guide.md#start-work-from-a-pipeline) lists them all:
+Each pipeline states what it ends in, such as a verified merge or a published release. Ethos has thirteen; these are four, and the [User Guide](docs/user-guide.md#start-work-from-a-pipeline) lists them all:
 
 | Pipeline | When to use it | What it ends in |
 |----------|----------------|-----------------|
