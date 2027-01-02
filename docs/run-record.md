@@ -96,14 +96,16 @@ Such a stage has no mission. `next` takes its work as items:
 ```
 
 `ethos pipeline next <run> --items <file>` reads that list; the MCP tool takes
-it as `items`. An unknown field, a blank or missing file and two items for one
-ticket are refused.
+it as `items`. Every item needs a ticket, which it is known by. An unknown
+field, a blank or missing file, an item without a ticket and two items with one
+ticket are refused, as are two tickets that redaction makes one. `next` says
+which part of an item redaction rewrote. A variable the child template does not
+take is refused; inside `{}` a comma ends a value, so quote a value that holds
+one. The mission arguments are refused for this stage, and `items` for a
+mission stage.
 
 An empty list, `[]`, says that nothing was chosen. The record holds `no_items`
-and the stage passes with no child run. A stage that has items refuses it. An item needs a ticket or vars: it is known by its ticket, or by its
-vars when it has none. A variable the child template does not take is refused;
-inside `{}` a comma ends a value, so quote a value that holds one. The mission arguments are refused for this stage, and
-`items` for a mission stage.
+and the stage passes with no child run. A stage that has items refuses it.
 
 Each item starts one child run of the stage's template, with the parent's
 leader, the parent's shared context before the item's, and `parent_run` set.

@@ -499,6 +499,7 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 	if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
 		return nil, fmt.Errorf("decoding run %q: created_at: %w", id, err)
 	}
+	runs := map[string]bool{} // of the items of every stage
 	for i, stage := range r.Stages {
 		if stage.Name == "" {
 			return nil, fmt.Errorf("decoding run %q: stage %d has no name", id, i+1)
@@ -512,10 +513,19 @@ func DecodeRun(id string, data []byte) (*Run, error) {
 		if stage.Pipeline != "" && (len(stage.Missions) > 0 || stage.Plan != nil) {
 			return nil, fmt.Errorf("decoding run %q: stage %q has a pipeline and a mission", id, stage.Name)
 		}
+		tickets := map[string]bool{}
 		for _, item := range stage.Items {
-			if !PipelineIDValid(item.Run) {
+			switch {
+			case !PipelineIDValid(item.Run):
 				return nil, fmt.Errorf("decoding run %q: stage %q: item run %q is not a run id", id, stage.Name, item.Run)
+			case item.Ticket == "":
+				return nil, fmt.Errorf("decoding run %q: stage %q: the item of run %q has no ticket", id, stage.Name, item.Run)
+			case tickets[item.Ticket]:
+				return nil, fmt.Errorf("decoding run %q: stage %q: two items have ticket %s", id, stage.Name, Printable(item.Ticket))
+			case runs[item.Run]:
+				return nil, fmt.Errorf("decoding run %q: stage %q: two items have run %s", id, stage.Name, item.Run)
 			}
+			tickets[item.Ticket], runs[item.Run] = true, true
 		}
 		if len(stage.Missions) == 0 {
 			if stage.Pipeline == "" {

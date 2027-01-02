@@ -23,8 +23,8 @@ type Item struct {
 }
 
 // ParseItems reads the items of next: a YAML list, which JSON is too. An
-// unknown field, input with no list in it and two items for one piece of work
-// are refused. An empty list, [], is returned empty and not nil: it says that
+// unknown field, input with no list in it, an item without a ticket and two
+// items with one ticket are refused. An empty list, [], is returned empty and not nil: it says that
 // nothing was chosen.
 func ParseItems(data []byte) ([]Item, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -45,31 +45,24 @@ func checkItems(items []Item) error {
 	}
 	seen := map[string]int{}
 	for i, item := range items {
-		if item.Ticket == "" && len(item.Vars) == 0 {
-			return fmt.Errorf("items: item %d has no ticket and no vars, so it cannot be told from another", i+1)
+		if item.Ticket == "" {
+			vars := ""
+			if len(item.Vars) > 0 {
+				vars = " (" + Printable(varsText(item.Vars)) + ")"
+			}
+			return fmt.Errorf("items: item %d%s has no ticket; every item is known by its ticket", i+1, vars)
 		}
-		key := itemKey(item.Ticket, item.Vars)
-		if first, ok := seen[key]; ok {
-			return fmt.Errorf("items: items %d and %d are the same: %s",
-				first, i+1, itemName(RunItem{Ticket: item.Ticket, Vars: item.Vars}))
+		if first, ok := seen[item.Ticket]; ok {
+			return fmt.Errorf("items: items %d and %d are the same: item %s", first, i+1, Printable(item.Ticket))
 		}
-		seen[key] = i + 1
+		seen[item.Ticket] = i + 1
 	}
 	return nil
 }
 
-// itemKey is what an item is known by: its ticket, or its variables when it
-// has none.
-func itemKey(ticket string, vars map[string]string) string {
-	if ticket != "" {
-		return "ticket " + ticket
-	}
-	return "vars " + varsKey(vars)
-}
-
 // RunItem is an item on a run record, with the ID reserved for its child run.
 type RunItem struct {
-	Ticket  string            `yaml:"ticket,omitempty" json:"ticket,omitempty" redact:"path"`
+	Ticket  string            `yaml:"ticket" json:"ticket" redact:"path"`
 	Vars    map[string]string `yaml:"vars,omitempty" json:"vars,omitempty"`
 	Context string            `yaml:"context,omitempty" json:"context,omitempty"`
 	Run     string            `yaml:"run" json:"run" redact:"keep"`
@@ -146,6 +139,7 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 	if err != nil {
 		return fail(err)
 	}
+	res.Warnings = append(res.Warnings, call.notes...)
 	if len(call.added) > 0 && st.Stages[i].State == RunPassed {
 		return fail(fmt.Errorf("it has passed, so it takes no new item: %s", itemName(call.added[0])))
 	}
@@ -256,6 +250,7 @@ type itemCall struct {
 	corrected map[string]RunItem
 	given     map[string]bool // runs of the unstarted items the caller gave
 	fresh     map[string]bool // runs reserved by this call
+	notes     []string        // what redaction rewrote
 }
 
 // itemsOfCall sorts items into those the record of stage has and new ones. A
@@ -265,15 +260,21 @@ func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
 	call := &itemCall{corrected: map[string]RunItem{}, given: map[string]bool{}, fresh: map[string]bool{}}
 	known := map[string]RunItem{}
 	for _, item := range stage.Items {
-		known[itemKey(item.Ticket, item.Vars)] = item
+		known[item.Ticket] = item
 	}
-	for _, given := range items {
+	seen := map[string]int{}
+	for n, given := range items {
 		item, err := s.asRecorded(RunItem{Ticket: given.Ticket, Vars: given.Vars, Context: given.Context})
 		if err != nil {
 			return nil, err
 		}
-		key := itemKey(item.Ticket, item.Vars)
-		had, ok := known[key]
+		// Redaction can make two tickets one, so compare what is stored.
+		if first, ok := seen[item.Ticket]; ok {
+			return nil, fmt.Errorf("items %d and %d are the same once redacted: %s", first, n+1, itemName(item))
+		}
+		seen[item.Ticket] = n + 1
+		call.notes = append(call.notes, rewritten(given, item)...)
+		had, ok := known[item.Ticket]
 		if !ok {
 			call.asked, call.added = append(call.asked, item), append(call.added, item)
 			continue
@@ -285,7 +286,7 @@ func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
 			}
 			if !begun && (!maps.Equal(had.Vars, item.Vars) || had.Context != item.Context) {
 				had.Vars, had.Context = item.Vars, item.Context
-				known[key], call.corrected[had.Run] = had, had
+				known[had.Ticket], call.corrected[had.Run] = had, had
 			}
 			call.given[had.Run] = true
 		}
@@ -296,10 +297,29 @@ func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
 	}
 	for _, item := range stage.Items {
 		if !item.Started {
-			call.pending = append(call.pending, known[itemKey(item.Ticket, item.Vars)])
+			call.pending = append(call.pending, known[item.Ticket])
 		}
 	}
 	return call, nil
+}
+
+// rewritten says which parts of given the record holds redacted.
+func rewritten(given Item, stored RunItem) []string {
+	var parts []string
+	if given.Ticket != stored.Ticket {
+		parts = append(parts, "ticket")
+	}
+	if !maps.Equal(given.Vars, stored.Vars) {
+		parts = append(parts, "vars")
+	}
+	if given.Context != stored.Context {
+		parts = append(parts, "context")
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s: redaction rewrote its %s; the run holds the redacted value",
+		itemName(stored), strings.Join(parts, " and "))}
 }
 
 // reserve gives each new item the ID of its child run.
@@ -311,7 +331,7 @@ func (c *itemCall) reserve(child *Pipeline, now time.Time) error {
 		}
 		c.added[n].Run, c.given[id], c.fresh[id] = id, true, true
 		for a := range c.asked {
-			if c.asked[a].Run == "" && itemKey(c.asked[a].Ticket, c.asked[a].Vars) == itemKey(c.added[n].Ticket, c.added[n].Vars) {
+			if c.asked[a].Ticket == c.added[n].Ticket {
 				c.asked[a].Run = id
 			}
 		}
@@ -640,8 +660,8 @@ func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, no
 	return r, s.writeRun(r)
 }
 
-// varsKey is the variables as one string, in key order.
-func varsKey(vars map[string]string) string {
+// varsText is the variables as one string, in key order.
+func varsText(vars map[string]string) string {
 	pairs := make([]string, 0, len(vars))
 	for _, k := range slices.Sorted(maps.Keys(vars)) {
 		pairs = append(pairs, fmt.Sprintf("%s=%q", k, vars[k]))
@@ -649,12 +669,9 @@ func varsKey(vars map[string]string) string {
 	return strings.Join(pairs, " ")
 }
 
-// itemName is how a refusal names an item: its ticket, or its variables.
+// itemName is how a refusal names an item.
 func itemName(item RunItem) string {
-	if item.Ticket != "" {
-		return "item " + Printable(item.Ticket)
-	}
-	return "item " + Printable(varsKey(item.Vars))
+	return "item " + Printable(item.Ticket)
 }
 
 // childReservedHook runs before each child run is started. It is a test seam;

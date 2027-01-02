@@ -15046,6 +15046,8 @@ that, and the items are not known until the stage before has passed.
 - Every item given is checked, against open missions and against the other
   items, before any starts. A recorded item that no longer passes does not stop
   the others; given again, it takes new vars and context.
+- An item is identified by its ticket. Items are compared as the record holds
+  them, redacted.
 - An item variable that the child template does not take is refused.
 - An empty list is recorded as `no_items` and passes the stage.
 - A child is published by its own pull request. A published parent record may

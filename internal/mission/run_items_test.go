@@ -171,22 +171,22 @@ func TestPipelineStore_FollowsPipelineStages(t *testing.T) {
 }
 
 func TestParseItems(t *testing.T) {
-	items, err := ParseItems([]byte("- ticket: PL-1\n  vars: {dir: one}\n  context: c\n- vars: {dir: two}\n"))
+	items, err := ParseItems([]byte("- ticket: PL-1\n  vars: {dir: one}\n  context: c\n- ticket: PL-2\n  vars: {dir: two}\n"))
 	require.NoError(t, err)
 	assert.Equal(t, []Item{
 		{Ticket: "PL-1", Vars: map[string]string{"dir": "one"}, Context: "c"},
-		{Vars: map[string]string{"dir": "two"}},
+		{Ticket: "PL-2", Vars: map[string]string{"dir": "two"}},
 	}, items)
 
 	for name, tc := range map[string]struct{ data, want string }{
-		"unknown field":          {"- ticket: PL-1\n  worker: w\n", "field worker not found"},
-		"null":                   {"null\n", "no items"},
-		"empty file":             {"", "no items"},
-		"not a list":             {"ticket: PL-1\n", "cannot unmarshal"},
-		"one ticket twice":       {"- ticket: PL-1\n- ticket: PL-1\n  vars: {dir: x}\n", "items 1 and 2 are the same"},
-		"one set of vars twice":  {"- vars: {a: b}\n- vars: {a: b}\n  context: c\n", "items 1 and 2 are the same"},
-		"neither ticket nor var": {"- context: c\n", "item 1 has no ticket and no vars"},
-		"two documents":          {"- ticket: PL-1\n---\n- ticket: PL-2\n", "one YAML list"},
+		"unknown field":    {"- ticket: PL-1\n  worker: w\n", "field worker not found"},
+		"null":             {"null\n", "no items"},
+		"empty file":       {"", "no items"},
+		"not a list":       {"ticket: PL-1\n", "cannot unmarshal"},
+		"one ticket twice": {"- ticket: PL-1\n- ticket: PL-1\n  vars: {dir: x}\n", "items 1 and 2 are the same"},
+		"no ticket":        {"- ticket: PL-1\n- vars: {dir: x}\n", `item 2 (dir="x") has no ticket`},
+		"nothing at all":   {"- context: c\n", "item 1 has no ticket"},
+		"two documents":    {"- ticket: PL-1\n---\n- ticket: PL-2\n", "one YAML list"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := ParseItems([]byte(tc.data))
@@ -263,11 +263,11 @@ func TestNextStages_OneBadItemStartsNothing(t *testing.T) {
 
 func TestNextStages_AnItemGivenAgainNamesItsRun(t *testing.T) {
 	d := delivering(t)
-	first, err := d.next([]Item{item("PL-1", "one"), {Vars: map[string]string{"dir": "two"}}})
+	first, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
 	require.NoError(t, err)
 	require.Len(t, first.Children, 2)
 
-	again, err := d.next([]Item{{Vars: map[string]string{"dir": "two"}}, item("PL-1", "elsewhere"), item("PL-3", "three")})
+	again, err := d.next([]Item{item("PL-2", "two"), item("PL-1", "elsewhere"), item("PL-3", "three")})
 	require.NoError(t, err)
 	require.Len(t, again.Children, 3)
 	assert.Equal(t, first.Children[1].Run, again.Children[0].Run)
@@ -779,4 +779,47 @@ func TestNextStages_ADamagedChildRecordStopsOnlyItsStage(t *testing.T) {
 	warnings := strings.Join(named.Warnings, "\n")
 	assert.Contains(t, warnings, "child run "+id+" cannot be read")
 	assert.NotContains(t, warnings, "ethos pipeline publish "+id)
+}
+
+// fakeToken is a made-up credential that redaction blanks.
+func fakeToken(c string) string { return "ghp_" + strings.Repeat(c, 36) }
+
+func TestNextStages_ChecksItemsAsTheRecordHoldsThem(t *testing.T) {
+	d := delivering(t)
+	_, err := d.next([]Item{item("/home/alice/x", "one"), item("/home/bob/x", "two")})
+	require.ErrorContains(t, err, "items 1 and 2 are the same")
+	assert.NotContains(t, err.Error(), "alice")
+	assert.Empty(t, d.children(t))
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	assert.Empty(t, r.Stages[1].Items)
+}
+
+func TestNextStages_SaysWhatRedactionRewrote(t *testing.T) {
+	for name, dry := range map[string]bool{"start": false, "dry run": true} {
+		t.Run(name, func(t *testing.T) {
+			d := delivering(t)
+			it := item("PL-1", "one")
+			it.Context = "use " + fakeToken("a")
+			res, err := NextStages(d.s, sourcesFor("e"), d.run,
+				NextParams{Items: []Item{it}, DryRun: dry, Children: d.env}, time.Now())
+			require.NoError(t, err)
+			warnings := strings.Join(res.Warnings, "\n")
+			assert.Contains(t, warnings, "item PL-1: redaction rewrote its context")
+			assert.NotContains(t, warnings, fakeToken("a"))
+		})
+	}
+}
+
+func TestDecodeRun_RefusesItemsThatCannotBeToldApart(t *testing.T) {
+	head := "run: r-1\npipeline: p\ntemplate_hash: h\ncreated_at: \"2026-01-01T00:00:00Z\"\nleader: claude\n" +
+		"stages:\n  - name: a\n    missions: [m-2026-01-01-001]\n  - name: b\n    after: a\n    pipeline: c\n    items:\n"
+	for name, tc := range map[string]struct{ items, want string }{
+		"one ticket": {"      - {ticket: PL-1, run: c-1}\n      - {ticket: PL-1, run: c-2}\n", "two items have ticket PL-1"},
+		"one run":    {"      - {ticket: PL-1, run: c-1}\n      - {ticket: PL-2, run: c-1}\n", "two items have run c-1"},
+		"no ticket":  {"      - {run: c-1}\n", "has no ticket"},
+	} {
+		_, err := DecodeRun("r-1", []byte(head+tc.items))
+		assert.ErrorContains(t, err, tc.want, name)
+	}
 }
