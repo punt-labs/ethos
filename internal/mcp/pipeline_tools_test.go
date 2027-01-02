@@ -124,7 +124,7 @@ func TestPipelineTool_List(t *testing.T) {
 		Warnings []string `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 13, "the fixture and the built-in ones")
+	require.Len(t, got.Pipelines, 14, "the fixture and the built-in ones")
 	// The machine's own templates follow the built-in ones.
 	last := got.Pipelines[len(got.Pipelines)-1]
 	assert.Equal(t, "ship", last.Name)
@@ -149,7 +149,7 @@ func TestPipelineTool_ListReportsBrokenPipeline(t *testing.T) {
 		Warnings  []string                `json:"warnings"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 13, "the good and built-in pipelines still list")
+	require.Len(t, got.Pipelines, 14, "the good and built-in pipelines still list")
 	require.Len(t, got.Warnings, 1, "the broken one is named, not dropped silently")
 	assert.Contains(t, got.Warnings[0], "broken")
 }
@@ -489,7 +489,7 @@ func TestPipelineTool_ResultsFormatPerDES020(t *testing.T) {
 
 	list, _ := callVia(t, c, "pipeline", map[string]any{"method": "list"})
 	summary, ctx := formatWire(t, "pipeline", "list", list)
-	assert.Equal(t, "13 pipelines", summary)
+	assert.Equal(t, "14 pipelines", summary)
 	assert.Contains(t, ctx, "ship")
 
 	show, _ := callVia(t, c, "pipeline", map[string]any{"method": "show", "name": "ship"})
@@ -656,9 +656,9 @@ func TestPipelineTool_ListWhenAndEndsWith(t *testing.T) {
 		Pipelines []map[string]any `json:"pipelines"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(text), &got))
-	require.Len(t, got.Pipelines, 14)
+	require.Len(t, got.Pipelines, 15)
 	// guided and ship are the machine's own, listed after the built-in ones.
-	guided, ship := got.Pipelines[12], got.Pipelines[13]
+	guided, ship := got.Pipelines[13], got.Pipelines[14]
 	require.Equal(t, "guided", guided["name"])
 	require.Equal(t, "ship", ship["name"])
 	assert.Equal(t, "A bug whose cause is known", guided["when"])
