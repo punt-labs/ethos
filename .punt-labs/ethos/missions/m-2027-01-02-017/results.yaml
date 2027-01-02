@@ -1,0 +1,62 @@
+results:
+    - mission: m-2027-01-02-017
+      round: 1
+      created_at: "2027-01-02T08:21:26Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 5
+          removed: 2
+        - path: cmd/ethos/pipeline_next.go
+          added: 5
+          removed: 2
+        - path: docs/agent-guide.md
+          added: 4
+          removed: 1
+        - path: docs/mission-pipelines.md
+          added: 5
+          removed: 3
+        - path: docs/run-record.md
+          added: 5
+          removed: 2
+        - path: docs/user-guide.md
+          added: 4
+          removed: 1
+        - path: internal/enable/guide/CLAUDE.md
+          added: 5
+          removed: 2
+        - path: internal/mcp/pipeline_items_test.go
+          added: 12
+          removed: 14
+        - path: internal/mcp/pipeline_tools.go
+          added: 1
+          removed: 1
+        - path: internal/plugincommand/pipeline_items_test.go
+          added: 34
+          removed: 1
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 1
+          removed: 1
+        - path: internal/seed/templates_test.go
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 1
+        - path: plugin/skills/mission/SKILL.md
+          added: 4
+          removed: 1
+      evidence:
+        - name: TestAcceptListComesFromTheTrackerAfterDeliver failed before the text changes
+          status: pass
+        - name: 'go test ./... on commit dfd10131: all packages ok'
+          status: pass
+      open_questions:
+        - SonarCloud duplication is not re-measured; that needs a push and a new scan.
+      prose: |
+        Texts now send the lead to the tracker after deliver passes. The duplicated test setup is one helper, itemFixture. make check was not run, as the task said no make.
