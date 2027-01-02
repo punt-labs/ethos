@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -146,4 +147,30 @@ func TestPipelinePublish_ARunWithChildRuns(t *testing.T) {
 	stdout, stderr, err := execRunCapturingStderr(t, "provenance", "message", "HEAD", "--json")
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stdout, second.Manifest)
+}
+
+// An item that is not started fails the command after it has said what did
+// start.
+func TestPipelineNext_AStuckItemExitsWithAnError(t *testing.T) {
+	items := deliveryRepo(t)
+	require.NoError(t, os.WriteFile(items, []byte("- ticket: PL-1\n  vars: {dir: one}\n"), 0o600))
+	_, stderr, err := execRun(t, "pipeline", "next", "d-1", "--items", items)
+	require.NoError(t, err, stderr)
+	child := readRunRecord(t, "d-1").Stages[1].Items[0].Run
+
+	// Leave PL-1 as a stopped call would, with a mission of no stage.
+	runs := filepath.Join(".punt-labs", "ethos", "runs")
+	parent, err := os.ReadFile(filepath.Join(runs, "d-1.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(runs, "d-1.yaml"),
+		[]byte(strings.ReplaceAll(string(parent), "started: true", "started: false")), 0o600))
+	require.NoError(t, os.Remove(filepath.Join(runs, child+".yaml")))
+	seedPipelineYAML(t, os.Getenv("HOME"), "item-child",
+		strings.Replace(itemChildPipeline, `["{dir}/"]`, `["{dir}/new/"]`, 1))
+
+	require.NoError(t, os.WriteFile(items, []byte("- ticket: PL-2\n  vars: {dir: two}\n"), 0o600))
+	stdout, _, err := execRun(t, "pipeline", "next", "d-1", "--items", items)
+	require.ErrorContains(t, err, "item PL-1")
+	assert.ErrorContains(t, err, "matches no stage")
+	assert.Contains(t, stdout, "PL-2")
 }

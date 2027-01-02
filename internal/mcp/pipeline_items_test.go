@@ -81,3 +81,20 @@ func TestNextFailure_NamesTheChildRuns(t *testing.T) {
 	}, false, errors.New("item PL-2: stopped"))
 	assert.Equal(t, "item PL-2: stopped\ncreated before the failure:\nstage deliver: child run child-1 (PL-1)", text)
 }
+
+// A failed next prints the warnings made before it failed.
+func TestNextFailure_PrintsWarnings(t *testing.T) {
+	text := (&Handler{}).nextFailure(mcplib.CallToolRequest{}, &mission.NextResult{
+		Warnings: []string{"item PL-1: redaction rewrote its context"},
+	}, false, errors.New("stopped"))
+	assert.Equal(t, "stopped\nwarning: item PL-1: redaction rewrote its context", text)
+}
+
+func TestPipelineTool_ItemsIsForNextAlone(t *testing.T) {
+	_, c := pipelineFixture(t)
+	for _, method := range []string{"status", "show", "list"} {
+		text, isErr := callVia(t, c, "pipeline", map[string]any{"method": method, "items": []any{}})
+		assert.True(t, isErr, method)
+		assert.Contains(t, text, "pipeline "+method+" takes no items")
+	}
+}

@@ -590,12 +590,13 @@ func stuck(t *testing.T, dir string) delivery {
 func TestNextStages_AStuckItemDoesNotStopOtherStages(t *testing.T) {
 	d := stuck(t, "one")
 	res, err := d.next(nil)
-	require.NoError(t, err)
+	require.ErrorContains(t, err, "item PL-1")
+	assert.ErrorContains(t, err, "is not started")
+	require.NotNil(t, res)
 	require.Len(t, res.Missions, 1)
 	assert.Equal(t, "side", res.Missions[0].Stage)
 	assert.Empty(t, res.Children)
-	assert.Contains(t, strings.Join(res.Warnings, "\n"), "item PL-1")
-	assert.Contains(t, strings.Join(res.Warnings, "\n"), "is not started")
+	assert.NotContains(t, strings.Join(res.Warnings, "\n"), "is not started", "said once, by the error")
 }
 
 // With nothing else to name, the failure is the answer.
@@ -608,11 +609,11 @@ func TestNextStages_AStuckItemAloneFails(t *testing.T) {
 func TestNextStages_AStuckItemDoesNotStopANewOne(t *testing.T) {
 	d := stuck(t, "one")
 	res, err := d.next([]Item{item("PL-2", "two")})
-	require.NoError(t, err)
+	require.ErrorContains(t, err, "item PL-1")
+	require.NotNil(t, res)
 	require.Len(t, res.Children, 1)
 	assert.Equal(t, "PL-2", res.Children[0].Ticket)
 	assert.Len(t, d.children(t), 1)
-	assert.Contains(t, strings.Join(res.Warnings, "\n"), "item PL-1")
 }
 
 // Giving an unstarted item again corrects it.
@@ -967,4 +968,73 @@ func TestNextStages_RefusesToResumeAroundAnUnreadableMission(t *testing.T) {
 
 	_, err = d.next(nil)
 	require.ErrorContains(t, err, stored[0].MissionID+" cannot be read")
+}
+
+func warningsOf(res *NextResult) string {
+	if res == nil {
+		return ""
+	}
+	return strings.Join(res.Warnings, "\n")
+}
+
+// A warning made before a refusal is not lost with it.
+func TestNextStages_KeepsWarningsOnAFailure(t *testing.T) {
+	d := delivering(t)
+	childReservedHook = func() error { return errors.New("stopped") }
+	t.Cleanup(func() { childReservedHook = func() error { return nil } })
+	it := item("PL-1", "one")
+	it.Context = "use " + fakeToken("a")
+	res, err := d.next([]Item{it})
+	require.ErrorContains(t, err, "stopped")
+	assert.Contains(t, warningsOf(res), "redaction rewrote its context")
+}
+
+// A refusal of the arguments comes before any child is started.
+func TestNextStages_RefusesArgumentsBeforeStartingChildren(t *testing.T) {
+	d := stuck(t, "one")
+	_, err := d.next(nil) // makes side's mission
+	require.Error(t, err)
+	claimed, err := d.s.Load("m-2099-01-01-001")
+	require.NoError(t, err)
+	finish(t, d.s, claimed, VerdictPass, StatusClosed)
+	words := "more"
+	_, err = NextStages(d.s, sourcesFor("e"), d.run,
+		NextParams{Context: &words, Children: d.env}, time.Now())
+	require.ErrorContains(t, err, "cannot change it")
+	assert.Empty(t, d.children(t))
+}
+
+func TestNextStages_RefusesMissionArgumentsOnAPassedRun(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
+	words := "more"
+	_, err = NextStages(d.s, sourcesFor("e"), d.run,
+		NextParams{Context: &words, Children: d.env}, time.Now())
+	require.ErrorContains(t, err, "takes no context")
+}
+
+func TestNextStages_ItemsReportsWhatElseIsWrong(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	child := res.Children[0].Run
+	finish(t, d.s, d.work(t, res, 0), VerdictFail, StatusFailed)
+
+	again, err := d.next([]Item{item("PL-2", "two")})
+	require.NoError(t, err)
+	assert.Contains(t, warningsOf(again), "child run "+child)
+	assert.Contains(t, warningsOf(again), "is failed")
+}
+
+func TestNextStages_KeepsTheSplitNoteOfARefusedCall(t *testing.T) {
+	d := delivering(t)
+	res, err := d.next([]Item{item("PL-1", "one")})
+	require.NoError(t, err)
+	finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
+	got, err := NextStages(d.s, sourcesFor("e"), d.run,
+		NextParams{WriteSet: []string{"a.md,b.md"}, Children: d.env}, time.Now())
+	require.ErrorContains(t, err, "takes no write_set")
+	assert.Contains(t, warningsOf(got), "split into 2 entries")
 }

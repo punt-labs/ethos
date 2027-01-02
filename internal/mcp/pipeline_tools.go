@@ -77,7 +77,7 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.WithStringItems(),
 		),
 		mcplib.WithArray("items",
-			mcplib.Description("For next, on a stage that starts pipelines: the work, one child run each. An item has a ticket, vars for the child template, and an optional context; every item needs a ticket, which it is known by. An empty list records that nothing was chosen and passes the stage. Such a stage takes no write_set, criteria, worker, evaluator or budget_minutes."),
+			mcplib.Description("For next, on a stage that starts pipelines: the work, one child run each. An item has a ticket, vars for the child template, and an optional context; every item needs a ticket, which it is known by. An empty list records that nothing was chosen and passes the stage. Such a stage takes no write_set, criteria, context, worker, evaluator or budget_minutes."),
 			mcplib.Items(map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -98,12 +98,15 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 	)
 }
 
-// otherMethodArgs are the arguments of the tool that start and next each
-// refuse: they belong to the other method, and ignoring one would make a
-// mission other than the one asked for.
+// otherMethodArgs are the arguments of the tool that a method refuses: they
+// belong to another method, and ignoring one would do something other than
+// what was asked for.
 var otherMethodArgs = map[string][]string{
-	"start": {"stage", "write_set", "criteria", "items"},
-	"next":  {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
+	"list":   {"items"},
+	"show":   {"items"},
+	"status": {"items"},
+	"start":  {"stage", "write_set", "criteria", "items"},
+	"next":   {"name", "leader", "stage_workers", "stage_evaluators", "ticket", "vars", "parent"},
 }
 
 // handlePipeline dispatches on the method argument. An unknown method is a

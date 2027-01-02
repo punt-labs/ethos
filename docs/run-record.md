@@ -116,8 +116,8 @@ stopped call is finished by the next one, under the same IDs. An item given
 again names its run. New items add runs until the stage has passed.
 
 A recorded item can stop passing the checks before its child starts. `next`
-reports it as a warning and goes on with the other items and stages; with
-nothing else to name, it fails. To correct the item, give it again: an item
+goes on with the other items and stages, then fails (the MCP tool returns an
+error), naming it after what did succeed. To correct the item, give it again: an item
 with no part of its child run stored takes the new `vars` and `context`. Once a
 part is stored, they are not applied and `next` says so. A ticket alone changes
 nothing.

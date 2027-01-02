@@ -51,15 +51,19 @@ func (h *Handler) handlePipelineNext(req mcplib.CallToolRequest) (*mcplib.CallTo
 	return jsonResult(plan)
 }
 
-// nextFailure is the text of a failed next: the error, then the missions made
-// before it.
+// nextFailure is the text of a failed next: the error, then the missions and
+// child runs made before it, and the warnings.
 func (h *Handler) nextFailure(req mcplib.CallToolRequest, res *mission.NextResult, dryRun bool, err error) string {
 	if res == nil {
 		return err.Error()
 	}
-	lines := []string{err.Error(), "created before the failure:"}
-	if dryRun {
-		lines[1] = "would be created before the failure:"
+	lines := []string{err.Error()}
+	if len(res.Missions)+len(res.Children) > 0 {
+		heading := "created before the failure:"
+		if dryRun {
+			heading = "would be created before the failure:"
+		}
+		lines = append(lines, heading)
 	}
 	for _, m := range res.Missions {
 		lines = append(lines, fmt.Sprintf("stage %s: %s (worker %s)", m.Stage, m.Contract.MissionID, m.Contract.Worker))
@@ -70,6 +74,9 @@ func (h *Handler) nextFailure(req mcplib.CallToolRequest, res *mission.NextResul
 			line += " (" + mission.Printable(c.Ticket) + ")"
 		}
 		lines = append(lines, line)
+	}
+	for _, w := range res.Warnings {
+		lines = append(lines, "warning: "+w)
 	}
 	if !dryRun && len(res.Missions) == 1 {
 		lines = append(lines, h.bindStage(req, res.Missions[0].Contract)...)

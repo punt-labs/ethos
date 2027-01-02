@@ -135,6 +135,10 @@ func runPipelineNext(run string, p mission.NextParams) error {
 	for _, w := range plan.Warnings {
 		fmt.Fprintf(os.Stderr, "ethos: pipeline next: %s\n", w)
 	}
+	// A failure that did nothing has its warnings and its error to print.
+	if failed != nil && len(res.Missions)+len(res.Children) == 0 {
+		return failed
+	}
 	if jsonOutput {
 		printJSON(plan)
 	} else if err := printNext(plan); err != nil {

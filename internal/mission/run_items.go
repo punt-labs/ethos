@@ -110,8 +110,28 @@ func (s *Store) nextItems(sources HashSources, st *RunStatus, p NextParams, now 
 	}
 	res := &NextResult{Run: &st.Run}
 	stuck, err := s.startChildren(sources, st, i, p, now, res)
-	res.Warnings = append(res.Warnings, stuck...)
-	return res, err
+	res.Warnings = append(res.Warnings, st.Problems...)
+	res.Warnings = append(res.Warnings, endedChildren(st)...)
+	if err != nil {
+		res.Warnings = append(res.Warnings, stuck...)
+		return res, err
+	}
+	return res, stuckError(stuck)
+}
+
+// endedChildren names each child run of st that ended without a pass.
+func endedChildren(st *RunStatus) []string {
+	var out []string
+	for _, stg := range st.Stages {
+		for _, c := range stg.Children {
+			if c.State == RunFailed || c.State == RunAbandoned {
+				out = append(out, blockedByChild(StageStatus{
+					Name: stg.Name, State: c.State, Children: []ChildStatus{c},
+				}, ""))
+			}
+		}
+	}
+	return out
 }
 
 // startChildren starts the child runs that stage i of st lacks: those of the
