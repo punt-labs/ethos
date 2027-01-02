@@ -118,7 +118,7 @@ Pick the template whose situation fits yours:
 | `document` | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `accept` | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
 | `release` | Merged work is ready to publish as a version | A published release and its issues closed |
-| `monitor` | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed and the release rolled back or held |
+| `monitor` | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held |
 
 Print which template fits which situation:
 

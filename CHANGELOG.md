@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `monitor` pipeline template for after a release or deployment: it checks
   the publish results, watches the named signals for a period, asks a person
   to rule healthy, hold or roll back, carries that out and records it. It takes
-  `feature`, `period` and `signals`. (PL-2757)
+  `feature`, `period` and `signals`, and the release's issue as the ticket.
+  (PL-2757)
+- A template variable given an empty value is refused at start, by name, as a
+  missing one is. (PL-2757)
 - A pipeline stage may say `pipeline: <name>` instead of `archetype`. `ethos
   pipeline next <run> --items <file>` (MCP `items`) then starts one child run
   per item, and `status` shows each child. An empty list records that nothing
@@ -35,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (PL-2740)
 - A pipeline stage may name `worker_role` and `evaluator_role`. The team named
   by `team:` in `.punt-labs/ethos.yaml`, else the team with the active bundle's
-  name, fills them. All twelve built-in templates name roles, so a start needs
+  name, fills them. All thirteen built-in templates name roles, so a start needs
   no worker or evaluator flags when the repository's team fills those roles.
   `pipeline show` prints each role, who fills it and who else holds it. The
   `--worker`, `--evaluator`, `--stage-worker` and `--stage-evaluator` flags

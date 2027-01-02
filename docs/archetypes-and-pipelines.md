@@ -220,7 +220,7 @@ run ends in:
 | `document` | open → write → review → fix → pr → land | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `accept` | evidence → decide → tracker | A story split into several tasks, all of them merged | Each acceptance criterion shown met, and the story closed or reopened |
 | `release` | scope → notes → decide → release → tracker | Merged work is ready to publish as a version | A published release and its issues closed |
-| `monitor` | checks → watch → decide → act → tracker | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed and the release rolled back or held |
+| `monitor` | checks → watch → decide → act → tracker | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held |
 
 The files each stage may write:
 
@@ -286,7 +286,7 @@ pointing at that mission. See [Run records](run-record.md#next).
 | `document` | a short name | every document to change | yes |
 | `accept` | a short name | — | yes |
 | `release` | the version | the one release notes file | no |
-| `monitor` | the version or deployment | — | no |
+| `monitor` | the version or deployment | — | for a healthy ruling |
 
 A stage that needs a ticket reads it from the mission's ticket field, so
 pass `--ticket`. `{target}` may name several paths, separated by commas.

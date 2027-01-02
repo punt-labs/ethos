@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/punt-labs/ethos/v4/internal/seed/sidecar"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,7 +32,7 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 	require.NoError(t, err, list)
 	t.Log(list)
 
-	for _, tc := range []struct{ name, stages string }{
+	cases := []struct{ name, stages string }{
 		{"conceive", "research prfaq critique decide revise land tracker"},
 		{"groom", "enumerate assess decide tracker"},
 		{"shape", "story decide tracker"},
@@ -45,7 +46,19 @@ func TestSubprocess_SeededPipelinesDryRun(t *testing.T) {
 		{"accept", "evidence decide tracker"},
 		{"release", "scope notes decide release tracker"},
 		{"monitor", "checks watch decide act tracker"},
-	} {
+	}
+	entries, err := sidecar.Pipelines.ReadDir("pipelines")
+	require.NoError(t, err)
+	var shipped, covered []string
+	for _, e := range entries {
+		shipped = append(shipped, strings.TrimSuffix(e.Name(), ".yaml"))
+	}
+	for _, tc := range cases {
+		covered = append(covered, tc.name)
+	}
+	assert.ElementsMatch(t, shipped, covered, "a shipped template is not dry-run here")
+
+	for _, tc := range cases {
 		name := tc.name
 		out, err := run("pipeline", "start", name, "--dry-run",
 			"--var", "feature=demo", "--var", "target=internal/demo/demo.go",
