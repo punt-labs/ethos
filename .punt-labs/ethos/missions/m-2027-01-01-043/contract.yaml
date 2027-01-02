@@ -1,0 +1,52 @@
+mission_id: m-2027-01-01-043
+status: closed
+type: git
+created_at: "2027-01-01T23:30:16Z"
+updated_at: "2027-01-02T05:28:29Z"
+closed_at: "2027-01-02T05:28:29Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rsc
+    pinned_at: "2027-01-01T23:30:16Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2739
+write_set:
+    - internal/mission
+    - internal/provenance
+    - internal/mcp
+    - internal/hook
+    - internal/seed
+    - internal/enable
+    - internal/mcpclass
+    - cmd/ethos
+    - plugin
+    - docs
+    - .punt-labs/ethos/CLAUDE.md
+    - .punt-labs/ethos/pipelines
+    - .opencode
+    - README.md
+    - DESIGN.md
+    - CHANGELOG.md
+    - AGENTS.md
+success_criteria:
+    - the pull request link is in the mission result
+    - checks pass and every review thread is answered and resolved
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 180
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    First check with ethos mission show that the mission this one depends on closed with a pass, or was replaced by a mission that did; if not, stop. Push the branch for pipeline-deliver and open a pull request. Fix or answer every review finding and failing check in internal/mission internal/provenance internal/mcp internal/hook internal/seed internal/enable internal/mcpclass cmd/ethos plugin docs .punt-labs/ethos/CLAUDE.md .punt-labs/ethos/pipelines .opencode README.md DESIGN.md CHANGELOG.md AGENTS.md, following the repository's review rules. Do not merge.
+
+    Issue PL-2739: a pipeline stage may start pipelines instead of a mission, and iterate gains a deliver stage.
+    Read <repo>/.tmp/brief-2739.md first: its 17 decisions are settled. Then AGENTS.md, docs/development.md, docs/run-record.md, internal/mission/run_next.go, run.go and pipeline_create.go.
+    Branch feat/pipeline-deliver in the worktree .claude/worktrees/pipeline-deliver. First commit within 30 minutes. A failing test comes before each change. Run tests under nice -n 10. Agents do not run make; the leader does.
+pipeline: build-2027-01-01-f6d9b3
+depends_on:
+    - m-2027-01-01-042
