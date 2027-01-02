@@ -156,7 +156,7 @@ Pick the template whose `when` line fits the situation.
 | prototype | prototype, critique, decide, tracker (4) | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | design | design, critique, decide, revise, land, tracker (6) | How it should work inside is undecided: architecture, a protocol or a state machine | An accepted, merged decision record or specification, and issues to build it |
 | spike | question, investigate, tracker (3) | One factual question blocks an estimate or a decision, and evidence can answer it | The answer recorded on the issue |
-| iterate | close, propose, decide, split, tracker, deliver (6) | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
+| iterate | close, propose, decide, split, tracker, deliver, accept (7) | One iteration is ending and the next must be chosen | The last iteration closed, every chosen issue delivered and each finished story accepted or reopened |
 | build | open, implement, review, fix, demo, pr, land (7) | What to change is known: a ready task, or a bug whose cause is known | A verified merge and a closed issue |
 | diagnose | open, investigate, implement, review, fix, demo, pr, land (8) | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | document | open, write, review, fix, pr, land (6) | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
@@ -197,9 +197,11 @@ depends on has not passed, or been replaced by a mission that did. The leader se
 flowing between stages and can inspect, modify or halt the pipeline at
 any point.
 
-`iterate` ends in a `deliver` stage, which starts one `build` run for each item
-the `tracker` stage's result lists. When it lists `[]`, nothing was chosen and
-the stage passes with no run.
+`iterate` ends in two such stages. `deliver` starts one `build` run for each
+chosen issue. Once every one of them has passed, `accept` starts one `accept`
+run for each story whose tasks are then all merged. The `tracker` stage's result
+holds the two lists apart; give each with `--stage`. A stage whose list is `[]`
+passes with no run.
 
 ## Contract Fields
 

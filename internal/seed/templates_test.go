@@ -24,7 +24,7 @@ var shippedPipelines = map[string]string{
 	"prototype": "prototype:prototype critique:review decide:decide tracker:tracker",
 	"design":    "design:write critique:review decide:decide revise:write land:git tracker:tracker",
 	"spike":     "question:write investigate:investigate tracker:tracker",
-	"iterate":   "close:investigate propose:write decide:decide split:write tracker:tracker deliver:>build",
+	"iterate":   "close:investigate propose:write decide:decide split:write tracker:tracker deliver:>build accept:>accept",
 	"build":     "open:git implement:implement review:review fix:implement demo:demo pr:git land:git",
 	"diagnose":  "open:git investigate:investigate implement:implement review:review fix:implement demo:demo pr:git land:git",
 	"document":  "open:git write:write review:review fix:write pr:git land:git",
@@ -241,29 +241,43 @@ type shippedStage struct {
 	Context         string   `yaml:"context"`
 	SuccessCriteria []string `yaml:"success_criteria"`
 	Pipeline        string   `yaml:"pipeline"`
+	InputsFrom      string   `yaml:"inputs_from"`
 }
 
-// iterate ends by delivering what it chose, so its tracker stage must leave
-// the items deliver takes: a ticket each, with the variables build takes.
-func TestShippedIterateDelivers(t *testing.T) {
+// iterate ends by delivering what it chose and accepting the stories that
+// finishes, so its tracker stage must leave both lists of items, apart: a
+// ticket each, with the variables the child template takes.
+func TestShippedIterateDeliversThenAccepts(t *testing.T) {
 	data, err := sidecar.Pipelines.ReadFile("pipelines/iterate.yaml")
 	require.NoError(t, err)
-	assert.Contains(t, string(data), `ends_with: "The last iteration closed and every chosen issue delivered"`)
+	assert.Contains(t, string(data), `ends_with: "The last iteration closed, every chosen issue delivered and `+
+		`each finished story accepted or reopened"`)
 	stages, order := stagesOf(t, "iterate")
-	assert.Equal(t, "deliver", order[len(order)-1])
+	require.Equal(t, []string{"deliver", "accept"}, order[len(order)-2:])
 	assert.Equal(t, "build", stages["deliver"].Pipeline)
-	want := []string{"- ticket:", "vars:", "context:"}
-	build, _ := stagesOf(t, "build")
+	assert.Equal(t, "accept", stages["accept"].Pipeline)
+	assert.Equal(t, "deliver", stages["accept"].InputsFrom)
+
+	deliver, accept, ok := strings.Cut(stages["tracker"].Context, "ACCEPT ITEMS:")
+	require.True(t, ok, "the accept items have no list of their own")
+	_, deliver, ok = strings.Cut(deliver, "DELIVER ITEMS:")
+	require.True(t, ok, "the deliver items have no list of their own")
 	variable := regexp.MustCompile(`\{([a-z_]+)\}`)
-	for _, s := range build {
-		texts := strings.Join(append(append([]string{s.Context}, s.WriteSet...), s.SuccessCriteria...), "\n")
-		for _, m := range variable.FindAllStringSubmatch(texts, -1) {
-			want = append(want, m[1]+":")
+	for _, list := range []struct{ stage, section string }{{"deliver", deliver}, {"accept", accept}} {
+		child, _ := stagesOf(t, stages[list.stage].Pipeline)
+		var vars []string
+		for _, s := range child {
+			texts := strings.Join(append(append([]string{s.Context}, s.WriteSet...), s.SuccessCriteria...), "\n")
+			for _, m := range variable.FindAllStringSubmatch(texts, -1) {
+				vars = append(vars, m[1]+":")
+			}
 		}
-	}
-	require.Greater(t, len(want), 3, "build takes variables")
-	for _, w := range want {
-		assert.Contains(t, stages["tracker"].Context, w)
+		require.NotEmpty(t, vars, "%s takes variables", list.stage)
+		want := append(vars, "- ticket:", "vars:", "context:", "[]",
+			"--stage "+list.stage+" --items")
+		for _, w := range want {
+			assert.Contains(t, list.section, w, "%s items", list.stage)
+		}
 	}
 }
 

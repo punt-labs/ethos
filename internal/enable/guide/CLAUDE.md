@@ -104,8 +104,9 @@ To start a run:
    `criteria`, `context`, `worker`, `evaluator` and `budget_minutes` change
    the plan. Run it again to bind the open mission again.
 
-A stage may start pipelines instead of a mission (`deliver` in `iterate`).
-Run `pipeline` next with `items` (`ethos pipeline next <run> --items <file>`):
+A stage may start pipelines instead of a mission (`deliver` and then
+`accept` in `iterate`). Run `pipeline` next with `stage` and `items`
+(`ethos pipeline next <run> --stage <name> --items <file>`):
 a list of `ticket`, `vars` and optional `context`, one child run each. Every
 item needs a ticket. `next` fails when a recorded item cannot be started. An
 empty list, `[]`, says nothing was chosen and passes the stage. Then work each

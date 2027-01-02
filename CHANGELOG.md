@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that has pipeline stages. (PL-2739)
 - `iterate` ends in a `deliver` stage that starts a `build` run for each chosen
   issue. (PL-2739)
+- `iterate` then has an `accept` stage: once every `build` run has passed, it
+  starts an `accept` run for each story the iteration finished. (PL-2987)
 - `ethos pipeline next <run>` creates the mission of each stage that is ready,
   from the plan in the run record. `--write-set`, `--criteria`, `--context`,
   `--worker`, `--evaluator`, `--budget-minutes`, `--stage` and `--dry-run`

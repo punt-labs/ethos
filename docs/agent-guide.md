@@ -1432,7 +1432,7 @@ stage with no child run.
 | `diagnose` | 8 | A bug whose cause is unknown | The cause recorded, the fix merged, the issue closed |
 | `document` | 6 | Documentation of what already exists; no behaviour changes and nothing is being decided | Merged documentation |
 | `groom` | 4 | The whole backlog is stale or unranked, at any time | Every open issue checked, ranked and updated in the tracker |
-| `iterate` | 6 | One iteration is ending and the next must be chosen | The last iteration closed and every chosen issue delivered |
+| `iterate` | 7 | One iteration is ending and the next must be chosen | The last iteration closed, every chosen issue delivered and each finished story accepted or reopened |
 | `monitor` | 5 | A release or deployment has just gone out | The release confirmed healthy for the stated period, or an incident issue filed that says what was rolled back or held |
 | `prototype` | 4 | How it should look or behave is undecided, and a person must see it to rule | Approved screenshots attached to issues as the specification |
 | `release` | 5 | Merged work is ready to publish as a version | A published release and its issues closed |
