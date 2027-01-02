@@ -200,9 +200,11 @@ any point.
 `iterate` ends in two such stages. `deliver` starts one `build` run for each
 chosen issue. Once every one of them has passed, `accept` starts one `accept`
 run for each story whose tasks are then all merged. The `tracker` stage's result
-holds the two lists apart; give each with `--stage`. A stage whose list is `[]`
-passes with no run. Check the accept list against the tracker before giving it:
-delivery may have added or dropped a task.
+holds the two lists apart; give each with `--stage`. A stage given `[]` passes
+with no run. The accept list in that result is a forecast, because delivery may
+add or drop a task. After `deliver` passes, check the tracker and give the
+stories as they stand then, adding or removing from the list. Give `accept`
+`[]` only when that check finds none.
 
 `accept` waits until every `build` run has passed. When one fails:
 

@@ -1416,7 +1416,10 @@ ethos pipeline start build ... --parent <run>
 
 A run with several stages that start pipelines takes `--items` only with
 `--stage`. Each stage has its own list in the result of the mission that chose
-the work. Give `[]` only when that result says the stage's list is empty.
+the work. For `deliver` of `iterate`, give `[]` only when that result says its
+list is empty. Its `accept` list is a forecast: after `deliver` passes, check
+the tracker and give the stories as they stand then, adding or removing from the
+list; give `[]` only when that check finds none.
 
 `start` prints the run ID. [Run records](run-record.md) describes the record,
 the states and what `status` reports when this copy lacks a mission. A stage

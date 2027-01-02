@@ -306,7 +306,7 @@ func TestShippedIterateTellsStoriesFromTasks(t *testing.T) {
 		"each task is recorded as a sub-issue of its story",
 		"never a split story",
 		"every open story whose tasks will all be merged once deliver passes",
-		"the leader checks the accept list against the tracker",
+		"the leader must check the tracker and give the stories as they stand then",
 	} {
 		assert.Contains(t, text, w)
 	}

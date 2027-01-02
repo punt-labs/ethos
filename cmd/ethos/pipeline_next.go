@@ -37,8 +37,11 @@ names the run it has. A recorded item that cannot be started fails the command
 after the rest is done.
 An empty list, [], records that nothing was chosen and passes the stage.
 Name the stage with --stage: a run with several such stages requires it. Each
-has its own list in the result of the mission that chose the work; give [] only
-when that result says the stage's list is empty.`,
+has its own list in the result of the mission that chose the work. For deliver
+of iterate, give [] only when that result says its list is empty. Its accept
+list is a forecast: after deliver passes, check the tracker and give the stories
+as they stand then, adding or removing from the list; give [] only when that
+check finds none.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		p := pipelineNextParams
