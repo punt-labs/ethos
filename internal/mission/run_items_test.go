@@ -497,3 +497,20 @@ func TestNextStages_AStageAfterAPipelineStage(t *testing.T) {
 	require.Len(t, made.Missions, 1)
 	assert.Empty(t, made.Missions[0].Contract.DependsOn)
 }
+
+// Inside {} YAML reads the text after a comma as another variable.
+func TestNextStages_RefusesAVariableTheChildDoesNotTake(t *testing.T) {
+	d := delivering(t)
+	items, err := ParseItems([]byte("- ticket: PL-1\n  vars: {dir: internal/a, internal/b}\n"))
+	require.NoError(t, err)
+	_, err = d.next(items)
+	require.ErrorContains(t, err, `item PL-1: pipeline "child" takes no variable internal/b`)
+	assert.Empty(t, d.children(t))
+}
+
+// The format a refusal shows must survive a comma in a value.
+func TestNextStages_TheShownItemsFormatIsInBlockForm(t *testing.T) {
+	d := delivering(t)
+	_, err := d.next(nil)
+	require.ErrorContains(t, err, "  vars:\n    dir: <dir>\n")
+}

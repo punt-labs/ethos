@@ -162,6 +162,9 @@ func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextP
 		if child, err = p.Children.Pipelines.Load(stage.Pipeline); err != nil {
 			return fail(err)
 		}
+		if err := checkItemVars(child, added); err != nil {
+			return fail(err)
+		}
 		for n := range added {
 			id, err := generatePipelineID(child.Name, now)
 			if err != nil {
@@ -266,26 +269,46 @@ func itemsStage(st *RunStatus, p NextParams) (int, error) {
 // itemsNeeded is the refusal of a stage that starts pipelines and has no
 // items: which template it starts and what to give.
 func itemsNeeded(stage RunStage, p NextParams) error {
-	vars := "<name>: <value>"
+	vars := []string{"<name>"}
 	if p.Children.Pipelines != nil {
 		child, err := p.Children.Pipelines.Load(stage.Pipeline)
 		if err != nil {
 			return fmt.Errorf("stage %q: %w", stage.Name, err)
 		}
-		if names := templateVars(child); len(names) > 0 {
-			pairs := make([]string, len(names))
-			for i, name := range names {
-				pairs[i] = name + ": <" + name + ">"
-			}
-			vars = strings.Join(pairs, ", ")
-		}
+		vars = templateVars(child)
+	}
+	// Block form: inside {} a comma in a value would end it.
+	var block strings.Builder
+	for _, name := range vars {
+		fmt.Fprintf(&block, "    %s: <%s>\n", name, name)
 	}
 	how := "give them as items, a list"
 	if p.ArgPrefix == "--" {
 		how = "give them with --items <file>, a YAML list"
 	}
 	return fmt.Errorf("stage %q starts runs of pipeline %q, one for each item; %s:\n"+
-		"- ticket: <ticket>\n  vars: {%s}\n  context: <optional>", stage.Name, stage.Pipeline, how, vars)
+		"- ticket: <ticket>\n  vars:\n%s  context: <optional>", stage.Name, stage.Pipeline, how, block.String())
+}
+
+// checkItemVars refuses a variable of items that no stage of child takes. Start
+// only notes one, but in an item it is usually a comma inside {}, which YAML
+// reads as the start of another variable.
+func checkItemVars(child *Pipeline, items []RunItem) error {
+	names := templateVars(child)
+	var refused []string
+	for _, item := range items {
+		for _, k := range slices.Sorted(maps.Keys(item.Vars)) {
+			if !slices.Contains(names, k) {
+				refused = append(refused, fmt.Sprintf("%s: pipeline %q takes no variable %s",
+					itemName(item), child.Name, Printable(k)))
+			}
+		}
+	}
+	if len(refused) > 0 {
+		return errors.New("nothing started; quote a value that holds a comma:\n  - " +
+			strings.Join(refused, "\n  - "))
+	}
+	return nil
 }
 
 // templateVars names the variables the stages of p take, sorted.

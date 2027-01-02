@@ -63,7 +63,7 @@ func TestPipelineNext_Items(t *testing.T) {
 	_, _, err := execRun(t, "pipeline", "next", "d-1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--items <file>")
-	assert.Contains(t, err.Error(), "vars: {dir: <dir>}")
+	assert.Contains(t, err.Error(), "vars:\n    dir: <dir>\n")
 
 	// Each stage of a child has its handles from the items' run, which
 	// takes none: the template's roles or handles fill them.
