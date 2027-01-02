@@ -118,8 +118,9 @@ To start a run:
 
 A stage may start pipelines instead of a mission (`deliver` in `iterate`).
 Run `pipeline` next with `items` (`ethos pipeline next <run> --items <file>`):
-a list of `ticket`, `vars` and optional `context`, one child run each. Then
-work each child run with `next` and its own ID.
+a list of `ticket`, `vars` and optional `context`, one child run each. An empty
+list, `[]`, says nothing was chosen and passes the stage. Then work each child
+run with `next` and its own ID.
 
 For a mission outside a run that `mission` dispatch did not create, run
 `ethos mission claim <mission-id>` just before the spawn, and

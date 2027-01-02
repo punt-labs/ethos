@@ -59,7 +59,7 @@ Do not create anything. Offer `/ethos-dev:pipeline-dev start <name>`.
 
 Call `method: next` with the run ID as `id`. If the user gave none, ask for it. It creates the mission of each stage that is ready, or names the open one, and binds your next spawn of its worker when there is one mission. Report each mission and every warning, then offer to spawn the worker. Pass `stage`, `write_set`, `criteria`, `context`, `worker`, `evaluator`, `budget_minutes` or `dry_run` only when the user asks. If nothing is ready, show the whole error; it names the blocking stage and the command that moves it on.
 
-When a stage starts pipelines, `next` needs `items`: a list of `ticket`, `vars` (the child template's variables) and optional `context`, one child run each. Take them from the result of the mission before that stage; do not invent them. Report each child run, and run `next` with a child's ID to go on with it.
+When a stage starts pipelines, `next` needs `items`: a list of `ticket`, `vars` (the child template's variables) and optional `context`, one child run each. Take them from the result of the mission before that stage; do not invent them. When that result says nothing was chosen, pass `[]`, which passes the stage. Report each child run, and run `next` with a child's ID to go on with it.
 
 ## status
 

@@ -32,7 +32,8 @@ A single mission whose worker is not the leader takes the next agent spawn.
 
 A stage that starts pipelines takes --items, a file holding a YAML list of
 ticket, vars and an optional context, and starts one child run for each. It
-takes none of the mission flags. An item given again names the run it has.`,
+takes none of the mission flags. An item given again names the run it has.
+An empty list, [], records that nothing was chosen and passes the stage.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		p := pipelineNextParams

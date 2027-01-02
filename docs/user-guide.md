@@ -232,7 +232,8 @@ ethos pipeline next <child-run>
 ```
 
 Each item starts one child run. `status <run>` shows where each one is, and
-the stage passes when all of them have.
+the stage passes when all of them have. When nothing was chosen, give `[]`:
+the stage passes with no child run.
 
 Closing the `open`, `pr` or `land` stage with a pass checks git:
 

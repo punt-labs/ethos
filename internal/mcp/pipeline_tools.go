@@ -77,7 +77,7 @@ func (h *Handler) pipelineTool() mcplib.Tool {
 			mcplib.WithStringItems(),
 		),
 		mcplib.WithArray("items",
-			mcplib.Description("For next, on a stage that starts pipelines: the work, one child run each. An item has a ticket, vars for the child template, and an optional context; it needs a ticket or vars. Such a stage takes no write_set, criteria, worker, evaluator or budget_minutes."),
+			mcplib.Description("For next, on a stage that starts pipelines: the work, one child run each. An item has a ticket, vars for the child template, and an optional context; it needs a ticket or vars. An empty list records that nothing was chosen and passes the stage. Such a stage takes no write_set, criteria, worker, evaluator or budget_minutes."),
 			mcplib.Items(map[string]any{
 				"type": "object",
 				"properties": map[string]any{

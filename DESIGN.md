@@ -15043,8 +15043,11 @@ that, and the items are not known until the stage before has passed.
   child starts. A stopped call is finished under the same IDs, including a
   child that has missions and no record yet. The lock that serializes `next`
   makes two calls start one child per item.
-- Every item is checked, against open missions and against the other items,
-  before any starts.
+- Every item given is checked, against open missions and against the other
+  items, before any starts. A recorded item that no longer passes does not stop
+  the others; given again, it takes new vars and context.
+- An item variable that the child template does not take is refused.
+- An empty list is recorded as `no_items` and passes the stage.
 - A child is published by its own pull request. A published parent record may
   name child runs that the copy does not hold; they read as `unknown`.
 

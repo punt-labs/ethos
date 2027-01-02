@@ -120,7 +120,8 @@ with no part of its child run stored takes the new `vars` and `context`.
 
 The stage has `passed` when every item's child run passed. Else it is `open`
 while a child is open, `ready` while a child is still to start, then `failed`,
-`abandoned` or `unknown`. A child run that is not in this copy is `unknown`.
+`abandoned` or `unknown`. A child run that is not in this copy,
+or cannot be read, is `unknown` and named in `problems`.
 A failed mission is replaced inside the child run. `status` lists each child
 with its ticket, state and the stage it is at (`children` in JSON).
 

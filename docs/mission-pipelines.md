@@ -196,7 +196,8 @@ flowing between stages and can inspect, modify or halt the pipeline at
 any point.
 
 `iterate` ends in a `deliver` stage, which starts one `build` run for each item
-the `tracker` stage's result lists.
+the `tracker` stage's result lists. When it lists `[]`, nothing was chosen and
+the stage passes with no run.
 
 ## Contract Fields
 
