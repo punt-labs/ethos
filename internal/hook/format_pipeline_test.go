@@ -359,3 +359,14 @@ func TestFormatPipelineShow_APipelineStage(t *testing.T) {
 		{"name":"deliver","inputs_from":"tracker","pipeline":"build"}]}`)
 	assert.Contains(t, r.HookSpecificOutput.AdditionalContext, "1. deliver (starts pipeline build, one run for each item)")
 }
+
+func TestFormatPipelineStart_APipelineStageIsNoMission(t *testing.T) {
+	missions := `[{"stage":"plan","id":"m-1"},{"stage":"build","after":"plan"},
+		{"stage":"deliver","after":"build","starts":"item"}]`
+	r := formatted(t, "pipeline", "start", `{"pipeline":"run-1","missions":`+missions+`}`)
+	assert.Equal(t, "Created pipeline run run-1 (1 mission; 1 to make with next; 1 stage that starts runs)",
+		r.HookSpecificOutput.UpdatedMCPToolOutput)
+	dry := formatted(t, "pipeline", "start", `{"pipeline":"run-1","dry_run":true,"missions":`+missions+`}`)
+	assert.Equal(t, "Dry run pipeline run-1 (2 missions; 1 stage that starts runs; IDs are placeholders, not allocated)",
+		dry.HookSpecificOutput.UpdatedMCPToolOutput)
+}

@@ -2183,19 +2183,33 @@ func formatPipelineStart(w io.Writer, result string) error {
 		writeMissionWarnings(&ctx, warnings, "pipeline.start")
 		return emit(w, "No stages in pipeline.", ctx.String())
 	}
-	summary := fmt.Sprintf("Created pipeline run %s (%d missions)", payload.Pipeline, len(payload.Missions))
-	later := 0
+	// A stage that starts pipelines is no mission.
+	made, later, starting := 0, 0, 0
 	for _, m := range payload.Missions {
-		if m.After != "" {
+		switch {
+		case m.Starts != "":
+			starting++
+		case m.After != "":
 			later++
+		default:
+			made++
 		}
 	}
+	starts := ""
+	switch {
+	case starting == 1:
+		starts = "; 1 stage that starts runs"
+	case starting > 1:
+		starts = fmt.Sprintf("; %d stages that start runs", starting)
+	}
+	summary := fmt.Sprintf("Created pipeline run %s (%s%s)", payload.Pipeline, missionCount(made), starts)
 	if later > 0 {
-		summary = fmt.Sprintf("Created pipeline run %s (%s; %d to make with next)",
-			payload.Pipeline, missionCount(len(payload.Missions)-later), later)
+		summary = fmt.Sprintf("Created pipeline run %s (%s; %d to make with next%s)",
+			payload.Pipeline, missionCount(made), later, starts)
 	}
 	if payload.DryRun {
-		summary = fmt.Sprintf("Dry run pipeline %s (%d missions; IDs are placeholders, not allocated)", payload.Pipeline, len(payload.Missions))
+		summary = fmt.Sprintf("Dry run pipeline %s (%s%s; IDs are placeholders, not allocated)",
+			payload.Pipeline, missionCount(made+later), starts)
 	}
 	var ctx strings.Builder
 	ctx.WriteString(missionTable(payload.Missions))

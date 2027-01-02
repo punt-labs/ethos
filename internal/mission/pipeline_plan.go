@@ -167,13 +167,18 @@ func (p PipelinePlan) Details() string {
 	return b.String()
 }
 
-// splitContext splits off the trailing paragraphs that every context ends with.
+// splitContext splits off the trailing paragraphs that every context ends
+// with. A stage that starts pipelines has no context and is not compared.
 func (p PipelinePlan) splitContext() (shared string, own []string) {
 	own = make([]string, len(p.Missions))
-	paras := make([][]string, len(p.Missions))
+	var paras [][]string
+	var compared []int
 	for i, m := range p.Missions {
 		own[i] = m.Context
-		paras[i] = strings.Split(m.Context, "\n\n")
+		if m.Starts == "" {
+			paras = append(paras, strings.Split(m.Context, "\n\n"))
+			compared = append(compared, i)
+		}
 	}
 	if len(paras) < 2 {
 		return "", own
@@ -194,7 +199,7 @@ common:
 		return "", own
 	}
 	for i := range paras {
-		own[i] = strings.TrimRight(strings.Join(paras[i][:len(paras[i])-n], "\n\n"), "\r\n")
+		own[compared[i]] = strings.TrimRight(strings.Join(paras[i][:len(paras[i])-n], "\n\n"), "\r\n")
 	}
 	return shared, own
 }

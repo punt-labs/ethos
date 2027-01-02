@@ -61,3 +61,17 @@ func TestPlanPipeline_UnredactableContract(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `run run-1 was started, but its plan cannot be shown: stage "land": `)
 }
+
+// A stage that starts pipelines has no context of its own, and does not stop
+// the others' shared one from being said once.
+func TestPipelinePlan_SharedContextWithAPipelineStage(t *testing.T) {
+	got := PipelinePlan{Missions: []PlannedMission{
+		{Stage: "plan", Context: "Own.\n\nKeep it short."},
+		{Stage: "build", Context: "Other.\n\nKeep it short."},
+		{Stage: "deliver", After: "build", Starts: "item"},
+	}}.Details()
+
+	assert.Contains(t, got, "context of every stage:\n    Keep it short.")
+	assert.Equal(t, 1, strings.Count(got, "Keep it short."))
+	assert.Contains(t, got, "starts: pipeline item")
+}
