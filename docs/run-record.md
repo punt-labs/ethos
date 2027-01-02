@@ -113,6 +113,11 @@ first child starts, and `started` marks each child that has its record. A
 stopped call is finished by the next one, under the same IDs. An item given
 again names its run. New items add runs until the stage has passed.
 
+A recorded item can stop passing the checks before its child starts. `next`
+reports it as a warning and goes on with the other items and stages; with
+nothing else to name, it fails. To correct the item, give it again: an item
+with no part of its child run stored takes the new `vars` and `context`.
+
 The stage has `passed` when every item's child run passed. Else it is `open`
 while a child is open, `ready` while a child is still to start, then `failed`,
 `abandoned` or `unknown`. A child run that is not in this copy is `unknown`.

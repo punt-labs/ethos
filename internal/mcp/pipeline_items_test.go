@@ -2,10 +2,12 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/punt-labs/ethos/v4/internal/mission"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -70,4 +72,12 @@ func TestPipelineTool_NextItems(t *testing.T) {
 	text, isErr = call(map[string]any{"method": "next", "id": "run-2", "items": []any{}})
 	require.False(t, isErr, text)
 	assert.Contains(t, text, "nothing was chosen")
+}
+
+// A failed next names the child runs it started before the failure.
+func TestNextFailure_NamesTheChildRuns(t *testing.T) {
+	text := (&Handler{}).nextFailure(mcplib.CallToolRequest{}, &mission.NextResult{
+		Children: []mission.ChildRun{{Stage: "deliver", Ticket: "PL-1", Run: "child-1"}},
+	}, false, errors.New("item PL-2: stopped"))
+	assert.Equal(t, "item PL-2: stopped\ncreated before the failure:\nstage deliver: child run child-1 (PL-1)", text)
 }

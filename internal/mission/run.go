@@ -129,6 +129,9 @@ type RunInput struct {
 	Parent string // the run this one is part of; empty for none
 	// Context is what ExpandPipeline appended to every contract.
 	Context string
+	// Resumable: the caller finishes a start that stops part way, so the error
+	// does not say to abandon what was stored.
+	Resumable bool
 }
 
 // RunStatus is a run record with the state derived from its missions.
@@ -189,6 +192,9 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 		return nil, err
 	}
 	if err := CreatePipelineMissions(ms, sources, p, contracts, now); err != nil {
+		if in.Resumable {
+			return nil, err
+		}
 		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
 	// The create path assigns the mission IDs. A stage not created keeps no ID
@@ -204,7 +210,11 @@ func StartRun(ms *Store, sources HashSources, p *Pipeline, contracts []*Contract
 		}
 	}
 	if err := ms.writeRun(r); err != nil {
-		return nil, ms.stoppedPartWay(r.ID, contracts, fmt.Errorf("writing the run record: %w", err))
+		err = fmt.Errorf("writing the run record: %w", err)
+		if in.Resumable {
+			return nil, err
+		}
+		return nil, ms.stoppedPartWay(r.ID, contracts, err)
 	}
 	return r, nil
 }

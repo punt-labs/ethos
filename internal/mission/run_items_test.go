@@ -553,3 +553,180 @@ func TestNextStages_AStageWithItemsTakesNoEmptyList(t *testing.T) {
 	_, err = d.next([]Item{})
 	assert.ErrorContains(t, err, `stage "deliver": it has items, so it takes no empty list`)
 }
+
+// sideTemplate is parentTemplate plus a mission stage beside deliver.
+const sideTemplate = parentTemplate + `  - name: side
+    inputs_from: plan
+    archetype: implement
+    worker: w
+    evaluator: e
+    budget: {rounds: 1}
+    write_set: ["side.md"]
+    success_criteria: ["done"]
+`
+
+// stuck records an item for dir and leaves it unstarted, with an open mission
+// of no run claiming dir.
+func stuck(t *testing.T, dir string) delivery {
+	t.Helper()
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": sideTemplate})
+	childReservedHook = func() error { return errors.New("stopped") }
+	t.Cleanup(func() { childReservedHook = func() error { return nil } })
+	_, err := d.next([]Item{item("PL-1", dir)})
+	require.Error(t, err)
+	childReservedHook = func() error { return nil }
+
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	plan, err := d.s.Load(r.Stages[0].Missions[0])
+	require.NoError(t, err)
+	c := *plan
+	c.MissionID, c.Pipeline, c.DependsOn = "m-2099-01-01-001", "", nil
+	c.Status, c.ClosedAt, c.WriteSet = StatusOpen, "", []string{dir + "/"}
+	require.NoError(t, d.s.Create(&c))
+	return d
+}
+
+func TestNextStages_AStuckItemDoesNotStopOtherStages(t *testing.T) {
+	d := stuck(t, "one")
+	res, err := d.next(nil)
+	require.NoError(t, err)
+	require.Len(t, res.Missions, 1)
+	assert.Equal(t, "side", res.Missions[0].Stage)
+	assert.Empty(t, res.Children)
+	assert.Contains(t, strings.Join(res.Warnings, "\n"), "item PL-1")
+	assert.Contains(t, strings.Join(res.Warnings, "\n"), "is not started")
+}
+
+// With nothing else to name, the failure is the answer.
+func TestNextStages_AStuckItemAloneFails(t *testing.T) {
+	d := stuck(t, "one")
+	_, err := NextStages(d.s, sourcesFor("e"), d.run, NextParams{Stage: "deliver", Children: d.env}, time.Now())
+	assert.ErrorContains(t, err, "item PL-1")
+}
+
+func TestNextStages_AStuckItemDoesNotStopANewOne(t *testing.T) {
+	d := stuck(t, "one")
+	res, err := d.next([]Item{item("PL-2", "two")})
+	require.NoError(t, err)
+	require.Len(t, res.Children, 1)
+	assert.Equal(t, "PL-2", res.Children[0].Ticket)
+	assert.Len(t, d.children(t), 1)
+	assert.Contains(t, strings.Join(res.Warnings, "\n"), "item PL-1")
+}
+
+// Giving an unstarted item again corrects it.
+func TestNextStages_AnUnstartedItemTakesNewVars(t *testing.T) {
+	d := stuck(t, "one")
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	id := r.Stages[1].Items[0].Run
+
+	res, err := d.next([]Item{{Ticket: "PL-1", Vars: map[string]string{"dir": "free"}, Context: "again"}})
+	require.NoError(t, err)
+	require.Len(t, res.Children, 1)
+	assert.Equal(t, id, res.Children[0].Run)
+	child, err := d.s.LoadRun(id)
+	require.NoError(t, err)
+	assert.Equal(t, "free", child.Vars["dir"])
+	r, err = d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	assert.Equal(t, []RunItem{{Ticket: "PL-1", Vars: map[string]string{"dir": "free"}, Context: "again", Run: id, Started: true}},
+		r.Stages[1].Items)
+}
+
+// laterTemplate is a child with a second stage, so a start has something to say.
+const laterTemplate = childTemplate + `  - name: after
+    inputs_from: work
+    archetype: implement
+    worker: w
+    evaluator: e
+    budget: {rounds: 1}
+    write_set: ["held/"]
+    success_criteria: ["done"]
+`
+
+// claim stores an open mission of no run on files, copied from the parent's
+// first.
+func (d delivery) claim(t *testing.T, id, files string) {
+	t.Helper()
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	plan, err := d.s.Load(r.Stages[0].Missions[0])
+	require.NoError(t, err)
+	c := *plan
+	c.MissionID, c.Pipeline, c.DependsOn = id, "", nil
+	c.Status, c.ClosedAt, c.WriteSet = StatusOpen, "", []string{files}
+	require.NoError(t, d.s.Create(&c))
+}
+
+func TestNextStages_PassesOnTheNotesOfAChildStart(t *testing.T) {
+	for name, dry := range map[string]bool{"start": false, "dry run": true} {
+		t.Run(name, func(t *testing.T) {
+			d := startDelivery(t, map[string]string{"child": laterTemplate, "parent": parentTemplate})
+			d.claim(t, "m-2099-01-01-001", "held/")
+			res, err := NextStages(d.s, sourcesFor("e"), d.run,
+				NextParams{Items: []Item{item("PL-1", "one")}, DryRun: dry, Children: d.env}, time.Now())
+			require.NoError(t, err)
+			assert.Contains(t, strings.Join(res.Warnings, "\n"), `item PL-1: stage "after" is not created yet`)
+		})
+	}
+}
+
+// The parent's next finishes a child start, so the child's start must not say
+// to abandon what it stored.
+func TestNextStages_AChildStartThatStopsPartWay(t *testing.T) {
+	d := startDelivery(t, map[string]string{"child": childTemplate + `  - name: also
+    archetype: implement
+    worker: w
+    evaluator: e
+    budget: {rounds: 1}
+    write_set: ["{dir}-also/"]
+    success_criteria: ["done"]
+`, "parent": parentTemplate})
+	pipelineCheckedHook = func() { d.claim(t, "m-2099-01-01-001", "one-also/") }
+	t.Cleanup(func() { pipelineCheckedHook = func() {} })
+	_, err := d.next([]Item{item("PL-1", "one")})
+	require.ErrorContains(t, err, "run pipeline next again")
+	assert.NotContains(t, err.Error(), "abandon")
+	pipelineCheckedHook = func() {}
+
+	// An abandoned mission of the stopped start is not taken as the stage's.
+	r, err := d.s.LoadRun(d.run)
+	require.NoError(t, err)
+	id := r.Stages[1].Items[0].Run
+	stored, err := d.s.missionsOf(id)
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	d.s = d.s.WithRepoRoot(t.TempDir()) // abandon needs a repository
+	abandon(t, d.s, stored[0])
+	held, err := d.s.Load("m-2099-01-01-001")
+	require.NoError(t, err)
+	abandon(t, d.s, held)
+
+	_, err = d.next(nil)
+	require.NoError(t, err)
+	child, err := d.s.LoadRun(id)
+	require.NoError(t, err)
+	assert.NotEqual(t, []string{stored[0].MissionID}, child.Stages[0].Missions)
+	st, err := d.s.RunStatus(id)
+	require.NoError(t, err)
+	assert.Equal(t, RunOpen, st.State)
+}
+
+func TestNextStages_NamesTheChildrenStartedBeforeAFailure(t *testing.T) {
+	d := delivering(t)
+	calls := 0
+	childReservedHook = func() error {
+		if calls++; calls > 1 {
+			return errors.New("stopped")
+		}
+		return nil
+	}
+	t.Cleanup(func() { childReservedHook = func() error { return nil } })
+	res, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
+	require.ErrorContains(t, err, "item PL-2")
+	require.NotNil(t, res)
+	require.Len(t, res.Children, 1)
+	assert.Equal(t, "PL-1", res.Children[0].Ticket)
+}

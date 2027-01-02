@@ -55,14 +55,17 @@ leader: claude
 		held, stored string
 		want         bool
 	}{
-		"items given":        {"", items, true},
-		"nothing chosen":     {"", "    no_items: true\n", true},
-		"a choice withdrawn": {"    no_items: true\n", items, false},
-		"a child started":    {items, "    items:\n" + item("c-1", "PL-1", "        started: true\n"), true},
-		"another item added": {items, items + item("c-2", "PL-2", ""), true},
-		"an item changed":    {items, "    items:\n" + item("c-1", "PL-9", ""), false},
-		"an item gone":       {items + item("c-2", "PL-2", ""), items, false},
-		"a child unstarted":  {"    items:\n" + item("c-1", "PL-1", "        started: true\n"), items, false},
+		"items given":                 {"", items, true},
+		"nothing chosen":              {"", "    no_items: true\n", true},
+		"a choice withdrawn":          {"    no_items: true\n", items, false},
+		"a child started":             {items, "    items:\n" + item("c-1", "PL-1", "        started: true\n"), true},
+		"another item added":          {items, items + item("c-2", "PL-2", ""), true},
+		"an item changed":             {items, "    items:\n" + item("c-1", "PL-9", ""), false},
+		"an unstarted item corrected": {items, "    items:\n" + item("c-1", "PL-1", "        context: again\n"), true},
+		"a started item corrected": {"    items:\n" + item("c-1", "PL-1", "        started: true\n"),
+			"    items:\n" + item("c-1", "PL-1", "        started: true\n        context: again\n"), false},
+		"an item gone":      {items + item("c-2", "PL-2", ""), items, false},
+		"a child unstarted": {"    items:\n" + item("c-1", "PL-1", "        started: true\n"), items, false},
 	} {
 		assert.Equal(t, tc.want, earlierRun("r-1", []byte(head+open+tc.held), []byte(later(tc.stored))), name)
 	}

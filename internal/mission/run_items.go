@@ -101,6 +101,7 @@ type childStart struct {
 	// without one.
 	recorded bool
 	stored   []*Contract
+	notes    []string // what a start of the child has to say
 }
 
 // nextItems starts one child run for each item of p that has none, for the
@@ -114,105 +115,218 @@ func (s *Store) nextItems(sources HashSources, st *RunStatus, p NextParams, now 
 		return nil, s.waiting(st, st.Stages[i], "")
 	}
 	res := &NextResult{Run: &st.Run}
-	return res, s.startChildren(sources, st, i, p, now, res)
+	stuck, err := s.startChildren(sources, st, i, p, now, res)
+	res.Warnings = append(res.Warnings, stuck...)
+	return res, err
 }
 
 // startChildren starts the child runs that stage i of st lacks: those of the
 // recorded items an earlier call did not reach, then those of the new items
-// of p. It adds to res the child of each item of p, and of every recorded item
-// with no items given. Every child is checked before any is started, and the
-// record holds the items with their run IDs before the first starts.
+// of p. An item of p that has not started takes the vars and context given. It
+// adds to res the child of each item of p, and of every recorded item with no
+// items given. Every child is checked before any is started, and the record
+// holds the items with their run IDs before the first starts. One bad item of
+// p starts nothing. A recorded item p does not give that cannot be started is
+// returned in stuck, and the others go on.
 func (s *Store) startChildren(sources HashSources, st *RunStatus, i int, p NextParams, now time.Time,
 	res *NextResult,
-) error {
+) (stuck []string, err error) {
 	stage := st.Run.Stages[i]
-	fail := func(err error) error { return fmt.Errorf("stage %q: %w", stage.Name, err) }
+	fail := func(err error) ([]string, error) { return stuck, fmt.Errorf("stage %q: %w", stage.Name, err) }
 	if p.Items != nil && len(p.Items) == 0 {
-		return s.chooseNothing(st, i, p.DryRun, res)
+		if err := s.chooseNothing(st, i, p.DryRun, res); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
 	if p.Children.Pipelines == nil {
 		return fail(errors.New("it starts pipelines, and no template store was given"))
 	}
-	known := map[string]RunItem{}
-	var pending []RunItem
-	for _, item := range stage.Items {
-		known[itemKey(item.Ticket, item.Vars)] = item
-		if !item.Started {
-			pending = append(pending, item)
-		}
+	call, err := s.itemsOfCall(stage, p.Items)
+	if err != nil {
+		return fail(err)
 	}
-	var asked, added []RunItem
-	for _, given := range p.Items {
-		item, err := s.asRecorded(RunItem{Ticket: given.Ticket, Vars: given.Vars, Context: given.Context})
-		if err != nil {
-			return fail(err)
-		}
-		if had, ok := known[itemKey(item.Ticket, item.Vars)]; ok {
-			asked = append(asked, had)
-			continue
-		}
-		asked, added = append(asked, item), append(added, item)
+	if len(call.added) > 0 && st.Stages[i].State == RunPassed {
+		return fail(fmt.Errorf("it has passed, so it takes no new item: %s", itemName(call.added[0])))
 	}
-	if p.Items == nil {
-		asked = stage.Items
-	}
-	if len(added) > 0 && st.Stages[i].State == RunPassed {
-		return fail(fmt.Errorf("it has passed, so it takes no new item: %s", itemName(added[0])))
+	notStarted := func(item RunItem, why string) string {
+		return fmt.Sprintf("stage %q: %s (run %s) is not started: %s; remove the cause, "+
+			"or give the item again to replace its vars and context", stage.Name, itemName(item), item.Run, why)
 	}
 	var child *Pipeline
 	var starts []childStart
-	if len(added) > 0 || len(pending) > 0 {
-		var err error
-		if child, err = p.Children.Pipelines.Load(stage.Pipeline); err != nil {
+	failed := map[string]bool{} // by run ID
+	if len(call.added)+len(call.pending) > 0 {
+		child, err = p.Children.Pipelines.Load(stage.Pipeline)
+		switch {
+		case err != nil && len(call.given) > 0:
 			return fail(err)
-		}
-		if err := checkItemVars(child, added); err != nil {
-			return fail(err)
-		}
-		for n := range added {
-			id, err := generatePipelineID(child.Name, now)
-			if err != nil {
+		case err != nil:
+			for _, item := range call.pending {
+				stuck, failed[item.Run] = append(stuck, notStarted(item, err.Error())), true
+			}
+		default:
+			if err := call.reserve(child, now); err != nil {
 				return fail(err)
 			}
-			added[n].Run = id
-			for a := range asked {
-				if asked[a].Run == "" && itemKey(asked[a].Ticket, asked[a].Vars) == itemKey(added[n].Ticket, added[n].Vars) {
-					asked[a].Run = id
+			var given []RunItem
+			for _, item := range append(slices.Clone(call.pending), call.added...) {
+				if call.given[item.Run] {
+					given = append(given, item)
 				}
 			}
-		}
-		if starts, err = s.checkChildren(sources, &st.Run, child, append(pending, added...), p, now); err != nil {
-			return fail(err)
+			if err := checkItemVars(child, given); err != nil {
+				return fail(err)
+			}
+			var refused []refusedItem
+			if starts, refused, err = s.checkChildren(sources, &st.Run, child,
+				append(slices.Clone(call.pending), call.added...), call.given, p, now); err != nil {
+				return fail(err)
+			}
+			for _, r := range refused {
+				stuck, failed[r.item.Run] = append(stuck, notStarted(r.item, r.why)), true
+			}
 		}
 	}
-	if p.DryRun {
-		for _, item := range asked {
-			if _, ok := known[itemKey(item.Ticket, item.Vars)]; !ok {
+	note := func(item RunItem, notes []string) {
+		for _, n := range notes {
+			res.Warnings = append(res.Warnings, itemName(item)+": "+n)
+		}
+	}
+	// named adds to res the children of the call that keep says to.
+	named := func(keep func(RunItem) bool) {
+		for _, item := range call.asked {
+			if failed[item.Run] || !keep(item) {
+				continue
+			}
+			if p.DryRun && call.fresh[item.Run] {
 				item.Run = "" // not reserved
 			}
 			res.Children = append(res.Children, childRun(stage.Name, item))
 		}
-		return nil
 	}
-	if len(added) > 0 {
-		err := s.updateStage(st.ID, i, func(rs *RunStage) { rs.Items = append(rs.Items, added...) })
+	all := func(RunItem) bool { return true }
+	if p.DryRun {
+		for _, c := range starts {
+			note(c.item, c.notes)
+		}
+		named(all)
+		return stuck, nil
+	}
+	if len(call.added)+len(call.corrected) > 0 {
+		err := s.updateStage(st.ID, i, func(rs *RunStage) {
+			for n := range rs.Items {
+				if item, ok := call.corrected[rs.Items[n].Run]; ok {
+					rs.Items[n] = item
+				}
+			}
+			rs.Items = append(rs.Items, call.added...)
+		})
 		if err != nil {
 			return fail(fmt.Errorf("recording the items: %w", err))
 		}
 	}
+	done := map[string]bool{} // by run ID
 	for _, c := range starts {
+		var notes []string
 		err := childReservedHook()
 		if err == nil {
-			err = s.startChild(sources, st.ID, i, child, c, now)
+			notes, err = s.startChild(sources, st.ID, i, child, c, now)
 		}
-		if err != nil {
+		switch {
+		case err == nil:
+			done[c.item.Run] = true
+			note(c.item, notes)
+		case call.given[c.item.Run]:
+			named(func(item RunItem) bool { return item.Started || done[item.Run] })
 			return fail(fmt.Errorf("%s (run %s): %w; run pipeline next again", itemName(c.item), c.item.Run, err))
+		default:
+			stuck, failed[c.item.Run] = append(stuck, notStarted(c.item, err.Error())), true
 		}
 	}
-	for _, item := range asked {
-		res.Children = append(res.Children, childRun(stage.Name, item))
+	named(all)
+	return stuck, nil
+}
+
+// itemCall is the items of one call of next against those of the record.
+type itemCall struct {
+	asked     []RunItem // the items to name, in the order given
+	added     []RunItem // new ones
+	pending   []RunItem // recorded ones that have not started
+	corrected map[string]RunItem
+	given     map[string]bool // runs of the unstarted items the caller gave
+	fresh     map[string]bool // runs reserved by this call
+}
+
+// itemsOfCall sorts items into those the record of stage has and new ones. A
+// recorded item given again takes the vars and context given, if no part of
+// its child run is stored.
+func (s *Store) itemsOfCall(stage RunStage, items []Item) (*itemCall, error) {
+	call := &itemCall{corrected: map[string]RunItem{}, given: map[string]bool{}, fresh: map[string]bool{}}
+	known := map[string]RunItem{}
+	for _, item := range stage.Items {
+		known[itemKey(item.Ticket, item.Vars)] = item
+	}
+	for _, given := range items {
+		item, err := s.asRecorded(RunItem{Ticket: given.Ticket, Vars: given.Vars, Context: given.Context})
+		if err != nil {
+			return nil, err
+		}
+		key := itemKey(item.Ticket, item.Vars)
+		had, ok := known[key]
+		if !ok {
+			call.asked, call.added = append(call.asked, item), append(call.added, item)
+			continue
+		}
+		if !had.Started {
+			begun, err := s.childBegun(had.Run)
+			if err != nil {
+				return nil, err
+			}
+			if !begun && (!maps.Equal(had.Vars, item.Vars) || had.Context != item.Context) {
+				had.Vars, had.Context = item.Vars, item.Context
+				known[key], call.corrected[had.Run] = had, had
+			}
+			call.given[had.Run] = true
+		}
+		call.asked = append(call.asked, had)
+	}
+	if items == nil {
+		call.asked = stage.Items
+	}
+	for _, item := range stage.Items {
+		if !item.Started {
+			call.pending = append(call.pending, known[itemKey(item.Ticket, item.Vars)])
+		}
+	}
+	return call, nil
+}
+
+// reserve gives each new item the ID of its child run.
+func (c *itemCall) reserve(child *Pipeline, now time.Time) error {
+	for n := range c.added {
+		id, err := generatePipelineID(child.Name, now)
+		if err != nil {
+			return err
+		}
+		c.added[n].Run, c.given[id], c.fresh[id] = id, true, true
+		for a := range c.asked {
+			if c.asked[a].Run == "" && itemKey(c.asked[a].Ticket, c.asked[a].Vars) == itemKey(c.added[n].Ticket, c.added[n].Vars) {
+				c.asked[a].Run = id
+			}
+		}
 	}
 	return nil
+}
+
+// childBegun reports whether any part of the child run is stored.
+func (s *Store) childBegun(run string) (bool, error) {
+	recorded, err := s.hasRunRecord(run)
+	if err != nil || recorded {
+		return recorded, err
+	}
+	missions, err := s.missionsOf(run)
+	return len(missions) > 0, err
 }
 
 // chooseNothing records that nothing was chosen for stage i of st, which
@@ -346,29 +460,38 @@ func templateVars(p *Pipeline) []string {
 	return slices.Compact(names)
 }
 
+// refusedItem is an item whose child run did not pass the start checks.
+type refusedItem struct {
+	item RunItem
+	why  string
+}
+
 // checkChildren expands child for each item and runs the checks a start runs,
 // and that no two children claim the same files. An item whose child has its
-// record already needs none of it.
+// record already needs none of it. A refusal of an item the caller gave is an
+// error; another is returned in refused.
 func (s *Store) checkChildren(sources HashSources, parent *Run, child *Pipeline, items []RunItem,
-	p NextParams, now time.Time,
-) ([]childStart, error) {
-	var out []childStart
-	var refused []string
+	given map[string]bool, p NextParams, now time.Time,
+) (out []childStart, refused []refusedItem, err error) {
+	var bad []string
 	for _, item := range items {
 		start, err := s.checkChild(sources, parent, child, item, p, now)
 		if err == nil {
 			err = overlapsEarlier(start, out)
 		}
-		if err != nil {
-			refused = append(refused, fmt.Sprintf("%s: %v", itemName(item), err))
-			continue
+		switch {
+		case err == nil:
+			out = append(out, start)
+		case given[item.Run]:
+			bad = append(bad, fmt.Sprintf("%s: %v", itemName(item), err))
+		default:
+			refused = append(refused, refusedItem{item: item, why: err.Error()})
 		}
-		out = append(out, start)
 	}
-	if len(refused) > 0 {
-		return nil, errors.New("nothing started:\n  - " + strings.Join(refused, "\n  - "))
+	if len(bad) > 0 {
+		return nil, nil, errors.New("nothing started:\n  - " + strings.Join(bad, "\n  - "))
 	}
-	return out, nil
+	return out, refused, nil
 }
 
 func (s *Store) checkChild(sources HashSources, parent *Run, child *Pipeline, item RunItem,
@@ -392,8 +515,8 @@ func (s *Store) checkChild(sources HashSources, parent *Run, child *Pipeline, it
 	if err != nil {
 		return childStart{}, err
 	}
-	out := childStart{item: item, contracts: contracts, in: RunInput{Vars: item.Vars, Parent: parent.ID, Context: context}}
-	if _, err := CheckRun(s, child, contracts, out.in, now); err != nil {
+	out := childStart{item: item, contracts: contracts, in: RunInput{Vars: item.Vars, Parent: parent.ID, Context: context, Resumable: true}}
+	if out.notes, err = CheckRun(s, child, contracts, out.in, now); err != nil {
 		return childStart{}, err
 	}
 	// A call stopped before the child's record left missions, which the start
@@ -456,20 +579,25 @@ func overlapsEarlier(c childStart, earlier []childStart) error {
 }
 
 // startChild starts the child run of c, or finishes the start an earlier call
-// stopped in, and marks its item on the parent's record.
-func (s *Store) startChild(sources HashSources, parent string, i int, child *Pipeline, c childStart, now time.Time) error {
-	var err error
+// stopped in, and marks its item on the parent's record. It returns the notes
+// of the start.
+func (s *Store) startChild(sources HashSources, parent string, i int, child *Pipeline, c childStart, now time.Time,
+) (notes []string, err error) {
+	var r *Run
 	switch {
 	case c.recorded:
 	case len(c.stored) == 0:
-		_, err = StartRun(s, sources, child, c.contracts, c.in, now)
+		r, err = StartRun(s, sources, child, c.contracts, c.in, now)
 	default:
-		err = s.finishRun(sources, child, c, now)
+		r, err = s.finishRun(sources, child, c, now)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.updateStage(parent, i, func(rs *RunStage) {
+	if r != nil {
+		notes = r.Notes
+	}
+	return notes, s.updateStage(parent, i, func(rs *RunStage) {
 		for n := range rs.Items {
 			if rs.Items[n].Run == c.item.Run {
 				rs.Items[n].Started = true
@@ -479,11 +607,12 @@ func (s *Store) startChild(sources HashSources, parent string, i int, child *Pip
 }
 
 // finishRun creates the first missions of a child that a stopped start did not
-// reach, and writes its record.
-func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, now time.Time) error {
+// reach, and writes its record. An abandoned mission is not taken as a
+// stage's.
+func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, now time.Time) (*Run, error) {
 	r, err := checkedRun(s, child, c.contracts, c.in, now)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	left := slices.Clone(c.stored)
 	for i, contract := range c.contracts {
@@ -491,7 +620,7 @@ func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, no
 			continue
 		}
 		if n := slices.IndexFunc(left, func(m *Contract) bool {
-			return m.Type == contract.Type && m.Worker == contract.Worker &&
+			return m.Status != StatusAbandoned && m.Type == contract.Type && m.Worker == contract.Worker &&
 				m.Evaluator.Handle == contract.Evaluator.Handle && slices.Equal(m.WriteSet, contract.WriteSet)
 		}); n >= 0 {
 			r.Stages[i].Missions = []string{left[n].MissionID}
@@ -500,15 +629,15 @@ func (s *Store) finishRun(sources HashSources, child *Pipeline, c childStart, no
 		}
 		run := contract.Pipeline
 		if err := s.ApplyServerFields(contract, now, sources); err != nil {
-			return fmt.Errorf("stage %q: %w", child.Stages[i].Name, err)
+			return nil, fmt.Errorf("stage %q: %w", child.Stages[i].Name, err)
 		}
 		contract.Pipeline, contract.DependsOn = run, nil
 		if err := s.Create(contract); err != nil {
-			return fmt.Errorf("stage %q: %w", child.Stages[i].Name, err)
+			return nil, fmt.Errorf("stage %q: %w", child.Stages[i].Name, err)
 		}
 		r.Stages[i].Missions = []string{contract.MissionID}
 	}
-	return s.writeRun(r)
+	return r, s.writeRun(r)
 }
 
 // varsKey is the variables as one string, in key order.

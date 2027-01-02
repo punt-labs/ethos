@@ -64,6 +64,13 @@ func (h *Handler) nextFailure(req mcplib.CallToolRequest, res *mission.NextResul
 	for _, m := range res.Missions {
 		lines = append(lines, fmt.Sprintf("stage %s: %s (worker %s)", m.Stage, m.Contract.MissionID, m.Contract.Worker))
 	}
+	for _, c := range res.Children {
+		line := fmt.Sprintf("stage %s: child run %s", c.Stage, c.Run)
+		if c.Ticket != "" {
+			line += " (" + mission.Printable(c.Ticket) + ")"
+		}
+		lines = append(lines, line)
+	}
 	if !dryRun && len(res.Missions) == 1 {
 		lines = append(lines, h.bindStage(req, res.Missions[0].Contract)...)
 	}

@@ -602,6 +602,10 @@ func earlierItems(held, stored []mission.RunItem) bool {
 		if was.Started && !now.Started {
 			return false
 		}
+		// next corrects an item that has not started when it is given again.
+		if !was.Started {
+			was.Vars, was.Context = now.Vars, now.Context
+		}
 		was.Started = now.Started
 		if !reflect.DeepEqual(was, now) {
 			return false

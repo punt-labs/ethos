@@ -52,12 +52,12 @@ type NextResult struct {
 
 // NextStages creates the mission of every stage of run id that is ready, or of
 // p.Stage alone, from the plan in the run's record. With none ready it returns
-// the open ones. When a stage fails after others were made, the result holds
-// those and the error says why the next one was not.
+// the open ones. When a stage or a child run fails after others were made, the
+// result holds those and the error says why the next one was not.
 func NextStages(ms *Store, sources HashSources, id string, p NextParams, now time.Time) (*NextResult, error) {
 	res, err := ms.nextStages(sources, id, p, now)
 	if err != nil {
-		if res == nil || len(res.Missions) == 0 {
+		if res == nil || len(res.Missions)+len(res.Children) == 0 {
 			res = nil
 		}
 		return res, fmt.Errorf("pipeline next: %w", err)
@@ -148,14 +148,22 @@ func (s *Store) nextLocked(sources HashSources, id string, p NextParams, now tim
 	}
 	// The child runs of a pipeline stage: an earlier call's unfinished ones
 	// are started, and all are named.
+	var stuck []string
 	for _, i := range started {
-		if err := s.startChildren(sources, st, i, p, now, res); err != nil {
+		failed, err := s.startChildren(sources, st, i, p, now, res)
+		stuck = append(stuck, failed...)
+		if err != nil {
 			return res, err
 		}
 		if stg := st.Stages[i]; stg.State == RunFailed || stg.State == RunAbandoned || stg.State == RunUnknown {
 			res.Warnings = append(res.Warnings, blockedByChild(stg, ""))
 		}
 	}
+	// With nothing else to name, an item that cannot be started is the answer.
+	if len(stuck) > 0 && len(ready)+len(open) == 0 && len(res.Children) == 0 {
+		return nil, errors.New(strings.Join(stuck, "\n"))
+	}
+	res.Warnings = append(res.Warnings, stuck...)
 	if len(ready)+len(open) == 0 && len(starting) > 0 && len(res.Children) == 0 {
 		return nil, itemsNeeded(st.Run.Stages[starting[0]], p)
 	}
