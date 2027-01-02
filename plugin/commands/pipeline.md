@@ -57,9 +57,9 @@ Do not create anything. Offer `/ethos:pipeline start <name>`.
 
 ## next
 
-Call `method: next` with the run ID as `id`. If the user gave none, ask for it. It creates the mission of each stage that is ready, or names the open one, and binds your next spawn of its worker when there is one mission. Report each mission and every warning, then offer to spawn the worker. Pass `stage`, `write_set`, `criteria`, `context`, `worker`, `evaluator`, `budget_minutes` or `dry_run` only when the user asks. If nothing is ready, show the whole error; it names the blocking stage and the command that moves it on.
+Call `method: next` with the run ID as `id`. If the user gave none, ask for it. It creates the mission of each stage that is ready, or names the open one, and binds your next spawn of its worker when there is one mission. Report each mission and every warning, then offer to spawn the worker. Pass `stage`, `write_set`, `criteria`, `context`, `worker`, `evaluator`, `budget_minutes` or `dry_run` only when the user asks; `stage` also goes with `items`, as below. If nothing is ready, show the whole error; it names the blocking stage and the command that moves it on.
 
-When a stage starts pipelines, `next` needs `items`: a list of `ticket`, `vars` (the child template's variables) and optional `context`, one child run each. Every item needs a ticket. Take them from the result of the mission before that stage; do not invent them. When that result says nothing was chosen, pass `[]`, which passes the stage. Report each child run, and run `next` with a child's ID to go on with it.
+When a stage starts pipelines, `next` needs `items`: a list of `ticket`, `vars` (the child template's variables) and optional `context`, one child run each. Every item needs a ticket. Do not invent them. In `iterate`, take them from the result of the `tracker` mission, which holds one list for each such stage: DELIVER ITEMS for `deliver` and ACCEPT ITEMS for `accept`. In another template, take them from the mission result that lists them. Always pass `stage` with `items`. Pass `[]`, which passes the stage, only when that result states that the stage's list is empty. Before giving `accept` its list, check it against the tracker. Report each child run, and run `next` with a child's ID to go on with it.
 
 ## status
 

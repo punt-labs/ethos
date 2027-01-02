@@ -104,6 +104,11 @@ take is refused; inside `{}` a comma ends a value, so quote a value that holds
 one. The mission arguments are refused for this stage, and `items` for a
 mission stage.
 
+A run with several such stages takes items only with `--stage` (MCP `stage`):
+the refusal names the stages that can take them. Each stage has its own list in
+the result of the mission that chose the work. Give `[]` only when that result
+says the stage's list is empty.
+
 An empty list, `[]`, says that nothing was chosen. The record holds `no_items`
 and the stage passes with no child run. A stage that has items refuses it.
 

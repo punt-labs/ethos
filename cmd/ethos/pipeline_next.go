@@ -35,7 +35,10 @@ ticket, vars and an optional context, and starts one child run for each. It
 takes none of the mission flags. Every item needs a ticket. An item given again
 names the run it has. A recorded item that cannot be started fails the command
 after the rest is done.
-An empty list, [], records that nothing was chosen and passes the stage.`,
+An empty list, [], records that nothing was chosen and passes the stage.
+Name the stage with --stage: a run with several such stages requires it. Each
+has its own list in the result of the mission that chose the work; give [] only
+when that result says the stage's list is empty.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		p := pipelineNextParams

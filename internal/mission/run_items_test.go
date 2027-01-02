@@ -514,7 +514,8 @@ func TestNextStages_APipelineStageAfterAPipelineStage(t *testing.T) {
 			_, err := accept(tc.stories)
 			require.ErrorContains(t, err, `stage "accept" waits on stage "deliver", which has no runs yet`)
 
-			res, err := d.next([]Item{item("PL-1", "one"), item("PL-2", "two")})
+			res, err := NextStages(d.s, sourcesFor("e"), d.run, NextParams{Stage: "deliver",
+				Items: []Item{item("PL-1", "one"), item("PL-2", "two")}, Children: d.env}, time.Now())
 			require.NoError(t, err)
 			finish(t, d.s, d.work(t, res, 0), VerdictPass, StatusClosed)
 			_, err = accept(tc.stories)
@@ -528,8 +529,10 @@ func TestNextStages_APipelineStageAfterAPipelineStage(t *testing.T) {
 			assert.Equal(t, StageReady, st.Stages[2].State)
 			assert.NotEqual(t, RunPassed, st.State)
 
-			// With deliver passed, the items need no stage name.
-			made, err := d.next(tc.stories)
+			// Passed or not, the other stage keeps the name in demand.
+			_, err = d.next(tc.stories)
+			require.ErrorContains(t, err, "name one with stage")
+			made, err := accept(tc.stories)
 			require.NoError(t, err)
 			require.Len(t, made.Children, len(tc.stories))
 			if len(tc.stories) > 0 {
@@ -1101,6 +1104,28 @@ func TestNextStages_RecordsNoItemWithoutTheChildTemplate(t *testing.T) {
 			require.ErrorContains(t, err, `"child"`)
 			r, err := d.s.LoadRun(d.run)
 			require.NoError(t, err)
+			assert.Empty(t, r.Stages[1].Items)
+		})
+	}
+}
+
+// A list given without a stage could be meant for either of two pipeline
+// stages, and an empty one would pass the wrong stage for good.
+func TestNextStages_ItemsNeedAStageWhenSeveralStartPipelines(t *testing.T) {
+	then := parentTemplate + "  - name: accept\n    inputs_from: deliver\n    pipeline: child\n"
+	d := startDelivery(t, map[string]string{"child": childTemplate, "parent": then})
+
+	_, err := d.next(nil)
+	require.ErrorContains(t, err, `stage "deliver" starts runs of pipeline "child"`)
+	assert.ErrorContains(t, err, "with stage deliver")
+
+	for name, items := range map[string][]Item{"empty": {}, "items": {item("PL-1", "one")}} {
+		t.Run(name, func(t *testing.T) {
+			_, err := d.next(items)
+			require.ErrorContains(t, err, "name one with stage; can take items now: deliver")
+			r, err := d.s.LoadRun(d.run)
+			require.NoError(t, err)
+			assert.False(t, r.Stages[1].NoItems)
 			assert.Empty(t, r.Stages[1].Items)
 		})
 	}

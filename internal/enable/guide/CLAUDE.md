@@ -109,8 +109,12 @@ A stage may start pipelines instead of a mission (`deliver` and then
 (`ethos pipeline next <run> --stage <name> --items <file>`):
 a list of `ticket`, `vars` and optional `context`, one child run each. Every
 item needs a ticket. `next` fails when a recorded item cannot be started. An
-empty list, `[]`, says nothing was chosen and passes the stage. Then work each
-child run with `next` and its own ID.
+empty list, `[]`, says nothing was chosen and passes the stage; give it only
+when the mission result says that stage's list is empty. Then work each
+child run with `next` and its own ID. When a `build` child fails, replace its
+mission (`next` with the child's ID prints the command). If its issue is
+dropped, `deliver` cannot pass: run `ethos pipeline start accept` for each
+finished story.
 
 For a mission outside a run that `mission` dispatch did not create, run
 `ethos mission claim <mission-id>` just before the spawn, and

@@ -269,16 +269,48 @@ func TestShippedIterateDeliversThenAccepts(t *testing.T) {
 		for _, s := range child {
 			texts := strings.Join(append(append([]string{s.Context}, s.WriteSet...), s.SuccessCriteria...), "\n")
 			for _, m := range variable.FindAllStringSubmatch(texts, -1) {
-				vars = append(vars, m[1]+":")
+				vars = append(vars, m[1])
 			}
 		}
 		require.NotEmpty(t, vars, "%s takes variables", list.stage)
-		want := append(vars, "- ticket:", "vars:", "context:", "[]",
-			"--stage "+list.stage+" --items")
-		for _, w := range want {
+		for _, w := range []string{"- ticket:", "context:", "[]", "--stage " + list.stage + " --items"} {
 			assert.Contains(t, list.section, w, "%s items", list.stage)
 		}
+		slices.Sort(vars)
+		assert.Equal(t, slices.Compact(vars), itemKeys(t, list.section), "%s items: vars", list.stage)
 	}
+}
+
+// itemKeys returns the variable names of the vars: {{...}} example in section.
+// Placeholders and quoted values are dropped first, since they hold commas.
+func itemKeys(t *testing.T, section string) []string {
+	t.Helper()
+	m := regexp.MustCompile(`vars: \{\{(.*?)\}\}`).FindStringSubmatch(section)
+	require.NotNil(t, m, "no vars example")
+	bare := regexp.MustCompile(`"[^"]*"|<[^>]*>`).ReplaceAllString(m[1], "")
+	var keys []string
+	for _, pair := range strings.Split(bare, ",") {
+		key, _, _ := strings.Cut(pair, ":")
+		keys = append(keys, strings.TrimSpace(key))
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// A story is found by its sub-issues, and only tasks and unsplit issues are
+// delivered, so the accept list can be checked against the tracker.
+func TestShippedIterateTellsStoriesFromTasks(t *testing.T) {
+	stages, _ := stagesOf(t, "iterate")
+	text := stages["tracker"].Context
+	for _, w := range []string{
+		"each task is recorded as a sub-issue of its story",
+		"never a split story",
+		"every open story whose tasks will all be merged once deliver passes",
+		"the leader checks the accept list against the tracker",
+	} {
+		assert.Contains(t, text, w)
+	}
+	assert.NotContains(t, text, "delivered by this iteration")
 }
 
 // Review findings have an owner who may change the target, both to fix them

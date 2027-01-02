@@ -1408,11 +1408,15 @@ every stage).
 
 ```bash
 ethos pipeline next <run>             # Create the mission of the ready stage
-ethos pipeline next <run> --items <file>  # Start a child run per item
+ethos pipeline next <run> --stage <name> --items <file>  # A child run per item
 ethos pipeline status <run>           # State of the run and of each stage
 ethos pipeline list --runs            # Every run with a record
 ethos pipeline start build ... --parent <run>
 ```
+
+A run with several stages that start pipelines takes `--items` only with
+`--stage`. Each stage has its own list in the result of the mission that chose
+the work. Give `[]` only when that result says the stage's list is empty.
 
 `start` prints the run ID. [Run records](run-record.md) describes the record,
 the states and what `status` reports when this copy lacks a mission. A stage

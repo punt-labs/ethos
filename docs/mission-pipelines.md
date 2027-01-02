@@ -201,7 +201,16 @@ any point.
 chosen issue. Once every one of them has passed, `accept` starts one `accept`
 run for each story whose tasks are then all merged. The `tracker` stage's result
 holds the two lists apart; give each with `--stage`. A stage whose list is `[]`
-passes with no run.
+passes with no run. Check the accept list against the tracker before giving it:
+delivery may have added or dropped a task.
+
+`accept` waits until every `build` run has passed. When one fails:
+
+1. Run `ethos pipeline next <child-run>`. It prints the command that dispatches
+   the replacement of the failed mission.
+2. If the issue is dropped instead, `deliver` cannot pass. Start acceptance
+   yourself, once for each finished story:
+   `ethos pipeline start accept --ticket <story> --var feature=<name> --leader <you>`.
 
 ## Contract Fields
 
