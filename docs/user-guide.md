@@ -224,7 +224,8 @@ ready, `next` names the blocking stage and the command that moves it on.
 
 A stage may start pipelines instead of a mission, as `deliver` of `iterate`
 does. Give `next` a YAML file of items, each with a `ticket`, the child
-template's `vars` and an optional `context`:
+template's `vars` and an optional `context`. Every item needs a ticket, which
+it is known by:
 
 ```bash
 ethos pipeline next <run> --items items.yaml

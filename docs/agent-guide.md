@@ -1417,7 +1417,8 @@ ethos pipeline start build ... --parent <run>
 `start` prints the run ID. [Run records](run-record.md) describes the record,
 the states and what `status` reports when this copy lacks a mission. A stage
 with `pipeline:` starts [one child run per item](run-record.md#stages-that-start-pipelines);
-the MCP `pipeline` next takes the same list as `items`. An empty list passes the
+the MCP `pipeline` next takes the same list as `items`. Every item needs a
+ticket. An empty list passes the
 stage with no child run.
 
 ### Available Templates

@@ -15045,7 +15045,12 @@ that, and the items are not known until the stage before has passed.
   makes two calls start one child per item.
 - Every item given is checked, against open missions and against the other
   items, before any starts. A recorded item that no longer passes does not stop
-  the others; given again, it takes new vars and context.
+  the others; the call then fails, naming it. Given again while no part of its
+  child is stored, it takes new vars and context; after that `next` says they
+  were not applied.
+- A child is resumed only when each stored mission of its run is one of its
+  first stages. A record at an item's run ID must name the parent and the
+  stage's template.
 - An item is identified by its ticket. Items are compared as the record holds
   them, redacted.
 - An item variable that the child template does not take is refused.

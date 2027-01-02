@@ -85,7 +85,7 @@ The `pipeline` MCP tool (or `ethos pipeline`) does it:
 A stage may start pipelines instead of a mission (`deliver` in `iterate`). It
 takes no mission arguments: call `pipeline` next with `items` (or `ethos
 pipeline next <run> --items <file>`), a list of `ticket`, `vars` and optional
-`context`. Each item starts a child run; work it with `next` and its run ID.
+`context`. Every item needs a ticket. Each item starts a child run; work it with `next` and its run ID.
 An empty list, `[]`, says nothing was chosen and passes the stage.
 `status` of the parent shows where each child is.
 

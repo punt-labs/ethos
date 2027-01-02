@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A pipeline stage may say `pipeline: <name>` instead of `archetype`. `ethos
   pipeline next <run> --items <file>` (MCP `items`) then starts one child run
   per item, and `status` shows each child. An empty list records that nothing
-  was chosen and passes the stage. An older `ethos` cannot read a run record
+  was chosen and passes the stage. Every item needs a ticket. An older `ethos` cannot read a run record
   that has pipeline stages. (PL-2739)
 - `iterate` ends in a `deliver` stage that starts a `build` run for each chosen
   issue. (PL-2739)
