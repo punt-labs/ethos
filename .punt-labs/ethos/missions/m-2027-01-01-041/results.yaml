@@ -1,0 +1,117 @@
+results:
+    - mission: m-2027-01-01-041
+      round: 1
+      created_at: "2027-01-02T00:26:42Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 3
+          removed: 2
+        - path: CHANGELOG.md
+          added: 3
+          removed: 1
+        - path: DESIGN.md
+          added: 5
+          removed: 2
+        - path: cmd/ethos/pipeline.go
+          added: 2
+          removed: 0
+        - path: cmd/ethos/pipeline_next.go
+          added: 2
+          removed: 1
+        - path: cmd/ethos/pipeline_next_items_test.go
+          added: 1
+          removed: 1
+        - path: docs/agent-guide.md
+          added: 2
+          removed: 1
+        - path: docs/mission-pipelines.md
+          added: 2
+          removed: 1
+        - path: docs/run-record.md
+          added: 18
+          removed: 6
+        - path: docs/user-guide.md
+          added: 2
+          removed: 1
+        - path: internal/enable/guide/CLAUDE.md
+          added: 3
+          removed: 2
+        - path: internal/hook/format_output.go
+          added: 9
+          removed: 0
+        - path: internal/hook/format_pipeline_test.go
+          added: 12
+          removed: 0
+        - path: internal/mcp/pipeline_items_test.go
+          added: 20
+          removed: 1
+        - path: internal/mcp/pipeline_next.go
+          added: 7
+          removed: 0
+        - path: internal/mcp/pipeline_tools.go
+          added: 1
+          removed: 1
+        - path: internal/mission/run.go
+          added: 21
+          removed: 5
+        - path: internal/mission/run_items.go
+          added: 289
+          removed: 102
+        - path: internal/mission/run_items_test.go
+          added: 285
+          removed: 2
+        - path: internal/mission/run_next.go
+          added: 24
+          removed: 5
+        - path: internal/provenance/earlier_run_test.go
+          added: 11
+          removed: 6
+        - path: internal/provenance/publish.go
+          added: 7
+          removed: 2
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 2
+          removed: 2
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 1
+        - path: plugin/skills/mission/SKILL.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: 'F1 fixed in b35e326a. Before: RefusesAVariableTheChildDoesNotTake ''An error is expected but got nil''; BlockForm message showed vars: {dir: <dir>}. After: pass'
+          status: pass
+        - name: 'F2 fixed in 077b7dcf. Before: 3 StuckItem/UnstartedItem tests failed with ''nothing started: item PL-1: write_set conflict''; EarlierRun ''an unstarted item corrected'' false. After: pass'
+          status: pass
+        - name: 'F3 ruling applied in 94a99459. Before: NoItems field undefined, MCP items [] refused ''there are no items'', EarlierRun ''nothing chosen'' false. After: pass'
+          status: pass
+        - name: 'F4 fixed in f07eedd9. Before: show printed ''1. deliver'' with no child template. After: pass'
+          status: pass
+        - name: 'F5 fixed in 077b7dcf. Before: PassesOnTheNotesOfAChildStart got empty warnings, start and dry run. After: pass'
+          status: pass
+        - name: 'F6 fixed in 077b7dcf. Before: error said ''abandon each ... start again with another --id; run pipeline next again'' and the abandoned mission was adopted. After: pass'
+          status: pass
+        - name: 'F7 fixed in f07eedd9. Before: warning count 2, expected 1. After: pass'
+          status: pass
+        - name: 'F8 fixed in f07eedd9. Before: message said ''ethos pipeline status <child>'' for a child with no record. After: says pipeline publish; pass'
+          status: pass
+        - name: 'F9 fixed in 077b7dcf. Before: result nil after second child failed. After: pass'
+          status: pass
+        - name: 'F10 fixed in f07eedd9. Before: status failed ''decoding run child-...: yaml: line 1''. After: stage unknown, named in problems, side stage created; pass'
+          status: pass
+        - name: 'Note answered in d6b89648: CHANGELOG says an older ethos cannot read a run record with pipeline stages'
+          status: pass
+        - name: 'nice -n 10 go test ./... after the last edit: every package ok, exit 0; gofmt -l internal cmd empty'
+          status: pass
+      prose: |
+        make was not run (the leader does). No branch-built binary was run; the proof is the Go tests.
+        An item takes new vars and context only while no part of its child run is stored.
+        An item known by its vars (no ticket) can have only its context changed.
+        A damaged child mission, like a damaged child record, now makes the stage unknown instead of failing status.
+        F2, F5, F6 and F9 share one commit: the gofmt hook refused the separate F2 commit.

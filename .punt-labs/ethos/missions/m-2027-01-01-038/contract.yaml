@@ -1,0 +1,33 @@
+mission_id: m-2027-01-01-038
+status: closed
+type: git
+created_at: "2027-01-01T23:30:16Z"
+updated_at: "2027-01-01T23:30:28Z"
+closed_at: "2027-01-01T23:30:28Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: rsc
+    pinned_at: "2027-01-01T23:30:16Z"
+    hash: b69822b2c514850ae5cac83f80384d66aee8b3e19734b1aeca187e3fe6918975
+inputs:
+    ticket: PL-2739
+write_set: []
+success_criteria:
+    - the branch exists and its name is in the mission result
+    - the issue is marked in progress
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 180
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Start work on pipeline-deliver. Read the issue named in this mission's ticket field; if there is none, stop and ask. The tracker line in .punt-labs/ethos.yaml says where this repository tracks work. When it is absent, work the tracker out from the repository (its instructions, its issue-tracker tools, its tracker files, the git remote), do not edit that file: give the line the leader should add to it, tracker: "<system, project or label>", in the mission result, then use that tracker's own tools. Mark the issue in progress. This status change needs no separate approval: the run itself was approved. Create a branch for it from the up-to-date default branch, in its own worktree if other work is running. Change no other files.
+
+    Issue PL-2739: a pipeline stage may start pipelines instead of a mission, and iterate gains a deliver stage.
+    Read <repo>/.tmp/brief-2739.md first: its 17 decisions are settled. Then AGENTS.md, docs/development.md, docs/run-record.md, internal/mission/run_next.go, run.go and pipeline_create.go.
+    Branch feat/pipeline-deliver in the worktree .claude/worktrees/pipeline-deliver. First commit within 30 minutes. A failing test comes before each change. Run tests under nice -n 10. Agents do not run make; the leader does.
+pipeline: build-2027-01-01-f6d9b3

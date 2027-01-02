@@ -1,0 +1,20 @@
+results:
+    - mission: m-2027-01-01-040
+      round: 1
+      created_at: "2027-01-02T00:13:57Z"
+      author: rsc
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/pipeline-deliver/review.md
+          added: 154
+          removed: 0
+      evidence:
+        - name: go build of head 32c7c328, then scenarios in throwaway repositories with their own HOME
+          status: pass
+        - name: read of the diff against origin/main; test suites not run while make check was running
+          status: pass
+      prose: |
+        Review complete. The findings file asks for changes before merge.
+        One High finding: a comma between two paths in an item's flow mapping
+        silently narrows the child's write set.

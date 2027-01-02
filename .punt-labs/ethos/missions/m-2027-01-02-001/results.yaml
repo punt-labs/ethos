@@ -1,0 +1,112 @@
+results:
+    - mission: m-2027-01-02-001
+      round: 1
+      created_at: "2027-01-02T00:54:25Z"
+      author: bwk
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .github/workflows/test.yml
+          added: 2
+          removed: 1
+        - path: .punt-labs/ethos/CLAUDE.md
+          added: 4
+          removed: 3
+        - path: CHANGELOG.md
+          added: 1
+          removed: 1
+        - path: DESIGN.md
+          added: 8
+          removed: 1
+        - path: cmd/ethos/pipeline.go
+          added: 2
+          removed: 1
+        - path: cmd/ethos/pipeline_next.go
+          added: 7
+          removed: 1
+        - path: cmd/ethos/pipeline_next_items_test.go
+          added: 44
+          removed: 0
+        - path: docs/agent-guide.md
+          added: 2
+          removed: 1
+        - path: docs/run-record.md
+          added: 22
+          removed: 10
+        - path: docs/user-guide.md
+          added: 2
+          removed: 1
+        - path: internal/enable/guide/CLAUDE.md
+          added: 4
+          removed: 3
+        - path: internal/hook/format_output.go
+          added: 20
+          removed: 6
+        - path: internal/hook/format_pipeline_test.go
+          added: 11
+          removed: 0
+        - path: internal/mcp/pipeline_items_test.go
+          added: 35
+          removed: 0
+        - path: internal/mcp/pipeline_next.go
+          added: 12
+          removed: 5
+        - path: internal/mcp/pipeline_tools.go
+          added: 10
+          removed: 6
+        - path: internal/mission/pipeline_create.go
+          added: 27
+          removed: 0
+        - path: internal/mission/pipeline_plan.go
+          added: 9
+          removed: 4
+        - path: internal/mission/pipeline_plan_test.go
+          added: 14
+          removed: 0
+        - path: internal/mission/run.go
+          added: 11
+          removed: 1
+        - path: internal/mission/run_items.go
+          added: 190
+          removed: 63
+        - path: internal/mission/run_items_test.go
+          added: 276
+          removed: 18
+        - path: internal/mission/run_next.go
+          added: 57
+          removed: 30
+        - path: internal/seed/sidecar/pipelines/iterate.yaml
+          added: 1
+          removed: 1
+        - path: internal/seed/templates_test.go
+          added: 12
+          removed: 2
+        - path: plugin/commands/pipeline-dev.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/pipeline.md
+          added: 1
+          removed: 1
+        - path: plugin/skills/mission/SKILL.md
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'rulings ticket, 2, 7: failed first (ChecksItemsAsTheRecordHoldsThem got no error), passed after; 8409fe73'
+          status: pass
+        - name: 'rulings 1, 3, 4, 5, 6: eight tests failed first (advice given on a begun item, no not-applied warning, vars wiped by a ticket alone, unknown state read as passed, no stage-match or parent check, started unmarked), passed after; d8403589'
+          status: pass
+        - name: 'rulings 8, 9, 10, 11, 13: tests failed first (nil error for a stuck item, empty warnings, arguments not refused, items accepted by status/show/list), passed after; 11b60543'
+          status: pass
+        - name: 'rulings 14, 15: failed first (shared context printed twice, 3 missions counted), passed after; 3b074881'
+          status: pass
+        - name: 'ruling 12: CLI and MCP tests failed first (no note), passed after; 35a60ca5'
+          status: pass
+        - name: 'ruling 16: test fails with build.yaml {target} renamed to {files}, passes with the shipped file'
+          status: pass
+        - name: rulings 17 (docs/run-record.md) and 18 (merge 171aea75, no rebase)
+          status: pass
+        - name: 'nice -n 10 go test ./... on 87c66217: every package ok; gofmt -l internal cmd empty'
+          status: pass
+        - name: make check and a run through an installed binary
+          status: skip
+      prose: 'All 18 rulings and the ticket ruling are done on feat/pipeline-deliver; not pushed. Choices to check: (a) an item given again with a ticket alone changes nothing, even when unstarted; before, it wiped the recorded vars. (b) Ruling 5 is enforced by next; status still derives state from whatever record sits at an item run ID. (c) To attribute an unreadable mission to a run, only its pipeline field is read; a file that is not YAML at all cannot be attributed.'
